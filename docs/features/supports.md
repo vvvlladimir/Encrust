@@ -26,7 +26,8 @@ Part of [what Encrust can do](../features.md).
   500 mm³ **Auto Heavy**, anything less **Auto Light**; so a few supports under much of a
   heavy part are heavy, and the many under a wide base stay light. Auto places contacts
   3.0 mm apart under a face looking straight down and 5.5 mm under a steep one, holds faces
-  leaning past 45°, and stands them on 1.0 mm pillars. The end of a toe or spike under 2 mm
+  leaning past 45°, and stands them on pillars of 1.0 mm (light), 1.3 mm (medium) and 1.6 mm
+  (heavy). The end of a toe or spike under 2 mm
   across gets a contact of its own, however near one stands at its root. Each shape is a group of its own, tuned like any
   other, and the notice says how many of each were placed. A shelf put out in one layer
   is sized by its resin — from 7 mm³ medium, 12 mm³ heavy — and faces leaning past 20° just
@@ -47,6 +48,13 @@ Part of [what Encrust can do](../features.md).
   heavier, and at its heaviest, or under one preset, puts a second tip beside it on the same
   underside, low enough to share the load before it peaks. Supports you placed are never
   changed. Auto's tips are 0.30, 0.35 and 0.40 mm, its steadying ones 0.27 mm.
+- Then the supports are grown and read as they give: a long thin trunk bends more than a
+  short one, a part bends above its highest support, and its weight pulls with each layer.
+  Where a layer would move more than 0.1 mm under the pull, such as a wing held only along its
+  lower edge, a support is added under it, higher up; where a trunk would buckle as the plate
+  goes down or a tip would tear, the tip is strengthened as above. A support standing on the
+  model moves with the part under it and passes its load down to that part's supports, and
+  one tying a part to itself counts as holding nothing.
 - Nearby tips merge into shared **branching trunks**, a higher tip running down onto the
   trunk of a lower one beside it. Where the part is in the way of a merge, the two drop
   straight down past it and merge lower. A support that has to step aside for room steps

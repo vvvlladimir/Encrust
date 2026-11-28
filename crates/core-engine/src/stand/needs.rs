@@ -6,6 +6,7 @@ use printer_profiles::{AUTO_SIZES, AutoProfile, SupportProfile};
 
 use super::{SupportPlan, SupportShapes};
 use crate::error::EngineError;
+use crate::firm::firm_up;
 use crate::strengthen::{Underside, strengthen};
 
 /// What finding where a model needs holding up is asked of: its cut stack and surface, in
@@ -120,7 +121,7 @@ pub(super) fn placed_on(
     needs
 }
 
-/// Strengthens `needs`, placed on the asked side, with `held` standing beside them.
+/// Strengthens and firms up `needs`, placed on the asked side, with `held` standing beside them.
 pub(super) fn strengthened_on(
     asked: &NeedsAsked<'_>,
     blocked: Option<&Blocked>,
@@ -135,7 +136,8 @@ pub(super) fn strengthened_on(
         bvh: asked.bvh,
         blocked,
     };
-    strengthen(underside, needs, held, asked.plan, keep_going).map(|_| ())
+    strengthen(underside, needs, held, asked.plan, keep_going)?;
+    firm_up(underside, needs, held, asked.plan, keep_going).map(|_| ())
 }
 
 /// What a model's supports are built to: the shapes `sizing` names, or `profile` alone.

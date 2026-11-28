@@ -64,8 +64,10 @@ tall trunks with nothing to brace them to. A model holds when nothing falls, and
 enough when it holds and no tip carries more than 1.2 times what it holds, where the
 calibration coupon's plates still held. Each row of the run also lists
 every standing tip: why it stands, its group, the pull on it at its worst height and its
-margin (`docs/design/analysis.md`), the material behind it, its trunk's height and slenderness;
-the block and table give the weakest margin and how many tips keep under ×1.5.
+margin, read on the spring its tree makes (`docs/design/analysis.md`, "On springs"), how far
+the layers it held moved across and its trunk's margin from buckling, the material behind it,
+its trunk's height and slenderness; the block and table give the weakest margin, how many tips
+keep under ×1.5, how many hold a layer that sways and the weakest trunk.
 
 `--profile` names the support profiles to bench, repeated for several, Light when none is
 given. `--auto` names automatic profiles to bench the same way, each support sized by what
@@ -73,8 +75,8 @@ it holds as Generate does with Automatic on, and each tip read against the shape
 built to; its row is named `auto:<id>`. `--hollow-wall-mm` hollows each model to a wall that
 thick and stands its supports against the shell from outside. `--sweep` also supports each
 model at shares of the profile's density and reports the least that is enough. Every
-row is strengthened as Generate strengthens it; `--no-strengthen` reads placement as it
-put the tips. `--lightest-first` builds every tip of an automatic profile to its lightest
+row is strengthened, and checked on its grown trees, as Generate does it; `--no-strengthen`
+reads placement as it put the tips. `--lightest-first` builds every tip of an automatic profile to its lightest
 shape and leaves its size to strengthening, by what it carries. `--shown-from 0.5` paints
 as the side meant to be seen every face that shows at least that much, as Clean surface
 reads it off the shape, and counts the contacts on it. `--tip-floor-mm`
