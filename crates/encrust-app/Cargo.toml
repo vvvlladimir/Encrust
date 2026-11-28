@@ -16,6 +16,9 @@ name = "encrust-gui"
 path = "src/main.rs"
 
 [dependencies]
+# What the window and encrust-mcp say to each other, and where; see docs/decisions/0455. A
+# browser has no cache folder, so there it finds no agent and keeps no pose.
+agent-link.workspace = true
 core-analysis.workspace = true
 core-geometry.workspace = true
 core-joint.workspace = true
@@ -87,8 +90,6 @@ showcase = []
 fontdb.workspace = true
 ureq = { workspace = true, features = ["rustls"] }
 rfd.workspace = true
-# What the window and encrust-mcp say to each other, and where; see docs/decisions/0455.
-agent-link.workspace = true
 
 # The window buttons macOS draws, set on the top bar's centre line, and the application menu;
 # see docs/decisions/0217 and 0444.

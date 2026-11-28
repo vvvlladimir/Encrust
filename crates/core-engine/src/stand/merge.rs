@@ -62,7 +62,7 @@ fn named(trees: &[SupportTree], contacts: &[Vec3], at: Vec3) -> Option<usize> {
         .position(|tree| tree.points().any(|held| held == point))
 }
 
-/// The key of the place of `places` nearest `at`, plate mm, that is within [`MERGE_NAMING_MM`]
+/// The key of the place of `places` nearest `at`, plate mm, that is within `MERGE_NAMING_MM`
 /// of it: what a merge's point names.
 pub fn nearest_named(places: impl IntoIterator<Item = (usize, Vec3)>, at: Vec3) -> Option<usize> {
     (places.into_iter())
