@@ -189,7 +189,7 @@ jobs:
           rustup target add ${{ matrix.target }}
 
       # No rust-cache: a release target directory is gone by the next release, evicted after seven
-      # days, and only crowded CI's caches out of the 10 GB until then. See ADR-0273.
+      # days, and only crowded CI's caches out of the 10 GB until then. See ADR-0467.
       - name: Build
         run: >
           cargo build --release --locked --target ${{ matrix.target }}

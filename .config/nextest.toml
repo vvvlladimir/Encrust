@@ -1,0 +1,11 @@
+# CI's test run (ADR 0467): every failure of the run, not only the first.
+[profile.ci]
+fail-fast = false
+
+# Each plays a board on UDP port 3000, which SDCP fixes; a process per test cannot share it.
+[test-groups]
+sdcp-port = { max-threads = 1 }
+
+[[profile.default.overrides]]
+filter = "package(net-sdcp) & kind(test)"
+test-group = "sdcp-port"

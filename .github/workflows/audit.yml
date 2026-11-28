@@ -65,7 +65,7 @@ jobs:
       # Linux CI's cache already holds xtask, so this only reads it.
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: linux
+          shared-key: linux-test
           save-if: false
 
       # Each release words some licences differently; the pin moves with licenses.rs's INSTALL.

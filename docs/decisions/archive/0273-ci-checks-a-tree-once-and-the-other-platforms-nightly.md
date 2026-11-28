@@ -1,6 +1,6 @@
 # 0273. CI checks a tree once, and the other platforms nightly
 
-- **Status:** Accepted
+- **Status:** Superseded by 0467
 - **Date:** 2026-10-14
 
 ## Context
