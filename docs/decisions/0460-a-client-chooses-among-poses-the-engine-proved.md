@@ -16,8 +16,9 @@ the search, so a new lift could turn the model unasked; a turn carried the old p
 ## Decision
 
 - **The finalists are offered:** `--orient-choices N` reports the first N poses with what each
-  trial printed; `--orient-pick N` stands the Nth. The server's `compare_poses` draws each, and
-  `set_pose` takes `pick`.
+  trial printed; `--orient-pick N` stands the Nth. The server's `compare_poses` draws each,
+  listing each object's ways under `objects`, and `set_pose` takes `pick`, or `picks` per
+  object, as `--orient-pick=N,ID:K`.
 - **Places kept clear:** `--orient-keep-clear X,Y,Z` in plate mm as the client saw them; each
   trial counts contacts near them and the sound poses touching fewest rank first. A pose that
   loses the print is never raised above a sound one.

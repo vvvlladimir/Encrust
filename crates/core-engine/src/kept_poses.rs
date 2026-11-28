@@ -1,5 +1,5 @@
 //! The poses a search ranked, kept on disk under the hash of everything it was asked, so a
-//! run asking the same again reads them rather than searching (ADR 0466).
+//! run asking the same again reads them rather than searching (ADR 0464).
 
 use std::fmt::Write as _;
 use std::fs;

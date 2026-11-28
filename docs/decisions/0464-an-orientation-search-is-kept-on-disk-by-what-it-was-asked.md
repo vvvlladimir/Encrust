@@ -1,4 +1,4 @@
-# 0466. Keep an orientation search on disk by the hash of what it was asked
+# 0464. Keep an orientation search on disk by the hash of what it was asked
 
 - **Status:** Accepted
 - **Date:** 2026-11-27

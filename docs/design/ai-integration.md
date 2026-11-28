@@ -112,7 +112,7 @@ so what the user did there is in the next check; any other revision is shown as 
 check wrote (ADR 0462). An editing tool writes the next revision and checks it; `revert` copies an old one forward;
 `report_print` appends what a print did. With no window, every revision stages the model from
 its file by its flags in one `encrust serve`, which answers each step the revision shares with
-the one before from what it kept, so a revision pays for what it changed (ADR 0467). The
+the one before from what it kept, so a revision pays for what it changed (ADR 0465). The
 connector keeps the same revisions in the page's own state, never on the server.
 
 ## The transports

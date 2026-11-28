@@ -39,7 +39,7 @@ impl Server {
         ctx: &Context,
     ) -> Result<Result<Reply>, Box<Recipe>> {
         // A plate of pieces is no one model for edits of it to name; a window still taking what
-        // was handed before is not waited for (ADR 0467).
+        // was handed before is not waited for (ADR 0465).
         if latest.recipe.makes_pieces() || self.window.aside().busy() {
             return Err(Box::new(recipe));
         }
@@ -84,7 +84,7 @@ impl Server {
     }
 
     /// The open window's plate with the job's model on it, which holds whatever the user did
-    /// there; none without a window answering, where the flags stage the revision (ADR 0467).
+    /// there; none without a window answering, where the flags stage the revision (ADR 0465).
     async fn base_of(&self, latest: &Revision) -> Option<Base> {
         let plate = self.window.plate(&latest.job).await?;
         Some(Base {
@@ -95,7 +95,7 @@ impl Server {
     }
 
     /// Checks `edits` on `base` and keeps them as a revision, handed aside to the window that
-    /// handed the plate over: the answer does not wait for it (ADR 0467).
+    /// handed the plate over: the answer does not wait for it (ADR 0465).
     async fn checked_on_plate(
         &self,
         (latest, recipe, note): Asked<'_>,

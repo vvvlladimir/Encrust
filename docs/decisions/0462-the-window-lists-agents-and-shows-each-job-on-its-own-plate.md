@@ -22,8 +22,8 @@ landed in part left the window holding half a revision the job kept whole.
 - **Each job has a plate of its own**, named for its model; the server is handed that plate
   alone, edits land on it, and a revision's plate replaces it. A plate the user renames or
   removes is no longer the job's.
-- **Edits land whole or not at all**: held as one undo entry; one that fails puts the plate back
-  and the server keeps no revision built of them.
+- **Edits land whole or not at all**: held as one undo entry; one that fails puts the plate back,
+  and the revision stands on its own plate, which the window is shown instead.
 - **The agents' ring**: each server writes its file in `agents/`; the window lists a live agent
   only while it has a model in hand, a press shows that job. A row is hidden for the session or
   its job folder deleted; the window never stops an agent's tool.
@@ -34,8 +34,9 @@ landed in part left the window holding half a revision the job kept whole.
 
 The window shows what the command line checked, every step and point of it, and a user's models
 are neither seen nor moved by an agent; an undo is what the agent's next step sees. A plate per
-followed job stays in the project until the user removes it. A client may lose a step the window
-could not land, and the answer says why. Any program that reads the user's cache can drive the
+followed job stays in the project until the user removes it. A step the window could not land
+stays in the job, shown by its plate, and the next answer says so. Any program that reads the
+user's cache can drive the
 window; nothing from the network can. `encrust-cli` has no ring: it is the window's view of the
 agents' files. Reopen if users want an agent among their own models on one plate.
 

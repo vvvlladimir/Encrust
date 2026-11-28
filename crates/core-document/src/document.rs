@@ -31,7 +31,7 @@ pub struct Document {
     project: Project,
     /// The id the next object made takes, above every one the document has held.
     next_id: u64,
-    /// The folder an orient's search is kept in and read from, none for none (ADR 0466).
+    /// The folder an orient's search is kept in and read from, none for none (ADR 0464).
     kept_poses: Option<PathBuf>,
 }
 

@@ -33,7 +33,7 @@ pub(super) const GAVE_UP: &str = "the window's plate changed each time the edits
 const HANDED: &str = "handed to the window, which takes it when free; what it does not take is \
     told with the job's next answer";
 
-/// The `window` of an answer whose revision the window takes after it (ADR 0467).
+/// The `window` of an answer whose revision the window takes after it (ADR 0465).
 pub(super) fn pending() -> Value {
     json!({ "shown": "pending", "why_not": HANDED })
 }

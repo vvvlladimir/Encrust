@@ -1,5 +1,5 @@
 //! Where a run keeps the orientation searches it made: this build's folder under the user's
-//! cache, which the window built with it shares (ADR 0466).
+//! cache, which the window built with it shares (ADR 0464).
 
 use std::path::PathBuf;
 use std::sync::LazyLock;

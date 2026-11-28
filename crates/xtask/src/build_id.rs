@@ -1,5 +1,5 @@
 //! The build's id the binaries stamp their kept searches with, so the window and the command
-//! line built from one tree share them (ADR 0466): the commit, and a hash of what is changed.
+//! line built from one tree share them (ADR 0464): the commit, and a hash of what is changed.
 
 use std::io::Write as _;
 use std::path::Path;

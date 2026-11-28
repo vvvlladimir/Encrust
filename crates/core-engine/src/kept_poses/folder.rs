@@ -1,5 +1,5 @@
 //! Which folder a program keeps searches in: one a build, so that the window and the command
-//! line built together share it and a rebuilt search never reads an older one's (ADR 0466).
+//! line built together share it and a rebuilt search never reads an older one's (ADR 0464).
 
 use std::fs;
 use std::path::{Path, PathBuf};

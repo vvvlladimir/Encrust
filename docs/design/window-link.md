@@ -38,7 +38,7 @@ writes one line of JSON and reads one back:
 is answered on a thread of its own, at most eight at once, so a line waiting on the window holds
 up no other (ADR 0462). A line with another token or schema, or a plate that is not there, is
 refused and never reaches the plate. The window takes the revision on its next frame and
-answers then. A tool's answer waits for none of it (ADR 0467): it says `"shown": "pending"` and
+answers then. A tool's answer waits for none of it (ADR 0465): it says `"shown": "pending"` and
 the revision is handed over aside, one hand-over after another in the order the revisions were
 kept, so lines arrive in the order sent; `show_in_window` waits for those queued, then up to
 15 s for its own. The plate is read on a thread aside and stood once read, a plate that does
@@ -100,7 +100,7 @@ PLATE --edits --project-out`) and keeps the plate they leave as `N.encrust` and 
 still taking an earlier hand-over, the revision is staged by its flags, and an undo of a cut
 there is followed on the next one. What the user changed or undid there is in the next check,
 whatever the change. With no window answering, every revision is staged by its flags, the
-steps it shares with the one before answered from what `encrust serve` kept (ADR 0467).
+steps it shares with the one before answered from what `encrust serve` kept (ADR 0465).
 
 A revision after the first hands over, as edits of the job's model, what it asks beyond the
 revision before: a repair, the faces mended, a picture pressed in, a scale, a turn typed, a

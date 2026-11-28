@@ -90,7 +90,7 @@ impl Recipe {
     }
 
     /// Check's answers on the plate the run before wrote, to the objects they name or every one
-    /// (ADR 0465).
+    /// (ADR 0459).
     fn answers_run(&self, fixes: &super::Fixes) -> Vec<String> {
         let mut run = vec![PREVIOUS.to_owned()];
         run.extend(self.machine_flags());

@@ -391,7 +391,7 @@ points within `--orient-keep-clear-radius` (4 mm) are ranked first, and a pose w
 tearing pull or an overflow never above a sound one (ADR 0460).
 A release build keeps each search under the user's cache (`poses/v1`, a folder per build, which
 the window built beside it shares), so a run asking the same search of the same model again —
-another pick, a render of it — reads it in place of searching (ADR 0466). `ENCRUST_POSE_CACHE`
+another pick, a render of it — reads it in place of searching (ADR 0464). `ENCRUST_POSE_CACHE`
 names another folder, or `off` for none.
 
 ```sh
@@ -494,7 +494,7 @@ Check's answers are flags too, run last on the plate as a `check` step whatever 
 (ADR 0459): `--support-islands` stands a support under every island and checks again, up to
 three times; `--drill-cups` vents every suction cup; `--hold-necks` holds every weak neck. On a
 project they answer the plate as saved, and with `--only` the objects named alone, the others
-still weighed for what hangs from them (ADR 0465):
+still weighed for what hangs from them (ADR 0459):
 
 ```sh
 encrust estimate statue.encrust --only 2 --support-islands --hold-necks --project-out statue-held.encrust
@@ -659,7 +659,7 @@ object when left out; a point flag — `--drain-at X,Y,Z`, `--channel`, `--keep-
 `--support-at`, `--shown-at`, `--merge-supports`, `--drain-support-at` — names one model, so
 with several shaped it asks for `--only`. `--points-in-object` reads those points in the
 model's own frame, as its mesh holds it, and carries each onto the plate where the model stands
-when its edit runs, so a point stays on the model however a step before moves it (ADR 0467).
+when its edit runs, so a point stays on the model however a step before moves it (ADR 0465).
 `render --only` draws those objects alone (ADR 0458):
 
 ```sh
@@ -745,7 +745,7 @@ encrust estimate bust.stl --standard-machine --center --cut x:109.44 --arrange
 ```
 `--stage-only` lays the plate and writes `--project-out` but cuts and measures nothing: the
 report is the models with `status`, `seconds` and `stages_s`, for a run whose plate the next
-run takes on (ADR 0467).
+run takes on (ADR 0465).
 `--quick-check` reads the panel in squares of two by two pixels, as the window's background
 check does: quicker, but blind to an island near the smallest one named (ADR 0419). The
 `fits` line answers for the model where it stands, not only for its size: one small enough
@@ -1055,7 +1055,7 @@ between its steps. Runs go side by side, each on its own thread; one asked under
 going is answered as failed at once. What one run made, the next
 reuses: a file read, each plate after each edit, each model as cut and each plate's check, kept
 by the hash of what made it, so a run that changes its tenth step pays from the tenth step on;
-a project it wrote is taken back as the plate it wrote. Nothing is kept on disk (ADR 0467).
+a project it wrote is taken back as the plate it wrote. Nothing is kept on disk (ADR 0465).
 
 ```sh
 printf '%s\n' '{"id":1,"args":["estimate","bust.stl","--standard-machine","--hollow","2"]}' | encrust serve
@@ -1066,7 +1066,7 @@ printf '%s\n' '{"id":1,"args":["estimate","bust.stl","--standard-machine","--hol
 The command line as tools for a chat client that speaks the Model Context Protocol over
 stdio. The client starts it; each tool runs a run of one `encrust serve` it keeps going —
 `--encrust PATH`, else the one beside the server, else the one on the `PATH` — started anew
-if it ends, and answers with its report (ADR 0455, 0467).
+if it ends, and answers with its report (ADR 0455, 0465).
 Jobs are kept under the user's cache directory, or `--jobs DIR`, each revision as `N.toml`
 with the report of its check as `N.json`, the flags it stages with as `N.args.json` and the
 recipe its check ran as `N.recipe.toml`, and the autopilot's own check of the model as
@@ -1132,7 +1132,7 @@ the steps for every object, then a run per group of steps naming the same object
 plate the one before wrote with `--only`, and is kept as the plate the last left (ADR 0458);
 each run but the last is `--stage-only`. A new job keeps the points a client gives in each
 object's own frame, carried there by the latest check's `frame`, and checks with
-`--points-in-object`, so a point stays on its object whatever moves it (ADR 0467).
+`--points-in-object`, so a point stays on its object whatever moves it (ADR 0465).
 `set_shape` — scale, combine with other models, label in a font, cut with a sized joint or
 upright, split, part off, arrange, mirror, move, copies, relief — `set_repair` — the repair, its
 seam, shell and weld limits, faces flipped or dropped and shells dropped by number, bridges —

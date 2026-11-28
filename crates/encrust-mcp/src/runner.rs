@@ -1,5 +1,5 @@
 //! Runs the `encrust` command line in one `encrust serve` it keeps going, a line of JSON a run,
-//! and reads the one document each run prints (`docs/cli.md`, "Serve"; ADR 0467).
+//! and reads the one document each run prints (`docs/cli.md`, "Serve"; ADR 0465).
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};

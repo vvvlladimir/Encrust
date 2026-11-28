@@ -82,7 +82,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   # One id for every binary of the release, so the window and the command line share the
-  # orientation searches each keeps (ADR 0466).
+  # orientation searches each keeps (ADR 0464).
   ENCRUST_BUILD_ID: ${{ github.sha }}
 
 jobs:

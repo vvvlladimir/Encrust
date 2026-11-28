@@ -1,5 +1,5 @@
 //! `encrust serve`: one process that runs many invocations, each asked for as a line of JSON on
-//! stdin and answered as one on stdout, keeping what one run made for the next (ADR 0467).
+//! stdin and answered as one on stdout, keeping what one run made for the next (ADR 0465).
 
 use std::collections::HashMap;
 use std::ffi::OsString;

@@ -1,5 +1,5 @@
 //! Check's answers on a saved plate: every object of it measured, those `--only` names
-//! answered, as the window's Fix all on a selection (ADR 0465).
+//! answered, as the window's Fix all on a selection (ADR 0459).
 
 use std::path::Path;
 

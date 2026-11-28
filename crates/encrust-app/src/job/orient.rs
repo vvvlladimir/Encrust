@@ -20,7 +20,7 @@ mod seen;
 
 use seen::Seen;
 
-/// Where searches are kept, shared with the command line built beside the window (ADR 0466).
+/// Where searches are kept, shared with the command line built beside the window (ADR 0464).
 static KEPT_POSES: LazyLock<Option<PathBuf>> =
     LazyLock::new(|| kept_poses_folder(agent_link::cache_dir().as_deref()));
 

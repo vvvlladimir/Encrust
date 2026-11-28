@@ -1,5 +1,5 @@
 //! What is handed to the window after a tool has answered: one line after another, in the
-//! order the revisions were kept, none of them waited for (ADR 0467).
+//! order the revisions were kept, none of them waited for (ADR 0465).
 
 use std::future::Future;
 use std::pin::Pin;

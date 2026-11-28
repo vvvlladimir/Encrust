@@ -1,5 +1,5 @@
 //! A long call answered as a task where the client takes tasks: the call is handed a task id at
-//! once and the client polls for the answer (the MCP Tasks extension, ADR 0467).
+//! once and the client polls for the answer (the MCP Tasks extension, ADR 0465).
 
 use std::time::{Duration, Instant};
 

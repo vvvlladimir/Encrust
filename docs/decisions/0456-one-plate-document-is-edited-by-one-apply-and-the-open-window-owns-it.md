@@ -34,7 +34,8 @@ reorder.
   manifest stays at version 7.
 - **The open window owns the plate.** It counts a `version` on every edit, undo and redo. The
   server asks for the plate, builds on it and hands back the edits with the version they were
-  built on; a window that moved on answers `stale`, and the server rebuilds once.
+  built on; a window that moved on answers `stale` and applies nothing, and the revision
+  stands on its own plate, which the window is shown instead.
 
 ## Consequences
 

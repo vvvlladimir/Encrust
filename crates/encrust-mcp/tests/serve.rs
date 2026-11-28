@@ -857,7 +857,7 @@ async fn window_answering(
 }
 
 /// Once the window has read `lines` lines, and a moment more for the server to take the last
-/// answer: what is handed to it goes after the tool has answered (ADR 0467).
+/// answer: what is handed to it goes after the tool has answered (ADR 0465).
 async fn until_read(read: &AtomicUsize, lines: usize) {
     while read.load(Ordering::SeqCst) < lines {
         tokio::time::sleep(Duration::from_millis(10)).await;

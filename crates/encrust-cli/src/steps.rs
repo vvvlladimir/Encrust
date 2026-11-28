@@ -1,5 +1,5 @@
 //! What a long-running `encrust serve` keeps between runs: files read, plates after each edit
-//! and the projects it wrote, each under the hash of what made it (ADR 0467).
+//! and the projects it wrote, each under the hash of what made it (ADR 0465).
 
 use std::collections::HashMap;
 use std::fmt;
