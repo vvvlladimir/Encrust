@@ -236,6 +236,10 @@ jobs:
       - name: Architecture
         run: cargo run -q -p xtask --locked -- arch
 
+      # Every relative link in the Markdown resolves, anchor and all (ADR 0466).
+      - name: Links
+        run: cargo run -q -p xtask --locked -- links
+
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-hakari

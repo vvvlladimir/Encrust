@@ -103,3 +103,29 @@ fn block_comment_lines_do_not_count() {
     let text = format!("/*\n{comment} */\nfn a() {{}}\n");
     assert!(kinds(&text).is_empty());
 }
+
+#[test]
+fn a_page_and_a_record_are_held_to_their_own_line_counts() {
+    let lines = |count: usize| "words\n".repeat(count);
+    assert!(measure("docs/design/a.md", &lines(300)).is_empty());
+    assert_eq!(
+        measure("docs/design/a.md", &lines(301))[0].kind,
+        Kind::Page,
+        "a page past 300 lines"
+    );
+    assert!(measure("docs/decisions/0001-a.md", &lines(100)).is_empty());
+    assert_eq!(
+        measure("docs/decisions/0001-a.md", &lines(101))[0].kind,
+        Kind::Record,
+        "a record past 100 lines"
+    );
+}
+
+#[test]
+fn the_decisions_index_template_and_archive_are_not_held() {
+    assert!(held_document("docs/design/supports.md"));
+    assert!(held_document("docs/decisions/0001-a.md"));
+    assert!(!held_document("docs/decisions/README.md"));
+    assert!(!held_document("docs/decisions/0000-template.md"));
+    assert!(!held_document("docs/decisions/archive/0009-a.md"));
+}

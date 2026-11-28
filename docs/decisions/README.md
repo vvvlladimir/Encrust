@@ -22,12 +22,12 @@ deliberately rather than drifted away from.
   it is editable — rewrite, renumber or delete it. Once committed, only its Status changes
   and a new ADR supersedes it — unless the new decision continues it: one taken in the same
   piece of work, or a correction of it before anything else builds on it, is folded into
-  that ADR rather than written beside it. A record that has been fully superseded may later
-  be deleted, but only in a commit that moves its argument into the successor and leaves no
-  reference behind.
+  that ADR rather than written beside it. A record superseded whole moves, unchanged, to
+  `archive/` and to *Replaced outright* below (ADR 0466); its number is kept.
 - Status is `Proposed`, `Accepted`, `Superseded by NNNN` or `Deprecated`. The index
   gives it in short — the word and the numbers that amend it; what each changed is the
-  record's own Status line. A record superseded whole moves to *Replaced outright*.
+  record's own Status line.
+- At most 100 lines a record, 300 a page in `docs/`: `cargo xtask hygiene` holds both.
 - *Alternatives considered* carries the honest cost of the option that won, not only of
   the ones that lost.
 
@@ -76,6 +76,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0398](0398-the-browser-build-is-opened-in-chromium-before-and-after-it-ships.md) | The browser build is opened in Chromium before it ships and once a week after | Proposed |
 | [0399](0399-a-reload-opens-a-newer-browser-build-and-the-page-keeps-the-module.md) | A reload opens a newer browser build, and the page keeps the module it downloaded | Proposed |
 | [0288](0288-the-windows-binaries-carry-their-c-runtime-and-the-window-no-console.md) | The Windows binaries carry their C runtime, and the window opens no console | Accepted |
+| [0466](0466-documents-are-held-to-a-size-their-links-resolve-and-a-replaced-record-is-archived.md) | Hold documents to a size, check their links, and archive a record replaced whole | Proposed |
 
 ### Geometry
 
@@ -555,21 +556,21 @@ Grouped by what the decision governs; the number is still the order it was taken
 
 ### Replaced outright
 
-Superseded whole; read the successor. Kept for the argument it records.
+Superseded whole; read the successor. Kept in `archive/` for the argument it records.
 
 | # | Decision | Status |
 |---|---|---|
-| [0009](0009-coverage-anti-aliasing.md) | Sub-scanline coverage anti-aliasing | Superseded by 0021 |
-| [0046](0046-ctb-layer-data-is-written-in-the-clear.md) | `.ctb` layer data is written unencrypted | Superseded by 0365 |
-| [0060](0060-a-lattice-is-boxes-clipped-to-the-cavity.md) | A lattice is boxes clipped to the cavity, not a field | Superseded by 0302 |
-| [0097](0097-a-project-is-a-zip-of-a-manifest-and-the-meshes.md) | A project is a zip of a JSON manifest and the meshes | Superseded by 0191 |
-| [0108](0108-the-machine-is-drawn-from-the-build-volume.md) | The build platform is drawn from the build volume, not loaded from a model | Superseded by 0219 |
-| [0112](0112-resolve-the-3mf-graph-ourselves.md) | 3MF is parsed with `threemf2`, and its graph resolved here | Superseded by 0395 |
-| [0132](0132-the-shipped-asset-is-the-preset.md) | The shipped TOML is the preset, and the constructor mirrors it | Superseded by 0335 |
-| [0138](0138-the-destination-lives-on-the-slice-button.md) | The destination lives on the Slice button | Superseded by 0157 |
-| [0151](0151-the-preview-shows-a-source-not-a-plate.md) | Let the preview show a source, which is either a plate or a file | Superseded by 0294 |
-| [0173](0173-a-pull-request-runs-linux-and-main-runs-the-rest.md) | A pull request runs Linux, and main runs the rest | Superseded by 0273 |
-| [0178](0178-a-project-names-its-cavities-and-the-engine-opens-it.md) | A project names its cavities, and the engine opens it into a plate | Superseded by 0191 |
-| [0202](0202-an-opened-file-closes-when-the-plate-changes.md) | An opened sliced file closes when the plate changes | Superseded by 0294 |
-| [0223](0223-a-cut-is-pinned-by-a-shell-and-a-drain.md) | Pin a cut by an added shell and a drain hole | Superseded by 0306 |
-| [0254](0254-the-shipped-presets-are-tuned-on-prints.md) | Ship presets tuned on prints, and let Heavy stand fewer, thicker supports | Superseded by 0323 |
+| [0009](archive/0009-coverage-anti-aliasing.md) | Sub-scanline coverage anti-aliasing | Superseded by 0021 |
+| [0046](archive/0046-ctb-layer-data-is-written-in-the-clear.md) | `.ctb` layer data is written unencrypted | Superseded by 0365 |
+| [0060](archive/0060-a-lattice-is-boxes-clipped-to-the-cavity.md) | A lattice is boxes clipped to the cavity, not a field | Superseded by 0302 |
+| [0097](archive/0097-a-project-is-a-zip-of-a-manifest-and-the-meshes.md) | A project is a zip of a JSON manifest and the meshes | Superseded by 0191 |
+| [0108](archive/0108-the-machine-is-drawn-from-the-build-volume.md) | The build platform is drawn from the build volume, not loaded from a model | Superseded by 0219 |
+| [0112](archive/0112-resolve-the-3mf-graph-ourselves.md) | 3MF is parsed with `threemf2`, and its graph resolved here | Superseded by 0395 |
+| [0132](archive/0132-the-shipped-asset-is-the-preset.md) | The shipped TOML is the preset, and the constructor mirrors it | Superseded by 0335 |
+| [0138](archive/0138-the-destination-lives-on-the-slice-button.md) | The destination lives on the Slice button | Superseded by 0157 |
+| [0151](archive/0151-the-preview-shows-a-source-not-a-plate.md) | Let the preview show a source, which is either a plate or a file | Superseded by 0294 |
+| [0173](archive/0173-a-pull-request-runs-linux-and-main-runs-the-rest.md) | A pull request runs Linux, and main runs the rest | Superseded by 0273 |
+| [0178](archive/0178-a-project-names-its-cavities-and-the-engine-opens-it.md) | A project names its cavities, and the engine opens it into a plate | Superseded by 0191 |
+| [0202](archive/0202-an-opened-file-closes-when-the-plate-changes.md) | An opened sliced file closes when the plate changes | Superseded by 0294 |
+| [0223](archive/0223-a-cut-is-pinned-by-a-shell-and-a-drain.md) | Pin a cut by an added shell and a drain hole | Superseded by 0306 |
+| [0254](archive/0254-the-shipped-presets-are-tuned-on-prints.md) | Ship presets tuned on prints, and let Heavy stand fewer, thicker supports | Superseded by 0323 |

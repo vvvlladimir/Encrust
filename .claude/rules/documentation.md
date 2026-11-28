@@ -29,6 +29,7 @@ Code holds none of it beyond a one-line pointer. One fact lives in one file; els
 - Edit over add, delete over append; nothing for a case that does not exist yet.
 - Argument, not narration: no diaries, no retelling of a step, no restating the crate map.
 - A doc that stops matching the code is fixed or deleted in the commit that broke it.
+- A page past 300 lines or a record past 100 is split first (`cargo xtask hygiene`).
 - A change a user can see updates its `docs/features/` page in the same commit.
 - An ADR is one decision, `NNNN-<slug>.md` numbered without gaps, from `0000-template.md`
   with every heading, under a page; the rest is `docs/decisions/README.md`.
