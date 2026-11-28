@@ -56,7 +56,7 @@ under it. Both count one contact on open detail, or on paint, as one (ADR 0409, 
 
 The model's length is the cube root of its bounding box, which does not turn with it, so
 dividing by it changes no ranking — it only stops the weights meaning different things at
-different sizes. Lower total wins. `orient-lab` (`docs/cli.md`) is what checks the weights.
+different sizes. Lower total wins. `orient-lab` (`docs/cli/labs.md`) is what checks the weights.
 
 A model on supports is lifted off the plate, so its underside hangs like any other
 surface. Only a model printed straight on the plate rests on it: there a downward face

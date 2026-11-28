@@ -1,0 +1,191 @@
+# Changing the shape
+
+Part of [what Encrust can do](../features.md).
+
+## Cut
+- Cut a model with a plane. Position the plane by height from the plate or by an offset
+  from the centre of mass.
+- The cut only divides: the halves keep the model's drain holes and channels, cut into them.
+  A model whose holes cannot be cut into it exactly is left whole, and the window says so.
+- **Join the halves** so they glue back true, choosing one of four kinds:
+  - **dowels**: sockets in both halves, with the dowels printed beside them, so both cut
+    faces stay flat and can carry the supports where the glue hides them;
+  - **pins**: pins on the lower half that go into the upper;
+  - **magnets**: a socket in each half for every disc magnet, sized to the magnet;
+  - **key**: a tongue round the cut face of the lower half that goes into a groove in the
+    upper, for hollow walls too thin for a peg.
+- Every separate piece of the cut face gets its own pins, dowels or magnets, placed as far
+  apart as it allows and only where both halves are deep enough to take a socket. Pegs can
+  be sized from the width of each piece, with a gap you set. One peg can be made narrower,
+  so the halves go together only one way.
+- In a hollow model a pillar carries a socket over the cavity. Sockets are part of the
+  half, not drain holes. The halves are built off the drawing thread, and the stage notice
+  says how many went in and which pieces had no room. A half with pins or a tongue is not
+  laid flat on its cut.
+- Lay each half flat on its cut face.
+- **Split into its parts**: bodies that touch only at a corner or along an edge become
+  separate parts. A cavity, and the lattice in it, stay with their body. Pieces smaller than
+  a size you set are scraps: one touching a part is joined to it, and a stray one is dropped
+  rather than handed back as a part of its own. **Mark a part** and click on a thin part of
+  the model, and Split cuts that part off flat where it narrows into the rest, leaving the
+  rest of the surface as it was. A part only a fold of a scan's surface joins to the rest,
+  with no material between them, is cut out whole along the gap round it; with no narrow join from the mark the stage notice says so
+  and nothing is cut. The split runs off the drawing thread, and the stage notice says what
+  it joined and dropped.
+- A piece the cut leaves broken is repaired automatically. Undo puts the original back.
+
+## Relief (texture, text and combining models)
+- Three modes, switched at the head of the panel, each with its own settings and its own
+  button at the foot.
+- **Texture:** press the model's own texture, one of **twelve built-in textures** (leather,
+  matte grain, carbon, basket weave, honeycomb, hex blocks, reptile, ripples, wood, bark,
+  stone, rock), or **any picture** tiled over the model from three sides, into its
+  surface. Set the depth (a negative depth sinks the picture in), the tile size, the angle
+  and the precision. The model's own texture needs a model with UVs (OBJ or 3MF).
+- The picture can be **inverted** (black raised, white left), **smoothed** to soften a
+  noisy photo, and pressed **symmetrically** about mid grey, so white raises the surface,
+  black sinks it and the model keeps about its size. The view shows the picture inverted
+  and smoothed, as it will be pressed.
+- **Leave flat:** faces within an angle you set of facing the plate, or of facing straight
+  up, keep their shape, and the relief stops square at their edge — a base the model stands
+  on stays flat.
+- **Where:** paint the faces to press with a brush, alt to erase. Once a model has any
+  face painted, the texture is pressed into the painted faces only, and the view shows it
+  only there; the rest of the model keeps its own mesh untouched, and the press takes as
+  long as the painted area, not the model. The relief tapers to nothing over a fraction of
+  a millimetre at the edge of the paint. While the brush is on, nothing painted shows and
+  presses nothing; with it off, nothing painted presses the whole model. The
+  painting is saved with the project and cleared when the model is reshaped.
+- A hollowed model keeps its cavity through a press: the cavity is cut again, at the same
+  wall and with the same blockers, holes and channels, into the pressed surface. Its
+  supports are not kept.
+- **Text:** click a model to write there, **raised** out of the surface or **sunk** into
+  it, several lines if you like. Pick the **font** from the ones installed on your computer
+  or the built-in IBM Plex Sans — type in the font field to find one by name — and set the
+  letter height, the depth and the angle; a preview under the cursor shows what the click
+  will write. **Flat** letters measure the
+  depth from the face where you click and follow it no further than that depth, so nothing
+  beside them is cut. **On the surface** bends every letter onto the face under it, so it
+  stands the full depth out of a curved face or into it everywhere; on a steep slope the
+  depth is measured along the direction you clicked from. Text is only ever cut
+  exactly: a torn model is patched where it is broken first, one no patch can close is
+  refused, and the model is left as it was.
+  Scripts that join their letters (Arabic, Devanagari) are not shaped. The browser build
+  offers only the built-in font.
+- **Combine:** pick two or more models — the panel lists them in the order picked and what
+  each does — move them into place with the on-screen gizmo, and **Union** them into one, **Subtract** the others from the one picked
+  first, or **Intersect** them to keep only what they share. Closed models keep their sharp
+  edges, a model made of parts pushed into each other included; a torn or folded model is
+  patched where it is broken and combined exactly too. Only one no patch can close is
+  combined through a field, its edges rounded to the lattice the notice names.
+- Text and Combine replace the model; its supports, cavity, holes, own settings and
+  texture are not kept, and Undo puts the original back. The result stands on the plate the
+  models were taken from. Cmd click picks a model in Text mode without writing.
+- A press, a stamp, a combination, a cut or a split runs off the drawing thread and can be
+  cancelled from the panel; a cancelled press stops inside the model it is on rather than
+  finishing unseen. If the model is moved, resized, replaced or undone meanwhile, the
+  result is dropped and the stage notice says so.
+- While a press of one model, a combination or a split runs, the panel shows how much of
+  it is done and the step it is on: a combination reads the models one by one, combines
+  them and builds the result. A cut, a press into painted faces and a press of several
+  models at once show a running bar only.
+- The mode and the built-in texture chosen are remembered between runs.
+
+## Hollow
+- Hollow a model with a wall thickness and precision you choose. The thickness is the
+  wall at its thinnest: on a coarse precision the wall comes out up to half a lattice step
+  thicker rather than thinner than asked.
+- The cavity holds only what can drain: a pocket smaller than a 3 mm drain hole's ball is
+  left solid, and nothing of the cavity lands outside the model or loose inside it, even on
+  a mesh with a stray film or shells crossing each other.
+- A model made of overlapping parts gets one cavity through them rather than a cavity per
+  part with walls along the faces where they meet, so it needs fewer drain holes.
+- **Inside** grows the wall inward and leaves the outside untouched. **Outside** grows it
+  outward, which gives you a mould of the model; a mould takes no infill and keeps no
+  wall solid, so the panel hides both.
+- **Bottom through** grows the wall inward like Inside and cuts away the floor the model
+  stands on, so the resin runs out with no drain hole and the model shows the opening. It
+  follows the plate: turn the model and it asks to be hollowed again. On the command line
+  and through the agents' server a model scaled, or turned with its floor open, after it was
+  hollowed is hollowed again at once to the same wall. Standing on the plate
+  the cavity stays sealed until the print comes off, so add a small vent near the top. On a
+  model with holes in its surface the floor is still drawn, though the layers are open.
+- **Infill** inside the cavity, or leave it empty. Every pattern takes two numbers, the
+  cell size and the density, the share of the cavity the lattice fills; the panel shows how
+  thick the walls or struts come out and warns when they are too thin to print.
+  - **Hive** (hexagonal cells) and **Grid** (square cells) stand on the plate, each cell
+    joined to its neighbours by round holes sized to the cell, so one drain hole empties
+    every cell. Walls come out flat and holes round, at any precision.
+  - **Scaffold** is struts on the edges of a cube stood on its corner. None of them is
+    level, so none starts in mid-air, and it braces the part sideways too.
+- **Keep solid:** click spots on the model where the wall must stay solid (blockers). A
+  blocker fits the thickness of the model where you click, or takes a size you set, which
+  is how far it reaches past the wall into the cavity. Shift-click runs a rod on from the
+  last blocker, to keep a whole limb solid. On the command line, `--keep-solid`.
+- **Keep thin parts solid:** a switch in Keep solid, off at first, keeps the wall solid
+  wherever the model is thinner than the thickness you set, so fingers, limbs and blades
+  are not hollowed; a mould takes it too. On the command line, `--keep-solid-under`, and in
+  a plate file's `hollow` and a recipe's hollow step, `keep_solid_under_mm`.
+- With one model picked, the settings you change are that model's own and are there again
+  when you come back to it; with none picked they are the plate's, which every other model
+  uses. Fixed size or Fit to thickness, and the size, are the window's: whichever model is
+  picked, and the same after a restart. You can save settings as named presets.
+- While it runs, the panel names the step the model is on and shows how much of the run is
+  done.
+- **Cancel** stops a run inside the model it is on, not only between models.
+- Undo with **Make solid again**.
+
+## Drain
+- **Drill** a hole, with size, depth and taper, wherever you click: into a model or its
+  raft. A click passes through a support tree; a support whose tip the hole drills out goes.
+  A click on a hole already drilled at least as wide adds nothing; a wider hole over it is
+  drilled, and so is one drilled on from its floor or wall, a narrower step for instance. A
+  hole in the raft gets no plug.
+- A hole or a channel cuts only the model it was made in and the raft under it, which the
+  viewport shows open as they print, and never a support tree: a model set down in another's
+  hole is printed whole. The cut is made for real in the
+  background a moment after each change; a model that cannot be read as a solid, even
+  mended, keeps an approximate cut that also reaches what stands in it, and the window
+  says so.
+- A hole or a channel is **round** or a **polygon** of 3 to 12 sides that you can turn about
+  its axis: turn a corner to the top of a hole in a side wall and its roof prints without
+  sagging.
+- A hole you click into a hollow model stops at the depth you set: it opens the cavity only
+  if that depth reaches past the wall, and **Check drainage** says if it does not. Holes that
+  **Auto** chooses, and those a trapped pocket's button drills, always go through into the
+  cavity. A hole drilled before hollowing is part of the model's shape: it keeps its depth
+  and its plug, the cavity keeps a wall around it, and it does not drain.
+- **Plugs:** every hole gets a plug standing on the plate beside its model as soon as it is
+  cut, at the nearest spot clear of every model, support and raft, and on the plate wherever
+  there is room left on it; where there is none, it stays beside its model and the window
+  says so. Each plug is numbered after its hole. The plugs are made again when you add or clear holes, hollow
+  the model or change the gap. A plug is what the hole took out of the wall, narrower all round by the gap you
+  set (0.15 mm by default): the very piece of the model it took, so a hole over a cone's tip
+  or an edge gives that tip or edge, and it closes flush. A hole drilled over an earlier one
+  takes a plug with that hole through it, which the earlier hole's own plug closes; one
+  wholly inside an earlier hole needs and gets no plug of its own. A tapered
+  plug the gap narrows to nothing before its end stops there; a hole whose mouth the gap
+  closes gets no plug, the window says so, and the other holes keep theirs. A model
+  with flaws in its surface is mended for this first; one that cannot be mended gets plugs that follow its surface only
+  approximately, and the window says so. The plugs are cut in the background, the model read
+  once for them and for its holes, with a notice at the foot of the view saying how far it has
+  got and a Cancel that leaves the holes cut approximately and the new ones without plugs;
+  the plugs appear once the holes are out, so a dense model keeps its old plugs for a moment after you change the holes or the gap; while you
+  drag the gap, they follow when you let go. If the resin's tolerance compensation is off,
+  its offsets are allowed for so the fit prints as set. Plugs are models like any other; a project opens with the plugs it was saved with,
+  and a copied model gets plugs of its own.
+- **Channel:** dig a tube of the hole's width and outline through a path of points, open
+  only at its two ends.
+- The hole's size, depth, taper and outline are the window's, kept after a restart, for
+  whichever model you click; one picked model keeps its own plug gap, as in **Hollow**.
+- **Check drainage:** Encrust follows the air through every layer and finds every pocket
+  of resin with no way out, with a bar and Cancel, behind a wall as thin as a few hundredths
+  of a millimetre. Pockets are painted in the view, and
+  you can see through the model to find them.
+- **Drill a hole into each** pocket automatically, at its lowest point.
+- **Auto**, beside Check drainage, finds the holes itself in the picked models as they stand,
+  hollowed, turned and lifted: a drain low on each pocket of trapped resin and a vent high on
+  it, each kept only once a fresh scan shows the pocket empty, as `--drain-at auto` does. It
+  runs with a bar and Cancel; the holes are drilled as clicks drill them, with their plugs,
+  one undo takes them all back, and a pocket no hole can drain stays painted red.
+- Drain settings can be saved as presets too.

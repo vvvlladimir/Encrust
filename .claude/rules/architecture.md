@@ -20,7 +20,7 @@
 8. **Optimise on evidence:** a kept `criterion` benchmark decides.
 9. **The CLI keeps pace with the window.** Everything the window does, `encrust-cli` does
    through the same core call; the window holds only input and drawing. A feature lands in
-   both in one change, its flag in `docs/cli.md`.
+   both in one change, its flag in its `docs/cli/` page.
 
 The dependency graph is `docs/architecture.md`: read it before moving a type or adding a
 crate; an edge it does not draw is forbidden, and `cargo xtask arch` checks it.

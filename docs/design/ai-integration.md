@@ -214,7 +214,7 @@ reliably, which the autopilot covers: it asks the model only what the engine can
 
 ## How quality is measured
 
-`agent-lab` (ADR 0455; `docs/cli.md`) prepares each model by the autopilot and by each
+`agent-lab` (ADR 0455; `docs/cli/labs.md`) prepares each model by the autopilot and by each
 client under test, run as its own command against `encrust-mcp`, and scores both on the
 check's report — status, islands, suction cups, trapped pockets, contacts with no room,
 resin, print time — with the client's tool calls from the server's trace and its tokens from
