@@ -56,7 +56,7 @@ under it. Both count one contact on open detail, or on paint, as one (ADR 0409, 
 
 The model's length is the cube root of its bounding box, which does not turn with it, so
 dividing by it changes no ranking — it only stops the weights meaning different things at
-different sizes. Lower total wins. `orient-lab` (`docs/cli.md`) is what checks the weights.
+different sizes. Lower total wins. `orient-lab` (`docs/cli/labs.md`) is what checks the weights.
 
 A model on supports is lifted off the plate, so its underside hangs like any other
 surface. Only a model printed straight on the plate rests on it: there a downward face
@@ -286,6 +286,12 @@ where the profile has one, and none where nothing hangs. If a contact there find
 for a column, the pose fails auto, as a cup would. All are ranked
 by the rule above on what they printed — support resin, newtons, millimetres of stack —
 and `prove` answers every finalist with what decided its place, `core_plate::rulings`.
+
+Places a person asks no support to touch (`KeepClear`, ADR 0460) are counted on each trial:
+the contacts within a radius of a point. The ranked finalists are then sorted, stably, by
+whether they lose the print and then by that count, so a pose touching fewer comes first
+unless it has a cup, a tearing pull or an overflow a sounder one has not. A pick past the
+first takes the finalist that many down.
 
 The command line orients through the same `orient_for_print`, and stands a model the search
 set on the plate the way the proof does, `stand_seated`: supports under what hangs, none if

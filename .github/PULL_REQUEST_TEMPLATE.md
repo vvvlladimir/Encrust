@@ -28,7 +28,7 @@
       an algorithm family, so it adds one in [`docs/decisions/`](../docs/decisions/) in this same
       change — or it does none of those, and needs none.
 - [ ] **Documentation.** Format detail went to [`docs/formats/`](../docs/formats/), an algorithm to
-      [`docs/design/`](../docs/design/), a CLI flag to [`docs/cli.md`](../docs/cli.md) — and the
+      [`docs/design/`](../docs/design/), a CLI flag to its page in [`docs/cli/`](../docs/cli/) — and the
       code kept at most a one-line pointer, not the explanation.
 - [ ] **A printer.** This adds or changes a profile in `assets/profiles/`, and says plainly whether
       a real machine printed the result or the numbers came from a specification.

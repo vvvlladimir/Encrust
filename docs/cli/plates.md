@@ -1,0 +1,156 @@
+# Plates: several models, a plate file, a project
+
+Part of [the command line](../cli.md).
+
+Several models go on one plate. `--arrange` spreads them over the usable plate last, once each
+stands on its supports, biggest first with their supports' footprint, and turns one longer
+than the plate about the vertical by the least that fits it (ADR 0418, 0458); one that finds no
+room is warned of and stands where it was. Without it each stands where its file put it.
+`--rotate` and `--scale` turn and size a model about its centre of mass and stand it on the
+plate, as the window's Position panel does; `--mirror x|y|z` mirrors it where its middle stays,
+`--move X,Y,Z` moves it by that much once placed, and `--copies N` prints N more of it as
+prepared, in a row beside it for `--arrange` to spread (ADR 0459). `--center` and a `--drain-at` point aim at one model, so they
+are refused for several; `--drain-at auto` drains each model on its own:
+
+```sh
+encrust slice a.stl b.stl c.stl \
+  --printer elegoo-mars-4-ultra --resin my-grey --arrange --supports light -o plate.goo
+```
+
+Several projects (`.encrust`), each the plate it was left on, are laid on one plate, the first's
+printer, resin and settings kept, and `--arrange` spreads them over the plate of `--printer` or
+else the first's printer; `--project-out` writes the plate they make (ADR 0459):
+
+```sh
+encrust slice bust.encrust base.encrust --printer elegoo-mars-4-ultra --resin my-grey \
+  --arrange -o both.goo
+```
+
+A plate file says the same per model. Paths are relative to it, every key is optional but
+`path`, and a key it does not know is an error:
+
+```toml
+printer = "elegoo-mars-4-ultra"
+resin = "my-grey"
+layer_height_mm = 0.05
+arrange = false                 # true spreads every model; it cannot be mixed with position
+
+[[model]]
+path = "a.stl"
+rotate = [0, 0, 45]             # degrees around X, Y, Z
+scale = 1.2                     # or [x, y, z]
+position = [60, 40]             # where the middle of the footprint goes, plate mm
+supports = "medium"             # any support profile `profiles list` names
+
+[[model]]
+path = "b.stl"
+hollow = { wall_mm = 2.0, mode = "internal" }   # or "external" for a mould; open_floor = true opens a shell
+# keep_solid_under_mm = 6 in `hollow` keeps the wall solid where the model is thinner, as --keep-solid-under
+```
+
+A project saved by the window slices its models as they were saved: the file holds its
+shells and its support trees, and nothing is built again (ADR 0191). A flag that shapes a
+model — `--hollow`, `--supports`, `--rotate`, `--cut`, `--mirror`, `--arrange` and the rest —
+is made as the same edit of every object of the plate, or of those `--only` names, and
+`--project-out` writes the plate they leave (ADR 0458); `--prepare`, `--recipe`, Check's
+answers, `--combine` and the island flags, which a project slices as saved, are refused.
+`--printer` and `--resin` replace the project's own. It keeps no print
+settings (ADR 0380): they are the printer's and resin's, under `--layer-height`,
+`--adaptive`, `--samples-per-layer`, `--exposure-at`, the mask flags and `--slice-window` as
+for a model. The project names
+its printer and resin by id only (ADR 0261): one that is not among your profiles has to be
+named by a flag, `--profile` and `--material` included.
+
+A project of several plates slices the plate it was saved on and says so; `--plate N`
+picks another, counted from one as the plate bar shows them, for `slice` and `estimate`.
+`slice --all-plates` writes every plate holding a model into a file of its own named after
+it, `plate-small-parts.goo` beside `plate.goo`, as the window's Slice all plates does; its
+`--json` is one document with a report per plate under `plates`:
+
+```sh
+encrust slice plate.toml -o plate.goo
+encrust slice plate.encrust --resin my-grey -o plate.goo
+encrust slice plate.encrust --plate 2 -o small.goo
+encrust slice plate.encrust --all-plates -o plate.goo
+```
+
+A flag wins over the plate file or project, which wins over the profiles' own numbers.
+
+Every object of a plate has an id, kept across saves (ADR 0456): `inspect plate.encrust` lists
+them — id, name, plate, where it stands, whether it is hollow, its support trees and the model a
+plug is for — and every model a report names carries its `id`, a piece of a cut or a copy
+named `input #id`. `--only 2,3` shapes those objects alone, on models as on a project, every
+object when left out; a point flag — `--drain-at X,Y,Z`, `--channel`, `--keep-solid`,
+`--support-at`, `--shown-at`, `--merge-supports`, `--drain-support-at` — names one model, so
+with several shaped it asks for `--only`. `--points-in-object` reads those points in the
+model's own frame, as its mesh holds it, and carries each onto the plate where the model stands
+when its edit runs, so a point stays on the model however a step before moves it (ADR 0465).
+`render --only` draws those objects alone (ADR 0458):
+
+```sh
+encrust estimate bust.stl --cut z:60 --arrange --project-out bust.encrust
+encrust inspect bust.encrust                          # ids 2 and 3, the halves
+encrust estimate bust.encrust --only 3 --hollow 2 --drain-at auto --project-out bust.encrust
+encrust slice bust.encrust --supports auto --arrange -o bust.goo
+encrust render bust.encrust --only 2 --view iso -o lower.png
+```
+
+A project's plate is edited as the window's tools edit it by `--edits FILE`, a JSON list of
+edits carried out in order before the run, each naming its object by the id the project
+keeps (`docs/design/document.md`, ADR 0456); `--project-out FILE` writes the plate they leave
+as a project. An edit that cannot be carried out stops the run and writes nothing. Models are
+staged as one such plate, an object each, and every shaping flag is an edit of it in the
+window's order (`docs/design/cli-on-document.md`, ADR 0458): `--edits` follows the flags' own
+and `--project-out` writes the plate both leave, so a flag and the same edit by `--edits` write
+one project. A recipe prepares a plate of its own, so `--edits` with `--recipe` or `--prepare`
+is refused, and `--project-out` writes the plate it prepared; a plate file takes neither yet. Besides `cut`, `move` (`by_mm`),
+`rotate` (`degrees`) and `scale` (`factors`), each `[x, y, z]`, place an object; `delete`
+takes it and its plugs off, `duplicate` (`offset_mm`, `[x, y, z]`) puts a copy beside it and
+`mirror` (`axis`, `x`, `y` or `z`) flips it in place; `split` (`smallest_mm3`, optional)
+replaces it by the bodies it is made of, and `part-off` (`at_mm`, `[x, y, z]`) cuts the part at
+that plate point off the rest; `combine` (`objects`, `op` of `union`, `difference` or
+`intersection`, and `toward`, optional `[x, y, z]`) replaces the objects by the one they make,
+the first being what a difference keeps; `label` (`object`, `text`, `at_mm`, `[x, y, z]`, and
+optional `height_mm`, `depth_mm`, `raised` (on), `follow_surface`, `angle_deg` and `font`, a
+file) writes text on the object's surface nearest that point, in IBM Plex Sans unless a font
+is named; `repair` (`method`: `"wrap"`, `"deep"` or `{"mend": "repair"}`, also `close-holes`,
+`close-small-holes` and `turn`) repairs the object's mesh as the window's Repair tool does, and `mend`
+(`flip_faces`, `drop_faces` from 0, `drop_shells` from 1, `bridge`, pairs of open edges as
+`[[a, b], [c, d]]`, all optional) does what `--flip-faces`, `--drop-faces`, `--drop-shells` and
+`--bridge` do; both drop the object's supports and cavity, and keep its plugs; `relief` (`object`,
+`depth_mm`, `image`, a picture file, and optional `tile_mm` (12), `angle_deg`, `invert`, `symmetric`,
+`smoothing_px`, `hold_bottom_deg`, `hold_top_deg` and `precision` (0.5)) presses the picture tiled
+into the object as `--relief-image` does, only into its painted faces where any are, and drops
+its supports and cavity, and keeps its plugs; `hollow` (`object`, and `settings` as the Hollow
+panel keeps them: `thickness_mm`, `mode` of `internal` or `external`, `precision`, `infill_on`,
+`infill`, and optional `open_floor`, `solid_under_mm`) hollows the object by them, which it keeps as
+its own, and keeps its supports; `drain` (`object`, and optional `at_mm`, a list of `[x, y, z]`,
+`size`, `kind`, `at-depth` where unset, `auto` and `vent`, on unless set false) drills a hole into the surface nearest each point as `--drain-at`
+does, a point nearest an edge or corner being refused, and leaves the shell to be cut when it is
+baked; `auto` then adds the holes the engine proves drain every pocket of the cavity, as
+`--drain-at auto`, with a vent on each pocket where `vent`, and an object with no cavity is
+refused; `channel` (`object`, `points_mm`, a list of `[x, y, z]`, and optional `diameter_mm`, 2 mm)
+digs a channel along the points as `--channel` does; `plugs` (`object`, optional `gap_mm`, 0.15 mm; the gap is final, in plate mm: `--drain-plugs` takes the resin's drift off the typed gap, an edit does not) lays a plug for each of the
+object's holes in a row beside it, as `--drain-plugs`, in place of those laid before;
+`orient` (`object`, and optional `goal`, `max_tilt_deg`, `clean_surface`, `pick` from 0, `plate_mm` and `low_mm`, the usable
+area it stays on as `arrange` takes it, and `printer` and `resin`, catalogue ids) runs `--orient`'s search, its best few printed on that
+printer, the standard `elegoo-saturn-4-ultra` where none is named, and stands the object the `pick`th way
+over the middle it stood over. An id is looked up in the shipped catalogue alone, so a printer or resin
+of your own folder is refused (`NoPrinter`, `NoResin`); the window's link takes the window's own;
+`supports` (`object`, and optional `profile`, a shipped support preset, `at_mm`, a list of
+`[x, y, z]`, `only_at`, `cavity`, `shown_at`, `clean_surface` and `anew`) stands supports under the object by the preset,
+the plate's active group's where unset, and a contact at the surface nearest each point; with
+`only_at` those contacts alone. `auto` sizes each support by what it holds, as `--supports auto`;
+`cavity` holds up a hollow object's cavity too, as `--support-cavity`; `shown_at`, a list of
+`{"at_mm": [x, y, z], "radius_mm": r}`, marks the side meant to be seen, as `--shown-at`; the side painted shown in the file is read only
+with `clean_surface` or strokes, as the window's Clean surface reads it; `anew` takes every support
+of the object away first, so none stands from an earlier pose;
+`arrange` (`plate_mm`, `[x, y]`, `clearance_mm` and optional `low_mm`, `[x, y]`, 0) spreads every
+visible object of the active plate over the usable area that size from that corner (the plate less
+its inset), each with its supports, turning one no slide fits, as the window's
+Arrange does; objects with no room are left where they are and named in the report.
+
+```sh
+echo '[{"edit": "cut", "object": 1, "axis": "z", "at_mm": 15, "lay_flat": true}]' > cut.json
+encrust estimate plate.encrust --edits cut.json --project-out cut.encrust --json
+```

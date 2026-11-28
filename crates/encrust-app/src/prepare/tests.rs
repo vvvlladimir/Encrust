@@ -55,7 +55,7 @@ impl Bench {
         working |= tools.hollow.poll(scene, status);
         working |= tools.drain.poll(scene, status);
         working |= tools.orient.poll(scene, &doc.plate, status);
-        working |= land_plugs(doc, tools, &mut machine.status);
+        working |= crate::drain::land_ended(doc, &mut tools.drain, &mut machine.status);
         working |= poll(doc, tools, machine, self.settled);
         let drift_mm = machine.slicing.material.compensation.fit_drift_mm();
         let asked_by = doc.history.next_edit();
@@ -124,18 +124,6 @@ impl Bench {
     }
 }
 
-/// Lays the plugs a worker has cut into the edit that asked for them, as the window does;
-/// answers whether any is still being cut.
-fn land_plugs(doc: &mut Doc, tools: &mut Tools, status: &mut Status) -> bool {
-    let plate_mm = core_geometry::Vec2::new(doc.plate.x_mm, doc.plate.y_mm);
-    for ended in tools.drain.plugs_to_land(&doc.drilling) {
-        doc.history.land(&mut doc.scene, ended.asked_by(), |scene| {
-            crate::drain::DrainTool::land_plugs(scene, &ended, plate_mm, status);
-        });
-    }
-    tools.drain.laying_plugs()
-}
-
 /// What a plate edit changes about a model, to tell the plate before from after.
 fn standing(object: &SceneObject) -> (usize, Transform, bool, usize, bool) {
     (
@@ -147,8 +135,12 @@ fn standing(object: &SceneObject) -> (usize, Transform, bool, usize, bool) {
     )
 }
 
+/// About the least cube Prepare hollows at a 2 mm wall: 28³ less 6 · 28² · 2 saves 12.5 ml,
+/// past the 10 ml floor of `core_volume::MIN_SAVED_MM3`.
+const CUBE_MM: f32 = 28.0;
+
 fn large_cube() -> Mesh {
-    cuboid(Vec3::ZERO, Vec3::splat(40.0))
+    cuboid(Vec3::ZERO, Vec3::splat(CUBE_MM))
 }
 
 #[test]
@@ -192,7 +184,7 @@ fn an_open_cube_is_repaired_first_and_then_hollowed() {
 
 #[test]
 fn a_thin_plate_is_supported_and_never_hollowed() {
-    let (mut bench, id) = Bench::with(cuboid(Vec3::ZERO, Vec3::new(60.0, 60.0, 3.0)));
+    let (mut bench, id) = Bench::with(cuboid(Vec3::ZERO, Vec3::new(30.0, 30.0, 3.0)));
     bench.start();
     bench.run_to_end();
 
@@ -408,10 +400,11 @@ fn auto_orient_waits_while_prepare_runs() {
 #[test]
 fn a_model_removed_while_it_ran_is_not_counted() {
     let (mut bench, gone) = Bench::with(large_cube());
-    let summary = ImportSummary::made(diagnose(&large_cube()));
+    let small = cuboid(Vec3::new(50.0, 0.0, 0.0), Vec3::new(60.0, 10.0, 10.0));
+    let summary = ImportSummary::made(diagnose(&small));
     let model = Imported::new(
         "other".to_owned(),
-        Arc::new(large_cube()),
+        Arc::new(small),
         Transform::default(),
         summary,
     );

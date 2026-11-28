@@ -1,5 +1,5 @@
-//! Size limits held by a ratchet (`.claude/rules/code-style.md`): a function, a file or an
-//! inline test module past its limit fails unless the baseline already lists it at that size.
+//! Size limits held by a ratchet (`.claude/rules/code-style.md`, `documentation.md`): a function,
+//! a file, an inline test module or a document past its limit fails unless the baseline lists it.
 
 mod scan;
 #[cfg(test)]
@@ -70,7 +70,7 @@ pub fn run(args: &Args) -> Result<()> {
     report(&verdict, scoped);
     if !verdict.grown.is_empty() {
         bail!(
-            "{} over its limit: split it, see .claude/rules/code-style.md",
+            "{} over its limit: split it, see .claude/rules/code-style.md or documentation.md",
             verdict.grown.len()
         );
     }
@@ -83,10 +83,10 @@ pub fn run(args: &Args) -> Result<()> {
     Ok(())
 }
 
-/// Every source the limits hold: `crates/*/src`, test files apart.
+/// Every file the limits hold: `crates/*/src` with test files apart, and `docs/`.
 fn sources(root: &Path) -> Result<Vec<String>> {
     let mut found = Vec::new();
-    let mut pending = vec![root.join("crates")];
+    let mut pending = vec![root.join("crates"), root.join("docs")];
     while let Some(dir) = pending.pop() {
         for entry in fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))? {
             let path = entry?.path();
@@ -107,14 +107,29 @@ fn relative(root: &Path, path: &Path) -> Option<String> {
     let rel = absolute.strip_prefix(root).ok()?;
     let rel: Vec<_> = rel.iter().map(|part| part.to_string_lossy()).collect();
     let rel = rel.join("/");
-    let held = rel.starts_with("crates/")
-        && rel.contains("/src/")
-        && absolute
-            .extension()
-            .is_some_and(|extension| extension == "rs")
-        && !rel.ends_with("/tests.rs")
-        && !rel.contains("/tests/");
+    let extension = absolute
+        .extension()
+        .and_then(|extension| extension.to_str());
+    let held = match extension {
+        Some("rs") => {
+            rel.starts_with("crates/")
+                && rel.contains("/src/")
+                && !rel.ends_with("/tests.rs")
+                && !rel.contains("/tests/")
+        }
+        Some("md") => held_document(&rel),
+        _ => false,
+    };
     held.then_some(rel)
+}
+
+/// A page under `docs/`, the decisions' index, template and archive apart: the index grows by a
+/// line a record, and an archived record is never read for work.
+fn held_document(rel: &str) -> bool {
+    rel.starts_with("docs/")
+        && rel != "docs/decisions/README.md"
+        && rel != "docs/decisions/0000-template.md"
+        && !rel.starts_with("docs/decisions/archive/")
 }
 
 fn tally(root: &Path, paths: &[String]) -> Result<Tally> {
