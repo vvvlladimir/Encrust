@@ -107,12 +107,17 @@ pub(super) struct InHand {
     pub(super) auto_source: Option<String>,
     /// The support profile an edit is saved over.
     pub(super) source: Option<String>,
+    /// The group's profile was saved again since the group took it up (ADR 0468).
+    pub(super) behind: bool,
 }
 
 pub(super) fn in_hand(window: &Window, active: &Row) -> InHand {
     let catalogue = &window.machine.slicing.catalogue;
     let tool = &window.tools.supports;
     let current = &tool.profile;
+    let linked = (tool.groups.get(usize::from(tool.active)))
+        .and_then(|group| group.link.as_ref())
+        .map(|link| link.id.clone());
     // On Shape the automatic preset opens into the shapes it builds to, each its own.
     let shaping = *window.tool == Tool::Shape;
     let sizing = tool.auto.as_ref().filter(|_| !shaping);
@@ -144,6 +149,9 @@ pub(super) fn in_hand(window: &Window, active: &Row) -> InHand {
         in_auto: tool.auto.is_some(),
         matching,
         auto_source,
-        source: saved_as(catalogue, current).map(|entry| entry.id.clone()),
+        source: linked
+            .filter(|id| catalogue.support(id).is_ok())
+            .or_else(|| saved_as(catalogue, current).map(|entry| entry.id.clone())),
+        behind: tool.is_behind(tool.active, catalogue),
     }
 }

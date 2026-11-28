@@ -38,6 +38,14 @@ fn tetrahedron() -> Imported {
     )
 }
 
+/// One frame's look at the catalogue, as the window takes it.
+fn follow(parts: &mut Parts) {
+    let catalogue = &parts.machine.slicing.catalogue;
+    (parts.tools.supports)
+        .follow_catalogue(catalogue, &mut parts.doc.scene)
+        .expect("profiles merge");
+}
+
 fn with_a_model() -> (Parts, ObjectId) {
     let mut parts = Parts::of(Doc::default(), Tool::Hollow);
     let id = parts.doc.scene.insert(tetrahedron());
@@ -67,9 +75,15 @@ fn an_edit_to_the_support_profile_stays_on_the_picked_model_until_it_is_saved() 
     assert_eq!(parts.tools.supports.profile.middle.diameter_mm, plate_mm);
 
     // Saved over the profile it was taken from: now it is everybody's.
+    parts.machine.slicing.catalogue = crate::settings::fixtures::writable("scope-saved");
+    follow(&mut parts);
     editing_supports(&mut parts.window(), |window| {
-        window.tools.supports.saved = Some(window.tools.supports.profile.clone());
+        let edited = window.tools.supports.profile.clone();
+        (window.machine.slicing.catalogue)
+            .save_support("medium", &edited)
+            .expect("the directory takes it");
     });
+    follow(&mut parts);
     assert_eq!(
         width_of(&parts, second),
         plate_mm + 1.0,

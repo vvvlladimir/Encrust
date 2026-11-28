@@ -97,4 +97,10 @@ pub enum ProfileError {
         larger: &'static str,
         larger_value: f32,
     },
+
+    #[error("cannot carry edits over a saved profile: a value does not read back")]
+    Rebase {
+        #[source]
+        source: serde_json::Error,
+    },
 }

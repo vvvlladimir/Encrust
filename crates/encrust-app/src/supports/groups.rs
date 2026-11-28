@@ -2,7 +2,7 @@ use super::{FIRST_GROUP, SHAPES, SupportGroup, SupportTool};
 use crate::scene::{OwnSettings, Scene, SceneObject};
 use anyhow::Result;
 use core_document::orient_plan;
-use core_engine::project::own_table;
+use core_engine::project::{Link, is_built_to, own_table};
 use core_engine::{SupportPlan, SupportShapes};
 use printer_profiles::{AutoProfile, Catalogue, Raft, SupportProfile};
 
@@ -170,30 +170,6 @@ impl SupportTool {
         }
     }
 
-    /// Takes on a profile that has just been saved: the plate's numbers of that name
-    /// become the saved ones, so every model built to it follows, and a model whose own
-    /// are now no different lets go of them. A model keeping other edits keeps them.
-    pub fn adopt_saved(&mut self, scene: &mut Scene) {
-        let Some(saved) = self.saved.take() else {
-            return;
-        };
-        if self.profile.name == saved.name {
-            self.profile = saved.clone();
-        }
-        for group in &mut self.groups {
-            if group.profile.name == saved.name {
-                group.profile = saved.clone();
-            }
-        }
-        let table = self.table();
-        for object in scene.objects_mut() {
-            object
-                .own
-                .supports
-                .retain(|group, own| table.get(*group as usize).is_some_and(|plate| plate != own));
-        }
-    }
-
     /// Takes up the profile the panel's list had chosen: the group built to it becomes
     /// the one in hand, and one is made for it when there is none. What already stands
     /// stays in the group it stands in, built as it was. See `docs/decisions/0247`.
@@ -201,12 +177,12 @@ impl SupportTool {
     /// Chosen again, the profile in hand goes back to what is saved, on the picked models
     /// too. A group nothing stands in is retuned instead of left behind empty.
     pub fn take_up_chosen(&mut self, scene: &mut Scene) {
-        let Some(profile) = self.chosen.take() else {
+        let Some(chosen) = self.chosen.take() else {
             return;
         };
-        let table = self.table();
-        if self.profile.name == profile.name {
-            self.profile = profile;
+        if self.built_to(self.active, &chosen) {
+            self.groups[usize::from(self.active)].link = Some(chosen.clone());
+            self.profile = chosen.base;
             for id in scene.selection().to_vec() {
                 if let Some(object) = scene.get_mut(id) {
                     object.own.supports.remove(&self.active);
@@ -214,40 +190,51 @@ impl SupportTool {
             }
             return;
         }
-        if let Some(group) = table.iter().position(|kind| kind.name == profile.name) {
-            self.choose_group(group as u16);
+        if let Some(group) = self.group_built_to(&chosen) {
+            self.choose_group(group);
             return;
         }
 
         let active = self.active as usize;
         if self.group_holds(self.active, scene) == 0 && !self.groups[active].answers_check() {
-            // Named for its profile, or still the name it was born with: follow the new one.
-            let named_for_it = [self.profile.name.as_str(), FIRST_GROUP]
-                .contains(&self.groups[active].name.as_str());
-            if named_for_it {
-                self.groups[active].name.clone_from(&profile.name);
-            }
-            for object in scene.objects_mut() {
-                object.own.supports.remove(&self.active);
-            }
-            self.groups[active].profile = profile.clone();
-            self.profile = profile;
+            self.retune_group(self.active, chosen, scene);
             return;
         }
         self.groups[active].profile = self.profile.clone();
         self.groups.push(SupportGroup {
-            name: profile.name.clone(),
-            profile: profile.clone(),
+            name: chosen.base.name.clone(),
+            profile: chosen.base.clone(),
+            link: Some(chosen.clone()),
             hidden: false,
         });
         self.active = (self.groups.len() - 1) as u16;
-        self.profile = profile;
+        self.profile = chosen.base;
     }
 
-    /// Builds `group` to `profile` instead of the one it had: every support in it is
-    /// rebuilt, on every model, and a model's own numbers for it are let go. The group
-    /// takes the profile's name unless the user had given it one.
-    pub fn retune_group(&mut self, group: u16, profile: SupportProfile, scene: &mut Scene) {
+    /// Whether `group` is built to the saved profile `link` names: linked to its id, or, with
+    /// no link yet, of its name (ADR 0468).
+    pub(crate) fn built_to(&self, group: u16, link: &Link) -> bool {
+        let Some(entry) = self.groups.get(usize::from(group)) else {
+            return false;
+        };
+        let profile = if group == self.active {
+            &self.profile
+        } else {
+            &entry.profile
+        };
+        let wanted = (link.id.as_str(), link.base.name.as_str());
+        is_built_to(entry.link.as_ref(), &profile.name, wanted)
+    }
+
+    /// The group built to the saved profile `link` names, the first where several are.
+    pub(crate) fn group_built_to(&self, link: &Link) -> Option<u16> {
+        (0..self.groups.len() as u16).find(|group| self.built_to(*group, link))
+    }
+
+    /// Builds `group` to the saved profile `link` names instead of the one it had: every
+    /// support in it is rebuilt, on every model, and a model's own numbers for it are let go.
+    /// The group takes the profile's name unless the user had given it one.
+    pub fn retune_group(&mut self, group: u16, link: Link, scene: &mut Scene) {
         let Some(entry) = self.groups.get_mut(group as usize) else {
             return;
         };
@@ -257,12 +244,13 @@ impl SupportTool {
             entry.profile.name.clone()
         };
         if entry.name == was || entry.name == FIRST_GROUP {
-            entry.name.clone_from(&profile.name);
+            entry.name.clone_from(&link.base.name);
         }
-        entry.profile = profile.clone();
+        entry.profile = link.base.clone();
         if group == self.active {
-            self.profile = profile;
+            self.profile = link.base.clone();
         }
+        entry.link = Some(link);
         for object in scene.objects_mut() {
             object.own.supports.remove(&group);
         }
@@ -287,6 +275,7 @@ impl SupportTool {
         self.groups.push(SupportGroup {
             name: crate::i18n::tr!("supports-group-name", index = self.groups.len() + 1),
             profile: self.profile.clone(),
+            link: self.groups[self.active as usize].link.clone(),
             hidden: false,
         });
         self.active = (self.groups.len() - 1) as u16;

@@ -21,6 +21,7 @@ fn an_idle_automatic_preset_is_listed_among_the_profiles() {
         matching: None,
         auto_source: None,
         source: None,
+        behind: false,
     };
     let ctx = egui::Context::default();
     crate::ui::theme::apply(&ctx);

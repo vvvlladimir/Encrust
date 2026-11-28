@@ -55,6 +55,7 @@ impl Default for SupportState {
             raft: Some(profile.raft),
             groups: vec![Group {
                 name: FIRST_GROUP.to_owned(),
+                link: None,
                 profile,
             }],
             active: 0,

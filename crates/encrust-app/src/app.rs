@@ -326,6 +326,11 @@ impl SlicerApp {
 
     /// The supports drawn as they would be sliced: see [`crate::growth::refresh_supports`].
     fn refresh_supports(&mut self, held: bool) {
+        let catalogue = &self.machine.slicing.catalogue;
+        let supports = &mut self.tools.supports;
+        if let Err(error) = supports.follow_catalogue(catalogue, &mut self.doc.scene) {
+            self.machine.status = crate::status::Status::failed(&error.into());
+        }
         crate::growth::refresh_supports(&mut self.doc, &mut self.tools.supports, held);
     }
 }

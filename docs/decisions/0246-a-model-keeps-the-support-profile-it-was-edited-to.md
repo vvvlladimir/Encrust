@@ -1,6 +1,6 @@
 # 0246. Keep an edited support profile on the picked models until it is saved
 
-- **Status:** Accepted; what choosing another profile from the list does is superseded by 0247
+- **Status:** Accepted; what choosing another profile from the list does is superseded by 0247; how a save reaches the plate by 0468
 - **Date:** 2026-10-13
 
 ## Context

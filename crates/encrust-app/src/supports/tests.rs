@@ -162,6 +162,7 @@ fn held_by_hand() -> (SupportTool, Scene) {
     tool.groups.push(SupportGroup {
         name: "By hand".to_owned(),
         profile: tool.profile.clone(),
+        link: None,
         hidden: false,
     });
     let mut scene = one_big_cube();
@@ -209,6 +210,7 @@ fn growing_again_leaves_what_check_stood_in_an_automatic_shape_to_check() {
     tool.groups[1] = SupportGroup {
         name: ISLANDS_GROUP.to_owned(),
         profile: shapes[0].clone(),
+        link: None,
         hidden: false,
     };
     grown_again(&mut tool, &mut scene);
@@ -269,6 +271,7 @@ fn growing_the_group_in_hand_again_leaves_the_automatic_ones_standing() {
     tool.groups.push(SupportGroup {
         name: light.name.clone(),
         profile: light.clone(),
+        link: None,
         hidden: false,
     });
     let group = (tool.groups.len() - 1) as u16;
@@ -449,7 +452,7 @@ fn another_profile_starts_a_kind_of_its_own_and_leaves_what_stands_alone() {
     let other = SupportProfile::shipped("heavy").expect("the heavy preset ships");
     assert_ne!(first.name, other.name);
 
-    tool.chosen = Some(other.clone());
+    tool.chosen = Some(Link::to("heavy", &other));
     tool.take_up_chosen(&mut scene);
 
     assert_eq!(tool.groups.len(), 2, "what stands keeps its group");
@@ -465,7 +468,7 @@ fn a_group_nothing_stands_in_is_retuned_rather_than_left_behind() {
     let mut tool = SupportTool::default();
     let other = SupportProfile::shipped("heavy").expect("the heavy preset ships");
 
-    tool.chosen = Some(other.clone());
+    tool.chosen = Some(Link::to("heavy", &other));
     tool.take_up_chosen(&mut scene);
 
     assert_eq!(tool.groups.len(), 1);
@@ -478,10 +481,10 @@ fn a_profile_a_group_is_built_to_is_that_group_again() {
     let mut scene = one_supported_cube();
     let mut tool = SupportTool::default();
     let first = tool.profile.clone();
-    tool.chosen = Some(SupportProfile::shipped("heavy").expect("the heavy preset ships"));
+    tool.chosen = Some(heavy_link());
     tool.take_up_chosen(&mut scene);
 
-    tool.chosen = Some(first);
+    tool.chosen = Some(Link::to("medium", &first));
     tool.take_up_chosen(&mut scene);
 
     assert_eq!(
@@ -504,7 +507,7 @@ fn the_profile_in_hand_chosen_again_goes_back_to_what_is_saved() {
     own.raft.enabled = !own.raft.enabled;
     scene.objects_mut()[0].own.supports.insert(0, own);
 
-    tool.chosen = Some(saved.clone());
+    tool.chosen = Some(Link::to("medium", &saved));
     tool.take_up_chosen(&mut scene);
 
     assert_eq!(tool.profile, saved);
@@ -588,13 +591,10 @@ fn another_profile_leaves_the_raft_as_it_was() {
         raft
     );
 
-    tool.chosen = Some(SupportProfile::shipped("heavy").expect("the heavy preset ships"));
+    tool.chosen = Some(heavy_link());
     tool.take_up_chosen(&mut scene);
-    tool.retune_group(
-        0,
-        SupportProfile::shipped("light").expect("the light preset ships"),
-        &mut scene,
-    );
+    let light = SupportProfile::shipped("light").expect("the light preset ships");
+    tool.retune_group(0, Link::to("light", &light), &mut scene);
 
     assert_eq!(
         tool.table_for(&scene.objects()[0])[0].raft,
@@ -959,7 +959,7 @@ fn the_first_group_goes_and_the_next_takes_its_place() {
     let mut scene = one_supported_cube();
     let transform = scene.objects()[0].transform;
     let mut tool = SupportTool {
-        chosen: Some(SupportProfile::shipped("heavy").expect("the heavy preset ships")),
+        chosen: Some(heavy_link()),
         ..SupportTool::default()
     };
     tool.take_up_chosen(&mut scene);
@@ -996,11 +996,7 @@ fn a_group_is_rebuilt_to_another_profile_and_named_for_it() {
     own.raft.enabled = !own.raft.enabled;
     scene.objects_mut()[0].own.supports.insert(0, own);
 
-    tool.retune_group(
-        0,
-        SupportProfile::shipped("heavy").expect("the heavy preset ships"),
-        &mut scene,
-    );
+    tool.retune_group(0, heavy_link(), &mut scene);
 
     assert_eq!(
         tool.table(),
@@ -1644,4 +1640,10 @@ fn prepare_reads_painted_faces_only_while_clean_surface_is_on() {
         !on[0].shown.is_empty(),
         "with Clean surface on the painted face is read"
     );
+}
+
+/// Heavy as it ships, chosen from the panel's list.
+fn heavy_link() -> Link {
+    let heavy = SupportProfile::shipped("heavy").expect("the heavy preset ships");
+    Link::to("heavy", &heavy)
 }

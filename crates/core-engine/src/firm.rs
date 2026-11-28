@@ -1,8 +1,8 @@
 //! Automatic placement checked on the trees it grows into, each support the spring its tree
-//! makes, and mended where a part sways, a trunk buckles or a tip tears (ADR 0455).
+//! makes, and mended where a part sways, a trunk buckles or a tip tears (ADR 0469).
 
 use core_analysis::{Footing, GREEN_MODULUS_MPA, Load, Spring, Tip};
-use core_geometry::{Buckets, FastSet, Ray, Scalar, Transform, Vec3};
+use core_geometry::{Buckets, FastSet, Scalar, Transform, Vec3};
 use core_supports::{
     Give, Need, Placed, Profiles, SupportPoint, SupportTree, columns, gives, grow,
 };
@@ -10,12 +10,10 @@ use core_supports::{
 use crate::error::EngineError;
 use crate::stand::SupportPlan;
 use crate::strengthen::{
-    AROUND, NEIGHBOUR_SPACINGS, TAKEN_SHARE, Underside, WANTED_MARGIN, carried, heavier, neighbour,
-    table_radius,
+    AROUND, MOST_ROUNDS, NEIGHBOUR_SPACINGS, TAKEN_SHARE, Underside, WANTED_MARGIN, carried,
+    heavier, neighbour, seat_over, table_radius,
 };
 
-/// The most rounds the grown supports are checked and mended in, each a growth and a read.
-const MOST_ROUNDS: usize = 3;
 /// How far under a swaying layer a contact is looked for, in the placement's spacing.
 const SWAY_REACH_SPACINGS: Scalar = 1.0;
 /// How long a trunk buckles over, in its free length: fixed at its foot, its top free to sway.
@@ -171,7 +169,7 @@ fn spring_of(give: &Give) -> Spring {
 }
 
 /// Adds or thickens what `loads` show weak among `needs`, once per place `taken` leaves free
-/// and once per layer that swayed.
+/// and once per layer that swayed; a tip of a swaying part is still strengthened if it tears.
 fn mend(
     model: Underside<'_>,
     needs: &mut Vec<Need>,
@@ -181,41 +179,54 @@ fn mend(
     done: &mut Firmed,
 ) {
     let mut swayed = FastSet::default();
-    for at in 0..needs.len() {
-        let load = loads[at];
-        let added = if load.sways() {
-            // Every tip of a part that swayed points at the same pull; one contact answers it.
-            let first = load
-                .shift_at_mm
-                .is_some_and(|at| swayed.insert(at.map(f32::to_bits)));
-            let contact = first
-                .then(|| under_sway(model, &load, reach_mm, taken))
-                .flatten();
-            done.steadied += usize::from(contact.is_some());
-            contact
-        } else if tears_or_buckles(&load) {
-            if heavier(plan, &needs[at]) {
-                needs[at].heavier += 1;
-                done.strengthened += 1;
-                continue;
-            }
-            let reach = reach_mm * NEIGHBOUR_SPACINGS;
-            let contact = load.z_mm.and_then(|worst_z_mm| {
-                neighbour(model, needs[at].contact, (worst_z_mm, reach), taken)
-            });
-            done.strengthened += usize::from(contact.is_some());
-            contact
-        } else {
-            None
-        };
-        if let Some(contact) = added {
-            taken.insert(contact.truncate(), contact);
-            needs.push(Need {
-                contact,
-                ..needs[at]
-            });
+    for (at, load) in loads.iter().enumerate().take(needs.len()) {
+        // Every tip of a part that swayed points at the same pull; one contact answers it.
+        let first_sway = load
+            .shift_at_mm
+            .is_some_and(|shift| load.sways() && swayed.insert(shift.map(f32::to_bits)));
+        let steady = first_sway
+            .then(|| under_sway(model, load, reach_mm, taken))
+            .flatten();
+        done.steadied += usize::from(steady.is_some());
+        add(needs, at, steady, taken);
+        if tears_or_buckles(load) {
+            let strengthened = strengthen_tip(model, needs, (at, load), plan, (taken, reach_mm));
+            done.strengthened += usize::from(strengthened);
         }
     }
+}
+
+/// Makes `needs[at]` heavier where `plan` has a heavier size, else stands it a neighbour
+/// where `taken` leaves room; whether either was done.
+fn strengthen_tip(
+    model: Underside<'_>,
+    needs: &mut Vec<Need>,
+    (at, load): (usize, &Load),
+    plan: &SupportPlan,
+    (taken, reach_mm): (&mut Buckets<Vec3>, Scalar),
+) -> bool {
+    let Some(need) = needs.get_mut(at) else {
+        return false;
+    };
+    if heavier(plan, need) {
+        need.heavier += 1;
+        return true;
+    }
+    let reach = reach_mm * NEIGHBOUR_SPACINGS;
+    let contact = load
+        .z_mm
+        .and_then(|worst_z_mm| neighbour(model, need.contact, (worst_z_mm, reach), taken));
+    add(needs, at, contact, taken);
+    contact.is_some()
+}
+
+/// Stands `contact`, when there is one, as a copy of `needs[at]` and marks its place taken.
+fn add(needs: &mut Vec<Need>, at: usize, contact: Option<Vec3>, taken: &mut Buckets<Vec3>) {
+    let (Some(contact), Some(&like)) = (contact, needs.get(at)) else {
+        return;
+    };
+    taken.insert(contact.truncate(), contact);
+    needs.push(Need { contact, ..like });
 }
 
 /// Whether a tip tears or its trunk buckles.
@@ -244,16 +255,8 @@ fn under_sway(
         )
         .filter_map(|[ax, ay]| {
             let from = Vec3::new(x + ax, y + ay, from_z);
-            let hit = model.bvh.raycast(&Ray::new(from, Vec3::Z))?;
-            let faces_down = model.surface.triangle(hit.face)?.normal_unnormalized().z < 0.0;
-            let point = from + Vec3::Z * hit.t;
-            let free = model
-                .blocked
-                .is_none_or(|blocked| !blocked.covers(point, 0.0));
-            let held = taken
-                .around(point.truncate())
-                .any(|other| other.distance(point) < reach_mm * NEIGHBOUR_SPACINGS * TAKEN_SHARE);
-            (faces_down && free && !held && point.z <= z).then_some(point)
+            let held_mm = reach_mm * NEIGHBOUR_SPACINGS * TAKEN_SHARE;
+            seat_over(model, from, z, (held_mm, taken))
         })
         .max_by(|a, b| a.z.total_cmp(&b.z))
 }

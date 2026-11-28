@@ -60,8 +60,8 @@ pub fn editing<T: Clone + PartialEq>(
 pub fn editing_supports(window: &mut Window, draw: impl FnOnce(&mut Window)) {
     if window.doc.scene.selection().is_empty() {
         draw(window);
-        window.tools.supports.adopt_saved(&mut window.doc.scene);
         window.tools.supports.take_up_chosen(&mut window.doc.scene);
+        super::support_picker::take_up_asked(window);
         return;
     }
     let shown = window.tools.supports.shown(&window.doc.scene).clone();
@@ -74,8 +74,8 @@ pub fn editing_supports(window: &mut Window, draw: impl FnOnce(&mut Window)) {
             .supports
             .keep_on_picked(&edited, &mut window.doc.scene);
     }
-    window.tools.supports.adopt_saved(&mut window.doc.scene);
     window.tools.supports.take_up_chosen(&mut window.doc.scene);
+    super::support_picker::take_up_asked(window);
 }
 
 #[cfg(test)]

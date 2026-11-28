@@ -83,7 +83,7 @@ One page a topic; read the one the task names.
 | [Exposure bands, adaptive layers and islands](cli/layers.md) | `--exposure-at`, adaptive layer height, `--remove-islands` |
 | [Orientation and supports](cli/orient-and-supports.md) | `--orient`, supports by hand and by the engine, `--merge-supports` |
 | [Recipes and the autopilot](cli/recipes.md) | `--recipe`, the built-in recipes, Check's answers, `--prepare` |
-| [Plates](cli/plates.md) | several models, a plate file, a project, `--edits` |
+| [Plates](cli/plates.md) | several models, a plate file, a project, `--edits`, `--update-profiles` |
 | [Estimate, info, convert and diagnose](cli/estimate-info-convert.md) | `estimate`, `info`, `convert`, `diagnose` after a failed print |
 | [Render](cli/render.md) | `render` |
 | [Profiles, a config file, completions](cli/profiles.md) | `profiles`, the config file, shell completions, man pages |

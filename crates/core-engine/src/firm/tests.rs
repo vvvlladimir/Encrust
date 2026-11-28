@@ -1,4 +1,4 @@
-use core_geometry::{Bvh, Mesh, Quat, Transform, cuboid, transform_mesh};
+use core_geometry::{Bvh, Mesh, Quat, Ray, Transform, cuboid, transform_mesh};
 use core_slicer::{PlaneSliceEngine, SliceEngine, SliceSettings, Sliced};
 use core_supports::Reason;
 
@@ -215,5 +215,39 @@ fn a_trunk_that_buckles_is_built_to_a_heavier_shape_where_one_is_left() {
         (needs.len(), needs[0].heavier, done.strengthened),
         (1, 1, 1),
         "a trunk under half the squeeze it takes is thickened, not given a neighbour"
+    );
+}
+
+#[test]
+fn a_buckling_trunk_under_a_swaying_part_is_still_thickened() {
+    let body = Body::new(transform_mesh(
+        &cuboid(Vec3::ZERO, Vec3::new(4.0, 4.0, 1.0)),
+        Transform::from_translation(Vec3::new(50.0, 50.0, 3.0)),
+    ));
+    let mut needs = vec![Need::new(body.under(52.0, 52.0), Reason::POINT)];
+    let sways_and_buckles = Load {
+        stress_mpa: 0.1,
+        z_mm: Some(3.0),
+        seated: true,
+        buckling_margin: Some(0.5),
+        shift_mm: 2.0,
+        shift_at_mm: Some([52.0, 52.0, 3.5]),
+    };
+    let plan = sized();
+    let reach_mm = plan.placing().spacing_mm();
+    let mut taken = Buckets::new(reach_mm * NEIGHBOUR_SPACINGS);
+    let mut done = Firmed::default();
+    mend(
+        body.underside(),
+        &mut needs,
+        &[sways_and_buckles],
+        &plan,
+        (&mut taken, reach_mm),
+        &mut done,
+    );
+    assert_eq!(
+        (needs[0].heavier, done.strengthened),
+        (1, 1),
+        "a sway answered does not leave a trunk under half its squeeze as it was: {done:?}"
     );
 }

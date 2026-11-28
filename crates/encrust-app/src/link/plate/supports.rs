@@ -4,6 +4,7 @@
 use core_document::{ApplyError, support_near};
 use core_edit::{AUTO, Edit, ObjectId};
 use core_engine::ShownAt;
+use core_engine::project::Link;
 use core_geometry::{Region, Vec3};
 use printer_profiles::SupportProfile;
 
@@ -60,17 +61,16 @@ pub(super) fn start_supports(
 /// Makes the profile `name` names the group in hand: the plate's group of that name, else the
 /// shipped preset as the panel's list takes it up.
 fn take_up_named(tool: &mut SupportTool, scene: &mut Scene, name: &str) -> Result<(), String> {
-    if let Some(group) = tool
-        .groups
-        .iter()
-        .position(|group| group.profile.name == name)
-    {
+    let linked = (tool.groups.iter())
+        .position(|group| group.link.as_ref().is_some_and(|link| link.id == name));
+    let named = || (tool.groups.iter()).position(|group| group.profile.name == name);
+    if let Some(group) = linked.or_else(named) {
         tool.choose_group(group as u16);
         return Ok(());
     }
     let shipped = SupportProfile::shipped(name)
         .map_err(|_| ApplyError::NoProfile(name.to_owned()).to_string())?;
-    tool.chosen = Some(shipped);
+    tool.chosen = Some(Link::to(name, &shipped));
     tool.take_up_chosen(scene);
     Ok(())
 }

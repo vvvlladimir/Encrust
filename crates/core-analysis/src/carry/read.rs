@@ -1,5 +1,5 @@
 //! One layer's pull, and the part's own weight, read through the tips holding the part:
-//! shared as one rigid section, or by the springs each support gives (ADR 0422, 0455).
+//! shared as one rigid section, or by the springs each support gives (ADR 0422, 0469).
 
 use super::Tip;
 use super::bend::Bend;

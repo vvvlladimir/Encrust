@@ -1,6 +1,6 @@
 use core_edit::Edit;
 use core_engine::project::HollowState;
-use core_engine::project::{Group, ObjectSupportState, Project, load};
+use core_engine::project::{Group, Link, ObjectSupportState, Project, load};
 use core_geometry::{Region, Vec3};
 use core_supports::SupportTree;
 use core_volume::{HollowMode, InfillSettings};
@@ -396,6 +396,7 @@ fn mine() -> Group {
     Group {
         name: "mine".to_owned(),
         profile,
+        link: None,
     }
 }
 
@@ -445,6 +446,7 @@ fn auto_sizes_into_the_plates_group_of_a_shape_name_where_it_has_one() {
     let groups = [Group {
         name: own.name.clone(),
         profile: own,
+        link: None,
     }];
 
     let plan =
@@ -459,6 +461,37 @@ fn auto_sizes_into_the_plates_group_of_a_shape_name_where_it_has_one() {
     assert_eq!(
         table[1], medium,
         "a shape the plate has no group for stays the shipped one"
+    );
+}
+
+#[test]
+fn auto_sizes_into_the_group_linked_to_a_shape_whatever_its_name() {
+    let catalogue = Catalogue::bundled().expect("the shipped catalogue reads");
+    let auto = catalogue
+        .autos()
+        .next()
+        .expect("one automatic profile ships");
+    let [lightest, ..] = auto.profile.shapes_in(&catalogue).expect("its shapes ship");
+    let mut own = lightest.clone();
+    own.middle.diameter_mm = 0.6;
+    own.name = "Renamed".to_owned();
+    let stale = Group {
+        name: lightest.name.clone(),
+        profile: SupportProfile::shipped("heavy").expect("the heavy preset ships"),
+        link: Some(Link::to("heavy", &lightest)),
+    };
+    let linked = Group {
+        name: own.name.clone(),
+        link: Some(Link::to(&auto.profile.shapes[0], &lightest)),
+        profile: own,
+    };
+
+    let plan = sized_plan(Ok(catalogue.clone()), (None, &[stale, linked]), &lightest)
+        .expect("the plan sizes");
+
+    assert!(
+        (plan.table()[0].pillar_radius_mm() - 0.3).abs() < 1e-6,
+        "the lightest shape is the group linked to it, pillar radius 0.3, not the one of its name"
     );
 }
 

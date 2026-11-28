@@ -1,6 +1,7 @@
 use super::SupportTool;
 use crate::scene::{ObjectId, Scene, SceneObject};
 use core_engine::Hanging;
+use core_engine::project::Link;
 use core_geometry::{Adjacency, Scalar, Vec3};
 use core_supports::{Placed, Projected, project};
 use printer_profiles::Catalogue;
@@ -112,15 +113,12 @@ impl SupportTool {
         let Ok(entry) = catalogue.support(&id) else {
             return self.active;
         };
-        if let Some(group) = self
-            .table()
-            .iter()
-            .position(|kind| kind.name == entry.profile.name)
-        {
-            return group as u16;
+        let link = Link::to(&id, &entry.profile);
+        if let Some(group) = self.group_built_to(&link) {
+            return group;
         }
         let mut taken = taken.to_vec();
         taken.push(self.active);
-        self.group_to_build(entry.profile.clone(), &taken, scene)
+        self.group_to_build(link, &taken, scene)
     }
 }

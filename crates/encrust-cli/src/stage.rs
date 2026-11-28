@@ -210,6 +210,9 @@ pub fn stage(
     }
     match given {
         Given::Models(paths) => {
+            if job.supports.update_profiles {
+                bail!("--update-profiles brings a project's support groups up; models have none");
+            }
             let chosen = job.profile.resolve()?;
             models(paths, arrange, job, &chosen, watch)
         }
@@ -219,7 +222,7 @@ pub fn stage(
         }
         Given::Project(path) => {
             project::refuse_for_projects(job)?;
-            let mut opened = project::opened(path, watch)?;
+            let mut opened = project::updated(project::opened(path, watch)?, job)?;
             let plate_index = match plate {
                 Some(number) => project::chosen_plate(&opened.0.manifest, number)?,
                 None => opened.0.manifest.active_plate,
@@ -239,7 +242,8 @@ pub fn stage(
                 );
             }
             let laid = project::laid_together(paths, arrange.then_some(job))?;
-            let (project, seed) = job.edits.applied((laid, None))?;
+            let laid = project::updated((laid, None), job)?;
+            let (project, seed) = job.edits.applied(laid)?;
             project::stage_checked(&paths[0], (&project, &seed), None, job, watch)
         }
     }

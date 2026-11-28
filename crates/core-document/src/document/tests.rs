@@ -75,3 +75,28 @@ fn an_id_deleted_is_not_given_again_after_the_plate_is_saved_and_read() {
         "id 2 was taken once already"
     );
 }
+
+#[test]
+fn a_group_held_by_name_keeps_the_link_of_the_group_it_replaces() {
+    let light = printer_profiles::SupportProfile::shipped("light").expect("the light preset ships");
+    let mut project = cube();
+    project.manifest.supports.groups = vec![Group {
+        name: light.name.clone(),
+        profile: light.clone(),
+        link: Some(core_engine::project::Link::to("light", &light)),
+    }];
+    let mut document = Document::from_project(project);
+    let mut edited = light.clone();
+    edited.density = 1.5;
+    let at = document.hold_group(Group {
+        name: edited.name.clone(),
+        profile: edited,
+        link: None,
+    });
+    let group = &document.into_project().manifest.supports.groups[usize::from(at)];
+    assert_eq!(
+        group.link.as_ref().map(|link| link.id.as_str()),
+        Some("light"),
+        "the group stays linked to light, its density 1.5 an edit over it"
+    );
+}

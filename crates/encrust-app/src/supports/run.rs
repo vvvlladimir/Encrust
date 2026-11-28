@@ -4,6 +4,7 @@ use crate::job::{Placement, SupportJob, SupportOutcome, SupportRequest, SupportT
 use crate::scene::{ObjectId, Scene};
 use crate::status::Status;
 use anyhow::{Result, bail};
+use core_engine::project::Link;
 use core_geometry::Scalar;
 use core_supports::Need;
 use printer_profiles::{AUTO_SIZES, AutoProfile, Catalogue, ProfileError, SupportProfile};
@@ -15,7 +16,7 @@ const AUTO: &str = "auto";
 #[derive(Debug, Clone)]
 pub enum BuiltTo {
     Sized(Box<Sizing>),
-    Alone(Box<SupportProfile>),
+    Alone(Box<Link>),
 }
 
 impl BuiltTo {
@@ -29,7 +30,7 @@ impl BuiltTo {
             return Ok(Self::Sized(Box::new((entry.profile.clone(), shapes))));
         }
         match catalogue.support(id) {
-            Ok(entry) => Ok(Self::Alone(Box::new(entry.profile.clone()))),
+            Ok(entry) => Ok(Self::Alone(Box::new(Link::to(id, &entry.profile)))),
             Err(_) => bail!(tr!("supports-no-profile", id = id)),
         }
     }
@@ -39,7 +40,7 @@ impl BuiltTo {
     pub fn islands_profile(&self) -> SupportProfile {
         match self {
             Self::Sized(sizing) => sizing.0.placing_with(&sizing.1[0]),
-            Self::Alone(profile) => (**profile).clone(),
+            Self::Alone(link) => link.base.clone(),
         }
     }
 }
@@ -105,18 +106,16 @@ impl SupportTool {
                 .is_none_or(|group| group.answers_check());
             return if check { Vec::new() } else { vec![self.active] };
         };
-        let names: Vec<&str> = shapes
-            .iter()
-            .map(|shape| shape.name.as_str())
-            .chain(std::iter::once(auto.name.as_str()))
-            .collect();
+        let links = shape_links(auto, shapes.clone());
+        let table = self.table();
         (0u16..)
-            .zip(self.table())
             .zip(&self.groups)
-            .filter(|((_, profile), group)| {
-                names.contains(&profile.name.as_str()) && !group.answers_check()
+            .filter(|(group, entry)| {
+                let shaped = links.iter().any(|link| self.built_to(*group, link));
+                let named = entry.link.is_none() && table[usize::from(*group)].name == auto.name;
+                (shaped || named) && !entry.answers_check()
             })
-            .map(|((group, _), _)| group)
+            .map(|(group, _)| group)
             .collect()
     }
 
@@ -149,10 +148,10 @@ impl SupportTool {
             BuiltTo::Sized(sizing) => {
                 return self.land_placed(scene, placements, side, Some(*sizing));
             }
-            BuiltTo::Alone(profile) => *profile,
+            BuiltTo::Alone(link) => *link,
         };
         let placements = self.cleared_for(scene, placements, side);
-        let mut wanted: [Option<SupportProfile>; SHAPES] = Default::default();
+        let mut wanted: [Option<Link>; SHAPES] = Default::default();
         wanted[0] = Some(profile);
         let group = self.groups_for(wanted, scene)[0];
         let count = add_needs(scene, placements, |_| group);
@@ -272,7 +271,7 @@ impl SupportTool {
         for need in placements.iter().flat_map(|placement| &placement.needs) {
             sized[need.size_in(auto)] += 1;
         }
-        let mut wanted = shapes.map(Some);
+        let mut wanted = shape_links(auto, shapes).map(Some);
         for (shape, count) in wanted.iter_mut().zip(sized) {
             if count == 0 {
                 *shape = None;
@@ -291,19 +290,18 @@ impl SupportTool {
     }
 
     /// The group each of `shapes` that is wanted is placed into: the one not Check's already
-    /// built to a profile of its name, else one nothing stands in, retuned to it, else a new
+    /// built to that saved profile, else one nothing stands in, retuned to it, else a new
     /// one. A shape nothing is sized into is `None`, and is given no group.
     pub(super) fn groups_for(
         &mut self,
-        shapes: [Option<SupportProfile>; SHAPES],
+        shapes: [Option<Link>; SHAPES],
         scene: &mut Scene,
     ) -> [u16; SHAPES] {
-        let table = self.table();
         let named = shapes.each_ref().map(|shape| {
             let shape = shape.as_ref()?;
-            let group = (table.iter().zip(&self.groups))
-                .position(|(kind, group)| kind.name == shape.name && !group.answers_check())?;
-            Some(group as u16)
+            (0..self.groups.len() as u16).find(|group| {
+                self.built_to(*group, shape) && !self.groups[usize::from(*group)].answers_check()
+            })
         });
         let mut taken: Vec<u16> = named.iter().flatten().copied().collect();
         let mut groups = [0u16; SHAPES];
@@ -320,12 +318,7 @@ impl SupportTool {
 
     /// A group for `shape` none of `taken` is: one nothing stands in, retuned to it, else
     /// a new one.
-    pub(super) fn group_to_build(
-        &mut self,
-        shape: SupportProfile,
-        taken: &[u16],
-        scene: &mut Scene,
-    ) -> u16 {
+    pub(super) fn group_to_build(&mut self, shape: Link, taken: &[u16], scene: &mut Scene) -> u16 {
         let empty = (0..self.groups.len() as u16).find(|group| {
             !taken.contains(group)
                 && !self.groups[*group as usize].answers_check()
@@ -336,12 +329,19 @@ impl SupportTool {
             return group;
         }
         self.groups.push(SupportGroup {
-            name: shape.name.clone(),
-            profile: shape,
+            name: shape.base.name.clone(),
+            profile: shape.base.clone(),
+            link: Some(shape),
             hidden: false,
         });
         (self.groups.len() - 1) as u16
     }
+}
+
+/// Each of `shapes` with the id `auto` names it by, lightest first and the steadying one last.
+fn shape_links(auto: &AutoProfile, shapes: [SupportProfile; SHAPES]) -> [Link; SHAPES] {
+    let mut ids = auto.every_shape();
+    shapes.map(|shape| Link::to(ids.next().map_or("", String::as_str), &shape))
 }
 
 /// Spawns the run over `tasks`, each held up on `side` of its wall.

@@ -119,6 +119,7 @@ fn support_state(supports: &SupportTool) -> SupportState {
             .map(|(group, profile)| Group {
                 name: group.name.clone(),
                 profile,
+                link: group.link.clone(),
             })
             .collect(),
         active: supports.active,
@@ -153,6 +154,7 @@ fn restore_supports(state: SupportState, supports: &mut SupportTool) {
                     .is_some_and(|old| old.hidden && old.name == group.name),
                 name: group.name,
                 profile: group.profile,
+                link: group.link,
             })
             .collect();
         supports.active = state.active.min(supports.groups.len() as u16 - 1);

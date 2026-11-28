@@ -16,6 +16,7 @@ mod own_ids;
 mod plate_inset;
 mod preset;
 mod printer;
+mod rebase;
 mod standard;
 mod stated;
 mod store;
@@ -44,6 +45,7 @@ pub use printer::{
     AnycubicExtension, BuildVolume, Connection, Display, Firmware, NetworkMachine, OutputFormat,
     PhotonRevision, PrinterProfile, PwszExtension,
 };
+pub use rebase::rebase;
 pub use standard::{STANDARD_PRINTER, machine_named};
 pub use stated::{
     stated_distance_mm, stated_pwm, stated_rests, stated_speed_mm_min, stated_wait_s,

@@ -38,6 +38,7 @@ fn join_groups(groups: &[Group], supports: &mut SupportTool) -> Vec<u16> {
                 supports.groups.push(SupportGroup {
                     name: group.name.clone(),
                     profile: group.profile.clone(),
+                    link: group.link.clone(),
                     hidden: false,
                 });
                 supports.groups.len() - 1

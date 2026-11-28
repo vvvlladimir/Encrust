@@ -129,6 +129,7 @@ impl SupportTool {
         self.groups.push(SupportGroup {
             name: name.to_owned(),
             profile: profile.clone(),
+            link: None,
             hidden: false,
         });
         (self.groups.len() - 1) as u16

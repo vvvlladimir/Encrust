@@ -1,5 +1,5 @@
 //! A part bending over its own sections between its highest tip and the layer pulled on: a
-//! beam up the stack, summed as it climbs so no section is kept (ADR 0455).
+//! beam up the stack, summed as it climbs so no section is kept (ADR 0469).
 
 use crate::layer::Piece;
 

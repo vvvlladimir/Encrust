@@ -83,13 +83,18 @@ impl Document {
     }
 
     /// Takes `group` up as the group in hand, in place of the plate's group of its name, as
-    /// the Supports panel takes up a profile chosen; answers its number.
-    pub fn hold_group(&mut self, group: Group) -> u16 {
+    /// the Supports panel takes up a profile chosen; answers its number. A `group` naming no
+    /// link keeps the one it replaces, so what it differs by reads as the plate's edit.
+    pub fn hold_group(&mut self, mut group: Group) -> u16 {
         let supports = &mut self.project.manifest.supports;
         let named =
             (supports.groups.iter()).position(|held| held.profile.name == group.profile.name);
         let at = if let Some(at) = named {
-            supports.groups[at] = group;
+            let replaced = &mut supports.groups[at];
+            if group.link.is_none() {
+                group.link = replaced.link.take();
+            }
+            *replaced = group;
             at
         } else {
             supports.groups.push(group);

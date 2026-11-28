@@ -6,6 +6,7 @@ use crate::ui::{
     DropdownFace, Lead, MENU_GAP, SquareLook, bin_button, chooser_frame, dropdown, hairline, theme,
 };
 use crate::workspace::Tool;
+use core_engine::project::Link;
 
 mod list;
 mod rows;
@@ -16,6 +17,7 @@ use crate::ui::theme::layout::inspector_support_picker::SHAPE_INDENT;
 use list::{List, removal};
 use rows::{Act, Pick, Row, in_hand, presets, rows};
 use save::save_button;
+pub(super) use save::take_up_asked;
 
 /// The preset in hand on one line under the card's heading: the picker that is also the
 /// list of groups standing, Save, and the bin. See `docs/decisions/0336`.
@@ -110,10 +112,10 @@ fn take(window: &mut Window, pick: Option<Pick>) {
         }
         Some(Pick::Preset(id)) => catalogue.support(&id).map(|entry| {
             tool.set_automatic(false, catalogue);
-            tool.chosen = Some(entry.profile.clone());
+            tool.chosen = Some(Link::to(&id, &entry.profile));
         }),
         Some(Pick::Shape(id)) => catalogue.support(&id).map(|entry| {
-            tool.chosen = Some(entry.profile.clone());
+            tool.chosen = Some(Link::to(&id, &entry.profile));
         }),
         Some(Pick::EditProfiles) => {
             window.machine.settings.open = true;
@@ -140,12 +142,12 @@ fn apply(window: &mut Window, acts: Vec<Act>) {
         match act {
             Act::Choose(group) => {
                 tool.choose_group(group);
-                let name = &tool.profile.name;
-                let found = catalogue
-                    .supports()
-                    .find(|entry| entry.profile.name == *name);
-                if let Some(entry) = found {
-                    tool.set_automatic(catalogue.is_auto_shape(&entry.id), catalogue);
+                let linked = tool
+                    .groups
+                    .get(usize::from(group))
+                    .and_then(|g| g.link.as_ref());
+                if let Some(id) = linked.map(|link| link.id.clone()) {
+                    tool.set_automatic(catalogue.is_auto_shape(&id), catalogue);
                 }
             }
             Act::Toggle(group) => {

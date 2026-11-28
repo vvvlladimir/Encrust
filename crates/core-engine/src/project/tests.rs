@@ -22,6 +22,7 @@ pub(super) fn project(objects: usize) -> Project {
                 groups: vec![Group {
                     name: "Default".to_owned(),
                     profile: SupportProfile::default(),
+                    link: None,
                 }],
                 active: 0,
                 fill: ProjectSettings::default(),

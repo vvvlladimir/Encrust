@@ -69,6 +69,7 @@ hold no built geometry or diagnostics.
 | `objects[].supports.grown[].landing.in_plate` | the tree's head runs into the plate with no foot, under a part lower than a pad and the shortest pillar (ADR 0427); absent in older files and read as false |
 | `objects[].supports.raft_lift_mm` | how much of the height in `transform` is the raft's lift (ADR 0238); absent in older files and read as 0 |
 | `supports.raft` | the raft every model without its own stands on (ADR 0253); absent in older files, where it is read from the first group's profile |
+| `supports.groups[].link` | the saved support profile a group is built to, `{ id, base }`: its catalogue id and that profile as the group last took it up, the fields the group differs in being the plate's edits (ADR 0468); absent in older files, and linked on opening by the profile's numbers, else its name |
 | `supports.sizing` | the automatic profile supports are sized by, numbers as edited, and whether a run uses it (ADR 0334); absent when none was chosen, and in older files |
 | `supports.inline_spacing_mm` | how far apart a line of supports drawn with shift stands, mm (ADR 0330); absent in older files and read as the default |
 | `supports.fill_profiles` | the saved support profiles a fill builds its `rim` and its `inside` to, by id (ADR 0331); absent, or either one, builds to the group in hand |

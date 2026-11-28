@@ -1,4 +1,4 @@
-# 0455. Check grown supports as springs, and mend where a part sways, a trunk buckles or a tip tears
+# 0469. Check grown supports as springs, and mend where a part sways, a trunk buckles or a tip tears
 
 - **Status:** Accepted
 - **Date:** 2026-11-18
@@ -40,10 +40,10 @@ flexural modulus of 1.0 to 1.8 GPa; published green values sit at 0.57 to 0.85 o
 - **Three limits:** the layer moves across by at most `SHIFT_LIMIT_MM` 0.1 mm; a trunk takes the
   film's push on the way down, as hard as its pull, with `WANTED_MARGIN` against Euler buckling
   over twice its free length; a tip keeps `WANTED_MARGIN` against `NECK_LIMIT_MPA`.
-- **`GREEN_MODULUS_MPA` is 600**, the data sheet's lowest times the lowest green share.
+- **`GREEN_MODULUS_MPA` is 570**, the data sheet's lowest times the lowest green share.
 - **`core_engine::firm_up` runs after strengthening**, in Generate, `--supports` and the bench:
   it grows the trees, reads the springs and adds, at most three rounds, one contact on the
-  highest underside within a spacing under each place a part swayed, or strengthening's
+  highest underside within a spacing under each place a part swayed, and strengthening's
   heavier tip or neighbour where a tip tears or a trunk buckles. The trees it grows are thrown
   away; the window grows its own as before.
 - **Auto Medium's pillars are 1.3 mm and Auto Heavy's 1.6 mm, Heavy's trunks up to 3.0 mm**,

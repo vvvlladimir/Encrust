@@ -95,7 +95,8 @@ impl SliceCommand {
         if project::shaped_by_flags(&self.job, self.plate.arrange) {
             bail!("--all-plates slices the plates as saved; shape one with --plate N first");
         }
-        let (project, _) = self.job.edits.applied((project::open(path)?, None))?;
+        let opened = project::updated((project::open(path)?, None), &self.job)?;
+        let (project, _) = self.job.edits.applied(opened)?;
         let plates = project::printable_plates(&project.manifest);
         if plates.is_empty() {
             bail!("{} holds nothing to print", path.display());

@@ -1,5 +1,5 @@
 //! How each support gives under the tip it holds, its tree read as a beam from the tip down:
-//! see `docs/design/supports.md`, "How a support gives", and ADR 0455.
+//! see `docs/design/support-springs.md` and ADR 0469.
 
 use core_geometry::{Scalar, Vec3};
 

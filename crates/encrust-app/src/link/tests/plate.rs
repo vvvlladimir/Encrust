@@ -1153,6 +1153,7 @@ fn supports_named_for_a_group_of_the_plate_stand_in_that_group_which_stays_in_ha
     tool.groups.push(SupportGroup {
         name: "mine".to_owned(),
         profile,
+        link: None,
         hidden: false,
     });
     let version = bench.doc.history.plate_version();
