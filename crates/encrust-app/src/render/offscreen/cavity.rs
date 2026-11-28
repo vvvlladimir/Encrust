@@ -177,7 +177,7 @@ pub(super) fn pocket(slack_mm: f32) -> [TrapBox; 1] {
 /// The cavity of the hollow ball, painted in the red of resin with no way out. `volume` is
 /// whether it is painted as the space it bounds rather than as one more surface.
 pub(super) fn trapped_cavity(volume: bool) -> ModelDraw {
-    let (_, _, shell, cavity) = hollowed_ball();
+    let (_, shell, cavity) = hollowed_ball();
     let instance = ModelInstance::new(Transform::default(), theme::scene().trapped, NOT_MARKED);
     ModelDraw::part(
         Arc::clone(shell),

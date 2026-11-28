@@ -330,7 +330,8 @@ async fn a_cut_a_slicing_and_supports_placed_by_hand_are_each_kept_as_the_comman
 async fn a_job_the_autopilot_prepares_is_hollowed_drained_and_ready_to_write() {
     let dir = scratch("autopilot");
     let model = dir.join("block.stl");
-    write_stl(&cuboid(Vec3::ZERO, Vec3::splat(40.0)), &model);
+    // About the least cube worth hollowing at a 2 mm wall: 28³ less 6 · 28² · 2 saves 12.5 ml.
+    write_stl(&cuboid(Vec3::ZERO, Vec3::splat(28.0)), &model);
     let client = serve(&encrust(), &dir.join("jobs")).await;
     let started = call(
         &client,
@@ -348,7 +349,7 @@ async fn a_job_the_autopilot_prepares_is_hollowed_drained_and_ready_to_write() {
     let prepared = &started["report"]["models"][0]["prepared"];
     assert_eq!(
         prepared["hollowed"]["wall_mm"], 2.0,
-        "a 40 mm block is worth hollowing: {started}"
+        "a 28 mm block is worth hollowing: {started}"
     );
     assert_eq!(prepared["drained"], true);
     assert_eq!(started["report"]["slicing"]["trapped_pockets"], 0);

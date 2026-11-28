@@ -135,8 +135,12 @@ fn standing(object: &SceneObject) -> (usize, Transform, bool, usize, bool) {
     )
 }
 
+/// About the least cube Prepare hollows at a 2 mm wall: 28³ less 6 · 28² · 2 saves 12.5 ml,
+/// past the 10 ml floor of `core_volume::MIN_SAVED_MM3`.
+const CUBE_MM: f32 = 28.0;
+
 fn large_cube() -> Mesh {
-    cuboid(Vec3::ZERO, Vec3::splat(40.0))
+    cuboid(Vec3::ZERO, Vec3::splat(CUBE_MM))
 }
 
 #[test]
@@ -180,7 +184,7 @@ fn an_open_cube_is_repaired_first_and_then_hollowed() {
 
 #[test]
 fn a_thin_plate_is_supported_and_never_hollowed() {
-    let (mut bench, id) = Bench::with(cuboid(Vec3::ZERO, Vec3::new(60.0, 60.0, 3.0)));
+    let (mut bench, id) = Bench::with(cuboid(Vec3::ZERO, Vec3::new(30.0, 30.0, 3.0)));
     bench.start();
     bench.run_to_end();
 
@@ -396,10 +400,11 @@ fn auto_orient_waits_while_prepare_runs() {
 #[test]
 fn a_model_removed_while_it_ran_is_not_counted() {
     let (mut bench, gone) = Bench::with(large_cube());
-    let summary = ImportSummary::made(diagnose(&large_cube()));
+    let small = cuboid(Vec3::new(50.0, 0.0, 0.0), Vec3::new(60.0, 10.0, 10.0));
+    let summary = ImportSummary::made(diagnose(&small));
     let model = Imported::new(
         "other".to_owned(),
-        Arc::new(large_cube()),
+        Arc::new(small),
         Transform::default(),
         summary,
     );

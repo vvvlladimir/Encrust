@@ -337,7 +337,7 @@ fn ball(radius: f32, rings: u32) -> Mesh {
 #[test]
 fn a_trial_stands_the_contacts_and_supports_the_print_does() {
     let bench = Bench::new();
-    let mesh = ball(12.0, 48);
+    let mesh = ball(12.0, 24);
     let settings = bench.settings(OrientGoal::FewestSupports);
     let printed = Printed::solid(&mesh);
 
@@ -499,7 +499,7 @@ fn a_proof_stopped_part_way_ends_without_a_choice() {
 
 /// A 20 mm ball with forty bumps of detail over the side facing +X: a face on a head.
 fn head_facing_x() -> Mesh {
-    let mut mesh = core_geometry::ball(Vec3::splat(15.0), 10.0, 48, 96);
+    let mut mesh = core_geometry::ball(Vec3::splat(15.0), 10.0, 24, 48);
     for at in 0..40 {
         let around = at as f32 * 2.4;
         let out = 0.55 + 0.4 * (at as f32 / 40.0);
