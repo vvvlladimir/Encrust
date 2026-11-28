@@ -1,0 +1,49 @@
+# Opening files and projects
+
+Part of [what Encrust can do](../features.md).
+
+## Opening files
+
+**You can:**
+- Open **STL, OBJ and 3MF** models. OBJ and 3MF keep their UVs and one texture per
+  material, which the Relief tool uses.
+- Open an **`.encrust` project**. It opens exactly as it was saved, with its supports and
+  cavities already built, so nothing is recalculated.
+- **Double-click an `.encrust` project** to open it in Encrust: after the macOS app, the Windows
+  installer or Store copy, or the `.deb` is installed. On macOS an open window takes the project,
+  and a drop on the Dock icon or `open` does the same. On Windows and Linux it opens in a window of
+  its own. The `.AppImage` and the archives register nothing; use Open With.
+- Open **any sliced file** Encrust can read, whoever made it, as a model: its layers are
+  built back into a mesh that stands where it stood on the plate, so you can move it,
+  support it again or cut it for another printer. Its supports and raft come back as part
+  of the model, edges are rounded by about a layer height (0.05 mm at the finest), and layer steps stay. A notice
+  shows how far the rebuild has got and can cancel it; a full 16K plate of 521 layers opens
+  in about 3 s. A `.sl1` is slow to open (a minute for a full 16K stack). The window
+  goes by the extension, so a file with the wrong one is read as a mesh; `encrust info`
+  recognises a sliced file by its first bytes.
+- Drag and drop onto the window, or use the **Recent** list, which shows a picture of each
+  file in the window's light or dark colours and can be cleared from the start page or File →
+  Open recent.
+- The **File, Edit and View menus** list every action with its keys; one that cannot run says
+  why under itself (Slice to a file with no model, Duplicate with nothing picked).
+- Start from **Crustling**, the mascot, 30 mm across, downloaded from the project's
+  repository on the first click and opened from disk on the next; or from one of **four
+  built-in test prints**: detail test, exposure check, surface finish and fit gauge. The
+  start page and the File menu's Test prints list all five, Crustling first; the browser
+  build lists the four built-in ones only.
+
+**You cannot:**
+- Open other 3D formats (STEP, PLY, AMF and so on).
+- Open a 3MF whose model is not UTF-8, such as an object named in Latin-1: it is refused
+  as malformed.
+- Open a project saved by version 3 or older of the project format.
+
+## Projects
+
+- Save the whole job as an `.encrust` project: every plate, model, support tree, cavity and
+  tool setting exactly as it stands. The print settings are not kept: a project opens with
+  its printer's and resin's.
+- It reopens instantly, without rebuilding anything, and the command line can slice it
+  directly.
+- Opening a project, from the menu, the recent list or by dropping it on the window, over
+  models that are not saved asks first: save them, let them go, or keep working.

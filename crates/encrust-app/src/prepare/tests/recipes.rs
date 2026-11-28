@@ -40,9 +40,33 @@ fn a_drain_before_hollow_drills_before_hollowing() {
     assert_eq!(object.hollow.drains().len(), 1, "the one hole, kept");
     let hole = object.hollow.drains()[0].at;
     assert!(
-        hole.z.abs() < 1e-3 && (hole.x - 20.0).abs() < 1e-3 && (hole.y - 20.0).abs() < 1e-3,
-        "at the middle of the floor, (20, 20, 0), not {hole}"
+        hole.z.abs() < 1e-3
+            && (hole.x - CUBE_MM / 2.0).abs() < 1e-3
+            && (hole.y - CUBE_MM / 2.0).abs() < 1e-3,
+        "at the middle of the floor, ({0}, {0}, 0), not {hole}",
+        CUBE_MM / 2.0
     );
+}
+
+/// The holes a prepare that hollows the large cube to 2 mm and drains it automatically drills,
+/// on a machine printing at `layer_mm`.
+fn auto_drained_at(layer_mm: f32) -> Vec<core_volume::DrainHole> {
+    let (mut bench, id) = Bench::with(large_cube());
+    bench.machine.slicing.material.layer_height_mm = layer_mm;
+    bench.start_by(
+        "[[step]]\ndo = \"hollow\"\nset = { wall_mm = 2.0 }\n\
+         [[step]]\ndo = \"drain\"\nset = { at = \"auto\" }\n",
+    );
+    bench.run_to_end();
+    bench.object(id).hollow.drains().to_vec()
+}
+
+#[test]
+fn an_auto_drain_step_searches_at_the_analysis_step_whatever_the_machine_prints_at() {
+    let coarse = auto_drained_at(0.1);
+    let fine = auto_drained_at(0.03);
+    assert!(!coarse.is_empty(), "the hollow cube is drained");
+    assert_eq!(coarse, fine, "the search reads one step, not the machine's");
 }
 
 #[test]
@@ -97,9 +121,9 @@ fn a_step_whose_when_is_false_skips_its_model() {
     let low = bench.doc.scene.insert(low);
     bench.doc.scene.select(None);
     bench.frame();
-    bench.start_by("[[step]]\ndo = \"hollow\"\nwhen = \"height_mm > 30\"\n");
+    bench.start_by("[[step]]\ndo = \"hollow\"\nwhen = \"height_mm > 25\"\n");
     bench.run_to_end();
-    assert!(bench.object(tall).hollow.is_hollow(), "40 mm tall");
+    assert!(bench.object(tall).hollow.is_hollow(), "{CUBE_MM} mm tall");
     assert!(
         !bench.object(low).hollow.is_hollow(),
         "20 mm tall is skipped"
@@ -144,15 +168,20 @@ fn a_hollow_step_keeps_a_model_thinner_than_keep_solid_under_mm_solid() {
         bench.run_to_end();
         bench.object(id).hollow.cavity_mm3()
     };
-    // The 40 mm cube's cavity is 36 mm across; the whole cube is under 50 mm.
+    // The cavity is 4 mm narrower than the cube, to within a 0.15 mm skin of voxels on its
+    // six faces; the whole cube is under 50 mm.
     let open = cavity_mm3("");
-    let expected = 36.0_f32.powi(3);
+    let side_mm = CUBE_MM - 4.0;
+    let (expected, skin_mm3) = (side_mm.powi(3), 6.0 * side_mm * side_mm * 0.15);
     assert!(
-        (open - expected).abs() < expected * 0.02,
-        "{expected} mm3 open, got {open}"
+        (open - expected).abs() < skin_mm3,
+        "{expected} ± {skin_mm3} mm3 open, got {open}"
     );
     let kept = cavity_mm3(", keep_solid_under_mm = 50.0");
-    assert_eq!(kept, 0.0, "a 40 mm cube is under 50 mm, so 0 mm3 of cavity");
+    assert_eq!(
+        kept, 0.0,
+        "a {CUBE_MM} mm cube is under 50 mm, so 0 mm3 of cavity"
+    );
 }
 
 #[test]
@@ -181,7 +210,7 @@ fn a_drain_searched_on_a_solid_model_measures_nothing_trapped() {
 #[test]
 fn a_wall_worked_out_by_an_expression_is_the_one_saves_ml_reads() {
     let (mut bench, _) = Bench::with(large_cube());
-    // 40³ less 6 · 40² times the 5 mm wall is 16 ml; at Hollow's 2 mm it would be 44.8 ml.
+    // 28³ less 6 · 28² times the 3.5 mm wall is 5.5 ml; at Hollow's 2 mm it would be 12.5 ml.
     bench.start_by(
         "[[step]]\ndo = \"gate\"\nstop_if = \"saves_ml < 20\"\nmessage = \"thick\"\n\
          [[step]]\ndo = \"hollow\"\nset = { wall_mm = \"= clamp(height_mm / 8, 1, 6)\" }\n",

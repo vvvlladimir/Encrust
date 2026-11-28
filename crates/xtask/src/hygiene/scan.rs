@@ -1,5 +1,5 @@
-//! What one source file measures: its functions, its code outside the inline test module, and
-//! that module, each reported once past its limit.
+//! What one file measures: a source its functions, its code outside the inline test module and
+//! that module; a document its lines. Each is reported once past its limit.
 
 use std::ops::Range;
 
@@ -9,16 +9,22 @@ pub enum Kind {
     Fn,
     File,
     Tests,
+    /// A page under `docs/` other than a decision record.
+    Page,
+    /// A decision record, `docs/decisions/NNNN-*.md`.
+    Record,
 }
 
 impl Kind {
-    /// The most lines this kind may hold: a function's and a file's code lines, a test module's
-    /// lines of any sort.
+    /// The most lines this kind may hold: a function's and a file's code lines, a test module's,
+    /// a page's and a record's lines of any sort.
     pub fn limit(self) -> usize {
         match self {
             Self::Fn => 80,
             Self::File => 600,
             Self::Tests => 150,
+            Self::Page => 300,
+            Self::Record => 100,
         }
     }
 
@@ -27,11 +33,13 @@ impl Kind {
             Self::Fn => "fn",
             Self::File => "file",
             Self::Tests => "tests",
+            Self::Page => "page",
+            Self::Record => "record",
         }
     }
 
     pub fn parse(name: &str) -> Option<Self> {
-        [Self::Fn, Self::File, Self::Tests]
+        [Self::Fn, Self::File, Self::Tests, Self::Page, Self::Record]
             .into_iter()
             .find(|kind| kind.name() == name)
     }
@@ -48,6 +56,12 @@ pub struct Finding {
 
 /// Every measure of `text`, the file at `path`, past its limit.
 pub fn measure(path: &str, text: &str) -> Vec<Finding> {
+    if std::path::Path::new(path)
+        .extension()
+        .is_some_and(|extension| extension == "md")
+    {
+        return measure_document(path, text);
+    }
     let lines: Vec<&str> = text.lines().collect();
     let tests = test_module(&lines);
     let outside = |at: usize| tests.as_ref().is_none_or(|range| !range.contains(&at));
@@ -84,6 +98,24 @@ pub fn measure(path: &str, text: &str) -> Vec<Finding> {
         push(Kind::Tests, "", range.len());
     }
     found
+}
+
+fn measure_document(path: &str, text: &str) -> Vec<Finding> {
+    let kind = if path.starts_with("docs/decisions/") {
+        Kind::Record
+    } else {
+        Kind::Page
+    };
+    let lines = text.lines().count();
+    (lines > kind.limit())
+        .then(|| Finding {
+            kind,
+            path: path.to_owned(),
+            name: String::new(),
+            lines,
+        })
+        .into_iter()
+        .collect()
 }
 
 /// The lines of an inline `#[cfg(test)] mod tests { … }`, first attribute to closing brace;

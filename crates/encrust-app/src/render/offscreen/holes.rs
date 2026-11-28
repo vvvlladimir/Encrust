@@ -6,40 +6,32 @@ use crate::render::callback::cuts_of;
 use crate::render::gpu::{CutDraw, DrainCut, ModelDraw};
 use crate::render::vertex::{ModelInstance, NOT_MARKED};
 use crate::ui::theme;
-use core_geometry::{Bvh, Mesh, Transform, Vec3};
-use core_volume::{Cancel, DrainHole, HollowSettings, drill, hollow};
+use core_geometry::{Mesh, Transform, Vec3};
+use core_volume::{DrainHole, drill};
 use std::sync::{Arc, OnceLock};
 
-/// The ball every frame is drawn from: the model, its hierarchy and its hollowed shell.
-/// Hollowing it is the dearest thing in this file and the answer never changes.
-pub(super) fn hollowed_ball() -> &'static (Mesh, Bvh, Arc<Mesh>, std::ops::Range<usize>) {
-    pub(super) static BALL: OnceLock<(Mesh, Bvh, Arc<Mesh>, std::ops::Range<usize>)> =
-        OnceLock::new();
+/// The ball every frame is drawn from, and its shell with a 2 mm wall: the ball with a
+/// smaller one inside wound the other way, as hollowing appends a cavity (ADR 0059).
+pub(super) fn hollowed_ball() -> &'static (Mesh, Arc<Mesh>, std::ops::Range<usize>) {
+    pub(super) static BALL: OnceLock<(Mesh, Arc<Mesh>, std::ops::Range<usize>)> = OnceLock::new();
     BALL.get_or_init(|| {
-        let mesh = core_geometry::transform_mesh(
-            &ball(40.0, 48, 64),
-            Transform::from_translation(Vec3::new(75.0, 40.0, 45.0)),
-        );
-        let bvh = Bvh::build(&mesh);
-        let hollowed = hollow(
-            &mesh,
-            &bvh,
-            &HollowSettings {
-                // Comes out near 2 mm with half a voxel added (ADR 0449): thin enough to glow.
-                thickness_mm: 1.7,
-                precision: 0.6,
-                ..HollowSettings::default()
-            },
-            Cancel::never(),
-        )
-        .expect("the ball hollows");
-        (mesh, bvh, Arc::new(hollowed.mesh), hollowed.cavity)
+        let centred = |radius_mm| {
+            let at = Transform::from_translation(Vec3::new(75.0, 40.0, 45.0));
+            core_geometry::transform_mesh(&ball(radius_mm, 48, 64), at)
+        };
+        let mesh = centred(40.0);
+        let mut cavity = centred(38.0);
+        cavity.faces.iter_mut().for_each(|face| face.swap(1, 2));
+        let mut shell = mesh.clone();
+        shell.append(&cavity);
+        let faces = mesh.faces.len()..shell.faces.len();
+        (mesh, Arc::new(shell), faces)
     })
 }
 
 /// A hollow ball, with the holes of [`holes`] in it or without them.
 pub(super) fn drilled_ball(drilled: bool) -> (Arc<Mesh>, Arc<Mesh>, Vec<DrainHole>) {
-    let (_, _, shell, _) = hollowed_ball();
+    let (_, shell, _) = hollowed_ball();
     let holes = if drilled { holes() } else { Vec::new() };
     let bodies = drill(&holes, &[]).expect("the holes drill");
     (Arc::clone(shell), Arc::new(bodies), holes)

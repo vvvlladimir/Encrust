@@ -17,7 +17,7 @@ Write the notes of Encrust release `$ARGUMENTS` for people who print with it, in
 2. `git log --format='%B%n----' <previous>..<tag>`; a squash commit's body lists its PR's
    commits — read every line of it, a PR title hides most of what it ships.
 3. `gh pr view <n> --json body,author` for each `(#n)`, and `gh release view <tag> --json body`.
-4. `git diff --word-diff=plain <previous> <tag> -- docs/features.md docs/cli.md`: every added
+4. `git diff --word-diff=plain <previous> <tag> -- docs/features.md docs/features docs/cli.md docs/cli`: every added
    or changed sentence is something a user sees. This is the inventory; the log only adds to it.
 5. Where a line does not say what a user sees, read the diff or ADR. Never guess.
 

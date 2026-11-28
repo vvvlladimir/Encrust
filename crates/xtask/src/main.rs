@@ -2,10 +2,13 @@
 
 mod app;
 mod arch;
+mod build_id;
 mod hygiene;
 mod i18n;
 mod licenses;
+mod links;
 mod man;
+mod mcpb;
 mod web;
 
 use anyhow::Result;
@@ -28,10 +31,14 @@ enum Command {
     Arch(arch::Args),
     /// Holds functions, files and inline test modules to their size limits by a ratchet.
     Hygiene(hygiene::Args),
+    /// Checks that every relative link in the repository's Markdown resolves, anchor and all.
+    Links(links::Args),
     /// Writes the terms of every library a release ships, from the lockfile.
     Licenses(licenses::Args),
     /// Builds the window as a macOS app bundle macOS lets onto the local network, and opens it.
     App(app::Args),
+    /// Packs the MCP server and the command line into a `.mcpb` bundle a chat app installs.
+    Mcpb(mcpb::Args),
     /// Lists, as Fluent to paste and translate, the window's messages a language lacks.
     I18n(i18n::Args),
 }
@@ -42,8 +49,10 @@ fn main() -> Result<()> {
         Command::Man(args) => man::run(&args),
         Command::Arch(args) => arch::run(&args),
         Command::Hygiene(args) => hygiene::run(&args),
+        Command::Links(args) => links::run(&args),
         Command::Licenses(args) => licenses::run(&args),
         Command::App(args) => app::run(&args),
         Command::I18n(args) => i18n::run(&args),
+        Command::Mcpb(args) => mcpb::run(&args),
     }
 }

@@ -1,0 +1,79 @@
+# Output, exit codes and Ctrl-C
+
+Part of [the command line](../cli.md).
+
+The global flags go before or after the subcommand. `--json` prints exactly one JSON
+document to stdout, with `"schema": 1` beside the report's own fields; a failure prints
+`{"schema": 1, "error": {"message", "chain", "cancelled"}}` there instead, and the text
+still goes to stderr. Logs always go to stderr; `-q` keeps only errors, `-v` and `-vv` add
+debug and trace, and `RUST_LOG` wins over all three. `slice` of one model, `inspect` and every
+model of a batch share one report shape; `slice` of a plate prints one entry per model under
+`models` beside the stack they make, and `estimate` adds `print` — layers, height, time,
+resin, weight, cost and the risks — when there is a printer to draw the masks for.
+
+Every finding the report counts it also locates, in plate millimetres from the plate's front
+left corner as the model prints, after placement and any `--lift` — the frame
+`--drain-at` and `--channel` take — so a script can feed a point straight back (ADR 0400).
+`cured.risks`, wherever `cured` appears, lists each risk in print order: `kind` (`island`, `floating`, `lever`, `peel`, `suction-cup` or `thin`), `layer` counted from one,
+`at_mm` `[x, y, z]` with z the bottom of that layer, and the kind's own readings — `area_mm2`;
+`stress_mpa`, `lever_mm` and `neck_mm2`; `force_n`; `area_mm2` and `volume_mm3`; `width_mm`.
+`slicing.fit_drift_mm` is how much wider, mm a side, a hole-and-part fit prints with the run's
+resin (0 while its tolerance is on), the drift `--drain-plugs` takes off the typed gap; `encrust-mcp`
+reads it to write a plug edit's final gap. `slicing.trapped` lists each pocket `trapped_pockets` counts: `at_mm`, a point inside its
+lowest layer where a hole would go, `volume_mm3` and `bounds_mm` `{min, max}`.
+`supports.contacts_at_mm` lists where each contact touches the model: the points
+`--merge-supports` names supports by. `supports.no_room_at_mm` lists where each contact
+`no_room_for` counts touches the model, and
+`supports.no_room_why` why, in the same order: `head-blocked` (its head would run into the
+model), `faces-up` (it sits on a face looking up) or `no-ground` (nothing in reach to stand on).
+`cured.clipped_layers`, present only when some did, counts the layers that ran past the panel
+and were cut off their masks. `estimate`'s `stages_s` gives the seconds each stage took,
+summed by stage — `import:read`, `edit:hollow`, `edit:kept` for edits answered from what a
+server kept, `project:write`, `check:measure` — and each model of a plate carries `frame`, its
+`to_plate` and `from_plate` matrices, sixteen numbers in column order, which carry a point
+between its own frame and the plate's (`--points-in-object`).
+No list is cut short: each is as long as its count. A model given `--drain-at auto` carries
+`auto_drains`: `pockets`, each trapped before its holes with `slicing.trapped`'s fields and
+`drained`; `holes`, each with the index of the `pocket` it serves, `role` `drain` or `vent`,
+`at_mm` the middle of its mouth, `axis` the unit direction it is drilled in, `diameter_mm`
+and `depth_mm`; and `scans`, the times the model was cut to choose them:
+
+```json
+"auto_drains": {
+  "pockets": [{"at_mm": [8.0, 8.0, 2.25], "volume_mm3": 1724.1,
+               "bounds_mm": {"min": [2.0, 2.0, 2.0], "max": [14.0, 14.0, 14.0]}, "drained": true}],
+  "holes": [{"pocket": 0, "role": "drain", "at_mm": [16.0, 8.0, 3.75], "axis": [-1.0, 0.0, 0.0],
+             "diameter_mm": 3.0, "depth_mm": 5.0},
+            {"pocket": 0, "role": "vent", "at_mm": [8.0, 8.0, 16.0], "axis": [0.0, 0.0, -1.0],
+             "diameter_mm": 3.0, "depth_mm": 5.0}],
+  "scans": 4
+}
+```
+
+Resin is counted from the masks and nowhere else — `cured volume` in the text, `cured` in
+the JSON — so a run without a printer reports layers and no resin at all (ADR 0206). The
+`volume` an `inspect` of a model with several shells prints is their sum, and says so where
+they can overlap.
+
+| Code | Meaning |
+|---|---|
+| 0 | Done |
+| 1 | The run failed |
+| 2 | The arguments were wrong |
+| 3 | `--strict`, and a model has defects or does not fit; nothing is left on disk |
+| 4 | A batch in which at least one model failed |
+| 130 | Stopped by Ctrl-C |
+
+`--strict` keeps nothing it would not print: the file or the PNG directory of a run that
+ends in code 3 is taken off the disk again, so the exit code and what is there say the same
+thing. The report still names every defect that led to it.
+
+A number typed after a flag may be negative — `--rotate -90,0,0`, `--relief -0.5`,
+`--drain-at -5,0,0` — and `--rotate=-90,0,0` is the same thing.
+
+On a terminal `slice` draws a bar over the layers on stderr, and `batch` one over the
+models; `--no-progress`, `--quiet` and `--json` turn it off. The first Ctrl-C stops the run
+between layers, inside the cavity a `--hollow` run is building, between the models of a
+batch and between the pictures of a `render`, and removes the file it was writing; a second
+one exits at once. `inspect`, `info`
+and `profiles` write at most one small file, so one Ctrl-C ends them.

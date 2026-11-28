@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# After an edit to a Rust source, holds that file to the size limits by the ratchet in
-# `cargo xtask hygiene`. Uses the xtask binary already built; without one it stays silent.
+# After an edit to a Rust source or a document, holds that file to the size limits by the
+# ratchet in `cargo xtask hygiene`. Uses the xtask binary already built; without one it stays
+# silent.
 set -euo pipefail
 
 command -v jq >/dev/null || exit 0
 root=${CLAUDE_PROJECT_DIR:-$PWD}
 file=$(jq -r '.tool_input.file_path // ""')
 case "$file" in
-*.rs) ;;
+*.rs | *.md) ;;
 *) exit 0 ;;
 esac
 

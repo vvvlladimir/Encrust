@@ -1,0 +1,82 @@
+# Working in the window
+
+Part of [what Encrust can do](../features.md).
+
+- **Find (⌘K):** search every tool, action and model on the plate by name, found under
+  those three headings.
+- **macOS menu Encrust:** About Encrust shows the version that runs, also after an update.
+  Settings… and Check for Updates… open Settings, the second on Updates while it looks.
+  Services, Hide, Show All and Quit work as in any Mac app, in the window's language.
+- **Tool row:** sits centred at the top of the stage between the inspector and the models,
+  no wider than its tools need, each tool's name under its icon while there is room, icons alone when there is not. Drag
+  the inspector's edge to set its width; double-click it to go back to the default. The
+  plate column's edge resets the same way. A width dragged before this row moved is
+  forgotten once.
+- **Keyboard:** digits 1 to 9 pick the tools of the row in order, each shown on its tool while
+  the pointer is on the row, there is a shortcut sheet, Tab walks
+  every control, and every control has a name for screen readers.
+- **Your own keys:** in Keyboard shortcuts click a key, press the combination (press again
+  to correct it) and Done, or `+` to give an action a second; Esc leaves it as it was. A key another action holds asks before it moves; the arrow puts an
+  action's keys back, Reset every key all of them. Menus, tooltips and Find follow at once,
+  and the keys are remembered between runs.
+- **Undo and redo** across the plate and the settings forms. A run that lands its result
+  after an undo is a new edit, so what could be redone before it can no longer be.
+- Tool values are remembered between runs, and so is how each panel was left: which
+  sections are folded, which tab is open, what a click places, and what Measure snaps to.
+  A panel left unopened for twenty runs opens as it ships.
+- **Updates:** checks once a day (can be turned off), downloads, verifies the signature and
+  installs only when you press it. A release found is announced once by a notice and kept
+  as a pill in the top bar; its sheet and the Updates page say when the release went out
+  and how big its download is; the sheet lists every change, and shows the download's amount,
+  time left and steps, with Cancel while it downloads. You can skip a version. A copy from
+  the Microsoft Store is updated by the Store instead: it says when the Store has a new
+  version, and its button opens Encrust in the Store app to update.
+- **Find a setting** at the top of Settings narrows its pages as you type (`⌘F`).
+- **Recovery:** while a plate holds models that are not saved, a copy of it is kept every two
+  minutes. If Encrust ends without closing — a crash, a forced quit, the power going — the
+  next start offers the copy over the empty plate, saying how long ago it was taken: Restore
+  opens it as it was, still unsaved and under its project's name, and the cross, pressed
+  twice, throws it away. Closing the window, saved or not, deletes the copy; several windows
+  each keep their own. Turned off in Settings → General. Not in the browser.
+- **Bug report:** builds a Markdown report (what happened, how to reproduce it, the
+  settings you changed, profiles) and gives it to you to copy, save or carry into a new
+  GitHub issue, filled in when it fits and on your clipboard to paste when it does not.
+  Encrust never sends it itself, and network addresses are removed from it. After the
+  window closes on an error, the next start opens the report with that error already in it
+  (not in the browser).
+- Choose where sliced files are saved and whether the window opens on the start page.
+- **File name** in Settings → General: a template a sliced file is named by, saved or sent
+  to the printer — `{model}`, `{ext}` (the model's file type), `{printer}`, `{resin}`, `{layer}` (µm), `{plate}`, `{date}`,
+  `{time}` — with the name it makes now shown under it; `encrust batch --name` takes the same.
+  Slicing every plate at once fills it for each plate, its own number and first model; a name
+  typed over the proposal is kept for all, each plate's name after it.
+- **Reduce motion** in Settings → Appearance stops every animation in the window.
+- **Interface size** in Settings → Appearance draws text, panels and buttons from 75 to 200 %
+  of the system's size, kept between runs; `⌘ =` / `Ctrl =` and `⌘ -` / `Ctrl -` step it from
+  anywhere, a text box too, `⌘ 0` / `Ctrl 0` returns to 100 %. A screen too small for the window at a size
+  holds it at the largest that fits, and says so.
+- **Appearance** in Settings → Appearance: Light, Dark, or System, which follows the computer's own light or dark setting as it changes — on macOS, Windows and in a browser; on Linux where the desktop reports it, otherwise dark.
+- **Hint bar:** while a tool does something with the pointer in the viewport — Measure,
+  Hollow, Drain, Relief's text and brush, Supports' pick, place and area, Repair's faces and
+  edges, Cut's part mark — a pill under the tool row names the keys and what each does,
+  every one a click or a drag with its modifier. In a narrow window only the keys show, as
+  icons, at the tool row's left, each saying what it does under the pointer.
+- With nothing on the plate the models card says so and offers Open a model; the stage
+  stays clear.
+- **Check:** Previous and Next step through every issue, the plate's first, and go round; each
+  kind of issue has its own card with what fixes it; the plate card gives the plate's time,
+  resin, weight and price.
+- The support group picker lists what stands on the plate, then the profiles holding
+  nothing, then *Edit the profiles*.
+- Hollow and Drain keep named settings as Supports does: a picker that marks `· edited`,
+  Save over the one in use or as a new one, and a bin that asks before it deletes. In
+  Settings a preset is renamed by a double click on its name, and a link opens its tool.
+- A bin asks before it removes: the first press arms it for 3 s, the second removes; Esc or a
+  click elsewhere puts it back. Deleting a profile, a preset or a machine, taking a resin off
+  a machine and stopping a print ask the same way, the cost read on hover; none opens a
+  dialog.
+- **Language:** the window follows the system's or the browser's first language, or the one
+  you pick in Settings → Appearance. A system language with no translation shows the window in
+  English, and Settings says so. English and Russian are complete; a message a translation
+  lacks shows in English. The test prints keep English file names in every
+  language. The command line stays English.

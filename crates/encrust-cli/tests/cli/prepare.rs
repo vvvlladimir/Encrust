@@ -8,11 +8,15 @@ use serde_json::Value;
 
 use crate::support::*;
 
-/// The panel that lights its whole 80 mm build volume; `test-panel.toml` would clip a 40 mm
-/// cube centred on it.
+/// The panel that lights its whole 80 mm build volume; `test-panel.toml` would clip a cube
+/// of `CUBE_MM` centred on it.
 fn whole_panel() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/project-panel.toml")
 }
+
+/// About the least cube the autopilot hollows at a 2 mm wall: 28³ less 6 · 28² · 2 saves
+/// 12.5 ml, past the 10 ml floor of `core_volume::MIN_SAVED_MM3`.
+const CUBE_MM: f32 = 28.0;
 
 /// A box of `size` mm standing on the plate's origin corner.
 fn box_of(name: &str, size: Vec3) -> PathBuf {
@@ -49,7 +53,7 @@ fn prepared(model: &Path, name: &str, extra: &[&str]) -> Value {
 #[test]
 fn a_large_solid_cube_is_hollowed_drained_and_supported_and_prints_clean() {
     let report = prepared(
-        &box_of("prepare-cube", Vec3::splat(40.0)),
+        &box_of("prepare-cube", Vec3::splat(CUBE_MM)),
         "prepare-cube",
         &[],
     );
@@ -58,8 +62,9 @@ fn a_large_solid_cube_is_hollowed_drained_and_supported_and_prints_clean() {
     assert_eq!(decided["oriented"], true);
     assert_eq!(decided["hollowed"]["wall_mm"], 2.0, "Hollow's default wall");
     let saves = decided["hollowed"]["saves_mm3"].as_f64().expect("a saving");
-    // 40³ less its 6 · 40² surface times the 2 mm wall.
-    let expected = 64_000.0 - 9_600.0 * 2.0;
+    // The cube's volume less its six faces times the 2 mm wall.
+    let side = f64::from(CUBE_MM);
+    let expected = side.powi(3) - 6.0 * side * side * 2.0;
     assert!(
         (saves - expected).abs() < 1.0,
         "saves {expected} mm³, found {saves}"
@@ -78,7 +83,7 @@ fn a_large_solid_cube_is_hollowed_drained_and_supported_and_prints_clean() {
 
 #[test]
 fn a_thin_plate_is_left_solid_and_undrained() {
-    let model = box_of("prepare-plate", Vec3::new(60.0, 60.0, 3.0));
+    let model = box_of("prepare-plate", Vec3::new(30.0, 30.0, 3.0));
     let panel = whole_panel();
     let output = estimate(&[
         model.to_str().unwrap(),
@@ -98,7 +103,7 @@ fn a_thin_plate_is_left_solid_and_undrained() {
 
 #[test]
 fn flags_for_a_hollow_the_model_did_not_get_are_set_aside() {
-    let model = box_of("prepare-idle", Vec3::new(60.0, 60.0, 3.0));
+    let model = box_of("prepare-idle", Vec3::new(30.0, 30.0, 3.0));
     let panel = whole_panel();
     let output = estimate(&[
         model.to_str().unwrap(),
@@ -125,7 +130,7 @@ fn flags_for_a_hollow_the_model_did_not_get_are_set_aside() {
 #[test]
 fn a_hollow_flag_wins_over_the_default_wall() {
     let report = prepared(
-        &box_of("prepare-wall", Vec3::splat(40.0)),
+        &box_of("prepare-wall", Vec3::splat(CUBE_MM)),
         "prepare-wall",
         &["--hollow", "3"],
     );
@@ -143,7 +148,7 @@ fn a_hollow_flag_wins_over_the_default_wall() {
 #[test]
 fn a_supports_flag_wins_over_the_automatic_profile() {
     let report = prepared(
-        &box_of("prepare-light", Vec3::new(60.0, 60.0, 3.0)),
+        &box_of("prepare-light", Vec3::new(30.0, 30.0, 3.0)),
         "prepare-light",
         &["--supports", "light"],
     );
@@ -189,4 +194,47 @@ fn a_project_refuses_prepare() {
     ]);
     assert!(!output.status.success(), "a project carries its own steps");
     assert!(stderr(&output).contains("--prepare"), "{}", stderr(&output));
+}
+
+#[test]
+fn a_run_set_against_its_own_kept_report_matches_it_and_a_missing_one_says_why() {
+    let model = box_of("against", Vec3::splat(20.0));
+    let panel = whole_panel();
+    let run = |extra: &[&str]| {
+        let mut args = vec![
+            model.to_str().unwrap(),
+            "--profile",
+            panel.to_str().unwrap(),
+            "--layer-height",
+            "0.5",
+            "--center",
+            "--prepare",
+            "--json",
+        ];
+        args.extend_from_slice(extra);
+        let output = estimate(&args);
+        assert!(output.status.success(), "{}", stderr(&output));
+        output
+    };
+    let kept = output_dir("against").join("kept.json");
+    std::fs::create_dir_all(kept.parent().expect("in a directory")).expect("writable");
+    std::fs::write(&kept, run(&[]).stdout).expect("writable");
+    let against = format!("autopilot={}", kept.display());
+    let missing = format!("gone={}", kept.with_file_name("gone.json").display());
+    let report = json(&run(&["--against", &against, "--against", &missing]));
+    assert_eq!(
+        report["compared"]["autopilot"]["standing"], "matches",
+        "{report}"
+    );
+    assert!(
+        report["compared"]["gone"]["error"].is_string(),
+        "a missing report is answered with why: {report}"
+    );
+}
+
+#[test]
+fn an_against_without_a_name_is_an_argument_error() {
+    let model = box_of("against-bare", Vec3::splat(10.0));
+    let output = estimate(&[model.to_str().unwrap(), "--against", "kept.json"]);
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
 }

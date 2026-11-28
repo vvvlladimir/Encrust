@@ -1,0 +1,183 @@
+# Placing models on the plate
+
+Part of [what Encrust can do](../features.md).
+
+In every tool, Cmd-click (Ctrl-click off a Mac) a model on the plate to add it to the
+selection or take it out, instead of what a click does in that tool. In the Supports card's **Area** mode, the
+whole-surface fill is Cmd-Shift-click.
+
+**Position tool:**
+- Move, rotate and scale with typed numbers or the on-screen gizmo, in global or local axes;
+  in local axes Move and Rotate take a step from where the model stands and read zero again.
+  Hold Shift to drag in 1 mm and 15° steps; a drag shows how far it has moved or turned
+  beside the cursor, and where the model started.
+- Scale uniformly or per axis, keep the proportions, scale to fit the build volume, or go
+  back to the imported size.
+- **Mirror** the model, or mirror a copy beside it.
+- **Lay on face:** click a face and the model lies on it.
+- Put a model back in the middle of the plate, back on the plate, or lift it off by a set
+  height, typed or a millimetre a press of − or +. Auto-orient keeps that height for a pose
+  on supports; nought, or **On the plate**, hands it back to the support profile's lift. On
+  the command line, `--lift`.
+
+**Prepare for print:** from its row over the plate card — the recipe and the run — and in
+the Edit menu, for the picked models or the whole plate, it runs the steps of the recipe
+picked — the built-in `prepare` until you pick another of the built-in ones or one of your own
+(`docs/design/recipes.md`), remembered between runs and taken back by undo — each model
+decided step by step. A gate that holds, or a step that fails and does not skip, stops the
+run at that step with the plate yours: mend it by hand, then **Continue** (the play button)
+runs the step again and goes on, or **End** (the stop button) keeps the plate as it is, what
+the run did before it one undo. Like `--prepare`, it turns a model you have not turned
+by the auto preset, repairs one with defects, hollows a solid one at a 2 mm wall where that
+saves enough resin, drills the holes that drain it with a vent, and stands it on the
+catalogue's automatic supports, its cavity too. A model you turned keeps its turn, as
+`--rotate` keeps it. Run again with the same orient step on models still standing as the
+last run turned them, it stands each the next good way that search found instead of
+searching again, as Auto-orient pressed again does. A recipe's other steps run as their tools do: `check` measures the
+layers as Check does and, by its `retry`, supports the islands again; `arrange` is Arrange
+plate; `save` writes the file as Slice to does, and sends it on to the printer when asked;
+`pause` waits the same way, the plate yours to change, for **Continue** or **End**, even when every
+step before it was skipped; the row names the step it waits at. The
+recipe's box in the row names the step under way and the share done, filling as it goes,
+or why the run waits; in Preview, where the row is not shown, a notice does. **Cancel**
+beside it stops a step under way and puts the plate back as the run, or its last
+**Continue**, found it, and one undo takes a finished run back. While a step runs the
+tools' own Auto-orient, Repair, Hollow, Check drainage, Auto and Grow wait. A recipe of yours that no longer reads or passes its check cannot be started, and
+its run button says why. **Settings → Recipes** lists every recipe, the built-in ones
+first: a built-in one opens to read and **Duplicate** makes a copy of your own, and **New
+recipe** starts one of no steps; yours you rename, give variables, and change step by step —
+the steps a chain of folded cards, each saying in one line when it runs and what it sets,
+unfolded by a press and remembered so, and saying what it does behind its question mark —
+add a step of any kind before, between or after the others, switch it off,
+drag it by its grip to another place or move it up or down, remove it, type its condition (checked as you type, the error under the
+field, and the button beside it listing every name a condition can read, what each means and
+its unit, your variables and the functions, to put one in),
+choose what a failure does, set or leave out each setting (a word by what it means, the
+file's word beside it), work a number or a switch out by an
+expression, add rules that choose other settings, and a gate's, a pause's or a check's own
+fields. **Save** writes it only once it passes its check, under a new file name when you
+renamed it, the picker following; a draft that does not pass stays in the form. **Delete**
+asks by a second press; **Import** and **Export** carry a recipe as its file.
+
+**Auto-orient:**
+- Searches for the best angle for one of four presets: **fewest supports**, **least
+  peel**, **shortest print** or **auto**, picked in Position beside **Auto-orient**; the
+  plate-wide **Auto-orient plate** uses the same preset. The preset resets to auto when
+  the window reopens; **Clean surface** and the brush size are remembered and undone with
+  the other tool settings.
+- The search shows its step over a bar and **Cancel**: first it scores the ways to stand,
+  then prints the best of them to compare, on the printer chosen or, with none, on the standard
+  Elegoo Saturn 4 Ultra. Cancel leaves the models as they stand.
+- **Clean surface**, a switch under the presets, works with any of them: of the poses that
+  put the fewest contacts where the model shows — within about one contact — the preset
+  takes its best. A pose with a few more contacts on show is offered beside the choice
+  when it wins at least a quarter more of the preset, such as a quarter less resin.
+- The brush in the **Clean surface** row paints the faces that must stay clean, such as a
+  face: alt to erase, **Clear what shows** to start again. The same switch and brush stand in
+  the Where section of Supports, painting the same faces. While it paints, the move and turn
+  handles are put away, so a stroke over them paints the model. Painted faces are drawn in
+  rose while the switch is on. Once
+  a model has any face painted, only the painted faces count as showing; with none, what
+  shows is found from the shape: open surface with fine detail, while folds, the underside
+  and smooth areas take the contacts. Painting is saved with the project and cleared when
+  the model is reshaped.
+- **Auto** balances supports, pull and print time for each model. It never lets one of
+  supports, pull or print time go far worse for the sake of the others. Where some pose is
+  about as good as the best on all three, it takes that one. Otherwise it takes the pose
+  where each gives up the smallest, most even share of its best. Unlike the single
+  presets, it never takes a suction cup or a pull past the warning.
+- When there are other good poses, pressing **Auto-orient** again with nothing changed
+  stands the model the next of them, round to the first, without searching again. A
+  change to the model, its supports, its lift, the preset, the printer or the resin
+  searches again. With a printer chosen, the notice shows each pose's supports, pull and
+  height (the supports built as the plate builds them, by the automatic profile's sizes
+  where one is chosen), green where it beats the pose before and red where it loses. Auto offers every
+  trade that no other pose beats on all three; a single goal offers the poses it reads as
+  just as good.
+- You can cap the tilt with **Limit tilt** under the presets, off at first (for example "no
+  more than 30° from how it stands now"). A cap of 0 leaves the model as it is. It is
+  remembered and undone with the other tool settings.
+- It never picks an angle worse than the current one.
+- With a printer chosen, it only picks a pose that fits the build volume, supports and
+  all, if any pose does. It turns a part about the vertical, even across the plate's
+  diagonal, when that is the only way it fits.
+- A turned model stays over the spot it stood on. It is slid only as far as needed to
+  keep it on the plate.
+- With a printer chosen, it tries its best few poses with their supports and counts the
+  islands each would leave at the printer's own pixel and layer, down to specks a tenth of
+  a millimetre across. A pose standing on the plate with something hanging off it is
+  turned down by auto.
+- Every preset but auto minimises its one problem alone. It takes the pose that reads
+  least on it, however small the saving, and ignores suction cups, pulls past the
+  warning, islands and supports with no room to stand; it only never picks a pose that
+  would not fit the printer or that would balance on a point. Use **auto** to have those
+  avoided, or fix them with the tools that do: **Drain** for a cup, Check for the rest.
+- **Fewest supports** picks the pose with the least resin in its supports, raft included,
+  whichever way up that is.
+- **Least peel** takes the pose whose hardest layer pulls least on the film, whatever
+  support it takes. The newtons are an estimate good to about a factor of three, not a
+  measurement of your printer.
+- **Shortest print** takes the pose with the fewest layers — the model's height plus its
+  lift onto supports, since a layer takes as long whatever its area — whatever support
+  it takes: a flat part lies flat, a figure on its side.
+- It either leaves a model standing on the plate, with supports only under what hangs
+  over it, or lifts it onto supports by the support profile's **Lift** — whichever the
+  goal prefers. Your raft setting is counted either way.
+
+**Past the plate:**
+- Whatever stands past the build volume, model, supports or raft, is striped red in the
+  view, and so is what reaches into the plate inset a printer keeps clear along its edges.
+- Models standing into each other, or a model's supports or raft reaching into another
+  model, are found once the plate stops moving, and the seam they cut is traced in a thin
+  red line in every tool, only where the section leaves the models drawn, and never in the
+  render view.
+  Their rows in the models card are tagged **Meets**, naming the others on hover.
+  Touching counts, a gap of any width does not; a model's own supports, and supports or
+  rafts meeting each other, never do. They would slice as one piece.
+- The Check tool lists each of these under **On the plate** at once, before any layer is
+  read: past the build volume (its overhang is cut off the layers) or in the inset (it
+  still slices whole) once a printer is chosen, and meeting another model. A click on a row, or on a
+  **Meets** tag, flies the camera there; on a meeting each further click goes to the next
+  place. None of it stops the slice. The Check tool on the tool row carries a dot while any of
+  them stands, before Check is opened: red past the build volume or for a meeting, amber for
+  the rest, gone once each is fixed.
+- Under **On the plate** too: a hollowed model with no drain hole, whose cavity prints full of
+  resin, and a solid model a wall Hollow would build would save at least 10 ml and 40 % of
+  the resin of, marked worth hollowing. A click picks the model and opens Drain or Hollow.
+- Check reads the plate in the background once it has stood still for a moment, on half the
+  cores and at half the panel's resolution, so the dot on the Check tool and its first list
+  are there before Check is opened. Opening Check reads every pixel; until that is in, the
+  quick list is marked and its fixes wait. An island near the smallest one named can be missed
+  or wrongly named by the quick read, never by the full one. Nothing within the bottom layers
+  is an island: their long exposure cures it to the plate. While Fix all or another recipe
+  runs, Check reads nothing of its own: it reads again once the run ends or pauses.
+- Check keeps each kind of issue on a card of its own, with its rows and the buttons that
+  answer it: **Placement**, **Hollow and drain**, then in the layers **Islands**, **Suction cups**,
+  **Weak necks**, **Hard peel** and **Thin sections**, one card open at a time. A fix folds its
+  card to what it did, with Undo on the latest, and opens the next. What a fix could not reach
+  stays on the card with the reason and with every button, the fix just made among them, so
+  issues a later step brought back can still be answered. **Fix all** at the foot takes every automatic answer on
+  the whole plate in a safe order, as one undo and with Cancel; `--recipe fix-issues` does the
+  same on the command line. The arrows step through every issue, of the plate and of the layers
+  alike, and go round. Move to free space and Arrange keep 2 mm from the plate's edge, and stand
+  a model flush with it where that is all the room there is.
+
+**Many models:**
+- **Arrange the plate** automatically, largest model first, clear of a printer's plate inset;
+  a model longer than the plate is turned about the vertical by the least that fits it.
+- **Duplicate**, or lay copies out as an **array** of rows and columns with a gap you set.
+  A copy is cut and hollowed once, not once per copy.
+- **Several plates in one project.** Move models between plates, duplicate a plate, slice
+  one plate or all of them at once (**File > Slice all N plates**).
+
+**Measure tool:**
+- Distance between two points, angle, or the gap between two flat faces.
+- Snap to a corner, an edge or the exact spot (hold Alt for free placement). It can also show
+  dX, dY and dZ in the view.
+- Measure from a support as well as a model: a click on a tip, a joint or the foot takes
+  that point, one on a strut or the trunk the nearest point of its axis, or its nearer end
+  when snapping to corners.
+- **Measure along the surface:** the shortest way over the model between the two points,
+  drawn on it and read beside the straight distance. Both points must be on one model. A
+  long search shows its progress at the foot of the view, with Cancel.
+- Two faces that are not parallel have no single gap, and the tool says so.
