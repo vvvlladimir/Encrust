@@ -138,6 +138,7 @@ mod tests {
         let named = |name: &str| Group {
             name: name.into(),
             profile: profile.clone(),
+            link: None,
         };
         let mut ours = vec![named("medium")];
         let joined = join_groups(&[named("light"), named("medium")], &mut ours);

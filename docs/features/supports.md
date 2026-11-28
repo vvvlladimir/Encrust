@@ -180,6 +180,11 @@ Part of [what Encrust can do](../features.md).
   heavier shape, how far above a step it reaches, and how gentle slopes are steadied; it
   is edited in place, never duplicated or exported.
 - Each model remembers the profile it was edited with.
+- A profile saved again, in Settings or by **Save** in the card, reaches every group built
+  to it at once and rebuilds its supports; a number changed on the plate, or on one model,
+  stays. A project opens as it was saved: where a profile was saved since, opening names
+  its groups, and **Update to the saved profile** under **Save** takes it up, the plate's
+  edits kept. `encrust --update-profiles` does the same for a project.
 
 ## What a profile lets you shape
 - **Tip:** a plane or a sphere contact, with its diameter, contact spacing, how deep it

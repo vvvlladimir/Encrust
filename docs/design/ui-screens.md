@@ -168,7 +168,7 @@ Rows are 32 tall, the dot at 10 in, Auto's shapes 20 further; from the right the
 of hide and bin, the count. The list hangs 6 under the box, as every dropdown's.
 
 Choosing a row takes its profile in hand and closes the list. The preset's bin removes the
-group in hand with its supports; the foot's bin every support; both ask twice.
+group in hand with its supports; the foot's bin every support; both ask twice. Save opens *Save*, *Save as new* and *Update to the saved profile*, greyed unless the group's profile was saved since it took it up (ADR 0468).
 
 ## Models card
 

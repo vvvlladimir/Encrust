@@ -1263,6 +1263,10 @@ shape-save = Save
 shape-save-tooltip = Save over the profile these numbers were taken from
 shape-save-as-new = Save as new
 shape-saved = Saved the support profile
+# A menu item under Save: the group's profile was saved again, here or in Settings, since its supports were built.
+shape-take-up-saved = Update to the saved profile
+shape-taken-up = Updated to the saved profile; numbers changed on the plate are kept
+shape-cannot-take-up = cannot update to the saved profile
 
 ## panels/support_diagram.rs
 
@@ -2184,6 +2188,8 @@ project-cannot-draw = cannot draw the project's picture
 project-cannot-write = cannot write the project { $path }
 project-unsaved = This plate has changes that are not in a project file.
 project-recovered = Restored the plate as Encrust last copied it; it is not saved yet.
+# $names lists support groups, comma separated. "Update to the saved profile" is the menu item under Save.
+project-supports-behind = Support groups whose profile was saved again since this project was saved: { $names }. Choose Update to the saved profile under Save to bring them up to date.
 project-keep-working = Keep working
 
 ## project/state.rs

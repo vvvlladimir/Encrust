@@ -5,12 +5,14 @@ mod blob;
 mod cavity;
 mod defaults;
 mod ids;
+mod link;
 mod merge;
 mod restore;
 
 pub use cavity::{BuiltCavity, Cavity, inner_faces};
 pub use defaults::{FIRST_GROUP, FIRST_PLATE};
 pub use ids::{ObjectId, assign as assign_ids};
+pub use link::{Link, follow_profiles, is_built_to, link_groups, link_of, own_carried};
 pub use merge::{insert, join_groups, regroup};
 pub use restore::{hollow_of, supports_of, supports_without_drilled};
 
@@ -257,6 +259,9 @@ pub struct FillProfiles {
 pub struct Group {
     pub name: String,
     pub profile: SupportProfile,
+    /// The saved profile it is built to; a file without it links by name (ADR 0468).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<Link>,
 }
 
 /// What the next hollowing is done with. A hollowed model carries its own [`Cavity`].

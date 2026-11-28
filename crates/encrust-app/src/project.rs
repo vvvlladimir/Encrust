@@ -172,6 +172,7 @@ fn read_in(window: &mut Window, file: &Handed) -> Option<Option<Vec<u8>>> {
         .tools
         .supports
         .start_automatic_unless_chosen(&window.doc.scene, &window.machine.slicing.catalogue);
+    follow_profiles(window);
     crate::prepare::forget(window.tools);
     window.doc.history = History::default();
     frame_view(
@@ -180,6 +181,22 @@ fn read_in(window: &mut Window, file: &Handed) -> Option<Option<Vec<u8>>> {
         &mut window.view.camera,
     );
     Some(preview)
+}
+
+/// Links the groups an older file names no profile for and brings up those nothing stands in,
+/// before the plate counts as read; says which groups still stand to a profile saved since.
+fn follow_profiles(window: &mut Window) {
+    let catalogue = &window.machine.slicing.catalogue;
+    let supports = &mut window.tools.supports;
+    if let Err(error) = supports.follow_catalogue(catalogue, &mut window.doc.scene) {
+        window.machine.status = Status::failed(&error.into());
+        return;
+    }
+    let behind = supports.behind_held(catalogue, &window.doc.scene);
+    if !behind.is_empty() {
+        let names = behind.join(", ");
+        window.machine.status = Status::Info(tr!("project-supports-behind", names = names));
+    }
 }
 
 /// Opens the recovery copy at `copy` as the unsaved plate it was, under the project file it

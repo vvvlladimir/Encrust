@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
-use core_engine::project::{AutoSizing, FIRST_GROUP, FillProfiles, SupportState};
+use core_engine::project::{AutoSizing, FIRST_GROUP, FillProfiles, Link, SupportState};
 use core_geometry::{Mesh, Scalar, Vec2, Vec3};
 use core_supports::{Part, ProjectSettings, Refused, SupportTree};
 use printer_profiles::{AUTO_SIZES, AutoProfile, Catalogue, Raft, SupportProfile};
 use serde::{Deserialize, Serialize};
 
 mod fill;
+mod follow;
 mod groups;
 mod inside;
 mod run;
@@ -88,6 +89,8 @@ impl Placing {
 pub struct SupportGroup {
     pub name: String,
     pub profile: SupportProfile,
+    /// The saved profile it is built to, which it follows but for what the plate edited.
+    pub link: Option<Link>,
     /// Left out of the view, though not out of the print: a way to see past one kind of
     /// support to another.
     pub hidden: bool,
@@ -186,10 +189,12 @@ pub struct SupportTool {
     /// The raft every model stands on that has none of its own. A raft is one slab under
     /// a part, so it is the part's and the plate's, not any one group's; see ADR 0253.
     pub raft: Raft,
-    /// A profile the panel has just saved, until the plate has taken it on.
-    pub saved: Option<SupportProfile>,
-    /// A profile the panel's list has just had chosen, until a group has taken it up.
-    pub chosen: Option<SupportProfile>,
+    /// A saved profile the panel's list has just had chosen, until a group has taken it up.
+    pub chosen: Option<Link>,
+    /// The picker asked for the group in hand to take up its profile as saved now.
+    pub latest_asked: bool,
+    /// The catalogue as the plate last followed it.
+    known: follow::Known,
 }
 
 impl Default for SupportTool {
@@ -203,6 +208,7 @@ impl Default for SupportTool {
                 .map(|group| SupportGroup {
                     name: group.name,
                     profile: group.profile,
+                    link: group.link,
                     hidden: false,
                 })
                 .collect(),
@@ -225,8 +231,9 @@ impl Default for SupportTool {
             sizing: None,
             regrowing: Vec::new(),
             raft: SupportProfile::default().raft,
-            saved: None,
             chosen: None,
+            latest_asked: false,
+            known: follow::Known::default(),
         }
     }
 }
@@ -296,19 +303,6 @@ impl SupportTool {
             on,
             profile: profile.clone(),
         })
-    }
-
-    /// Takes up `saved` for the automatic profile in hand or set aside wherever it still
-    /// reads as `was`, the copy `saved` replaced in the catalogue.
-    pub fn follow_saved_auto(&mut self, was: &AutoProfile, saved: &AutoProfile) {
-        for kept in [&mut self.auto, &mut self.parked_auto]
-            .into_iter()
-            .flatten()
-        {
-            if kept == was {
-                kept.clone_from(saved);
-            }
-        }
     }
 
     /// Takes up automatic sizing as `sizing` left it, or none chosen at all.

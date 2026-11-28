@@ -7,7 +7,9 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use core_document::{Document, apply};
 use core_edit::Edit;
-use core_engine::project::{Manifest, ModelMeshes, ObjectState, Project, insert, load};
+use core_engine::project::{
+    Manifest, ModelMeshes, ObjectState, Project, follow_profiles, insert, link_groups, load,
+};
 use core_geometry::placed_aabb;
 use std::time::Duration;
 
@@ -355,6 +357,25 @@ fn resin_of(id: &str, why: &str) -> Result<MaterialProfile> {
         format!("{why}; run `encrust profiles list` to see the resins there are")
     })?;
     Ok(entry.profile.clone())
+}
+
+/// `opened` with its support groups brought up to the profiles the user's catalogue saved
+/// since, where `--update-profiles` asks; then no step a server kept fits it.
+pub(crate) fn updated(
+    (mut project, seed): (Project, Seed),
+    job: &JobArgs,
+) -> Result<(Project, Seed)> {
+    if !job.supports.update_profiles {
+        return Ok((project, seed));
+    }
+    let catalogue = catalogue()?;
+    link_groups(&mut project.manifest, &catalogue);
+    let followed = follow_profiles(&mut project.manifest, &catalogue)
+        .context("cannot carry the plate's edits onto the saved profiles")?;
+    if followed.is_empty() {
+        return Ok((project, seed));
+    }
+    Ok((project, None))
 }
 
 /// The flags a project cannot take: a recipe, which prepares models as they come in, the

@@ -1,6 +1,6 @@
 # 0247. Make a profile chosen from the list a group of its own
 
-- **Status:** Accepted
+- **Status:** Accepted; the group built to a profile is found by its link, not its name, by 0468
 - **Date:** 2026-10-13
 
 ## Context

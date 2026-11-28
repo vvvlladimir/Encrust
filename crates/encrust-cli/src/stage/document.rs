@@ -193,6 +193,7 @@ impl Staging {
         let group = Group {
             name: profile.name.clone(),
             profile,
+            link: None,
         };
         self.document.hold_group(group);
     }
@@ -492,6 +493,7 @@ fn hold(supports: &mut SupportState, plan: &SupportPlan) {
     let group = Group {
         name: placing.name.clone(),
         profile: placing,
+        link: None,
     };
     let at = match named {
         Some(at) => {

@@ -382,6 +382,11 @@ pub struct SupportArgs {
     /// as the model prints, lift included. Repeat for more strokes.
     #[arg(long, value_name = "X,Y,Z[:R]", value_parser = shown_at, allow_hyphen_values = true)]
     pub shown_at: Vec<ShownAt>,
+
+    /// Bring a project's support groups up to their profiles as saved now, the numbers changed
+    /// on its plate kept, as the window's Update to the saved profile does.
+    #[arg(long)]
+    pub update_profiles: bool,
 }
 
 /// `T` as its flags leave it when none is typed.

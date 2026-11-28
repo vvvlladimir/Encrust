@@ -1,7 +1,7 @@
 //! The plate's support groups a run grows into, and the plan it sizes its supports by.
 
 use core_edit::AUTO;
-use core_engine::project::{AutoSizing, Group, ObjectState};
+use core_engine::project::{AutoSizing, Group, Link, ObjectState, is_built_to};
 use core_engine::{SupportPlan, plan_of};
 use core_geometry::Transform;
 use core_supports::{ModelSupports, Need};
@@ -68,13 +68,27 @@ pub(super) fn sized_plan(
         ProfileError::Unknown { id, .. } => ApplyError::NoProfile(id),
         other => ApplyError::BadCatalogue(other.to_string()),
     })?;
-    for shape in plan.profiles_mut() {
-        if let Some(group) = groups.iter().find(|g| g.profile.name == shape.name) {
+    let ids = shape_ids(&plan);
+    for (shape, id) in plan.profiles_mut().iter_mut().zip(ids) {
+        if let Some(group) = groups.iter().find(|g| built_to(g, &id, shape)) {
             *shape = group.profile.clone();
         }
         shape.raft = profile.raft;
     }
     Ok(plan)
+}
+
+/// The catalogue ids of the shapes `plan` sizes into, in the order of its table.
+fn shape_ids(plan: &SupportPlan) -> Vec<String> {
+    plan.sizing()
+        .map(|auto| auto.every_shape().cloned().collect())
+        .unwrap_or_default()
+}
+
+/// Whether `group` is built to the profile saved under `id`, `shape` as the catalogue has it:
+/// by its link, or by name for a group a file wrote before links (ADR 0468).
+fn built_to(group: &Group, id: &str, shape: &SupportProfile) -> bool {
+    is_built_to(group.link.as_ref(), &group.profile.name, (id, &shape.name))
 }
 
 /// The group each size of `plan`'s table is built in: `group` alone for one profile, else each
@@ -95,15 +109,17 @@ pub(super) fn group_by_size(
             *held = true;
         }
     }
+    let ids = shape_ids(plan);
     let mut by_size = vec![group; table.len()];
-    for ((at, shape), held) in by_size.iter_mut().zip(table).zip(held) {
+    for (((at, shape), held), id) in by_size.iter_mut().zip(table).zip(held).zip(ids) {
         if !held {
             continue;
         }
-        let found = groups.iter().position(|g| g.profile.name == shape.name);
+        let found = groups.iter().position(|g| built_to(g, &id, &shape));
         *at = found.unwrap_or_else(|| {
             groups.push(Group {
                 name: shape.name.clone(),
+                link: Some(Link::to(&id, &shape)),
                 profile: shape,
             });
             groups.len() - 1
@@ -128,12 +144,16 @@ pub(super) fn group_for(
         };
         return Ok((groups, active));
     };
-    if let Some(at) = groups.iter().position(|group| group.profile.name == name) {
+    let linked = |group: &Group| group.link.as_ref().is_some_and(|link| link.id == name);
+    let found = (groups.iter().position(linked))
+        .or_else(|| (groups.iter()).position(|group| group.profile.name == name));
+    if let Some(at) = found {
         return Ok((groups, at as u16));
     }
     let shipped = SupportProfile::shipped(name).map_err(|_| ApplyError::NoProfile(name.into()))?;
     groups.push(Group {
         name: shipped.name.clone(),
+        link: Some(Link::to(name, &shipped)),
         profile: shipped,
     });
     let at = (groups.len() - 1) as u16;

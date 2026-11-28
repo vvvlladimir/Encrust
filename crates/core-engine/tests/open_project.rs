@@ -101,6 +101,7 @@ fn project() -> Project {
                 groups: vec![Group {
                     name: "Default".to_owned(),
                     profile: SupportProfile::shipped("medium").expect("the medium preset ships"),
+                    link: None,
                 }],
                 active: 0,
                 fill: ProjectSettings::default(),

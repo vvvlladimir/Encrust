@@ -128,17 +128,12 @@ pub(super) fn save(window: &mut Window) -> bool {
     if !draft.is_dirty() {
         return true;
     }
-    let catalogue = &mut machine.slicing.catalogue;
-    let was = catalogue
-        .autos()
-        .find(|entry| entry.id == draft.id)
-        .map(|entry| entry.profile.clone());
-    let outcome = catalogue.save_auto(&draft.id, &draft.values);
+    let outcome = machine
+        .slicing
+        .catalogue
+        .save_auto(&draft.id, &draft.values);
     let saved = report(&mut machine.status, &tr!("support-cannot-save"), outcome).is_some();
     if saved {
-        if let Some(was) = was {
-            window.tools.supports.follow_saved_auto(&was, &draft.values);
-        }
         draft.mark_saved();
     }
     saved
@@ -161,10 +156,21 @@ mod tests {
         parts
     }
 
+    /// Saves Auto with `density`, the plate looking at the catalogue before and after as
+    /// each frame of the window does.
     fn save_with_density(parts: &mut Parts, density: f32) {
+        follow(parts);
         let draft = parts.machine.settings.auto.as_mut().expect("Auto is open");
         draft.values.density = density;
         assert!(save(&mut parts.window()), "the profile is written");
+        follow(parts);
+    }
+
+    fn follow(parts: &mut Parts) {
+        let catalogue = &parts.machine.slicing.catalogue;
+        (parts.tools.supports)
+            .follow_catalogue(catalogue, &mut parts.doc.scene)
+            .expect("profiles merge");
     }
 
     #[test]

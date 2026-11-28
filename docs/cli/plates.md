@@ -76,6 +76,14 @@ encrust slice plate.encrust --all-plates -o plate.goo
 
 A flag wins over the plate file or project, which wins over the profiles' own numbers.
 
+A project's support groups stay as saved; `--update-profiles` brings each up to the support
+profile it was built to as your catalogue saves it now, the numbers changed on its plate kept,
+as the window's **Update to the saved profile** does (ADR 0468):
+
+```sh
+encrust slice plate.encrust --update-profiles -o plate.goo
+```
+
 Every object of a plate has an id, kept across saves (ADR 0456): `inspect plate.encrust` lists
 them — id, name, plate, where it stands, whether it is hollow, its support trees and the model a
 plug is for — and every model a report names carries its `id`, a piece of a cut or a copy

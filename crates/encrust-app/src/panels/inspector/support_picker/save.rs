@@ -16,11 +16,13 @@ pub(super) fn save_button(ui: &mut egui::Ui, window: &mut Window, hand: &InHand)
         }
         return;
     }
-    let (mut over, mut as_new) = (false, false);
+    let (mut over, mut as_new, mut update) = (false, false, false);
     crate::ui::popup_menu(&button).show(|ui| {
         let save = egui::Button::new(tr!("shape-save"));
         over = ui.add_enabled(hand.source.is_some(), save).clicked();
         as_new = ui.button(tr!("shape-save-as-new")).clicked();
+        let latest = egui::Button::new(tr!("shape-take-up-saved"));
+        update = ui.add_enabled(hand.behind, latest).clicked();
     });
     if over && let Some(id) = &hand.source {
         save_over(window, id);
@@ -28,6 +30,25 @@ pub(super) fn save_button(ui: &mut egui::Ui, window: &mut Window, hand: &InHand)
     if as_new {
         save_new(window);
     }
+    window.tools.supports.latest_asked |= update;
+}
+
+/// Brings the group in hand up to its profile as saved now, what the plate edited kept, once
+/// the picked models' own numbers are let go of (`scope::editing_supports`).
+pub(in crate::panels::inspector) fn take_up_asked(window: &mut Window) {
+    let tool = &mut window.tools.supports;
+    if !std::mem::take(&mut tool.latest_asked) {
+        return;
+    }
+    let group = tool.active;
+    let taken = tool
+        .take_up_latest(
+            group,
+            &window.machine.slicing.catalogue,
+            &mut window.doc.scene,
+        )
+        .context(tr!("shape-cannot-take-up"));
+    window.machine.status.report(&tr!("shape-taken-up"), taken);
 }
 
 pub(super) fn save_auto(window: &mut Window, id: &str) {
@@ -51,14 +72,7 @@ pub(super) fn save_over(window: &mut Window, id: &str) {
         .catalogue
         .save_support(id, &profile)
         .context(tr!("support-cannot-save"));
-    if window
-        .machine
-        .status
-        .report(&tr!("shape-saved"), kept)
-        .is_some()
-    {
-        window.tools.supports.saved = Some(profile);
-    }
+    window.machine.status.report(&tr!("shape-saved"), kept);
 }
 
 /// Saves the preset in hand under a name of its own, and opens it in the settings.
