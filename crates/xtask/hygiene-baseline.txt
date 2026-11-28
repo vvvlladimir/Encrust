@@ -31,4 +31,3 @@ record docs/decisions/0167-the-gcode-zip-is-its-own-crate-and-the-png-codec-move
 record docs/decisions/0325-an-automatic-profile-sizes-each-support-by-what-it-holds.md - 103
 record docs/decisions/0390-the-render-view-draws-the-print-as-it-comes-off.md - 101
 record docs/decisions/0409-a-clean-surface-keeps-supports-off-what-shows.md - 105
-record docs/decisions/0465-a-chat-client-is-answered-short-by-one-encrust-serve-that-keeps-each-step.md - 102

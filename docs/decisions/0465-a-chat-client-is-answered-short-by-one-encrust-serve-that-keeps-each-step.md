@@ -59,15 +59,12 @@ supports 3 s, laying the parts 3 s, the check 3 s, import 0.8 s, the project wri
 ## Consequences
 
 The session above runs in about 130 s of runs, not 430; a step after the first costs its own
-work and a check, a check of a plate asked again nothing, and an answer costs a few hundred
-tokens of risks, not thousands. Determinism is now load-bearing: an edit whose result depends
-on anything but the plate and itself — the time, a file it reads but the key leaves out — would
-be answered stale; a new input of `apply` must reach the key. The server holds plates in
-memory, bounded by count, not bytes. A support profile changed stages everything after import
-again, since the plate holds it from the start. A job's folder is gone a month after its last
-use. Reopen when memory runs short on large plates, when the window's own plate should be the
-one path, or when an answer of twelve risks leaves a client unable to act on one it was not
-shown.
+work and a check, and an answer a few hundred tokens of risks. Determinism is now
+load-bearing: an edit whose result depends on anything but the plate and itself — the time, a
+file the key leaves out — would be answered stale; a new input of `apply` must reach the key.
+Plates in memory are bounded by count, not bytes. A support profile changed stages everything
+after import again. Reopen when memory runs short on large plates, when the window's plate
+should be the one path, or when twelve risks leave a client unable to act on one not shown.
 
 ## Alternatives considered
 
