@@ -12,7 +12,7 @@ its shape, as painting what shows is done in the window (ADR 0410); and
 your own TOML with `--support-profile`; `--supports auto` sizes each support by what it holds
 into the automatic profile's shapes, as the window's **Auto** does (ADR 0325); either way a
 tip carrying too much is strengthened, and a layer that sways on the grown trees given a
-support under it, as the window's Grow does (ADR 0422, 0455); and
+support under it, as the window's Grow does (ADR 0422, 0469); and
 `--support-cavity` holds up the cavity `--hollow`, or a plate file's `hollow`, leaves as well
 as the outside, as the window's **Support the cavity** does (ADR 0332). `--support-at X,Y,Z`,
 repeated, stands one more support under the surface nearest each point, in the same frame as

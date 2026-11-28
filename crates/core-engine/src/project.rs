@@ -12,7 +12,7 @@ mod restore;
 pub use cavity::{BuiltCavity, Cavity, inner_faces};
 pub use defaults::{FIRST_GROUP, FIRST_PLATE};
 pub use ids::{ObjectId, assign as assign_ids};
-pub use link::{Link, follow_profiles, is_built_to, link_groups, link_of, own_carried};
+pub use link::{Link, follow_profiles, is_built_to, link_groups, link_of, own_carried, renamed};
 pub use merge::{insert, join_groups, regroup};
 pub use restore::{hollow_of, supports_of, supports_without_drilled};
 

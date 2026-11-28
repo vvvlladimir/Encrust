@@ -1,5 +1,5 @@
 //! A part as a rigid body on its tips' springs: a load moves it, and each tip carries what
-//! its own spring is moved by (ADR 0455).
+//! its own spring is moved by (ADR 0469).
 
 use super::{GREEN_MODULUS_MPA, Tip};
 

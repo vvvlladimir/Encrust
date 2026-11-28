@@ -63,6 +63,16 @@ pub fn own_carried(
     Ok((carried != *now).then_some(carried))
 }
 
+/// The name of a group called `name`, built to `was` and now to `now`: the profile's new
+/// name where the group still carried its old one, else its own.
+pub fn renamed(name: &str, was: &SupportProfile, now: &SupportProfile) -> String {
+    if name == was.name {
+        now.name.clone()
+    } else {
+        name.to_owned()
+    }
+}
+
 /// A link for a group built to `profile` with none: to the profile of `catalogue` of its
 /// very numbers, else to one of its name, which a file written before links knew it by.
 pub fn link_of(profile: &SupportProfile, catalogue: &Catalogue) -> Option<Link> {
@@ -104,6 +114,7 @@ pub fn follow_profiles(
         }
         let was = group.profile.clone();
         group.profile = link.take_up(&was, &saved.profile)?;
+        group.name = renamed(&group.name, &was, &group.profile);
         for object in &mut manifest.objects {
             carry_own(&mut object.own_supports, index, (&was, &group.profile))?;
         }

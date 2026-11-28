@@ -14,8 +14,8 @@ use crate::stand::SupportPlan;
 
 /// The margin a tip is wanted to keep over what pulls on it.
 pub const WANTED_MARGIN: f64 = 1.5;
-/// The most rounds placement is strengthened in, each a full read of the stack.
-const MOST_ROUNDS: usize = 3;
+/// The most rounds placement is strengthened or firmed in, each a full read of the stack.
+pub(crate) const MOST_ROUNDS: usize = 3;
 /// The pitch the stack is read at, millimetres: a 0.3 mm tip and a 0.5 mm rod are six and
 /// ten pixels across, and the panel's own pitch is unknown here.
 const PITCH_MM: f32 = 0.05;
@@ -197,18 +197,29 @@ pub(crate) fn neighbour(
         .filter_map(|[x, y]| {
             // Starting a reach under the tip keeps a slope up to 45 degrees in front of the ray.
             let from = tip + Vec3::new(x * reach_mm, y * reach_mm, -reach_mm);
-            let hit = model.bvh.raycast(&Ray::new(from, Vec3::Z))?;
-            let faces_down = model.surface.triangle(hit.face)?.normal_unnormalized().z < 0.0;
-            let point = from + Vec3::Z * hit.t;
-            let free = model
-                .blocked
-                .is_none_or(|blocked| !blocked.covers(point, 0.0));
-            let held = taken
-                .around(point.truncate())
-                .any(|other| other.distance(point) < reach_mm * TAKEN_SHARE);
-            (faces_down && free && !held && point.z <= worst_z_mm).then_some(point)
+            seat_over(model, from, worst_z_mm, (reach_mm * TAKEN_SHARE, taken))
         })
         .min_by(|a, b| a.z.total_cmp(&b.z))
+}
+
+/// The downward face straight above `from`, no higher than `top_z_mm`, free, and with none
+/// of `taken` within `held_mm` of it: where a contact added to steady or share may seat.
+pub(crate) fn seat_over(
+    model: Underside<'_>,
+    from: Vec3,
+    top_z_mm: f32,
+    (held_mm, taken): (Scalar, &Buckets<Vec3>),
+) -> Option<Vec3> {
+    let hit = model.bvh.raycast(&Ray::new(from, Vec3::Z))?;
+    let faces_down = model.surface.triangle(hit.face)?.normal_unnormalized().z < 0.0;
+    let point = from + Vec3::Z * hit.t;
+    let free = model
+        .blocked
+        .is_none_or(|blocked| !blocked.covers(point, 0.0));
+    let held = taken
+        .around(point.truncate())
+        .any(|other| other.distance(point) < held_mm);
+    (faces_down && free && !held && point.z <= top_z_mm).then_some(point)
 }
 
 /// An unmirrored panel from the plate's corner out past `x_mm`, `y_mm`, so its millimetres

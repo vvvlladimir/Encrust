@@ -118,3 +118,26 @@ fn an_older_group_links_by_its_numbers_else_by_its_name() {
     profile.name = "Nothing shipped".to_owned();
     assert!(link_of(&profile, &catalogue).is_none());
 }
+
+#[test]
+fn a_group_named_for_its_profile_takes_up_the_profiles_new_name() {
+    let mut catalogue = writable("renamed");
+    let mut renamed = light();
+    renamed.name = "Light ball".to_owned();
+    catalogue
+        .save_support("light", &renamed)
+        .expect("the directory takes it");
+    let mut manifest = on_light();
+    follow_profiles(&mut manifest, &catalogue).expect("profiles merge");
+    assert_eq!(manifest.supports.groups[0].name, "Light ball");
+}
+
+#[test]
+fn a_group_named_on_the_plate_keeps_its_name() {
+    let mut catalogue = writable("named");
+    ball_saved(&mut catalogue);
+    let mut manifest = on_light();
+    manifest.supports.groups[0].name = "Feet".to_owned();
+    follow_profiles(&mut manifest, &catalogue).expect("profiles merge");
+    assert_eq!(manifest.supports.groups[0].name, "Feet");
+}

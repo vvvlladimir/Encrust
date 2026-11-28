@@ -107,8 +107,8 @@ before the tip's worst layer. Three rounds at most, read on 0.05 mm pixels.
 
 ## On springs
 
-Where every tip under a part carries the `Spring` its grown tree makes (ADR 0455, the tree's
-read in `supports.md`, "How a support gives"), the part is a rigid body on them. Its six
+Where every tip under a part carries the `Spring` its grown tree makes (ADR 0469, the tree's
+read in `support-springs.md`), the part is a rigid body on them. Its six
 unknowns `q = (u, θ)` about the tips' centre solve `K q = f`, `K = Σ Bᵢᵀ kᵢ Bᵢ` with
 `kᵢ = diag(lateral, lateral, axial)`, `Bᵢ` taking `q` to the tip's move `u + θ × rᵢ`, and a
 turning spring on `θ`: the neck, `E π r³ / 8` as long as it is wide, in series with the
@@ -136,7 +136,7 @@ Going down, the film pushes the layer back as hard as it pulled. The push, less 
 is solved the same way; each trunk takes the sum its tips press it with, against the Euler
 load `π² E I / (2 L)²` its tree gives, `L` its free length.
 
-`GREEN_MODULUS_MPA` is 600: the lowest cured modulus a data sheet gives Anycubic ABS-Like Pro 2
+`GREEN_MODULUS_MPA` is 570: the lowest cured modulus a data sheet gives Anycubic ABS-Like Pro 2
 (1.0 GPa) times the lowest green share published (0.57). The force on each tip moves only
 with the springs' ratios, so with the modulus barely; the sway and the buckling move with it.
 

@@ -1,5 +1,5 @@
 //! A support standing on the model: the part under its foot, found as the stack climbs
-//! past it, and how that part gives there (ADR 0455).
+//! past it, and how that part gives there (ADR 0469).
 
 use super::frame::{Frame, Stiffness, own};
 use super::read::Hold;

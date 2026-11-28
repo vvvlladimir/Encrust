@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use core_engine::project::{Link, link_of, own_carried};
+use core_engine::project::{Link, link_of, own_carried, renamed};
 use printer_profiles::{AutoProfile, Catalogue, Entry, ProfileError, SupportProfile};
 
 use super::SupportTool;
@@ -134,9 +134,7 @@ impl SupportTool {
             return Ok(());
         };
         let now = link.take_up(&was, saved)?;
-        if entry.name == was.name {
-            entry.name.clone_from(&now.name);
-        }
+        entry.name = renamed(&entry.name, &was, &now);
         entry.profile.clone_from(&now);
         if active {
             self.profile.clone_from(&now);

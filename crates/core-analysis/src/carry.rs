@@ -26,8 +26,8 @@ const SEAT_RISE_MM: f32 = 1.0;
 const SAME_HEIGHT_MM: f32 = 1e-3;
 
 /// Young's modulus of green resin, megapascals: the lowest a data sheet's cured modulus times
-/// the green share published gives (ADR 0455).
-pub const GREEN_MODULUS_MPA: f64 = 600.0;
+/// the green share published gives (ADR 0469).
+pub const GREEN_MODULUS_MPA: f64 = 570.0;
 /// Weight of cured resin in air, newtons a cubic millimetre: 1.15 g/cm³, no lift from the vat.
 pub const CURED_N_PER_MM3: f64 = 1.15e-3 * 9.81e-3;
 /// How far a layer may move across under its pull before the next is cured off it, mm.
