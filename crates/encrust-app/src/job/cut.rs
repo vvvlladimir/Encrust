@@ -28,6 +28,12 @@ pub enum CutOutcome {
     },
     /// The plane does not cross the model, which is left as it was.
     Missed,
+    /// The line leaves nothing of the model on one side of it.
+    LineMissed,
+    /// The line cannot cut, as its points stand.
+    BadLine(core_geometry::CutLineError),
+    /// The model is not a closed solid, which a cut along a line needs.
+    NotSolid,
     /// The model's holes cannot be taken out exactly, so halves cut from it would lose them.
     Undrilled,
     Failed(String),

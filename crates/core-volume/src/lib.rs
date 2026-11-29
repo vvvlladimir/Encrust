@@ -57,7 +57,9 @@ pub use keep_solid::{
 };
 pub use model::{ModelHollow, PENDING_MARKER_MM, Shell, blocker_markers, markers};
 pub use model_read::ModelRead;
-pub use parts::{LineCut, PartSettings, PartedOff, Parts, cut_along, part_off, parts};
+pub use parts::{
+    LineCut, LinePreview, PartSettings, PartedOff, Parts, cut_along, part_off, parts, preview_along,
+};
 pub use plug::{PLUG_GAP_MM, PLUG_SPACING_MM, PlugSource, Plugs, laid_beside, plug_wall_mm, plugs};
 pub use relief::{
     AngleMask, Relief, ReliefBasis, ReliefSettings, Tiling, prepared, press, press_painted,

@@ -1,6 +1,8 @@
 //! A model cut along a line drawn on it: a knife, a loop or a loop pressed through; see
 //! `docs/design/cutting.md`, "Cut along a line".
 
+mod preview;
+
 use std::ops::ControlFlow;
 
 use core_geometry::{
@@ -13,6 +15,8 @@ use crate::cancel::Cancel;
 use crate::error::VolumeError;
 
 use super::cutter::{PartedOff, cut_sorted, parted, solid_of, split_by};
+
+pub use preview::{LinePreview, preview_along};
 
 /// A model cut in two along a line, and the way its part comes off.
 #[derive(Debug, Clone, Default)]
@@ -36,10 +40,9 @@ pub fn cut_along(mesh: &Mesh, line: &CutLine, cancel: Cancel<'_>) -> Result<Line
     let (body, cutter) = rayon::join(
         || solid_of(&welded),
         || -> Result<Cutter, VolumeError> {
-            let points = match line.shape {
-                LineShape::Loop { .. } => walked_round(&welded, &line.points, cancel)?,
-                LineShape::Knife { .. } | LineShape::Through { .. } => line.points.clone(),
-            };
+            let adjacency =
+                matches!(line.shape, LineShape::Loop { .. }).then(|| Adjacency::of(&welded));
+            let points = cut_points(&welded, adjacency.as_ref(), line, cancel)?;
             Ok(cutter(
                 &CutLine {
                     points,
@@ -82,15 +85,31 @@ fn on_film(piece: &Mesh, seam: &Bvh, film_faces: usize) -> bool {
     on_film > on_skirt
 }
 
+/// The points a cut along `line` runs through: a loop walked over `mesh` by `adjacency`, its
+/// faces' neighbours, and any other line as drawn.
+fn cut_points(
+    mesh: &Mesh,
+    adjacency: Option<&Adjacency>,
+    line: &CutLine,
+    cancel: Cancel<'_>,
+) -> Result<Vec<Vec3>, VolumeError> {
+    match (line.shape, adjacency) {
+        (LineShape::Loop { .. }, Some(adjacency)) => {
+            walked_round(mesh, adjacency, &line.points, cancel)
+        }
+        _ => Ok(line.points.clone()),
+    }
+}
+
 /// The closed loop through `points` walked over `mesh`'s surface from each to the next; a
 /// step between surfaces no edge joins is taken straight.
 fn walked_round(
     mesh: &Mesh,
+    adjacency: &Adjacency,
     points: &[Vec3],
     cancel: Cancel<'_>,
 ) -> Result<Vec<Vec3>, VolumeError> {
     let bvh = Bvh::build(mesh);
-    let adjacency = Adjacency::of(mesh);
     let on_surface: Vec<SurfacePoint> = points
         .iter()
         .filter_map(|point| bvh.closest(*point))
@@ -110,7 +129,7 @@ fn walked_round(
                 ControlFlow::Continue(())
             }
         };
-        match surface_path(mesh, &adjacency, Mat4::IDENTITY, *from, to, &mut watch) {
+        match surface_path(mesh, adjacency, Mat4::IDENTITY, *from, to, &mut watch) {
             Ok(path) => walked.extend(&path.points[..path.points.len().saturating_sub(1)]),
             Err(SurfacePathError::Stopped) => return Err(VolumeError::Cancelled),
             Err(SurfacePathError::Unreachable { .. } | SurfacePathError::FaceOutOfRange { .. }) => {

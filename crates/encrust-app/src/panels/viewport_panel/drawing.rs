@@ -1,5 +1,6 @@
 //! The plate drawn each frame, and the ghost of what a click would place or a drag carries.
 
+use super::cut_line;
 use super::hollow::{blocker_ghost, channel_point_ghost, drain_ghost};
 use super::marks::marked;
 use super::overlays::{cut_line, draw_axis_letters};
@@ -27,6 +28,10 @@ pub(super) fn ghost(
 ) -> Option<Ghost> {
     if let Some(carried) = carried_ghost(window) {
         return Some(carried);
+    }
+    // The film stands over the model the whole time the line is drawn, wherever the cursor is.
+    if cut_line::draws_line(window) {
+        return cut_line::film_ghost(window);
     }
     let removing = ui.input(|input| input.modifiers.alt) || picks_instead(ui);
     let line = ui.input(|input| input.modifiers.shift);

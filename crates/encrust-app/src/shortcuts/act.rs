@@ -1,5 +1,6 @@
 //! What each action does to the window.
 
+use crate::cut::CutMode;
 use crate::i18n::tr;
 use crate::panels::{
     Window, duplicate_selection, frame_view, section, slice_this_plate, toggle_settings,
@@ -122,6 +123,14 @@ pub fn act(window: &mut Window, action: Action) {
         Action::Deselect if *window.tool == Tool::Measure && !window.tools.measure.is_empty() => {
             window.tools.measure.clear();
         }
+        // So does a line the Cut tool is drawing, a point at a time for Backspace.
+        Action::Deselect if draws_a_line(window) => window.tools.cut.line.clear(),
+        Action::Remove if draws_a_line(window) => _ = window.tools.cut.line.take_back(),
+        Action::CloseLine => {
+            if draws_a_line(window) {
+                window.tools.cut.line.close();
+            }
+        }
         Action::Deselect => {
             window.tools.orient.stop_picking();
             window.tools.cut.picking_part = false;
@@ -165,6 +174,13 @@ pub fn pick(window: &mut Window, tool: Tool) {
     let options = &mut window.view.options;
     options.inspector = *window.tool != tool || !options.inspector;
     *window.tool = tool;
+}
+
+/// Whether the Cut tool is drawing a line, with a point of it down.
+fn draws_a_line(window: &Window) -> bool {
+    *window.tool == Tool::Cut
+        && window.tools.cut.mode == CutMode::Line
+        && !window.tools.cut.line.is_empty()
 }
 
 fn remove(window: &mut Window) {

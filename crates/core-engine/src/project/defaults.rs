@@ -4,8 +4,8 @@ use core_volume::{HoleSize, HollowSettings, InfillSettings, PartSettings};
 use printer_profiles::SupportProfile;
 
 use super::{
-    Array, Axis, CutState, DrainState, FillProfiles, Group, HollowState, Keep, Manifest,
-    SlicingState, SupportState, VERSION,
+    Array, Axis, CutState, DrainState, FillProfiles, Group, HollowState, Keep, LineSettings,
+    Manifest, SlicingState, SupportState, VERSION,
 };
 
 /// What the one support group a plate starts with is called.
@@ -44,6 +44,17 @@ impl Default for CutState {
             keep: Keep::Both,
             joints: core_joint::Joints::default(),
             parts: PartSettings::default(),
+            line: LineSettings::default(),
+        }
+    }
+}
+
+impl Default for LineSettings {
+    fn default() -> Self {
+        Self {
+            through: false,
+            bulge: 0.2,
+            flipped: false,
         }
     }
 }

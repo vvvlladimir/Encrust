@@ -8,6 +8,7 @@ mod format;
 mod highest;
 mod hollow;
 mod import;
+mod line_cut;
 mod measure;
 mod meeting;
 mod orient;
@@ -42,6 +43,9 @@ pub use hollow::{
     lock as lock_fields, rebuild_tasks,
 };
 pub use import::{ImportJob, ImportOutcome, ImportStage, ImportWatch};
+pub use line_cut::{
+    LineCutRequest, LineRead, LineReadJob, LineShown, spawn_cut_along, spawn_line_read,
+};
 pub use measure::{MeasureJob, MeasureOutcome};
 pub use meeting::{MeetingBody, MeetingJob, spawn_meeting};
 pub use orient::{

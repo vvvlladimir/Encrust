@@ -293,7 +293,7 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Points, planes | `LINE_SEGMENT`, `PARALLELOGRAM` |
 | Pick, place, paint, shape | `CURSOR`, `PLUS`, `PAINT_BRUSH`, `WRENCH` |
 | Texture, text, combine | `CHECKERBOARD`, `TEXT_T`, `UNITE` |
-| Split | `SPLIT_HORIZONTAL` |
+| A cut's line, its parts | `LINE_SEGMENTS`, `PUZZLE_PIECE` |
 | Preset, save | `BOOKMARK_SIMPLE`, `FLOPPY_DISK` |
 | Leads to another window | `ARROW_UP_RIGHT` |
 | Warning, error, job, armed | `WARNING`, `WARNING_OCTAGON`, `CIRCLE_NOTCH`, `QUESTION` |

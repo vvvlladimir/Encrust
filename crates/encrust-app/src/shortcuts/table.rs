@@ -15,6 +15,8 @@ pub enum Action {
     Deselect,
     Duplicate,
     Remove,
+    /// Joins the line the Cut tool is drawing back to its first point.
+    CloseLine,
     /// Views to move along the strip's three, wrapping: the next is positive.
     View(i8),
     FrameView,
@@ -46,6 +48,7 @@ impl Action {
             Self::Deselect => tr!("action-deselect"),
             Self::Duplicate => tr!("action-duplicate"),
             Self::Remove => tr!("action-remove"),
+            Self::CloseLine => tr!("action-close-line"),
             Self::View(step) if step > 0 => tr!("action-next-view"),
             Self::View(_) => tr!("action-previous-view"),
             Self::FrameView => tr!("action-frame-view"),
@@ -81,6 +84,7 @@ impl Action {
             Self::Deselect => "deselect",
             Self::Duplicate => "duplicate",
             Self::Remove => "remove",
+            Self::CloseLine => "close-line",
             Self::View(step) if step > 0 => "next-view",
             Self::View(_) => "previous-view",
             Self::FrameView => "frame-view",
@@ -246,6 +250,7 @@ pub const BINDINGS: &[Binding] = &[
         Action::Remove,
         &[plain(Key::Backspace), plain(Key::Delete)],
     ),
+    bind(Group::Plate, Action::CloseLine, &[plain(Key::Enter)]),
     bind(Group::Plate, Action::Undo, &[cmd(Key::Z)]),
     bind(Group::Plate, Action::Redo, &[cmd_shift(Key::Z)]),
     bind(Group::View, Action::View(1), &[plain(Key::M)]),

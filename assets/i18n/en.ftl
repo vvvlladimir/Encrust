@@ -92,7 +92,6 @@ general-open-folder = Open the folder
 ## panels/inspector/cut.rs
 
 cut-plane = Plane
-cut-fact = { $axis } { $height } mm
 cut-select-model = Select a model to cut.
 cut-height = Height
 cut-offset = Offset
@@ -179,6 +178,18 @@ cut-done-open =
        *[other] Cut { $name }; { $open } cut loops were open and left uncapped
     }
 cut-nothing-to-split = nothing is selected to split
+cut-line-unfinished = Draw a line on the model first: two points, or three to close it.
+cut-line-misses = the line leaves nothing of { $name } on one side, so there is nothing to cut
+cut-line-not-solid = { $name } is not a closed solid, which a cut along a line needs; repair it first
+cut-line-done = Cut { $name } along the line
+cut-line-too-few =
+    { $count ->
+        [one] the line needs at least { $count } point apart from the others
+       *[other] the line needs at least { $count } points apart from each other
+    }
+cut-line-crosses = the line crosses itself; put a point elsewhere
+cut-line-flat = the loop goes round no area to cut across
+cut-line-no-direction = the view the line was drawn in has no direction
 cut-one-piece = { $name } is one piece
 cut-split-done = Split { $name } into { $count } parts
 cut-cleaned = Cleaned up { $name }, which is one piece
@@ -206,6 +217,36 @@ cut-mended =
 cut-keep-both = Keep both
 cut-keep-lower = Lower
 cut-keep-upper = Upper
+# The two sides of a cut along a line: the side the line cuts off, and the model left.
+cut-keep-part = Part
+cut-keep-rest = Rest
+cut-mode-plane = Plane
+cut-mode-line = Line
+cut-mode-parts = Parts
+cut-line = Line
+
+## panels/inspector/cut/line.rs
+
+cut-line-empty = Click the model to put the first point down.
+cut-line-points = Points
+cut-line-shape = Shape
+cut-line-open = Open
+cut-line-closed = Closed
+cut-line-knife-note = An open line cuts like a knife: straight through the model along the view it was drawn in. Close it to cut round a part.
+cut-line-take-back = Remove the last point
+cut-line-clear = Clear the line
+cut-snap-corner = Corner
+cut-snap-edge = Edge
+cut-snap-free = Free
+cut-snap-note = What a click puts a point on: the nearest corner or edge where the surface turns, or exactly where it lands.
+# A closed line either cuts across a surface spanned over it, or straight through the model.
+cut-line-film = Across
+cut-line-through = Through
+cut-line-film-note = The cut runs across a surface spanned over the loop, and takes off only what the loop goes round.
+cut-line-through-note = The loop is pressed straight through the whole model along the view it was drawn in.
+cut-line-bulge = Dome
+cut-line-flipped = Dome toward the rest
+cut-line-flipped-note = A domed cut centres the part as it is glued back and hides the seam better than a flat one.
 
 ## workspace.rs
 
@@ -230,6 +271,7 @@ action-select-all = Select all
 action-deselect = Deselect
 action-duplicate = Duplicate
 action-remove = Remove from the plate
+action-close-line = Close the line
 action-next-view = Next view
 action-previous-view = Previous view
 action-frame-view = Frame the view
@@ -2341,7 +2383,7 @@ inspector-about-select = Pick a model, then move, turn, size, lay down and mirro
 inspector-about-measure = Click two points or two flat faces on a model.
 inspector-about-hollow = Cut a cavity to save resin and lighten the peel.
 inspector-about-drain = Let resin out of a hollow model.
-inspector-about-cut = Split a model along a plane.
+inspector-about-cut-tool = Split a model along a plane, along a line drawn on it, or into its parts.
 inspector-about-relief = Press a texture into a model's surface, write text on it, or combine models into one.
 inspector-about-supports = Hold up what hangs over nothing.
 inspector-about-repair = What is wrong with the surface of the models, and the repair that closes, turns or wraps it.
@@ -2835,6 +2877,14 @@ hint-supports-place = the model to place a support
 hint-supports-line = a line of them
 hint-cut-part = the part to mark
 hint-gizmo-steps = a handle in 1 mm and 15° steps
+hint-enter = Enter
+hint-backspace = Backspace
+hint-cut-line-first = the model to start a line
+hint-cut-line-next = the next point
+hint-cut-line-freely = a point where it lands
+hint-cut-line-move = a point to move it
+hint-cut-line-close = close the line
+hint-cut-line-take-back = remove the last point
 
 ## panels/send_file.rs
 

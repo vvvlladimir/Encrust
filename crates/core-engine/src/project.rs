@@ -20,7 +20,9 @@ use std::io::{Read, Seek, Write};
 use std::path::Path;
 use std::sync::Arc;
 
-use core_geometry::{Mesh, MeshDiagnostics, Orientation, Region, Scalar, Transform};
+use core_geometry::{
+    LineShape, Mesh, MeshDiagnostics, Orientation, Region, Scalar, Transform, Vec3,
+};
 use core_joint::Joints;
 use core_supports::{ProjectSettings, SupportPoint, SupportTree};
 use core_volume::{
@@ -343,6 +345,38 @@ pub struct CutState {
     /// What Split into its parts goes by; a file without it reads the defaults (ADR 0307).
     #[serde(default)]
     pub parts: PartSettings,
+    /// How a line drawn in the Line mode cuts once closed; a file without it reads the defaults.
+    #[serde(default)]
+    pub line: LineSettings,
+}
+
+/// What a closed line drawn on a model cuts along.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LineSettings {
+    /// The loop is pressed straight through the model along the view, as a cutter.
+    pub through: bool,
+    /// How far the film over the loop domes, a share of the loop's inner reach.
+    pub bulge: Scalar,
+    /// The dome bulges away from the part rather than toward it.
+    pub flipped: bool,
+}
+
+impl LineSettings {
+    /// What a line cuts: an open one along `toward` as a knife, a closed one as these say.
+    pub fn shape(&self, closed: bool, toward: Vec3) -> LineShape {
+        match (closed, self.through) {
+            (false, _) => LineShape::Knife { toward },
+            (true, true) => LineShape::Through { toward },
+            (true, false) => LineShape::Loop {
+                bulge: if self.flipped {
+                    -self.bulge
+                } else {
+                    self.bulge
+                },
+            },
+        }
+    }
 }
 
 /// One model on a plate: where it stands, and what was done to it.

@@ -129,6 +129,7 @@ fn project() -> Project {
                 keep: Keep::Both,
                 joints: core_joint::Joints::default(),
                 parts: core_volume::PartSettings::default(),
+                line: core_engine::project::LineSettings::default(),
             },
             array: Array::default(),
             plates: vec!["Plate 1".to_owned()],

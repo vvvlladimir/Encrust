@@ -97,6 +97,16 @@ sheet. Any other is the rest's, and the rest is the model less the part, never a
 (the reason is in `parts.md`, "A marked part"). This box-and-sort step is
 `parts/cutter.rs`, which `part_off` uses too.
 
+## Preview
+
+While a line is drawn, `preview_along` reads what its cut would leave each side without
+cutting: the same cutter, built from the welded model, and each face by whether its centre
+lies inside it, by the cutter's winding number. For a loop, the faces inside are joined into
+pieces across shared edges, and a piece is the part's only where more of its rim, the faces
+beside one outside, lies within a face's length of the film than of the skirt: the sort the
+cut makes, read on faces. A rim the cutter's walls cross is near neither and counts for none.
+The faces are handed back as the model's own, by the faces welding dropped.
+
 ## The split
 
 Union-find over the faces' vertex indices: two faces are in the same piece when they share

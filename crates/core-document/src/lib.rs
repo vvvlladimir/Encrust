@@ -34,6 +34,7 @@ pub use drain::{
 pub use error::ApplyError;
 pub use hollow::{NoRoom, blockers_along, settings_of, shell_from, shelled};
 pub use label::{LabelAsked, Lettering, label_prisms, labelled};
+pub use line_cut::{LineAsked, cut_along_line, line_pieces};
 pub use orient::{
     Body, Ranked, kept_clear, lifted, orient_plan, placed_by, preset_of, supported_settings,
     vents_of,

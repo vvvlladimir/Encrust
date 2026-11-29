@@ -14,6 +14,7 @@ fn at(axis: Axis, height_mm: Scalar, keep: Keep) -> CutTool {
             keep,
             joints: Joints::default(),
             parts: core_volume::PartSettings::default(),
+            line: core_engine::project::LineSettings::default(),
         },
         ..CutTool::default()
     }

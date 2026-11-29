@@ -13,6 +13,7 @@ use super::arrange::start_arrange;
 use super::drain::{start_channel, start_drain, start_plugs};
 use super::orient::start_orient;
 use super::supports::{start_merge, start_supports};
+use crate::cut::LineCutAsked;
 use crate::job::Method;
 use crate::panels::Window;
 use crate::repair::RepairState;
@@ -38,8 +39,7 @@ pub(super) fn start_edit(edit: &Edit, window: &mut Window) -> Result<Option<Obje
             };
             start_cut(window, object, asked)
         }
-        // TODO(step-2): the Cut tool's Line mode carries this out in the window.
-        Edit::CutAlong { .. } => Err("the window cannot cut along a line yet".to_owned()),
+        Edit::CutAlong { object, .. } => start_cut_along(window, edit, object),
         Edit::Split {
             object,
             smallest_mm3,
@@ -98,6 +98,34 @@ fn start_cut(
 ) -> Result<Option<ObjectId>, String> {
     (window.tools.cut)
         .start_asked(&window.doc.scene, object, asked)
+        .map_err(|error| format!("{error:#}"))?;
+    Ok(Some(object))
+}
+
+/// Starts cutting `object` along the line `edit` draws as the Cut tool's job.
+fn start_cut_along(
+    window: &mut Window,
+    edit: &Edit,
+    object: ObjectId,
+) -> Result<Option<ObjectId>, String> {
+    let Edit::CutAlong {
+        ref line,
+        keep,
+        joints,
+        lay_flat,
+        ..
+    } = *edit
+    else {
+        return Ok(None);
+    };
+    let asked = LineCutAsked {
+        line: line.clone(),
+        keep,
+        joints,
+        lay_flat,
+    };
+    (window.tools.cut)
+        .start_line_asked(&window.doc.scene, object, asked)
         .map_err(|error| format!("{error:#}"))?;
     Ok(Some(object))
 }

@@ -91,7 +91,6 @@ general-open-folder = Открыть папку
 ## panels/inspector/cut.rs
 
 cut-plane = Плоскость
-cut-fact = { $axis } { $height } мм
 cut-select-model = Выберите модель для разреза.
 cut-height = Высота
 cut-offset = Смещение
@@ -184,6 +183,19 @@ cut-done-open =
        *[many] Разрезано: { $name }; { $open } контуров разреза не замкнуты и оставлены без крышки
     }
 cut-nothing-to-split = для разделения ничего не выбрано
+cut-line-unfinished = Сначала нарисуйте линию на модели: две точки или три, чтобы замкнуть её.
+cut-line-misses = линия не оставляет ничего от { $name } по одну сторону, резать нечего
+cut-line-not-solid = { $name } — не замкнутое тело, а для разреза по линии оно нужно; сначала почините модель
+cut-line-done = { $name } разрезана по линии
+cut-line-too-few =
+    { $count ->
+        [one] линии нужна хотя бы { $count } отдельная точка
+        [few] линии нужны хотя бы { $count } отдельные точки
+       *[many] линии нужно хотя бы { $count } отдельных точек
+    }
+cut-line-crosses = линия пересекает сама себя; поставьте точку иначе
+cut-line-flat = петля не охватывает площади, поперёк которой можно резать
+cut-line-no-direction = у взгляда, под которым нарисована линия, нет направления
 cut-one-piece = { $name } — цельная деталь
 cut-split-done =
     { $count ->
@@ -219,6 +231,34 @@ cut-mended =
 cut-keep-both = Оставить обе
 cut-keep-lower = Нижняя
 cut-keep-upper = Верхняя
+cut-keep-part = Часть
+cut-keep-rest = Остальное
+cut-mode-plane = Плоскость
+cut-mode-line = Линия
+cut-mode-parts = Части
+cut-line = Линия
+
+## panels/inspector/cut/line.rs
+
+cut-line-empty = Щёлкните по модели, чтобы поставить первую точку.
+cut-line-points = Точки
+cut-line-shape = Форма
+cut-line-open = Открытая
+cut-line-closed = Замкнутая
+cut-line-knife-note = Открытая линия режет как нож: насквозь через всю модель вдоль взгляда, под которым её нарисовали. Замкните её, чтобы отрезать часть по кругу.
+cut-line-take-back = Убрать последнюю точку
+cut-line-clear = Стереть линию
+cut-snap-corner = Угол
+cut-snap-edge = Ребро
+cut-snap-free = Свободно
+cut-snap-note = Куда щелчок ставит точку: на ближайший угол или ребро, где поверхность меняет направление, или точно туда, куда он пришёлся.
+cut-line-film = Поперёк
+cut-line-through = Насквозь
+cut-line-film-note = Разрез идёт по поверхности, натянутой на петлю, и отрезает только то, что петля охватывает.
+cut-line-through-note = Петля продавливается насквозь через всю модель вдоль взгляда, под которым её нарисовали.
+cut-line-bulge = Выпуклость
+cut-line-flipped = Купол к остальному
+cut-line-flipped-note = Выпуклый разрез сам центрирует часть при склейке и заметен меньше плоского.
 
 ## workspace.rs
 
@@ -243,6 +283,7 @@ action-select-all = Выбрать всё
 action-deselect = Снять выбор
 action-duplicate = Дублировать
 action-remove = Убрать с платформы
+action-close-line = Замкнуть линию
 action-next-view = Следующий вид
 action-previous-view = Предыдущий вид
 action-frame-view = Показать всё
@@ -2378,7 +2419,7 @@ inspector-about-select = Выберите модель, затем переме�
 inspector-about-measure = Щёлкните по двум точкам или двум плоским граням модели.
 inspector-about-hollow = Вырежьте полость, чтобы сэкономить смолу и облегчить отрыв.
 inspector-about-drain = Дайте смоле вытечь из полой модели.
-inspector-about-cut = Разделите модель плоскостью.
+inspector-about-cut-tool = Разделите модель плоскостью, линией, нарисованной на ней, или на части.
 inspector-about-relief = Вдавите текстуру в поверхность модели, напишите на ней текст или объедините модели в одну.
 inspector-about-supports = Поддержите то, что нависает над пустотой.
 inspector-about-repair = Что не так с поверхностью моделей и как её починить: закрыть, развернуть или обернуть.
@@ -2897,6 +2938,14 @@ hint-supports-place = по модели, чтобы поставить подд�
 hint-supports-line = поставить их линией
 hint-cut-part = по части, чтобы отметить её
 hint-gizmo-steps = за ручку шагами по 1 мм и 15°
+hint-enter = Enter
+hint-backspace = Backspace
+hint-cut-line-first = по модели, чтобы начать линию
+hint-cut-line-next = следующая точка
+hint-cut-line-freely = точка там, куда пришёлся щелчок
+hint-cut-line-move = точку, чтобы передвинуть её
+hint-cut-line-close = замкнуть линию
+hint-cut-line-take-back = убрать последнюю точку
 
 ## panels/send_file.rs
 

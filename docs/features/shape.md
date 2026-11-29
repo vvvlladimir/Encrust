@@ -3,6 +3,8 @@
 Part of [what Encrust can do](../features.md).
 
 ## Cut
+- The Cut tool has three modes in its heading: **Plane**, **Line** and **Parts**. What is
+  kept, laying flat and the joints are the same for a plane and a line.
 - Cut a model with a plane. Position the plane by height from the plate or by an offset
   from the centre of mass.
 - The cut only divides: the halves keep the model's drain holes and channels, cut into them.
@@ -23,7 +25,7 @@ Part of [what Encrust can do](../features.md).
   says how many went in and which pieces had no room. A half with pins or a tongue is not
   laid flat on its cut.
 - Lay each half flat on its cut face.
-- **Split into its parts**: bodies that touch only at a corner or along an edge become
+- **Split into its parts**, in the Parts mode: bodies that touch only at a corner or along an edge become
   separate parts. A cavity, and the lattice in it, stay with their body. Pieces smaller than
   a size you set are scraps: one touching a part is joined to it, and a stray one is dropped
   rather than handed back as a part of its own. **Mark a part** and click on a thin part of
@@ -32,7 +34,13 @@ Part of [what Encrust can do](../features.md).
   with no material between them, is cut out whole along the gap round it; with no narrow join from the mark the stage notice says so
   and nothing is cut. The split runs off the drawing thread, and the stage notice says what
   it joined and dropped.
-- **Cut along a line**, from the command line and an agent: a knife along an open line,
+- **Cut along a line**, in the window's Line mode, from the command line and an agent. In
+  the window, each click on the model puts a point down, caught by the nearest corner or
+  edge, or exactly where it lands (Alt). Drag a point to move it, click the first point or
+  press Enter to close the line, Backspace takes the last point back and Esc clears it.
+  While the line is drawn the model is washed in two colours, the part and the rest, and a
+  loop shows its film, all read off the drawing thread. A closed line cuts **Across** a
+  film or **Through**; the film's **Dome** and its side are set under it. A knife along an open line,
   through the whole model as it is seen; a loop round a wrist, neck or belt, cut along a film
   spanned over it and domed either way if asked, which cuts off the smaller side and leaves
   the rest of the model whole; or a loop pressed straight through. Hollow models are cut

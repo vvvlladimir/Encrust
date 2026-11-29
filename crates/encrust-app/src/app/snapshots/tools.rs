@@ -209,6 +209,42 @@ fn the_cut_tool_joining_its_halves() {
     }
 }
 
+/// The Cut tool's Line mode with a loop round the pictured cube 14 mm up, its film and the two
+/// sides it leaves read, and its Parts mode.
+#[test]
+fn the_cut_tool_drawing_a_loop_and_splitting_into_parts() {
+    use core_geometry::Vec3;
+
+    let mut results = SnapshotResults::new();
+    let mut app = pictured();
+    app.tool = Tool::Cut;
+    app.tools.cut.mode = crate::cut::CutMode::Line;
+    let around = [
+        (99.44, 61.44),
+        (109.44, 51.44),
+        (119.44, 61.44),
+        (109.44, 71.44),
+    ];
+    if let Some(cube) = app.doc.scene.objects().first() {
+        for (x, y) in around {
+            app.tools
+                .cut
+                .line
+                .add(cube, Vec3::new(x, y, 14.0), Vec3::NEG_Y);
+        }
+    }
+    app.tools.cut.line.close();
+    let mut status = crate::status::Status::default();
+    while app.tools.cut.poll(&mut app.doc.scene, &mut status) {
+        std::thread::yield_now();
+    }
+    results.extend(picture("tool_cut_line_loop", app));
+    let mut app = pictured();
+    app.tool = Tool::Cut;
+    app.tools.cut.mode = crate::cut::CutMode::Parts;
+    results.extend(picture("tool_cut_parts", app));
+}
+
 #[test]
 fn the_preview_of_a_cut_cube() {
     let mut app = pictured();

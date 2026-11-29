@@ -3,7 +3,7 @@
 
 use core_geometry::Scalar;
 
-use super::repair;
+use super::{cut_line, repair};
 use crate::camera::CameraTurn;
 use crate::panels::{Window, section};
 use crate::workspace::Tool;
@@ -35,6 +35,7 @@ fn by_tool(
 ) -> crate::highlight::Highlight {
     match *window.tool {
         Tool::Repair => repair::marked(window, rect, cursor),
+        Tool::Cut if cut_line::draws_line(window) => cut_line::marked(window),
         Tool::Check => window.tools.check.highlight(crate::check::Stage {
             plate: crate::preview::plate_fingerprint(&window.doc.scene),
             cut_mm: section_mm,

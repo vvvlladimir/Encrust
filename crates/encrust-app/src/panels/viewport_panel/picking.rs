@@ -101,9 +101,24 @@ pub(super) fn measure_under_cursor(
     let Some((object, hit)) = on_model(&window.doc.scene, surface) else {
         return;
     };
-    let adjacency = window.tools.measure_edges.of(&object.mesh);
-    let reach_mm = reach_at(&window.view.camera, viewport, cursor, hit.point, SNAP_PX);
-    let (point, snapped) = measure::snap(
+    let at = (&window.view.camera, viewport, cursor);
+    let (point, snapped) = snapped_on(&mut window.tools.measure_edges, at, object, &hit, snap);
+    let anchor = measure::Anchor::of(object, point);
+    window.tools.measure.pick(point, snapped, anchor);
+}
+
+/// Where a click at `hit` on `object` is caught, as `snap` asks: the corner or edge where the
+/// surface turns within a reach as wide on screen however near the model is.
+pub(super) fn snapped_on(
+    edges: &mut measure::EdgeCache,
+    (camera, viewport, cursor): (&OrbitCamera, egui::Rect, egui::Pos2),
+    object: &SceneObject,
+    hit: &PlacedHit,
+    snap: measure::Snap,
+) -> (Vec3, measure::Snapped) {
+    let adjacency = edges.of(&object.mesh);
+    let reach_mm = reach_at(camera, viewport, cursor, hit.point, SNAP_PX);
+    measure::snap(
         &object.mesh,
         &object.bvh,
         &adjacency,
@@ -111,9 +126,7 @@ pub(super) fn measure_under_cursor(
         hit.point,
         reach_mm,
         snap,
-    );
-    let anchor = measure::Anchor::of(object, point);
-    window.tools.measure.pick(point, snapped, anchor);
+    )
 }
 
 /// The model `surface` was met on, with where.

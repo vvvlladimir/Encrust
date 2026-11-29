@@ -41,6 +41,18 @@ pub fn band_tint(index: usize) -> Color32 {
     BAND_TINTS[index % BAND_TINTS.len()]
 }
 
+/// What the sides of a model about to be cut are washed in: the part a line cuts off warm,
+/// the rest cool, both apart from the selection's amber and the cut line's rust.
+const PART_TINTS: [Color32; 2] = [
+    Color32::from_rgb(0xe0, 0x8a, 0x6a),
+    Color32::from_rgb(0x5f, 0x9e, 0xc4),
+];
+
+/// The tint of side `index` of a cut, the part first.
+pub fn part_tint(index: usize) -> Color32 {
+    PART_TINTS[index % PART_TINTS.len()]
+}
+
 /// What each group of supports past the first is drawn in, on the plate and beside its
 /// row; the first is the scene's own support colour. Cool and apart from the marks.
 const SUPPORT_TINTS: [Color32; 5] = [

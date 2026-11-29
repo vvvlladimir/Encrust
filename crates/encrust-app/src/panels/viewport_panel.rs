@@ -4,6 +4,7 @@ use drawing::{ghost, paint_plate};
 use egui::{PointerButton, Sense};
 
 use crate::camera::OrbitCamera;
+use crate::cut::CutMode;
 use crate::drain::Placing;
 use crate::panels::Window;
 use crate::plate::BuildPlate;
@@ -13,6 +14,7 @@ use crate::viewport_input::{Drag, Pointer};
 use crate::workspace::Tool;
 
 mod bounds;
+mod cut_line;
 use bounds::draw_bounds;
 mod gizmo_drag;
 use gizmo_drag::draw_gizmo_drag;
@@ -84,8 +86,13 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> egui::Rect {
     // A support in hand has the whole gesture, shift and all: it neither turns the camera
     // nor slides it.
     let carrying = !painting && drag_support(window, rect, &pointer);
+    let holding = !painting && cut_line::drag_line_point(window, rect, &pointer);
     show_carrying(ui.ctx(), window);
-    let drag = if carrying { Drag::None } else { gesture.drag };
+    let drag = if carrying || holding {
+        Drag::None
+    } else {
+        gesture.drag
+    };
 
     fly_to_marked(ui, window, rect);
     follow_turn(ui, window.view);
@@ -221,7 +228,13 @@ fn click(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, cursor: egui::Pos
         Tool::Position if window.tools.orient.picking_face => {
             lay_face_under_cursor(window, rect, cursor);
         }
-        Tool::Cut if window.tools.cut.picking_part => mark_part_under_cursor(window, rect, cursor),
+        Tool::Cut if cut_line::draws_line(window) => {
+            let alt = ui.input(|input| input.modifiers.alt);
+            cut_line::add_line_point_under_cursor(window, rect, cursor, alt);
+        }
+        Tool::Cut if window.tools.cut.mode == CutMode::Parts && window.tools.cut.picking_part => {
+            mark_part_under_cursor(window, rect, cursor);
+        }
         Tool::Repair if paint::picks_edges(window) => {
             repair::pick_edge(ui.ctx(), window, rect, cursor)
         }
@@ -264,8 +277,11 @@ fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, poin
         draw_measure(ui, window, rect);
     }
     if *window.tool == Tool::Cut {
-        draw_cut_plane(ui, window, rect);
-        draw_part_mark(ui, window, rect);
+        match window.tools.cut.mode {
+            CutMode::Plane => draw_cut_plane(ui, window, rect),
+            CutMode::Line => cut_line::draw_line(ui, window, rect),
+            CutMode::Parts => draw_part_mark(ui, window, rect),
+        }
     }
     if (*window.tool == Tool::Paint && window.tools.supports.placing.paints())
         || (*window.tool == Tool::Relief && window.tools.relief.paints())

@@ -2,15 +2,17 @@ use core_joint::{JointKind, Joints, Key, Magnets, Pegs};
 
 use core_volume::PartSettings;
 
-use crate::cut::{CutTool, Keep};
+use crate::cut::{CutMode, CutTool, Keep};
 use crate::i18n::tr;
 use crate::panels::Window;
 use crate::scene::{Axis, ObjectId, SceneObject};
 use crate::status::Status;
 use crate::ui::{
-    Segment, Segmented, busy, count_row, describe, hint, icon, nested, number_row,
-    primary_with_companion, secondary_button, section, switch,
+    Segment, Segmented, busy, count_row, describe, hint, icon, icon_toggle, nested, number_row,
+    primary_button, secondary_button, section, switch,
 };
+
+mod line;
 
 /// The most fixings one piece of a cut face takes.
 const MAX_PER_PIECE: u32 = 6;
@@ -24,39 +26,62 @@ const OFFSET_STEP: f64 = 0.1;
 /// Cubic millimetres per point of drag on the smallest part.
 const VOLUME_STEP: f64 = 0.1;
 
-/// The plane's axis and where it crosses it, for the card's heading.
-pub fn fact(window: &Window) -> String {
-    let state = &window.tools.cut.state;
-    let axis = match state.axis {
-        Axis::X => "X",
-        Axis::Y => "Y",
-        Axis::Z => "Z",
-    };
-    let height = format!("{:.2}", state.height_mm);
-    tr!("cut-fact", axis = axis, height = height)
+/// A plane, a line or the parts, as icons in the card's heading, laid right to left.
+pub fn modes(ui: &mut egui::Ui, window: &mut Window) {
+    let mode = &mut window.tools.cut.mode;
+    for (value, glyph, name) in [
+        (CutMode::Parts, icon::PARTS, tr!("cut-mode-parts")),
+        (CutMode::Line, icon::CUT_LINE, tr!("cut-mode-line")),
+        (CutMode::Plane, icon::PLANES, tr!("cut-mode-plane")),
+    ] {
+        if icon_toggle(ui, glyph, &name, *mode == value).clicked() {
+            *mode = value;
+        }
+    }
 }
 
-/// Where the plane cuts the selected model, and what to do with the halves.
-/// The section slider is a view of its own, neither moved by the plane nor moving it.
+/// Where the plane or the line cuts the selected model and what to do with the halves, or how
+/// it splits into its parts. The section slider is a view of its own, neither moved by the
+/// plane nor moving it.
 pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
-    let Some(id) = window.doc.scene.selected() else {
-        section(ui, &tr!("cut-plane"), None, |ui| {
-            hint(ui, &tr!("cut-select-model"));
-        });
+    let mode = window.tools.cut.mode;
+    let selected = window.doc.scene.selected();
+    let Some((id, object)) = selected.and_then(|id| Some((id, window.doc.scene.get(id)?))) else {
+        let title = match mode {
+            CutMode::Plane => tr!("cut-plane"),
+            CutMode::Line => tr!("cut-line"),
+            CutMode::Parts => tr!("cut-parts"),
+        };
+        section(ui, &title, None, |ui| hint(ui, &tr!("cut-select-model")));
         return;
     };
-
-    if let Some(object) = window.doc.scene.get(id) {
-        window.tools.cut.centre_on(id, object);
+    match mode {
+        CutMode::Plane => {
+            window.tools.cut.centre_on(id, object);
+            section(ui, &tr!("cut-plane"), None, |ui| plane(ui, window, id));
+        }
+        CutMode::Line => {
+            let cut = &mut window.tools.cut;
+            section(ui, &tr!("cut-line"), None, |ui| {
+                line::drawing(ui, cut, object)
+            });
+            if cut.line.is_on(object) && cut.line.is_closed() {
+                let settings = &mut cut.state.line;
+                section(ui, &tr!("cut-line-shape"), None, |ui| {
+                    line::shape(ui, settings)
+                });
+            }
+        }
+        CutMode::Parts => {
+            section(ui, &tr!("cut-parts"), None, |ui| {
+                mark(ui, &mut window.tools.cut, Some(object));
+                smallest(ui, &mut window.tools.cut.state.parts);
+            });
+            return;
+        }
     }
-
-    section(ui, &tr!("cut-plane"), None, |ui| plane(ui, window, id));
     section(ui, &tr!("cut-afterwards"), None, |ui| {
         afterwards(ui, window)
-    });
-    section(ui, &tr!("cut-parts"), None, |ui| {
-        mark(ui, &mut window.tools.cut, window.doc.scene.get(id));
-        smallest(ui, &mut window.tools.cut.state.parts);
     });
 }
 
@@ -99,9 +124,10 @@ fn plane(ui: &mut egui::Ui, window: &mut Window, id: ObjectId) {
 
 /// What is kept of the halves, whether they lie flat, and the joints between them.
 fn afterwards(ui: &mut egui::Ui, window: &mut Window) {
+    let along_line = window.tools.cut.mode == CutMode::Line;
     let keeps: Vec<Segment<'_, Keep>> = Keep::ALL
         .iter()
-        .map(|keep| Segment::new(*keep, keep_label(*keep)))
+        .map(|keep| Segment::new(*keep, keep_label(*keep, along_line)))
         .collect();
     let width = ui.available_width();
     Segmented::new(&keeps)
@@ -161,12 +187,15 @@ fn smallest(ui: &mut egui::Ui, parts: &mut PartSettings) {
     describe(ui, &tr!("cut-parts-smallest-note"));
 }
 
-/// Which halves stay, as the segmented choice names it.
-fn keep_label(keep: Keep) -> String {
-    match keep {
-        Keep::Both => tr!("cut-keep-both"),
-        Keep::Below => tr!("cut-keep-lower"),
-        Keep::Above => tr!("cut-keep-upper"),
+/// Which halves stay, as the segmented choice names it: a line's are the part it cuts off and
+/// the rest.
+fn keep_label(keep: Keep, along_line: bool) -> String {
+    match (keep, along_line) {
+        (Keep::Both, _) => tr!("cut-keep-both"),
+        (Keep::Below, false) => tr!("cut-keep-lower"),
+        (Keep::Above, false) => tr!("cut-keep-upper"),
+        (Keep::Below, true) => tr!("cut-keep-rest"),
+        (Keep::Above, true) => tr!("cut-keep-part"),
     }
 }
 
@@ -281,8 +310,7 @@ fn key(ui: &mut egui::Ui, key: &mut Key) {
     clearance(ui, &mut key.clearance_mm);
 }
 
-/// Cutting the selected model along the plane, or splitting it into the parts it is
-/// already made of.
+/// Cutting the selected model along the plane or the line, or splitting it into its parts.
 pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     if window.tools.cut.is_busy() {
         let step = window
@@ -297,25 +325,35 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
         return;
     }
     let picked = window.doc.scene.selected();
-    let what = tr!("cut-replaces");
-    let split_text = tr!("cut-split");
-    let enabled = picked.is_some();
-    let (cut, split) = primary_with_companion(
-        ui,
-        (&tr!("cut-cut"), enabled),
-        (icon::SPLIT, &split_text, enabled),
-    );
-    let split = split.on_hover_text(&what);
-    if cut.on_hover_text(&what).clicked()
-        && let Some(id) = picked
-        && let Err(error) = window.tools.cut.start(&window.doc.scene, id)
-    {
-        window.machine.status = Status::Error(error.to_string());
-    }
-    if split.clicked()
-        && let Some(id) = picked
-        && let Err(error) = window.tools.cut.start_split(&window.doc.scene, id)
-    {
+    let cut = &mut window.tools.cut;
+    let (label, why_not) = match cut.mode {
+        CutMode::Parts => (tr!("cut-split"), None),
+        CutMode::Plane => (tr!("cut-cut"), None),
+        CutMode::Line => {
+            let object = picked.and_then(|id| window.doc.scene.get(id));
+            let ready = object.and_then(|object| cut.line.cut_line(object, &cut.state.line));
+            (
+                tr!("cut-cut"),
+                ready.is_none().then(|| tr!("cut-line-unfinished")),
+            )
+        }
+    };
+    let enabled = picked.is_some() && why_not.is_none();
+    let pressed = primary_button(ui, &label, enabled);
+    let pressed = match why_not {
+        Some(why) => pressed.on_disabled_hover_text(why),
+        None => pressed.on_hover_text(tr!("cut-replaces")),
+    };
+    let Some(id) = picked.filter(|_| pressed.clicked()) else {
+        return;
+    };
+    let scene = &window.doc.scene;
+    let started = match cut.mode {
+        CutMode::Plane => cut.start(scene, id),
+        CutMode::Line => cut.start_line(scene, id),
+        CutMode::Parts => cut.start_split(scene, id),
+    };
+    if let Err(error) = started {
         window.machine.status = Status::Error(error.to_string());
     }
 }

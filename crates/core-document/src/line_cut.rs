@@ -4,18 +4,18 @@
 use core_edit::{CutLine, Joints, Keep, ObjectId};
 use core_engine::project::hollow_of;
 use core_geometry::Vec3;
-use core_joint::{CutJoined, join_along};
+use core_joint::{CutJoined, Joined, join_along};
 use core_volume::{Cancel, CsgError, VolumeError, cut_along};
 
 use crate::apply::{Applied, Report};
 use crate::cut::{CutModel, Layout, laid_out};
 use crate::document::Document;
 use crate::error::ApplyError;
-use crate::piece::Role;
+use crate::piece::{Piece, Role};
 
-/// `model` cut along `line` and its sides joined by `joints` where both are kept; `id` names
-/// it in the error.
-fn cut_model_along(
+/// `model` cut along `asked`'s line, its sides joined where both are kept, and the way its
+/// part comes off; `id` names it in the error.
+pub fn cut_along_line(
     model: &CutModel,
     asked: &LineAsked<'_>,
     cancel: Cancel<'_>,
@@ -35,7 +35,8 @@ fn cut_model_along(
 }
 
 /// How a cut along a line asked for is set.
-pub(crate) struct LineAsked<'a> {
+#[derive(Debug, Clone, Copy)]
+pub struct LineAsked<'a> {
     pub line: &'a CutLine,
     /// `Above` is the part the line cuts off, `Below` the rest.
     pub keep: Keep,
@@ -58,16 +59,9 @@ pub(crate) fn apply_cut_along(
         solid: None,
         transform: state.transform,
     };
-    let (done, up) = cut_model_along(&model, asked, cancel, id)?;
+    let (done, up) = cut_along_line(&model, asked, cancel, id)?;
     let (placed, bare) = (done.joined.placed, done.joined.bare);
-    let layout = Layout {
-        up,
-        roles: [Role::Part(2), Role::Part(1)],
-        keep: asked.keep,
-        lay_flat: asked.lay_flat,
-        kind: asked.joints.kind,
-    };
-    let pieces = laid_out(done.joined, &layout);
+    let pieces = line_pieces(done.joined, up, asked);
     let mended = pieces.iter().filter(|piece| piece.mended).count();
     let added = document.replace(id, pieces);
     Ok(Applied {
@@ -81,6 +75,19 @@ pub(crate) fn apply_cut_along(
             mended,
         },
     })
+}
+
+/// The sides of a cut along a line `asked` keeps, the rest first, laid on the seam where asked
+/// and `up` runs from the rest into the part, and the loose dowels beside the rest.
+pub fn line_pieces(joined: Joined, up: Option<Vec3>, asked: &LineAsked<'_>) -> Vec<Piece> {
+    let layout = Layout {
+        up,
+        roles: [Role::Part(2), Role::Part(1)],
+        keep: asked.keep,
+        lay_flat: asked.lay_flat,
+        kind: asked.joints.kind,
+    };
+    laid_out(joined, &layout)
 }
 
 #[cfg(test)]

@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use anyhow::{Result, anyhow};
 use core_document::{CutAsked, CutModel, Role, axis_normal};
-use core_geometry::{Plane, Scalar, Vec3, transform_mesh};
-use core_joint::JointKind;
+use core_geometry::{CutLine, Plane, Scalar, Vec3, transform_mesh};
+use core_joint::{JointKind, Joints};
 use core_volume::{PartSettings, PartedOff};
 
 pub use core_engine::project::Keep;
@@ -12,12 +12,17 @@ use core_engine::project::{Axis, CutState};
 
 use crate::i18n::tr;
 use crate::job::{
-    Counted, CutJob, CutOutcome, CutRequest, SplitJob, SplitOutcome, SplitRequest, spawn_cut,
-    spawn_split,
+    Counted, CutJob, CutOutcome, CutRequest, LineCutRequest, SplitJob, SplitOutcome, SplitRequest,
+    spawn_cut, spawn_cut_along, spawn_split,
 };
 use crate::landing::{self, mending, place_all, place_piece};
+use crate::measure::Snap;
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
 use crate::status::Status;
+
+mod line;
+
+pub use line::{CLOSED_POINTS, CutMode, DrawnLine, Preview, refusal};
 
 /// Where the Cut tool's plane is, and what it does with the halves.
 #[derive(Debug, Default)]
@@ -41,6 +46,20 @@ pub struct CutTool {
     /// The model a part is marked on, and the point, in the model's own coordinates so
     /// that it moves with it. A mark on a mesh that has since been replaced marks nothing.
     part_mark: Option<(Taken, Vec3)>,
+    /// What the tool cuts by; the window's, like a view switch (ADR 0334).
+    pub mode: CutMode,
+    /// What a point of the line is caught by, as Measure's are.
+    pub snap: Snap,
+    pub line: DrawnLine,
+}
+
+/// A cut along a line asked for, plate millimetres.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineCutAsked {
+    pub line: CutLine,
+    pub keep: Keep,
+    pub joints: Joints,
+    pub lay_flat: bool,
 }
 
 /// A cut under way, with what the tool was set to when it started.
@@ -48,7 +67,10 @@ pub struct CutTool {
 struct Running {
     job: CutJob,
     taken: Taken,
-    asked: CutAsked,
+    keep: Keep,
+    joints: Joints,
+    /// The axis and the position across it a plane cut at; none for a line.
+    plane: Option<(Axis, Scalar)>,
 }
 
 impl CutTool {
@@ -114,25 +136,65 @@ impl CutTool {
         let object = scene
             .get(id)
             .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
-        let uncut = object.uncut();
-        let drilled = object.hollow.drilled(uncut).map(|drilled| &drilled.mesh);
         let job = spawn_cut(CutRequest {
             id,
-            model: CutModel {
-                printed: Arc::clone(drilled.unwrap_or(uncut)),
-                cuts: drilled
-                    .is_none()
-                    .then(|| object.hollow.cut_bodies().cloned())
-                    .flatten(),
-                solid: object.hollow.shell().map(|_| Arc::clone(&object.mesh)),
-                transform: object.transform,
-            },
+            model: cut_model(object),
             asked,
         });
         self.running = Some(Running {
             job,
             taken: Taken::of(object),
-            asked,
+            keep: asked.keep,
+            joints: asked.joints,
+            plane: Some((asked.axis, asked.at_mm)),
+        });
+        Ok(())
+    }
+
+    /// Starts cutting one model along the line drawn on it off the drawing thread, as
+    /// [`CutTool::start`] cuts by the plane.
+    pub fn start_line(&mut self, scene: &Scene, id: ObjectId) -> Result<()> {
+        let object = scene
+            .get(id)
+            .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
+        let line = (self.line)
+            .cut_line(object, &self.state.line)
+            .ok_or_else(|| anyhow!(tr!("cut-line-unfinished")))?;
+        let asked = LineCutAsked {
+            line,
+            keep: self.state.keep,
+            joints: self.state.joints,
+            lay_flat: self.lay_flat,
+        };
+        self.start_line_asked(scene, id, asked)
+    }
+
+    /// Starts the cut along a line `asked` describes on one model, whatever is drawn: what an
+    /// edit handed over the window link asks (ADR 0456).
+    pub fn start_line_asked(
+        &mut self,
+        scene: &Scene,
+        id: ObjectId,
+        asked: LineCutAsked,
+    ) -> Result<()> {
+        let object = scene
+            .get(id)
+            .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
+        let (keep, joints) = (asked.keep, asked.joints);
+        let job = spawn_cut_along(LineCutRequest {
+            id,
+            model: cut_model(object),
+            line: asked.line,
+            keep,
+            joints,
+            lay_flat: asked.lay_flat,
+        });
+        self.running = Some(Running {
+            job,
+            taken: Taken::of(object),
+            keep,
+            joints,
+            plane: None,
         });
         Ok(())
     }
@@ -153,7 +215,8 @@ impl CutTool {
             }
             *status = land_parts(scene, &taken, outcome);
         }
-        self.is_busy()
+        let reading = self.line.poll(scene, &self.state.line);
+        self.is_busy() || reading
     }
 
     pub fn is_busy(&self) -> bool {
@@ -242,6 +305,9 @@ impl Running {
                 unjoined,
             } => (pieces, placed, bare, open_loops, unjoined),
             CutOutcome::Missed => return Status::Error(tr!("cut-misses", name = name)),
+            CutOutcome::LineMissed => return Status::Error(tr!("cut-line-misses", name = name)),
+            CutOutcome::BadLine(why) => return Status::Error(refusal(why)),
+            CutOutcome::NotSolid => return Status::Error(tr!("cut-line-not-solid", name = name)),
             CutOutcome::Undrilled => return Status::Error(tr!("cut-undrilled", name = name)),
             CutOutcome::Failed(message) => return Status::Error(message),
         };
@@ -257,16 +323,35 @@ impl Running {
             let said = tr!("cut-done-open", name = name, open = open_loops);
             return Status::noted(said, mending(mended).into_iter().collect());
         }
-        let kind = (self.asked.joints.kind).filter(|_| self.asked.keep == Keep::Both);
+        let kind = (self.joints.kind).filter(|_| self.keep == Keep::Both);
         let mut notes = joint_notes(kind, placed, bare, unjoined);
         notes.extend(mending(mended));
-        let said = tr!(
-            "cut-done",
-            name = name,
-            axis = self.asked.axis.label(),
-            position = format!("{:.1}", self.asked.at_mm)
-        );
+        let said = match self.plane {
+            Some((axis, at_mm)) => tr!(
+                "cut-done",
+                name = name,
+                axis = axis.label(),
+                position = format!("{at_mm:.1}")
+            ),
+            None => tr!("cut-line-done", name = name),
+        };
         Status::noted(said, notes)
+    }
+}
+
+/// What a cut of `object` starts from: what prints, its holes still to take out, and its
+/// outside where it is hollowed.
+fn cut_model(object: &SceneObject) -> CutModel {
+    let uncut = object.uncut();
+    let drilled = object.hollow.drilled(uncut).map(|drilled| &drilled.mesh);
+    CutModel {
+        printed: Arc::clone(drilled.unwrap_or(uncut)),
+        cuts: drilled
+            .is_none()
+            .then(|| object.hollow.cut_bodies().cloned())
+            .flatten(),
+        solid: object.hollow.shell().map(|_| Arc::clone(&object.mesh)),
+        transform: object.transform,
     }
 }
 

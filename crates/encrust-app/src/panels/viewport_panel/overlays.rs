@@ -95,7 +95,7 @@ pub(super) fn projector(
 /// Where the Cut tool's plane crosses the selected model, for the 3D pass to trace on its
 /// surface.
 pub(super) fn cut_line(window: &Window) -> Option<CutLine> {
-    if *window.tool != Tool::Cut {
+    if *window.tool != Tool::Cut || window.tools.cut.mode != crate::cut::CutMode::Plane {
         return None;
     }
     let object = window.doc.scene.get(window.doc.scene.selected()?)?;
