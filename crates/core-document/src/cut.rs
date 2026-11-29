@@ -26,6 +26,20 @@ pub struct CutModel {
     pub transform: Transform,
 }
 
+impl CutModel {
+    /// What prints, its holes taken out, and the model's outside, where they stand on the
+    /// plate; `id` names it where the holes cannot be taken out exactly.
+    pub(crate) fn placed(&self, id: ObjectId) -> Result<(Mesh, Option<Mesh>), ApplyError> {
+        // The pieces are new models with no holes of their own, so they are cut from the drilled one.
+        let printed = match &self.cuts {
+            Some(cuts) => drilled(&self.printed, cuts).map_err(|_| ApplyError::Undrilled(id))?,
+            None => (*self.printed).clone(),
+        };
+        let solid = (self.solid.as_ref()).map(|solid| transform_mesh(solid, self.transform));
+        Ok((transform_mesh(&printed, self.transform), solid))
+    }
+}
+
 /// How a cut asked for is set.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CutAsked {
@@ -60,13 +74,7 @@ pub fn axis_normal(axis: Axis) -> Vec3 {
 /// `model` cut by `asked`'s plane, its halves joined where both are kept. `id` names it in
 /// the error: a plane that misses it, or holes that cannot be taken out of it exactly.
 pub fn cut(model: &CutModel, asked: &CutAsked, id: ObjectId) -> Result<CutJoined, ApplyError> {
-    // The halves are new models with no holes of their own, so they are cut from the drilled one.
-    let printed = match &model.cuts {
-        Some(cuts) => drilled(&model.printed, cuts).map_err(|_| ApplyError::Undrilled(id))?,
-        None => (*model.printed).clone(),
-    };
-    let printed = transform_mesh(&printed, model.transform);
-    let solid = (model.solid.as_ref()).map(|solid| transform_mesh(solid, model.transform));
+    let (printed, solid) = model.placed(id)?;
     let joints = (asked.keep == Keep::Both).then_some(&asked.joints);
     cut_and_join(&printed, solid.as_ref(), asked.plane(), joints).ok_or(ApplyError::Missed(id))
 }

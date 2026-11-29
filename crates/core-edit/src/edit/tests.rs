@@ -23,6 +23,25 @@ fn a_cut_written_by_hand_reads_with_the_defaults_it_leaves_out() {
 }
 
 #[test]
+fn a_cut_along_a_loop_written_by_hand_reads_with_the_defaults_it_leaves_out() {
+    let text = r#"{"edit": "cut-along", "object": 3,
+        "line": {"points": [[0,0,1], [1,0,1], [0,1,1]], "shape": {"shape": "loop", "bulge": 0.2}}}"#;
+    let edit: Edit = serde_json::from_str(text).expect("a bare cut along a loop is valid JSON");
+    assert_eq!(
+        edit,
+        Edit::CutAlong {
+            object: ObjectId(3),
+            line: core_geometry::CutLine {
+                points: vec![Vec3::Z, Vec3::new(1.0, 0.0, 1.0), Vec3::new(0.0, 1.0, 1.0)],
+                shape: core_geometry::LineShape::Loop { bulge: 0.2 },
+            },
+            keep: Keep::Both,
+            lay_flat: false,
+        }
+    );
+}
+
+#[test]
 fn a_rotation_written_by_hand_reads() {
     let text = r#"{"edit":"rotate","object":1,"degrees":[90,0,0]}"#;
     let edit: Edit = serde_json::from_str(text).expect("a rotation is valid JSON for an edit");

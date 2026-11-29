@@ -14,6 +14,15 @@ pub enum ApplyError {
     /// A cut whose plane does not cross the object.
     #[error("the cut plane misses object {0:?}")]
     Missed(ObjectId),
+    /// A cut along a line that leaves nothing of the object on one side of it.
+    #[error("the cut line misses object {0:?}")]
+    LineMissed(ObjectId),
+    /// A cut along a line that cannot be made from its points.
+    #[error("the cut line on object {object:?} cannot cut: {why}")]
+    BadLine {
+        object: ObjectId,
+        why: core_geometry::CutLineError,
+    },
     /// The object's drain holes cannot be taken out exactly, so its halves would lose them.
     #[error("the holes of object {0:?} cannot be taken out before it is cut")]
     Undrilled(ObjectId),

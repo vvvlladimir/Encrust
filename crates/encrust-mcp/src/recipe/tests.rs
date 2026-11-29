@@ -269,6 +269,7 @@ fn the_modelling_and_a_relief_become_the_command_lines_flags_with_the_others_aft
                 unkeyed: true,
                 upright: true,
             }),
+            cut_along: None,
             split_smallest_mm3: Some(5.0),
             part_off_at_mm: Some([-1.0, 0.0, 4.0]),
             arrange: true,
@@ -733,4 +734,50 @@ fn a_pose_over_several_models_keeps_no_turn() {
     let turned = serde_json::json!({"oriented": {"rotate_deg": [90.0, 0.0, 0.0]}});
     recipe.pin_pose(&serde_json::json!({"models": [turned.clone(), turned]}));
     assert!(recipe.flags().contains(&"--orient".to_owned()));
+}
+
+#[test]
+fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
+    let cut = shape::CutAlong {
+        line: shape::LineKind::Loop,
+        points_mm: vec![[0.0, 0.0, 12.0], [16.0, 0.0, 12.0], [8.0, 16.0, 12.0]],
+        bulge: Some(0.2),
+        toward: Some([0.0, 0.0, -1.0]),
+        keep: Some(shape::Keep::Upper),
+        upright: false,
+    };
+    let recipe = Recipe {
+        modelling: Some(Modelling {
+            cut_along: Some(cut.clone()),
+            arrange: true,
+            ..Modelling::default()
+        }),
+        ..plain()
+    };
+    let flags = recipe.flags();
+    for flag in [
+        "--cut-loop=0,0,12 16,0,12 8,16,12",
+        "--cut-bulge=0.2",
+        "--keep=upper",
+    ] {
+        assert!(
+            flags.iter().any(|given| given == flag),
+            "{flag} in {flags:?}"
+        );
+    }
+    assert!(
+        !flags.iter().any(|given| given.starts_with("--cut-toward")),
+        "a loop is walked over the surface, seen from nowhere: {flags:?}"
+    );
+    let core_edit::Edit::CutAlong {
+        line,
+        keep,
+        lay_flat,
+        ..
+    } = cut.edit(core_edit::ObjectId(1))
+    else {
+        panic!("a cut along a line is a CutAlong edit");
+    };
+    assert_eq!(line.shape, core_edit::LineShape::Loop { bulge: 0.2 });
+    assert_eq!((keep, lay_flat), (core_edit::Keep::Above, true));
 }

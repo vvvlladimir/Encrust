@@ -1,9 +1,9 @@
-//! The modelling flags as edits of the plate, in the order they shape: combine, label, cut,
-//! then split or part-off each piece (ADR 0312, 0458).
+//! The modelling flags as edits of the plate, in the order they shape: combine, label, cut
+//! across a plane or along a line, then split or part-off each piece (ADR 0312, 0458).
 
 use anyhow::{Context, Result, anyhow, bail};
 use core_document::{ApplyError, Report};
-use core_edit::{Edit, ObjectId};
+use core_edit::{CutLine, Edit, ObjectId};
 use core_geometry::{Scalar, Vec3};
 use core_joint::{JointKind, Joints};
 use printer_profiles::PrinterProfile;
@@ -39,6 +39,11 @@ pub(super) fn modelled(
     if let Some(plane) = args.cut {
         for id in staging.every_target() {
             cut(staging, id, plane, args, (talk, stop))?;
+        }
+    }
+    if let Some(line) = args.line() {
+        for id in staging.every_target() {
+            cut_along(staging, id, &line, args, (talk, stop))?;
         }
     }
     for id in staging.every_target() {
@@ -148,6 +153,34 @@ fn cut(
     }
     if talk {
         println!("Cut: {placed} fixings, {open_loops} open loops left uncapped\n");
+    }
+    Ok(())
+}
+
+fn cut_along(
+    staging: &mut Staging,
+    object: ObjectId,
+    line: &CutLine,
+    args: &ModelArgs,
+    (talk, stop): (bool, &Stop),
+) -> Result<()> {
+    let edit = Edit::CutAlong {
+        object,
+        line: line.clone(),
+        keep: args.keep.into(),
+        lay_flat: !args.cut_upright,
+    };
+    (staging.apply(&edit, object, stop))
+        .map_err(|error| match error {
+            ApplyError::LineMissed(_) => {
+                anyhow!("the line leaves nothing of the model on one side")
+            }
+            ApplyError::NotSolid(_) => anyhow!("the model is not a closed solid"),
+            other => said(other),
+        })
+        .context("cutting along the line")?;
+    if talk {
+        println!("Cut along a line of {} points\n", line.points.len());
     }
     Ok(())
 }

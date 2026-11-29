@@ -57,7 +57,11 @@ pub fn asked_after_check(
         .position(|edit| {
             matches!(
                 edit,
-                Edit::Label { .. } | Edit::Split { .. } | Edit::PartOff { .. } | Edit::Cut { .. }
+                Edit::Label { .. }
+                    | Edit::Split { .. }
+                    | Edit::PartOff { .. }
+                    | Edit::Cut { .. }
+                    | Edit::CutAlong { .. }
             )
         })
         .unwrap_or(asked.len());
@@ -103,7 +107,7 @@ fn arrange_asked(recipe: &Recipe, earlier: &Recipe, asked: &[Edit]) -> bool {
     let pieces = (asked.iter()).any(|edit| {
         matches!(
             edit,
-            Edit::Cut { .. } | Edit::Split { .. } | Edit::PartOff { .. }
+            Edit::Cut { .. } | Edit::CutAlong { .. } | Edit::Split { .. } | Edit::PartOff { .. }
         )
     });
     wants(recipe) && (pieces || !wants(earlier))
@@ -237,6 +241,9 @@ fn modelled(
     }
     if now.cut != then.cut {
         asked.push(now.cut.as_ref()?.edit(object));
+    }
+    if now.cut_along != then.cut_along {
+        asked.push(now.cut_along.as_ref()?.edit(object));
     }
     if now.split_smallest_mm3 != then.split_smallest_mm3 {
         asked.push(Edit::Split {

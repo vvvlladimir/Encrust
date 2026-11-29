@@ -1,6 +1,6 @@
 use core_engine::ShownAt;
 use core_engine::project::{Axis, HollowState, Keep, ObjectId};
-use core_geometry::{Scalar, Vec3};
+use core_geometry::{CutLine, Scalar, Vec3};
 use core_joint::Joints;
 use core_volume::{
     Boolean, CHANNEL_DIAMETER_MM, HoleKind, HoleSize, PLUG_GAP_MM, ReliefSettings, RepairMethod,
@@ -27,6 +27,17 @@ pub enum Edit {
         keep: Keep,
         #[serde(default)]
         joints: Joints,
+        #[serde(default)]
+        lay_flat: bool,
+    },
+    /// Cuts `object` along `line`, keeping `keep`: `Above` is the part the line cuts off,
+    /// `Below` the rest; with `lay_flat` each side lies on its seam where the cut has one.
+    // TODO(step-3): joints on the curved seam come in here as `joints: Joints`.
+    CutAlong {
+        object: ObjectId,
+        line: CutLine,
+        #[serde(default)]
+        keep: Keep,
         #[serde(default)]
         lay_flat: bool,
     },
@@ -271,6 +282,7 @@ impl Edit {
             Self::Combine { objects, .. } => objects.first().copied(),
             Self::Arrange { .. } => None,
             Self::Cut { object, .. }
+            | Self::CutAlong { object, .. }
             | Self::Move { object, .. }
             | Self::Rotate { object, .. }
             | Self::Scale { object, .. }

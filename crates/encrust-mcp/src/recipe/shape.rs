@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use core_edit::{Edit, JointAsked, JointKind, Joints, ObjectId};
+use core_edit::{CutLine, Edit, JointAsked, JointKind, Joints, LineShape, ObjectId};
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, Serialize};
 
@@ -80,6 +80,10 @@ pub struct Modelling {
     pub combine: Option<Combine>,
     pub label: Option<Label>,
     pub cut: Option<Cut>,
+    /// A cut along a line of points on the model in place of a plane, as `--cut-loop`,
+    /// `--cut-knife` or `--cut-through`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut_along: Option<CutAlong>,
     /// Breaks the model into the bodies it is made of, as `--split`; a piece holding less
     /// than this many mm³ is a scrap, joined back.
     pub split_smallest_mm3: Option<f32>,
@@ -166,6 +170,86 @@ pub struct Cut {
     pub upright: bool,
 }
 
+/// What a line of points cuts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum LineKind {
+    /// A closed loop round what comes off, cut along the film spanned over it.
+    Loop,
+    /// An open line, cut through the whole model along `toward` as a knife does.
+    Knife,
+    /// A closed loop pressed through the whole model along `toward`.
+    Through,
+}
+
+/// A cut along a line of plate points, as `--cut-loop`, `--cut-knife` or `--cut-through`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct CutAlong {
+    pub line: LineKind,
+    /// The points on the model, mm; a loop's are walked over its surface.
+    pub points_mm: Vec<[f32; 3]>,
+    /// How far a loop's film domes into the part, a share of its reach in; negative into the rest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bulge: Option<f32>,
+    /// The way a knife's or a cut through's line is seen and pressed; straight down where unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub toward: Option<[f32; 3]>,
+    /// `upper` keeps the part the line cuts off, `lower` the rest.
+    pub keep: Option<Keep>,
+    /// Leaves both sides standing as cut rather than each laid on its seam.
+    #[serde(default)]
+    pub upright: bool,
+}
+
+/// What `keep` keeps of a cut: both sides where unset.
+fn kept(keep: Option<Keep>) -> core_edit::Keep {
+    match keep {
+        None | Some(Keep::Both) => core_edit::Keep::Both,
+        Some(Keep::Lower) => core_edit::Keep::Below,
+        Some(Keep::Upper) => core_edit::Keep::Above,
+    }
+}
+
+impl CutAlong {
+    /// The cut as an edit of `object` on a plate, as the command line's flags make it.
+    pub fn edit(&self, object: ObjectId) -> Edit {
+        let toward = self.toward.unwrap_or([0.0, 0.0, -1.0]).into();
+        let shape = match self.line {
+            LineKind::Loop => LineShape::Loop {
+                bulge: self.bulge.unwrap_or(0.0),
+            },
+            LineKind::Knife => LineShape::Knife { toward },
+            LineKind::Through => LineShape::Through { toward },
+        };
+        Edit::CutAlong {
+            object,
+            line: CutLine {
+                points: self.points_mm.iter().map(|point| (*point).into()).collect(),
+                shape,
+            },
+            keep: kept(self.keep),
+            lay_flat: !self.upright,
+        }
+    }
+
+    fn push_flags(&self, flags: &mut Vec<String>) {
+        let points: Vec<String> = self.points_mm.iter().map(|point| triple(*point)).collect();
+        flags.push(format!("--cut-{}={}", kebab(&self.line), points.join(" ")));
+        if let (LineKind::Loop, Some(bulge)) = (self.line, self.bulge) {
+            flags.push(format!("--cut-bulge={bulge}"));
+        }
+        if let (LineKind::Knife | LineKind::Through, Some(toward)) = (self.line, self.toward) {
+            flags.push(format!("--cut-toward={}", triple(toward)));
+        }
+        if let Some(keep) = self.keep {
+            flags.push(format!("--keep={}", kebab(&keep)));
+        }
+        if self.upright {
+            flags.push("--cut-upright".into());
+        }
+    }
+}
+
 impl From<Axis> for core_edit::Axis {
     fn from(axis: Axis) -> Self {
         match axis {
@@ -184,11 +268,7 @@ impl Cut {
             object,
             axis: self.axis.into(),
             at_mm: self.at_mm,
-            keep: match self.keep {
-                None | Some(Keep::Both) => core_edit::Keep::Both,
-                Some(Keep::Lower) => core_edit::Keep::Below,
-                Some(Keep::Upper) => core_edit::Keep::Above,
-            },
+            keep: kept(self.keep),
             joints: Joints::asked(
                 self.joint.map(|joint| match joint {
                     Joint::Dowels => JointKind::Dowels,
@@ -313,6 +393,9 @@ impl Modelling {
             label.push_flags(flags);
         }
         if let Some(cut) = &self.cut {
+            cut.push_flags(flags);
+        }
+        if let Some(cut) = &self.cut_along {
             cut.push_flags(flags);
         }
         if let Some(smallest) = self.split_smallest_mm3 {

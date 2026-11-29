@@ -32,6 +32,12 @@ Part of [what Encrust can do](../features.md).
   with no material between them, is cut out whole along the gap round it; with no narrow join from the mark the stage notice says so
   and nothing is cut. The split runs off the drawing thread, and the stage notice says what
   it joined and dropped.
+- **Cut along a line**, from the command line and an agent: a knife along an open line,
+  through the whole model as it is seen; a loop round a wrist, neck or belt, cut along a film
+  spanned over it and domed either way if asked, which cuts off the smaller side and leaves
+  the rest of the model whole; or a loop pressed straight through. Hollow models are cut
+  with their cavity. A line that crosses itself, or cuts nothing off, is refused. Joints
+  are not built on a curved seam yet.
 - A piece the cut leaves broken is repaired automatically. Undo puts the original back.
 
 ## Relief (texture, text and combining models)

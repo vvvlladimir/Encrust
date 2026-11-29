@@ -12,6 +12,7 @@ mod error;
 mod fixtures;
 mod hollow;
 mod label;
+mod line_cut;
 mod orient;
 mod piece;
 mod placement;

@@ -11,6 +11,7 @@ use crate::drain::apply_drains;
 use crate::error::ApplyError;
 use crate::hollow::apply_hollow;
 use crate::label::{LabelAsked, apply_label};
+use crate::line_cut::apply_cut_along;
 use crate::orient::{OrientAsked, apply_orient};
 use crate::piece::Role;
 use crate::placement::{moved, sized_to, turned_to};
@@ -197,7 +198,7 @@ fn apply_to_the_surface(
     }
 }
 
-/// Carries out an edit that makes new objects of others: a cut, a split, a part-off, a
+/// Carries out an edit that makes new objects of others: a cut, one along a line, a split, a part-off, a
 /// combination or a label.
 fn apply_modelling(
     document: &mut Document,
@@ -222,6 +223,12 @@ fn apply_modelling(
             };
             apply_cut(document, object, &asked)
         }
+        Edit::CutAlong {
+            object,
+            ref line,
+            keep,
+            lay_flat,
+        } => apply_cut_along(document, object, (line, keep, lay_flat), cancel),
         Edit::Split {
             object,
             smallest_mm3,
@@ -251,6 +258,7 @@ pub fn apply(
 ) -> Result<Applied, ApplyError> {
     match *edit {
         Edit::Cut { .. }
+        | Edit::CutAlong { .. }
         | Edit::Split { .. }
         | Edit::PartOff { .. }
         | Edit::Combine { .. }

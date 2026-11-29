@@ -4,8 +4,8 @@
 )]
 
 use core_csg::Solid;
-use core_geometry::{Mesh, Vec3, ball, cylinder};
-use core_volume::{Cancel, part_off};
+use core_geometry::{CutLine, LineShape, Mesh, Scalar, Vec3, ball, cylinder};
+use core_volume::{Cancel, cut_along, part_off};
 use criterion::{Criterion, criterion_group, criterion_main};
 
 fn solid(mesh: &Mesh) -> Solid {
@@ -45,6 +45,36 @@ fn benchmarks(c: &mut Criterion) {
                 .expect("the small ball is apart")
         });
     });
+    group.finish();
+
+    // A loop round a 20 mm ball 10 mm above its middle, domed a fifth of its reach.
+    let around: Vec<Vec3> = (0..24)
+        .map(|step| {
+            let turn = std::f32::consts::TAU * step as Scalar / 24.0;
+            Vec3::new(
+                300.0_f32.sqrt() * turn.cos(),
+                300.0_f32.sqrt() * turn.sin(),
+                10.0,
+            )
+        })
+        .collect();
+    let line = CutLine {
+        points: around,
+        shape: LineShape::Loop { bulge: 0.2 },
+    };
+    let mut group = c.benchmark_group("cut_along");
+    group.sample_size(10);
+    for (name, rings) in [
+        ("a loop round a ball of 200k faces", 316),
+        ("a loop round a ball of 1M faces", 708),
+    ] {
+        let globe = ball(Vec3::ZERO, 20.0, rings, rings);
+        group.bench_function(name, |b| {
+            b.iter(|| {
+                cut_along(&globe, &line, Cancel::never()).expect("the loop goes round the ball")
+            });
+        });
+    }
     group.finish();
 }
 

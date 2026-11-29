@@ -1,7 +1,8 @@
 # Cutting and splitting
 
-How `core-geometry::cut` takes a mesh apart on a plane, and `split` takes it apart by
-what it is joined to. Why here and not through a field: `docs/decisions/0089`.
+How `core-geometry::cut` takes a mesh apart on a plane, `cutter` and `core_volume::cut_along`
+along a drawn line, and `split` by what it is joined to. Why a plane is cut on the mesh and
+not through a field: `docs/decisions/0089`; why a line is cut by a cutter: ADR 0470.
 
 ## The cut
 
@@ -53,6 +54,47 @@ others — along a straight side, or where it bridges a hole along a side the ri
 — leaving an edge of the fill with nothing beyond it that is no side of a ring: the corners
 on it whose own sides went uncovered are put back by fanning the triangle over it out to
 each.
+
+## Cut along a line
+
+A line is cut by a closed body, the cutter: what of the model is inside it is the part, the
+rest is outside, both taken by exact booleans so the seam is one surface on both sides.
+
+A **knife** is seen along `toward`: its points are projected onto the plane square to it,
+points nearer than a micrometre there merged. Its first and last sides are carried on to a
+square round the model's shadow and the line, which is closed round the line's right as
+seen (anticlockwise about `toward`) by the square's corners. A ring that crosses itself is
+refused. The ring is filled by `triangulate` and swept through the model's depth plus a
+margin of 1 mm and 5 % of its diagonal. The part comes off square to the line's chord.
+A **cut through** is the same sweep of the closed loop, turned anticlockwise.
+
+A **loop** is first walked over the welded model from point to point by `surface_path`; a
+step between surfaces no edge joins goes straight. It is thinned to points at least 1/128 of
+its perimeter apart. Its normal is Newell's, its sum of corner cross products about the
+mean, which is defined for any loop that is not flat; under 10⁻⁴ of the perimeter squared of
+area it is `FlatLoop`. The normal is turned to the side the model's box reaches less far
+past the loop's plane, and that side is the part's. In the plane's frame the loop is a ring
+with a height at each corner, refused where it crosses itself.
+
+The film is the ring filled by `triangulate`. The skirt is the ring filled as a hole in a
+square round the model's shadow, its corners at height zero. Every triangle of both is cut
+into a grid of `n × n`, `n` the film's longest side over the thinned step, at most 8. A
+point a side of two triangles shares is made once, from the lower corner, so the grid has no
+cracks. A point inside the ring takes the corners' heights by mean value coordinates, each
+corner weighted by `(tan(α₋/2) + tan(α₊/2)) / r`, `α` the angles its two sides span from the
+point and `r` its distance. That needs no solve, passes through the ring and holds for any
+simple ring. A point on a side of the ring, or outside it, takes its triangle's corners'
+heights straight. The dome adds `bulge × reach × s(2 − s)` inside, `s` a point's distance to
+the ring over the greatest such distance, `reach`. That is zero on the ring and `bulge × reach`
+at the middle, with no kink there. The cutter is that sheet
+extruded up past the model's far side and the dome's top.
+
+The skirt cuts what it crosses beside the loop, such as a second limb or a shoulder above a
+neck's loop. A piece the cutter holds is the part's only where the area of its faces lying
+within 1 µm of the film is greater than of those on the skirt, read through a `Bvh` of the
+sheet. Any other is the rest's, and the rest is the model less the part, never a union
+(the reason is in `parts.md`, "A marked part"). This box-and-sort step is
+`parts/cutter.rs`, which `part_off` uses too.
 
 ## The split
 

@@ -1,12 +1,16 @@
 //! A model split into the parts it is made of; see `docs/design/parts.md`.
 
+mod along;
+mod cutter;
 mod neck;
 mod pieces;
 
 use core_geometry::{Bvh, DEFAULT_WELD_TOLERANCE, Mesh, Scalar, weld};
 use serde::{Deserialize, Serialize};
 
-pub use neck::{PartedOff, part_off};
+pub use along::{LineCut, cut_along};
+pub use cutter::PartedOff;
+pub use neck::part_off;
 use pieces::{Body, nest, shells};
 
 /// A scrap this near a part touches it, mm: it was broken off it, not left beside it.

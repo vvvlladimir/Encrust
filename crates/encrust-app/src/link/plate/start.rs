@@ -38,6 +38,8 @@ pub(super) fn start_edit(edit: &Edit, window: &mut Window) -> Result<Option<Obje
             };
             start_cut(window, object, asked)
         }
+        // TODO(step-2): the Cut tool's Line mode carries this out in the window.
+        Edit::CutAlong { .. } => Err("the window cannot cut along a line yet".to_owned()),
         Edit::Split {
             object,
             smallest_mm3,

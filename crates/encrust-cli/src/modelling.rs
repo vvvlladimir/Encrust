@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use core_edit::Axis;
+use core_edit::{Axis, CutLine, LineShape};
 use core_geometry::{Scalar, Vec3};
 use core_joint::JointKind;
 use core_text::{LABEL_DEPTH_MM, LETTER_HEIGHT_MM};
@@ -72,6 +72,9 @@ impl From<Joint> for JointKind {
 /// The modelling half of the command line.
 #[derive(Debug, Clone, Default, clap::Args)]
 #[command(next_help_heading = "Modelling")]
+#[command(group(
+    clap::ArgGroup::new("cutting").multiple(false).args(["cut", "cut_loop", "cut_knife", "cut_through"])
+))]
 pub struct ModelArgs {
     /// Combine every model on the command line into one.
     #[arg(long, value_enum, value_name = "OP")]
@@ -121,8 +124,40 @@ pub struct ModelArgs {
     #[arg(long, value_name = "AXIS:MM", value_parser = cut_at, allow_hyphen_values = true)]
     pub cut: Option<(Axis, Scalar)>,
 
-    /// Which halves of the cut are kept.
-    #[arg(long, value_enum, default_value_t = Keep::Both, requires = "cut")]
+    /// Cut off what a closed loop of points on the model closes round, along the film
+    /// spanned over it: "X,Y,Z X,Y,Z …", plate millimetres, walked over the surface.
+    #[arg(long, value_name = "POINTS", value_parser = points, allow_hyphen_values = true)]
+    pub cut_loop: Option<Points>,
+
+    /// How far the loop's film domes into the part, as a share of its reach in from the loop;
+    /// negative domes it into the rest.
+    #[arg(
+        long,
+        value_name = "SHARE",
+        default_value_t = 0.0,
+        allow_hyphen_values = true,
+        requires = "cut_loop"
+    )]
+    pub cut_bulge: Scalar,
+
+    /// Cut along an open line of points as a knife does, through the whole model along
+    /// --cut-toward: "X,Y,Z X,Y,Z …", plate millimetres.
+    #[arg(long, value_name = "POINTS", value_parser = points, allow_hyphen_values = true,
+          requires = "cut_toward")]
+    pub cut_knife: Option<Points>,
+
+    /// Cut out what a closed loop of points marks, straight through the model along
+    /// --cut-toward: "X,Y,Z X,Y,Z …", plate millimetres.
+    #[arg(long, value_name = "POINTS", value_parser = points, allow_hyphen_values = true,
+          requires = "cut_toward")]
+    pub cut_through: Option<Points>,
+
+    /// The way the line of --cut-knife or --cut-through is seen and pressed through.
+    #[arg(long, value_name = "DX,DY,DZ", value_parser = point, allow_hyphen_values = true)]
+    pub cut_toward: Option<Vec3>,
+
+    /// Which halves of the cut are kept; across a line, upper is the part it cuts off.
+    #[arg(long, value_enum, default_value_t = Keep::Both, requires = "cutting")]
     pub keep: Keep,
 
     /// Join the two halves of the cut, at the window's default sizes unless set below.
@@ -154,7 +189,7 @@ pub struct ModelArgs {
     pub unkeyed: bool,
 
     /// Leave the halves standing as they were cut rather than lay each on its cut face.
-    #[arg(long, requires = "cut")]
+    #[arg(long, requires = "cutting")]
     pub cut_upright: bool,
 
     /// Break each model into the bodies it is made of.
@@ -175,22 +210,50 @@ pub struct ModelArgs {
 impl ModelArgs {
     /// Whether the models are cut into pieces, which then each stand on their own.
     pub fn makes_pieces(&self) -> bool {
-        self.cut.is_some() || self.split || self.part_off.is_some()
+        self.splits()
     }
 
     /// Whether anything is asked of the models.
     pub fn wanted(&self) -> bool {
-        self.combine.is_some()
-            || self.label.is_some()
-            || self.cut.is_some()
-            || self.split
-            || self.part_off.is_some()
+        self.combine.is_some() || self.label.is_some() || self.splits()
     }
 
     /// Whether a model may come out as several pieces, each to be put down on its own.
     pub fn splits(&self) -> bool {
-        self.cut.is_some() || self.split || self.part_off.is_some()
+        self.cut.is_some() || self.line().is_some() || self.split || self.part_off.is_some()
     }
+
+    /// The line `--cut-loop`, `--cut-knife` or `--cut-through` cuts along.
+    pub fn line(&self) -> Option<CutLine> {
+        let toward = self.cut_toward.unwrap_or(Vec3::NEG_Z);
+        let (points, shape) = match (&self.cut_loop, &self.cut_knife, &self.cut_through) {
+            (Some(points), _, _) => (
+                points,
+                LineShape::Loop {
+                    bulge: self.cut_bulge,
+                },
+            ),
+            (_, Some(points), _) => (points, LineShape::Knife { toward }),
+            (_, _, Some(points)) => (points, LineShape::Through { toward }),
+            _ => return None,
+        };
+        Some(CutLine {
+            points: points.0.clone(),
+            shape,
+        })
+    }
+}
+
+/// A line of points on the plate, millimetres.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Points(pub Vec<Vec3>);
+
+/// Points apart by spaces, each `x,y,z`, millimetres.
+fn points(text: &str) -> Result<Points, String> {
+    text.split_whitespace()
+        .map(point)
+        .collect::<Result<_, _>>()
+        .map(Points)
 }
 
 /// `a:b` as two sizes, millimetres, each above nought.

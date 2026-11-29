@@ -232,3 +232,42 @@ fn each_piece_of_a_cut_is_searched_and_lifted_on_its_own() {
         );
     }
 }
+
+#[test]
+fn a_box_cut_along_a_loop_round_it_is_laid_out_in_pieces() {
+    let path = write_box_stl("model-cut-loop", 16.0, 12, 0);
+    let loop_points = "0,0,12 16,0,12 16,16,12 0,16,12";
+    let (output, _) = shaped(
+        "cut-loop",
+        &[&path],
+        &["--cut-loop", loop_points, "--cut-bulge", "0.2", "--arrange"],
+    );
+    succeeded(&output);
+    assert!(
+        stdout(&output).contains("Cut along a line of 4 points"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
+fn a_knife_beside_the_box_is_refused() {
+    let path = write_box_stl("model-cut-knife-beside", 16.0, 12, 0);
+    let (output, _) = shaped(
+        "cut-knife-beside",
+        &[&path],
+        &[
+            "--cut-knife",
+            "40,-5,16 40,21,16",
+            "--cut-toward",
+            "0,0,-1",
+            "--arrange",
+        ],
+    );
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("nothing of the model on one side"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

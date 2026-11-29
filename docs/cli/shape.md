@@ -62,6 +62,23 @@ encrust slice bust.stl --printer elegoo-mars-4-ultra --resin my-grey \
   --cut z:60 --joint dowels --arrange -o bust.goo
 ```
 
+In place of `--cut`, a model is cut along a line of plate points, each `X,Y,Z`, apart by
+spaces (ADR 0470). `--cut-loop` walks a closed loop over the surface and cuts off the side the
+model reaches less far past, along a film spanned over the loop; `--cut-bulge SHARE` domes the
+film into that part by the share of its reach in from the loop, negative into the rest.
+`--cut-knife` cuts along an open line through the whole model, seen along `--cut-toward
+DX,DY,DZ`; the part is on the line's right as seen. `--cut-through` presses a closed loop
+along `--cut-toward` through the model. `--keep upper` keeps the part, `lower` the rest; each
+side is laid on its seam unless `--cut-upright`, and needs `--arrange` as a cut does. No
+joint is built on a line yet.
+
+```sh
+encrust slice figure.stl --printer elegoo-mars-4-ultra --resin my-grey \
+  --cut-loop "31,40,62 36,44,62 31,48,63 26,44,62" --cut-bulge 0.2 --arrange -o figure.goo
+encrust slice plate.stl --printer elegoo-mars-4-ultra --resin my-grey \
+  --cut-knife "0,20,10 60,35,10" --cut-toward 0,0,-1 --arrange -o plate.goo
+```
+
 A hole into the surface nearest a point, cut with or without a cavity behind it, and the
 check that says whether any resin is still stuck. `--check-drainage` asks for it alone. The
 point is in plate millimetres from the plate's front left corner, where the model stands once
