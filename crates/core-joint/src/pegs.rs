@@ -1,6 +1,7 @@
 use core_geometry::{Bvh, Mesh, Ray, Scalar, Vec2, Vec3};
 
 use crate::join::{Dowel, Halves, Planned};
+use crate::seam::Seam;
 use crate::section::{Frame, Section};
 use crate::settings::{JointKind, Magnets, Pegs};
 use crate::shapes;
@@ -32,13 +33,15 @@ const SHORTEST_SHARE: Scalar = 0.5;
 /// Points round a socket's rim that are sounded, besides its centre.
 const RIM_RAYS: usize = 8;
 
-/// One peg or magnet as it was put in: where on the cut, how wide, how long, and the
-/// pillars standing under it in a hollow model, one each half.
+/// One peg or magnet as it was put in: where on the cut, how wide, how long, how far the
+/// seam rises and falls round it, and the pillars standing under it in a hollow model, one
+/// each half.
 #[derive(Debug, Clone, Copy)]
 struct Placed {
     at: Vec3,
     radius_mm: Scalar,
     length_mm: Scalar,
+    rise_mm: Scalar,
     pillars: [Option<Scalar>; 2],
 }
 
@@ -132,20 +135,20 @@ impl Fixing {
 
 /// Pegs or magnets for every piece of the cut face, with the sockets they go into.
 pub(crate) fn peg(halves: &Halves<'_>, kind: JointKind, pegs: Pegs, magnets: Magnets) -> Planned {
-    let outside = halves
-        .solid
-        .map(|solid| core_geometry::cut(solid, halves.plane));
+    let plane = halves.seam.plane;
+    let outside = halves.solid.map(|solid| core_geometry::cut(solid, plane));
     let face = outside.as_ref().unwrap_or(&halves.cut);
-    let Some(section) = Section::of(face, halves.plane, Scalar::MAX) else {
+    let Some(section) = Section::of(face, plane, Scalar::MAX) else {
         return Planned::default();
     };
     let printed = halves
         .solid
-        .and_then(|_| Section::of(&halves.cut, halves.plane, Scalar::MAX));
+        .and_then(|_| Section::of(&halves.cut, plane, Scalar::MAX));
     let material = Probe::new(halves.solid.unwrap_or(halves.printed));
     let shell = halves.solid.map(|_| Probe::new(halves.printed));
     let context = Context {
         frame: section.frame,
+        seam: &halves.seam,
         material,
         shell: shell.zip(printed),
     };
@@ -221,21 +224,26 @@ fn fixing_for(
     (pegs.per_piece as usize, fixing)
 }
 
-/// What a spot is sounded against: the model's material, and in a hollow model its shell
-/// with the face the shell was cut to, to tell where a pillar has to carry the socket.
-struct Context {
+/// What a spot is sounded against: the seam it stands on, the model's material, and in a
+/// hollow model its shell with the face the shell was cut to, to tell where a pillar has to
+/// carry the socket.
+struct Context<'a> {
     frame: Frame,
+    seam: &'a Seam,
     material: Probe,
     shell: Option<(Probe, Section)>,
 }
 
-impl Context {
+impl Context<'_> {
     /// The peg a spot takes, sized to the material either side of it, or `None`.
     fn fit(&self, point: Vec2, fixing: &Fixing) -> Option<Placed> {
-        let at = self.frame.lift(point);
+        let on_plane = self.frame.lift(point);
+        let at = on_plane + self.frame.normal * self.seam.height_at(on_plane);
         let into = [-self.frame.normal, self.frame.normal];
         let rim = fixing.socket_radius();
-        let depth = into.map(|direction| self.material.sound(at, direction, rim, false));
+        // A seam that rises round the spot leaves that much less material over the rim.
+        let rise_mm = self.seam.rise_round(at, rim);
+        let depth = into.map(|direction| self.material.sound(at, direction, rim, false) - rise_mm);
         let length_mm = fixing.length_for(depth)?;
         let pillars = [LOWER, UPPER].map(|side| {
             let need = fixing.socket_depth(side, length_mm) + WALL_MM;
@@ -245,6 +253,7 @@ impl Context {
             at,
             radius_mm: fixing.radius_mm,
             length_mm,
+            rise_mm,
             pillars,
         })
     }
@@ -291,7 +300,8 @@ fn built(
                     .append(&shapes::bar(peg.at, into[side], radius, length));
             }
             if kind == JointKind::Pins && side == LOWER {
-                let pin = shapes::pin(peg.at, frame.normal, peg.radius_mm, peg.length_mm, SINK_MM);
+                let sink = SINK_MM + peg.rise_mm;
+                let pin = shapes::pin(peg.at, frame.normal, peg.radius_mm, peg.length_mm, sink);
                 work.pegs.append(&pin);
                 continue;
             }
@@ -302,7 +312,8 @@ fn built(
                 clearance_mm,
             };
             let depth = fixing.socket_depth(side, peg.length_mm);
-            let socket = shapes::socket(peg.at, into[side], socket_radius, depth, CLEAR_MM);
+            let clear = CLEAR_MM + peg.rise_mm;
+            let socket = shapes::socket(peg.at, into[side], socket_radius, depth, clear);
             work.sockets.append(&socket);
         }
         if kind == JointKind::Dowels {

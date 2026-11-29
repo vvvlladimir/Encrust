@@ -31,13 +31,15 @@ pub enum Edit {
         lay_flat: bool,
     },
     /// Cuts `object` along `line`, keeping `keep`: `Above` is the part the line cuts off,
-    /// `Below` the rest; with `lay_flat` each side lies on its seam where the cut has one.
-    // TODO(step-3): joints on the curved seam come in here as `joints: Joints`.
+    /// `Below` the rest. Both kept are joined by `joints`, standing the way the part comes
+    /// off; with `lay_flat` each side lies on its seam where the cut has one.
     CutAlong {
         object: ObjectId,
         line: CutLine,
         #[serde(default)]
         keep: Keep,
+        #[serde(default)]
+        joints: Joints,
         #[serde(default)]
         lay_flat: bool,
     },

@@ -1,17 +1,18 @@
 use core_csg::Solid;
-use core_geometry::{Cut, Mesh, Plane, Scalar};
+use core_geometry::{Cut, Mesh, Plane, Scalar, Vec3};
 
 use crate::error::JointError;
 use crate::key::key;
 use crate::pegs::peg;
+use crate::seam::Seam;
 use crate::settings::{JointKind, Joints};
 
 /// A model cut in two, with what `join` needs to read its material on either side.
 #[derive(Debug)]
 pub struct Halves<'a> {
-    /// The halves of what prints, closed over the cut.
+    /// The halves of what prints, closed over the cut, the lower's cap faces last.
     pub cut: Cut,
-    pub plane: Plane,
+    pub seam: Seam,
     /// What prints, uncut, in the same space as the halves.
     pub printed: &'a Mesh,
     /// The model's outside alone, uncut, where what prints is a hollowed shell of it: a
@@ -61,11 +62,16 @@ pub(crate) struct Planned {
 
 /// Joins the two halves of a cut as `joints` asks, so they go back together true. A plain
 /// cut, or a face with no room for any fixing, hands the halves back as they were; a size
-/// that cannot be built is [`JointError::BadSize`].
+/// that cannot be built is [`JointError::BadSize`], a key on a curved seam
+/// [`JointError::CurvedKey`].
 ///
 /// See `docs/design/joints.md` for where fixings go and how big they are.
 pub fn join(halves: Halves<'_>, joints: &Joints) -> Result<Joined, JointError> {
     joints.check()?;
+    if halves.seam.is_curved() && joints.kind == Some(JointKind::Key) {
+        // TODO(step-6): a groove at the seam's height along its edge, in `key.rs`.
+        return Err(JointError::CurvedKey);
+    }
     let planned = match joints.kind {
         None => Planned::default(),
         Some(JointKind::Key) => key(&halves, joints.key),
@@ -110,21 +116,66 @@ pub fn cut_and_join(
         return None;
     }
     let open_loops = halves.open_loops;
-    let plain = |halves: Cut| Joined {
+    let on = (Seam::flat(plane), printed, solid);
+    Some(joined_or_plain(halves, on, joints, open_loops))
+}
+
+/// `below` and `above` of `printed`, cut apart along `surface` and pulling apart along
+/// `toward` into `above`, joined as `joints` asks. A seam that is not one height over the
+/// plane square to `toward`, or no such way at all, leaves them plain with
+/// [`JointError::NotRelief`].
+pub fn join_along(
+    printed: &Mesh,
+    (below, above): (Mesh, Mesh),
+    (toward, surface): (Option<Vec3>, &Mesh),
+    joints: Option<&Joints>,
+) -> CutJoined {
+    let seam = toward
+        .ok_or(JointError::NotRelief)
+        .and_then(|toward| Seam::curved(toward, surface));
+    match seam {
+        Ok(seam) => {
+            let halves = seam.halves(below, above);
+            joined_or_plain(halves, (seam, printed, None), joints, 0)
+        }
+        Err(error) => CutJoined {
+            joined: Joined {
+                below,
+                above,
+                ..Joined::default()
+            },
+            open_loops: 0,
+            unjoined: joints.filter(|joints| joints.kind.is_some()).map(|_| error),
+        },
+    }
+}
+
+fn plain(halves: Cut) -> Joined {
+    Joined {
         below: halves.below,
         above: halves.above,
         ..Joined::default()
-    };
+    }
+}
+
+/// `halves` cut along `seam` of `printed`, whose outside is `solid`, joined as `joints` asks,
+/// or left plain with the reason where a joint was asked and could not be built.
+fn joined_or_plain(
+    halves: Cut,
+    (seam, printed, solid): (Seam, &Mesh, Option<&Mesh>),
+    joints: Option<&Joints>,
+    open_loops: usize,
+) -> CutJoined {
     let Some(joints) = joints.filter(|joints| joints.kind.is_some()) else {
-        return Some(CutJoined {
+        return CutJoined {
             joined: plain(halves),
             open_loops,
             unjoined: None,
-        });
+        };
     };
     let joining = Halves {
         cut: halves.clone(),
-        plane,
+        seam,
         printed,
         solid,
     };
@@ -132,11 +183,11 @@ pub fn cut_and_join(
         Ok(joined) => (joined, None),
         Err(error) => (plain(halves), Some(error)),
     };
-    Some(CutJoined {
+    CutJoined {
         joined,
         open_loops,
         unjoined,
-    })
+    }
 }
 
 /// `half` with `work` done to it, left as it is where there is none.

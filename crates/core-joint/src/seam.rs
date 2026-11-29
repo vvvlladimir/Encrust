@@ -1,0 +1,123 @@
+//! The surface a cut runs along, over the plane its halves pull apart square to; see
+//! `docs/design/joints.md`, "A curved seam".
+
+use core_geometry::{Bvh, Cut, Mesh, Plane, Ray, Scalar, Vec3, faces_on};
+
+use crate::error::JointError;
+
+/// Under this cosine to the way the halves pull apart, a face of a seam stands square to it.
+const SQUARE_COS: Scalar = 1e-3;
+
+/// Points round a fixing's rim the seam's rise under it is read at.
+const RIM_POINTS: usize = 8;
+
+/// The surface a cut runs along: a plane, or a surface one height over the plane its halves
+/// pull apart square to, so every fixing stands the same way.
+#[derive(Debug)]
+pub struct Seam {
+    /// The plane the halves pull apart square to, its normal into the upper half.
+    pub plane: Plane,
+    /// The surface itself, where it is not the plane.
+    surface: Option<Bvh>,
+}
+
+impl Seam {
+    /// A flat cut along `plane`.
+    pub fn flat(plane: Plane) -> Self {
+        Self {
+            plane,
+            surface: None,
+        }
+    }
+
+    /// A cut along `surface` whose halves pull apart along `toward`, into the upper half.
+    /// [`JointError::NotRelief`] where some of it faces along `toward` and some against it,
+    /// or none of it either way: the halves would not come straight apart along one line.
+    pub fn curved(toward: Vec3, surface: &Mesh) -> Result<Self, JointError> {
+        let normal = toward.try_normalize().ok_or(JointError::NotRelief)?;
+        let facing = surface.triangles().filter_map(|triangle| {
+            let cos = triangle
+                .normal_unnormalized()
+                .normalize_or_zero()
+                .dot(normal);
+            (cos.abs() > SQUARE_COS).then_some(cos > 0.0)
+        });
+        let (mut along, mut against) = (false, false);
+        for ahead in facing {
+            along |= ahead;
+            against |= !ahead;
+        }
+        let point = surface.aabb().map(|bounds| bounds.center());
+        match point {
+            Some(point) if along != against => Ok(Self {
+                plane: Plane { point, normal },
+                surface: Some(Bvh::build(surface)),
+            }),
+            _ => Err(JointError::NotRelief),
+        }
+    }
+
+    pub fn is_curved(&self) -> bool {
+        self.surface.is_some()
+    }
+
+    /// How far the seam stands along the normal over `at`, a point of the plane, mm.
+    pub(crate) fn height_at(&self, at: Vec3) -> Scalar {
+        let Some(surface) = &self.surface else {
+            return 0.0;
+        };
+        let normal = self.plane.normal;
+        let up = surface.raycast(&Ray::new(at, normal)).map(|hit| hit.t);
+        let down = surface.raycast(&Ray::new(at, -normal)).map(|hit| -hit.t);
+        match (up, down) {
+            (Some(up), Some(down)) if -down < up => down,
+            (Some(up), _) => up,
+            (None, down) => down.unwrap_or(0.0),
+        }
+    }
+
+    /// How far the seam rises or falls round `at`, on it, within `radius_mm` of it, mm: what
+    /// a socket's mouth and a pin's foot are carried past to meet it all round.
+    pub(crate) fn rise_round(&self, at: Vec3, radius_mm: Scalar) -> Scalar {
+        if self.surface.is_none() {
+            return 0.0;
+        }
+        let (u, v) = self.plane.basis();
+        let normal = self.plane.normal;
+        let base = at - normal * (at - self.plane.point).dot(normal);
+        let middle = self.height_at(base);
+        (0..RIM_POINTS)
+            .map(|step| {
+                let angle = std::f32::consts::TAU * step as Scalar / RIM_POINTS as Scalar;
+                let rim = base + (u * angle.cos() + v * angle.sin()) * radius_mm;
+                (self.height_at(rim) - middle).abs()
+            })
+            .fold(0.0, Scalar::max)
+    }
+
+    /// `below` and `above`, cut apart along the seam, as the halves of a cut: the faces of
+    /// `below` lying on the seam last, as its cap.
+    pub(crate) fn halves(&self, mut below: Mesh, above: Mesh) -> Cut {
+        let on = match &self.surface {
+            Some(surface) => faces_on(&below, surface),
+            None => vec![None; below.faces.len()],
+        };
+        let (mut cap, mut rest): (Vec<_>, Vec<_>) = (Vec::new(), Vec::new());
+        for (face, on) in below.faces.iter().zip(&on) {
+            if on.is_some() {
+                cap.push(*face);
+            } else {
+                rest.push(*face);
+            }
+        }
+        let cap_faces = cap.len();
+        rest.extend(cap);
+        below.faces = rest;
+        Cut {
+            below,
+            above,
+            open_loops: 0,
+            cap_faces,
+        }
+    }
+}

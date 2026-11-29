@@ -69,8 +69,9 @@ film into that part by the share of its reach in from the loop, negative into th
 `--cut-knife` cuts along an open line through the whole model, seen along `--cut-toward
 DX,DY,DZ`; the part is on the line's right as seen. `--cut-through` presses a closed loop
 along `--cut-toward` through the model. `--keep upper` keeps the part, `lower` the rest; each
-side is laid on its seam unless `--cut-upright`, and needs `--arrange` as a cut does. No
-joint is built on a line yet.
+side is laid on its seam unless `--cut-upright`, and needs `--arrange` as a cut does. `--joint`
+and its flags join the two sides, every fixing standing the way the part comes off; a key,
+or a seam that does not come apart one way, stops the run with the reason (ADR 0471).
 
 ```sh
 encrust slice figure.stl --printer elegoo-mars-4-ultra --resin my-grey \

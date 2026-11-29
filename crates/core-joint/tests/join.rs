@@ -5,7 +5,7 @@
 
 use core_csg::CsgError;
 use core_geometry::{Mesh, Plane, Scalar, Vec3, cuboid, cut, diagnose, signed_volume};
-use core_joint::{Halves, JointError, JointKind, Joints, Pegs, cut_and_join, join};
+use core_joint::{Halves, JointError, JointKind, Joints, Pegs, Seam, cut_and_join, join};
 
 const PI: Scalar = std::f32::consts::PI;
 
@@ -69,7 +69,7 @@ fn pins_stand_on_the_lower_half_and_sockets_go_into_the_upper() {
     let (mesh, plane) = block();
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
@@ -102,7 +102,7 @@ fn an_automatic_pin_is_half_as_wide_as_the_face_it_stands_on() {
     let (mesh, plane) = block();
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
@@ -131,7 +131,7 @@ fn dowels_leave_sockets_in_both_halves_and_print_beside_them() {
     let (mesh, plane) = block();
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
@@ -156,7 +156,7 @@ fn a_keyed_set_has_one_narrower_dowel() {
     let (mesh, plane) = block();
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
@@ -183,7 +183,7 @@ fn magnets_sit_in_sockets_their_own_size_either_side() {
     let (mesh, plane) = block();
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
@@ -204,7 +204,7 @@ fn a_hollow_model_carries_its_pins_on_pillars_over_the_cavity() {
     let (solid, shell, plane) = hollow_block();
     let halves = Halves {
         cut: cut(&shell, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &shell,
         solid: Some(&solid),
     };
@@ -240,7 +240,7 @@ fn a_thin_wall_cut_beside_a_thick_body_still_takes_a_key() {
     }
     let halves = Halves {
         cut: cut(&both, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &both,
         solid: None,
     };
@@ -258,7 +258,7 @@ fn a_thin_shell_takes_a_key_round_its_wall() {
     let (_, shell, plane) = hollow_block();
     let halves = Halves {
         cut: cut(&shell, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &shell,
         solid: None,
     };
@@ -289,7 +289,7 @@ fn a_face_too_thin_for_a_peg_is_left_as_it_was() {
     let plane = Plane::at(Vec3::Z, 10.0).expect("+Z is a direction");
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
@@ -316,7 +316,7 @@ fn a_half_that_is_not_a_solid_cannot_be_joined() {
     mesh.faces.push([stray, stray + 1, stray + 2]);
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
@@ -348,7 +348,7 @@ fn a_size_that_cannot_be_built_is_refused_by_name() {
     ] {
         let halves = Halves {
             cut: cut(&mesh, plane),
-            plane,
+            seam: Seam::flat(plane),
             printed: &mesh,
             solid: None,
         };

@@ -5,7 +5,7 @@ use std::ops::ControlFlow;
 
 use core_geometry::{
     Adjacency, Bvh, CutLine, Cutter, DEFAULT_WELD_TOLERANCE, LineShape, Mat4, Mesh, Scalar,
-    SurfacePathError, SurfacePoint, Vec3, cutter, surface_path, weld,
+    SurfacePathError, SurfacePoint, Vec3, cutter, faces_on, surface_path, weld,
 };
 use rayon::prelude::*;
 
@@ -14,15 +14,14 @@ use crate::error::VolumeError;
 
 use super::cutter::{PartedOff, cut_sorted, parted, solid_of, split_by};
 
-/// Nearer than this, mm, a face of a cut piece lies on the surface the cut ran along.
-const ON_SEAM_MM: Scalar = 1e-3;
-
 /// A model cut in two along a line, and the way its part comes off.
 #[derive(Debug, Clone, Default)]
 pub struct LineCut {
     pub parted: PartedOff,
     /// Unit, from the rest across the seam into the part; none for a cut through.
     pub toward_part: Option<Vec3>,
+    /// The surface the cut ran along, carried out past the model.
+    pub seam: Mesh,
 }
 
 /// Cuts `mesh` along `line`, in the coordinates `mesh` is in, a loop walked over its surface
@@ -66,17 +65,17 @@ pub fn cut_along(mesh: &Mesh, line: &CutLine, cancel: Cancel<'_>) -> Result<Line
     Ok(LineCut {
         parted,
         toward_part: cutter.toward_part,
+        seam: cutter.seam,
     })
 }
 
 /// Whether more of `piece`'s surface on the seam lies on the film over the loop than on the
 /// skirt round it: a piece the skirt alone cut off the rest belongs to the rest.
 fn on_film(piece: &Mesh, seam: &Bvh, film_faces: usize) -> bool {
-    let (on_film, on_skirt) = (piece.faces.par_iter())
-        .filter_map(|face| {
+    let (on_film, on_skirt) = (faces_on(piece, seam).par_iter().zip(&piece.faces))
+        .filter_map(|(on, face)| {
             let [a, b, c] = face.map(|corner| piece.vertices[corner as usize]);
-            let closest = seam.closest_within((a + b + c) / 3.0, ON_SEAM_MM)?;
-            Some((closest.face < film_faces, (b - a).cross(c - a).length()))
+            Some((on.as_ref()? < &film_faces, (b - a).cross(c - a).length()))
         })
         .map(|(film, area)| if film { (area, 0.0) } else { (0.0, area) })
         .reduce(|| (0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1));

@@ -139,12 +139,17 @@ fn cut(
             ApplyError::Missed(_) => anyhow!("the --cut plane misses the model"),
             other => said(other),
         })?;
+    told_cut(&applied.report, talk)
+}
+
+/// Stops where the joint asked for could not be built, and says what the cut did.
+fn told_cut(report: &Report, talk: bool) -> Result<()> {
     let Report::Cut {
         open_loops,
         placed,
         unjoined,
         ..
-    } = applied.report
+    } = report
     else {
         return Ok(());
     };
@@ -168,9 +173,10 @@ fn cut_along(
         object,
         line: line.clone(),
         keep: args.keep.into(),
+        joints: Joints::asked(args.joint.map(JointKind::from), &args.joint_asked()),
         lay_flat: !args.cut_upright,
     };
-    (staging.apply(&edit, object, stop))
+    let applied = (staging.apply(&edit, object, stop))
         .map_err(|error| match error {
             ApplyError::LineMissed(_) => {
                 anyhow!("the line leaves nothing of the model on one side")
@@ -180,9 +186,9 @@ fn cut_along(
         })
         .context("cutting along the line")?;
     if talk {
-        println!("Cut along a line of {} points\n", line.points.len());
+        println!("Cut along a line of {} points", line.points.len());
     }
-    Ok(())
+    told_cut(&applied.report, talk)
 }
 
 fn part(

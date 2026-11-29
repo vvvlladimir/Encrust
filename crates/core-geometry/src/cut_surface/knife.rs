@@ -1,6 +1,6 @@
 //! A knife's sheet and a loop pressed straight through, both swept along the view.
 
-use crate::{Aabb, Scalar, Vec2, Vec3, ring_area};
+use crate::{Aabb, Mesh, Scalar, Vec2, Vec3, ring_area};
 
 use super::{CutLineError, Cutter, Frame, apart, crosses_itself, margin_mm, shadow, span, stood};
 
@@ -41,6 +41,7 @@ pub(super) fn knife(points: &[Vec3], toward: Vec3, bounds: &Aabb) -> Result<Cutt
     let toward_part = (chord.perp().try_normalize()).map(|left| frame.lift(left, 0.0));
     Ok(Cutter {
         mesh: swept(&ring, &frame, bounds)?,
+        seam: wall(&ring[..count + 2], &frame, bounds, false),
         toward_part,
         ..Cutter::default()
     })
@@ -79,15 +80,41 @@ pub(super) fn through(
     }
     Ok(Cutter {
         mesh: swept(&ring, &frame, bounds)?,
+        seam: wall(&ring, &frame, bounds, true),
         ..Cutter::default()
     })
 }
 
 /// `ring` stood along the view through the whole depth of `bounds`, and past it.
-fn swept(ring: &[Vec2], frame: &Frame, bounds: &Aabb) -> Result<crate::Mesh, CutLineError> {
+fn swept(ring: &[Vec2], frame: &Frame, bounds: &Aabb) -> Result<Mesh, CutLineError> {
     let margin = margin_mm(bounds);
     let (low, high) = span(bounds, frame.origin, frame.along);
     stood(ring, frame, low - margin, high + margin)
+}
+
+/// The sheet `path` sweeps along the view through the model's depth: the surface a cut
+/// along it runs on, its faces all turned to the path's left.
+fn wall(path: &[Vec2], frame: &Frame, bounds: &Aabb, closed: bool) -> Mesh {
+    let margin = margin_mm(bounds);
+    let (low, high) = span(bounds, frame.origin, frame.along);
+    let count = path.len() as u32;
+    let mut vertices: Vec<Vec3> = path
+        .iter()
+        .map(|point| frame.lift(*point, low - margin))
+        .collect();
+    vertices.extend(path.iter().map(|point| frame.lift(*point, high + margin)));
+    let sides = if closed {
+        count
+    } else {
+        count.saturating_sub(1)
+    };
+    let faces = (0..sides)
+        .flat_map(|from| {
+            let to = (from + 1) % count;
+            [[from, to, to + count], [from, to + count, from + count]]
+        })
+        .collect();
+    Mesh::new(vertices, faces)
 }
 
 /// A square across the view round the model and the line, with room to spare.

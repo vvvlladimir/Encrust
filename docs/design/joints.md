@@ -88,6 +88,18 @@ so neighbouring cells share them. A saddle is joined through the cell's middle w
 middle is inside, and split into its two corners when not. The traced triangles are laid
 at the band's foot and its top, and walled round every directed edge that has no twin.
 
+## A curved seam
+
+A cut along a line (`cutting.md`) joins across its seam as a plane cut does, with every
+fixing standing the one way the halves come apart: the plane's normal in `Seam` (ADR 0471).
+The seam is accepted only where each of its faces faces along that way or lies square to it.
+The lower half's faces lying within 1 µm of it are its cap, drawn flat on the plane. A spot's
+fixing stands at the seam's height over it, read by a ray each way through the seam's `Bvh`.
+Eight more rays round the socket's rim read how far the seam rises or falls against the
+middle. A socket's cutter starts that much further out and a pin sinks that much further in,
+and both sides are sounded short by it. There is no key on a curved seam, and no pillar
+under a curved seam's socket.
+
 ## Building
 
 Each half is read into a `Solid` once. It is joined with its pillars (intersected with the

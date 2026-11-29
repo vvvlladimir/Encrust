@@ -160,8 +160,9 @@ pub struct ModelArgs {
     #[arg(long, value_enum, default_value_t = Keep::Both, requires = "cutting")]
     pub keep: Keep,
 
-    /// Join the two halves of the cut, at the window's default sizes unless set below.
-    #[arg(long, value_enum, requires = "cut")]
+    /// Join the two halves of the cut, at the window's default sizes unless set below; a key
+    /// only across a plane.
+    #[arg(long, value_enum, requires = "cutting")]
     pub joint: Option<Joint>,
 
     /// Pegs or magnets on each separate piece of the cut face.

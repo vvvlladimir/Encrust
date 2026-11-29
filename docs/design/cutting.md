@@ -65,7 +65,8 @@ points nearer than a micrometre there merged. Its first and last sides are carri
 square round the model's shadow and the line, which is closed round the line's right as
 seen (anticlockwise about `toward`) by the square's corners. A ring that crosses itself is
 refused. The ring is filled by `triangulate` and swept through the model's depth plus a
-margin of 1 mm and 5 % of its diagonal. The part comes off square to the line's chord.
+margin of 1 mm and 5 % of its diagonal. The part comes off square to the line's chord. The seam joints stand on is the sheet the
+line alone sweeps, a cut through's the loop's walls (`joints.md`, "A curved seam").
 A **cut through** is the same sweep of the closed loop, turned anticlockwise.
 
 A **loop** is first walked over the welded model from point to point by `surface_path`; a

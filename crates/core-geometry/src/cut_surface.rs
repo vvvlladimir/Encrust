@@ -10,7 +10,9 @@ mod tests;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::{Aabb, Mesh, Scalar, Vec2, Vec3, axes_across, extrude, triangulate};
+use rayon::prelude::*;
+
+use crate::{Aabb, Bvh, Mesh, Scalar, Vec2, Vec3, axes_across, extrude, triangulate};
 
 /// A line drawn on a model to cut it along, plate millimetres.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -51,8 +53,8 @@ pub enum CutLineError {
 pub struct Cutter {
     /// Closed and wound outward; what of the model is inside it is the part's side.
     pub mesh: Mesh,
-    /// The surface a loop's cut runs along: its first `film_faces` faces span the loop,
-    /// the rest carry it out past the model. Empty for a knife or a cut through.
+    /// The surface the cut runs along. A loop's first `film_faces` faces span the loop and
+    /// the rest carry it out past the model; a knife's or a cut through's is a sheet.
     pub seam: Mesh,
     pub film_faces: usize,
     /// Unit, the way the part comes off the rest; none for a cut through.
@@ -70,6 +72,21 @@ pub fn cutter(line: &CutLine, bounds: &Aabb) -> Result<Cutter, CutLineError> {
         LineShape::Through { toward } => knife::through(&line.points, toward, bounds),
         LineShape::Loop { bulge } => film::looped(&line.points, bulge, bounds),
     }
+}
+
+/// Nearer than this, mm, a face lies on the surface a cut ran along.
+const ON_SEAM_MM: Scalar = 1e-3;
+
+/// The face of `surface` each face of `mesh` lies on, by its centroid, or `None`: which
+/// faces a cut along `surface` made.
+pub fn faces_on(mesh: &Mesh, surface: &Bvh) -> Vec<Option<usize>> {
+    mesh.faces
+        .par_iter()
+        .map(|face| {
+            let [a, b, c] = face.map(|corner| mesh.vertices[corner as usize]);
+            Some(surface.closest_within((a + b + c) / 3.0, ON_SEAM_MM)?.face)
+        })
+        .collect()
 }
 
 /// How far a cutter reaches past the model and its line on every side, mm: enough that no

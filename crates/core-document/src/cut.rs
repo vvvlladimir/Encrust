@@ -82,31 +82,52 @@ pub fn cut(model: &CutModel, asked: &CutAsked, id: ObjectId) -> Result<CutJoined
 /// The halves `asked` keeps, each laid on its cut face where asked unless it is a lower half
 /// pins or a key stand on, and the loose dowels in a row beside the lower half.
 pub fn pieces(joined: Joined, asked: &CutAsked) -> Vec<Piece> {
-    let up = asked.plane().normal;
-    let kind = asked.joints.kind.filter(|_| asked.keep == Keep::Both);
+    let layout = Layout {
+        up: Some(asked.plane().normal),
+        roles: [Role::Lower, Role::Upper],
+        keep: asked.keep,
+        lay_flat: asked.lay_flat,
+        kind: asked.joints.kind,
+    };
+    laid_out(joined, &layout)
+}
+
+/// How the halves of a cut are put down.
+pub(crate) struct Layout {
+    /// Unit, across the seam from the lower half into the upper; none where there is no
+    /// face to lay a half on.
+    pub up: Option<Vec3>,
+    /// What the lower half and the upper are named, where both are kept.
+    pub roles: [Role; 2],
+    pub keep: Keep,
+    pub lay_flat: bool,
+    pub kind: Option<JointKind>,
+}
+
+/// The halves `layout` keeps, each laid on its seam where asked unless it is a lower half
+/// pins or a key stand on, and the loose dowels in a row beside the lower half.
+pub(crate) fn laid_out(joined: Joined, layout: &Layout) -> Vec<Piece> {
+    let kind = layout.kind.filter(|_| layout.keep == Keep::Both);
     // Pins and a tongue stand on the lower half's cut, which it then cannot lie on.
     let raised = matches!(kind, Some(JointKind::Pins | JointKind::Key)) && joined.placed > 0;
-    let halves = match asked.keep {
-        Keep::Both => vec![
-            (Role::Lower, joined.below, up),
-            (Role::Upper, joined.above, -up),
-        ],
-        Keep::Below => vec![(Role::Kept, joined.below, up)],
-        Keep::Above => vec![(Role::Kept, joined.above, -up)],
+    let [lower, upper] = layout.roles;
+    let halves = match layout.keep {
+        Keep::Both => vec![(lower, joined.below, true), (upper, joined.above, false)],
+        Keep::Below => vec![(Role::Kept, joined.below, true)],
+        Keep::Above => vec![(Role::Kept, joined.above, false)],
     };
     let mut pieces: Vec<Piece> = halves
         .into_iter()
-        .map(|(role, mesh, cut_face)| {
+        .map(|(role, mesh, is_lower)| {
             let piece = Piece::sound(role, mesh);
-            let is_lower = cut_face == up;
-            if asked.lay_flat && !(is_lower && raised) {
-                piece.laid_on(cut_face)
-            } else {
-                piece
+            let seam_faces = layout.up.map(|up| if is_lower { up } else { -up });
+            match seam_faces {
+                Some(face) if layout.lay_flat && !(is_lower && raised) => piece.laid_on(face),
+                _ => piece,
             }
         })
         .collect();
-    let lower = pieces.iter().find(|piece| piece.role == Role::Lower);
+    let lower = pieces.iter().find(|piece| piece.role == lower);
     if let Some(bounds) =
         lower.and_then(|piece| transform_mesh(&piece.mesh, piece.transform).aabb())
     {

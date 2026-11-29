@@ -1,59 +1,53 @@
-//! A model cut along a line drawn on it into the part it cuts off and the rest
-//! (`docs/design/cutting.md`, "Cut along a line").
+//! A model cut along a line drawn on it into the part it cuts off and the rest, joined across
+//! the seam (`docs/design/cutting.md`, "Cut along a line").
 
-use core_edit::{CutLine, Keep, ObjectId};
+use core_edit::{CutLine, Joints, Keep, ObjectId};
 use core_engine::project::hollow_of;
-use core_volume::{Cancel, CsgError, LineCut, VolumeError, cut_along};
+use core_geometry::Vec3;
+use core_joint::{CutJoined, join_along};
+use core_volume::{Cancel, CsgError, VolumeError, cut_along};
 
 use crate::apply::{Applied, Report};
-use crate::cut::CutModel;
+use crate::cut::{CutModel, Layout, laid_out};
 use crate::document::Document;
 use crate::error::ApplyError;
-use crate::piece::{Piece, Role};
+use crate::piece::Role;
 
-/// `model` cut along `line`; `id` names it in the error.
+/// `model` cut along `line` and its sides joined by `joints` where both are kept; `id` names
+/// it in the error.
 fn cut_model_along(
     model: &CutModel,
-    line: &CutLine,
+    asked: &LineAsked<'_>,
     cancel: Cancel<'_>,
     id: ObjectId,
-) -> Result<LineCut, ApplyError> {
+) -> Result<(CutJoined, Option<Vec3>), ApplyError> {
     let (printed, _) = model.placed(id)?;
-    cut_along(&printed, line, cancel).map_err(|error| match error {
+    let cut = cut_along(&printed, asked.line, cancel).map_err(|error| match error {
         VolumeError::CutMissed => ApplyError::LineMissed(id),
         VolumeError::CutLine(why) => ApplyError::BadLine { object: id, why },
         VolumeError::Csg(CsgError::NotSolid(_)) => ApplyError::NotSolid(id),
         other => ApplyError::of_volume(id, other),
-    })
+    })?;
+    let joints = (asked.keep == Keep::Both).then_some(&asked.joints);
+    let sides = (cut.parted.rest, cut.parted.part);
+    let joined = join_along(&printed, sides, (cut.toward_part, &cut.seam), joints);
+    Ok((joined, cut.toward_part))
 }
 
-/// The sides `keep` asks for, `Above` the part and `Below` the rest, each laid on its seam
-/// where asked and the cut has one.
-fn line_pieces(cut: LineCut, keep: Keep, lay_flat: bool) -> Vec<Piece> {
-    let toward = cut.toward_part.filter(|_| lay_flat);
-    let (part, rest) = (cut.parted.part, cut.parted.rest);
-    let sides = match keep {
-        Keep::Both => vec![(Role::Part(1), part, -1.0), (Role::Part(2), rest, 1.0)],
-        Keep::Above => vec![(Role::Kept, part, -1.0)],
-        Keep::Below => vec![(Role::Kept, rest, 1.0)],
-    };
-    sides
-        .into_iter()
-        .map(|(role, mesh, seam_faces)| {
-            let piece = Piece::sound(role, mesh);
-            match toward {
-                Some(toward) => piece.laid_on(toward * seam_faces),
-                None => piece,
-            }
-        })
-        .collect()
+/// How a cut along a line asked for is set.
+pub(crate) struct LineAsked<'a> {
+    pub line: &'a CutLine,
+    /// `Above` is the part the line cuts off, `Below` the rest.
+    pub keep: Keep,
+    pub joints: Joints,
+    pub lay_flat: bool,
 }
 
-/// Replaces `id` by the sides of its cut along `line` that `keep` asks for.
+/// Replaces `id` by the sides of its cut along a line that `asked` keeps, joined as it asks.
 pub(crate) fn apply_cut_along(
     document: &mut Document,
     id: ObjectId,
-    (line, keep, lay_flat): (&CutLine, Keep, bool),
+    asked: &LineAsked<'_>,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
     let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
@@ -64,8 +58,16 @@ pub(crate) fn apply_cut_along(
         solid: None,
         transform: state.transform,
     };
-    let done = cut_model_along(&model, line, cancel, id)?;
-    let pieces = line_pieces(done, keep, lay_flat);
+    let (done, up) = cut_model_along(&model, asked, cancel, id)?;
+    let (placed, bare) = (done.joined.placed, done.joined.bare);
+    let layout = Layout {
+        up,
+        roles: [Role::Part(2), Role::Part(1)],
+        keep: asked.keep,
+        lay_flat: asked.lay_flat,
+        kind: asked.joints.kind,
+    };
+    let pieces = laid_out(done.joined, &layout);
     let mended = pieces.iter().filter(|piece| piece.mended).count();
     let added = document.replace(id, pieces);
     Ok(Applied {
@@ -73,9 +75,9 @@ pub(crate) fn apply_cut_along(
         added,
         report: Report::Cut {
             open_loops: 0,
-            placed: 0,
-            bare: 0,
-            unjoined: None,
+            placed,
+            bare,
+            unjoined: done.unjoined.map(|error| error.to_string()),
             mended,
         },
     })

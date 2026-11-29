@@ -11,7 +11,7 @@ use crate::drain::apply_drains;
 use crate::error::ApplyError;
 use crate::hollow::apply_hollow;
 use crate::label::{LabelAsked, apply_label};
-use crate::line_cut::apply_cut_along;
+use crate::line_cut::{LineAsked, apply_cut_along};
 use crate::orient::{OrientAsked, apply_orient};
 use crate::piece::Role;
 use crate::placement::{moved, sized_to, turned_to};
@@ -227,8 +227,17 @@ fn apply_modelling(
             object,
             ref line,
             keep,
+            joints,
             lay_flat,
-        } => apply_cut_along(document, object, (line, keep, lay_flat), cancel),
+        } => {
+            let asked = LineAsked {
+                line,
+                keep,
+                joints,
+                lay_flat,
+            };
+            apply_cut_along(document, object, &asked, cancel)
+        }
         Edit::Split {
             object,
             smallest_mm3,

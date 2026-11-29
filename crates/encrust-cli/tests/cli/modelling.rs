@@ -271,3 +271,37 @@ fn a_knife_beside_the_box_is_refused() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[test]
+fn a_box_cut_along_a_loop_takes_dowels_across_its_seam() {
+    let path = write_box_stl("model-cut-loop-dowels", 16.0, 12, 0);
+    let loop_points = "0,0,10 16,0,10 16,16,10 0,16,10";
+    let (output, _) = shaped(
+        "cut-loop-dowels",
+        &[&path],
+        &["--cut-loop", loop_points, "--joint", "dowels", "--arrange"],
+    );
+    succeeded(&output);
+    assert!(
+        stdout(&output).contains("Cut: 2 fixings"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
+fn a_key_on_a_loop_is_refused_with_the_reason() {
+    let path = write_box_stl("model-cut-loop-key", 16.0, 12, 0);
+    let loop_points = "0,0,10 16,0,10 16,16,10 0,16,10";
+    let (output, _) = shaped(
+        "cut-loop-key",
+        &[&path],
+        &["--cut-loop", loop_points, "--joint", "key", "--arrange"],
+    );
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("a key runs only round a flat cut"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

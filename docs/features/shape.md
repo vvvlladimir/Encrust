@@ -36,8 +36,11 @@ Part of [what Encrust can do](../features.md).
   through the whole model as it is seen; a loop round a wrist, neck or belt, cut along a film
   spanned over it and domed either way if asked, which cuts off the smaller side and leaves
   the rest of the model whole; or a loop pressed straight through. Hollow models are cut
-  with their cavity. A line that crosses itself, or cuts nothing off, is refused. Joints
-  are not built on a curved seam yet.
+  with their cavity. A line that crosses itself, or cuts nothing off, is refused. Pins,
+  dowels and magnets join the two sides, all standing the one way the part comes off; a
+  seam that does not come apart one way, such as a knife drawn as an S, is cut and left
+  unjoined, with the reason. A key, and a pillar over a hollow model's cavity, are for a
+  flat cut only.
 - A piece the cut leaves broken is repaired automatically. Undo puts the original back.
 
 ## Relief (texture, text and combining models)

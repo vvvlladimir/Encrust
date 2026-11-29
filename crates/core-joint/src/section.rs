@@ -149,8 +149,11 @@ impl Grid {
         let mut crossings = vec![Vec::new(); self.height];
         for (a, b) in edges {
             let (low, high) = (a.y.min(b.y), a.y.max(b.y));
-            let first = ((low - self.corner.y) / self.cell_mm).floor().max(0.0) as usize;
-            let last = (((high - self.corner.y) / self.cell_mm).ceil() as usize).min(self.height);
+            // A row more either way: rounding can put a row's centre a hair off the end the
+            // division says, and the crossing test below decides each row alone.
+            let first = (((low - self.corner.y) / self.cell_mm).floor() - 1.0).max(0.0) as usize;
+            let last =
+                (((high - self.corner.y) / self.cell_mm).ceil() as usize + 1).min(self.height);
             for (row, found) in crossings.iter_mut().enumerate().take(last).skip(first) {
                 let y = self.corner.y + row as Scalar * self.cell_mm;
                 if (a.y > y) != (b.y > y) {
@@ -281,6 +284,37 @@ mod tests {
             "a 20 mm square is 10 mm from its edge at the middle, got {distance}"
         );
         assert_eq!(section.pieces, 1);
+    }
+
+    #[test]
+    fn a_row_through_corners_a_hair_above_it_is_still_filled() {
+        // The side corners stand a hair over row 102's centre, which rounds onto it.
+        let grid = Grid {
+            corner: Vec2::splat(-5.1),
+            cell_mm: 0.05,
+            width: 205,
+            height: 205,
+        };
+        let corners = [
+            Vec2::new(-4.0, 1e-7),
+            Vec2::new(0.0, -4.0),
+            Vec2::new(4.0, 1e-7),
+            Vec2::new(0.0, 4.0),
+        ];
+        let edges: Vec<(Vec2, Vec2)> = (0..4)
+            .map(|at| (corners[at], corners[(at + 1) % 4]))
+            .collect();
+        let inside = grid.fill(&edges);
+        let row = 102;
+        let filled = inside[row * grid.width..(row + 1) * grid.width]
+            .iter()
+            .filter(|cell| **cell)
+            .count();
+        assert!(
+            filled > 150,
+            "the diamond is 8 mm across its middle row, got {filled} cells"
+        );
+        assert_eq!(grid.pieces(&inside).1, 1, "one diamond is one piece");
     }
 
     #[test]

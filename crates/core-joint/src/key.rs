@@ -57,7 +57,7 @@ fn fields(section: &Section, key: Key) -> (Vec<Scalar>, Vec<Scalar>, usize) {
 /// A tongue round the lower half's cut face and the groove in the upper it goes into.
 pub(crate) fn key(halves: &Halves<'_>, key: Key) -> Planned {
     let finest = key.width_mm / CELLS_ACROSS;
-    let Some(section) = Section::of(&halves.cut, halves.plane, finest) else {
+    let Some(section) = Section::of(&halves.cut, halves.seam.plane, finest) else {
         return Planned::default();
     };
     let clearance = key.clearance_mm;

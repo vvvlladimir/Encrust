@@ -1,4 +1,4 @@
-use core_edit::{Edit, LineShape};
+use core_edit::{Edit, JointAsked, JointKind, LineShape};
 use core_geometry::{CutLineError, Mesh, Scalar, Vec3, signed_volume, transform_mesh};
 
 use super::*;
@@ -20,6 +20,7 @@ fn knife_at(x: Scalar, keep: Keep, lay_flat: bool) -> Edit {
             },
         },
         keep,
+        joints: Joints::default(),
         lay_flat,
     }
 }
@@ -44,10 +45,10 @@ fn a_knife_down_a_cube_leaves_the_part_and_the_rest() {
     let roles: Vec<Role> = applied.added.iter().map(|(_, role)| *role).collect();
     assert_eq!(
         roles,
-        [Role::Part(1), Role::Part(2)],
-        "the part first, then the rest"
+        [Role::Part(2), Role::Part(1)],
+        "the rest, then the part"
     );
-    for ((id, _), expected) in applied.added.iter().zip([600.0, 400.0]) {
+    for ((id, _), expected) in applied.added.iter().zip([400.0, 600.0]) {
         let volume = signed_volume(&placed(&document, *id));
         assert!(
             (volume - expected).abs() < VOLUME_MM3,
@@ -111,6 +112,7 @@ fn a_line_of_one_point_cannot_cut() {
             shape: LineShape::Loop { bulge: 0.0 },
         },
         keep: Keep::Both,
+        joints: Joints::default(),
         lay_flat: false,
     };
 
@@ -155,4 +157,95 @@ fn a_cut_along_a_line_that_is_stopped_is_cancelled() {
     .expect_err("the run is stopped");
 
     assert_eq!(error, ApplyError::Cancelled);
+}
+
+/// A knife down the cube at x = 5, both sides joined by `kind` at one 3 × 4 mm peg.
+fn joined_knife(kind: JointKind, line: Vec<Vec3>) -> Edit {
+    let asked = JointAsked {
+        per_piece: Some(1),
+        peg_mm: Some([3.0, 4.0]),
+        ..JointAsked::default()
+    };
+    Edit::CutAlong {
+        object: CUBE,
+        line: CutLine {
+            points: line,
+            shape: LineShape::Knife {
+                toward: Vec3::NEG_Z,
+            },
+        },
+        keep: Keep::Both,
+        joints: Joints::asked(Some(kind), &asked),
+        lay_flat: true,
+    }
+}
+
+#[test]
+fn a_knife_with_dowels_lays_both_sides_on_their_seams_and_a_dowel_beside_them() {
+    let mut document = Document::from_project(cube());
+    let line = vec![Vec3::new(5.0, -1.0, 10.0), Vec3::new(5.0, 11.0, 10.0)];
+
+    let applied = apply(
+        &mut document,
+        &joined_knife(JointKind::Dowels, line),
+        Cancel::never(),
+    )
+    .expect("the knife crosses the cube");
+
+    let Report::Cut {
+        placed, unjoined, ..
+    } = &applied.report
+    else {
+        panic!("a cut reports as one, got {:?}", applied.report);
+    };
+    assert_eq!(
+        (*placed, unjoined.as_deref()),
+        (1, None),
+        "one dowel on the 10 mm face"
+    );
+    let roles: Vec<Role> = applied.added.iter().map(|(_, role)| *role).collect();
+    assert_eq!(roles, [Role::Part(2), Role::Part(1), Role::Dowel(1)]);
+    for (id, _) in &applied.added[..2] {
+        let bounds = placed_bounds(&document, *id);
+        let height = bounds.maxs.z - bounds.mins.z;
+        assert!(
+            (height - 5.0).abs() < 1e-3,
+            "each 5 mm side lies on its seam, got {height}"
+        );
+    }
+}
+
+#[test]
+fn a_knife_that_doubles_back_leaves_both_sides_plain_and_says_why() {
+    let mut document = Document::from_project(cube());
+    let line = vec![
+        Vec3::new(2.0, -1.0, 10.0),
+        Vec3::new(2.0, 7.0, 10.0),
+        Vec3::new(8.0, 3.0, 10.0),
+        Vec3::new(8.0, 11.0, 10.0),
+    ];
+
+    let applied = apply(
+        &mut document,
+        &joined_knife(JointKind::Pins, line),
+        Cancel::never(),
+    )
+    .expect("the cut itself is made");
+
+    let Report::Cut {
+        placed, unjoined, ..
+    } = applied.report
+    else {
+        panic!("a cut reports as one");
+    };
+    assert_eq!(placed, 0);
+    assert_eq!(
+        unjoined,
+        Some(core_joint::JointError::NotRelief.to_string()),
+        "the reason the sides were left plain"
+    );
+}
+
+fn placed_bounds(document: &Document, id: ObjectId) -> core_geometry::Aabb {
+    placed(document, id).aabb().expect("a side has bounds")
 }

@@ -260,13 +260,15 @@ fn the_modelling_and_a_relief_become_the_command_lines_flags_with_the_others_aft
                 axis: shape::Axis::Z,
                 at_mm: 10.0,
                 keep: Some(shape::Keep::Lower),
-                joint: Some(shape::Joint::Dowels),
-                joint_count: Some(3),
-                clearance_mm: Some(0.2),
-                peg_mm: Some([5.0, 8.0]),
-                magnet_mm: None,
-                key_mm: None,
-                unkeyed: true,
+                joining: shape::Joining {
+                    joint: Some(shape::Joint::Dowels),
+                    joint_count: Some(3),
+                    clearance_mm: Some(0.2),
+                    peg_mm: Some([5.0, 8.0]),
+                    magnet_mm: None,
+                    key_mm: None,
+                    unkeyed: true,
+                },
                 upright: true,
             }),
             cut_along: None,
@@ -744,6 +746,10 @@ fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
         bulge: Some(0.2),
         toward: Some([0.0, 0.0, -1.0]),
         keep: Some(shape::Keep::Upper),
+        joining: shape::Joining {
+            joint: Some(shape::Joint::Pins),
+            ..shape::Joining::default()
+        },
         upright: false,
     };
     let recipe = Recipe {
@@ -772,6 +778,7 @@ fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
     let core_edit::Edit::CutAlong {
         line,
         keep,
+        joints,
         lay_flat,
         ..
     } = cut.edit(core_edit::ObjectId(1))
@@ -780,4 +787,5 @@ fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
     };
     assert_eq!(line.shape, core_edit::LineShape::Loop { bulge: 0.2 });
     assert_eq!((keep, lay_flat), (core_edit::Keep::Above, true));
+    assert_eq!(joints.kind, Some(core_edit::JointKind::Pins));
 }

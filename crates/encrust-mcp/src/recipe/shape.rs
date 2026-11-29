@@ -139,13 +139,10 @@ pub struct Label {
     pub font: Option<PathBuf>,
 }
 
-/// A plane cut square to an axis, as `--cut`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-pub struct Cut {
-    pub axis: Axis,
-    /// The plate coordinate along the axis, mm.
-    pub at_mm: f32,
-    pub keep: Option<Keep>,
+/// What joins the two sides of a cut, as `--joint` and its flags.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Joining {
+    /// A key only across a plane.
     pub joint: Option<Joint>,
     /// Pegs or magnets on each separate piece of the cut face.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -165,6 +162,62 @@ pub struct Cut {
     /// Every peg the same width, so the halves go together either way.
     #[serde(default)]
     pub unkeyed: bool,
+}
+
+impl Joining {
+    fn joints(&self) -> Joints {
+        let kind = self.joint.map(|joint| match joint {
+            Joint::Dowels => JointKind::Dowels,
+            Joint::Pins => JointKind::Pins,
+            Joint::Magnets => JointKind::Magnets,
+            Joint::Key => JointKind::Key,
+        });
+        let asked = JointAsked {
+            per_piece: self.joint_count,
+            clearance_mm: self.clearance_mm,
+            peg_mm: self.peg_mm,
+            magnet_mm: self.magnet_mm,
+            key_mm: self.key_mm,
+            unkeyed: self.unkeyed,
+        };
+        Joints::asked(kind, &asked)
+    }
+
+    fn push_flags(&self, flags: &mut Vec<String>) {
+        let Some(joint) = self.joint else {
+            return;
+        };
+        flags.push(format!("--joint={}", kebab(&joint)));
+        if let Some(count) = self.joint_count {
+            flags.push(format!("--joint-count={count}"));
+        }
+        if let Some(mm) = self.clearance_mm {
+            flags.push(format!("--joint-clearance={mm}"));
+        }
+        for (flag, sizes) in [
+            ("--peg-size", self.peg_mm),
+            ("--magnet-size", self.magnet_mm),
+            ("--key-size", self.key_mm),
+        ] {
+            if let Some([a, b]) = sizes {
+                flags.push(format!("{flag}={a}:{b}"));
+            }
+        }
+        if self.unkeyed {
+            flags.push("--unkeyed".into());
+        }
+    }
+}
+
+/// A plane cut square to an axis, as `--cut`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Cut {
+    pub axis: Axis,
+    /// The plate coordinate along the axis, mm.
+    pub at_mm: f32,
+    pub keep: Option<Keep>,
+    #[serde(flatten)]
+    pub joining: Joining,
     /// Leaves the halves standing as cut rather than each laid on its cut face.
     #[serde(default)]
     pub upright: bool,
@@ -196,6 +249,8 @@ pub struct CutAlong {
     pub toward: Option<[f32; 3]>,
     /// `upper` keeps the part the line cuts off, `lower` the rest.
     pub keep: Option<Keep>,
+    #[serde(flatten)]
+    pub joining: Joining,
     /// Leaves both sides standing as cut rather than each laid on its seam.
     #[serde(default)]
     pub upright: bool,
@@ -228,6 +283,7 @@ impl CutAlong {
                 shape,
             },
             keep: kept(self.keep),
+            joints: self.joining.joints(),
             lay_flat: !self.upright,
         }
     }
@@ -247,6 +303,7 @@ impl CutAlong {
         if self.upright {
             flags.push("--cut-upright".into());
         }
+        self.joining.push_flags(flags);
     }
 }
 
@@ -269,27 +326,8 @@ impl Cut {
             axis: self.axis.into(),
             at_mm: self.at_mm,
             keep: kept(self.keep),
-            joints: Joints::asked(
-                self.joint.map(|joint| match joint {
-                    Joint::Dowels => JointKind::Dowels,
-                    Joint::Pins => JointKind::Pins,
-                    Joint::Magnets => JointKind::Magnets,
-                    Joint::Key => JointKind::Key,
-                }),
-                &self.joint_asked(),
-            ),
+            joints: self.joining.joints(),
             lay_flat: !self.upright,
-        }
-    }
-
-    fn joint_asked(&self) -> JointAsked {
-        JointAsked {
-            per_piece: self.joint_count,
-            clearance_mm: self.clearance_mm,
-            peg_mm: self.peg_mm,
-            magnet_mm: self.magnet_mm,
-            key_mm: self.key_mm,
-            unkeyed: self.unkeyed,
         }
     }
 
@@ -301,28 +339,7 @@ impl Cut {
         if self.upright {
             flags.push("--cut-upright".into());
         }
-        let Some(joint) = self.joint else {
-            return;
-        };
-        flags.push(format!("--joint={}", kebab(&joint)));
-        if let Some(count) = self.joint_count {
-            flags.push(format!("--joint-count={count}"));
-        }
-        if let Some(mm) = self.clearance_mm {
-            flags.push(format!("--joint-clearance={mm}"));
-        }
-        for (flag, sizes) in [
-            ("--peg-size", self.peg_mm),
-            ("--magnet-size", self.magnet_mm),
-            ("--key-size", self.key_mm),
-        ] {
-            if let Some([a, b]) = sizes {
-                flags.push(format!("{flag}={a}:{b}"));
-            }
-        }
-        if self.unkeyed {
-            flags.push("--unkeyed".into());
-        }
+        self.joining.push_flags(flags);
     }
 }
 
