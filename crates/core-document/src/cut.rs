@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use core_edit::{Axis, Keep, ObjectId};
-use core_geometry::{Mesh, Plane, Scalar, Transform, Vec3, transform_mesh};
-use core_joint::{CutJoined, Joined, JointKind, Joints, cut_and_join};
+use core_geometry::{Aabb, Mesh, Plane, Scalar, Transform, Vec3, transform_mesh};
+use core_joint::{CutJoined, Dowel, Joined, JointKind, Joints, cut_and_join};
 use core_volume::drilled;
 
 use crate::error::ApplyError;
@@ -131,15 +131,23 @@ pub(crate) fn laid_out(joined: Joined, layout: &Layout) -> Vec<Piece> {
     if let Some(bounds) =
         lower.and_then(|piece| transform_mesh(&piece.mesh, piece.transform).aabb())
     {
-        let mut x = bounds.maxs.x + DOWEL_GAP_MM;
-        let dowels = joined.loose.into_iter().enumerate().map(|(index, dowel)| {
+        pieces.extend(dowels_beside(&bounds, joined.loose));
+    }
+    pieces
+}
+
+/// `loose` dowels in a row along the front of `bounds`, past its right side, counted from one.
+pub(crate) fn dowels_beside(bounds: &Aabb, loose: Vec<Dowel>) -> Vec<Piece> {
+    let mut x = bounds.maxs.x + DOWEL_GAP_MM;
+    loose
+        .into_iter()
+        .enumerate()
+        .map(|(index, dowel)| {
             let radius = dowel.radius_mm;
             let offset = Vec3::new(x + radius, bounds.mins.y + radius, 0.0);
             x += 2.0 * radius + DOWEL_GAP_MM;
             let placed = transform_mesh(&dowel.mesh, Transform::from_translation(offset));
             Piece::sound(Role::Dowel(index + 1), placed)
-        });
-        pieces.extend(dowels.collect::<Vec<_>>());
-    }
-    pieces
+        })
+        .collect()
 }

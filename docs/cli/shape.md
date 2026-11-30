@@ -73,7 +73,16 @@ side is laid on its seam unless `--cut-upright`, and needs `--arrange` as a cut 
 and its flags join the two sides, every fixing standing the way the part comes off; a key,
 or a seam that does not come apart one way, stops the run with the reason (ADR 0471).
 
+`--parts low|middle|high`, or a precision from 0 to 1, paints the model into the parts it is
+made of and cuts each off along a loop round its join, the parts with one neighbour first
+(ADR 0472, `docs/design/segmentation.md`). `--joint` and its flags join every seam; the parts
+stand where they were cut, so `--arrange` spreads them. A model that comes to one part stops
+the run; a loop that cuts nothing is named and its parts left joined. `encrust render
+--parts middle` draws each part in a colour of its own.
+
 ```sh
+encrust slice figure.stl --printer elegoo-mars-4-ultra --resin my-grey \
+  --parts middle --joint pins --arrange -o figure.goo
 encrust slice figure.stl --printer elegoo-mars-4-ultra --resin my-grey \
   --cut-loop "31,40,62 36,44,62 31,48,63 26,44,62" --cut-bulge 0.2 --arrange -o figure.goo
 encrust slice plate.stl --printer elegoo-mars-4-ultra --resin my-grey \

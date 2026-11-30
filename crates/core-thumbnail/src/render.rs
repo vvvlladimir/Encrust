@@ -20,6 +20,8 @@ pub enum Look {
     #[default]
     Model,
     Support,
+    /// A model drawn in a colour of its own, as one part of several.
+    Tinted(Rgb),
 }
 
 /// One mesh on the plate together with where it stands.

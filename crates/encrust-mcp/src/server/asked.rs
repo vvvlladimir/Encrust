@@ -199,7 +199,7 @@ fn plate_alike(recipe: &Recipe, earlier: &Recipe) -> bool {
         && joined(recipe.modelling.as_ref()) == joined(earlier.modelling.as_ref())
 }
 
-/// The modelling edits in the command line's order: scale, label, cut, then split or part-off;
+/// The modelling edits in the command line's order: scale, label, cut, parts, then split or part-off;
 /// `None` where one asked earlier is taken back, which no edit undoes.
 fn modelled(
     now: Option<&Modelling>,
@@ -244,6 +244,9 @@ fn modelled(
     }
     if now.cut_along != then.cut_along {
         asked.push(now.cut_along.as_ref()?.edit(object));
+    }
+    if now.parts != then.parts {
+        asked.push(now.parts.as_ref()?.edit(object));
     }
     if now.split_smallest_mm3 != then.split_smallest_mm3 {
         asked.push(Edit::Split {

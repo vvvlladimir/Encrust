@@ -305,3 +305,51 @@ fn a_key_on_a_loop_is_refused_with_the_reason() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+/// Two balls of radius 10 mm, 40 mm apart along X, on a rod of radius 3 mm in rings a
+/// millimetre apart, united so the rod meets each ball in a fold.
+fn write_dumbbell_stl(name: &str) -> PathBuf {
+    use core_geometry::{Vec2, Vec3, ball, revolve, turns};
+    let rings: Vec<(f32, f32)> = (0..=30).map(|mm| (mm as f32, 3.0)).collect();
+    let circle: Vec<Vec2> = turns(32).collect();
+    let bodies = [
+        ball(Vec3::new(10.0, 15.0, 10.0), 10.0, 32, 48),
+        ball(Vec3::new(50.0, 15.0, 10.0), 10.0, 32, 48),
+        revolve(Vec3::new(15.0, 15.0, 10.0), Vec3::X * 30.0, &rings, &circle),
+    ];
+    let united = core_volume::combine_exact(&bodies, core_volume::Boolean::Union)
+        .expect("closed primitives unite");
+    write_mesh_stl(name, &united)
+}
+
+#[test]
+fn a_dumbbell_is_cut_into_its_balls_and_rod() {
+    let path = write_dumbbell_stl("model-parts");
+    let (output, _) = shaped("parts", &[&path], &["--parts", "middle", "--arrange"]);
+    succeeded(&output);
+    assert!(
+        stdout(&output).contains("Cut into 3 parts"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
+fn a_box_with_no_part_to_cut_off_is_refused() {
+    let path = write_box_stl("model-parts-box", 16.0, 12, 0);
+    let (output, _) = shaped("parts-box", &[&path], &["--parts", "low"]);
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("one part"), "{}", stderr(&output));
+}
+
+#[test]
+fn a_precision_past_one_is_refused_before_the_run() {
+    let path = write_box_stl("model-parts-precision", 16.0, 12, 0);
+    let (output, _) = shaped("parts-precision", &[&path], &["--parts", "1.5"]);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("a precision is"),
+        "{}",
+        stderr(&output)
+    );
+}

@@ -1,0 +1,92 @@
+use core_edit::{Edit, PartCuts};
+use core_geometry::{Mesh, Scalar, diagnose, signed_volume, transform_mesh};
+
+use super::*;
+use crate::apply::apply;
+use crate::fixtures::{cube, dumbbell};
+
+const OBJECT: ObjectId = ObjectId(1);
+
+fn parts_at(precision: Scalar) -> Edit {
+    Edit::Parts {
+        object: OBJECT,
+        cuts: PartCuts::Found { precision },
+        joints: Joints::default(),
+        own_joints: Vec::new(),
+    }
+}
+
+fn placed(document: &Document, id: ObjectId) -> Mesh {
+    let (state, meshes) = document.object(id).expect("an added object is there");
+    transform_mesh(&meshes.source, state.transform)
+}
+
+#[test]
+fn a_dumbbell_comes_apart_into_two_balls_and_its_rod_holding_all_it_held() {
+    let mut document = Document::from_project(dumbbell());
+    let whole = signed_volume(&placed(&document, OBJECT));
+
+    let applied = apply(&mut document, &parts_at(0.5), Cancel::never())
+        .expect("the dumbbell has two necks to cut at");
+
+    let Report::Parts { parts, failed, .. } = &applied.report else {
+        panic!("a cut into parts reports parts, not {:?}", applied.report);
+    };
+    assert_eq!(
+        (*parts, failed.as_slice()),
+        (3, &[][..]),
+        "two balls and the rod, every loop cutting"
+    );
+    assert_eq!(applied.removed, [OBJECT]);
+    let mut sum = 0.0;
+    for (id, role) in &applied.added {
+        assert!(
+            matches!(role, Role::Part(_)),
+            "only parts come of plain seams, not {role:?}"
+        );
+        let mesh = placed(&document, *id);
+        assert!(diagnose(&mesh).is_closed(), "part {id:?} is closed");
+        sum += signed_volume(&mesh);
+    }
+    // The film meets the surface across a fold: a few thousandths of the whole may move.
+    assert!(
+        (sum - whole).abs() < 1e-3 * whole,
+        "the parts hold {sum} mm³, the dumbbell {whole}"
+    );
+}
+
+#[test]
+fn a_cube_comes_to_one_part_and_is_left_as_it_was() {
+    let mut document = Document::from_project(cube());
+
+    let refused = apply(&mut document, &parts_at(0.0), Cancel::never());
+
+    assert_eq!(refused.map(|_| ()), Err(ApplyError::NoParts(OBJECT)));
+    assert!(document.object(OBJECT).is_some(), "the cube is still there");
+}
+
+#[test]
+fn loops_given_by_hand_are_cut_in_their_order() {
+    let mut document = Document::from_project(dumbbell());
+    let (printed, _) = line_model(&document, OBJECT)
+        .and_then(|model| model.placed(OBJECT))
+        .expect("the dumbbell is on the plate");
+    let welded = weld(&printed, DEFAULT_WELD_TOLERANCE).mesh;
+    let loops = found_loops(&welded, 0.5, OBJECT).expect("the dumbbell has faces");
+    let edit = Edit::Parts {
+        object: OBJECT,
+        cuts: PartCuts::Drawn {
+            loops: loops.into_iter().flatten().take(1).collect(),
+        },
+        joints: Joints::default(),
+        own_joints: Vec::new(),
+    };
+
+    let applied = apply(&mut document, &edit, Cancel::never()).expect("one neck is cut");
+
+    assert!(
+        matches!(applied.report, Report::Parts { parts: 2, .. }),
+        "{:?}",
+        applied.report
+    );
+}

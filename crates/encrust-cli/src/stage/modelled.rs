@@ -1,9 +1,9 @@
 //! The modelling flags as edits of the plate, in the order they shape: combine, label, cut
-//! across a plane or along a line, then split or part-off each piece (ADR 0312, 0458).
+//! across a plane, along a line or into parts, then split or part-off (ADR 0312, 0458).
 
 use anyhow::{Context, Result, anyhow, bail};
 use core_document::{ApplyError, Report};
-use core_edit::{CutLine, Edit, ObjectId};
+use core_edit::{CutLine, Edit, ObjectId, PartCuts};
 use core_geometry::{Scalar, Vec3};
 use core_joint::{JointKind, Joints};
 use printer_profiles::PrinterProfile;
@@ -44,6 +44,11 @@ pub(super) fn modelled(
     if let Some(line) = args.line() {
         for id in staging.every_target() {
             cut_along(staging, id, &line, args, (talk, stop))?;
+        }
+    }
+    if let Some(precision) = args.parts {
+        for id in staging.every_target() {
+            into_parts(staging, id, precision, args, (talk, stop))?;
         }
     }
     for id in staging.every_target() {
@@ -189,6 +194,54 @@ fn cut_along(
         println!("Cut along a line of {} points", line.points.len());
     }
     told_cut(&applied.report, talk)
+}
+
+fn into_parts(
+    staging: &mut Staging,
+    object: ObjectId,
+    precision: Scalar,
+    args: &ModelArgs,
+    (talk, stop): (bool, &Stop),
+) -> Result<()> {
+    let edit = Edit::Parts {
+        object,
+        cuts: PartCuts::Found { precision },
+        joints: Joints::asked(args.joint.map(JointKind::from), &args.joint_asked()),
+        own_joints: Vec::new(),
+    };
+    let applied = (staging.apply(&edit, object, stop))
+        .map_err(|error| match error {
+            ApplyError::NoParts(_) => {
+                anyhow!("the model comes to one part at this precision: no loop cuts it")
+            }
+            ApplyError::NotSolid(_) => anyhow!("the model is not a closed solid"),
+            other => said(other),
+        })
+        .context("cutting the model into parts")?;
+    let Report::Parts {
+        parts,
+        placed,
+        unjoined,
+        failed,
+        ..
+    } = applied.report
+    else {
+        return Ok(());
+    };
+    if talk {
+        println!("Cut into {parts} parts: {placed} fixings");
+        if unjoined > 0 {
+            println!("  {unjoined} seams left plain, the joint not fitting them");
+        }
+        if !failed.is_empty() {
+            println!(
+                "  {} loops cut nothing, their parts left joined",
+                failed.len()
+            );
+        }
+        println!();
+    }
+    Ok(())
 }
 
 fn part(

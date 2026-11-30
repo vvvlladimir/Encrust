@@ -61,17 +61,22 @@ pub(super) fn image(
                 pixels.push(settings.background);
                 continue;
             }
-            let shaded = match surfaces.looks[index] {
-                Look::Model => {
+            let colour = match surfaces.looks[index] {
+                Look::Support => None,
+                Look::Model => Some(settings.model),
+                Look::Tinted(colour) => Some(colour),
+            };
+            let shaded = match colour {
+                Some(colour) => {
                     let open = 1.0 - occlusion(surfaces, x, y, pixel_mm);
-                    let shaded = lit(surfaces.normals[index], settings.model, open);
+                    let shaded = lit(surfaces.normals[index], colour, open);
                     if on_line(surfaces, x, y, jump_mm) {
                         scaled(shaded, LINE_SHADE)
                     } else {
                         shaded
                     }
                 }
-                Look::Support => lit(surfaces.normals[index], settings.support, 1.0),
+                None => lit(surfaces.normals[index], settings.support, 1.0),
             };
             pixels.push(shaded);
         }

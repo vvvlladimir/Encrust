@@ -13,6 +13,7 @@ use crate::hollow::apply_hollow;
 use crate::label::{LabelAsked, apply_label};
 use crate::line_cut::{LineAsked, apply_cut_along};
 use crate::orient::{OrientAsked, apply_orient};
+use crate::parts::{PartsAsked, apply_parts};
 use crate::piece::Role;
 use crate::placement::{moved, sized_to, turned_to};
 use crate::plate_contents::{delete, duplicate, mirrored};
@@ -44,6 +45,18 @@ pub enum Report {
         /// Why the halves were left plain when they were to be joined.
         unjoined: Option<String>,
         /// Pieces that did not come out sound and were mended.
+        mended: usize,
+    },
+    /// An object was cut into parts along loops.
+    Parts {
+        parts: usize,
+        /// Pins, dowels or magnets put in across every seam.
+        placed: usize,
+        /// Seams left plain where they were to be joined.
+        unjoined: usize,
+        /// The loops that cut nothing, by their place among the loops.
+        failed: Vec<usize>,
+        /// Parts that did not come out sound and were mended.
         mended: usize,
     },
     /// An object was broken into its parts, or left whole where it was one.
@@ -198,8 +211,8 @@ fn apply_to_the_surface(
     }
 }
 
-/// Carries out an edit that makes new objects of others: a cut, one along a line, a split, a part-off, a
-/// combination or a label.
+/// Carries out an edit that makes new objects of others: a cut, one along a line, parts, a
+/// split, a part-off, a combination or a label.
 fn apply_modelling(
     document: &mut Document,
     edit: &Edit,
@@ -238,6 +251,19 @@ fn apply_modelling(
             };
             apply_cut_along(document, object, &asked, cancel)
         }
+        Edit::Parts {
+            object,
+            ref cuts,
+            joints,
+            ref own_joints,
+        } => {
+            let asked = PartsAsked {
+                cuts,
+                joints,
+                own_joints,
+            };
+            apply_parts(document, object, &asked, cancel)
+        }
         Edit::Split {
             object,
             smallest_mm3,
@@ -268,6 +294,7 @@ pub fn apply(
     match *edit {
         Edit::Cut { .. }
         | Edit::CutAlong { .. }
+        | Edit::Parts { .. }
         | Edit::Split { .. }
         | Edit::PartOff { .. }
         | Edit::Combine { .. }

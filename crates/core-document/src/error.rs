@@ -23,6 +23,9 @@ pub enum ApplyError {
         object: ObjectId,
         why: core_geometry::CutLineError,
     },
+    /// A cut into parts that leaves the object one part: no loop was found, or none cut it.
+    #[error("object {0:?} comes to one part: no loop cuts it")]
+    NoParts(ObjectId),
     /// The object's drain holes cannot be taken out exactly, so its halves would lose them.
     #[error("the holes of object {0:?} cannot be taken out before it is cut")]
     Undrilled(ObjectId),

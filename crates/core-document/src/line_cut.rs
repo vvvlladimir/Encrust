@@ -3,7 +3,7 @@
 
 use core_edit::{CutLine, Joints, Keep, ObjectId};
 use core_engine::project::hollow_of;
-use core_geometry::Vec3;
+use core_geometry::{Mesh, Vec3};
 use core_joint::{CutJoined, Joined, join_along};
 use core_volume::{Cancel, CsgError, VolumeError, cut_along};
 
@@ -22,16 +22,39 @@ pub fn cut_along_line(
     id: ObjectId,
 ) -> Result<(CutJoined, Option<Vec3>), ApplyError> {
     let (printed, _) = model.placed(id)?;
-    let cut = cut_along(&printed, asked.line, cancel).map_err(|error| match error {
+    let joints = (asked.keep == Keep::Both).then_some(&asked.joints);
+    cut_piece(&printed, (asked.line, joints), cancel, id)
+}
+
+/// `printed`, in plate mm, cut along `line` and its sides, the rest then the part, joined by
+/// `joints` where given, and the way its part comes off; `id` names it in the error.
+pub(crate) fn cut_piece(
+    printed: &Mesh,
+    (line, joints): (&CutLine, Option<&Joints>),
+    cancel: Cancel<'_>,
+    id: ObjectId,
+) -> Result<(CutJoined, Option<Vec3>), ApplyError> {
+    let cut = cut_along(printed, line, cancel).map_err(|error| match error {
         VolumeError::CutMissed => ApplyError::LineMissed(id),
         VolumeError::CutLine(why) => ApplyError::BadLine { object: id, why },
         VolumeError::Csg(CsgError::NotSolid(_)) => ApplyError::NotSolid(id),
         other => ApplyError::of_volume(id, other),
     })?;
-    let joints = (asked.keep == Keep::Both).then_some(&asked.joints);
     let sides = (cut.parted.rest, cut.parted.part);
-    let joined = join_along(&printed, sides, (cut.toward_part, &cut.seam), joints);
+    let joined = join_along(printed, sides, (cut.toward_part, &cut.seam), joints);
     Ok((joined, cut.toward_part))
+}
+
+/// What of object `id` prints, its holes still to be taken out, to cut along a line.
+pub(crate) fn line_model(document: &Document, id: ObjectId) -> Result<CutModel, ApplyError> {
+    let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
+    let hollow = hollow_of(&state.hollow, meshes);
+    Ok(CutModel {
+        printed: meshes.printed().clone(),
+        cuts: hollow.cut_bodies().cloned(),
+        solid: None,
+        transform: state.transform,
+    })
 }
 
 /// How a cut along a line asked for is set.
@@ -51,14 +74,7 @@ pub(crate) fn apply_cut_along(
     asked: &LineAsked<'_>,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
-    let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
-    let hollow = hollow_of(&state.hollow, meshes);
-    let model = CutModel {
-        printed: meshes.printed().clone(),
-        cuts: hollow.cut_bodies().cloned(),
-        solid: None,
-        transform: state.transform,
-    };
+    let model = line_model(document, id)?;
     let (done, up) = cut_along_line(&model, asked, cancel, id)?;
     let (placed, bare) = (done.joined.placed, done.joined.bare);
     let pieces = line_pieces(done.joined, up, asked);

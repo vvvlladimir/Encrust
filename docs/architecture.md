@@ -78,6 +78,7 @@ that bind it are in `.claude/rules/architecture.md`.
 | `core-plate` | A model's pose and the plate's layout: `orient` and `orient_printed` with `OrientSettings`, `finalists`, `rank`/`rulings`; `PlateFit` and `crossings` between models; `arrange`, `nearest_free`, `move_clear`; `Watch`, a search's progress and cancel (ADR 0275, 0384) |
 | `core-csg` | `Solid` — a closed mesh readied once for `union`, `difference` and `intersection`, exact, over `boolmesh` — and `CsgError` (ADR 0303) |
 | `core-joint` | Joints for a cut: `Joints` of a `JointKind` — dowels, pins, magnets, a key — sized by `Joints::asked` and built by `join` into a `Joined` (ADR 0306) |
+| `core-segment` | A figure painted into parts: `merge_tree` over patches into a `MergeTree`, read at a precision by `parts` into `Segments`, and `cut_loops`, the `PartLoop`s that cut them off in turn (ADR 0472) |
 | `core-text` | Text on a model: `Font`, `outline` into `Shape`s, `label` with `LabelSettings` into a `Label` (ADR 0305) |
 | `core-volume` | Fields and what is built on them: `Sdf`/`VoxelGrid` with `build` and `extract`; `combine`, exact or through the field, `repair` and `wrap`; `hollow` with `HollowSettings` and infill; drain holes (`DrainHole`, `drill`, `holes_out`, `plugs`); `parts` and `part_off`; `press`, a relief from a picture or a painted `Region`; `StackField`; `hollowing_saves_mm3` (ADR 0059, 0071, 0304) |
 | `printer-profiles` | Printers, resins, support profiles, presets and the user's recipes as data: `PrinterProfile`, `MaterialProfile`, `SupportProfile`, `Catalogue`, `ProfileStore`/`DirStore`, `ForeignResin` read from another program's export, `STANDARD_PRINTER` (ADR 0226, 0235) |
@@ -87,7 +88,7 @@ that bind it are in `.claude/rules/architecture.md`.
 | `core-pipeline` | The write stage every front end shares (ADR 0127): `SlicedFormat` picked by extension, `write_to`/`write` streaming a stack into a sink, `measure` without writing, `convert` between containers, `Observer` for progress and stop, `PipelineError` (ADR 0175, 0180) |
 | `core-engine` | The plate every front end runs (ADR 0174): `Model`/`Plate`, `bake` and `Run` writing or measuring it; the autopilot's decisions — `needs_repair`, `hollowing`, `stand_under`, `strengthen` (ADR 0402) and `firm_up`, grown trees checked as springs (ADR 0469); drains (`suggest_drains`, `trapped_in`); Check's fixes (`island_floors`, `lever_holds`, `cup_vents`); `orient_for_print` proving poses, with `KeepClear`; `ShownAt`; `open_plate`, `file_stem`; and `project`, the `.encrust` manifest with `ObjectId`s and `insert` (ADR 0191, 0456) |
 | `core-edit` | `Edit`, one action on a plate naming its object by `ObjectId` and its points in plate mm, and `defaults`, the numbers taken where none is typed (ADR 0456) |
-| `core-document` | `Document`, the plate as `.encrust` holds it, and `apply`, the one way an `Edit` is carried out, into `Applied` or `ApplyError`; the cut (`cut`, `pieces`), `Body` and Arrange's `Standing`, which the window and the command line both run (ADR 0456) |
+| `core-document` | `Document`, the plate as `.encrust` holds it, and `apply`, the one way an `Edit` is carried out, into `Applied` or `ApplyError`; the cut (`cut`, `pieces`) and the cut into parts (`found_loops`), `Body` and Arrange's `Standing`, which the window and the command line both run (ADR 0456) |
 | `core-recipe` | Recipes: `Recipe` of `Step`s read from TOML, `validate`d into a `Plan`, `measure`d into `Metrics`, each step's `Decision` by `decide`, a plate step as `Edit`s by `edits_of`; `built_in` with `prepare`, `library`/`find`, `RecipeError` (ADR 0403, 0405) |
 | `format-goo` | `GooWriter`, `Goo5Writer`, `GooReader` and the `.goo` codecs of revisions 3.0 and 5.1 |
 | `format-chitu` | `CtbWriter`, `CtbVersion` v4/v5; `CbddlpWriter`, `CbddlpFlavour` and the eight-pass RLE1 codec (ADR 0146); `ChituReader` (ADR 0149); `FdgWriter`, `FdgReader` and the one-bit `.fdg` codec; `PhzWriter`, `PhzReader`: the same layout under the `.phz` header |
@@ -141,8 +142,8 @@ core-engine ──> core-pipeline, core-plate, core-analysis, core-format, core-
                core-joint, core-raster, core-slicer, core-supports, core-thumbnail,
                core-volume, printer-profiles, rayon,
                serde, serde_json, zip, jiff
-core-document ──> core-edit, core-engine, core-geometry, core-joint, core-mesh-io, core-plate, core-slicer,
-               core-supports, core-text, core-volume, printer-profiles, rayon, thiserror
+core-document ──> core-edit, core-engine, core-geometry, core-joint, core-mesh-io, core-plate, core-segment,
+               core-slicer, core-supports, core-text, core-volume, printer-profiles, rayon, thiserror
 core-edit ──> core-engine, core-geometry, core-joint, core-volume, serde
 core-recipe ──> core-edit, core-engine, core-geometry, core-plate, core-volume, serde, thiserror, toml
 core-pipeline ──> core-analysis, core-format, core-geometry, core-raster, core-slicer,
@@ -166,6 +167,7 @@ core-analysis ──> core-raster
 core-volume ──> core-csg, core-geometry, rayon
 core-csg ──> core-geometry, boolmesh, rayon
 core-text ──> core-geometry, rayon, ttf-parser
+core-segment ──> core-geometry, rayon, thiserror
 core-joint ──> core-csg, core-geometry, rayon, serde
 core-plate ──> core-analysis, core-geometry, core-slicer, rayon
 core-slicer ──> core-geometry, i_overlay
@@ -174,28 +176,26 @@ printer-profiles ──> (nothing in this workspace)
 core-geometry ──> (nothing in this workspace; rayon)
 ```
 
-No front end names the crate that writes a container: the flavour a `SlicedFormat` carries
-— `CtbVersion`, `CbddlpFlavour`, `AnycubicFlavour`, `AnycubicVersion`, `Sl1Flavour`,
-`CxdlpVersion` — is re-exported by `core-pipeline`, which is what picks the writer anyway
-(ADR 0209). Only a test that reads back a file it asked for takes `format-goo`, as a
-dev-dependency.
+No front end names the crate that writes a container: the flavour a `SlicedFormat` carries —
+`CtbVersion`, `CbddlpFlavour`, `AnycubicFlavour`, `AnycubicVersion`, `Sl1Flavour`,
+`CxdlpVersion` — is re-exported by `core-pipeline`, which is what picks the writer anyway (ADR
+0209). Only a test that reads back a file it asked for takes `format-goo`, as a dev-dependency.
 
 Only the front ends — the two binaries and `encrust-web` — may depend on graphics crates.
-Spanning core layers is what `core-pipeline` and `core-engine` are for, and each stays its own stage: `core-pipeline`
-is handed a mesh and its windows and writes a printable file (ADR 0127), `core-engine` is
-handed a plate and runs it down to that call (ADR 0174). Neither is a place to put what
-two callers merely happen to share. `core-mesh-io`,
-`core-slicer` and `core-volume` are peers and never reference each other. A new
-sliced-file format is a new `format-*` crate beside `format-goo`, depending on
-`core-format` and nothing else in the workspace; a format whose container is someone else's
-may take that container's crate with it, as the archive formats take `zip` (ADR 0148).
-`core-mesh-io` takes `zip` for the same container: it reads 3MF through it with `quick-xml`,
-refusing one whose directory claims a part larger than memory before reading any (ADR 0171,
-0395). A new printer network protocol is a new
-`net-*` crate, taking the path of a file that is already written and depending on nothing
-in the workspace at all — not even on another `net-*` crate (ADR 0136). Where two of them
-have something in common, it is settled in `printer-link` above them by an enum over
-destinations, not by a crate under them (ADR 0182).
+Spanning core layers is what `core-pipeline` and `core-engine` are for, and each stays its own
+stage: `core-pipeline` is handed a mesh and its windows and writes a printable file (ADR 0127),
+`core-engine` is handed a plate and runs it down to that call (ADR 0174). Neither is a place to
+put what two callers merely happen to share. `core-mesh-io`, `core-slicer` and `core-volume`
+are peers and never reference each other. A new sliced-file format is a new `format-*` crate
+beside `format-goo`, depending on `core-format` and nothing else in the workspace; a format
+whose container is someone else's may take that container's crate with it, as the archive
+formats take `zip` (ADR 0148). `core-mesh-io` takes `zip` for the same container: it reads 3MF
+through it with `quick-xml`, refusing one whose directory claims a part larger than memory
+before reading any (ADR 0171, 0395). A new printer network protocol is a new `net-*` crate,
+taking the path of a file that is already written and depending on nothing in the workspace at
+all — not even on another `net-*` crate (ADR 0136). Where two of them have something in common,
+it is settled in `printer-link` above them by an enum over destinations, not by a crate under
+them (ADR 0182).
 
 ## Why the graph is shaped this way
 

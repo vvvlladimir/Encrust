@@ -4,6 +4,7 @@
 mod bridge;
 pub mod defaults;
 mod edit;
+mod parts;
 
 pub use bridge::bridge_edges;
 pub use core_engine::project::{Axis, Keep, ObjectId};
@@ -13,3 +14,4 @@ pub use core_joint::{JointAsked, JointKind, Joints};
 pub use core_volume::Boolean as Op;
 pub use core_volume::{HoleKind, PLUG_GAP_MM};
 pub use edit::{AUTO, Edit, OrientAim};
+pub use parts::{PRECISION_WORDS, PartCuts, precision_named};

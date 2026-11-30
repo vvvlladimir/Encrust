@@ -7,6 +7,8 @@ use core_volume::{
     Tiling,
 };
 use serde::{Deserialize, Serialize};
+
+use crate::PartCuts;
 use std::path::PathBuf;
 
 /// The supports profile that sizes each support by what it holds, as `--supports auto`.
@@ -42,6 +44,16 @@ pub enum Edit {
         joints: Joints,
         #[serde(default)]
         lay_flat: bool,
+    },
+    /// Cuts `object` into parts along each loop of `cuts` in turn, each on the piece it lies
+    /// on, joined by its own of `own_joints` where set and by `joints` elsewhere.
+    Parts {
+        object: ObjectId,
+        cuts: PartCuts,
+        #[serde(default)]
+        joints: Joints,
+        #[serde(default)]
+        own_joints: Vec<Option<Joints>>,
     },
     /// Moves `object` by `by_mm`.
     Move { object: ObjectId, by_mm: Vec3 },
@@ -285,6 +297,7 @@ impl Edit {
             Self::Arrange { .. } => None,
             Self::Cut { object, .. }
             | Self::CutAlong { object, .. }
+            | Self::Parts { object, .. }
             | Self::Move { object, .. }
             | Self::Rotate { object, .. }
             | Self::Scale { object, .. }

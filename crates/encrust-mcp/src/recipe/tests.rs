@@ -259,9 +259,9 @@ fn the_modelling_and_a_relief_become_the_command_lines_flags_with_the_others_aft
             cut: Some(shape::Cut {
                 axis: shape::Axis::Z,
                 at_mm: 10.0,
-                keep: Some(shape::Keep::Lower),
-                joining: shape::Joining {
-                    joint: Some(shape::Joint::Dowels),
+                keep: Some(shape::cut::Keep::Lower),
+                joining: shape::cut::Joining {
+                    joint: Some(shape::cut::Joint::Dowels),
                     joint_count: Some(3),
                     clearance_mm: Some(0.2),
                     peg_mm: Some([5.0, 8.0]),
@@ -272,6 +272,7 @@ fn the_modelling_and_a_relief_become_the_command_lines_flags_with_the_others_aft
                 upright: true,
             }),
             cut_along: None,
+            parts: None,
             split_smallest_mm3: Some(5.0),
             part_off_at_mm: Some([-1.0, 0.0, 4.0]),
             arrange: true,
@@ -741,14 +742,14 @@ fn a_pose_over_several_models_keeps_no_turn() {
 #[test]
 fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
     let cut = shape::CutAlong {
-        line: shape::LineKind::Loop,
+        line: shape::cut::LineKind::Loop,
         points_mm: vec![[0.0, 0.0, 12.0], [16.0, 0.0, 12.0], [8.0, 16.0, 12.0]],
         bulge: Some(0.2),
         toward: Some([0.0, 0.0, -1.0]),
-        keep: Some(shape::Keep::Upper),
-        joining: shape::Joining {
-            joint: Some(shape::Joint::Pins),
-            ..shape::Joining::default()
+        keep: Some(shape::cut::Keep::Upper),
+        joining: shape::cut::Joining {
+            joint: Some(shape::cut::Joint::Pins),
+            ..shape::cut::Joining::default()
         },
         upright: false,
     };
@@ -787,5 +788,36 @@ fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
     };
     assert_eq!(line.shape, core_edit::LineShape::Loop { bulge: 0.2 });
     assert_eq!((keep, lay_flat), (core_edit::Keep::Above, true));
+    assert_eq!(joints.kind, Some(core_edit::JointKind::Pins));
+}
+
+#[test]
+fn parts_at_a_precision_are_their_flags_and_their_edit() {
+    let parts = shape::Parts {
+        precision: shape::cut::Precision::Middle,
+        joining: shape::cut::Joining {
+            joint: Some(shape::cut::Joint::Pins),
+            ..shape::cut::Joining::default()
+        },
+    };
+    let recipe = Recipe {
+        modelling: Some(Modelling {
+            parts: Some(parts.clone()),
+            ..Modelling::default()
+        }),
+        ..plain()
+    };
+    let flags = recipe.flags();
+    for flag in ["--parts=middle", "--joint=pins"] {
+        assert!(
+            flags.iter().any(|given| given == flag),
+            "{flag} in {flags:?}"
+        );
+    }
+    assert!(recipe.makes_pieces(), "parts are pieces of the model");
+    let core_edit::Edit::Parts { cuts, joints, .. } = parts.edit(core_edit::ObjectId(1)) else {
+        panic!("parts are a Parts edit");
+    };
+    assert_eq!(cuts, core_edit::PartCuts::Found { precision: 0.5 });
     assert_eq!(joints.kind, Some(core_edit::JointKind::Pins));
 }

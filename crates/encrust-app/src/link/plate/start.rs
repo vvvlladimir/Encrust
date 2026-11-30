@@ -40,6 +40,10 @@ pub(super) fn start_edit(edit: &Edit, window: &mut Window) -> Result<Option<Obje
             start_cut(window, object, asked)
         }
         Edit::CutAlong { object, .. } => start_cut_along(window, edit, object),
+        // TODO(step-5): run it as the Cut tool's Parts job once the window has that mode.
+        Edit::Parts { .. } => {
+            Err("the window cannot cut a model into parts yet; the command line can".into())
+        }
         Edit::Split {
             object,
             smallest_mm3,

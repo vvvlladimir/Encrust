@@ -49,6 +49,12 @@ Part of [what Encrust can do](../features.md).
   seam that does not come apart one way, such as a knife drawn as an S, is cut and left
   unjoined, with the reason. A key, and a pillar over a hollow model's cavity, are for a
   flat cut only.
+- **Cut into parts**, from the command line and an agent: the model is painted into the parts
+  it is made of — head, arms, legs — by its folds, its necks and where it thins, and each is
+  cut off along a loop round its join, joined by the joint chosen. Low, middle or high
+  precision gives fewer or more parts. A loop that cannot cut its part off is named and the
+  two parts are left joined; a model that comes to one part is refused. The window's Parts
+  mode does not do this yet.
 - A piece the cut leaves broken is repaired automatically. Undo puts the original back.
 
 ## Relief (texture, text and combining models)

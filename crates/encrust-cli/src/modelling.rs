@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use core_edit::{Axis, CutLine, LineShape};
+use core_edit::{Axis, CutLine, LineShape, PRECISION_WORDS};
 use core_geometry::{Scalar, Vec3};
 use core_joint::JointKind;
 use core_text::{LABEL_DEPTH_MM, LETTER_HEIGHT_MM};
@@ -73,7 +73,8 @@ impl From<Joint> for JointKind {
 #[derive(Debug, Clone, Default, clap::Args)]
 #[command(next_help_heading = "Modelling")]
 #[command(group(
-    clap::ArgGroup::new("cutting").multiple(false).args(["cut", "cut_loop", "cut_knife", "cut_through"])
+    clap::ArgGroup::new("cutting").multiple(false)
+        .args(["cut", "cut_loop", "cut_knife", "cut_through", "parts"])
 ))]
 pub struct ModelArgs {
     /// Combine every model on the command line into one.
@@ -156,8 +157,14 @@ pub struct ModelArgs {
     #[arg(long, value_name = "DX,DY,DZ", value_parser = point, allow_hyphen_values = true)]
     pub cut_toward: Option<Vec3>,
 
+    /// Cut the model into the parts it paints into, each along a loop round where it joins the
+    /// rest: low, middle, high, or a precision from 0, the fewest parts, to 1, the most.
+    #[arg(long, value_name = "PRECISION", value_parser = precision)]
+    pub parts: Option<Scalar>,
+
     /// Which halves of the cut are kept; across a line, upper is the part it cuts off.
-    #[arg(long, value_enum, default_value_t = Keep::Both, requires = "cutting")]
+    #[arg(long, value_enum, default_value_t = Keep::Both, requires = "cutting",
+          conflicts_with = "parts")]
     pub keep: Keep,
 
     /// Join the two halves of the cut, at the window's default sizes unless set below; a key
@@ -190,7 +197,7 @@ pub struct ModelArgs {
     pub unkeyed: bool,
 
     /// Leave the halves standing as they were cut rather than lay each on its cut face.
-    #[arg(long, requires = "cutting")]
+    #[arg(long, requires = "cutting", conflicts_with = "parts")]
     pub cut_upright: bool,
 
     /// Break each model into the bodies it is made of.
@@ -221,7 +228,11 @@ impl ModelArgs {
 
     /// Whether a model may come out as several pieces, each to be put down on its own.
     pub fn splits(&self) -> bool {
-        self.cut.is_some() || self.line().is_some() || self.split || self.part_off.is_some()
+        self.cut.is_some()
+            || self.line().is_some()
+            || self.parts.is_some()
+            || self.split
+            || self.part_off.is_some()
     }
 
     /// The line `--cut-loop`, `--cut-knife` or `--cut-through` cuts along.
@@ -255,6 +266,17 @@ fn points(text: &str) -> Result<Points, String> {
         .map(point)
         .collect::<Result<_, _>>()
         .map(Points)
+}
+
+/// A precision of `--parts`: a word or a number from 0 to 1.
+pub fn precision(text: &str) -> Result<Scalar, String> {
+    core_edit::precision_named(text).ok_or_else(|| {
+        let words: Vec<&str> = PRECISION_WORDS.iter().map(|(word, _)| *word).collect();
+        format!(
+            "a precision is {} or a number from 0 to 1, got {text:?}",
+            words.join(", ")
+        )
+    })
 }
 
 /// `a:b` as two sizes, millimetres, each above nought.
