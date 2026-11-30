@@ -82,6 +82,33 @@ fn a_magnet_too_wide_is_offered_the_widest_that_fits() {
 }
 
 #[test]
+fn a_magnet_too_wide_for_one_piece_of_two_is_offered_the_size_that_fits_both() {
+    let (mut mesh, plane) = bar(3.0);
+    mesh.append(&cylinder(
+        Vec3::X * 20.0,
+        Vec3::new(20.0, 0.0, 40.0),
+        6.0,
+        64,
+    ));
+    let on = on_plane(mesh, plane);
+    let (found, _) = fit(&on, &magnets(6.0, 2.0));
+    assert_eq!(
+        (found.asked, found.placed),
+        (2, 1),
+        "only the wide bar takes one"
+    );
+    assert!(
+        !found.together,
+        "the diameter alone lets both in: {found:?}"
+    );
+    let (again, _) = fit(&on, &taken(magnets(6.0, 2.0), &found));
+    assert_eq!(
+        again.placed, 2,
+        "what is offered goes in on both: {found:?}"
+    );
+}
+
+#[test]
 fn a_magnet_too_wide_and_too_thick_is_offered_both_at_once() {
     let mesh = cuboid(Vec3::ZERO, Vec3::new(8.0, 8.0, 6.0));
     let plane = Plane::at(Vec3::Z, 3.0).expect("+Z is a direction");

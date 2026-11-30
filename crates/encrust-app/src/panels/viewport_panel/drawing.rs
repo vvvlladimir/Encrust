@@ -123,14 +123,11 @@ pub(super) fn paint_plate(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, 
         && window.tools.repair.mode == crate::repair::RepairMode::Model)
         .then(|| window.doc.repairs.shells.stand_in(&window.doc.scene))
         .flatten();
-    let mut options = window.view.options;
-    // A joint stands inside the model, so the model is seen through while one is shown.
-    options.xray |= cut_joint::shows(window);
     let callback = ViewportCallback::new(
         &window.doc.scene,
         &window.doc.plate,
         &window.view.camera,
-        options,
+        window.view.options,
         Shading {
             overhang_deg,
             section_mm,

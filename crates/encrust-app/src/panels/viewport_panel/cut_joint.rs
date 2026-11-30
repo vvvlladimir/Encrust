@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use core_geometry::Transform;
 
+use super::GHOST_OPACITY;
 use crate::job::{FitRead, FitShown};
 use crate::panels::Window;
 use crate::render::{Ghost, GhostShape};
@@ -23,29 +24,33 @@ fn shown<'a>(window: &'a Window) -> Option<&'a FitShown> {
     }
 }
 
-/// Whether there is a joint to see inside the model.
-pub(super) fn shows(window: &Window) -> bool {
-    shown(window).is_some_and(|shown| shown.stands.is_some() || shown.refused.is_some())
-}
-
-/// What goes in and what does not, each in its colour.
+/// What goes in and what does not, each in its colour: seen faint through the model, or as
+/// they stand where the model is itself seen through.
 pub(super) fn ghosts(window: &Window) -> Vec<Ghost> {
     let Some(shown) = shown(window) else {
         return Vec::new();
     };
     let colors = theme::colors();
+    let xray = window.view.options.xray;
     let bodies = [
         (&shown.stands, colors.accent),
         (&shown.refused, colors.danger),
     ];
     (bodies.into_iter())
         .filter_map(|(mesh, colour)| {
-            Some(Ghost {
-                shape: GhostShape::Body {
-                    mesh: Arc::clone(mesh.as_ref()?),
-                    transform: Transform::default(),
+            let mesh = Arc::clone(mesh.as_ref()?);
+            Some(match xray {
+                true => Ghost {
+                    shape: GhostShape::Body {
+                        mesh,
+                        transform: Transform::default(),
+                    },
+                    colour,
                 },
-                colour,
+                false => Ghost {
+                    shape: GhostShape::Inside { mesh },
+                    colour: colour.gamma_multiply(GHOST_OPACITY),
+                },
             })
         })
         .collect()

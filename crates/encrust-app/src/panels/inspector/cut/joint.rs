@@ -9,7 +9,7 @@ use crate::cut::{CutTool, Keep};
 use crate::i18n::tr;
 use crate::job::FitRead;
 use crate::ui::{
-    Segment, Segmented, count_row, describe, hint, icon, nested, notice, number_row, offered_row,
+    Segment, Segmented, count_row, describe, icon, nested, notice, number_row, offered_row,
     switch, theme,
 };
 
@@ -84,7 +84,7 @@ pub(super) fn is_plain(read: &FitRead) -> bool {
     }
 }
 
-/// The sizes the kind is set by, each with what would fit beside it where the one set does not.
+/// The sizes the kind is set by, each offering what would fit where the one set does not.
 fn sizes(ui: &mut egui::Ui, joints: &mut Joints, fit: &Fit) {
     let mut taken = None;
     for size in Size::set_by(joints).into_iter().flatten() {
@@ -105,14 +105,6 @@ fn sizes(ui: &mut egui::Ui, joints: &mut Joints, fit: &Fit) {
         );
         if pressed {
             taken = Some(size);
-        }
-        if let Some(most) = most {
-            let value = value_mm(most.mm);
-            let fits = match fit.together {
-                true => tr!("cut-fit-up-to-together", value = value),
-                false => tr!("cut-fit-up-to", value = value),
-            };
-            hint(ui, &fits);
         }
     }
     let Some(taken) = taken else {
@@ -143,11 +135,6 @@ fn verdict(ui: &mut egui::Ui, kind: JointKind, fit: &Fit) {
     let changes: Vec<String> = change_notes(fit).collect();
     let fewer = fit.placed < fit.asked;
     if !fewer && changes.is_empty() {
-        let fits = match kind {
-            JointKind::Key => tr!("cut-fit-key"),
-            _ => tr!("cut-fit-all", count = fit.placed),
-        };
-        hint(ui, &fits);
         return;
     }
     let title = match fewer {

@@ -80,6 +80,7 @@ pub(super) fn frame_input<'a>(
         wide_lines: marks.wide_lines,
         models,
         markers: marks.markers,
+        seen_through: 0,
         solids,
         cap,
         bottom_cut_mm: None,

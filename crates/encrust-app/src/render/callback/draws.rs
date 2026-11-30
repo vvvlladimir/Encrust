@@ -32,6 +32,8 @@ fn shown(object: &SceneObject, light: Option<&Light>) -> Arc<Mesh> {
 pub(super) struct Draws {
     pub(super) models: Vec<ModelDraw>,
     pub(super) markers: Vec<ModelDraw>,
+    /// How many of the first `markers` are seen through the models.
+    pub(super) seen_through: usize,
     pub(super) solids: Vec<ModelDraw>,
     pub(super) cuts: Vec<DrainCut>,
     pub(super) cut_surfaces: Vec<CutDraw>,
@@ -91,6 +93,12 @@ impl Draws {
         match &ghost.shape {
             GhostShape::Body { mesh, transform } => {
                 self.marker(Arc::clone(mesh), *transform, ghost.colour);
+            }
+            GhostShape::Inside { mesh } => {
+                let instance = ModelInstance::new(Transform::default(), ghost.colour, NOT_MARKED);
+                let draw = ModelDraw::whole(Arc::clone(mesh), instance);
+                self.markers.insert(self.seen_through, draw);
+                self.seen_through += 1;
             }
             GhostShape::Hole { id, hole, into } => {
                 let Some(object) = scene.get(*id) else {

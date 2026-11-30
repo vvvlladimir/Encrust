@@ -121,15 +121,17 @@ largest sizes that fit. `join` fills it as it builds, and `Joinable::fit` answer
 not yet built, with the bodies to draw: both go through one `Site`, so what is told before is
 what is built.
 
-Where something goes in smaller, the sizes offered are those built. Where nothing goes in, each
-size of the kind is brought down alone, the other as asked, by bisection over tenths of a
-millimetre; where neither alone is enough, both together in the proportion asked, by bisection
-over twentieths. A size sized from the face has nothing to offer. Each try finds room and builds
-nothing, at most nine for a size.
+Where something goes in smaller, the sizes offered are those built. Where fewer go in than
+asked, the target is as many as the least sizes put in: each size of the kind is brought down
+alone, the other as asked, by bisection over tenths of a millimetre to the largest that still
+reaches it; where neither alone puts in all, both together in the proportion asked, by
+bisection over twentieths, taken where they put in more. A size sized from the face has nothing
+to offer. Each try finds room and builds nothing, at most ten for a size.
 
 The window keeps the cut a read made and asks it again as a size changes, one read at a time;
 a moved line or plane makes it anew. What goes in is drawn in the accent, what does not in red
-in the widest place of its piece, with the models seen through. No field is held to what fits:
+in the widest place of its piece, faint and seen through the model; under the x-ray, as they
+stand. No field is held to what fits:
 the limit moves with the line, the two sizes trade against each other, and a magnet is as wide
 as it is.
 

@@ -53,6 +53,8 @@ pub struct ViewportCallback {
     lines: Lines,
     models: Vec<ModelDraw>,
     markers: Vec<ModelDraw>,
+    /// How many of the first `markers` are seen through the models.
+    seen_through: usize,
     /// What the cut is capped against: the same solids that are drawn, counted into the
     /// stencil plane so that the cap covers the material the plane runs through.
     solids: Vec<ModelDraw>,
@@ -180,17 +182,16 @@ impl ViewportCallback {
         let bottom_cut_mm = bottom_cut_mm.map(|height| height + SECTION_INSET_MM);
         let Draws {
             models,
-            markers,
+            mut markers,
+            seen_through,
             solids,
             cuts,
             cut_surfaces,
             pockets,
             reliefs,
         } = draws;
-
         let cuts_mm = section_mm.into_iter().chain(bottom_cut_mm);
         let stage = Stage::of(scene, plate, print_look.is_some(), cuts_mm);
-        let mut markers = markers;
         markers.extend(stage.props);
         Self {
             rect,
@@ -201,6 +202,7 @@ impl ViewportCallback {
             lines: stage.lines,
             models,
             markers,
+            seen_through,
             solids,
             cap: section_mm
                 .map(|height| cap_quad(scene, plate, height))
@@ -336,6 +338,8 @@ pub enum GhostShape {
         hole: DrainHole,
         into: Option<Arc<Mesh>>,
     },
+    /// A body inside a model, in plate coordinates, seen through the model.
+    Inside { mesh: Arc<Mesh> },
 }
 
 /// The bands the shader washes the models with, each in the tint its own fields carry.
@@ -412,6 +416,7 @@ impl CallbackTrait for ViewportCallback {
                     wide_lines: &self.lines.wide,
                     models: &self.models,
                     markers: &self.markers,
+                    seen_through: self.seen_through,
                     solids: &self.solids,
                     cap: &self.cap,
                     bottom_cut_mm: self.bottom_cut_mm,

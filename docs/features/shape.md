@@ -35,9 +35,10 @@ Part of [what Encrust can do](../features.md).
   with no material between them, is cut out whole along the gap round it; with no narrow join from the mark the stage notice says so
   and nothing is cut. The split runs off the drawing thread, and the stage notice says what
   it joined and dropped.
-- **What fits** is shown before the cut, across a plane or along a line: the joint stands on the
-  model seen through, orange where it goes in and red where it does not. A size that does not
-  fit says up to what it would, with a button that sets it, and stays as typed until then. A
+- **What fits** is shown before the cut, across a plane or along a line: the joint is seen
+  faintly through the model, orange where it goes in and red where it does not; under the x-ray
+  the model is the faint one. A size that does not fit, or fits fewer than asked, has a button
+  that sets the largest at which as many go in as any size takes, and stays as typed until then. A
   joint built narrower, shorter, with a thinner wall or on fewer places says so before the cut
   and in the notice after it; the command line and an agent's report say the same.
 - **Cut along a line**, in the window's Line mode, from the command line and an agent. In

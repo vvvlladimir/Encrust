@@ -131,20 +131,12 @@ cut-parts-smallest = Smallest part
 cut-parts-smallest-note = A smaller piece is joined to the part it touches, or dropped if it touches none.
 cut-fit-none = The joint does not fit here
 cut-fit-none-why = The model will be cut without it.
-# Under the field of a size that does not fit.
-cut-fit-up-to = Fits up to { $value }
-cut-fit-up-to-together = Fits up to { $value } if the other size is reduced too
 cut-fit-try-key = Try a key: it may fit.
 cut-fit-unjoined = The halves cannot be joined here
 cut-fit-changed = The joint will differ from what is set
 cut-fit-fewer-why = There is no room for the others.
-cut-fit-key = The key fits.
-cut-fit-all =
-    { $count ->
-        [one] The fixing fits.
-       *[other] All { $count } fixings fit.
-    }
-# Tooltips of the button beside a size that does not fit.
+
+# Tooltips of the button beside a size at which fewer fixings fit than asked.
 cut-fit-take = Set { $value }, the most that fits
 cut-fit-take-all = Set both sizes to the most that fits
 cut-without-joint = The model will be cut without a joint. Undo puts it back.

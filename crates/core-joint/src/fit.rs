@@ -192,33 +192,45 @@ impl<'a> Site<'a> {
                 Change::ThinWall { .. } => None,
             })
             .collect();
-        if fit.placed > 0 {
-            fit.together = smaller.len() > 1;
-            fit.most = smaller;
-            return fit;
-        }
-        let Some(sizes) = Size::set_by(joints).filter(|_| fit.asked > 0) else {
-            return fit;
-        };
-        fit.most = (sizes.into_iter())
-            .filter_map(|size| self.most_alone(joints, size))
-            .collect();
-        if fit.most.is_empty() {
-            fit.most = self.most_together(joints, sizes);
-            fit.together = !fit.most.is_empty();
+        fit.together = smaller.len() > 1;
+        fit.most = smaller;
+        let sizes = Size::set_by(joints).filter(|_| fit.placed < fit.asked);
+        if let Some((most, together)) = sizes.and_then(|sizes| self.most(joints, sizes, &fit)) {
+            (fit.most, fit.together) = (most, together);
         }
         fit
     }
 
-    /// Whether `joints` goes in at its own sizes.
-    fn takes(&self, joints: &Joints) -> bool {
-        let fit = self.find(joints).tally();
-        let smaller = |change: &Change| matches!(change, Change::Smaller { .. });
-        fit.placed > 0 && !fit.changes.iter().any(smaller)
+    /// The largest sizes that put in more than `fit` does, as many as the least sizes do:
+    /// each alone, the other as asked, or else both together; none where no size puts in more.
+    fn most(&self, joints: &Joints, sizes: [Size; 2], fit: &Fit) -> Option<(Vec<Most>, bool)> {
+        let alone: Vec<(Most, usize)> = (sizes.into_iter())
+            .filter_map(|size| self.most_alone(joints, size, fit.placed))
+            .collect();
+        let best = alone.iter().map(|(_, placed)| *placed).max().unwrap_or(0);
+        if best < fit.asked
+            && let Some((together, placed)) = self.most_together(joints, sizes, fit.placed)
+            && placed > best
+        {
+            return Some((together.to_vec(), true));
+        }
+        let most: Vec<Most> = (alone.into_iter())
+            .filter(|(_, placed)| *placed == best)
+            .map(|(most, _)| most)
+            .collect();
+        (!most.is_empty()).then_some((most, false))
     }
 
-    /// The largest `size` under the one asked that fits, the other as asked.
-    fn most_alone(&self, joints: &Joints, size: Size) -> Option<Most> {
+    /// How many of `joints` go in, where all go in at its own sizes.
+    fn placed_as_asked(&self, joints: &Joints) -> Option<usize> {
+        let fit = self.find(joints).tally();
+        let smaller = |change: &Change| matches!(change, Change::Smaller { .. });
+        (!fit.changes.iter().any(smaller)).then_some(fit.placed)
+    }
+
+    /// The largest `size` under the one asked that puts in more than `already`, the other as
+    /// asked, with how many it puts in.
+    fn most_alone(&self, joints: &Joints, size: Size, already: usize) -> Option<(Most, usize)> {
         let sized = |step: u32| {
             let mut joints = *joints;
             *size.held(&mut joints) = step as Scalar / STEPS_PER_MM;
@@ -226,15 +238,20 @@ impl<'a> Site<'a> {
         };
         let least = (size.range_mm().start() * STEPS_PER_MM).round() as u32;
         let asked = (size.of(joints) * STEPS_PER_MM).floor() as u32;
-        let step = last_taken(least, asked, |step| self.takes(&sized(step)))?;
-        Some(Most {
-            size,
-            mm: step as Scalar / STEPS_PER_MM,
-        })
+        let placed = |step| self.placed_as_asked(&sized(step));
+        let (step, count) = last_placing((least, asked), already, placed)?;
+        let mm = step as Scalar / STEPS_PER_MM;
+        Some((Most { size, mm }, count))
     }
 
-    /// The largest of both sizes, in the proportion asked, that fit.
-    fn most_together(&self, joints: &Joints, sizes: [Size; 2]) -> Vec<Most> {
+    /// The largest of both sizes, in the proportion asked, that put in more than `already`,
+    /// with how many they put in.
+    fn most_together(
+        &self,
+        joints: &Joints,
+        sizes: [Size; 2],
+        already: usize,
+    ) -> Option<([Most; 2], usize)> {
         let scaled = |share: u32| {
             sizes.map(|size| {
                 let asked = size.of(joints);
@@ -245,14 +262,15 @@ impl<'a> Site<'a> {
                 }
             })
         };
-        let takes = |share: u32| {
+        let placed = |share: u32| {
             let mut joints = *joints;
             for most in scaled(share) {
                 *most.size.held(&mut joints) = most.mm;
             }
-            self.takes(&joints)
+            self.placed_as_asked(&joints)
         };
-        last_taken(1, SHARES, takes).map_or_else(Vec::new, |share| scaled(share).to_vec())
+        let (share, count) = last_placing((1, SHARES), already, placed)?;
+        Some((scaled(share), count))
     }
 }
 
@@ -269,6 +287,20 @@ impl Found {
 /// `mm` rounded down to a step, a hair of rounding forgiven.
 fn stepped(mm: Scalar) -> Scalar {
     (mm * STEPS_PER_MM + 1e-3).floor() / STEPS_PER_MM
+}
+
+/// The largest step of `least..=most` at which `placed` puts in as many as at `least`, with
+/// how many; none where `least` puts in no more than `already`.
+fn last_placing(
+    (least, most): (u32, u32),
+    already: usize,
+    placed: impl Fn(u32) -> Option<usize>,
+) -> Option<(u32, usize)> {
+    let target = placed(least).filter(|count| *count > already)?;
+    let step = last_taken(least, most, |step| {
+        placed(step).is_some_and(|n| n >= target)
+    })?;
+    Some((step, target))
 }
 
 /// The last of `least..=most` that `takes` by bisection, `takes` turning false once; none
