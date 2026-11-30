@@ -29,12 +29,11 @@ A fixing needs `reach` from its centre to the edge, and `gap` to the next fixing
 - `reach` = socket radius + 0.8 mm of wall, where socket radius = peg radius + clearance;
 - `gap` = 2 × `reach` + 0.5 mm, so two sockets, or two pillars, never meet.
 
-The candidates on each piece are the cells at least `reach` from the edge. A single fixing
-takes the deepest one. Several take, first, the cell furthest from the candidates' middle
-(one end of the piece), then each time the cell furthest from those already taken (the
-other end, then the widest gaps). A candidate is tried before it is taken. Turned down, it
-and everything within `reach / 2` of it are dropped, and after 64 refusals the piece is
-given up.
+The candidates on each piece are about a thousand cells at least `reach` from the edge, every
+so many of the grid's rows and columns, and the widest. All are tried, side by side, and only
+those that take the fixing stay. A single fixing takes the widest of them. Several take,
+first, the one furthest from their middle (one end of the piece), then each time the one
+furthest from those already taken (the other end, then the widest gaps).
 
 The try sounds the model from the spot into each half: nine rays through the `Bvh`, one at
 the centre and eight round the socket's rim, the least distance counting. The ray runs
@@ -51,7 +50,10 @@ spot is refused if that leaves less than half the peg:
 A magnet is never shortened: a spot not deep enough for it is refused.
 
 An automatic peg is half as wide as the widest circle its piece holds, rounded down to
-0.5 mm and kept within 2–6 mm, and half as long again as it is wide. A keyed set makes its
+0.5 mm and kept within 1.5–6 mm, and half as long again as it is wide. Where fewer fit than
+asked, it is tried half a millimetre narrower, down to the least, and the widest that fits in
+as many places as any did is taken. A piece under 1 % of the largest and under 1 mm across is
+a scrap of the seam, not a piece left bare. A keyed set makes its
 first peg 0.7 times as wide, at least 0.75 mm, so no turn of one half maps the sockets
 onto the pins.
 
@@ -92,7 +94,8 @@ at the band's foot and its top, and walled round every directed edge that has no
 
 A cut along a line (`cutting.md`) joins across its seam as a plane cut does, with every
 fixing standing the one way the halves come apart: the plane's normal in `Seam` (ADR 0471).
-The seam is accepted only where each of its faces faces along that way or lies square to it.
+The seam is accepted only where its faces face along that way or lie square to it, but for
+2 % of its area: slivers at its rim. A loop's seam is its cap, a knife's the sheet it sweeps.
 The lower half's faces lying within 1 µm of it are its cap, drawn flat on the plane. A spot's
 fixing stands at the seam's height over it, read by a ray each way through the seam's `Bvh`.
 Eight more rays round the socket's rim read how far the seam rises or falls against the

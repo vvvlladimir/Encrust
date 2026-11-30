@@ -20,8 +20,15 @@ const CLEAR_MM: Scalar = 0.5;
 /// An automatic peg's diameter as a share of the widest circle its piece of the face
 /// holds, and the bounds it is kept within, mm; its length is half as much again.
 const AUTO_SHARE: Scalar = 0.5;
-const AUTO_DIAMETER_MM: (Scalar, Scalar) = (2.0, 6.0);
+const AUTO_DIAMETER_MM: (Scalar, Scalar) = (1.5, 6.0);
 const AUTO_LENGTH: Scalar = 1.5;
+/// What an automatic peg's diameter is rounded to, and shrunk by where none fits, mm.
+const STEP_MM: Scalar = 0.5;
+
+/// A piece of the face under this share of the largest, and narrower through than twice this,
+/// mm, is a scrap of the seam no fixing was expected on.
+const SCRAP_SHARE: Scalar = 0.01;
+const SCRAP_MM: Scalar = 0.5;
 
 /// The narrower peg of a keyed set, as a share of the others' width, and its least, mm.
 const KEYED_SHARE: Scalar = 0.7;
@@ -155,13 +162,14 @@ pub(crate) fn peg(halves: &Halves<'_>, kind: JointKind, pegs: Pegs, magnets: Mag
 
     let mut placed = Vec::new();
     let mut bare = 0;
-    for cells in section.cells_by_piece() {
-        let (count, fixing) = fixing_for(&section, &cells, kind, pegs, magnets);
-        let spots = spread(&section, &cells, count, fixing.room(), |point| {
-            context.fit(point, &fixing)
-        });
-        bare += usize::from(spots.is_empty());
-        placed.extend(spots.into_iter().map(|(_, placed)| placed));
+    let pieces = section.cells_by_piece();
+    let largest = pieces.iter().map(Vec::len).max().unwrap_or(0);
+    for cells in &pieces {
+        let spots = piece_spots(&section, cells, &context, (kind, pegs, magnets));
+        let scrap = (cells.len() as Scalar) < SCRAP_SHARE * largest as Scalar
+            && widest_mm(&section, cells) < SCRAP_MM;
+        bare += usize::from(spots.is_empty() && !scrap);
+        placed.extend(spots);
     }
     if pegs.keyed && matches!(kind, JointKind::Pins | JointKind::Dowels) && placed.len() > 1 {
         let radius_mm = placed[0].radius_mm;
@@ -175,6 +183,39 @@ pub(crate) fn peg(halves: &Halves<'_>, kind: JointKind, pegs: Pegs, magnets: Mag
         clearance(kind, pegs, magnets),
         bare,
     )
+}
+
+/// What one piece of the face takes: of the sizes it may be, the widest that fits in as many
+/// places as any does.
+fn piece_spots(
+    section: &Section,
+    cells: &[usize],
+    context: &Context<'_>,
+    (kind, pegs, magnets): (JointKind, Pegs, Magnets),
+) -> Vec<Placed> {
+    let (count, mut fixing) = fixing_for(section, cells, kind, pegs, magnets);
+    let shrinks = kind != JointKind::Magnets && pegs.auto_size;
+    let mut best = Vec::new();
+    // Half a millimetre narrower each turn, so the loop ends within the sizes' range.
+    loop {
+        let spots = spread(section, cells, count, fixing.room(), |point| {
+            context.fit(point, &fixing)
+        });
+        if spots.len() > best.len() {
+            best = spots.into_iter().map(|(_, placed)| placed).collect();
+        }
+        let radius_mm = fixing.radius_mm - STEP_MM / 2.0;
+        if best.len() >= count || !shrinks || 2.0 * radius_mm < AUTO_DIAMETER_MM.0 {
+            return best;
+        }
+        fixing.radius_mm = radius_mm;
+        fixing.length_mm = 2.0 * radius_mm * AUTO_LENGTH;
+    }
+}
+
+/// The radius of the widest circle a piece of the face holds, mm.
+fn widest_mm(section: &Section, cells: &[usize]) -> Scalar {
+    (cells.iter().map(|cell| section.distance[*cell])).fold(0.0, Scalar::max)
 }
 
 fn clearance(kind: JointKind, pegs: Pegs, magnets: Magnets) -> Scalar {
@@ -203,13 +244,10 @@ fn fixing_for(
         return (magnets.per_piece as usize, fixing);
     }
     let (diameter_mm, length_mm) = if pegs.auto_size {
-        let widest = cells
-            .iter()
-            .map(|cell| section.distance[*cell])
-            .fold(0.0, Scalar::max);
+        let widest = widest_mm(section, cells);
         let (least, most) = AUTO_DIAMETER_MM;
-        // `widest` is a radius; the diameter is rounded down to 0.5 mm.
-        let diameter = (AUTO_SHARE * 2.0 * widest * 2.0).floor() / 2.0;
+        // `widest` is a radius.
+        let diameter = (AUTO_SHARE * 2.0 * widest / STEP_MM).floor() * STEP_MM;
         let diameter = diameter.clamp(least, most);
         (diameter, AUTO_LENGTH * diameter)
     } else {

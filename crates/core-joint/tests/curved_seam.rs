@@ -8,7 +8,8 @@
 
 use core_csg::Solid;
 use core_geometry::{
-    Bvh, CutLine, Cutter, LineShape, Mesh, Ray, Scalar, Vec3, cuboid, cutter, cylinder,
+    Bvh, LineShape, Mesh, Ray, Scalar, Vec3, cuboid, cylinder, knife_cutter, severed,
+    through_cutter,
 };
 use core_joint::{CutJoined, JointAsked, JointError, JointKind, Joints, join_along};
 
@@ -18,18 +19,42 @@ const CLEARANCE_MM: Scalar = 0.1;
 /// Socket depth past the pin's end, as `pegs.rs` leaves for glue.
 const GLUE_MM: Scalar = 0.2;
 
-/// `model` cut by the cutter of `line`: the cutter, and what is outside it and inside it.
-fn cut_by(model: &Mesh, points: Vec<Vec3>, shape: LineShape) -> (Cutter, Mesh, Mesh) {
-    let bounds = model.aabb().expect("the model has bounds");
-    let cutter = cutter(&CutLine { points, shape }, &bounds).expect("the line cuts");
-    let solid = Solid::new(model).expect("the model is a solid");
-    let blade = Solid::new(&cutter.mesh).expect("a cutter is a solid");
-    let rest = solid.difference(&blade).expect("the rest is cut").mesh();
-    let part = solid.intersection(&blade).expect("the part is cut").mesh();
-    (cutter, rest, part)
+/// A cut's seam and the way its part comes off, what is left of the model and the part.
+struct Cut {
+    seam: Mesh,
+    toward_part: Option<Vec3>,
+    rest: Mesh,
+    part: Mesh,
 }
 
-fn joined(model: &Mesh, (cutter, rest, part): (Cutter, Mesh, Mesh), kind: JointKind) -> CutJoined {
+/// `model` cut along the line of `points`.
+fn cut_by(model: &Mesh, points: &[Vec3], shape: LineShape) -> Cut {
+    let bounds = model.aabb().expect("the model has bounds");
+    let cutter = match shape {
+        LineShape::Knife { toward } => knife_cutter(points, toward, &bounds),
+        LineShape::Through { toward } => through_cutter(points, toward, &bounds),
+        LineShape::Loop => {
+            let cut = severed(model, points).expect("the loop cuts");
+            return Cut {
+                seam: cut.seam,
+                toward_part: Some(cut.toward_part),
+                rest: cut.rest,
+                part: cut.part,
+            };
+        }
+    }
+    .expect("the line cuts");
+    let solid = Solid::new(model).expect("the model is a solid");
+    let blade = Solid::new(&cutter.mesh).expect("a cutter is a solid");
+    Cut {
+        rest: solid.difference(&blade).expect("the rest is cut").mesh(),
+        part: solid.intersection(&blade).expect("the part is cut").mesh(),
+        seam: cutter.seam,
+        toward_part: cutter.toward_part,
+    }
+}
+
+fn joined(model: &Mesh, cut: Cut, kind: JointKind) -> CutJoined {
     let asked = JointAsked {
         per_piece: Some(1),
         clearance_mm: Some(CLEARANCE_MM),
@@ -39,33 +64,35 @@ fn joined(model: &Mesh, (cutter, rest, part): (Cutter, Mesh, Mesh), kind: JointK
     let joints = Joints::asked(Some(kind), &asked);
     join_along(
         model,
-        (rest, part),
-        (cutter.toward_part, &cutter.seam),
+        (cut.rest, cut.part),
+        (cut.toward_part, &cut.seam),
         Some(&joints),
     )
 }
 
-/// A 5 mm bar 40 mm tall, and 16 points round it 30 mm up.
+/// A 5 mm bar 40 mm tall, and 48 points round it 30 mm up, half a millimetre up and down.
 fn bar_and_loop() -> (Mesh, Vec<Vec3>) {
     let bar = cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 40.0), 5.0, 64);
-    let round = (0..16)
+    let round = (0..48)
         .map(|step| {
-            let turn = std::f32::consts::TAU * step as Scalar / 16.0;
-            Vec3::new(5.0 * turn.cos(), 5.0 * turn.sin(), 30.0)
+            let turn = std::f32::consts::TAU * step as Scalar / 48.0;
+            let z = 30.0 + 0.5 * (2.0 * turn).sin();
+            Vec3::new(5.0 * turn.cos(), 5.0 * turn.sin(), z)
         })
         .collect();
     (bar, round)
 }
 
 #[test]
-fn a_pin_on_a_domed_seam_stands_along_the_bar_on_the_domes_top() {
+fn a_pin_on_a_waved_seam_stands_along_the_bar_on_the_seam() {
     let (bar, round) = bar_and_loop();
-    let cut = cut_by(&bar, round, LineShape::Loop { bulge: 0.2 });
-    let peak = (cut.1.vertices.iter())
-        .map(|vertex| vertex.z)
-        .fold(Scalar::MIN, Scalar::max);
+    let cut = cut_by(&bar, &round, LineShape::Loop);
+    let peak = Bvh::build(&cut.seam)
+        .raycast(&Ray::new(Vec3::new(0.0, 0.0, 60.0), Vec3::NEG_Z))
+        .map(|hit| 60.0 - hit.t)
+        .expect("the seam crosses the bar's axis");
     let done = joined(&bar, cut, JointKind::Pins);
-    assert_eq!(done.unjoined, None, "a dome over a bar takes a pin");
+    assert_eq!(done.unjoined, None, "a wave across a bar takes a pin");
     assert_eq!(done.joined.placed, 1);
 
     let tip_z = (done.joined.below.vertices.iter())
@@ -74,7 +101,7 @@ fn a_pin_on_a_domed_seam_stands_along_the_bar_on_the_domes_top() {
     let expected = peak + PIN_MM[1];
     assert!(
         (tip_z - expected).abs() < 0.05,
-        "the pin stands {} mm on the dome's {peak} mm top, to {expected}, got {tip_z}",
+        "the pin stands {} mm on the seam at {peak} mm, to {expected}, got {tip_z}",
         PIN_MM[1]
     );
     let tip: Vec<Vec3> = (done.joined.below.vertices.iter())
@@ -89,12 +116,13 @@ fn a_pin_on_a_domed_seam_stands_along_the_bar_on_the_domes_top() {
 }
 
 #[test]
-fn a_socket_in_a_domed_seam_is_as_deep_as_on_a_flat_cut() {
+fn a_socket_in_a_waved_seam_is_as_deep_as_on_a_flat_cut() {
     let (bar, round) = bar_and_loop();
-    let cut = cut_by(&bar, round, LineShape::Loop { bulge: 0.2 });
-    let peak = (cut.1.vertices.iter())
-        .map(|vertex| vertex.z)
-        .fold(Scalar::MIN, Scalar::max);
+    let cut = cut_by(&bar, &round, LineShape::Loop);
+    let peak = Bvh::build(&cut.seam)
+        .raycast(&Ray::new(Vec3::new(0.0, 0.0, 60.0), Vec3::NEG_Z))
+        .map(|hit| 60.0 - hit.t)
+        .expect("the seam crosses the bar's axis");
     let done = joined(&bar, cut, JointKind::Pins);
     let floor = Bvh::build(&done.joined.above)
         .raycast(&Ray::new(Vec3::new(0.0, 0.0, peak - 2.0), Vec3::Z))
@@ -103,7 +131,7 @@ fn a_socket_in_a_domed_seam_is_as_deep_as_on_a_flat_cut() {
     let expected = peak + PIN_MM[1] + CLEARANCE_MM + GLUE_MM;
     assert!(
         (floor - expected).abs() < 0.05,
-        "the socket goes the pin's length, clearance and glue past the dome, to {expected}, got {floor}"
+        "the socket goes the pin's length, clearance and glue past the seam, to {expected}, got {floor}"
     );
 }
 
@@ -119,7 +147,7 @@ fn a_knife_that_doubles_back_along_its_chord_takes_no_joint() {
     ];
     let cut = cut_by(
         &block,
-        line,
+        &line,
         LineShape::Knife {
             toward: Vec3::NEG_Z,
         },
@@ -135,7 +163,7 @@ fn a_straight_knife_takes_pins_across_it() {
     let line = vec![Vec3::new(10.0, -1.0, 20.0), Vec3::new(10.0, 21.0, 20.0)];
     let cut = cut_by(
         &block,
-        line,
+        &line,
         LineShape::Knife {
             toward: Vec3::NEG_Z,
         },
@@ -156,7 +184,7 @@ fn a_cut_through_comes_apart_no_one_way() {
     ];
     let cut = cut_by(
         &block,
-        square,
+        &square,
         LineShape::Through {
             toward: Vec3::NEG_Z,
         },
@@ -168,7 +196,7 @@ fn a_cut_through_comes_apart_no_one_way() {
 #[test]
 fn a_key_is_refused_on_a_curved_seam() {
     let (bar, round) = bar_and_loop();
-    let cut = cut_by(&bar, round, LineShape::Loop { bulge: 0.2 });
+    let cut = cut_by(&bar, &round, LineShape::Loop);
     let done = joined(&bar, cut, JointKind::Key);
     assert_eq!(done.unjoined, Some(JointError::CurvedKey));
 }

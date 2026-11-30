@@ -1,9 +1,9 @@
-//! The closed body, the cutter, that a cut along a drawn line takes out of a model: a sheet
-//! swept along the view for a knife, a film spanned over a loop; see `docs/design/cutting.md`.
+//! What a cut along a drawn line runs along: the closed body a knife or a cut through sweeps
+//! along the view, the sheet through a loop; see `docs/design/cutting.md`.
 
-mod film;
 mod knife;
-mod subdivide;
+pub(crate) mod loop_ring;
+pub(crate) mod sheet;
 #[cfg(test)]
 mod tests;
 
@@ -28,9 +28,8 @@ pub struct CutLine {
 pub enum LineShape {
     /// An open line swept along `toward`, the way it was seen drawn.
     Knife { toward: Vec3 },
-    /// A closed loop and the film spanned over it, domed by `bulge` of its inner reach
-    /// toward the part, or away from it where negative.
-    Loop { bulge: Scalar },
+    /// A closed loop and the smooth sheet through it.
+    Loop,
     /// A closed loop pressed along `toward` through the whole model.
     Through { toward: Vec3 },
 }
@@ -53,25 +52,31 @@ pub enum CutLineError {
 pub struct Cutter {
     /// Closed and wound outward; what of the model is inside it is the part's side.
     pub mesh: Mesh,
-    /// The surface the cut runs along. A loop's first `film_faces` faces span the loop and
-    /// the rest carry it out past the model; a knife's or a cut through's is a sheet.
+    /// The sheet the cut runs along.
     pub seam: Mesh,
-    pub film_faces: usize,
     /// Unit, the way the part comes off the rest; none for a cut through.
     pub toward_part: Option<Vec3>,
 }
 
-/// The cutter for `line` over a model inside `bounds`; see `docs/design/cutting.md`.
+/// The cutter of a knife drawn through `points`, seen along `toward`, over a model inside
+/// `bounds`; see `docs/design/cutting.md`.
 ///
 /// [`CutLineError::TooFewPoints`] where the line has too few points apart,
-/// [`CutLineError::SelfCrossing`] where it crosses itself, [`CutLineError::FlatLoop`]
-/// where a loop encloses nothing and [`CutLineError::NoDirection`] where `toward` is zero.
-pub fn cutter(line: &CutLine, bounds: &Aabb) -> Result<Cutter, CutLineError> {
-    match line.shape {
-        LineShape::Knife { toward } => knife::knife(&line.points, toward, bounds),
-        LineShape::Through { toward } => knife::through(&line.points, toward, bounds),
-        LineShape::Loop { bulge } => film::looped(&line.points, bulge, bounds),
-    }
+/// [`CutLineError::SelfCrossing`] where it crosses itself and [`CutLineError::NoDirection`]
+/// where `toward` is zero.
+pub fn knife_cutter(points: &[Vec3], toward: Vec3, bounds: &Aabb) -> Result<Cutter, CutLineError> {
+    knife::knife(points, toward, bounds)
+}
+
+/// The cutter of the closed loop of `points` pressed along `toward` through a model inside
+/// `bounds`; its errors are [`knife_cutter`]'s, and [`CutLineError::FlatLoop`] where the loop
+/// encloses nothing.
+pub fn through_cutter(
+    points: &[Vec3],
+    toward: Vec3,
+    bounds: &Aabb,
+) -> Result<Cutter, CutLineError> {
+    knife::through(points, toward, bounds)
 }
 
 /// Nearer than this, mm, a face lies on the surface a cut ran along.
@@ -130,11 +135,11 @@ fn shadow(bounds: &Aabb, frame: &Frame, line: &[Vec2]) -> (Vec2, Vec2) {
 
 /// Square axes across `along`, and the projection of a point onto them from `origin`.
 #[derive(Debug, Clone, Copy)]
-struct Frame {
-    origin: Vec3,
-    u: Vec3,
-    v: Vec3,
-    along: Vec3,
+pub(crate) struct Frame {
+    pub origin: Vec3,
+    pub u: Vec3,
+    pub v: Vec3,
+    pub along: Vec3,
 }
 
 impl Frame {
@@ -148,12 +153,12 @@ impl Frame {
         }
     }
 
-    fn flat(&self, point: Vec3) -> Vec2 {
+    pub fn flat(&self, point: Vec3) -> Vec2 {
         let offset = point - self.origin;
         Vec2::new(offset.dot(self.u), offset.dot(self.v))
     }
 
-    fn lift(&self, point: Vec2, height: Scalar) -> Vec3 {
+    pub fn lift(&self, point: Vec2, height: Scalar) -> Vec3 {
         self.origin + self.u * point.x + self.v * point.y + self.along * height
     }
 }

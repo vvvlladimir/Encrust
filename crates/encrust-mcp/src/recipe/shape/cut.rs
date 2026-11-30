@@ -115,7 +115,7 @@ pub struct Cut {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum LineKind {
-    /// A closed loop round what comes off, cut along the film spanned over it.
+    /// A closed loop round what comes off, cut along a smooth sheet spanned over it.
     Loop,
     /// An open line, cut through the whole model along `toward` as a knife does.
     Knife,
@@ -129,9 +129,6 @@ pub struct CutAlong {
     pub line: LineKind,
     /// The points on the model, mm; a loop's are walked over its surface.
     pub points_mm: Vec<[f32; 3]>,
-    /// How far a loop's film domes into the part, a share of its reach in; negative into the rest.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bulge: Option<f32>,
     /// The way a knife's or a cut through's line is seen and pressed; straight down where unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub toward: Option<[f32; 3]>,
@@ -193,9 +190,7 @@ impl CutAlong {
     pub fn edit(&self, object: ObjectId) -> Edit {
         let toward = self.toward.unwrap_or([0.0, 0.0, -1.0]).into();
         let shape = match self.line {
-            LineKind::Loop => LineShape::Loop {
-                bulge: self.bulge.unwrap_or(0.0),
-            },
+            LineKind::Loop => LineShape::Loop,
             LineKind::Knife => LineShape::Knife { toward },
             LineKind::Through => LineShape::Through { toward },
         };
@@ -214,9 +209,6 @@ impl CutAlong {
     pub(in crate::recipe) fn push_flags(&self, flags: &mut Vec<String>) {
         let points: Vec<String> = self.points_mm.iter().map(|point| triple(*point)).collect();
         flags.push(format!("--cut-{}={}", kebab(&self.line), points.join(" ")));
-        if let (LineKind::Loop, Some(bulge)) = (self.line, self.bulge) {
-            flags.push(format!("--cut-bulge={bulge}"));
-        }
         if let (LineKind::Knife | LineKind::Through, Some(toward)) = (self.line, self.toward) {
             flags.push(format!("--cut-toward={}", triple(toward)));
         }

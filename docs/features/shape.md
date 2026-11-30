@@ -40,10 +40,9 @@ Part of [what Encrust can do](../features.md).
   press Enter to close the line, Backspace takes the last point back and Esc clears it.
   While the line is drawn the model is washed in two colours, the part and the rest, and a
   loop shows its film, all read off the drawing thread. A closed line cuts **Across** a
-  film or **Through**; the film's **Dome** and its side are set under it. A knife along an open line,
-  through the whole model as it is seen; a loop round a wrist, neck or belt, cut along a film
-  spanned over it and domed either way if asked, which cuts off the smaller side and leaves
-  the rest of the model whole; or a loop pressed straight through. Hollow models are cut
+  smooth sheet or **Through**. A knife along an open line, through the whole model as it is
+  seen; a loop round a wrist, neck or belt, cut along a smooth sheet spanned over it, which
+  cuts off the smaller side and leaves the rest of the model whole; or a loop pressed straight through. Hollow models are cut
   with their cavity. A line that crosses itself, or cuts nothing off, is refused. Pins,
   dowels and magnets join the two sides, all standing the one way the part comes off; a
   seam that does not come apart one way, such as a knife drawn as an S, is cut and left

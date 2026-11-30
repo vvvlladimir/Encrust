@@ -109,7 +109,7 @@ fn a_line_of_one_point_cannot_cut() {
         object: CUBE,
         line: CutLine {
             points: vec![Vec3::splat(5.0)],
-            shape: LineShape::Loop { bulge: 0.0 },
+            shape: LineShape::Loop,
         },
         keep: Keep::Both,
         joints: Joints::default(),

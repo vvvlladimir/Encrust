@@ -82,12 +82,8 @@ fn a_straight_knife_cuts_as_the_plane_through_it() {
 #[test]
 fn a_flat_loop_round_a_bar_cuts_as_the_plane_through_it() {
     let bar = cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 40.0), 5.0, 64);
-    let looped = along(
-        &bar,
-        round(0.0, 0.0, 5.0, 30.0, 16),
-        LineShape::Loop { bulge: 0.0 },
-    )
-    .expect("a loop round a bar cuts");
+    let looped = along(&bar, round(0.0, 0.0, 5.0, 30.0, 16), LineShape::Loop)
+        .expect("a loop round a bar cuts");
     let halves = cut(&bar, Plane::at(Vec3::Z, 30.0).expect("z is a direction"));
     assert_sound(&looped);
     near(
@@ -110,34 +106,6 @@ fn a_flat_loop_round_a_bar_cuts_as_the_plane_through_it() {
 }
 
 #[test]
-fn a_domed_loop_loses_and_doubles_nothing() {
-    let bar = cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 40.0), 5.0, 64);
-    let whole = volume(&bar);
-    for bulge in [-0.4, 0.3] {
-        let looped = along(
-            &bar,
-            round(0.0, 0.0, 5.0, 30.0, 16),
-            LineShape::Loop { bulge },
-        )
-        .expect("a domed loop cuts");
-        assert_sound(&looped);
-        let both = volume(&looped.parted.part) + volume(&looped.parted.rest);
-        near(
-            both,
-            whole,
-            1e-3,
-            &format!("both sides of a {bulge} dome make the bar"),
-        );
-        let flat = whole / 4.0;
-        let part = volume(&looped.parted.part);
-        assert!(
-            (part < flat) == (bulge > 0.0),
-            "a dome into the part leaves it less than the flat 10 mm, away more: {part} against {flat}"
-        );
-    }
-}
-
-#[test]
 fn loops_tilted_any_way_round_a_ball_lose_nothing() {
     let globe = ball(Vec3::ZERO, 10.0, 32, 48);
     let whole = volume(&globe);
@@ -152,7 +120,7 @@ fn loops_tilted_any_way_round_a_ball_lose_nothing() {
                 axis * height + (across * turn.cos() + up * turn.sin()) * radius
             })
             .collect();
-        let looped = along(&globe, points, LineShape::Loop { bulge: 0.2 }).expect("it cuts");
+        let looped = along(&globe, points, LineShape::Loop).expect("it cuts");
         assert_sound(&looped);
         let both = volume(&looped.parted.part) + volume(&looped.parted.rest);
         near(
@@ -172,12 +140,8 @@ fn a_hollow_ball_cut_round_its_middle_gives_two_hollow_halves() {
     }
     let mut shell = ball(Vec3::ZERO, 10.0, 32, 48);
     shell.append(&cavity);
-    let looped = along(
-        &shell,
-        round(0.0, 0.0, 10.0, 0.0, 24),
-        LineShape::Loop { bulge: 0.0 },
-    )
-    .expect("a loop round a hollow ball cuts");
+    let looped = along(&shell, round(0.0, 0.0, 10.0, 0.0, 24), LineShape::Loop)
+        .expect("a loop round a hollow ball cuts");
     assert_sound(&looped);
     let half = volume(&shell) / 2.0;
     near(
@@ -208,7 +172,7 @@ fn what_the_skirt_catches_beside_the_loop_stays_with_the_rest() {
         Vec3::new(8.0, 8.0, 25.0),
         Vec3::new(2.0, 8.0, 25.0),
     ];
-    let looped = along(&model, square, LineShape::Loop { bulge: 0.0 }).expect("it cuts");
+    let looped = along(&model, square, LineShape::Loop).expect("it cuts");
     assert_sound(&looped);
     near(
         volume(&looped.parted.part),
@@ -278,6 +242,23 @@ fn an_open_mesh_is_refused_by_the_exact_cut() {
         },
     )
     .expect_err("open");
+    assert!(
+        matches!(error, VolumeError::Csg(CsgError::NotSolid(_))),
+        "{error:?}"
+    );
+}
+
+#[test]
+fn an_open_mesh_is_refused_by_a_loop_across_its_hole() {
+    let mut bar = cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 40.0), 5.0, 64);
+    let wall = (bar.faces.iter())
+        .position(|face| {
+            let heights = face.map(|at| bar.vertices[at as usize].z);
+            heights.contains(&0.0) && heights.contains(&40.0)
+        })
+        .expect("a bar has walls");
+    bar.faces.remove(wall);
+    let error = along(&bar, round(0.0, 0.0, 5.0, 30.0, 16), LineShape::Loop).expect_err("open");
     assert!(
         matches!(error, VolumeError::Csg(CsgError::NotSolid(_))),
         "{error:?}"

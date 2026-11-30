@@ -57,8 +57,9 @@ each.
 
 ## Cut along a line
 
-A line is cut by a closed body, the cutter: what of the model is inside it is the part, the
-rest is outside, both taken by exact booleans so the seam is one surface on both sides.
+A knife and a cut through take a closed body, the cutter, out of the model: what is inside it
+is the part, the rest is outside, both taken by exact booleans so the seam is one surface on
+both sides. A loop is cut on its own, below.
 
 A **knife** is seen along `toward`: its points are projected onto the plane square to it,
 points nearer than a micrometre there merged. Its first and last sides are carried on to a
@@ -69,43 +70,51 @@ margin of 1 mm and 5 % of its diagonal. The part comes off square to the line's 
 line alone sweeps, a cut through's the loop's walls (`joints.md`, "A curved seam").
 A **cut through** is the same sweep of the closed loop, turned anticlockwise.
 
+## A loop
+
 A **loop** is first walked over the welded model from point to point by `surface_path`; a
-step between surfaces no edge joins goes straight. It is thinned to points at least 1/128 of
-its perimeter apart. Its normal is Newell's, its sum of corner cross products about the
-mean, which is defined for any loop that is not flat; under 10⁻⁴ of the perimeter squared of
-area it is `FlatLoop`. The normal is turned to the side the model's box reaches less far
-past the loop's plane, and that side is the part's. In the plane's frame the loop is a ring
-with a height at each corner, refused where it crosses itself.
+step between surfaces no edge joins goes straight. `severed` (`core_geometry::sever`) then
+splits the model's own triangles along a smooth sheet through it, with no boolean (ADR 0473).
 
-The film is the ring filled by `triangulate`. The skirt is the ring filled as a hole in a
-square round the model's shadow, its corners at height zero. Every triangle of both is cut
-into a grid of `n × n`, `n` the film's longest side over the thinned step, at most 8. A
-point a side of two triangles shares is made once, from the lower corner, so the grid has no
-cracks. A point inside the ring takes the corners' heights by mean value coordinates, each
-corner weighted by `(tan(α₋/2) + tan(α₊/2)) / r`, `α` the angles its two sides span from the
-point and `r` its distance. That needs no solve, passes through the ring and holds for any
-simple ring. A point on a side of the ring, or outside it, takes its triangle's corners'
-heights straight. The dome adds `bulge × reach × s(2 − s)` inside, `s` a point's distance to
-the ring over the greatest such distance, `reach`. That is zero on the ring and `bulge × reach`
-at the middle, with no kink there. The cutter is that sheet
-extruded up past the model's far side and the dome's top.
+**The ring.** The loop is thinned to points at least 1/128 of its perimeter apart. Its normal
+is Newell's, the sum of its corners' cross products about their mean; under 10⁻⁴ of the
+perimeter squared of area it is `FlatLoop`. Seen along it the loop is a ring with a height at
+each corner. A knot up to a tenth of the perimeter long is cut out; a ring that still crosses
+itself is evened out by at most 28 rounds of averaging, fewer on one of few points, and then
+refused.
 
-The skirt cuts what it crosses beside the loop, such as a second limb or a shoulder above a
-neck's loop. A piece the cutter holds is the part's only where the area of its faces lying
-within 1 µm of the film is greater than of those on the skirt, read through a `Bvh` of the
-sheet. Any other is the rest's, and the rest is the model less the part, never a union
-(the reason is in `parts.md`, "A marked part"). This box-and-sort step is
-`parts/cutter.rs`, which `part_off` uses too.
+**The sheet** is heights on a grid of 64 cells across the ring and 13 past it. Cells the line
+runs through are drawn to its height with weight 20, against 1 for each neighbour. Cells
+outside are drawn, with weight 0.5, to the line's height plus the lean of the surface's normal
+there, at most 0.8 rad, so the sheet leaves the model across its surface rather than along
+it. 400 sweeps of over-relaxation settle it. Inside, it is as level as its rim lets it be.
+
+**The split.** Triangles the sheet may cross are first halved, at most seven times, until no
+side is over three cells, both faces at an edge reading the halving. A vertex within 1 µm of
+the sheet counts as over it. Each crossed edge gives one point, found by bisection and kept
+1 µm off both ends, so no triangle has no area and the two faces at the edge share the point.
+
+**Which lines cut.** The points chain into lines. The loop's is the longest within 8 % of the
+ring round material, running for at least 35 % of the loop. Lines inside it, a cavity's or a
+lattice's, go with it. Faces are joined across every edge but those lines' segments: what is
+over them is the part. Where the two sides are still joined, every line of the sheet cuts, as
+long as more of their length is inside the ring than out, and only lines between part and rest
+are kept. So a second limb in the sheet's way is never touched. A shell no line crosses goes
+with the part if a vertex of it lies inside. The side of less surface is the part.
+
+**The cap.** The lines close into rings, filled across the plane. Inner edges over three cells
+are halved and turned to the Delaunay side, each point made stands on the sheet, and the
+rings' own edges are never touched. Both sides take the same cap, one turned over. Rings that
+cross each other, of a model that crosses itself, are filled one by one: the caps overlap, but
+leave no hole. A line that does not close is `SeverError::Open`.
 
 ## Preview
 
-While a line is drawn, `preview_along` reads what its cut would leave each side without
-cutting: the same cutter, built from the welded model, and each face by whether its centre
-lies inside it, by the cutter's winding number. For a loop, the faces inside are joined into
-pieces across shared edges, and a piece is the part's only where more of its rim, the faces
-beside one outside, lies within a face's length of the film than of the skirt: the sort the
-cut makes, read on faces. A rim the cutter's walls cross is near neither and counts for none.
-The faces are handed back as the model's own, by the faces welding dropped.
+While a line is drawn, `preview_along` reads what its cut would leave each side. A loop is cut
+as the cut does it, and a face goes to the side most of its area went to; the seam is the film
+shown. A knife's or a cut through's cutter is built, and each face read by whether its centre
+lies inside it, by the cutter's winding number. The faces are handed back as the model's own,
+by the faces welding dropped.
 
 ## The split
 

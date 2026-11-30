@@ -8,6 +8,10 @@ use crate::error::JointError;
 /// Under this cosine to the way the halves pull apart, a face of a seam stands square to it.
 const SQUARE_COS: Scalar = 1e-3;
 
+/// The most of a seam that may face the other way and still come apart: slivers at its rim,
+/// where the line it was cut along doubles back on itself, not a fold.
+const TURNED_SHARE: Scalar = 0.02;
+
 /// Points round a fixing's rim the seam's rise under it is read at.
 const RIM_POINTS: usize = 8;
 
@@ -35,21 +39,20 @@ impl Seam {
     /// or none of it either way: the halves would not come straight apart along one line.
     pub fn curved(toward: Vec3, surface: &Mesh) -> Result<Self, JointError> {
         let normal = toward.try_normalize().ok_or(JointError::NotRelief)?;
-        let facing = surface.triangles().filter_map(|triangle| {
-            let cos = triangle
-                .normal_unnormalized()
-                .normalize_or_zero()
-                .dot(normal);
-            (cos.abs() > SQUARE_COS).then_some(cos > 0.0)
-        });
-        let (mut along, mut against) = (false, false);
-        for ahead in facing {
-            along |= ahead;
-            against |= !ahead;
+        let (mut along, mut against) = (0.0, 0.0);
+        for triangle in surface.triangles() {
+            let turned = triangle.normal_unnormalized();
+            let cos = turned.normalize_or_zero().dot(normal);
+            if cos > SQUARE_COS {
+                along += turned.length();
+            } else if cos < -SQUARE_COS {
+                against += turned.length();
+            }
         }
+        let one_way = along.min(against) <= TURNED_SHARE * along.max(against);
         let point = surface.aabb().map(|bounds| bounds.center());
         match point {
-            Some(point) if along != against => Ok(Self {
+            Some(point) if one_way && along.max(against) > 0.0 => Ok(Self {
                 plane: Plane { point, normal },
                 surface: Some(Bvh::build(surface)),
             }),

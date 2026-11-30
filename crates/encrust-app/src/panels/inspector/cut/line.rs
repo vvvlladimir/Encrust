@@ -7,12 +7,7 @@ use crate::cut::{CutTool, Preview};
 use crate::i18n::tr;
 use crate::measure::Snap;
 use crate::scene::SceneObject;
-use crate::ui::{
-    Segment, Segmented, describe, hint, icon, number_row, readings, secondary_button, switch,
-};
-
-/// Percent per point of drag on the dome.
-const BULGE_STEP: f64 = 1.0;
+use crate::ui::{Segment, Segmented, describe, hint, icon, readings, secondary_button};
 
 /// What a click is caught by, how far the line has got on `object`, and taking it back.
 pub fn drawing(ui: &mut egui::Ui, cut: &mut CutTool, object: &SceneObject) {
@@ -63,8 +58,7 @@ fn snap(ui: &mut egui::Ui, chosen: &mut Snap) {
     describe(ui, &tr!("cut-snap-note"));
 }
 
-/// Whether a closed line cuts across a film spanned over it or straight through, and how the
-/// film domes.
+/// Whether a closed line cuts across a sheet spanned over it or straight through.
 pub fn shape(ui: &mut egui::Ui, line: &mut LineSettings) {
     let shapes = [
         Segment::new(false, tr!("cut-line-film")),
@@ -79,18 +73,4 @@ pub fn shape(ui: &mut egui::Ui, line: &mut LineSettings) {
         return;
     }
     describe(ui, &tr!("cut-line-film-note"));
-    let mut percent = line.bulge * 100.0;
-    if number_row(
-        ui,
-        &tr!("cut-line-bulge"),
-        &mut percent,
-        "%",
-        BULGE_STEP,
-        0.0..=100.0,
-        0,
-    ) {
-        line.bulge = percent / 100.0;
-    }
-    switch(ui, &mut line.flipped, &tr!("cut-line-flipped"));
-    describe(ui, &tr!("cut-line-flipped-note"));
 }

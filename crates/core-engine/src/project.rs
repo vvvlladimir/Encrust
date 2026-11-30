@@ -351,15 +351,11 @@ pub struct CutState {
 }
 
 /// What a closed line drawn on a model cuts along.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LineSettings {
     /// The loop is pressed straight through the model along the view, as a cutter.
     pub through: bool,
-    /// How far the film over the loop domes, a share of the loop's inner reach.
-    pub bulge: Scalar,
-    /// The dome bulges away from the part rather than toward it.
-    pub flipped: bool,
 }
 
 impl LineSettings {
@@ -368,13 +364,7 @@ impl LineSettings {
         match (closed, self.through) {
             (false, _) => LineShape::Knife { toward },
             (true, true) => LineShape::Through { toward },
-            (true, false) => LineShape::Loop {
-                bulge: if self.flipped {
-                    -self.bulge
-                } else {
-                    self.bulge
-                },
-            },
+            (true, false) => LineShape::Loop,
         }
     }
 }

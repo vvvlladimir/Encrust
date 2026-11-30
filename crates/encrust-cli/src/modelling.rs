@@ -125,21 +125,10 @@ pub struct ModelArgs {
     #[arg(long, value_name = "AXIS:MM", value_parser = cut_at, allow_hyphen_values = true)]
     pub cut: Option<(Axis, Scalar)>,
 
-    /// Cut off what a closed loop of points on the model closes round, along the film
+    /// Cut off what a closed loop of points on the model closes round, along the sheet
     /// spanned over it: "X,Y,Z X,Y,Z …", plate millimetres, walked over the surface.
     #[arg(long, value_name = "POINTS", value_parser = points, allow_hyphen_values = true)]
     pub cut_loop: Option<Points>,
-
-    /// How far the loop's film domes into the part, as a share of its reach in from the loop;
-    /// negative domes it into the rest.
-    #[arg(
-        long,
-        value_name = "SHARE",
-        default_value_t = 0.0,
-        allow_hyphen_values = true,
-        requires = "cut_loop"
-    )]
-    pub cut_bulge: Scalar,
 
     /// Cut along an open line of points as a knife does, through the whole model along
     /// --cut-toward: "X,Y,Z X,Y,Z …", plate millimetres.
@@ -239,12 +228,7 @@ impl ModelArgs {
     pub fn line(&self) -> Option<CutLine> {
         let toward = self.cut_toward.unwrap_or(Vec3::NEG_Z);
         let (points, shape) = match (&self.cut_loop, &self.cut_knife, &self.cut_through) {
-            (Some(points), _, _) => (
-                points,
-                LineShape::Loop {
-                    bulge: self.cut_bulge,
-                },
-            ),
+            (Some(points), _, _) => (points, LineShape::Loop),
             (_, Some(points), _) => (points, LineShape::Knife { toward }),
             (_, _, Some(points)) => (points, LineShape::Through { toward }),
             _ => return None,

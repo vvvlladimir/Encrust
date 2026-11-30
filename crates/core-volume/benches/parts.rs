@@ -47,7 +47,7 @@ fn benchmarks(c: &mut Criterion) {
     });
     group.finish();
 
-    // A loop round a 20 mm ball 10 mm above its middle, domed a fifth of its reach.
+    // A loop round a 20 mm ball 10 mm above its middle.
     let around: Vec<Vec3> = (0..24)
         .map(|step| {
             let turn = std::f32::consts::TAU * step as Scalar / 24.0;
@@ -60,7 +60,7 @@ fn benchmarks(c: &mut Criterion) {
         .collect();
     let line = CutLine {
         points: around,
-        shape: LineShape::Loop { bulge: 0.2 },
+        shape: LineShape::Loop,
     };
     let mut group = c.benchmark_group("cut_along");
     group.sample_size(10);

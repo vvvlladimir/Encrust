@@ -1,10 +1,10 @@
 use core_geometry::{Scalar, Vec2};
+use rayon::prelude::*;
 
 use crate::section::Section;
 
-/// Spots one piece gives up on after this many have been turned down: the piece is
-/// too thin through for a socket nearly everywhere, and trying every cell is not worth it.
-const MOST_REFUSALS: usize = 64;
+/// Spots one piece is tried at, about: a coarser grid over a bigger piece.
+const MOST_TRIED: usize = 1024;
 
 /// What a spot must have round it, mm.
 #[derive(Debug, Clone, Copy)]
@@ -18,44 +18,56 @@ pub(crate) struct Room {
 /// Up to `count` spots on one piece of `section`, made of `cells`, each with the `room`
 /// it needs and taken by `fits`, spread as far apart as the piece allows.
 ///
-/// One spot goes where the piece is widest. More start from the two ends of the piece
-/// and add the cell furthest from those already taken; see `docs/design/joints.md`.
-pub(crate) fn spread<T>(
+/// One spot goes where the piece is widest. More start from the two ends of what takes them
+/// and add the spot furthest from those already taken; see `docs/design/joints.md`.
+pub(crate) fn spread<T: Copy + Send + Sync>(
     section: &Section,
     cells: &[usize],
     count: usize,
     room: Room,
-    mut fits: impl FnMut(Vec2) -> Option<T>,
+    fits: impl Fn(Vec2) -> Option<T> + Sync,
 ) -> Vec<(Vec2, T)> {
-    let mut open: Vec<Candidate> = cells
-        .iter()
-        .filter(|cell| section.distance[**cell] >= room.reach_mm)
-        .map(|cell| Candidate {
-            point: section.point(*cell),
-            depth: section.distance[*cell],
-            gap: Scalar::MAX,
+    let mut open: Vec<(Candidate, T)> = (tried(section, cells, room.reach_mm).par_iter())
+        .filter_map(|cell| {
+            let point = section.point(*cell);
+            let candidate = Candidate {
+                point,
+                depth: section.distance[*cell],
+                gap: Scalar::MAX,
+            };
+            Some((candidate, fits(point)?))
         })
         .collect();
     let mut taken = Vec::new();
-    let mut refusals = 0;
-    while taken.len() < count && refusals < MOST_REFUSALS {
+    while taken.len() < count {
         let Some(best) = next(&open, taken.len(), count) else {
             break;
         };
-        let point = open[best].point;
-        if let Some(fit) = fits(point) {
-            taken.push((point, fit));
-            for candidate in &mut open {
-                candidate.gap = candidate.gap.min(candidate.point.distance(point));
-            }
-            open.retain(|candidate| candidate.gap >= room.gap_mm);
-        } else {
-            refusals += 1;
-            let near = room.reach_mm / 2.0;
-            open.retain(|candidate| candidate.point.distance(point) > near);
+        let (Candidate { point, .. }, fit) = open[best];
+        taken.push((point, fit));
+        for (candidate, _) in &mut open {
+            candidate.gap = candidate.gap.min(candidate.point.distance(point));
         }
+        open.retain(|(candidate, _)| candidate.gap >= room.gap_mm);
     }
     taken
+}
+
+/// The cells of `cells` at least `reach_mm` from the edge a spot is tried at: every so many of
+/// the grid's rows and columns, and the widest place.
+fn tried(section: &Section, cells: &[usize], reach_mm: Scalar) -> Vec<usize> {
+    let wide: Vec<usize> = (cells.iter().copied())
+        .filter(|cell| section.distance[*cell] >= reach_mm)
+        .collect();
+    let step = ((wide.len() as Scalar / MOST_TRIED as Scalar).sqrt().ceil() as usize).max(1);
+    let widest =
+        (wide.iter().copied()).max_by(|a, b| section.distance[*a].total_cmp(&section.distance[*b]));
+    (wide.iter().copied())
+        .filter(|cell| {
+            let (row, column) = (cell / section.width, cell % section.width);
+            (row % step == 0 && column % step == 0) || Some(*cell) == widest
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -69,17 +81,20 @@ struct Candidate {
 
 /// The candidate to try next: the widest place for a single spot, the furthest from
 /// the middle for the first of several, then the furthest from those taken.
-fn next(open: &[Candidate], taken: usize, count: usize) -> Option<usize> {
+fn next<T>(open: &[(Candidate, T)], taken: usize, count: usize) -> Option<usize> {
     let best = |score: &dyn Fn(&Candidate) -> Scalar| {
         open.iter()
             .enumerate()
-            .max_by(|(_, a), (_, b)| score(a).total_cmp(&score(b)))
+            .max_by(|(_, (a, _)), (_, (b, _))| score(a).total_cmp(&score(b)))
             .map(|(index, _)| index)
     };
     match (taken, count) {
         (0, 1) => best(&|candidate| candidate.depth),
         (0, _) => {
-            let middle = open.iter().map(|candidate| candidate.point).sum::<Vec2>()
+            let middle = open
+                .iter()
+                .map(|(candidate, _)| candidate.point)
+                .sum::<Vec2>()
                 / open.len().max(1) as Scalar;
             best(&|candidate| candidate.point.distance(middle))
         }
@@ -136,6 +151,21 @@ mod tests {
         });
         assert_eq!(spots.len(), 1);
         assert!(frame.lift(spots[0].0).x > 20.0);
+    }
+
+    #[test]
+    fn a_small_place_that_takes_a_spot_is_found_past_a_rim_that_does_not() {
+        let plane = Plane::at(Vec3::Z, 5.0).expect("+Z is a direction");
+        let halves = cut(&cuboid(Vec3::ZERO, Vec3::new(40.0, 40.0, 10.0)), plane);
+        let section = Section::of(&halves, plane, 0.25).expect("the cut crosses the box");
+        let cells = &section.cells_by_piece()[0];
+        let frame = section.frame;
+        let middle = Vec2::splat(20.0);
+        // Only a 10 mm circle about the middle is deep enough, as on a domed seam.
+        let spots = spread(&section, cells, 2, room(), |point| {
+            (frame.lift(point).truncate().distance(middle) < 5.0).then_some(())
+        });
+        assert_eq!(spots.len(), 2, "two spots 6 mm apart fit in 10 mm");
     }
 
     #[test]

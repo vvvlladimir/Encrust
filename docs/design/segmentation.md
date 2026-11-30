@@ -70,8 +70,7 @@ slice into the rest; a ring further along the limb is square to it.
 
 `Edit::Parts` cuts the drilled model in plate mm along each loop in turn, each on the piece
 its points lie nearest. A wave cuts the first waiting loop of every piece side by side. A
-loop's rings are tried in order; a piece the exact cut refuses is mended once and the loop
-tried again. A loop no ring cuts waits for one second try at the end, as the first loop of a
+loop's rings are tried in order. A loop no ring cuts waits for one second try at the end, as the first loop of a
 ring does; one that fails then is in `Report::Parts::failed`. The pieces stand where they
 were cut, mended where unsound (ADR 0211), with loose dowels in a row beside them.
 
@@ -79,5 +78,5 @@ were cut, mended where unsound (ADR 0211), with loose dowels in a row beside the
 
 - A face longer than a neck touches both its folds and blurs the seam.
 - The thresholds were set on a few of the recipe bench's miniatures; see ADR 0472.
-- Many loops on real figures still cut nothing, when the exact cut cannot read a piece an
-  earlier curved cut left; ADR 0472, "Consequences".
+- About a quarter of the loops on the recipe bench still cut nothing off: they go round no
+  limb, run along a surface, or cross a hole. They are named in the report.

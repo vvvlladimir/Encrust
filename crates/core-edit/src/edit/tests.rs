@@ -33,7 +33,7 @@ fn a_cut_along_a_loop_written_by_hand_reads_with_the_defaults_it_leaves_out() {
             object: ObjectId(3),
             line: core_geometry::CutLine {
                 points: vec![Vec3::Z, Vec3::new(1.0, 0.0, 1.0), Vec3::new(0.0, 1.0, 1.0)],
-                shape: core_geometry::LineShape::Loop { bulge: 0.2 },
+                shape: core_geometry::LineShape::Loop,
             },
             keep: Keep::Both,
             joints: Joints::default(),

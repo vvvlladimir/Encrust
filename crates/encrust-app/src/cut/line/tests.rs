@@ -93,7 +93,7 @@ fn an_open_line_cuts_as_a_knife_along_its_view_and_a_closed_one_as_set() {
     line.add(object, Vec3::new(8.0, 5.0, 10.0), Vec3::NEG_Z);
     line.close();
     let looped = line.cut_line(object, &settings).expect("a loop cuts");
-    assert_eq!(looped.shape, LineShape::Loop { bulge: 0.2 });
+    assert_eq!(looped.shape, LineShape::Loop);
 }
 
 #[test]

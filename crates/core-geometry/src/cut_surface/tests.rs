@@ -1,5 +1,5 @@
-use proptest::prelude::*;
-
+use super::loop_ring::LoopRing;
+use super::sheet::Sheet;
 use super::*;
 use crate::{Aabb, cuboid, diagnose, signed_volume, winding_number};
 
@@ -22,8 +22,16 @@ fn circle(radius: Scalar, z: Scalar, count: usize) -> Vec<Vec3> {
         .collect()
 }
 
-fn cut_by(points: Vec<Vec3>, shape: LineShape) -> Result<Cutter, CutLineError> {
-    cutter(&CutLine { points, shape }, &box_bounds())
+fn cut_by(points: &[Vec3], shape: LineShape) -> Result<Cutter, CutLineError> {
+    match shape {
+        LineShape::Knife { toward } => knife_cutter(points, toward, &box_bounds()),
+        LineShape::Through { toward } => through_cutter(points, toward, &box_bounds()),
+        LineShape::Loop => panic!("a loop has a sheet, not a cutter"),
+    }
+}
+
+fn ring_of(points: &[Vec3]) -> Result<LoopRing, CutLineError> {
+    LoopRing::of(points, &box_bounds())
 }
 
 fn assert_closed(cutter: &Cutter) {
@@ -43,7 +51,7 @@ fn holds(cutter: &Cutter, point: Vec3) -> bool {
 fn a_straight_knife_holds_one_side_of_its_plane() {
     let line = vec![Vec3::new(5.0, -1.0, 5.0), Vec3::new(5.0, 11.0, 5.0)];
     let cutter = cut_by(
-        line,
+        &line,
         LineShape::Knife {
             toward: Vec3::NEG_Z,
         },
@@ -75,7 +83,7 @@ fn a_knife_holds_the_right_of_its_line_as_seen() {
     // Seen from above, the line runs up the page at x = 5: its right is x > 5.
     let line = vec![Vec3::new(5.0, 0.0, 10.0), Vec3::new(5.0, 10.0, 10.0)];
     let cutter = cut_by(
-        line,
+        &line,
         LineShape::Knife {
             toward: Vec3::NEG_Z,
         },
@@ -99,7 +107,7 @@ fn a_bent_knife_holds_the_inside_of_its_bend() {
         Vec3::new(11.0, 8.0, 5.0),
     ];
     let cutter = cut_by(
-        line,
+        &line,
         LineShape::Knife {
             toward: Vec3::NEG_Z,
         },
@@ -126,7 +134,7 @@ fn a_cut_through_holds_its_loop_the_whole_way_down() {
         Vec3::new(3.0, 7.0, 10.0),
     ];
     let cutter = cut_by(
-        square,
+        &square,
         LineShape::Through {
             toward: Vec3::NEG_Z,
         },
@@ -155,75 +163,64 @@ fn a_cut_through_holds_its_loop_the_whole_way_down() {
 }
 
 #[test]
-fn a_flat_loop_cuts_off_the_side_the_model_reaches_least_past() {
-    let high = cut_by(circle(3.0, 8.0, 32), LineShape::Loop { bulge: 0.0 }).expect("a circle cuts");
-    assert_closed(&high);
+fn a_loops_normal_looks_the_way_the_model_reaches_least() {
+    let high = ring_of(&circle(3.0, 8.0, 32)).expect("a circle is a loop");
+    assert_eq!(high.frame.along, Vec3::Z, "2 mm above it against 8 below");
+    let low = ring_of(&circle(3.0, 2.0, 32)).expect("a circle is a loop");
     assert_eq!(
-        high.toward_part,
-        Some(Vec3::Z),
-        "2 mm above the loop against 8 below"
-    );
-    assert!(holds(&high, Vec3::new(5.0, 5.0, 9.0)) && !holds(&high, Vec3::new(5.0, 5.0, 7.0)));
-    let low = cut_by(circle(3.0, 2.0, 32), LineShape::Loop { bulge: 0.0 }).expect("a circle cuts");
-    assert_eq!(
-        low.toward_part,
-        Some(Vec3::NEG_Z),
-        "2 mm below the loop against 8 above"
+        low.frame.along,
+        Vec3::NEG_Z,
+        "2 mm below it against 8 above"
     );
 }
 
 #[test]
-fn a_flat_loop_spans_a_flat_film() {
-    let cutter =
-        cut_by(circle(3.0, 8.0, 32), LineShape::Loop { bulge: 0.0 }).expect("a circle cuts");
-    assert!(cutter.film_faces > 0, "a loop has a film");
-    for face in &cutter.seam.faces[..cutter.film_faces] {
-        for corner in face {
-            let z = cutter.seam.vertices[*corner as usize].z;
-            assert!((z - 8.0).abs() < 1e-4, "the film lies on z = 8, got {z}");
+fn a_loop_in_a_tilted_plane_is_spanned_flat() {
+    let points: Vec<Vec3> = circle(3.0, 0.0, 48)
+        .into_iter()
+        .map(|point| Vec3::new(point.x, point.y, 4.0 + 0.5 * (point.x - 5.0)))
+        .collect();
+    let looped = ring_of(&points).expect("a tilted circle is a loop");
+    let level: Vec<Vec3> = looped
+        .ring
+        .iter()
+        .map(|corner| looped.frame.u * corner.x)
+        .collect();
+    let sheet = Sheet::over(&looped, &level);
+    for corner in &looped.ring {
+        for share in [0.0, 0.5, 1.0] {
+            let height = sheet.at(*corner * share);
+            assert!(
+                height.abs() < 1e-2,
+                "the sheet lies in the loop's own plane, {height} mm off it"
+            );
         }
     }
 }
 
 #[test]
-fn a_bulge_domes_the_film_by_its_share_of_the_loops_reach() {
-    let radius = 3.0;
-    let cutter =
-        cut_by(circle(radius, 8.0, 64), LineShape::Loop { bulge: 0.5 }).expect("a circle cuts");
-    assert_closed(&cutter);
-    let peak = (cutter.seam.faces[..cutter.film_faces].iter())
-        .flatten()
-        .map(|corner| cutter.seam.vertices[*corner as usize].z)
-        .fold(Scalar::MIN, Scalar::max);
-    let expected = 8.0 + 0.5 * radius;
-    assert!(
-        (peak - expected).abs() < 0.05 * radius,
-        "half of a {radius} mm reach domes the film to z = {expected}, got {peak}"
-    );
-}
-
-#[test]
-fn a_tilted_loop_carries_its_heights_into_the_film() {
-    // The loop lies in the plane z = 4 + 0.5 (x - 5): the film must lie in it too.
-    let loop_points: Vec<Vec3> = circle(3.0, 0.0, 48)
-        .into_iter()
-        .map(|point| Vec3::new(point.x, point.y, 4.0 + 0.5 * (point.x - 5.0)))
+fn a_waved_loop_is_followed_by_its_sheet() {
+    let wave = |turn: Scalar| 0.4 * (2.0 * turn).sin();
+    let points: Vec<Vec3> = (circle(4.0, 8.0, 96).into_iter())
+        .map(|point| {
+            let turn = (point.y - 5.0).atan2(point.x - 5.0);
+            point + Vec3::Z * wave(turn)
+        })
         .collect();
-    let cutter = cut_by(loop_points, LineShape::Loop { bulge: 0.0 }).expect("a tilted circle cuts");
-    for corner in cutter.seam.faces[..cutter.film_faces].iter().flatten() {
-        let point = cutter.seam.vertices[*corner as usize];
-        let plane = 4.0 + 0.5 * (point.x - 5.0);
+    let looped = ring_of(&points).expect("a waved circle is a loop");
+    let sheet = Sheet::over(&looped, &[]);
+    for (corner, height) in looped.ring.iter().zip(&looped.heights) {
+        let off = sheet.at(*corner) - height;
         assert!(
-            (point.z - plane).abs() < 1e-3,
-            "the film lies on its loop's plane at {point}"
+            off.abs() < 0.1,
+            "the sheet passes within 0.1 mm of a 0.4 mm wave, {off} mm off it"
         );
     }
 }
 
 #[test]
 fn a_line_of_one_point_is_too_few() {
-    let error =
-        cut_by(vec![Vec3::ONE], LineShape::Knife { toward: Vec3::Z }).expect_err("one point");
+    let error = cut_by(&[Vec3::ONE], LineShape::Knife { toward: Vec3::Z }).expect_err("one point");
     assert!(
         matches!(error, CutLineError::TooFewPoints { needed: 2, got: 1 }),
         "{error:?}"
@@ -233,7 +230,7 @@ fn a_line_of_one_point_is_too_few() {
 #[test]
 fn a_knife_with_no_direction_cuts_nothing() {
     let line = vec![Vec3::ZERO, Vec3::ONE];
-    let error = cut_by(line, LineShape::Knife { toward: Vec3::ZERO }).expect_err("no direction");
+    let error = cut_by(&line, LineShape::Knife { toward: Vec3::ZERO }).expect_err("no direction");
     assert!(matches!(error, CutLineError::NoDirection), "{error:?}");
 }
 
@@ -246,7 +243,7 @@ fn a_knife_that_doubles_back_across_itself_is_refused() {
         Vec3::new(5.0, 2.0, 5.0),
     ];
     let error = cut_by(
-        line,
+        &line,
         LineShape::Knife {
             toward: Vec3::NEG_Z,
         },
@@ -257,10 +254,10 @@ fn a_knife_that_doubles_back_across_itself_is_refused() {
 
 #[test]
 fn a_loop_along_a_straight_line_encloses_nothing() {
-    let line = (0..5)
+    let line: Vec<Vec3> = (0..5)
         .map(|step| Vec3::new(step as Scalar, 5.0, 5.0))
         .collect();
-    let error = cut_by(line, LineShape::Loop { bulge: 0.0 }).expect_err("flat");
+    let error = ring_of(&line).expect_err("flat");
     assert!(matches!(error, CutLineError::FlatLoop), "{error:?}");
 }
 
@@ -274,43 +271,38 @@ fn a_twisted_loop_is_refused() {
         Vec3::new(3.0, 3.0 + 1.0, 5.0),
         Vec3::new(1.0, 4.0, 5.0),
     ];
-    let error = cut_by(line, LineShape::Loop { bulge: 0.0 }).expect_err("twisted");
+    let error = ring_of(&line).expect_err("twisted");
     assert!(matches!(error, CutLineError::SelfCrossing), "{error:?}");
 }
 
 #[test]
-fn a_cut_through_of_two_points_is_too_few() {
-    let line = vec![Vec3::ZERO, Vec3::ONE];
-    let error = cut_by(line, LineShape::Through { toward: Vec3::Z }).expect_err("two points");
+fn a_small_knot_in_a_loop_is_cut_out_of_it() {
+    // A circle that once steps half a millimetre back on itself.
+    let mut line = circle(4.0, 8.0, 64);
+    line.insert(10, line[8] + Vec3::new(0.1, 0.1, 0.0));
+    let looped = ring_of(&line).expect("a small knot is no twist");
+    assert!(
+        looped.perimeter_mm() < 2.0 * std::f32::consts::PI * 4.0 + 1.0,
+        "the loop is the circle again, {} mm round",
+        looped.perimeter_mm()
+    );
+}
+
+#[test]
+fn a_loop_of_two_points_is_too_few() {
+    let error = ring_of(&[Vec3::ZERO, Vec3::X]).expect_err("two points");
     assert!(
         matches!(error, CutLineError::TooFewPoints { needed: 3, got: 2 }),
         "{error:?}"
     );
 }
 
-proptest! {
-    #[test]
-    fn any_loop_round_a_ball_gives_a_closed_cutter(
-        tilt in -0.8f32..0.8,
-        turn in 0.0f32..std::f32::consts::TAU,
-        height in -0.6f32..0.6,
-        bulge in -0.5f32..0.5,
-        wobble in 0.0f32..0.3,
-    ) {
-        let centre = Vec3::splat(5.0);
-        let axis = Vec3::new(tilt.sin() * turn.cos(), tilt.sin() * turn.sin(), tilt.cos());
-        let (u, v) = axes_across(axis);
-        let radius = 4.0 * (1.0 - height * height).sqrt();
-        let points: Vec<Vec3> = (0..40)
-            .map(|step| {
-                let angle = std::f32::consts::TAU * step as Scalar / 40.0;
-                let reach = radius * (1.0 + wobble * (3.0 * angle).sin());
-                centre + axis * (4.0 * height) + (u * angle.cos() + v * angle.sin()) * reach
-            })
-            .collect();
-        let cutter = cut_by(points, LineShape::Loop { bulge }).expect("a loop round a ball cuts");
-        let report = diagnose(&cutter.mesh);
-        prop_assert!(report.is_sound(), "closed: {:?}", report);
-        prop_assert!(signed_volume(&cutter.mesh) > 0.0, "wound outward");
-    }
+#[test]
+fn a_cut_through_of_two_points_is_too_few() {
+    let line = vec![Vec3::ZERO, Vec3::ONE];
+    let error = cut_by(&line, LineShape::Through { toward: Vec3::Z }).expect_err("two points");
+    assert!(
+        matches!(error, CutLineError::TooFewPoints { needed: 3, got: 2 }),
+        "{error:?}"
+    );
 }

@@ -21,6 +21,8 @@ mod ray;
 mod region;
 mod repair;
 mod ring;
+mod section;
+mod sever;
 mod smooth;
 mod split;
 mod surface_path;
@@ -37,7 +39,9 @@ pub use buckets::{Buckets, cell_of_point, cells_around};
 pub use bvh::Bvh;
 pub use clip::{Cut, Plane, axes_across, cut};
 pub use closest::{ClosestPoint, closest_point, point_aabb_squared, point_triangle};
-pub use cut_surface::{CutLine, CutLineError, Cutter, LineShape, cutter, faces_on};
+pub use cut_surface::{
+    CutLine, CutLineError, Cutter, LineShape, faces_on, knife_cutter, through_cutter,
+};
 pub use directions::sphere_directions;
 pub use faults::{Faults, faults};
 pub use hash::{FastHasher, FastMap, FastSet};
@@ -60,6 +64,7 @@ pub use repair::{
     list_shells, remove_duplicate_faces, remove_faces, remove_shells, stitch_seams,
 };
 pub use ring::{ring_area, ring_contains};
+pub use sever::{SeverError, Severed, severed};
 pub use smooth::{SmoothNormals, smooth_normals};
 pub use split::{split, split_at_edges};
 pub use surface_path::{SurfacePath, SurfacePathError, SurfacePoint, WalkWatch, surface_path};

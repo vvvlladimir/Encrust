@@ -43,7 +43,6 @@ pub(super) fn knife(points: &[Vec3], toward: Vec3, bounds: &Aabb) -> Result<Cutt
         mesh: swept(&ring, &frame, bounds)?,
         seam: wall(&ring[..count + 2], &frame, bounds, false),
         toward_part,
-        ..Cutter::default()
     })
 }
 
@@ -81,7 +80,7 @@ pub(super) fn through(
     Ok(Cutter {
         mesh: swept(&ring, &frame, bounds)?,
         seam: wall(&ring, &frame, bounds, true),
-        ..Cutter::default()
+        toward_part: None,
     })
 }
 

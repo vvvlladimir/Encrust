@@ -2,9 +2,7 @@
 //! the piece it lies on, cuts on separate pieces side by side (`docs/design/segmentation.md`).
 
 use core_edit::{CutLine, Joints, LineShape, ObjectId, PartCuts};
-use core_geometry::{
-    BoundingVolume, Bvh, DEFAULT_WELD_TOLERANCE, MendMethod, MendSettings, Mesh, Scalar, mend, weld,
-};
+use core_geometry::{BoundingVolume, Bvh, DEFAULT_WELD_TOLERANCE, Mesh, Scalar, weld};
 use core_joint::Dowel;
 use core_volume::Cancel;
 use rayon::prelude::*;
@@ -72,7 +70,7 @@ pub fn found_loops(
     let segments = tree.parts(precision);
     let ring = |points: Vec<_>| CutLine {
         points,
-        shape: LineShape::Loop { bulge: 0.0 },
+        shape: LineShape::Loop,
     };
     Ok(core_segment::cut_loops(printed, &segments)
         .into_iter()
@@ -90,8 +88,6 @@ struct Cutting {
     pieces: Vec<Mesh>,
     /// Built for a piece on the first ask, dropped when it is cut.
     bvhs: Vec<Option<Bvh>>,
-    /// Whether a piece was mended for a cut that could not read it, which is done once.
-    mended: Vec<bool>,
     loose: Vec<Dowel>,
     placed: usize,
     unjoined: usize,
@@ -113,7 +109,6 @@ fn cut_in_turn(
     let mut cutting = Cutting {
         pieces: vec![printed],
         bvhs: vec![None],
-        mended: vec![false],
         ..Cutting::default()
     };
     let mut waiting: Vec<usize> = (0..loops.len()).collect();
@@ -135,7 +130,7 @@ fn cut_in_turn(
                 })
                 .collect();
             for (at, piece, result) in cut {
-                cutting.settle((at, piece), result, (&mut waiting, &mut missed))?;
+                cutting.settle((at, piece), result, &mut missed)?;
             }
         }
         waiting = missed;
@@ -156,7 +151,11 @@ fn first_cut(
     for ring in rings {
         match cut_piece(piece, (ring, Some(joints)), cancel, id) {
             Ok((done, _)) => return Ok(done),
-            Err(error @ (ApplyError::LineMissed(_) | ApplyError::BadLine { .. })) => failed = error,
+            Err(
+                error @ (ApplyError::LineMissed(_)
+                | ApplyError::BadLine { .. }
+                | ApplyError::NotSolid(_)),
+            ) => failed = error,
             Err(other) => return Err(other),
         }
     }
@@ -182,59 +181,35 @@ impl Cutting {
         wave
     }
 
-    /// Puts the rest of `piece` in its place and its part after the others, as the exact cut
-    /// left them: what it made it reads again, where a mend could turn it unreadable.
+    /// Puts the rest of `piece` in its place and its part after the others.
     fn took(&mut self, piece: usize, done: core_joint::CutJoined) {
         let joined = done.joined;
         self.pieces[piece] = joined.below;
         self.bvhs[piece] = None;
         self.pieces.push(joined.above);
         self.bvhs.push(None);
-        self.mended[piece] = false;
-        self.mended.push(false);
         self.loose.extend(joined.loose);
         self.placed += joined.placed;
         self.unjoined += usize::from(done.unjoined.is_some());
     }
 
-    /// Takes what cutting `piece` along loop `at` came to: its sides, or the loop back in
-    /// `waiting` once its piece is mended, or in `missed`; any other error stops the cut.
+    /// Takes what cutting `piece` along loop `at` came to: its sides, or the loop in `missed`;
+    /// any other error stops the cut.
     fn settle(
         &mut self,
         (at, piece): (usize, usize),
         result: Result<core_joint::CutJoined, ApplyError>,
-        (waiting, missed): (&mut Vec<usize>, &mut Vec<usize>),
+        missed: &mut Vec<usize>,
     ) -> Result<(), ApplyError> {
         match result {
             Ok(done) => self.took(piece, done),
-            Err(ApplyError::LineMissed(_) | ApplyError::BadLine { .. }) => missed.push(at),
-            // A piece an earlier cut left that the exact cut cannot read is mended once and
-            // its loop tried again; past that it fails its loop alone.
-            Err(ApplyError::NotSolid(_)) if self.pieces.len() > 1 => {
-                if self.mend(piece) {
-                    waiting.insert(0, at);
-                } else {
-                    missed.push(at);
-                }
-            }
+            // A hole on one loop's way is no reason to leave the other parts uncut.
+            Err(
+                ApplyError::LineMissed(_) | ApplyError::BadLine { .. } | ApplyError::NotSolid(_),
+            ) => missed.push(at),
             Err(other) => return Err(other),
         }
         Ok(())
-    }
-
-    /// Mends `piece` where it has not been since it was cut, as a piece of any cut is (ADR
-    /// 0211); whether it was.
-    fn mend(&mut self, piece: usize) -> bool {
-        if std::mem::replace(&mut self.mended[piece], true) {
-            return false;
-        }
-        mend(
-            &mut self.pieces[piece],
-            MendMethod::Repair,
-            MendSettings::default(),
-        );
-        self.bvhs[piece] = None;
-        true
     }
 }
 

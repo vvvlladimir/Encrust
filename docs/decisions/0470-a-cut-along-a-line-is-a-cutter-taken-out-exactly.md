@@ -1,6 +1,6 @@
 # 0470. Cut along a drawn line by a cutter taken out exactly, a loop's seam spanned by mean value coordinates
 
-- **Status:** Proposed
+- **Status:** Proposed; a loop's cut superseded by 0473
 - **Date:** 2026-11-29
 
 ## Context

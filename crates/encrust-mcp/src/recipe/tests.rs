@@ -744,7 +744,6 @@ fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
     let cut = shape::CutAlong {
         line: shape::cut::LineKind::Loop,
         points_mm: vec![[0.0, 0.0, 12.0], [16.0, 0.0, 12.0], [8.0, 16.0, 12.0]],
-        bulge: Some(0.2),
         toward: Some([0.0, 0.0, -1.0]),
         keep: Some(shape::cut::Keep::Upper),
         joining: shape::cut::Joining {
@@ -762,11 +761,7 @@ fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
         ..plain()
     };
     let flags = recipe.flags();
-    for flag in [
-        "--cut-loop=0,0,12 16,0,12 8,16,12",
-        "--cut-bulge=0.2",
-        "--keep=upper",
-    ] {
+    for flag in ["--cut-loop=0,0,12 16,0,12 8,16,12", "--keep=upper"] {
         assert!(
             flags.iter().any(|given| given == flag),
             "{flag} in {flags:?}"
@@ -786,7 +781,7 @@ fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
     else {
         panic!("a cut along a line is a CutAlong edit");
     };
-    assert_eq!(line.shape, core_edit::LineShape::Loop { bulge: 0.2 });
+    assert_eq!(line.shape, core_edit::LineShape::Loop);
     assert_eq!((keep, lay_flat), (core_edit::Keep::Above, true));
     assert_eq!(joints.kind, Some(core_edit::JointKind::Pins));
 }

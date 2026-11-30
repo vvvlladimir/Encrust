@@ -1,7 +1,7 @@
 //! Which models on the plate meet another: a face of one, or of its supports, crosses a face
 //! of the other, or one stands inside it. See `docs/decisions/0392-models-meeting-on-the-plate.md`.
 
-use std::sync::OnceLock;
+use std::borrow::Cow;
 
 use core_geometry::{
     Aabb, BoundingVolume, Buckets, Bvh, FastMap, FastSet, Mesh, PlacedMesh, Scalar, Transform,
@@ -55,13 +55,14 @@ pub fn crossings(bodies: &[Body<'_>]) -> Vec<Meeting> {
         .par_iter()
         .map(|body| placed_aabb(body.mesh, body.transform))
         .collect();
-    let lazy = Lazy::new(bodies.len());
-    let mut met: Vec<Meeting> = candidates(bodies, &bounds)
+    let candidates = candidates(bodies, &bounds);
+    let asked = Asked::of(bodies, &bounds, &candidates);
+    let mut met: Vec<Meeting> = candidates
         .into_par_iter()
         .filter_map(|(owners, pairs)| {
             let (mut places_mm, mut seam_mm) = (Vec::new(), Vec::new());
             for &[one, other] in &pairs {
-                if let Some((places, seam)) = meet(bodies, &bounds, &lazy, one, other) {
+                if let Some((places, seam)) = meet(bodies, &bounds, &asked, one, other) {
                     places_mm.extend(places);
                     seam_mm.extend(seam);
                 }
@@ -108,18 +109,39 @@ fn candidates(
     grouped
 }
 
-/// The hierarchies each body is asked through, built the first time a pair needs them.
-struct Lazy {
-    bvhs: Vec<OnceLock<Bvh>>,
-    windings: Vec<OnceLock<Winding>>,
+/// The hierarchies bodies are asked through. All are built before any pair is looked at: one
+/// built by the first pair to need it, on rayon's threads, could wait on itself.
+struct Asked<'a> {
+    bvhs: Vec<Option<Cow<'a, Bvh>>>,
+    windings: Vec<Option<Winding>>,
 }
 
-impl Lazy {
-    fn new(count: usize) -> Self {
-        Self {
-            bvhs: (0..count).map(|_| OnceLock::new()).collect(),
-            windings: (0..count).map(|_| OnceLock::new()).collect(),
+impl<'a> Asked<'a> {
+    fn of(
+        bodies: &'a [Body<'a>],
+        bounds: &[Option<Aabb>],
+        candidates: &FastMap<[usize; 2], Vec<[usize; 2]>>,
+    ) -> Self {
+        let (mut meets, mut holds) = (vec![false; bodies.len()], vec![false; bodies.len()]);
+        for &[one, other] in candidates.values().flatten() {
+            for (outer, inner) in [(one, other), (other, one)] {
+                meets[outer] = true;
+                holds[outer] |= (bounds[outer].zip(bounds[inner]))
+                    .is_some_and(|(outer, inner)| outer.contains(&inner));
+            }
         }
+        let bvhs = (bodies.par_iter().zip(&meets))
+            .map(|(body, meets)| {
+                meets.then(|| match body.bvh {
+                    Some(bvh) => Cow::Borrowed(bvh),
+                    None => Cow::Owned(Bvh::build(body.mesh)),
+                })
+            })
+            .collect();
+        let windings = (bodies.par_iter().zip(&holds))
+            .map(|(body, holds)| holds.then(|| Winding::build(body.mesh)))
+            .collect();
+        Self { bvhs, windings }
     }
 }
 
@@ -128,24 +150,21 @@ impl Lazy {
 fn meet(
     bodies: &[Body<'_>],
     bounds: &[Option<Aabb>],
-    lazy: &Lazy,
+    asked: &Asked<'_>,
     one: usize,
     other: usize,
 ) -> Option<(Vec<Aabb>, Vec<[Vec3; 2]>)> {
     let (box_one, box_other) = (bounds[one]?, bounds[other]?);
     let placed = |index: usize, bounds_mm: Aabb| {
         let body = &bodies[index];
-        let bvh = body
-            .bvh
-            .unwrap_or_else(|| lazy.bvhs[index].get_or_init(|| Bvh::build(body.mesh)));
-        PlacedMesh {
+        Some(PlacedMesh {
             mesh: body.mesh,
-            bvh,
+            bvh: asked.bvhs[index].as_deref()?,
             transform: body.transform,
             bounds_mm,
-        }
+        })
     };
-    let crossed = placed_crossings(&placed(one, box_one), &placed(other, box_other));
+    let crossed = placed_crossings(&placed(one, box_one)?, &placed(other, box_other)?);
     let seam: Vec<[Vec3; 2]> = crossed
         .iter()
         .filter_map(|crossing| crossing.seam_mm)
@@ -160,10 +179,10 @@ fn meet(
     if let Some(lying) = faces_box(bodies, &faces) {
         return Some((vec![lying], Vec::new()));
     }
-    if inside(bodies, lazy, (one, &box_one), (other, &box_other)) {
+    if inside(bodies, asked, (one, &box_one), (other, &box_other)) {
         return Some((vec![box_one], Vec::new()));
     }
-    inside(bodies, lazy, (other, &box_other), (one, &box_one))
+    inside(bodies, asked, (other, &box_other), (one, &box_one))
         .then(|| (vec![box_other], Vec::new()))
 }
 
@@ -184,7 +203,12 @@ fn faces_box(bodies: &[Body<'_>], faces: &[(usize, u32)]) -> Option<Aabb> {
 
 /// Whether `inner`, crossing none of `outer`'s faces, stands inside it: then any one of its
 /// vertices does, and only a box inside the other's can.
-fn inside(bodies: &[Body<'_>], lazy: &Lazy, inner: (usize, &Aabb), outer: (usize, &Aabb)) -> bool {
+fn inside(
+    bodies: &[Body<'_>],
+    asked: &Asked<'_>,
+    inner: (usize, &Aabb),
+    outer: (usize, &Aabb),
+) -> bool {
     let ((inner, inner_box), (outer, outer_box)) = (inner, outer);
     let contained = outer_box.contains(inner_box);
     let (body, around) = (&bodies[inner], &bodies[outer]);
@@ -196,8 +220,7 @@ fn inside(bodies: &[Body<'_>], lazy: &Lazy, inner: (usize, &Aabb), outer: (usize
         return false;
     };
     let at = into_outer.transform_point3(body.transform.to_matrix().transform_point3(*vertex));
-    let winding = lazy.windings[outer].get_or_init(|| Winding::build(around.mesh));
-    winding.is_inside(around.mesh, at)
+    (asked.windings[outer].as_ref()).is_some_and(|winding| winding.is_inside(around.mesh, at))
 }
 
 #[cfg(test)]

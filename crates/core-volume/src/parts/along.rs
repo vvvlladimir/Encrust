@@ -5,16 +5,17 @@ mod preview;
 
 use std::ops::ControlFlow;
 
+use core_csg::CsgError;
 use core_geometry::{
-    Adjacency, Bvh, CutLine, Cutter, DEFAULT_WELD_TOLERANCE, LineShape, Mat4, Mesh, Scalar,
-    SurfacePathError, SurfacePoint, Vec3, cutter, faces_on, surface_path, weld,
+    Aabb, Adjacency, Bvh, CutLine, CutLineError, Cutter, DEFAULT_WELD_TOLERANCE, LineShape, Mat4,
+    Mesh, Scalar, SeverError, Severed, SurfacePathError, SurfacePoint, Vec3, knife_cutter, severed,
+    surface_path, through_cutter, weld,
 };
-use rayon::prelude::*;
 
 use crate::cancel::Cancel;
 use crate::error::VolumeError;
 
-use super::cutter::{PartedOff, cut_sorted, parted, solid_of, split_by};
+use super::cutter::{PartedOff, parted, solid_of, split_by};
 
 pub use preview::{LinePreview, preview_along};
 
@@ -24,7 +25,8 @@ pub struct LineCut {
     pub parted: PartedOff,
     /// Unit, from the rest across the seam into the part; none for a cut through.
     pub toward_part: Option<Vec3>,
-    /// The surface the cut ran along, carried out past the model.
+    /// The surface the cut ran along: a loop's seam itself, any other line's sheet carried
+    /// out past the model.
     pub seam: Mesh,
 }
 
@@ -32,73 +34,64 @@ pub struct LineCut {
 /// from point to point first.
 ///
 /// [`VolumeError::CutLine`] where the line cannot cut, [`VolumeError::CutMissed`] where it
-/// leaves nothing on one side, [`VolumeError::Csg`] where the exact cut cannot read the model
-/// and [`VolumeError::Cancelled`] when `cancel` gives up.
+/// leaves nothing on one side, [`VolumeError::Csg`] where the model is open on the cut, or no
+/// solid the exact cut reads, and [`VolumeError::Cancelled`] when `cancel` gives up.
 pub fn cut_along(mesh: &Mesh, line: &CutLine, cancel: Cancel<'_>) -> Result<LineCut, VolumeError> {
     let welded = weld(mesh, DEFAULT_WELD_TOLERANCE).mesh;
     let bounds = welded.aabb().ok_or(VolumeError::EmptyMesh)?;
+    if let LineShape::Loop = line.shape {
+        let (cut, _) = cut_round(&welded, &line.points, cancel)?;
+        return Ok(LineCut {
+            parted: PartedOff {
+                part: cut.part,
+                rest: cut.rest,
+            },
+            toward_part: Some(cut.toward_part),
+            seam: cut.seam,
+        });
+    }
     let (body, cutter) = rayon::join(
         || solid_of(&welded),
-        || -> Result<Cutter, VolumeError> {
-            let adjacency =
-                matches!(line.shape, LineShape::Loop { .. }).then(|| Adjacency::of(&welded));
-            let points = cut_points(&welded, adjacency.as_ref(), line, cancel)?;
-            Ok(cutter(
-                &CutLine {
-                    points,
-                    shape: line.shape,
-                },
-                &bounds,
-            )?)
-        },
+        || swept(line, &bounds).map_err(VolumeError::from),
     );
     let (body, cutter) = (body?, cutter?);
     if cancel.asked() {
         return Err(VolumeError::Cancelled);
     }
-    let parted = if cutter.film_faces == 0 {
-        let (part, rest) = split_by(&body, &solid_of(&cutter.mesh)?)?;
-        parted(part, rest, &VolumeError::CutMissed)?
-    } else {
-        let seam = Bvh::build(&cutter.seam);
-        let is_part =
-            |piece: &Mesh, in_cutter: bool| in_cutter && on_film(piece, &seam, cutter.film_faces);
-        cut_sorted(&body, &cutter.mesh, is_part, &VolumeError::CutMissed)?
-    };
+    let (part, rest) = split_by(&body, &solid_of(&cutter.mesh)?)?;
     Ok(LineCut {
-        parted,
+        parted: parted(part, rest, &VolumeError::CutMissed)?,
         toward_part: cutter.toward_part,
         seam: cutter.seam,
     })
 }
 
-/// Whether more of `piece`'s surface on the seam lies on the film over the loop than on the
-/// skirt round it: a piece the skirt alone cut off the rest belongs to the rest.
-fn on_film(piece: &Mesh, seam: &Bvh, film_faces: usize) -> bool {
-    let (on_film, on_skirt) = (faces_on(piece, seam).par_iter().zip(&piece.faces))
-        .filter_map(|(on, face)| {
-            let [a, b, c] = face.map(|corner| piece.vertices[corner as usize]);
-            Some((on.as_ref()? < &film_faces, (b - a).cross(c - a).length()))
-        })
-        .map(|(film, area)| if film { (area, 0.0) } else { (0.0, area) })
-        .reduce(|| (0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1));
-    on_film > on_skirt
+/// The cutter of a line swept along the view.
+fn swept(line: &CutLine, bounds: &Aabb) -> Result<Cutter, CutLineError> {
+    match line.shape {
+        LineShape::Knife { toward } => knife_cutter(&line.points, toward, bounds),
+        LineShape::Through { toward } => through_cutter(&line.points, toward, bounds),
+        // Cut by its own sheet: it sweeps nothing along the view.
+        LineShape::Loop => Err(CutLineError::NoDirection),
+    }
 }
 
-/// The points a cut along `line` runs through: a loop walked over `mesh` by `adjacency`, its
-/// faces' neighbours, and any other line as drawn.
-fn cut_points(
-    mesh: &Mesh,
-    adjacency: Option<&Adjacency>,
-    line: &CutLine,
+/// `welded` cut along the closed line through `points`, and that line as walked over it.
+fn cut_round(
+    welded: &Mesh,
+    points: &[Vec3],
     cancel: Cancel<'_>,
-) -> Result<Vec<Vec3>, VolumeError> {
-    match (line.shape, adjacency) {
-        (LineShape::Loop { .. }, Some(adjacency)) => {
-            walked_round(mesh, adjacency, &line.points, cancel)
-        }
-        _ => Ok(line.points.clone()),
+) -> Result<(Severed, Vec<Vec3>), VolumeError> {
+    let walked = walked_round(welded, &Adjacency::of(welded), points, cancel)?;
+    if cancel.asked() {
+        return Err(VolumeError::Cancelled);
     }
+    let cut = severed(welded, &walked).map_err(|error| match error {
+        SeverError::Line(why) => VolumeError::CutLine(why),
+        SeverError::Missed => VolumeError::CutMissed,
+        SeverError::Open => CsgError::NotSolid(error.to_string()).into(),
+    })?;
+    Ok((cut, walked))
 }
 
 /// The closed loop through `points` walked over `mesh`'s surface from each to the next; a

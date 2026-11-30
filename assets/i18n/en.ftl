@@ -244,9 +244,6 @@ cut-line-film = Across
 cut-line-through = Through
 cut-line-film-note = The cut runs across a surface spanned over the loop, and takes off only what the loop goes round.
 cut-line-through-note = The loop is pressed straight through the whole model along the view it was drawn in.
-cut-line-bulge = Dome
-cut-line-flipped = Dome toward the rest
-cut-line-flipped-note = A domed cut centres the part as it is glued back and hides the seam better than a flat one.
 
 ## workspace.rs
 

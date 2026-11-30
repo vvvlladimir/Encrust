@@ -49,16 +49,6 @@ impl Default for CutState {
     }
 }
 
-impl Default for LineSettings {
-    fn default() -> Self {
-        Self {
-            through: false,
-            bulge: 0.2,
-            flipped: false,
-        }
-    }
-}
-
 impl Default for SupportState {
     fn default() -> Self {
         let profile = SupportProfile::default();

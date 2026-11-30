@@ -64,12 +64,7 @@ fn a_knife_shows_the_cap_past_it_as_the_part() {
 fn a_flat_loop_round_a_ball_shows_its_cap_and_the_film_across_it() {
     let sphere = ball(Vec3::ZERO, 10.0, 48, 96);
     let radius = (100.0_f32 - 16.0).sqrt();
-    let shown = preview(
-        &sphere,
-        round(radius, 4.0, 32),
-        LineShape::Loop { bulge: 0.0 },
-    )
-    .expect("it shows");
+    let shown = preview(&sphere, round(radius, 4.0, 32), LineShape::Loop).expect("it shows");
     let share = part_share(&sphere, &shown);
     assert!(
         (share - CAP_SHARE).abs() < 0.02,
@@ -103,7 +98,7 @@ fn what_the_skirt_catches_beside_the_loop_is_shown_with_the_rest() {
         Vec3::new(8.0, 8.0, 25.0),
         Vec3::new(2.0, 8.0, 25.0),
     ];
-    let shown = preview(&model, square, LineShape::Loop { bulge: 0.0 }).expect("it shows");
+    let shown = preview(&model, square, LineShape::Loop).expect("it shows");
     assert!(
         !shown.part_faces.is_empty(),
         "the left post's top is the part"

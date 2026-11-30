@@ -240,7 +240,7 @@ fn a_box_cut_along_a_loop_round_it_is_laid_out_in_pieces() {
     let (output, _) = shaped(
         "cut-loop",
         &[&path],
-        &["--cut-loop", loop_points, "--cut-bulge", "0.2", "--arrange"],
+        &["--cut-loop", loop_points, "--arrange"],
     );
     succeeded(&output);
     assert!(
