@@ -161,22 +161,36 @@ mod tests {
     fn eigenpairs_solve_the_matrix() {
         let n = 12;
         let matrix: Vec<Vec<f64>> = (0..n)
-            .map(|i| (0..n).map(|j| ((i * 7 + j * 7 + i * j) % 11) as f64).collect())
+            .map(|i| {
+                (0..n)
+                    .map(|j| ((i * 7 + j * 7 + i * j) % 11) as f64)
+                    .collect()
+            })
             .collect();
         let (values, vectors) = symmetric(matrix.clone());
-        assert!(values.windows(2).all(|w| w[0] <= w[1]), "ascending: {values:?}");
+        assert!(
+            values.windows(2).all(|w| w[0] <= w[1]),
+            "ascending: {values:?}"
+        );
         for k in 0..n {
             for i in 0..n {
                 let left: f64 = (0..n).map(|j| matrix[i][j] * vectors[j][k]).sum();
                 let right = values[k] * vectors[i][k];
-                assert!((left - right).abs() < 1e-8, "row {i} of pair {k}: {left} against {right}");
+                assert!(
+                    (left - right).abs() < 1e-8,
+                    "row {i} of pair {k}: {left} against {right}"
+                );
             }
         }
     }
 
     #[test]
     fn a_diagonal_matrix_keeps_its_values() {
-        let (values, _) = symmetric(vec![vec![3.0, 0.0, 0.0], vec![0.0, 1.0, 0.0], vec![0.0, 0.0, 2.0]]);
+        let (values, _) = symmetric(vec![
+            vec![3.0, 0.0, 0.0],
+            vec![0.0, 1.0, 0.0],
+            vec![0.0, 0.0, 2.0],
+        ]);
         assert_eq!(values, [1.0, 2.0, 3.0]);
     }
 }

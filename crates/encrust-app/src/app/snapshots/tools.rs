@@ -283,6 +283,7 @@ fn the_cut_tool_drawing_a_loop_and_splitting_into_parts() {
     }
     results.extend(picture("tool_cut_line_loop", app));
     for (name, step) in [
+        ("tool_cut_parts_unpainted", PartsStep::Parts),
         ("tool_cut_parts", PartsStep::Parts),
         ("tool_cut_parts_cuts", PartsStep::Cuts),
         ("tool_cut_parts_joints", PartsStep::Joints),
@@ -297,6 +298,9 @@ fn the_cut_tool_drawing_a_loop_and_splitting_into_parts() {
         if let Some(cube) = cube.and_then(|id| app.doc.scene.get(id)) {
             for (x, y) in around {
                 cut.line.add(cube, Vec3::new(x, y, 14.0), Vec3::NEG_Y);
+            }
+            if name != "tool_cut_parts_unpainted" {
+                cut.parts.start_painting(cube, cut.state.precision);
             }
         }
         cut.line.close();

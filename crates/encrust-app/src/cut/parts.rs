@@ -10,10 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::{DrawnLine, cut_model};
 use crate::highlight::Spot;
 use crate::i18n::tr;
-use crate::job::{
-    Counted, LevelJob, PaintJob, PaintRead, PartsJob, PartsRequest, spawn_level, spawn_paint,
-    spawn_parts,
-};
+use crate::job::{Counted, LevelJob, PaintJob, PartsJob, PartsRequest, spawn_parts};
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
 use crate::status::Status;
 
@@ -22,6 +19,7 @@ mod cuts;
 mod fixtures;
 mod landing;
 mod painting;
+mod reading;
 
 pub use cuts::Cuts;
 pub use painting::{Painting, PartFacts};
@@ -81,19 +79,14 @@ impl PartsTool {
         self.painting.as_mut().map(|(_, painting)| painting)
     }
 
-    /// Whether `object` is being read to be painted.
-    pub fn is_reading(&self, object: &SceneObject) -> bool {
-        (self.reading.as_ref()).is_some_and(|(on, _)| on.stands_as(object))
-    }
-
     /// Why `object` cannot be painted, where reading it failed.
     pub fn refused(&self, object: &SceneObject) -> Option<&str> {
         let (on, why) = self.refused.as_ref()?;
         on.stands_as(object).then_some(why.as_str())
     }
 
-    /// Keeps the painting up with `selected`, the model the panel shows, painted at
-    /// `precision`, and with the line drawn for a cut of its own. Answers whether work is going.
+    /// Keeps the painting up with `precision` while its model is `selected`, the one the panel
+    /// shows, and with the line drawn for a cut of its own. Answers whether work is going.
     pub fn poll(
         &mut self,
         scene: &mut Scene,
@@ -108,8 +101,8 @@ impl PartsTool {
             self.forget();
         }
         let object = selected.and_then(|id| scene.get(id));
-        let reading = object.is_some_and(|object| self.paint(object, precision));
-        if let Some(object) = object
+        let painting = self.poll_painting(scene, object, precision);
+        if let Some(object) = object.filter(|object| self.painting(object).is_some())
             && let Some(cut) = self.cuts.take_drawn(object, line)
         {
             self.cuts.add_drawn(cut);
@@ -119,79 +112,7 @@ impl PartsTool {
             Some((_, painting)) => self.cuts.poll(painting, held),
             None => false,
         };
-        reading || finding || self.cutting.is_some()
-    }
-
-    /// Reads `object` to paint it, or paints it again at `precision`; answers whether it is
-    /// being read or painted.
-    fn paint(&mut self, object: &SceneObject, precision: PartsPrecision) -> bool {
-        let painted = self
-            .painting
-            .as_ref()
-            .is_some_and(|(on, _)| on.stands_as(object));
-        let refused = self
-            .refused
-            .as_ref()
-            .is_some_and(|(on, _)| on.stands_as(object));
-        if !painted && !refused && !self.is_reading(object) {
-            // What was painted, drawn or picked was of another model, or of this one elsewhere.
-            if self.painting.is_some() || self.refused.is_some() || self.reading.is_some() {
-                self.forget();
-            }
-            let job = spawn_paint(object.id, cut_model(object), precision);
-            self.reading = Some((Taken::of(object), job));
-        }
-        if let Some(read) = self.reading.as_mut().and_then(|(_, job)| job.poll())
-            && let Some((taken, _)) = self.reading.take()
-        {
-            match read {
-                PaintRead::Read(paintable, level) => {
-                    self.painting = Some((taken, Painting::new(paintable, level)));
-                }
-                PaintRead::Failed(why) => self.refused = Some((taken, why)),
-            }
-        }
-        self.level(precision);
-        if let Some((_, painting)) = self.painting.as_mut() {
-            painting.refresh();
-        }
-        self.reading.is_some() || self.levelling.is_some()
-    }
-
-    /// Paints the model again at `precision`: at once where it was painted so before, else
-    /// off the drawing thread, the painting as it was until then.
-    fn level(&mut self, precision: PartsPrecision) {
-        let Some((_, painting)) = self.painting.as_mut() else {
-            return;
-        };
-        if let Some(level) = self.levelling.as_mut().and_then(LevelJob::poll) {
-            self.levelling = None;
-            if let Some(level) = level.filter(|level| level.precision == precision) {
-                painting.repaint(level);
-                (self.checked, self.active) = (Vec::new(), None);
-            }
-        }
-        if painting.precision() == precision || self.levelling.is_some() {
-            return;
-        }
-        match painting.level(precision) {
-            Some(level) => {
-                painting.repaint(level);
-                (self.checked, self.active) = (Vec::new(), None);
-            }
-            None => {
-                let segmentation = std::sync::Arc::clone(&painting.paintable.segmentation);
-                self.levelling = Some(spawn_level(segmentation, precision));
-            }
-        }
-    }
-
-    /// Lets go of the painting, its cuts and what was picked in it.
-    fn forget(&mut self) {
-        (self.painting, self.reading, self.refused) = (None, None, None);
-        self.levelling = None;
-        self.cuts = Cuts::default();
-        (self.checked, self.active, self.hovered) = (Vec::new(), None, None);
+        painting || finding || self.cutting.is_some()
     }
 
     /// Ticks part `label` in the list, or unticks it, and makes it the one the brush paints with.

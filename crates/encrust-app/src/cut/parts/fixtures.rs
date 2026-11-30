@@ -34,7 +34,8 @@ pub fn two_cubes() -> Mesh {
 }
 
 pub fn paintable(mesh: &Mesh) -> Paintable {
-    paintable_of(mesh.clone()).expect("a body has faces to paint")
+    paintable_of(ObjectId(1), mesh.clone(), core_volume::Cancel::never())
+        .expect("a body has faces to paint")
 }
 
 /// A scene holding `mesh` where it was made, selected.

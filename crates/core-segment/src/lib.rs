@@ -17,7 +17,9 @@ mod segmentation;
 mod smooth;
 mod spectral;
 mod surface;
+mod watch;
 
 pub use error::SegmentError;
 pub use loops::{PartLoop, cut_loops};
 pub use segmentation::{Segmentation, Segments, segment};
+pub use watch::{UNWATCHED, Watch};

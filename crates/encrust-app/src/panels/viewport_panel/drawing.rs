@@ -7,8 +7,9 @@ use super::picking::{aims_elsewhere, material_under, printed_under, surface_unde
 use super::support_ghost::cached_support_ghost;
 use super::supports::carried_ghost;
 use super::{GHOST_OPACITY, levels, picks_instead, text};
-use super::{cut_joint, cut_line};
+use super::{cut_joint, cut_line, cut_parts};
 use crate::drain::Placing;
+use crate::highlight::Painted;
 use crate::panels::{Window, section};
 use crate::relief::ReliefMode;
 use crate::render::{Banding, Ghost, PrintLook, SETTLED_SAMPLES, Shading, ViewportCallback};
@@ -97,6 +98,15 @@ pub(super) fn faded(
     Some(ghost)
 }
 
+/// The model the Cut tool draws in colours of its own: in the two sides of a line, else in its
+/// parts.
+fn painted(window: &Window) -> Option<Painted> {
+    let sides = (cut_line::draws_line(window))
+        .then(|| cut_line::painted(window))
+        .flatten();
+    sides.or_else(|| cut_parts::painted(window))
+}
+
 /// Hands the 3D pass its frame: the models, the plate, the section and the shading.
 pub(super) fn paint_plate(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, ghosts: &[Ghost]) {
     let textures = (*window.tool == Tool::Relief
@@ -123,6 +133,7 @@ pub(super) fn paint_plate(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, 
         && window.tools.repair.mode == crate::repair::RepairMode::Model)
         .then(|| window.doc.repairs.shells.stand_in(&window.doc.scene))
         .flatten();
+    let painted = painted(window);
     let callback = ViewportCallback::new(
         &window.doc.scene,
         &window.doc.plate,
@@ -142,6 +153,7 @@ pub(super) fn paint_plate(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, 
             ghosts,
             light: Some(&levels.light),
             stand_in: stand_in.as_ref().map(|(id, mesh)| (*id, mesh)),
+            painted: painted.as_ref(),
             print_look: window.view.options.render.then(|| PrintLook {
                 resin: theme::resin_swatch(window.machine.slicing.material.details.color),
                 layer_height_mm: window.machine.slicing.layer_height_mm(),

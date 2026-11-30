@@ -22,7 +22,11 @@ pub(crate) struct Edge {
 impl Edge {
     /// `1 - cos` of the turn, whole where the surface folds in, a twentieth where it folds out.
     pub fn fold(&self) -> f64 {
-        let share = if self.angle < INWARD_BELOW_RAD { 1.0 } else { OUTWARD_SHARE };
+        let share = if self.angle < INWARD_BELOW_RAD {
+            1.0
+        } else {
+            OUTWARD_SHARE
+        };
         share * (1.0 - self.angle.cos())
     }
 
@@ -62,13 +66,17 @@ type Side = (u64, u32, u32);
 impl Surface {
     pub fn of(mesh: &Mesh) -> Self {
         let vertices: Vec<DVec3> = mesh.vertices.iter().map(|v| v.as_dvec3()).collect();
-        let (area, (centre, normal)): (Vec<f64>, (Vec<DVec3>, Vec<DVec3>)) = (mesh.faces.par_iter())
-            .map(|face| {
-                let [a, b, c] = face.map(|corner| vertices[corner as usize]);
-                let cross = (b - a).cross(c - a);
-                (cross.length() / 2.0, ((a + b + c) * (1.0 / 3.0), cross.normalize_or_zero()))
-            })
-            .unzip();
+        let (area, (centre, normal)): (Vec<f64>, (Vec<DVec3>, Vec<DVec3>)) =
+            (mesh.faces.par_iter())
+                .map(|face| {
+                    let [a, b, c] = face.map(|corner| vertices[corner as usize]);
+                    let cross = (b - a).cross(c - a);
+                    (
+                        cross.length() / 2.0,
+                        ((a + b + c) * (1.0 / 3.0), cross.normalize_or_zero()),
+                    )
+                })
+                .unzip();
         let mut surface = Self {
             total_area: area.iter().sum(),
             diagonal: diagonal(&vertices, &mesh.faces),
@@ -100,7 +108,11 @@ impl Surface {
             .flat_map_iter(|(face, corners)| {
                 (0..3).map(move |at| {
                     let (a, b) = (corners[at], corners[(at + 1) % 3]);
-                    ((u64::from(a.min(b)) << 32) | u64::from(a.max(b)), face as u32, a)
+                    (
+                        (u64::from(a.min(b)) << 32) | u64::from(a.max(b)),
+                        face as u32,
+                        a,
+                    )
                 })
             })
             .collect();
@@ -153,7 +165,10 @@ impl Surface {
         for (id, edge) in self.edges.iter().enumerate() {
             let [a, b] = edge.faces;
             for (face, other) in [(a, b), (b, a)] {
-                links[next[face as usize] as usize] = Link { face: other, edge: id as u32 };
+                links[next[face as usize] as usize] = Link {
+                    face: other,
+                    edge: id as u32,
+                };
                 next[face as usize] += 1;
             }
         }
@@ -170,5 +185,9 @@ fn diagonal(vertices: &[DVec3], faces: &[[u32; 3]]) -> f64 {
             (low.min(at), high.max(at))
         },
     );
-    if faces.is_empty() { 0.0 } else { low.distance(high) }
+    if faces.is_empty() {
+        0.0
+    } else {
+        low.distance(high)
+    }
 }

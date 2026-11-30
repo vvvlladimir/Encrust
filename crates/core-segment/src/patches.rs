@@ -4,8 +4,10 @@
 mod central;
 mod farthest;
 
+use crate::error::SegmentError;
 use crate::heap::MinHeap;
 use crate::surface::Surface;
+use crate::watch::{Watch, reached};
 
 use central::central_face;
 use farthest::Farthest;
@@ -17,18 +19,30 @@ const RECENTRES: usize = 3;
 /// The share of a step's cost that is distance; the rest is fold.
 const DISTANCE_SHARE: f64 = 0.1;
 
+/// Share of the patches done once their seeds are put down.
+const SEEDED: f32 = 0.6;
+/// Seeds put down between one telling and the next, once the walks are short.
+const SEEDS_A_TELL: usize = 32;
+
 /// Which patch each face is in, and how many there are.
 pub(crate) struct Patches {
     pub of_face: Vec<u32>,
     pub count: usize,
 }
 
-pub(crate) fn patches(surface: &Surface) -> Patches {
-    let walk: Vec<f64> = surface.edges.iter().map(|edge| edge.walk(surface)).collect();
-    let mut seeds = seeds(surface, &walk);
+/// `surface` cut into patches; [`SegmentError::GivenUp`] where `watch` says so.
+pub(crate) fn patches(surface: &Surface, watch: Watch<'_>) -> Result<Patches, SegmentError> {
+    let walk: Vec<f64> = surface
+        .edges
+        .iter()
+        .map(|edge| edge.walk(surface))
+        .collect();
+    let mut seeds = seeds(surface, &walk, &|share| watch(SEEDED * share))?;
     let cost = step_costs(surface, &walk);
     let mut owner = grown(surface, &seeds, &cost);
-    for _ in 0..RECENTRES {
+    for round in 0..RECENTRES {
+        let grown_share = (round + 1) as f32 / (RECENTRES + 1) as f32;
+        reached(watch, SEEDED + (1.0 - SEEDED) * grown_share)?;
         let moved = middles(surface, &owner, seeds.len());
         if moved == seeds {
             break;
@@ -36,24 +50,33 @@ pub(crate) fn patches(surface: &Surface) -> Patches {
         seeds = moved;
         owner = grown(surface, &seeds, &cost);
     }
-    Patches {
+    Ok(Patches {
         of_face: owner,
         count: seeds.len(),
-    }
+    })
 }
 
 /// Farthest-point sampling by walk from the central face, until no face is a spacing away; a
 /// face no seed reaches is infinitely far, so every shell gets one.
-fn seeds(surface: &Surface, walk: &[f64]) -> Vec<usize> {
+fn seeds(surface: &Surface, walk: &[f64], watch: Watch<'_>) -> Result<Vec<usize>, SegmentError> {
     let mut seeds = vec![central_face(surface, walk)];
     let mut dist = vec![f64::INFINITY; surface.len()];
     let mut touched = Vec::new();
     walk_from(surface, seeds[0], walk, &mut dist, &mut touched);
     let mut farthest = Farthest::of(&dist);
     let spacing = SEED_SPACING * surface.diagonal;
+    let (mut longest, mut told) = (spacing, 0.0f64);
     while let Some(face) = farthest.top() {
         if dist[face].is_finite() && dist[face] <= spacing {
             break;
+        }
+        if seeds.len() < SEEDS_A_TELL || seeds.len().is_multiple_of(SEEDS_A_TELL) {
+            // A walk reaches about its square in faces, so the time goes as the walk's log.
+            if dist[face].is_finite() {
+                longest = longest.max(dist[face]);
+                told = told.max(1.0 - (dist[face] / spacing).ln() / (longest / spacing).ln());
+            }
+            reached(watch, told as f32)?;
         }
         seeds.push(face);
         touched.clear();
@@ -62,7 +85,7 @@ fn seeds(surface: &Surface, walk: &[f64]) -> Vec<usize> {
             farthest.lowered(&dist, other);
         }
     }
-    seeds
+    Ok(seeds)
 }
 
 /// Lowers `dist` by the walk from `seed` wherever that is shorter, noting each face lowered.

@@ -71,7 +71,10 @@ impl Spectrum {
             let rows: Vec<Vec<f64>> = (self.vectors[shell].iter())
                 .map(|row| {
                     let length = row[..k].iter().map(|x| x * x).sum::<f64>().sqrt();
-                    row[..k].iter().map(|x| if length > 0.0 { x / length } else { *x }).collect()
+                    row[..k]
+                        .iter()
+                        .map(|x| if length > 0.0 { x / length } else { *x })
+                        .collect()
                 })
                 .collect();
             for (&p, part) in patches.iter().zip(kmeans(&rows, k)) {
@@ -85,15 +88,26 @@ impl Spectrum {
 
 /// Parts each shell takes at each precision, and the totals; a small shell is one part, and
 /// each precision only adds to the one below it, shell by shell.
-fn counted(solved: &[(Vec<f64>, Square)], members: &[Vec<usize>], big: &[usize]) -> ([Vec<usize>; 3], [usize; 3]) {
-    let mut counts = [vec![1; members.len()], vec![1; members.len()], vec![1; members.len()]];
+fn counted(
+    solved: &[(Vec<f64>, Square)],
+    members: &[Vec<usize>],
+    big: &[usize],
+) -> ([Vec<usize>; 3], [usize; 3]) {
+    let mut counts = [
+        vec![1; members.len()],
+        vec![1; members.len()],
+        vec![1; members.len()],
+    ];
     if big.is_empty() {
         return (counts, [members.len(); 3]);
     }
     let shell_scores: Vec<Vec<Score>> = (big.iter())
         .map(|&shell| scores(&solved[shell].0, members[shell].len()))
         .collect();
-    let mut merged: Vec<f64> = big.iter().flat_map(|&shell| solved[shell].0.iter().copied()).collect();
+    let mut merged: Vec<f64> = big
+        .iter()
+        .flat_map(|&shell| solved[shell].0.iter().copied())
+        .collect();
     merged.sort_by(f64::total_cmp);
     let total = totals(&scores(&merged, merged.len()), big.len());
     let mut now = vec![1; big.len()];
@@ -112,7 +126,10 @@ fn views(surface: &Surface, patch: &[u32], count: usize) -> BTreeMap<(usize, usi
     let mut girth = vec![0.0; count];
     for (face, p) in patch.iter().enumerate() {
         let c = &mut centre[*p as usize];
-        *c = (c.0 + surface.centre[face] * surface.area[face], c.1 + surface.area[face]);
+        *c = (
+            c.0 + surface.centre[face] * surface.area[face],
+            c.1 + surface.area[face],
+        );
         girth[*p as usize] += surface.open[face];
     }
     let mut pair: BTreeMap<(usize, usize), (f64, f64)> = BTreeMap::new();
@@ -131,7 +148,11 @@ fn views(surface: &Surface, patch: &[u32], count: usize) -> BTreeMap<(usize, usi
     let sigma = median_positive(&away);
     (pair.into_iter().zip(away))
         .map(|(((a, b), (length, fold)), d)| {
-            let near = if sigma > 0.0 { (-d * d / (2.0 * sigma * sigma)).exp() } else { 1.0 };
+            let near = if sigma > 0.0 {
+                (-d * d / (2.0 * sigma * sigma)).exp()
+            } else {
+                1.0
+            };
             let flat = 1.0 - (fold / length * 0.5).clamp(0.0, 1.0);
             let long = (length / girth[a].min(girth[b])).clamp(0.0, 1.0);
             ((a, b), [near, flat, 1.0, long])
@@ -200,7 +221,10 @@ fn laplacian(members: &[usize], pairs: &BTreeMap<(usize, usize), Alike>) -> Squa
         for i in (0..n).filter(|i| degree[*i] > 0.0) {
             l[i][i] += weight / sum;
         }
-        for &(i, j, alike) in inside.iter().filter(|(i, j, _)| degree[*i] > 0.0 && degree[*j] > 0.0) {
+        for &(i, j, alike) in inside
+            .iter()
+            .filter(|(i, j, _)| degree[*i] > 0.0 && degree[*j] > 0.0)
+        {
             let x = weight / sum * alike[view] / (degree[i] * degree[j]).sqrt();
             l[i][j] -= x;
             l[j][i] -= x;

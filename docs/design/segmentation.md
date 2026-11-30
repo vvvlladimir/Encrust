@@ -89,14 +89,17 @@ were cut, mended where unsound (ADR 0211), with loose dowels in a row beside the
 
 ## In the window
 
-The Cut tool's Parts mode (`encrust-app/src/cut/parts/`) reads the model off the drawing
-thread from the same welded mesh `Edit::Parts` cuts (`parts_mesh`) and paints it at the
+The Cut tool's Parts mode (`encrust-app/src/cut/parts/`) reads the model, once asked, off
+the drawing thread from the same welded mesh `Edit::Parts` cuts (`parts_mesh`) and paints it at the
 precision set; another precision is painted off the thread too, the painting standing until
 it comes, and kept to go back to. Merging and the brush relabel faces, and a part keeps its
 label, so its colour, through both. Each change finds the loops again off the
 thread with `loops_between`, never during a stroke. The cut sends `PartCuts::Drawn`, each
 loop with its inward rings, so a painting edited by hand cuts as the found one would; a
 moved point drops a loop's rings, and a drawn loop has none. `--parts-loops` reads the same.
+The painted model is drawn as its parts' faces, level with the surface, in place of the model
+(`highlight::Painted`), as the Line mode's two sides are. `core-document`'s `read_shape` and
+`painted_at` count the reading and the painting for the window's card and stop between steps.
 Nothing of the painting is written to a project; precision and the brush are `CutState`'s.
 
 ## Limits

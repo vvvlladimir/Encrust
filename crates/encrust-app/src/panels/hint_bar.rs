@@ -170,6 +170,8 @@ fn pairs(window: &Window, keys: &Keys) -> Option<Vec<(String, String)>> {
         },
         Tool::Cut if tools.cut.draws_line() => cut_line(window, keys),
         Tool::Cut if tools.cut.mode == CutMode::Parts && !tools.cut.picking_part => {
+            let object = (window.doc.scene.selected()).and_then(|id| window.doc.scene.get(id));
+            tools.cut.parts.painting(object?)?;
             cut_parts(&tools.cut.parts, keys)?
         }
         Tool::Cut if tools.cut.mode == CutMode::Parts && tools.cut.picking_part => {

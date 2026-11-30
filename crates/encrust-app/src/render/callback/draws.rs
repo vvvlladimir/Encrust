@@ -7,16 +7,16 @@ use core_geometry::{Mesh, Scalar, Transform, Vec3};
 use core_volume::{CUT_WEIGHT, Channel, DrainHole, Drilled, MOUTH_LIFT_MM, drill};
 use egui::Color32;
 
-use crate::relief::Textures;
+use crate::highlight::Painted;
 use crate::render::gpu::{
     CutDraw, DrainCut, MAX_CUTS, MAX_POCKETS, ModelDraw, ReliefDraw, TrapBox,
 };
 use crate::render::lod::Light;
 use crate::render::vertex::{ModelInstance, NOT_MARKED};
-use crate::scene::{Mapped, ObjectId, Scene, SceneObject};
+use crate::scene::{Mapped, Scene, SceneObject};
 use crate::ui::theme;
 
-use super::{GROUP_PULL, Ghost, GhostShape};
+use super::{GROUP_PULL, Ghost, GhostShape, Shading, marking};
 
 /// What `object` is drawn as: its shell or its own mesh, or a lighter level of that.
 fn shown(object: &SceneObject, light: Option<&Light>) -> Arc<Mesh> {
@@ -25,6 +25,14 @@ fn shown(object: &SceneObject, light: Option<&Light>) -> Arc<Mesh> {
         .and_then(|light| light.meshes.get(&object.id))
         .unwrap_or(mesh)
         .clone()
+}
+
+/// What a model's surface is drawn with.
+#[derive(Clone, Copy)]
+enum Skin<'a> {
+    Plain,
+    Textured(&'a Arc<Mapped>),
+    Painted(&'a Painted),
 }
 
 /// What the objects on the plate come to on the GPU, gathered one object at a time.
@@ -42,17 +50,18 @@ pub(super) struct Draws {
 }
 
 impl Draws {
-    /// `mark` is the overhang wash or `NOT_MARKED`; `light` the lighter levels, `stand_in` a
-    /// mesh one model is drawn as, `resin` the render view's colour for models and supports.
-    pub(super) fn of(
-        scene: &Scene,
-        mark: f32,
-        textures: Option<&Textures>,
-        hidden: &[bool],
-        light: Option<&Light>,
-        stand_in: Option<(ObjectId, &Arc<Mesh>)>,
-        resin: Option<Color32>,
-    ) -> Self {
+    /// `scene`'s models and supports as `shading` paints them, its ghosts left out.
+    pub(super) fn of(scene: &Scene, shading: &Shading<'_>) -> Self {
+        let &Shading {
+            textures,
+            light,
+            stand_in,
+            painted,
+            hidden_groups: hidden,
+            ..
+        } = shading;
+        let mark = shading.overhang_deg.map_or(NOT_MARKED, marking);
+        let resin = shading.print_look.map(|look| look.resin);
         let mut draws = Self::default();
         for object in scene.printable(scene.active_plate()) {
             let colour = resin.unwrap_or_else(|| {
@@ -64,12 +73,22 @@ impl Draws {
                 continue;
             }
             let texture = textures.and_then(|textures| textures.get(&object.id));
-            // A texture is mapped onto the model's own faces, so its holes stay shader cuts.
-            let (shown, drilled) = match texture {
-                Some(_) => (Arc::clone(object.uncut()), None),
-                None => (shown(object, light), object.hollow.drilled(object.uncut())),
+            let painted = painted.filter(|painted| painted.id == object.id);
+            let skin = match (texture, painted) {
+                (Some(mapped), _) => Skin::Textured(mapped),
+                (None, Some(painted)) => Skin::Painted(painted),
+                (None, None) => Skin::Plain,
             };
-            draws.model(object, &shown, colour, mark, texture, drilled);
+            let (shown, drilled) = match skin {
+                Skin::Plain => (shown(object, light), object.hollow.drilled(object.uncut())),
+                Skin::Painted(painted) if painted.drilled => {
+                    let drilled = object.hollow.drilled(object.uncut());
+                    (Arc::clone(object.printed()), drilled)
+                }
+                // Laid on the model's own faces, so its holes stay shader cuts.
+                _ => (Arc::clone(object.uncut()), None),
+            };
+            draws.model(object, &shown, colour, mark, skin, drilled);
             draws.hollowing(object, &shown, colour, drilled);
             draws.supports(object, hidden, resin);
             if let Some(patch) = object.shown_patch.mesh() {
@@ -135,7 +154,7 @@ impl Draws {
         shown: &Arc<Mesh>,
         colour: Color32,
         mark: f32,
-        texture: Option<&Arc<Mapped>>,
+        skin: Skin<'_>,
         drilled: Option<&Drilled>,
     ) {
         // A model drilled exactly carries its holes as faces; until then the shader cuts them.
@@ -152,17 +171,23 @@ impl Draws {
             None => object.hollow.cavity_faces(),
         };
         let instance = ModelInstance::new(object.transform, colour, mark);
-        match texture {
+        match skin {
             // The map is indexed by the model's own faces, so a hollowed model is drawn as
             // its outer surface while it carries a texture: the cavity is not pressed.
-            Some(mapped) => self.reliefs.push(ReliefDraw {
+            Skin::Textured(mapped) => self.reliefs.push(ReliefDraw {
                 mesh: Arc::clone(&object.mesh),
                 mapped: Arc::clone(mapped),
                 instance,
             }),
+            Skin::Painted(painted) => {
+                self.models.extend(painted.patches.iter().map(|patch| {
+                    let instance = ModelInstance::new(patch.transform, patch.colour, mark);
+                    ModelDraw::whole(Arc::clone(&patch.mesh), instance)
+                }));
+            }
             // The cavity's own faces are declared even while nothing is trapped in it, so
             // that the frame which does paint them finds the mesh already cut to suit.
-            None => self.models.push(match cavity {
+            Skin::Plain => self.models.push(match cavity {
                 Some(cavity) if Arc::ptr_eq(shown, &mesh) => {
                     ModelDraw::whole_around(Arc::clone(&mesh), cavity, instance)
                 }

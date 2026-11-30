@@ -137,7 +137,11 @@ impl Flow {
     /// Room on an arc in the direction its tree grows: out of a source-tree node, into a
     /// sink-tree node.
     fn room_from(&self, node: usize, arc: u32) -> f64 {
-        if self.sink_side[node] { self.room[sister(arc) as usize] } else { self.room[arc as usize] }
+        if self.sink_side[node] {
+            self.room[sister(arc) as usize]
+        } else {
+            self.room[arc as usize]
+        }
     }
 
     /// Grows `node`'s tree by its neighbours; the arc from the source tree to the sink tree
@@ -154,7 +158,9 @@ impl Flow {
                     self.set_active(other);
                 } else if self.sink_side[other] != sink {
                     return Some(if sink { sister(arc) } else { arc });
-                } else if self.stamp[other] <= self.stamp[node] && self.depth[other] > self.depth[node] {
+                } else if self.stamp[other] <= self.stamp[node]
+                    && self.depth[other] > self.depth[node]
+                {
                     self.take_parent(other, sister(arc), node);
                 }
             }
@@ -239,7 +245,11 @@ impl Flow {
         let mut arc = self.first[node];
         while arc != NONE {
             let other = self.head[arc as usize] as usize;
-            let toward = if sink { self.room[arc as usize] } else { self.room[sister(arc) as usize] };
+            let toward = if sink {
+                self.room[arc as usize]
+            } else {
+                self.room[sister(arc) as usize]
+            };
             if toward > LEAST && self.sink_side[other] == sink && self.parent[other] != FREE {
                 if let Some(depth) = self.rooted_depth(other) {
                     if best.is_none_or(|(_, least)| depth < least) {
@@ -295,12 +305,19 @@ impl Flow {
         while arc != NONE {
             let other = self.head[arc as usize] as usize;
             if self.sink_side[other] == sink && self.parent[other] != FREE {
-                let toward = if sink { self.room[arc as usize] } else { self.room[sister(arc) as usize] };
+                let toward = if sink {
+                    self.room[arc as usize]
+                } else {
+                    self.room[sister(arc) as usize]
+                };
                 if toward > LEAST {
                     self.set_active(other);
                 }
                 let parent = self.parent[other];
-                if parent != TERMINAL && parent != ORPHAN && self.head[parent as usize] as usize == node {
+                if parent != TERMINAL
+                    && parent != ORPHAN
+                    && self.head[parent as usize] as usize == node
+                {
                     self.parent[other] = ORPHAN;
                     self.orphans.push_back(other as u32);
                 }
@@ -318,7 +335,13 @@ mod tests {
     #[test]
     fn the_cut_carries_the_whole_flow() {
         // Node 0 is fed 3 + 2 from the source, node 3 drains 2 + 4 to the sink.
-        let arcs = [(0, 1, 3.0), (0, 2, 2.0), (1, 2, 1.0), (1, 3, 2.0), (2, 3, 4.0)];
+        let arcs = [
+            (0, 1, 3.0),
+            (0, 2, 2.0),
+            (1, 2, 1.0),
+            (1, 3, 2.0),
+            (2, 3, 4.0),
+        ];
         let mut flow = Flow::new(4);
         flow.terminal(0, 1e9, 0.0);
         flow.terminal(3, 0.0, 1e9);

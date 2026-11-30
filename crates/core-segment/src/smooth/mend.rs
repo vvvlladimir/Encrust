@@ -50,7 +50,9 @@ pub(crate) fn mend(surface: &Surface, before: &[u32], mut after: Vec<u32>) -> Ve
     let original = after.clone();
     while !loose.is_empty() {
         let picks: Vec<(usize, u32)> = (loose.iter())
-            .filter_map(|&face| taker(surface, face, &free, &after, original[face]).map(|label| (face, label)))
+            .filter_map(|&face| {
+                taker(surface, face, &free, &after, original[face]).map(|label| (face, label))
+            })
             .collect();
         if picks.is_empty() {
             break;

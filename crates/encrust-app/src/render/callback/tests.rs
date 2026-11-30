@@ -6,6 +6,7 @@ use core_supports::Trapped;
 use core_volume::{Channel, Drilled};
 
 use super::draws::color_for;
+use crate::highlight::{FaceMark, Painted};
 use crate::render::gpu::MAX_CUTS;
 use crate::scene::{ImportSummary, Imported, Mapped};
 
@@ -65,7 +66,7 @@ fn a_model_with_resin_trapped_in_it_has_its_cavity_drawn_in_its_own_colour() {
         .expect("the ball is hollow");
     assert!(!cavity.is_empty(), "and the cavity has faces of its own");
 
-    let draws = Draws::of(&scene, NOT_MARKED, None, &[], None, None, None);
+    let draws = Draws::of(&scene, &Shading::default());
     let painted = draws
         .models
         .iter()
@@ -74,7 +75,7 @@ fn a_model_with_resin_trapped_in_it_has_its_cavity_drawn_in_its_own_colour() {
     assert_eq!(painted, 1, "the cavity is drawn once over the shell");
 
     scene.objects_mut()[0].traps.set(Vec::new());
-    let drained = Draws::of(&scene, NOT_MARKED, None, &[], None, None, None);
+    let drained = Draws::of(&scene, &Shading::default());
     assert!(
         drained.models.iter().all(|draw| draw.faces() != cavity),
         "and not at all once the resin can get out"
@@ -98,7 +99,7 @@ fn hole() -> DrainHole {
 #[test]
 fn a_hole_about_to_be_drilled_is_cut_into_its_model_and_never_capped() {
     let scene = a_hollowed_ball_with_resin_in_it();
-    let mut draws = Draws::of(&scene, NOT_MARKED, None, &[], None, None, None);
+    let mut draws = Draws::of(&scene, &Shading::default());
     let (cuts, surfaces, solids) = (
         draws.cuts.len(),
         draws.cut_surfaces.len(),
@@ -131,8 +132,8 @@ fn a_hole_about_to_be_drilled_is_cut_into_its_model_and_never_capped() {
     );
 }
 
-#[test]
-fn a_textured_model_drilled_exactly_still_has_its_holes_cut_on_screen() {
+/// A block with one hole, taken out of it exactly.
+fn drilled_box() -> (Scene, ObjectId) {
     let mesh = core_geometry::cuboid(Vec3::ZERO, Vec3::splat(10.0));
     let mut scene = Scene::default();
     let id = scene.insert(Imported::new(
@@ -155,8 +156,13 @@ fn a_textured_model_drilled_exactly_still_has_its_holes_cut_on_screen() {
     let cuts = Arc::clone(object.hollow.cut_bodies().expect("the hole is cut"));
     let drilled = Drilled::of(&source, None, &cuts).expect("a block drills");
     object.hollow.keep_drilled(&source, &cuts, Some(drilled));
+    (scene, id)
+}
 
-    let plain = Draws::of(&scene, NOT_MARKED, None, &[], None, None, None);
+#[test]
+fn a_textured_model_drilled_exactly_still_has_its_holes_cut_on_screen() {
+    let (scene, id) = drilled_box();
+    let plain = Draws::of(&scene, &Shading::default());
     assert!(
         plain.cuts.is_empty(),
         "drilled, the hole is faces of the mesh"
@@ -168,7 +174,13 @@ fn a_textured_model_drilled_exactly_still_has_its_holes_cut_on_screen() {
         heights: Vec::new(),
     });
     let textures = crate::relief::Textures::from([(id, mapped)]);
-    let textured = Draws::of(&scene, NOT_MARKED, Some(&textures), &[], None, None, None);
+    let textured = Draws::of(
+        &scene,
+        &Shading {
+            textures: Some(&textures),
+            ..Shading::default()
+        },
+    );
     assert_eq!(
         textured.cuts.len(),
         1,
@@ -358,7 +370,7 @@ fn an_open_box() -> Scene {
 #[test]
 fn a_model_that_is_not_closed_is_drawn_but_never_counted_into_the_cap() {
     let scene = an_open_box();
-    let draws = Draws::of(&scene, NOT_MARKED, None, &[], None, None, None);
+    let draws = Draws::of(&scene, &Shading::default());
 
     assert_eq!(draws.models.len(), 1, "an open model is still drawn");
     assert!(
@@ -383,12 +395,7 @@ fn a_closed_box() -> Scene {
 #[test]
 fn a_closed_model_is_counted_into_the_cap() {
     let scene = a_closed_box();
-    assert_eq!(
-        Draws::of(&scene, NOT_MARKED, None, &[], None, None, None)
-            .solids
-            .len(),
-        1
-    );
+    assert_eq!(Draws::of(&scene, &Shading::default()).solids.len(), 1);
 }
 
 #[test]
@@ -398,12 +405,10 @@ fn a_model_standing_in_is_capped_as_its_stand_in() {
     let stand_in = Arc::new(core_geometry::cuboid(Vec3::ZERO, Vec3::ONE));
     let draws = Draws::of(
         &scene,
-        NOT_MARKED,
-        None,
-        &[],
-        None,
-        Some((id, &stand_in)),
-        None,
+        &Shading {
+            stand_in: Some((id, &stand_in)),
+            ..Shading::default()
+        },
     );
 
     assert_eq!(draws.solids.len(), 1);
@@ -426,12 +431,10 @@ fn a_model_standing_in_is_drawn_as_its_stand_in_and_the_rest_as_their_own() {
     let stand_in = Arc::new(core_geometry::cuboid(Vec3::ZERO, Vec3::ONE));
     let draws = Draws::of(
         &scene,
-        NOT_MARKED,
-        None,
-        &[],
-        None,
-        Some((second, &stand_in)),
-        None,
+        &Shading {
+            stand_in: Some((second, &stand_in)),
+            ..Shading::default()
+        },
     );
 
     let standing_in = draws
@@ -444,6 +447,59 @@ fn a_model_standing_in_is_drawn_as_its_stand_in_and_the_rest_as_their_own() {
         standing_in, 1,
         "only the second model is drawn as the stand-in"
     );
+}
+
+/// `patches` level with the model `id`, each in a colour of its own.
+fn painted(id: ObjectId, patches: &[Arc<Mesh>], drilled: bool) -> Painted {
+    let patches = patches.iter().map(|mesh| FaceMark {
+        mesh: Arc::clone(mesh),
+        transform: Transform::default(),
+        colour: theme::scene().painted,
+    });
+    Painted {
+        id,
+        patches: patches.collect(),
+        drilled,
+    }
+}
+
+#[test]
+fn a_painted_model_is_drawn_as_its_patches_alone_and_capped_as_itself() {
+    let mut scene = a_closed_box();
+    let id = scene.objects()[0].id;
+    let patches = [0, 1].map(|_| Arc::new(core_geometry::cuboid(Vec3::ZERO, Vec3::ONE)));
+    let painted = painted(id, &patches, true);
+    let shading = Shading {
+        painted: Some(&painted),
+        ..Shading::default()
+    };
+
+    let draws = Draws::of(&scene, &shading);
+    let drawn: Vec<_> = draws.models.iter().map(|draw| &draw.mesh).collect();
+    assert_eq!(drawn.len(), 2, "no model under its paint");
+    assert!((drawn.iter().zip(&patches)).all(|(drawn, patch)| Arc::ptr_eq(drawn, patch)));
+    assert!(Arc::ptr_eq(&draws.solids[0].mesh, &scene.objects()[0].mesh));
+
+    scene.get_mut(id).expect("the box is there").visible = false;
+    let hidden = Draws::of(&scene, &shading);
+    assert!(hidden.models.is_empty(), "its paint is hidden with it");
+}
+
+#[test]
+fn a_model_painted_on_its_own_faces_has_its_holes_cut_by_the_shader() {
+    let (scene, id) = drilled_box();
+    let patch = [Arc::clone(&scene.objects()[0].mesh)];
+    let cuts = |drilled| {
+        let painted = painted(id, &patch, drilled);
+        let shading = Shading {
+            painted: Some(&painted),
+            ..Shading::default()
+        };
+        Draws::of(&scene, &shading).cuts.len()
+    };
+
+    assert_eq!(cuts(true), 0, "the patches have the hole already");
+    assert_eq!(cuts(false), 1);
 }
 
 #[test]

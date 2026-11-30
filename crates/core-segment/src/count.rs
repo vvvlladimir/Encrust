@@ -34,7 +34,9 @@ pub(crate) fn scores(spectrum: &[f64], most: usize) -> Vec<Score> {
     let n = spectrum.len();
     let most = most.min(MOST_PARTS).min(n);
     let usable = most.min(n.saturating_sub(1));
-    let gap: Vec<f64> = (0..usable).map(|i| (spectrum[i + 1] - spectrum[i]).max(0.0)).collect();
+    let gap: Vec<f64> = (0..usable)
+        .map(|i| (spectrum[i + 1] - spectrum[i]).max(0.0))
+        .collect();
     let top = spectrum.iter().fold(0.0f64, |m, x| m.max(x.abs()));
     let mid = median(&mut gap.clone());
     // Noise of single precision, which the counts were first tuned in.
@@ -43,16 +45,34 @@ pub(crate) fn scores(spectrum: &[f64], most: usize) -> Vec<Score> {
         .map(|i| {
             let around = i.saturating_sub(AROUND)..(i + AROUND + 1).min(usable);
             let mut near: Vec<f64> = around.filter(|&j| j != i).map(|j| gap[j]).collect();
-            let level = if near.is_empty() { mid } else { median(&mut near) };
+            let level = if near.is_empty() {
+                mid
+            } else {
+                median(&mut near)
+            };
             gap[i] / level.max(floor)
         })
         .collect();
-    let at = |i: isize| if i < 0 || i as usize >= usable { f64::NEG_INFINITY } else { value[i as usize] };
+    let at = |i: isize| {
+        if i < 0 || i as usize >= usable {
+            f64::NEG_INFINITY
+        } else {
+            value[i as usize]
+        }
+    };
     (0..most)
         .map(|i| {
             let v = at(i as isize);
-            let peak = i < usable && gap[i] > floor && v >= PEAK_AT && v >= at(i as isize - 1) && v > at(i as isize + 1);
-            Score { k: i + 1, value: if i < usable { v } else { 0.0 }, peak }
+            let peak = i < usable
+                && gap[i] > floor
+                && v >= PEAK_AT
+                && v >= at(i as isize - 1)
+                && v > at(i as isize + 1);
+            Score {
+                k: i + 1,
+                value: if i < usable { v } else { 0.0 },
+                peak,
+            }
         })
         .collect()
 }
@@ -71,8 +91,16 @@ fn triple(candidates: &[Score]) -> Option<[usize; 3]> {
             for c in candidates[j + 1..].iter().filter(|c| ln(b.k, c.k) >= STEP) {
                 let q = ln(b.k, c.k);
                 let peaks = [a, b, c].iter().filter(|s| s.peak).count() as f64;
-                let key = [peaks, a.value + b.value + c.value, -(p - q).abs(), p.min(q), p + q];
-                let better = best.as_ref().is_none_or(|(k, _)| key.partial_cmp(k) == Some(std::cmp::Ordering::Greater));
+                let key = [
+                    peaks,
+                    a.value + b.value + c.value,
+                    -(p - q).abs(),
+                    p.min(q),
+                    p + q,
+                ];
+                let better = best
+                    .as_ref()
+                    .is_none_or(|(k, _)| key.partial_cmp(k) == Some(std::cmp::Ordering::Greater));
                 if better {
                     best = Some((key, [a.k, b.k, c.k]));
                 }
@@ -84,8 +112,11 @@ fn triple(candidates: &[Score]) -> Option<[usize; 3]> {
 
 /// Parts in all for low, middle and high, over `shells` shells worth counting.
 pub(crate) fn totals(all: &[Score], shells: usize) -> [usize; 3] {
-    let base = (shells.checked_sub(1).and_then(|i| all.get(i)).copied())
-        .unwrap_or(Score { k: shells, value: 0.0, peak: false });
+    let base = (shells.checked_sub(1).and_then(|i| all.get(i)).copied()).unwrap_or(Score {
+        k: shells,
+        value: 0.0,
+        peak: false,
+    });
     let mut candidates: Vec<Score> = if shells > 1 { vec![base] } else { Vec::new() };
     candidates.extend(all.iter().filter(|s| s.peak && s.k > shells));
     if let Some(counts) = triple(&candidates) {
@@ -103,7 +134,13 @@ pub(crate) fn totals(all: &[Score], shells: usize) -> [usize; 3] {
         [low, high] => [low.k, high.k, high.k],
         [low, ref between @ .., high] => {
             let middle = (between.iter().copied())
-                .reduce(|m, x| if x.value > m.value || (x.value == m.value && x.k < m.k) { x } else { m })
+                .reduce(|m, x| {
+                    if x.value > m.value || (x.value == m.value && x.k < m.k) {
+                        x
+                    } else {
+                        m
+                    }
+                })
                 .map_or(low.k, |m| m.k);
             [low.k, middle, high.k]
         }
@@ -137,13 +174,16 @@ pub(crate) fn allot(shells: &[Vec<Score>], least: &[usize], total: usize) -> Vec
 fn allot_shell(before: &[Cell], scores: &[Score], min: usize, spare: usize) -> Vec<Cell> {
     let mut now: Vec<Cell> = vec![None; spare + 1];
     for (used, cell) in before.iter().enumerate() {
-        let Some((peaks, value, _)) = *cell else { continue };
+        let Some((peaks, value, _)) = *cell else {
+            continue;
+        };
         for k in min..=scores.len().min(min + spare - used) {
             let score = scores[k - 1];
             let new = (peaks + usize::from(score.peak), value + score.value, k);
             let slot = &mut now[used + k - min];
             let better = slot.is_none_or(|old| {
-                new.0 > old.0 || (new.0 == old.0 && (new.1 > old.1 || (new.1 == old.1 && new.2 < old.2)))
+                new.0 > old.0
+                    || (new.0 == old.0 && (new.1 > old.1 || (new.1 == old.1 && new.2 < old.2)))
             });
             if better {
                 *slot = Some(new);
@@ -169,18 +209,36 @@ mod tests {
 
     #[test]
     fn the_three_counts_stand_half_as_many_again_apart() {
-        let mut all: Vec<Score> = (1..=12).map(|k| Score { k, value: 0.1, peak: false }).collect();
+        let mut all: Vec<Score> = (1..=12)
+            .map(|k| Score {
+                k,
+                value: 0.1,
+                peak: false,
+            })
+            .collect();
         for (k, value) in [(4, 3.0), (5, 9.0), (7, 2.0), (12, 2.0)] {
-            all[k - 1] = Score { k, value, peak: true };
+            all[k - 1] = Score {
+                k,
+                value,
+                peak: true,
+            };
         }
         let [low, middle, high] = totals(&all, 1);
-        assert!(middle as f64 >= 1.5 * low as f64 && high as f64 >= 1.5 * middle as f64, "{low} {middle} {high}");
+        assert!(
+            middle as f64 >= 1.5 * low as f64 && high as f64 >= 1.5 * middle as f64,
+            "{low} {middle} {high}"
+        );
     }
 
     #[test]
     fn allotting_spends_the_whole_total() {
         let spectra: Vec<Vec<Score>> = (0..3)
-            .map(|i| scores(&(0..6).map(|k| (k * k + i) as f64 * 0.1).collect::<Vec<_>>(), 6))
+            .map(|i| {
+                scores(
+                    &(0..6).map(|k| (k * k + i) as f64 * 0.1).collect::<Vec<_>>(),
+                    6,
+                )
+            })
             .collect();
         let got = allot(&spectra, &[1, 2, 1], 9);
         assert_eq!(got.iter().sum::<usize>(), 9);

@@ -6,12 +6,12 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use core_document::{
     ApplyError, CutModel, PartsAsked, PartsLoop, Piece, Report, cut_into_parts, loops_between,
-    parts_mesh,
+    painted_at, parts_mesh, read_shape,
 };
 use core_edit::{ObjectId, PartCuts, PartsPrecision};
 use core_geometry::{Adjacency, Bvh, Mesh};
 use core_joint::Joints;
-use core_segment::{SegmentError, Segmentation, Segments};
+use core_segment::{Segmentation, Segments};
 use core_volume::{Cancel, Progress};
 
 use crate::i18n::tr;
@@ -21,6 +21,8 @@ use crate::job::{Worker, pooled};
 /// and what painting it at any precision starts from.
 #[derive(Clone)]
 pub struct Paintable {
+    /// The model it was read from.
+    pub id: ObjectId,
     pub mesh: Arc<Mesh>,
     pub bvh: Arc<Bvh>,
     pub adjacency: Arc<Adjacency>,
@@ -48,28 +50,38 @@ pub type PaintJob = Worker<PaintRead>;
 /// Starts reading `model` to paint it into parts at `precision`; `id` names it in the error.
 pub fn spawn_paint(id: ObjectId, model: CutModel, precision: PartsPrecision) -> PaintJob {
     Worker::spawn(
-        move |_, _| pooled(|| paintable(id, &model, precision), PaintRead::Failed),
+        move |stop, progress| {
+            let asked = || stop.load(Relaxed);
+            let cancel = Cancel::when(&asked).reporting(progress);
+            let read = || paintable(id, &model, precision, cancel);
+            pooled(read, PaintRead::Failed)
+        },
         || PaintRead::Failed(tr!("job-thread-stopped-cut")),
     )
 }
 
-fn paintable(id: ObjectId, model: &CutModel, precision: PartsPrecision) -> PaintRead {
-    let read = parts_mesh(model, id)
-        .map_err(|error| error.to_string())
-        .and_then(|mesh| paintable_of(mesh).map_err(|error| error.to_string()));
+fn paintable(
+    id: ObjectId,
+    model: &CutModel,
+    precision: PartsPrecision,
+    cancel: Cancel<'_>,
+) -> PaintRead {
+    let read = parts_mesh(model, id).and_then(|mesh| {
+        let paintable = paintable_of(id, mesh, cancel)?;
+        let level = level_of(id, &paintable.segmentation, precision, cancel)?;
+        Ok((paintable, level))
+    });
     match read {
-        Ok(paintable) => {
-            let level = level_of(&paintable.segmentation, precision);
-            PaintRead::Read(paintable, level)
-        }
-        Err(why) => PaintRead::Failed(why),
+        Ok((paintable, level)) => PaintRead::Read(paintable, level),
+        Err(error) => PaintRead::Failed(error.to_string()),
     }
 }
 
-/// `mesh`, welded in plate mm, read to be painted into parts.
-pub fn paintable_of(mesh: Mesh) -> Result<Paintable, SegmentError> {
-    let segmentation = core_segment::segment(&mesh)?;
+/// `mesh`, model `id` welded in plate mm, read to be painted into parts.
+pub fn paintable_of(id: ObjectId, mesh: Mesh, cancel: Cancel<'_>) -> Result<Paintable, ApplyError> {
+    let segmentation = read_shape(&mesh, cancel, id)?;
     Ok(Paintable {
+        id,
         bvh: Arc::new(Bvh::build(&mesh)),
         adjacency: Arc::new(Adjacency::of(&mesh)),
         segmentation: Arc::new(segmentation),
@@ -84,21 +96,34 @@ pub struct Level {
     pub segments: Segments,
 }
 
-/// `segmentation` painted at `precision`: a second or two on a figure of a million faces.
-pub fn level_of(segmentation: &Segmentation, precision: PartsPrecision) -> Level {
-    Level {
+/// `segmentation`, model `id` read, painted at `precision`: a second or two on a figure of a
+/// million faces.
+pub fn level_of(
+    id: ObjectId,
+    segmentation: &Segmentation,
+    precision: PartsPrecision,
+    cancel: Cancel<'_>,
+) -> Result<Level, ApplyError> {
+    let segments = painted_at(segmentation, precision, cancel, id)?;
+    Ok(Level {
         precision,
-        segments: segmentation.parts(precision.step()),
-    }
+        segments,
+    })
 }
 
-/// One precision of a model read already, painted on its own thread.
+/// One precision of a model read already, painted on its own thread; none where given up on.
 pub type LevelJob = Worker<Option<Level>>;
 
-/// Starts painting `segmentation` at `precision`.
-pub fn spawn_level(segmentation: Arc<Segmentation>, precision: PartsPrecision) -> LevelJob {
+/// Starts painting what was read of `paintable` at `precision`.
+pub fn spawn_level(paintable: &Paintable, precision: PartsPrecision) -> LevelJob {
+    let (id, segmentation) = (paintable.id, Arc::clone(&paintable.segmentation));
     Worker::spawn(
-        move |_, _| pooled(|| Some(level_of(&segmentation, precision)), |_| None),
+        move |stop, progress| {
+            let asked = || stop.load(Relaxed);
+            let cancel = Cancel::when(&asked).reporting(progress);
+            let painted = || level_of(id, &segmentation, precision, cancel).ok();
+            pooled(painted, |_| None)
+        },
         || None,
     )
 }

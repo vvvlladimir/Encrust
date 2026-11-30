@@ -151,6 +151,7 @@ cut-parts-cut-all =
     }
 cut-parts-unpainted = Модель ещё раскрашивается по частям.
 cut-parts-no-cuts = Резать нечего: части нигде не граничат друг с другом.
+cut-parts-paint = Раскрасить по частям
 
 ## cut.rs
 
@@ -158,6 +159,7 @@ cut-nothing-selected = для разреза ничего не выбрано
 cut-no-direction = у плоскости разреза нет направления
 cut-misses = плоскость не пересекает { $name }, резать нечего
 cut-undrilled = отверстия в { $name } нельзя точно перенести на половины, и они бы пропали
+cut-parts-paint-cancelled = Раскраска отменена
 cut-lower-name = { $name } (нижняя)
 cut-upper-name = { $name } (верхняя)
 cut-part-name = { $name } (часть { $index })
@@ -317,6 +319,7 @@ cut-parts-step-parts = Части
 cut-parts-step-cuts = Разрезы
 cut-parts-step-joints = Соединения
 cut-parts-reading = Раскраска модели по частям…
+cut-parts-none = Выберите детализацию и раскрасьте модель по частям.
 cut-parts-precision = Детализация
 cut-parts-precision-low = Низкая
 cut-parts-precision-middle = Средняя
@@ -2769,6 +2772,8 @@ job-step-mending = Починка сетки
 job-step-crossing = Поиск самопересечений
 job-step-searching = Подбор положения модели
 job-step-parting = Сделано разрезов: { $done } из { $total }
+job-step-surveying = Анализ формы модели
+job-step-painting = Раскраска модели по частям
 job-hollow-preparing = Проверка модели
 job-hollow-seeding = Измерение поверхности
 job-hollow-carrying = Проход через стенку

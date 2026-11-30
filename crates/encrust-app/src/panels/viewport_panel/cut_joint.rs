@@ -13,6 +13,10 @@ use crate::ui::theme;
 use crate::workspace::Tool;
 
 fn shown<'a>(window: &'a Window) -> Option<&'a FitShown> {
+    let scene = &window.doc.scene;
+    scene
+        .get(scene.selected()?)
+        .filter(|object| object.visible)?;
     match window
         .tools
         .cut

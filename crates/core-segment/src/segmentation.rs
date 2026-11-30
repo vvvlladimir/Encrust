@@ -9,6 +9,13 @@ use crate::patches::patches;
 use crate::smooth::smoothed;
 use crate::spectral::Spectrum;
 use crate::surface::Surface;
+use crate::watch::{Watch, reached};
+
+/// Shares of a reading done once the surface, the patches and the first joining are, timed on
+/// a figure of 1.5 million faces.
+const SURFACE_READ: f32 = 0.03;
+const PATCHED: f32 = 0.95;
+const JOINED: f32 = 0.98;
 
 /// What painting a model at any precision starts from.
 pub struct Segmentation {
@@ -36,15 +43,22 @@ impl std::fmt::Debug for Segmentation {
 }
 
 /// `mesh`, a welded mesh in any frame, read to be painted into parts;
-/// [`SegmentError::NoFaces`] where it has none.
-pub fn segment(mesh: &Mesh) -> Result<Segmentation, SegmentError> {
+/// [`SegmentError::NoFaces`] where it has none, [`SegmentError::GivenUp`] where `watch` says so.
+pub fn segment(mesh: &Mesh, watch: Watch<'_>) -> Result<Segmentation, SegmentError> {
     if mesh.faces.is_empty() {
         return Err(SegmentError::NoFaces);
     }
     let surface = Surface::of(mesh);
-    let fine = patches(&surface);
-    let (joined, count) = merged(&surface, &fine.of_face, fine.count, FIRST, Stop::Share(FIRST_KEEPS));
-    let (patch_of_face, patches) = merged(&surface, &joined, count, SECOND, Stop::Smallest(SECOND_LEAST));
+    reached(watch, SURFACE_READ)?;
+    let fine = patches(&surface, &|share| {
+        watch(SURFACE_READ + (PATCHED - SURFACE_READ) * share)
+    })?;
+    reached(watch, PATCHED)?;
+    let keep = Stop::Share(FIRST_KEEPS);
+    let (joined, count) = merged(&surface, &fine.of_face, fine.count, FIRST, keep);
+    reached(watch, JOINED)?;
+    let least = Stop::Smallest(SECOND_LEAST);
+    let (patch_of_face, patches) = merged(&surface, &joined, count, SECOND, least);
     let spectrum = Spectrum::of(&surface, &patch_of_face, patches);
     Ok(Segmentation {
         surface,
@@ -62,12 +76,13 @@ impl Segmentation {
 
     /// The parts at `step`, 0 the fewest to 2 the most; each step only splits the parts of
     /// the one before. Seconds on a figure of a million faces: the borders are smoothed here.
-    pub fn parts(&self, step: usize) -> Segments {
+    /// [`SegmentError::GivenUp`] where `watch` says so.
+    pub fn parts(&self, step: usize, watch: Watch<'_>) -> Result<Segments, SegmentError> {
         let (of_patch, _) = self.spectrum.parts(step, self.patches);
         let raw: Vec<u32> = (self.patch_of_face.iter())
             .map(|patch| of_patch[*patch as usize])
             .collect();
-        biggest_first(&smoothed(&self.surface, &raw))
+        Ok(biggest_first(&smoothed(&self.surface, &raw, watch)?))
     }
 }
 

@@ -38,10 +38,16 @@ impl MinHeap {
 
     /// Every entry at once, in linear time.
     pub fn of(entries: impl Iterator<Item = (f64, u64, u32)>) -> Self {
-        Self(entries.map(|(key, first, second)| Entry(key, first, second)).collect())
+        Self(
+            entries
+                .map(|(key, first, second)| Entry(key, first, second))
+                .collect(),
+        )
     }
 
     pub fn pop(&mut self) -> Option<(f64, u64, u32)> {
-        self.0.pop().map(|Entry(key, first, second)| (key, first, second))
+        self.0
+            .pop()
+            .map(|Entry(key, first, second)| (key, first, second))
     }
 }

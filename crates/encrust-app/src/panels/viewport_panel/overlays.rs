@@ -99,7 +99,7 @@ pub(super) fn cut_line(window: &Window) -> Option<CutLine> {
         return None;
     }
     let object = window.doc.scene.get(window.doc.scene.selected()?)?;
-    let plane = window.tools.cut.plane(object)?;
+    let plane = window.tools.cut.plane(object).filter(|_| object.visible)?;
     Some(CutLine {
         normal: plane.normal,
         offset_mm: plane.normal.dot(plane.point),
@@ -268,6 +268,7 @@ pub(super) fn draw_part_mark(ui: &egui::Ui, window: &Window, viewport: egui::Rec
         .doc
         .scene
         .get(id)
+        .filter(|object| object.visible)
         .and_then(|object| window.tools.cut.marked_on(object));
     let Some(at) = marked.and_then(projector(&window.view.camera, viewport)) else {
         return;
@@ -290,6 +291,7 @@ pub(super) fn draw_cut_plane(ui: &egui::Ui, window: &Window, viewport: egui::Rec
         .scene
         .selected()
         .and_then(|id| window.doc.scene.get(id))
+        .filter(|object| object.visible)
     else {
         return;
     };

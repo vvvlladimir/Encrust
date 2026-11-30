@@ -16,9 +16,17 @@ pub(crate) struct Weights {
 }
 
 /// The first pass: down to a share of the patches, folds deciding.
-pub(crate) const FIRST: Weights = Weights { neck: 0.1, small: 0.1, small_below: 0.02 };
+pub(crate) const FIRST: Weights = Weights {
+    neck: 0.1,
+    small: 0.1,
+    small_below: 0.02,
+};
 /// The second pass: while a shell has a patch too small, small patches going first.
-pub(crate) const SECOND: Weights = Weights { neck: 0.5, small: 2.0, small_below: 0.005 };
+pub(crate) const SECOND: Weights = Weights {
+    neck: 0.5,
+    small: 2.0,
+    small_below: 0.005,
+};
 /// Share of the patches the first pass keeps.
 pub(crate) const FIRST_KEEPS: f64 = 0.05;
 /// Share of the surface the second pass joins every patch of a shell up to.
@@ -53,7 +61,13 @@ struct Merging<'s> {
 }
 
 /// `patch` joined by one pass; the new patch of every face and how many there are.
-pub(crate) fn merged(surface: &Surface, patch: &[u32], count: usize, weights: Weights, stop: Stop) -> (Vec<u32>, usize) {
+pub(crate) fn merged(
+    surface: &Surface,
+    patch: &[u32],
+    count: usize,
+    weights: Weights,
+    stop: Stop,
+) -> (Vec<u32>, usize) {
     let mut merging = Merging::new(surface, patch, count, weights);
     let target = match stop {
         Stop::Share(share) => ((share * count as f64) as usize).max(1),
@@ -62,7 +76,11 @@ pub(crate) fn merged(surface: &Surface, patch: &[u32], count: usize, weights: We
     let mut left = count;
     while let Some((_, _, id)) = merging.offers.pop() {
         let [a, b, va, vb] = merging.book[id as usize];
-        if !merging.alive[a] || !merging.alive[b] || merging.version[a] != va || merging.version[b] != vb {
+        if !merging.alive[a]
+            || !merging.alive[b]
+            || merging.version[a] != va
+            || merging.version[b] != vb
+        {
             continue;
         }
         match stop {
@@ -73,7 +91,10 @@ pub(crate) fn merged(surface: &Surface, patch: &[u32], count: usize, weights: We
         merging.join(a, b);
         left -= 1;
     }
-    let tops: Vec<u32> = patch.iter().map(|p| merging.top(*p as usize) as u32).collect();
+    let tops: Vec<u32> = patch
+        .iter()
+        .map(|p| merging.top(*p as usize) as u32)
+        .collect();
     compact(&tops)
 }
 
@@ -90,7 +111,8 @@ impl<'s> Merging<'s> {
             for (x, y) in [(a, b), (b, a)].into_iter().filter(|_| a != b) {
                 girth[x] += edge.length;
                 let shared = border[x].entry(y).or_default();
-                (shared.0, shared.1) = (shared.0 + edge.length, shared.1 + edge.fold() * edge.length);
+                (shared.0, shared.1) =
+                    (shared.0 + edge.length, shared.1 + edge.fold() * edge.length);
             }
         }
         let shell = shells(&border);
@@ -130,7 +152,11 @@ impl<'s> Merging<'s> {
     fn offer(&mut self, a: usize, b: usize) {
         let (a, b) = (a.min(b), a.max(b));
         let count = self.area.len() as u64;
-        self.offers.push(self.cost(a, b), a as u64 * count + b as u64, self.book.len() as u32);
+        self.offers.push(
+            self.cost(a, b),
+            a as u64 * count + b as u64,
+            self.book.len() as u32,
+        );
         self.book.push([a, b, self.version[a], self.version[b]]);
     }
 
@@ -138,7 +164,8 @@ impl<'s> Merging<'s> {
         let (length, fold) = self.border[a][&b];
         let w = self.weights;
         let neck = 1.0 - (length / self.girth[a].min(self.girth[b])).clamp(0.0, 1.0);
-        let small = (self.area[a].min(self.area[b]) / (self.surface.total_area * w.small_below)).min(1.0);
+        let small =
+            (self.area[a].min(self.area[b]) / (self.surface.total_area * w.small_below)).min(1.0);
         fold / length + w.neck * neck + w.small * small
     }
 
@@ -146,7 +173,9 @@ impl<'s> Merging<'s> {
     fn shell_too_small(&mut self, patch: usize, least: f64) -> bool {
         let shell = self.shell[patch];
         let smallest = loop {
-            let Some((area, p, v)) = self.by_area[shell].pop() else { break f64::INFINITY };
+            let Some((area, p, v)) = self.by_area[shell].pop() else {
+                break f64::INFINITY;
+            };
             if self.alive[p as usize] && self.version[p as usize] == v as usize {
                 self.by_area[shell].push(area, p, v);
                 break area;

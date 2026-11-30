@@ -112,11 +112,15 @@ pub enum Step {
     Searching,
     /// A model cut into parts, counted in the loops cut.
     Parting,
+    /// A model's shape read to be painted into parts, counted as the share done.
+    Surveying,
+    /// Its faces painted into parts, counted as the share done.
+    Painting,
 }
 
 impl Step {
     /// Every step, in the order of its discriminant.
-    const ALL: [Self; 13] = [
+    const ALL: [Self; 15] = [
         Self::Preparing,
         Self::Seeding,
         Self::Carrying,
@@ -130,6 +134,8 @@ impl Step {
         Self::Crossing,
         Self::Searching,
         Self::Parting,
+        Self::Surveying,
+        Self::Painting,
     ];
 }
 
@@ -149,6 +155,8 @@ impl Step {
             Self::Finishing => (0.9, 1.0),
             Self::Mending => (0.0, 0.2),
             Self::Crossing => (0.2, 0.45),
+            Self::Surveying => (0.0, 0.8),
+            Self::Painting => (0.8, 1.0),
             Self::Searching | Self::Parting => (0.0, 1.0),
         }
     }

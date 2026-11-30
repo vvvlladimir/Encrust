@@ -14,7 +14,8 @@ fn beats(dist: &[f64], a: u32, b: u32) -> bool {
     if b == NONE {
         return a != NONE;
     }
-    a != NONE && (dist[a as usize] > dist[b as usize] || (dist[a as usize] == dist[b as usize] && a < b))
+    a != NONE
+        && (dist[a as usize] > dist[b as usize] || (dist[a as usize] == dist[b as usize] && a < b))
 }
 
 impl Farthest {

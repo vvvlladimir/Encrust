@@ -65,8 +65,17 @@ fn painted(ui: &mut egui::Ui, cut: &mut CutTool, object: &SceneObject, plate: &B
         hint(ui, why);
         return;
     }
+    if cut.parts.step == PartsStep::Parts {
+        precision(ui, &mut cut.state.precision);
+    }
     if cut.parts.painting(object).is_none() {
-        hint(ui, &tr!("cut-parts-reading"));
+        hint(
+            ui,
+            &match cut.parts.is_painting(object) {
+                true => tr!("cut-parts-reading"),
+                false => tr!("cut-parts-none"),
+            },
+        );
         return;
     }
     match cut.parts.step {
@@ -78,7 +87,12 @@ fn painted(ui: &mut egui::Ui, cut: &mut CutTool, object: &SceneObject, plate: &B
 
 /// Low, middle or high: which of the three counts of parts the model offers it is painted at.
 fn precision(ui: &mut egui::Ui, precision: &mut PartsPrecision) {
-    field_label(ui, &tr!("cut-parts-precision"), theme::colors().text_mid, "");
+    field_label(
+        ui,
+        &tr!("cut-parts-precision"),
+        theme::colors().text_mid,
+        "",
+    );
     let choices = [
         Segment::new(PartsPrecision::Low, tr!("cut-parts-precision-low")),
         Segment::new(PartsPrecision::Middle, tr!("cut-parts-precision-middle")),
@@ -89,9 +103,8 @@ fn precision(ui: &mut egui::Ui, precision: &mut PartsPrecision) {
     describe(ui, &tr!("cut-parts-precision-note"));
 }
 
-/// How finely the model is painted, its parts in their colours, and merging and brushing them.
+/// The parts the model is painted into in their colours, and merging and brushing them.
 fn parts(ui: &mut egui::Ui, cut: &mut CutTool, object: &SceneObject, plate: &BuildPlate) {
-    precision(ui, &mut cut.state.precision);
     let tool = &mut cut.parts;
     let Some(painting) = tool.painting(object) else {
         return;

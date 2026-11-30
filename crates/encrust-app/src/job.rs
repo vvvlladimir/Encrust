@@ -54,12 +54,12 @@ pub use meeting::{MeetingBody, MeetingJob, spawn_meeting};
 pub use orient::{
     Costs, OrientJob, OrientOutcome, OrientRequest, OrientTask, Pose, Proof, Turn, orient_tasks,
 };
-#[cfg(test)]
-pub use parts::{level_of, paintable_of};
 pub use parts::{
     Level, LevelJob, LoopsJob, PaintJob, PaintRead, Paintable, PartsJob, PartsOutcome,
     PartsRequest, spawn_level, spawn_loops, spawn_paint, spawn_parts,
 };
+#[cfg(test)]
+pub use parts::{level_of, paintable_of};
 #[cfg(target_arch = "wasm32")]
 pub use pipeline::run_into;
 pub use pipeline::{SliceRequest, worker_threads};
@@ -178,6 +178,14 @@ impl Counted {
         })
     }
 
+    /// The same, as the share of its step alone: a run of that one step.
+    pub fn of_its_step(self) -> Self {
+        Self {
+            share: self.done as f32 / self.total.max(1) as f32,
+            ..self
+        }
+    }
+
     /// The step in words a user knows.
     pub fn label(&self) -> String {
         match self.step {
@@ -193,6 +201,8 @@ impl Counted {
             Step::Mending => tr!("job-step-mending"),
             Step::Crossing => tr!("job-step-crossing"),
             Step::Searching => tr!("job-step-searching"),
+            Step::Surveying => tr!("job-step-surveying"),
+            Step::Painting => tr!("job-step-painting"),
             Step::Parting => tr!("job-step-parting", done = self.done, total = self.total),
         }
     }

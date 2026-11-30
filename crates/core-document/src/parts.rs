@@ -1,10 +1,13 @@
 //! A model cut into parts along loops, found by painting it into parts or given, each loop on
 //! the piece it lies on, cuts on separate pieces side by side (`docs/design/segmentation.md`).
 
+use std::ops::ControlFlow;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+
 use core_edit::{CutLine, Joints, LineShape, ObjectId, PartCuts, PartsPrecision};
 use core_geometry::{BoundingVolume, Bvh, DEFAULT_WELD_TOLERANCE, Mesh, Scalar, weld};
 use core_joint::Dowel;
-use core_segment::Segments;
+use core_segment::{SegmentError, Segmentation, Segments};
 use core_volume::{Cancel, Step};
 use rayon::prelude::*;
 
@@ -14,6 +17,9 @@ use crate::document::Document;
 use crate::error::ApplyError;
 use crate::line_cut::{cut_piece, line_model};
 use crate::piece::{Piece, Role};
+
+/// The pieces a share done is counted in.
+const COUNTED_IN: usize = 1000;
 
 /// How a cut into parts asked for is set.
 #[derive(Debug, Clone, Copy)]
@@ -52,7 +58,7 @@ pub fn cut_into_parts(
 ) -> Result<(Vec<Piece>, Report), ApplyError> {
     let printed = parts_mesh(model, id)?;
     let loops = match asked.cuts {
-        PartCuts::Found { precision } => found_loops(&printed, *precision, id)?,
+        PartCuts::Found { precision } => found_loops(&printed, *precision, cancel.unwatched(), id)?,
         PartCuts::Drawn { loops } => loops.clone(),
     };
     let done = cut_in_turn(printed, &loops, asked, cancel, id)?;
@@ -80,16 +86,57 @@ pub fn parts_mesh(model: &CutModel, id: ObjectId) -> Result<Mesh, ApplyError> {
     Ok(weld(&printed, DEFAULT_WELD_TOLERANCE).mesh)
 }
 
+/// `printed`, welded in plate mm, read to be painted into parts at any precision, counted as
+/// [`Step::Surveying`]; [`ApplyError::NoParts`] where it has no faces.
+pub fn read_shape(
+    printed: &Mesh,
+    cancel: Cancel<'_>,
+    id: ObjectId,
+) -> Result<Segmentation, ApplyError> {
+    let watch = |share| told(cancel, Step::Surveying, share);
+    core_segment::segment(printed, &watch).map_err(|error| unpainted(error, id))
+}
+
+/// What was read, painted at `precision`, counted as [`Step::Painting`].
+pub fn painted_at(
+    read: &Segmentation,
+    precision: PartsPrecision,
+    cancel: Cancel<'_>,
+    id: ObjectId,
+) -> Result<Segments, ApplyError> {
+    let watch = |share| told(cancel, Step::Painting, share);
+    (read.parts(precision.step(), &watch)).map_err(|error| unpainted(error, id))
+}
+
+/// Counts `share` of `step` done, and breaks where the run was given up.
+fn told(cancel: Cancel<'_>, step: Step, share: f32) -> ControlFlow<()> {
+    cancel.reached(step, (share * COUNTED_IN as f32) as usize, COUNTED_IN);
+    if cancel.asked() {
+        ControlFlow::Break(())
+    } else {
+        ControlFlow::Continue(())
+    }
+}
+
+fn unpainted(error: SegmentError, id: ObjectId) -> ApplyError {
+    match error {
+        SegmentError::NoFaces => ApplyError::NoParts(id),
+        SegmentError::GivenUp => ApplyError::Cancelled,
+    }
+}
+
 /// The loops between the parts `printed`, welded in plate mm, paints into at `precision`, in
 /// the order to cut them, each with the rings further into its part to try after it;
 /// [`ApplyError::NoParts`] where it has no faces.
 pub fn found_loops(
     printed: &Mesh,
     precision: PartsPrecision,
+    cancel: Cancel<'_>,
     id: ObjectId,
 ) -> Result<Vec<Vec<CutLine>>, ApplyError> {
-    let painted = core_segment::segment(printed).map_err(|_| ApplyError::NoParts(id))?;
-    let loops = loops_between(printed, &painted.parts(precision.step()));
+    let painted = read_shape(printed, cancel, id)?;
+    let painted = painted_at(&painted, precision, cancel, id)?;
+    let loops = loops_between(printed, &painted);
     Ok(loops.into_iter().map(|found| found.rings).collect())
 }
 
@@ -164,12 +211,17 @@ fn cut_in_turn(
             waiting.retain(|at| !wave.iter().any(|(taken, _)| taken == at));
             cancel.reached(Step::Parting, cutting.cut, loops.len());
             let inner = cancel.unwatched();
+            let so_far = AtomicUsize::new(cutting.cut);
             let cut: Vec<_> = wave
                 .par_iter()
                 .map(|&(at, piece)| {
                     let joints = asked.own_joints.get(at).copied().flatten();
                     let rings = (&loops[at][..], &joints.unwrap_or(asked.joints));
                     let result = first_cut(&cutting.pieces[piece], rings, inner, id);
+                    if result.is_ok() {
+                        let done = so_far.fetch_add(1, Relaxed) + 1;
+                        cancel.reached(Step::Parting, done, loops.len());
+                    }
                     (at, piece, result)
                 })
                 .collect();

@@ -6,7 +6,7 @@ use crate::panels::Window;
 use crate::scene::{Axis, ObjectId, SceneObject};
 use crate::status::Status;
 use crate::ui::{
-    Segment, Segmented, busy, describe, hint, icon, icon_toggle, number_row, primary_button,
+    Segment, Segmented, describe, hint, icon, icon_toggle, number_row, primary_button,
     secondary_button, section, switch,
 };
 
@@ -193,28 +193,21 @@ fn keep_label(keep: Keep, along_line: bool) -> String {
 
 /// Cutting the selected model along the plane or the line, or splitting it into its parts.
 pub fn action(ui: &mut egui::Ui, window: &mut Window) {
-    if window.tools.cut.is_busy() {
-        let step = window
-            .tools
-            .cut
-            .counted()
-            .map(|counted| (counted.label(), counted.share));
-        let step = step.as_ref().map(|(label, share)| (label.as_str(), *share));
-        if busy(ui, &tr!("cut-cutting"), step, true) {
-            window.tools.cut.cancel(&mut window.machine.status);
-        }
-        return;
-    }
     let picked = window.doc.scene.selected();
     let cut = &mut window.tools.cut;
     let (label, why_not) = match cut.mode {
+        CutMode::Parts if paints(cut, picked.and_then(|id| window.doc.scene.get(id))) => {
+            paint(ui, window);
+            return;
+        }
         CutMode::Parts => {
             let object = picked.and_then(|id| window.doc.scene.get(id));
+            let levelling = object.is_some_and(|object| cut.parts.is_painting(object));
             let painted = object.and_then(|object| cut.parts.painting(object));
             let count = painted.map_or(0, |painting| {
                 painting.count() + cut.parts.cuts.drawn_count()
             });
-            let why = match painted {
+            let why = match painted.filter(|_| !levelling) {
                 None => Some(tr!("cut-parts-unpainted")),
                 Some(_) if cut.parts.cuts.is_empty() => Some(tr!("cut-parts-no-cuts")),
                 Some(_) => None,
@@ -230,6 +223,10 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
                 ready.is_none().then(|| tr!("cut-line-unfinished")),
             )
         }
+    };
+    let why_not = match cut.is_busy() {
+        true => Some(tr!("cut-cutting")),
+        false => why_not,
     };
     let enabled = picked.is_some() && why_not.is_none();
     let plain = cut.fit().is_some_and(joint::is_plain);
@@ -250,5 +247,31 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     };
     if let Err(error) = started {
         window.machine.status = Status::Error(error.to_string());
+    }
+}
+
+/// Whether the foot paints the model rather than cuts it: no painting of it stands.
+fn paints(cut: &CutTool, object: Option<&SceneObject>) -> bool {
+    object.is_some_and(|object| cut.parts.painting(object).is_none())
+}
+
+/// Painting the selected model into parts at the precision set.
+fn paint(ui: &mut egui::Ui, window: &mut Window) {
+    let scene = &window.doc.scene;
+    let Some(object) = scene.selected().and_then(|id| scene.get(id)) else {
+        return;
+    };
+    let cut = &mut window.tools.cut;
+    let why_not = match cut.parts.refused(object) {
+        _ if cut.is_busy() => Some(tr!("cut-cutting")),
+        Some(why) => Some(why.to_owned()),
+        None => (cut.parts.is_painting(object)).then(|| tr!("cut-parts-unpainted")),
+    };
+    let pressed = primary_button(ui, &tr!("cut-parts-paint"), why_not.is_none());
+    if pressed.clicked() {
+        cut.parts.start_painting(object, cut.state.precision);
+    }
+    if let Some(why) = why_not {
+        pressed.on_disabled_hover_text(why);
     }
 }

@@ -151,6 +151,7 @@ cut-parts-cut-all =
     }
 cut-parts-unpainted = The model is still being painted into parts.
 cut-parts-no-cuts = There is no cut to make: no part borders another.
+cut-parts-paint = Paint into parts
 
 ## cut.rs
 
@@ -158,6 +159,7 @@ cut-nothing-selected = nothing is selected to cut
 cut-no-direction = the cut plane has no direction
 cut-misses = the plane misses { $name }, so there is nothing to cut
 cut-undrilled = the holes in { $name } cannot be cut into it exactly, so its halves would lose them
+cut-parts-paint-cancelled = Painting cancelled
 cut-lower-name = { $name } (lower)
 cut-upper-name = { $name } (upper)
 cut-part-name = { $name } (part { $index })
@@ -300,6 +302,7 @@ cut-parts-step-parts = Parts
 cut-parts-step-cuts = Cuts
 cut-parts-step-joints = Joints
 cut-parts-reading = Painting the model into parts…
+cut-parts-none = Choose the precision, then paint the model into parts.
 cut-parts-precision = Precision
 # The three counts of parts the model's own shape offers, fewest first.
 cut-parts-precision-low = Low
@@ -2716,6 +2719,8 @@ job-step-mending = Repairing the mesh
 job-step-crossing = Finding where it crosses itself
 job-step-searching = Finding the best way to stand it
 job-step-parting = Cuts made: { $done } of { $total }
+job-step-surveying = Reading the model's shape
+job-step-painting = Painting the model into parts
 job-hollow-preparing = Checking the model
 job-hollow-seeding = Measuring the surface
 job-hollow-carrying = Reaching across the wall

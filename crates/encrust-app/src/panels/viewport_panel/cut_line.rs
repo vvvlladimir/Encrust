@@ -1,12 +1,12 @@
 //! The Cut tool's Line mode in the view: a click puts a point down, a press on one carries it,
-//! and the line, the film over a loop and the two sides it leaves are drawn over the model.
+//! the line and the film over a loop are drawn over the model, and it is painted in two sides.
 
 use std::sync::Arc;
 
 use core_geometry::{Transform, Vec3};
 
 use crate::cut::{CLOSED_POINTS, Preview};
-use crate::highlight::{FaceMark, Highlight};
+use crate::highlight::{FaceMark, Painted};
 use crate::panels::Window;
 use crate::render::{Ghost, GhostShape};
 use crate::scene::SceneObject;
@@ -34,10 +34,10 @@ pub(super) fn draws_line(window: &Window) -> bool {
     *window.tool == Tool::Cut && window.tools.cut.draws_line()
 }
 
-/// The model the line is drawn on, as it is now.
+/// The model the line is drawn on, as it is now, while it is shown.
 fn line_object<'a>(window: &'a Window<'_>) -> Option<&'a SceneObject> {
     let object = window.doc.scene.get(window.tools.cut.line.object()?)?;
-    window.tools.cut.line.is_on(object).then_some(object)
+    (object.visible && window.tools.cut.line.is_on(object)).then_some(object)
 }
 
 /// The point of the line nearest `cursor` on screen within [`GRAB_PX`], by index.
@@ -121,26 +121,25 @@ pub(super) fn drag_line_point(
     true
 }
 
-/// The two sides a cut along the line would leave, washed over the model it is drawn on.
-pub(super) fn marked(window: &Window) -> Highlight {
-    let Some(object) = line_object(window) else {
-        return Highlight::default();
-    };
+/// The model the line is drawn on, the two sides a cut along it would leave each in its colour.
+pub(super) fn painted(window: &Window) -> Option<Painted> {
+    let object = line_object(window)?;
     let Some(Preview::Shown(shown)) = window.tools.cut.line.shown(object) else {
-        return Highlight::default();
+        return None;
     };
     let sides = [&shown.part, &shown.rest].into_iter().enumerate();
-    let faces = sides.filter_map(|(side, mesh)| {
+    let patches = sides.filter_map(|(side, mesh)| {
         Some(FaceMark {
             mesh: Arc::clone(mesh.as_ref()?),
             transform: object.transform,
             colour: theme::part_tint(side),
         })
     });
-    Highlight {
-        faces: faces.collect(),
-        edges: Vec::new(),
-    }
+    Some(Painted {
+        id: object.id,
+        patches: patches.collect(),
+        drilled: false,
+    })
 }
 
 /// The film a loop spans, see-through, where the last preview found one.

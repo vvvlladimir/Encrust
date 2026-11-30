@@ -1,13 +1,21 @@
 use core_geometry::Vec3;
+use core_volume::Cancel;
 
 use super::*;
 use crate::cut::parts::fixtures::{paintable, two_cubes};
 use crate::job::level_of;
 
+fn level(paintable: &Paintable, precision: PartsPrecision) -> Level {
+    let Paintable {
+        id, segmentation, ..
+    } = paintable;
+    level_of(*id, segmentation, precision, Cancel::never()).expect("nothing gives it up")
+}
+
 /// Two cubes painted at the middle precision: a part each, since a part is never two shells.
 fn two_parts() -> Painting {
     let paintable = paintable(&two_cubes());
-    let level = level_of(&paintable.segmentation, PartsPrecision::Middle);
+    let level = level(&paintable, PartsPrecision::Middle);
     Painting::new(paintable, level)
 }
 
@@ -103,10 +111,26 @@ fn painting_again_at_another_precision_forgets_what_was_merged() {
     let mut painting = two_parts();
     painting.merge(&[0, 1]);
 
-    let low = level_of(&painting.paintable.segmentation, PartsPrecision::Low);
+    let low = level(&painting.paintable, PartsPrecision::Low);
     painting.repaint(low);
 
     assert_eq!(painting.count(), 2, "a part a cube again");
     assert_eq!(painting.precision(), PartsPrecision::Low);
-    assert!(painting.level(PartsPrecision::Middle).is_some(), "the middle is kept to go back to");
+    assert!(
+        painting.level(PartsPrecision::Middle).is_some(),
+        "the middle is kept to go back to"
+    );
+}
+
+#[test]
+fn a_patch_lies_level_with_the_surface_it_paints() {
+    let painting = two_parts();
+    let corners = [[0.0, 10.0], [20.0, 30.0]].concat();
+    for (label, _) in painting.parts() {
+        let patch = painting.patch(label).expect("every part has faces");
+        assert!(
+            (patch.vertices.iter()).all(|at| corners.contains(&at.x)),
+            "no corner is lifted off the cubes"
+        );
+    }
 }

@@ -296,6 +296,14 @@ impl CutTool {
         }
     }
 
+    /// Gives up on painting the model into parts, which leaves it painted as it was.
+    pub fn cancel_painting(&mut self, status: &mut Status) {
+        if let Some(painted) = self.parts.cancel_painting() {
+            self.state.precision = painted;
+        }
+        *status = Status::Info(tr!("cut-parts-paint-cancelled"));
+    }
+
     /// Marks the part at `point` on the plate as the one Split cuts off `object`, and
     /// ends the picking.
     pub fn mark_part(&mut self, object: &SceneObject, point: Vec3) {

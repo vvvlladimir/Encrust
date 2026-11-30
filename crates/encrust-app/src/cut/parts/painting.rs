@@ -8,7 +8,7 @@ use core_geometry::{Mesh, Region, Scalar, Transform, Vec3};
 use core_segment::Segments;
 use rayon::prelude::*;
 
-use crate::highlight::{LIFT_MM, patch};
+use crate::highlight::patch;
 use crate::job::{Level, Paintable};
 
 /// What one part of a painting covers.
@@ -87,7 +87,10 @@ impl Painting {
     /// The painting at `precision`, where it was painted before.
     pub fn level(&self, precision: PartsPrecision) -> Option<Level> {
         let segments = self.levels[precision.step()].clone()?;
-        Some(Level { precision, segments })
+        Some(Level {
+            precision,
+            segments,
+        })
     }
 
     pub fn painted(&self) -> u64 {
@@ -96,7 +99,10 @@ impl Painting {
 
     /// Paints it again as `level` says, which forgets what was merged or brushed.
     pub fn repaint(&mut self, level: Level) {
-        let Level { precision, segments } = level;
+        let Level {
+            precision,
+            segments,
+        } = level;
         self.levels[precision.step()] = Some(segments.clone());
         self.precision = precision;
         self.part_of_face = segments.part_of_face;
@@ -124,7 +130,7 @@ impl Painting {
         self.part_of_face.get(closest.face).copied()
     }
 
-    /// The faces of part `label` as a mesh of their own, stood off the surface, plate mm.
+    /// The faces of part `label` as a mesh of their own, plate mm.
     pub fn patch(&self, label: u32) -> Option<&Arc<Mesh>> {
         self.patches.get(label as usize)?.as_ref()
     }
@@ -215,7 +221,7 @@ impl Painting {
         for (label, (facts, faces)) in read.into_iter().enumerate() {
             if std::mem::take(&mut self.stale[label]) {
                 self.facts[label] = facts;
-                self.patches[label] = patch(mesh, faces, LIFT_MM);
+                self.patches[label] = patch(mesh, faces, 0.0);
             }
         }
     }

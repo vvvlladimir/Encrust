@@ -9,6 +9,7 @@ use egui::epaint::ViewportInPixels;
 use egui_wgpu::{CallbackResources, CallbackTrait, ScreenDescriptor};
 
 use crate::camera::OrbitCamera;
+use crate::highlight::Painted;
 use crate::plate::BuildPlate;
 use crate::relief::Textures;
 use crate::render::frame_time::CardTime;
@@ -21,7 +22,7 @@ use crate::render::label;
 use crate::render::lod::Light;
 use crate::render::print_look::PrintLook;
 use crate::render::references;
-use crate::render::vertex::{LabelVertex, LineVertex, NOT_MARKED, WideLine};
+use crate::render::vertex::{LabelVertex, LineVertex, WideLine};
 use crate::scene::{ObjectId, Scene};
 use crate::ui::theme;
 use crate::workspace::ViewOptions;
@@ -154,6 +155,8 @@ pub struct Shading<'a> {
     pub light: Option<&'a Light>,
     /// One model drawn as another mesh: the Repair tool's, with some shells hidden.
     pub stand_in: Option<(ObjectId, &'a Arc<Mesh>)>,
+    /// One model drawn in the colours of its faces: the Cut tool's.
+    pub painted: Option<&'a Painted>,
     /// The render view's look of the print, or `None` for the working view.
     pub print_look: Option<PrintLook>,
 }
@@ -298,15 +301,7 @@ impl Stage {
 
 /// What the objects on the plate come to this frame, the ghost of a click included.
 fn drawn(scene: &Scene, shading: &Shading<'_>) -> Draws {
-    let mut draws = Draws::of(
-        scene,
-        shading.overhang_deg.map_or(NOT_MARKED, marking),
-        shading.textures,
-        shading.hidden_groups,
-        shading.light,
-        shading.stand_in,
-        shading.print_look.map(|look| look.resin),
-    );
+    let mut draws = Draws::of(scene, shading);
     for ghost in shading.ghosts {
         draws.ghost(scene, shading.light, ghost);
     }

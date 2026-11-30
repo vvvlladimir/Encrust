@@ -17,8 +17,13 @@ pub(super) fn central_face(surface: &Surface, walk: &[f64]) -> usize {
         .map(|&face| {
             let mut dist = vec![f64::INFINITY; surface.len()];
             walk_from(surface, face, walk, &mut dist, &mut Vec::new());
-            let lost = picked.iter().filter(|other| dist[**other].is_infinite()).count();
-            let sum: f64 = (picked.iter().map(|other| dist[*other])).filter(|d| d.is_finite()).sum();
+            let lost = picked
+                .iter()
+                .filter(|other| dist[**other].is_infinite())
+                .count();
+            let sum: f64 = (picked.iter().map(|other| dist[*other]))
+                .filter(|d| d.is_finite())
+                .sum();
             (lost, sum, face)
         })
         .collect();

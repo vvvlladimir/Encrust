@@ -1,4 +1,4 @@
-//! The Cut tool's Parts mode in the view: the parts washed in their colours, a click picking
+//! The Cut tool's Parts mode in the view: the model drawn in its parts' colours, a click picking
 //! one, the brush painting them, and the cuts between them, the chosen one's points carried.
 
 use std::sync::Arc;
@@ -7,7 +7,7 @@ use core_geometry::{Transform, Vec3};
 
 use crate::cut::CutMode;
 use crate::cut::parts::{PartsStep, PartsTool};
-use crate::highlight::{FaceMark, Highlight};
+use crate::highlight::{FaceMark, Painted};
 use crate::panels::Window;
 use crate::scene::SceneObject;
 use crate::ui::theme;
@@ -23,13 +23,14 @@ const GRAB_PX: f32 = 8.0;
 const POINT_R: f32 = 4.0;
 const CHOSEN_W: f32 = 2.0;
 const OTHER_W: f32 = 1.0;
-/// The Parts mode's tool and the selected model, while the Cut tool is in it.
+/// The Parts mode's tool and the selected model, shown, while the Cut tool is in it.
 fn in_parts<'a>(window: &'a Window<'_>) -> Option<(&'a PartsTool, &'a SceneObject)> {
     let cut = &window.tools.cut;
     if *window.tool != Tool::Cut || cut.mode != CutMode::Parts {
         return None;
     }
     let object = window.doc.scene.get(window.doc.scene.selected()?)?;
+    let object = Some(object).filter(|object| object.visible)?;
     Some((&cut.parts, object))
 }
 
@@ -45,7 +46,9 @@ pub(super) fn picks_part(window: &Window) -> bool {
 
 /// Whether a drag over the model paints the part the brush holds.
 pub(super) fn brushes(window: &Window) -> bool {
-    in_parts(window).is_some_and(|(parts, _)| parts.step == PartsStep::Parts && parts.brushing)
+    in_parts(window).is_some_and(|(parts, object)| {
+        parts.step == PartsStep::Parts && parts.brushing && parts.painting(object).is_some()
+    })
 }
 
 /// Ticks the part under `cursor` in the list, or unticks it.
@@ -110,7 +113,9 @@ pub(super) fn stroke(
 
 /// The point of the chosen cut nearest `cursor` on screen within [`GRAB_PX`], by index.
 fn point_near(window: &Window, viewport: egui::Rect, cursor: egui::Pos2) -> Option<usize> {
-    let (parts, _) = in_parts(window).filter(|(parts, _)| parts.step == PartsStep::Cuts)?;
+    let (parts, _) = in_parts(window).filter(|(parts, object)| {
+        parts.step == PartsStep::Cuts && parts.painting(object).is_some()
+    })?;
     let cut = parts.cuts.get(parts.cuts.chosen?)?;
     let on_screen = projector(&window.view.camera, viewport);
     let near = (cut.points().iter().enumerate()).filter_map(|(index, point)| {
@@ -150,16 +155,12 @@ pub(super) fn drag_cut_point(window: &mut Window, viewport: egui::Rect, pointer:
     true
 }
 
-/// The parts washed over the model in their colours, the one under the pointer in the list
-/// alone in its colour and the others in the model's own.
-pub(super) fn marked(window: &Window) -> Highlight {
-    let Some((parts, object)) = in_parts(window) else {
-        return Highlight::default();
-    };
-    let Some(painting) = parts.painting(object) else {
-        return Highlight::default();
-    };
-    let faces = painting.parts().filter_map(|(label, _)| {
+/// The model in its parts' colours, the one under the pointer in the list alone in its colour
+/// and the others in the model's own.
+pub(super) fn painted(window: &Window) -> Option<Painted> {
+    let (parts, object) = in_parts(window)?;
+    let painting = parts.painting(object)?;
+    let patches = painting.parts().filter_map(|(label, _)| {
         let colour = match parts.hovered {
             Some(hovered) if hovered != label => theme::scene().object,
             _ => theme::segment_tint(label as usize),
@@ -170,16 +171,18 @@ pub(super) fn marked(window: &Window) -> Highlight {
             colour,
         })
     });
-    Highlight {
-        faces: faces.collect(),
-        edges: Vec::new(),
-    }
+    Some(Painted {
+        id: object.id,
+        patches: patches.collect(),
+        drilled: true,
+    })
 }
 
 /// The cuts over the model, past the Parts step: the chosen one wider, with its points.
 pub(super) fn draw_cuts(ui: &egui::Ui, window: &Window, viewport: egui::Rect) {
-    let Some((parts, _)) = in_parts(window).filter(|(parts, _)| parts.step != PartsStep::Parts)
-    else {
+    let Some((parts, _)) = in_parts(window).filter(|(parts, object)| {
+        parts.step != PartsStep::Parts && parts.painting(object).is_some()
+    }) else {
         return;
     };
     let on_screen = projector(&window.view.camera, viewport);

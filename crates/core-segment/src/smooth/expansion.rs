@@ -62,12 +62,22 @@ impl Band {
     }
 
     fn unary(&self, i: usize, to: u32) -> f64 {
-        let own = if self.start[i] == to { 0.0 } else { self.moved[i] };
-        own + self.fixed[i].iter().filter(|(l, _)| *l != to).map(|(_, w)| w).sum::<f64>()
+        let own = if self.start[i] == to {
+            0.0
+        } else {
+            self.moved[i]
+        };
+        own + self.fixed[i]
+            .iter()
+            .filter(|(l, _)| *l != to)
+            .map(|(_, w)| w)
+            .sum::<f64>()
     }
 
     fn energy(&self, labels: &[u32]) -> f64 {
-        (0..labels.len()).map(|i| self.unary(i, labels[i])).sum::<f64>()
+        (0..labels.len())
+            .map(|i| self.unary(i, labels[i]))
+            .sum::<f64>()
             + (self.pairs.iter())
                 .filter(|(i, j, _)| labels[*i] != labels[*j])
                 .map(|(_, _, w)| w)
@@ -121,6 +131,8 @@ impl Band {
             flow.terminal(between, 0.0, w);
         }
         let side = flow.source_side();
-        (0..n).map(|i| if side[i] { now[i] } else { alpha }).collect()
+        (0..n)
+            .map(|i| if side[i] { now[i] } else { alpha })
+            .collect()
     }
 }

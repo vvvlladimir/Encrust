@@ -1,5 +1,5 @@
-use core_edit::{Edit, PartCuts};
 use core_edit::PartsPrecision;
+use core_edit::{Edit, PartCuts};
 use core_geometry::{Mesh, diagnose, signed_volume, transform_mesh};
 
 use super::*;
@@ -27,8 +27,12 @@ fn a_dumbbell_comes_apart_in_two_halves_holding_all_it_held() {
     let mut document = Document::from_project(dumbbell());
     let whole = signed_volume(&placed(&document, OBJECT));
 
-    let applied = apply(&mut document, &parts_at(PartsPrecision::Low), Cancel::never())
-        .expect("the dumbbell's rod is cut across");
+    let applied = apply(
+        &mut document,
+        &parts_at(PartsPrecision::Low),
+        Cancel::never(),
+    )
+    .expect("the dumbbell's rod is cut across");
 
     let Report::Parts { parts, failed, .. } = &applied.report else {
         panic!("a cut into parts reports parts, not {:?}", applied.report);
@@ -60,7 +64,11 @@ fn a_dumbbell_comes_apart_in_two_halves_holding_all_it_held() {
 fn a_cube_comes_to_one_part_and_is_left_as_it_was() {
     let mut document = Document::from_project(cube());
 
-    let refused = apply(&mut document, &parts_at(PartsPrecision::Low), Cancel::never());
+    let refused = apply(
+        &mut document,
+        &parts_at(PartsPrecision::Low),
+        Cancel::never(),
+    );
 
     assert_eq!(refused.map(|_| ()), Err(ApplyError::NoParts(OBJECT)));
     assert!(document.object(OBJECT).is_some(), "the cube is still there");
@@ -73,7 +81,8 @@ fn loops_given_by_hand_are_cut_in_their_order() {
         .and_then(|model| model.placed(OBJECT))
         .expect("the dumbbell is on the plate");
     let welded = weld(&printed, DEFAULT_WELD_TOLERANCE).mesh;
-    let loops = found_loops(&welded, PartsPrecision::Middle, OBJECT).expect("the dumbbell has faces");
+    let loops = found_loops(&welded, PartsPrecision::Middle, Cancel::never(), OBJECT)
+        .expect("the dumbbell has faces");
     let edit = Edit::Parts {
         object: OBJECT,
         cuts: PartCuts::Drawn {
@@ -114,4 +123,16 @@ fn a_watched_cut_into_parts_counts_every_loop_it_cuts() {
         Some((Step::Parting, 1, 1)),
         "the one loop round the rod cut"
     );
+}
+
+#[test]
+fn a_painting_given_up_is_a_cancelled_edit() {
+    let given_up = || true;
+    let found = found_loops(
+        &core_geometry::cuboid(core_geometry::Vec3::ZERO, core_geometry::Vec3::ONE),
+        PartsPrecision::Middle,
+        Cancel::when(&given_up),
+        OBJECT,
+    );
+    assert!(matches!(found, Err(ApplyError::Cancelled)), "{found:?}");
 }

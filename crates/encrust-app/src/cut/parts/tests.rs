@@ -22,12 +22,75 @@ fn settle(tool: &mut CutTool, scene: &mut Scene) -> Status {
     status
 }
 
+/// Asks for `id` to be painted into parts and waits for it.
+fn paint(tool: &mut CutTool, scene: &mut Scene, id: ObjectId) {
+    let object = scene.get(id).expect("the body is on the plate");
+    tool.parts.start_painting(object, tool.state.precision);
+    settle(tool, scene);
+}
+
+#[test]
+fn a_model_is_painted_only_once_asked() {
+    let (mut scene, id) = scene_of(necked());
+    let mut tool = in_parts();
+
+    settle(&mut tool, &mut scene);
+    let object = scene.get(id).expect("the body is on the plate");
+    assert!(tool.parts.painting(object).is_none() && !tool.parts.is_painting(object));
+
+    tool.parts.start_painting(object, tool.state.precision);
+    assert!(tool.parts.is_painting(object));
+    assert!(tool.parts.painting_counted().is_some(), "its card shows");
+}
+
+#[test]
+fn a_painting_asked_for_lands_with_the_tool_put_away_and_goes_with_its_model() {
+    let (mut scene, id) = scene_of(necked());
+    let mut tool = in_parts();
+    let object = scene.get(id).expect("the body is on the plate");
+    tool.parts.start_painting(object, tool.state.precision);
+    tool.in_hand = false;
+
+    settle(&mut tool, &mut scene);
+    let object = scene.get_mut(id).expect("the body is on the plate");
+    assert!(tool.parts.painting(object).is_some());
+    assert!(tool.parts.painting_counted().is_none(), "its card goes");
+
+    object.transform.translation.x += 1.0;
+    settle(&mut tool, &mut scene);
+    assert!(tool.parts.painting.is_none(), "it was of the model before");
+}
+
+#[test]
+fn a_painting_given_up_leaves_the_model_as_it_was_painted() {
+    let (mut scene, id) = scene_of(necked());
+    let mut tool = in_parts();
+    let object = scene.get(id).expect("the body is on the plate");
+    tool.parts.start_painting(object, tool.state.precision);
+    tool.cancel_painting(&mut Status::default());
+    settle(&mut tool, &mut scene);
+    let object = scene.get(id).expect("the body is on the plate");
+    assert!(tool.parts.painting(object).is_none(), "nothing was painted");
+
+    paint(&mut tool, &mut scene, id);
+    let middle = tool.state.precision;
+    tool.state.precision = PartsPrecision::High;
+    tool.poll(&mut scene, &mut Status::default());
+    tool.cancel_painting(&mut Status::default());
+    settle(&mut tool, &mut scene);
+
+    assert_eq!(tool.state.precision, middle, "the precision goes back");
+    let object = scene.get(id).expect("the body is on the plate");
+    let painting = tool.parts.painting(object).expect("still painted");
+    assert_eq!(painting.precision(), middle);
+}
+
 #[test]
 fn a_necked_body_is_painted_and_cut_into_its_parts_at_the_neck() {
     let (mut scene, id) = scene_of(necked());
     let mut tool = in_parts();
 
-    settle(&mut tool, &mut scene);
+    paint(&mut tool, &mut scene, id);
     let object = scene.get(id).expect("the body is on the plate");
     let painted = tool
         .parts
@@ -54,7 +117,7 @@ fn a_necked_body_is_painted_and_cut_into_its_parts_at_the_neck() {
 fn another_precision_is_painted_off_the_drawing_thread_and_kept_to_go_back_to() {
     let (mut scene, id) = scene_of(necked());
     let mut tool = in_parts();
-    settle(&mut tool, &mut scene);
+    paint(&mut tool, &mut scene, id);
 
     tool.state.precision = core_edit::PartsPrecision::High;
     settle(&mut tool, &mut scene);
@@ -66,14 +129,18 @@ fn another_precision_is_painted_off_the_drawing_thread_and_kept_to_go_back_to() 
     tool.poll(&mut scene, &mut Status::default());
     let object = scene.get(id).expect("the body is on the plate");
     let painting = tool.parts.painting(object).expect("painted");
-    assert_eq!(painting.precision(), core_edit::PartsPrecision::Middle, "kept: painted at once");
+    assert_eq!(
+        painting.precision(),
+        core_edit::PartsPrecision::Middle,
+        "kept: painted at once"
+    );
 }
 
 #[test]
 fn removing_a_found_cut_merges_the_parts_it_ran_between() {
     let (mut scene, id) = scene_of(necked());
     let mut tool = in_parts();
-    settle(&mut tool, &mut scene);
+    paint(&mut tool, &mut scene, id);
     let object = scene.get(id).expect("the body is on the plate");
     let before = tool.parts.painting(object).expect("painted").count();
 
@@ -89,7 +156,7 @@ fn removing_a_found_cut_merges_the_parts_it_ran_between() {
 fn bodies_no_part_of_which_borders_another_are_refused_before_the_cut() {
     let (mut scene, id) = scene_of(two_cubes());
     let mut tool = in_parts();
-    settle(&mut tool, &mut scene);
+    paint(&mut tool, &mut scene, id);
 
     let refused = tool.parts.start(&scene, id, tool.state.joints);
 
@@ -105,6 +172,7 @@ fn a_cut_drawn_round_a_cube_takes_off_what_it_goes_round() {
     let (mut scene, id) = scene_of(cuboid(Vec3::ZERO, Vec3::splat(10.0)));
     let mut tool = in_parts();
     tool.parts.step = PartsStep::Cuts;
+    paint(&mut tool, &mut scene, id);
     tool.parts.cuts.drawing = true;
     let object = scene.get(id).expect("the cube is on the plate");
     for corner in [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]] {
@@ -127,9 +195,9 @@ fn a_cut_drawn_round_a_cube_takes_off_what_it_goes_round() {
 
 #[test]
 fn a_stroke_with_no_part_picked_paints_with_the_part_it_starts_on() {
-    let (mut scene, _) = scene_of(two_cubes());
+    let (mut scene, id) = scene_of(two_cubes());
     let mut tool = in_parts();
-    settle(&mut tool, &mut scene);
+    paint(&mut tool, &mut scene, id);
     let parts = &mut tool.parts;
     let start = Vec3::new(10.0, 10.0, 10.0);
 

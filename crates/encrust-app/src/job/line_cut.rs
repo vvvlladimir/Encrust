@@ -7,7 +7,7 @@ use core_geometry::{CutLine, Mesh, Transform, transform_mesh};
 use core_joint::Joints;
 use core_volume::{Cancel, LinePreview, VolumeError, preview_along};
 
-use crate::highlight::{LIFT_MM, patch};
+use crate::highlight::patch;
 use crate::i18n::tr;
 use crate::job::{CutJob, CutOutcome, Worker, pooled};
 
@@ -56,8 +56,7 @@ fn cut_along(request: &LineCutRequest, stop: &AtomicBool) -> CutOutcome {
 /// What a cut along the line drawn would leave each side, as drawn over the model.
 #[derive(Debug, Clone, Default)]
 pub struct LineShown {
-    /// The faces the part would take and those the rest would, in the model's own space,
-    /// each stood off its surface.
+    /// The faces the part would take and those the rest would, in the model's own space.
     pub part: Option<Arc<Mesh>>,
     pub rest: Option<Arc<Mesh>>,
     /// The film a loop spans, plate millimetres; none for a knife or a cut through.
@@ -95,7 +94,7 @@ pub fn spawn_line_read(mesh: Arc<Mesh>, transform: Transform, line: CutLine) -> 
     )
 }
 
-/// The preview of a cut of `mesh` as patches over it: the part's faces and the others.
+/// The preview of a cut of `mesh` as patches of it: the part's faces and the others.
 fn shown(mesh: &Mesh, preview: LinePreview) -> LineShown {
     let mut in_part = vec![false; mesh.faces.len()];
     for face in &preview.part_faces {
@@ -103,8 +102,8 @@ fn shown(mesh: &Mesh, preview: LinePreview) -> LineShown {
     }
     let rest = (0..mesh.faces.len()).filter(|face| !in_part[*face]);
     LineShown {
-        part: patch(mesh, preview.part_faces.iter().copied(), LIFT_MM),
-        rest: patch(mesh, rest, LIFT_MM),
+        part: patch(mesh, preview.part_faces.iter().copied(), 0.0),
+        rest: patch(mesh, rest, 0.0),
         film: (!preview.film.faces.is_empty()).then(|| Arc::new(preview.film)),
         line: preview.line,
     }

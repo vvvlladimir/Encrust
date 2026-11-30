@@ -62,15 +62,16 @@ Part of [what Encrust can do](../features.md).
   cut off along a loop round its join, joined by the joint chosen. Low, middle or high
   precision gives fewer or more parts. A loop that cannot cut its part off is named and the
   two parts are left joined; a model that comes to one part is refused.
-- In the window's Parts mode, three steps. **Parts**: the model is painted in a colour a part
-  as soon as it is picked, the Precision slider answering at once; the list gives each
-  part's size and says which do not fit the printer. Merge the selected parts, or paint by
+- In the window's Parts mode, three steps. **Parts**: choose Low, Middle or High precision and
+  press *Paint into parts*; the model itself is drawn in a colour a part, and hiding it hides
+  them. Another precision chosen later paints it again. Progress and Cancel stand in a card at
+  the window's foot. The list gives each part's size and says which do not fit the printer. Merge the selected parts, or paint by
   hand: a stroke carries the part picked, or the one it starts on, and Alt gives a part's
   faces to the parts beside. Pointing at a row shows that part alone in its colour.
   **Cuts**: the loop between each two parts; picking one brings the camera round to it and
   its points can be dragged over the model; removing one merges its two parts; Draw a cut
   adds a loop of your own. **Joints**: one set for every cut, or the selected cut's own.
-  *Cut into N parts* runs off the drawing thread, counting the cuts made, with Cancel; the
+  *Cut into N parts* runs off the drawing thread, its card counting the cuts made, with Cancel; the
   parts stand where they were cut and one undo puts the model back. What was painted is not
   saved with the project. The command line cuts along the same loops with `--parts-loops`.
 - A piece the cut leaves broken is repaired automatically. Undo puts the original back.

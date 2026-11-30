@@ -21,7 +21,11 @@ pub(crate) fn kmeans(rows: &[Vec<f64>], k: usize) -> Vec<usize> {
         let mut changed = false;
         for (i, row) in rows.iter().enumerate() {
             let best = (1..k).fold(0, |best, c| {
-                if squared(row, &centres[c]) < squared(row, &centres[best]) { c } else { best }
+                if squared(row, &centres[c]) < squared(row, &centres[best]) {
+                    c
+                } else {
+                    best
+                }
             });
             changed |= label[i] != best;
             label[i] = best;
@@ -60,7 +64,12 @@ fn seeded(rows: &[Vec<f64>], k: usize) -> Vec<Vec<f64>> {
 
 /// Each emptied cluster takes the row worst served by a cluster that can spare one; whether
 /// any moved.
-fn refill(rows: &[Vec<f64>], centres: &[Vec<f64>], label: &mut [usize], size: &mut [usize]) -> bool {
+fn refill(
+    rows: &[Vec<f64>],
+    centres: &[Vec<f64>],
+    label: &mut [usize],
+    size: &mut [usize],
+) -> bool {
     let mut changed = false;
     for c in 0..centres.len() {
         if size[c] > 0 {
@@ -102,6 +111,9 @@ mod tests {
         let rows: Vec<Vec<f64>> = [0.0, 0.1, 5.0, 5.1, 9.0].iter().map(|x| vec![*x]).collect();
         let label = kmeans(&rows, 3);
         assert!(label[0] == label[1] && label[2] == label[3], "{label:?}");
-        assert!(label[0] != label[2] && label[4] != label[0] && label[4] != label[2], "{label:?}");
+        assert!(
+            label[0] != label[2] && label[4] != label[0] && label[4] != label[2],
+            "{label:?}"
+        );
     }
 }
