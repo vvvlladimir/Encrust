@@ -1,14 +1,15 @@
-//! A model painted into parts in the window: the level of its merge tree the precision picks,
-//! then the parts merged and the faces brushed by hand. Never written to a project.
+//! A model painted into parts in the window: its painting at the precision picked, then the
+//! parts merged and the faces brushed by hand. Never written to a project.
 
 use std::sync::Arc;
 
+use core_edit::PartsPrecision;
 use core_geometry::{Mesh, Region, Scalar, Transform, Vec3};
 use core_segment::Segments;
 use rayon::prelude::*;
 
 use crate::highlight::{LIFT_MM, patch};
-use crate::job::Paintable;
+use crate::job::{Level, Paintable};
 
 /// What one part of a painting covers.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -50,7 +51,9 @@ impl PartFacts {
 #[derive(Debug, Clone)]
 pub struct Painting {
     pub paintable: Paintable,
-    precision: Scalar,
+    precision: PartsPrecision,
+    /// Each precision painted so far, so going back to one is at once.
+    levels: [Option<Segments>; 3],
     part_of_face: Vec<u32>,
     facts: Vec<PartFacts>,
     patches: Vec<Option<Arc<Mesh>>>,
@@ -61,32 +64,40 @@ pub struct Painting {
 }
 
 impl Painting {
-    /// `paintable` painted at `precision`, 0 the fewest parts to 1 the most.
-    pub fn new(paintable: Paintable, precision: Scalar) -> Self {
+    /// `paintable` painted as `level` says.
+    pub fn new(paintable: Paintable, level: Level) -> Self {
         let mut painting = Self {
             paintable,
-            precision,
+            precision: level.precision,
+            levels: [None, None, None],
             part_of_face: Vec::new(),
             facts: Vec::new(),
             patches: Vec::new(),
             stale: Vec::new(),
             painted: 0,
         };
-        painting.repaint(precision);
+        painting.repaint(level);
         painting
     }
 
-    pub fn precision(&self) -> Scalar {
+    pub fn precision(&self) -> PartsPrecision {
         self.precision
+    }
+
+    /// The painting at `precision`, where it was painted before.
+    pub fn level(&self, precision: PartsPrecision) -> Option<Level> {
+        let segments = self.levels[precision.step()].clone()?;
+        Some(Level { precision, segments })
     }
 
     pub fn painted(&self) -> u64 {
         self.painted
     }
 
-    /// Paints it again at `precision`, which forgets what was merged or brushed.
-    pub fn repaint(&mut self, precision: Scalar) {
-        let segments = self.paintable.tree.parts(precision);
+    /// Paints it again as `level` says, which forgets what was merged or brushed.
+    pub fn repaint(&mut self, level: Level) {
+        let Level { precision, segments } = level;
+        self.levels[precision.step()] = Some(segments.clone());
         self.precision = precision;
         self.part_of_face = segments.part_of_face;
         self.facts = vec![PartFacts::NONE; segments.count];

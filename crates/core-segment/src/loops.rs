@@ -6,7 +6,7 @@ use rayon::prelude::*;
 
 use crate::faces::FaceGraph;
 use crate::order::cutting_order;
-use crate::tree::Segments;
+use crate::segmentation::Segments;
 
 mod inward;
 

@@ -24,16 +24,17 @@ fn united(meshes: &[Mesh]) -> Mesh {
         .mesh()
 }
 
-/// Two balls of radius 10 mm, centres at x = ±20 mm, on a rod of radius 3 mm along X.
+/// Two balls of radius 10 mm, centres at x = ±20 mm, on a rod of radius 3 mm along X, in
+/// faces about half a millimetre across, as a sculpt's are.
 pub fn dumbbell() -> Mesh {
     united(&[
-        ball(Vec3::new(-20.0, 0.0, 0.0), 10.0, 32, 48),
-        ball(Vec3::new(20.0, 0.0, 0.0), 10.0, 32, 48),
+        ball(Vec3::new(-20.0, 0.0, 0.0), 10.0, 64, 96),
+        ball(Vec3::new(20.0, 0.0, 0.0), 10.0, 64, 96),
         rod(
             Vec3::new(-15.0, 0.0, 0.0),
             Vec3::new(15.0, 0.0, 0.0),
             3.0,
-            32,
+            48,
         ),
     ])
 }

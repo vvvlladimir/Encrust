@@ -1,7 +1,7 @@
 //! A model cut into parts along loops, found by painting it into parts or given, each loop on
 //! the piece it lies on, cuts on separate pieces side by side (`docs/design/segmentation.md`).
 
-use core_edit::{CutLine, Joints, LineShape, ObjectId, PartCuts};
+use core_edit::{CutLine, Joints, LineShape, ObjectId, PartCuts, PartsPrecision};
 use core_geometry::{BoundingVolume, Bvh, DEFAULT_WELD_TOLERANCE, Mesh, Scalar, weld};
 use core_joint::Dowel;
 use core_segment::Segments;
@@ -85,11 +85,11 @@ pub fn parts_mesh(model: &CutModel, id: ObjectId) -> Result<Mesh, ApplyError> {
 /// [`ApplyError::NoParts`] where it has no faces.
 pub fn found_loops(
     printed: &Mesh,
-    precision: Scalar,
+    precision: PartsPrecision,
     id: ObjectId,
 ) -> Result<Vec<Vec<CutLine>>, ApplyError> {
-    let tree = core_segment::merge_tree(printed).map_err(|_| ApplyError::NoParts(id))?;
-    let loops = loops_between(printed, &tree.parts(precision));
+    let painted = core_segment::segment(printed).map_err(|_| ApplyError::NoParts(id))?;
+    let loops = loops_between(printed, &painted.parts(precision.step()));
     Ok(loops.into_iter().map(|found| found.rings).collect())
 }
 

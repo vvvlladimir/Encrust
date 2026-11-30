@@ -2,16 +2,22 @@
 //! necks, and the loops a cut follows between them; see `docs/design/segmentation.md`.
 
 mod cheapest;
+mod count;
+mod eigen;
 mod error;
 mod faces;
 #[cfg(test)]
 mod fixtures;
+mod heap;
 mod loops;
+mod merge;
 mod order;
 mod patches;
-mod thickness;
-mod tree;
+mod segmentation;
+mod smooth;
+mod spectral;
+mod surface;
 
 pub use error::SegmentError;
 pub use loops::{PartLoop, cut_loops};
-pub use tree::{MergeTree, Segments, merge_tree};
+pub use segmentation::{Segmentation, Segments, segment};

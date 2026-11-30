@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use core_edit::{Axis, CutLine, LineShape, PRECISION_WORDS};
+use core_edit::{Axis, CutLine, LineShape, PartsPrecision};
 use core_geometry::{Scalar, Vec3};
 use core_joint::JointKind;
 use core_text::{LABEL_DEPTH_MM, LETTER_HEIGHT_MM};
@@ -147,9 +147,9 @@ pub struct ModelArgs {
     pub cut_toward: Option<Vec3>,
 
     /// Cut the model into the parts it paints into, each along a loop round where it joins the
-    /// rest: low, middle, high, or a precision from 0, the fewest parts, to 1, the most.
+    /// rest: low, the fewest parts, middle or high, the most.
     #[arg(long, value_name = "PRECISION", value_parser = precision)]
-    pub parts: Option<Scalar>,
+    pub parts: Option<PartsPrecision>,
 
     /// Cut the model into parts along the loops in a JSON file, in the order to cut them: each
     /// a list of loops to try in turn, each a list of [x, y, z] points, plate millimetres.
@@ -257,14 +257,11 @@ fn points(text: &str) -> Result<Points, String> {
         .map(Points)
 }
 
-/// A precision of `--parts`: a word or a number from 0 to 1.
-pub fn precision(text: &str) -> Result<Scalar, String> {
-    core_edit::precision_named(text).ok_or_else(|| {
-        let words: Vec<&str> = PRECISION_WORDS.iter().map(|(word, _)| *word).collect();
-        format!(
-            "a precision is {} or a number from 0 to 1, got {text:?}",
-            words.join(", ")
-        )
+/// A precision of `--parts`, by its word.
+pub fn precision(text: &str) -> Result<PartsPrecision, String> {
+    PartsPrecision::named(text).ok_or_else(|| {
+        let words: Vec<&str> = PartsPrecision::ALL.iter().map(|p| p.word()).collect();
+        format!("a precision is {}, got {text:?}", words.join(", "))
     })
 }
 

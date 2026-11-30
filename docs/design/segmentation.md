@@ -6,52 +6,65 @@ cut into pieces that print and glue well; `core-document` cuts them off along lo
 
 ## Patches
 
-The surface is first cut into 500–2000 patches (`patches.rs`), about one per hundred faces.
-Seeds are one face a cell of a grid whose cell is the seed spacing, `sqrt(area / patches)`:
-the face whose centroid lies nearest the cell's middle. Every face then goes to the seed
-cheapest to reach by a shortest-path walk over shared edges. A step costs the distance
-between centroids plus a toll in seed spacings: 4 for a fold inward at a right angle, 0.5
-for one outward, in proportion between. The toll is fixed, not a multiple of the step, so a
-fold is a wall even where the faces beside it are slivers, as an exact union leaves them.
+The surface is first cut into many small patches (`patches.rs`), their edges on its folds. A
+fold across an edge (`surface.rs`) is `1 − cos θ` of the signed turn between the two faces'
+normals, whole where the surface turns in, a twentieth where it turns out.
 
-A fold across an edge (`faces.rs`) is `1 − n_a · n_b`, at most 1; it is inward where the far
-corner of the second face stands over the first face's plane.
+Seeds stand a walk of 1% of the diagonal apart, by farthest-point sampling: the first on the
+most central face, of the face nearest the centre of area and the 31 farthest from it in turn
+the one that reaches the most of them and then lies nearest them (`patches/central.rs`); then
+each time the face farthest from every seed, until none is a spacing away. A face no seed
+reaches is infinitely far, so every shell gets one. A step between faces walks through the
+midpoint of their edge. The farthest face is kept by a tournament over the faces
+(`patches/farthest.rs`): a lowered distance replays its own path to the top.
 
-## Thickness
+Every face then goes to the seed cheapest to reach, a step costing `0.1 · walk / mean walk +
+0.9 · fold / mean fold`, ties to the lower seed; each seed moves to the face nearest its
+patch's centre of area and the faces go again, up to three times.
 
-How thick the model is under a patch (`thickness.rs`): from at most twelve of its faces, 16
-rays in a 60° cone about the inward normal, the median of the lengths of those that meet a
-wall from inside; the patch takes the median of its faces. A patch none of whose rays meets
-a wall takes the model's median. Rays scale with the patches, not the faces.
+## Joining
 
-## The merge tree
-
-`tree/border.rs` joins the two clusters whose border costs least, then offers the joined
-cluster to each neighbour, until no two meet. A border between clusters `a` and `b` costs
+`merge.rs` joins two patches at a time, the cheapest border first:
 
 ```
-scale · (0.05 + 0.5 · fold + 0.3 · jump + 0.2 · neck)
-fold  = max(0, (inward − texture) / (1 − texture))
-jump  = |t_a − t_b| / max(t_a, t_b)
-neck  = clamp(1 − length / sqrt(π · smaller area), 0, 1)
-scale = sqrt(min(1, smaller area / (0.02 · surface)))
+cost = E / L + neck · (1 − clamp(L / min(P_a, P_b), 0, 1)) + small · min(1, min(S_a, S_b) / (A · below))
 ```
 
-- `inward` is the border's length-weighted inward fold, `texture` the same over every patch
-  border of the model: on fur or a rough scan every border folds, and only a fold beyond the
-  surface's own counts.
-- `sqrt(π · A)` is the girth of a ball of area `A`: a limb's border is short against it.
-- `scale` makes a join to a scrap cheap, so small clusters merge before a fold is crossed.
+`L` is the border's length, `E` its length times fold, `P` a patch's girth (open edges
+counted), `S` its area and `A` the surface's. The first pass (neck 0.1, small 0.1, below 2%)
+stops at 5% of the patches; the second (neck 0.5, small 2, below 0.5%) joins the cheapest
+border of a shell while its smallest patch holds 0.2% of the surface or less.
 
-A merge's height is the most any merge under it cost, so the heights grow up the tree and
-taking every merge under a bound always leaves whole clusters.
+## Spectrum
+
+The patches left, tens to a hundred or so, are clustered shell by shell (`spectral.rs`). Two
+touching patches are alike by four views: their centres near, `exp(−d² / 2σ²)` with `σ` the
+median distance; their border flat, `1 − clamp(E / 2L, 0, 1)`; touching at all; and their
+border long against the smaller girth, weighted 1, 0.8, 0.2 and 0. The Laplacian is the sum
+of each view's normalised one, `Σ w_v (I − D_v^−½ S_v D_v^−½) / Σ w`; its eigenvectors
+(`eigen.rs`) give each patch a row, normalised, and k-means from the first row and the
+farthest then (`spectral/kmeans.rs`) clusters them into `k` parts.
 
 ## Precision
 
-`MergeTree::parts(p)`, `p` from 0 to 1, takes every merge of height under `0.35 → 0.12`, then
-the cheapest others while the parts outnumber `8 → 30`, both read from `p` in a straight
-line; the parts are numbered biggest first. Nothing is recounted, so the window's slider
-answers at once. `low`, `middle` and `high` are 0, 0.5 and 1 (`core_edit::PRECISION_WORDS`).
+How many parts comes from the spectrum (`count.rs`). The gap after the `k`th eigenvalue is
+measured against the median of the four gaps on each side; a peak stands 1.5 times above its
+neighbours. Low, middle and high are the three candidate counts, the shells' count and the
+peaks above it, each at least half as many again as the one before: most peaks, then the
+highest scores, then the most even steps. Each shell takes its share of a count by dynamic
+programming, never fewer than at the count below, so a higher precision only splits. A shell
+under 0.5% of the surface is one part. `core_engine::project::PartsPrecision` names the three;
+`Segmentation::parts` takes its `step`.
+
+## Seams
+
+`smooth.rs` redraws each border in a band of faces with a corner within 2% of the diagonal
+of it, each connected band on its own thread. A face pays to leave its part its area share
+times its depth into the band against the band's mean, a seam `6 · length / all edges'
+length`; no fold counts here, so the seam only gets shorter. Alpha-expansion over every part
+in the band, at most 20 rounds, cuts each move by the Boykov–Kolmogorov maximum flow
+(`smooth/maxflow.rs`). `smooth/mend.rs` then leaves each part as many pieces as it had, its
+largest, the rest taken face by face by the part across the longest edge.
 
 ## Loops
 
@@ -76,10 +89,11 @@ were cut, mended where unsound (ADR 0211), with loose dowels in a row beside the
 
 ## In the window
 
-The Cut tool's Parts mode (`encrust-app/src/cut/parts/`) reads the merge tree off the
-drawing thread from the same welded mesh `Edit::Parts` cuts (`parts_mesh`), then paints a
-level of it; precision walks the tree, merging and the brush relabel faces, and a part
-keeps its label, so its colour, through both. Each change finds the loops again off the
+The Cut tool's Parts mode (`encrust-app/src/cut/parts/`) reads the model off the drawing
+thread from the same welded mesh `Edit::Parts` cuts (`parts_mesh`) and paints it at the
+precision set; another precision is painted off the thread too, the painting standing until
+it comes, and kept to go back to. Merging and the brush relabel faces, and a part keeps its
+label, so its colour, through both. Each change finds the loops again off the
 thread with `loops_between`, never during a stroke. The cut sends `PartCuts::Drawn`, each
 loop with its inward rings, so a painting edited by hand cuts as the found one would; a
 moved point drops a loop's rings, and a drawn loop has none. `--parts-loops` reads the same.

@@ -8,23 +8,23 @@ use core_document::{
     ApplyError, CutModel, PartsAsked, PartsLoop, Piece, Report, cut_into_parts, loops_between,
     parts_mesh,
 };
-use core_edit::{ObjectId, PartCuts};
+use core_edit::{ObjectId, PartCuts, PartsPrecision};
 use core_geometry::{Adjacency, Bvh, Mesh};
 use core_joint::Joints;
-use core_segment::{MergeTree, SegmentError, Segments};
+use core_segment::{SegmentError, Segmentation, Segments};
 use core_volume::{Cancel, Progress};
 
 use crate::i18n::tr;
 use crate::job::{Worker, pooled};
 
 /// What a model is painted on: what prints, welded in plate mm, read for picking and brushing,
-/// and how its patches join into parts.
+/// and what painting it at any precision starts from.
 #[derive(Clone)]
 pub struct Paintable {
     pub mesh: Arc<Mesh>,
     pub bvh: Arc<Bvh>,
     pub adjacency: Arc<Adjacency>,
-    pub tree: Arc<MergeTree>,
+    pub segmentation: Arc<Segmentation>,
 }
 
 impl std::fmt::Debug for Paintable {
@@ -35,43 +35,72 @@ impl std::fmt::Debug for Paintable {
     }
 }
 
-/// How reading a model to paint it ended.
+/// How reading a model to paint it ended: read, and painted at the precision asked.
 #[derive(Debug)]
 pub enum PaintRead {
-    Read(Paintable),
+    Read(Paintable, Level),
     Failed(String),
 }
 
-/// The merge tree of a model on its own thread: seconds on a figure of a million faces.
+/// A model read to be painted, on its own thread: seconds on a figure of a million faces.
 pub type PaintJob = Worker<PaintRead>;
 
-/// Starts reading `model` to paint it into parts; `id` names it in the error.
-pub fn spawn_paint(id: ObjectId, model: CutModel) -> PaintJob {
+/// Starts reading `model` to paint it into parts at `precision`; `id` names it in the error.
+pub fn spawn_paint(id: ObjectId, model: CutModel, precision: PartsPrecision) -> PaintJob {
     Worker::spawn(
-        move |_, _| pooled(|| paintable(id, &model), PaintRead::Failed),
+        move |_, _| pooled(|| paintable(id, &model, precision), PaintRead::Failed),
         || PaintRead::Failed(tr!("job-thread-stopped-cut")),
     )
 }
 
-fn paintable(id: ObjectId, model: &CutModel) -> PaintRead {
+fn paintable(id: ObjectId, model: &CutModel, precision: PartsPrecision) -> PaintRead {
     let read = parts_mesh(model, id)
         .map_err(|error| error.to_string())
         .and_then(|mesh| paintable_of(mesh).map_err(|error| error.to_string()));
     match read {
-        Ok(paintable) => PaintRead::Read(paintable),
+        Ok(paintable) => {
+            let level = level_of(&paintable.segmentation, precision);
+            PaintRead::Read(paintable, level)
+        }
         Err(why) => PaintRead::Failed(why),
     }
 }
 
 /// `mesh`, welded in plate mm, read to be painted into parts.
 pub fn paintable_of(mesh: Mesh) -> Result<Paintable, SegmentError> {
-    let tree = core_segment::merge_tree(&mesh)?;
+    let segmentation = core_segment::segment(&mesh)?;
     Ok(Paintable {
         bvh: Arc::new(Bvh::build(&mesh)),
         adjacency: Arc::new(Adjacency::of(&mesh)),
-        tree: Arc::new(tree),
+        segmentation: Arc::new(segmentation),
         mesh: Arc::new(mesh),
     })
+}
+
+/// A model's faces painted at one precision.
+#[derive(Debug, Clone)]
+pub struct Level {
+    pub precision: PartsPrecision,
+    pub segments: Segments,
+}
+
+/// `segmentation` painted at `precision`: a second or two on a figure of a million faces.
+pub fn level_of(segmentation: &Segmentation, precision: PartsPrecision) -> Level {
+    Level {
+        precision,
+        segments: segmentation.parts(precision.step()),
+    }
+}
+
+/// One precision of a model read already, painted on its own thread.
+pub type LevelJob = Worker<Option<Level>>;
+
+/// Starts painting `segmentation` at `precision`.
+pub fn spawn_level(segmentation: Arc<Segmentation>, precision: PartsPrecision) -> LevelJob {
+    Worker::spawn(
+        move |_, _| pooled(|| Some(level_of(&segmentation, precision)), |_| None),
+        || None,
+    )
 }
 
 /// The loops between the parts of a painting, on their own thread.

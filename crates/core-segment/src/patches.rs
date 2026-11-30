@@ -1,144 +1,153 @@
-//! The surface cut into small patches whose edges keep to its folds: seeds spread over a grid,
-//! each face taken by the seed it is cheapest to reach, a fold in dear to cross.
+//! The surface cut into many small patches whose edges keep to its folds: seeds a fixed walk
+//! apart, every face to the seed cheapest to reach, the seeds moved to their patches' middles.
 
-use std::collections::BinaryHeap;
+mod central;
+mod farthest;
 
-use core_geometry::{FastMap, Scalar, Vec3, cell_of_point};
-use rayon::prelude::*;
+use crate::heap::MinHeap;
+use crate::surface::Surface;
 
-use crate::cheapest::Cheapest;
-use crate::faces::FaceGraph;
+use central::central_face;
+use farthest::Farthest;
 
-/// Patches aimed at: enough that a part's edge can keep to a fold, few enough that the tree
-/// over them stays small whatever the mesh's size.
-const FEWEST_PATCHES: usize = 500;
-const MOST_PATCHES: usize = 2000;
-/// Faces a patch holds at least, about, on a mesh too small for `FEWEST_PATCHES`.
-const FACES_PER_PATCH: usize = 100;
+/// How far apart seeds are kept, as a share of the model's diagonal.
+const SEED_SPACING: f64 = 0.01;
+/// Times the seeds are moved to their patches' middles at most.
+const RECENTRES: usize = 3;
+/// The share of a step's cost that is distance; the rest is fold.
+const DISTANCE_SHARE: f64 = 0.1;
 
-/// What a step across a fold in at a right angle costs on top of its length, and one out, in
-/// seed spacings: a wall whatever the size of the faces beside it.
-const INWARD_TOLL: Scalar = 4.0;
-const OUTWARD_TOLL: Scalar = 0.5;
-
-/// The patch of every face, and how many there are.
+/// Which patch each face is in, and how many there are.
 pub(crate) struct Patches {
     pub of_face: Vec<u32>,
     pub count: usize,
 }
 
-pub(crate) fn patches(graph: &FaceGraph<'_>) -> Patches {
-    let aimed = (graph.len() / FACES_PER_PATCH).clamp(FEWEST_PATCHES, MOST_PATCHES);
-    let area_mm2: Scalar = graph.areas_mm2.par_iter().sum();
-    let spacing_mm = (area_mm2 / aimed as Scalar).sqrt().max(Scalar::EPSILON);
-    let mut grown = Growth::new(graph.len(), spacing_mm);
-    for seed in seeds(graph, spacing_mm) {
-        grown.seed(seed);
-    }
-    grown.spread(graph);
-    // A shell no seed fell on is a patch of its own; one pass, as each seeds a whole shell.
-    for face in 0..graph.len() {
-        if grown.patch[face] == UNSET {
-            grown.seed(face);
-            grown.spread(graph);
+pub(crate) fn patches(surface: &Surface) -> Patches {
+    let walk: Vec<f64> = surface.edges.iter().map(|edge| edge.walk(surface)).collect();
+    let mut seeds = seeds(surface, &walk);
+    let cost = step_costs(surface, &walk);
+    let mut owner = grown(surface, &seeds, &cost);
+    for _ in 0..RECENTRES {
+        let moved = middles(surface, &owner, seeds.len());
+        if moved == seeds {
+            break;
         }
+        seeds = moved;
+        owner = grown(surface, &seeds, &cost);
     }
     Patches {
-        of_face: grown.patch,
-        count: grown.count,
+        of_face: owner,
+        count: seeds.len(),
     }
 }
 
-const UNSET: u32 = u32::MAX;
-
-/// One face of each cell of a grid `cell_mm` across: the one whose centroid lies nearest the
-/// cell's middle, the lowest face where two tie.
-fn seeds(graph: &FaceGraph<'_>, cell_mm: Scalar) -> Vec<usize> {
-    let nearest = (0..graph.len())
-        .into_par_iter()
-        .fold(FastMap::default, |mut cells, face| {
-            keep_nearest(&mut cells, graph.centroids[face], face, cell_mm);
-            cells
-        })
-        .reduce(FastMap::default, |mut into, from| {
-            for (cell, (face, off)) in from {
-                take_nearer(into.entry(cell).or_insert((face, off)), face, off);
-            }
-            into
-        });
-    let mut seeds: Vec<usize> = nearest.into_values().map(|(face, _)| face).collect();
-    seeds.sort_unstable();
+/// Farthest-point sampling by walk from the central face, until no face is a spacing away; a
+/// face no seed reaches is infinitely far, so every shell gets one.
+fn seeds(surface: &Surface, walk: &[f64]) -> Vec<usize> {
+    let mut seeds = vec![central_face(surface, walk)];
+    let mut dist = vec![f64::INFINITY; surface.len()];
+    let mut touched = Vec::new();
+    walk_from(surface, seeds[0], walk, &mut dist, &mut touched);
+    let mut farthest = Farthest::of(&dist);
+    let spacing = SEED_SPACING * surface.diagonal;
+    while let Some(face) = farthest.top() {
+        if dist[face].is_finite() && dist[face] <= spacing {
+            break;
+        }
+        seeds.push(face);
+        touched.clear();
+        walk_from(surface, face, walk, &mut dist, &mut touched);
+        for &other in &touched {
+            farthest.lowered(&dist, other);
+        }
+    }
     seeds
 }
 
-fn keep_nearest(
-    cells: &mut FastMap<[i32; 3], (usize, Scalar)>,
-    at: Vec3,
-    face: usize,
-    cell_mm: Scalar,
+/// Lowers `dist` by the walk from `seed` wherever that is shorter, noting each face lowered.
+pub(crate) fn walk_from(
+    surface: &Surface,
+    seed: usize,
+    cost: &[f64],
+    dist: &mut [f64],
+    touched: &mut Vec<usize>,
 ) {
-    let cell = cell_of_point(at, cell_mm);
-    let middle = (Vec3::from(cell.map(|index| index as Scalar)) + 0.5) * cell_mm;
-    let off = at.distance_squared(middle);
-    take_nearer(cells.entry(cell).or_insert((face, off)), face, off);
-}
-
-fn take_nearer(kept: &mut (usize, Scalar), face: usize, off: Scalar) {
-    if (off, face) < (kept.1, kept.0) {
-        *kept = (face, off);
-    }
-}
-
-/// A multi-source shortest-path walk over the faces, each taken by the nearest seed.
-struct Growth {
-    patch: Vec<u32>,
-    cost: Vec<Scalar>,
-    queue: BinaryHeap<Cheapest<usize>>,
-    count: usize,
-    spacing_mm: Scalar,
-}
-
-impl Growth {
-    fn new(faces: usize, spacing_mm: Scalar) -> Self {
-        Self {
-            spacing_mm,
-            patch: vec![UNSET; faces],
-            cost: vec![Scalar::INFINITY; faces],
-            queue: BinaryHeap::new(),
-            count: 0,
+    let mut queue = MinHeap::of(std::iter::once((0.0, seed as u64, 0)));
+    while let Some((d, face, _)) = queue.pop() {
+        let face = face as usize;
+        if d >= dist[face] {
+            continue;
         }
-    }
-
-    fn seed(&mut self, face: usize) {
-        self.patch[face] = self.count as u32;
-        self.cost[face] = 0.0;
-        self.queue.push(Cheapest {
-            cost: 0.0,
-            item: face,
-        });
-        self.count += 1;
-    }
-
-    /// Takes every face reachable from the queue; each face is settled once.
-    fn spread(&mut self, graph: &FaceGraph<'_>) {
-        while let Some(Cheapest { cost, item: face }) = self.queue.pop() {
-            if cost > self.cost[face] {
-                continue;
-            }
-            for next in graph.neighbours(face) {
-                let fold = graph.fold(face, next);
-                let toll = INWARD_TOLL * fold.inward + OUTWARD_TOLL * fold.outward;
-                let step_mm = graph.centroids[face].distance(graph.centroids[next]);
-                let reached = cost + step_mm + toll * self.spacing_mm;
-                if reached < self.cost[next] {
-                    self.cost[next] = reached;
-                    self.patch[next] = self.patch[face];
-                    self.queue.push(Cheapest {
-                        cost: reached,
-                        item: next,
-                    });
-                }
+        dist[face] = d;
+        touched.push(face);
+        for link in surface.links_of(face) {
+            let next = d + cost[link.edge as usize];
+            let other = link.face as usize;
+            if next < dist[other] {
+                queue.push(next, other as u64, 0);
             }
         }
     }
+}
+
+/// A step's cost: its walk and its fold, each against its mean over the surface.
+fn step_costs(surface: &Surface, walk: &[f64]) -> Vec<f64> {
+    let count = surface.edges.len().max(1) as f64;
+    let mean_walk = walk.iter().sum::<f64>() / count;
+    let mean_fold = surface.edges.iter().map(|edge| edge.fold()).sum::<f64>() / count;
+    let share = |x: f64, mean: f64| if mean > 0.0 { x / mean } else { 0.0 };
+    (surface.edges.iter().zip(walk))
+        .map(|(edge, walk)| {
+            DISTANCE_SHARE * share(*walk, mean_walk)
+                + (1.0 - DISTANCE_SHARE) * share(edge.fold(), mean_fold)
+        })
+        .collect()
+}
+
+/// The seed each face is cheapest to reach from; ties to the lower seed.
+fn grown(surface: &Surface, seeds: &[usize], cost: &[f64]) -> Vec<u32> {
+    let mut dist = vec![f64::INFINITY; surface.len()];
+    let mut owner = vec![u32::MAX; surface.len()];
+    let mut queue = MinHeap::default();
+    for (seed, &face) in seeds.iter().enumerate() {
+        dist[face] = 0.0;
+        owner[face] = seed as u32;
+        queue.push(0.0, face as u64, seed as u32);
+    }
+    while let Some((d, face, seed)) = queue.pop() {
+        let face = face as usize;
+        if d > dist[face] || owner[face] != seed {
+            continue;
+        }
+        for link in surface.links_of(face) {
+            let other = link.face as usize;
+            let next = d + cost[link.edge as usize];
+            let ties_lower = next == dist[other] && seed < owner[other] && next > 0.0;
+            if next < dist[other] || ties_lower {
+                (dist[other], owner[other]) = (next, seed);
+                queue.push(next, other as u64, seed);
+            }
+        }
+    }
+    owner
+}
+
+/// Each patch's face nearest its centre of area: the seeds moved.
+fn middles(surface: &Surface, owner: &[u32], count: usize) -> Vec<usize> {
+    let mut sums = vec![(core_geometry::glam::DVec3::ZERO, 0.0); count];
+    for (face, patch) in owner.iter().enumerate() {
+        let sum = &mut sums[*patch as usize];
+        sum.0 += surface.centre[face] * surface.area[face];
+        sum.1 += surface.area[face];
+    }
+    let mut best = vec![(f64::INFINITY, usize::MAX); count];
+    for (face, patch) in owner.iter().enumerate() {
+        let (sum, area) = sums[*patch as usize];
+        let away = surface.centre[face].distance_squared(sum * (1.0 / area.max(f64::MIN_POSITIVE)));
+        if away < best[*patch as usize].0 {
+            best[*patch as usize] = (away, face);
+        }
+    }
+    best.into_iter().map(|(_, face)| face).collect()
 }

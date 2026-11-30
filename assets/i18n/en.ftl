@@ -301,7 +301,11 @@ cut-parts-step-cuts = Cuts
 cut-parts-step-joints = Joints
 cut-parts-reading = Painting the model into parts…
 cut-parts-precision = Precision
-cut-parts-precision-note = How many parts the model is painted into: a low value gives a few large parts, a high one many small parts. Changing it undoes merging and painting by hand.
+# The three counts of parts the model's own shape offers, fewest first.
+cut-parts-precision-low = Low
+cut-parts-precision-middle = Middle
+cut-parts-precision-high = High
+cut-parts-precision-note = How many parts the model is painted into, of three counts its shape offers: low gives a few large parts, high many small ones. Changing it undoes merging and painting by hand.
 cut-parts-count = Parts
 cut-parts-part = Part { $index }
 cut-parts-size = { $x } × { $y } × { $z } mm

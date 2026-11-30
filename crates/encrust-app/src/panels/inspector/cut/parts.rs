@@ -1,6 +1,7 @@
 //! The Cut tool's Parts mode: the steps from the parts painted, over the cuts between them, to
 //! their joints, and the plain ways of splitting a model below.
 
+use core_edit::PartsPrecision;
 use core_geometry::Vec3;
 
 use super::super::paint::{COARSE_STEP, MAX_BRUSH_MM, MIN_BRUSH_MM};
@@ -12,12 +13,9 @@ use crate::plate::BuildPlate;
 use crate::scene::{Scene, SceneObject};
 use crate::status::Status;
 use crate::ui::{
-    ListRow, Segment, Segmented, describe, hint, icon, list, list_row, notice, number_row,
-    readings, secondary_button, section, theme, toggle_button,
+    ListRow, Segment, Segmented, describe, field_label, hint, icon, list, list_row, notice,
+    number_row, readings, secondary_button, section, theme, toggle_button,
 };
-
-/// Percent of precision per point of drag.
-const PRECISION_STEP: f64 = 1.0;
 
 /// The step the mode is at, then what it shows of the selected model, standing in `scene`.
 pub(super) fn ui(
@@ -78,22 +76,22 @@ fn painted(ui: &mut egui::Ui, cut: &mut CutTool, object: &SceneObject, plate: &B
     }
 }
 
+/// Low, middle or high: which of the three counts of parts the model offers it is painted at.
+fn precision(ui: &mut egui::Ui, precision: &mut PartsPrecision) {
+    field_label(ui, &tr!("cut-parts-precision"), theme::colors().text_mid, "");
+    let choices = [
+        Segment::new(PartsPrecision::Low, tr!("cut-parts-precision-low")),
+        Segment::new(PartsPrecision::Middle, tr!("cut-parts-precision-middle")),
+        Segment::new(PartsPrecision::High, tr!("cut-parts-precision-high")),
+    ];
+    let width = ui.available_width();
+    Segmented::new(&choices).width(width).show(ui, precision);
+    describe(ui, &tr!("cut-parts-precision-note"));
+}
+
 /// How finely the model is painted, its parts in their colours, and merging and brushing them.
 fn parts(ui: &mut egui::Ui, cut: &mut CutTool, object: &SceneObject, plate: &BuildPlate) {
-    let mut percent = cut.state.precision * 100.0;
-    let label = tr!("cut-parts-precision");
-    if number_row(
-        ui,
-        &label,
-        &mut percent,
-        "%",
-        PRECISION_STEP,
-        0.0..=100.0,
-        1,
-    ) {
-        cut.state.precision = percent / 100.0;
-    }
-    describe(ui, &tr!("cut-parts-precision-note"));
+    precision(ui, &mut cut.state.precision);
     let tool = &mut cut.parts;
     let Some(painting) = tool.painting(object) else {
         return;

@@ -2,10 +2,13 @@ use core_geometry::Vec3;
 
 use super::*;
 use crate::cut::parts::fixtures::{paintable, two_cubes};
+use crate::job::level_of;
 
 /// Two cubes painted at the middle precision: a part each, since a part is never two shells.
 fn two_parts() -> Painting {
-    Painting::new(paintable(&two_cubes()), 0.5)
+    let paintable = paintable(&two_cubes());
+    let level = level_of(&paintable.segmentation, PartsPrecision::Middle);
+    Painting::new(paintable, level)
 }
 
 fn faces_of(painting: &Painting, label: u32) -> usize {
@@ -100,8 +103,10 @@ fn painting_again_at_another_precision_forgets_what_was_merged() {
     let mut painting = two_parts();
     painting.merge(&[0, 1]);
 
-    painting.repaint(0.0);
+    let low = level_of(&painting.paintable.segmentation, PartsPrecision::Low);
+    painting.repaint(low);
 
     assert_eq!(painting.count(), 2, "a part a cube again");
-    assert_eq!(painting.precision(), 0.0);
+    assert_eq!(painting.precision(), PartsPrecision::Low);
+    assert!(painting.level(PartsPrecision::Middle).is_some(), "the middle is kept to go back to");
 }

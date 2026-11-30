@@ -1,6 +1,6 @@
 # 0472. Paint a figure into parts by a merge tree over patches, in `core-segment`, and cut them off along loops
 
-- **Status:** Proposed
+- **Status:** Proposed; its painting superseded by 0474
 - **Date:** 2026-11-30
 
 ## Context

@@ -160,7 +160,11 @@ pub struct Parts {
 impl Parts {
     /// The cut as an edit of `object` on a plate, as `--parts` makes it.
     pub fn edit(&self, object: ObjectId) -> Edit {
-        let precision = core_edit::precision_named(&kebab(&self.precision)).unwrap_or(0.5);
+        let precision = match self.precision {
+            Precision::Low => core_edit::PartsPrecision::Low,
+            Precision::Middle => core_edit::PartsPrecision::Middle,
+            Precision::High => core_edit::PartsPrecision::High,
+        };
         Edit::Parts {
             object,
             cuts: PartCuts::Found { precision },

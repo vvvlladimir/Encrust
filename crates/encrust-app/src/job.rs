@@ -55,10 +55,10 @@ pub use orient::{
     Costs, OrientJob, OrientOutcome, OrientRequest, OrientTask, Pose, Proof, Turn, orient_tasks,
 };
 #[cfg(test)]
-pub use parts::paintable_of;
+pub use parts::{level_of, paintable_of};
 pub use parts::{
-    LoopsJob, PaintJob, PaintRead, Paintable, PartsJob, PartsOutcome, PartsRequest, spawn_loops,
-    spawn_paint, spawn_parts,
+    Level, LevelJob, LoopsJob, PaintJob, PaintRead, Paintable, PartsJob, PartsOutcome,
+    PartsRequest, spawn_level, spawn_loops, spawn_paint, spawn_parts,
 };
 #[cfg(target_arch = "wasm32")]
 pub use pipeline::run_into;

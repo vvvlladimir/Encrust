@@ -359,10 +359,11 @@ fn a_joint_built_smaller_is_in_the_report() {
 fn write_dumbbell_stl(name: &str) -> PathBuf {
     use core_geometry::{Vec2, Vec3, ball, revolve, turns};
     let rings: Vec<(f32, f32)> = (0..=30).map(|mm| (mm as f32, 3.0)).collect();
-    let circle: Vec<Vec2> = turns(32).collect();
+    // Faces about half a millimetre across, as a sculpt's are: the painting reads them.
+    let circle: Vec<Vec2> = turns(48).collect();
     let bodies = [
-        ball(Vec3::new(10.0, 15.0, 10.0), 10.0, 32, 48),
-        ball(Vec3::new(50.0, 15.0, 10.0), 10.0, 32, 48),
+        ball(Vec3::new(10.0, 15.0, 10.0), 10.0, 64, 96),
+        ball(Vec3::new(50.0, 15.0, 10.0), 10.0, 64, 96),
         revolve(Vec3::new(15.0, 15.0, 10.0), Vec3::X * 30.0, &rings, &circle),
     ];
     let united = core_volume::combine_exact(&bodies, core_volume::Boolean::Union)
@@ -371,12 +372,12 @@ fn write_dumbbell_stl(name: &str) -> PathBuf {
 }
 
 #[test]
-fn a_dumbbell_is_cut_into_its_balls_and_rod() {
+fn a_dumbbell_is_cut_into_its_two_halves_at_the_fewest() {
     let path = write_dumbbell_stl("model-parts");
-    let (output, _) = shaped("parts", &[&path], &["--parts", "middle", "--arrange"]);
+    let (output, _) = shaped("parts", &[&path], &["--parts", "low", "--arrange"]);
     succeeded(&output);
     assert!(
-        stdout(&output).contains("Cut into 3 parts"),
+        stdout(&output).contains("Cut into 2 parts"),
         "{}",
         stdout(&output)
     );
@@ -391,9 +392,9 @@ fn a_box_with_no_part_to_cut_off_is_refused() {
 }
 
 #[test]
-fn a_precision_past_one_is_refused_before_the_run() {
+fn a_number_for_a_precision_is_refused_before_the_run() {
     let path = write_box_stl("model-parts-precision", 16.0, 12, 0);
-    let (output, _) = shaped("parts-precision", &[&path], &["--parts", "1.5"]);
+    let (output, _) = shaped("parts-precision", &[&path], &["--parts", "0.5"]);
     assert!(!output.status.success());
     assert!(
         stderr(&output).contains("a precision is"),

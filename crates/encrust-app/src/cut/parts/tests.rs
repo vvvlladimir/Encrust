@@ -51,6 +51,25 @@ fn a_necked_body_is_painted_and_cut_into_its_parts_at_the_neck() {
 }
 
 #[test]
+fn another_precision_is_painted_off_the_drawing_thread_and_kept_to_go_back_to() {
+    let (mut scene, id) = scene_of(necked());
+    let mut tool = in_parts();
+    settle(&mut tool, &mut scene);
+
+    tool.state.precision = core_edit::PartsPrecision::High;
+    settle(&mut tool, &mut scene);
+    let object = scene.get(id).expect("the body is on the plate");
+    let painting = tool.parts.painting(object).expect("painted");
+    assert_eq!(painting.precision(), core_edit::PartsPrecision::High);
+
+    tool.state.precision = core_edit::PartsPrecision::Middle;
+    tool.poll(&mut scene, &mut Status::default());
+    let object = scene.get(id).expect("the body is on the plate");
+    let painting = tool.parts.painting(object).expect("painted");
+    assert_eq!(painting.precision(), core_edit::PartsPrecision::Middle, "kept: painted at once");
+}
+
+#[test]
 fn removing_a_found_cut_merges_the_parts_it_ran_between() {
     let (mut scene, id) = scene_of(necked());
     let mut tool = in_parts();

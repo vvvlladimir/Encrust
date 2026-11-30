@@ -1,19 +1,24 @@
-//! The merge tree of a ball at 200 thousand and a million faces, and its loops at the middle.
+//! Reading a ball of 200 thousand and a million faces, painting it at the middle step, and
+//! its loops there.
 #![expect(clippy::expect_used, reason = "a ball always has faces")]
 
 use core_geometry::{Vec3, ball};
-use core_segment::{cut_loops, merge_tree};
+use core_segment::{cut_loops, segment};
 use criterion::{Criterion, criterion_group, criterion_main};
 
-fn segment(criterion: &mut Criterion) {
+fn painting(criterion: &mut Criterion) {
     let mut group = criterion.benchmark_group("segment");
     group.sample_size(10);
     for (name, rings, segments) in [("ball_200k", 317, 317), ("ball_1m", 708, 708)] {
         let body = ball(Vec3::ZERO, 20.0, rings, segments);
-        group.bench_function(format!("merge_tree_{name}"), |bench| {
-            bench.iter(|| merge_tree(&body).expect("a ball has faces"));
+        group.bench_function(format!("segment_{name}"), |bench| {
+            bench.iter(|| segment(&body).expect("a ball has faces"));
         });
-        let parts = merge_tree(&body).expect("a ball has faces").parts(0.5);
+        let read = segment(&body).expect("a ball has faces");
+        group.bench_function(format!("parts_middle_{name}"), |bench| {
+            bench.iter(|| read.parts(1));
+        });
+        let parts = read.parts(1);
         group.bench_function(format!("cut_loops_{name}"), |bench| {
             bench.iter(|| cut_loops(&body, &parts));
         });
@@ -21,5 +26,5 @@ fn segment(criterion: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, segment);
+criterion_group!(benches, painting);
 criterion_main!(benches);

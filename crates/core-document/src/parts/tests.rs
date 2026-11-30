@@ -1,5 +1,6 @@
 use core_edit::{Edit, PartCuts};
-use core_geometry::{Mesh, Scalar, diagnose, signed_volume, transform_mesh};
+use core_edit::PartsPrecision;
+use core_geometry::{Mesh, diagnose, signed_volume, transform_mesh};
 
 use super::*;
 use crate::apply::apply;
@@ -7,7 +8,7 @@ use crate::fixtures::{cube, dumbbell};
 
 const OBJECT: ObjectId = ObjectId(1);
 
-fn parts_at(precision: Scalar) -> Edit {
+fn parts_at(precision: PartsPrecision) -> Edit {
     Edit::Parts {
         object: OBJECT,
         cuts: PartCuts::Found { precision },
@@ -22,20 +23,20 @@ fn placed(document: &Document, id: ObjectId) -> Mesh {
 }
 
 #[test]
-fn a_dumbbell_comes_apart_into_two_balls_and_its_rod_holding_all_it_held() {
+fn a_dumbbell_comes_apart_in_two_halves_holding_all_it_held() {
     let mut document = Document::from_project(dumbbell());
     let whole = signed_volume(&placed(&document, OBJECT));
 
-    let applied = apply(&mut document, &parts_at(0.5), Cancel::never())
-        .expect("the dumbbell has two necks to cut at");
+    let applied = apply(&mut document, &parts_at(PartsPrecision::Low), Cancel::never())
+        .expect("the dumbbell's rod is cut across");
 
     let Report::Parts { parts, failed, .. } = &applied.report else {
         panic!("a cut into parts reports parts, not {:?}", applied.report);
     };
     assert_eq!(
         (*parts, failed.as_slice()),
-        (3, &[][..]),
-        "two balls and the rod, every loop cutting"
+        (2, &[][..]),
+        "the fewest parts of a symmetric body are its halves"
     );
     assert_eq!(applied.removed, [OBJECT]);
     let mut sum = 0.0;
@@ -59,7 +60,7 @@ fn a_dumbbell_comes_apart_into_two_balls_and_its_rod_holding_all_it_held() {
 fn a_cube_comes_to_one_part_and_is_left_as_it_was() {
     let mut document = Document::from_project(cube());
 
-    let refused = apply(&mut document, &parts_at(0.0), Cancel::never());
+    let refused = apply(&mut document, &parts_at(PartsPrecision::Low), Cancel::never());
 
     assert_eq!(refused.map(|_| ()), Err(ApplyError::NoParts(OBJECT)));
     assert!(document.object(OBJECT).is_some(), "the cube is still there");
@@ -72,7 +73,7 @@ fn loops_given_by_hand_are_cut_in_their_order() {
         .and_then(|model| model.placed(OBJECT))
         .expect("the dumbbell is on the plate");
     let welded = weld(&printed, DEFAULT_WELD_TOLERANCE).mesh;
-    let loops = found_loops(&welded, 0.5, OBJECT).expect("the dumbbell has faces");
+    let loops = found_loops(&welded, PartsPrecision::Middle, OBJECT).expect("the dumbbell has faces");
     let edit = Edit::Parts {
         object: OBJECT,
         cuts: PartCuts::Drawn {
@@ -82,7 +83,7 @@ fn loops_given_by_hand_are_cut_in_their_order() {
         own_joints: Vec::new(),
     };
 
-    let applied = apply(&mut document, &edit, Cancel::never()).expect("one neck is cut");
+    let applied = apply(&mut document, &edit, Cancel::never()).expect("the first loop is cut");
 
     assert!(
         matches!(applied.report, Report::Parts { parts: 2, .. }),
@@ -96,7 +97,9 @@ fn a_watched_cut_into_parts_counts_every_loop_it_cuts() {
     let document = Document::from_project(dumbbell());
     let model = line_model(&document, OBJECT).expect("the dumbbell is on the plate");
     let progress = core_volume::Progress::default();
-    let cuts = PartCuts::Found { precision: 0.5 };
+    let cuts = PartCuts::Found {
+        precision: PartsPrecision::Low,
+    };
     let asked = PartsAsked {
         cuts: &cuts,
         joints: Joints::default(),
@@ -104,11 +107,11 @@ fn a_watched_cut_into_parts_counts_every_loop_it_cuts() {
     };
 
     cut_into_parts(&model, &asked, Cancel::never().reporting(&progress), OBJECT)
-        .expect("the dumbbell has two necks to cut at");
+        .expect("the dumbbell's rod is cut across");
 
     assert_eq!(
         progress.read(),
-        Some((Step::Parting, 2, 2)),
-        "two necks cut"
+        Some((Step::Parting, 1, 1)),
+        "the one loop round the rod cut"
     );
 }

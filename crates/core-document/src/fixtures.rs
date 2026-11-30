@@ -92,10 +92,11 @@ pub fn cube_with_hole(face: usize) -> Project {
 pub fn dumbbell() -> Project {
     use core_geometry::{Vec2, ball, revolve, turns};
     let rings: Vec<(f32, f32)> = (0..=30).map(|mm| (mm as f32, 3.0)).collect();
-    let circle: Vec<Vec2> = turns(32).collect();
+    // Faces about half a millimetre across, as a sculpt's are: the painting reads them.
+    let circle: Vec<Vec2> = turns(48).collect();
     let bodies = [
-        ball(Vec3::new(10.0, 15.0, 10.0), 10.0, 32, 48),
-        ball(Vec3::new(50.0, 15.0, 10.0), 10.0, 32, 48),
+        ball(Vec3::new(10.0, 15.0, 10.0), 10.0, 64, 96),
+        ball(Vec3::new(50.0, 15.0, 10.0), 10.0, 64, 96),
         // A ring a millimetre, as a sculpt's faces run, not one face the rod's length.
         revolve(Vec3::new(15.0, 15.0, 10.0), Vec3::X * 30.0, &rings, &circle),
     ];

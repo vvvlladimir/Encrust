@@ -15,7 +15,7 @@ fn at(axis: Axis, height_mm: Scalar, keep: Keep) -> CutTool {
             joints: Joints::default(),
             parts: core_volume::PartSettings::default(),
             line: core_engine::project::LineSettings::default(),
-            precision: core_engine::project::PARTS_PRECISION,
+            precision: core_engine::project::PartsPrecision::Middle,
             brush_radius_mm: core_engine::project::PARTS_BRUSH_MM,
         },
         ..CutTool::default()

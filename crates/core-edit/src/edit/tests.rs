@@ -44,25 +44,19 @@ fn a_cut_along_a_loop_written_by_hand_reads_with_the_defaults_it_leaves_out() {
 
 #[test]
 fn parts_found_at_a_precision_read_with_the_joints_they_leave_out() {
-    let text = r#"{"edit": "parts", "object": 2, "cuts": {"found": {"precision": 0.5}}}"#;
+    let text = r#"{"edit": "parts", "object": 2, "cuts": {"found": {"precision": "middle"}}}"#;
     let edit: Edit = serde_json::from_str(text).expect("bare parts are valid JSON for an edit");
     assert_eq!(
         edit,
         Edit::Parts {
             object: ObjectId(2),
-            cuts: crate::PartCuts::Found { precision: 0.5 },
+            cuts: crate::PartCuts::Found {
+                precision: crate::PartsPrecision::Middle,
+            },
             joints: Joints::default(),
             own_joints: Vec::new(),
         }
     );
-}
-
-#[test]
-fn a_precision_is_a_word_or_a_number_from_nought_to_one() {
-    assert_eq!(crate::precision_named("middle"), Some(0.5));
-    assert_eq!(crate::precision_named(" 0.25 "), Some(0.25));
-    assert_eq!(crate::precision_named("1.5"), None);
-    assert_eq!(crate::precision_named("lots"), None);
 }
 
 #[test]

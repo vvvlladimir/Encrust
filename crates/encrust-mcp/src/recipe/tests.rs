@@ -813,6 +813,11 @@ fn parts_at_a_precision_are_their_flags_and_their_edit() {
     let core_edit::Edit::Parts { cuts, joints, .. } = parts.edit(core_edit::ObjectId(1)) else {
         panic!("parts are a Parts edit");
     };
-    assert_eq!(cuts, core_edit::PartCuts::Found { precision: 0.5 });
+    assert_eq!(
+        cuts,
+        core_edit::PartCuts::Found {
+            precision: core_edit::PartsPrecision::Middle
+        }
+    );
     assert_eq!(joints.kind, Some(core_edit::JointKind::Pins));
 }
