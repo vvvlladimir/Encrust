@@ -5,6 +5,8 @@
 // Creates the discussion for a new profile, and rewrites the title and body when the profile's name
 // changes. Never deletes: a removed profile keeps its discussion and its history.
 //
+// An edit needs the owner's token: run it by hand when the workflow warns that it was refused.
+//
 // Usage: GITHUB_TOKEN=... node .github/scripts/printer-discussions.mjs [--dry-run]
 // The category has to exist first (Settings › Discussions; API can't create one), in the
 // Announcement format so that only maintainers open threads in it and everybody else can react.
@@ -28,7 +30,11 @@ async function gql(query, variables = {}) {
     body: JSON.stringify({ query, variables }),
   });
   const json = await res.json();
-  if (!res.ok || json.errors) throw new Error(JSON.stringify(json.errors ?? json));
+  if (!res.ok || json.errors) {
+    const error = new Error(JSON.stringify(json.errors ?? json));
+    error.forbidden = json.errors?.some((e) => e.type === 'FORBIDDEN') ?? false;
+    throw error;
+  }
   return json.data;
 }
 
@@ -81,8 +87,12 @@ for (let after = null; ; ) {
   after = repository.discussions.pageInfo.endCursor;
 }
 
+// GitHub's secondary rate limit punishes bursts of content.
+const pause = () => new Promise((r) => setTimeout(r, 1500));
+
 let created = 0;
 let updated = 0;
+let refused = 0;
 for (const p of profiles) {
   const d = existing.get(p.slug);
   const text = body(p);
@@ -95,21 +105,36 @@ for (const p of profiles) {
         }`,
         { repo: repo.id, category: category.id, title: p.title, body: text },
       );
-      // GitHub's secondary rate limit punishes bursts of new content.
-      await new Promise((r) => setTimeout(r, 1500));
+      await pause();
     }
     created++;
   } else if (d.title !== p.title || d.body.trim() !== text.trim()) {
     console.log(`update  ${p.slug} (#${d.number})`);
-    if (!DRY) {
-      await gql(
-        `mutation($id: ID!, $title: String!, $body: String!) {
-          updateDiscussion(input: { discussionId: $id, title: $title, body: $body }) { discussion { number } }
-        }`,
-        { id: d.id, title: p.title, body: text },
-      );
+    // GitHub refuses a workflow's token this edit; a refusal must not stop new profiles below.
+    if (!DRY && refused === 0) {
+      try {
+        await gql(
+          `mutation($id: ID!, $title: String!, $body: String!) {
+            updateDiscussion(input: { discussionId: $id, title: $title, body: $body }) { discussion { number } }
+          }`,
+          { id: d.id, title: p.title, body: text },
+        );
+        await pause();
+      } catch (error) {
+        if (!error.forbidden) throw error;
+        refused = 1;
+      }
+    } else if (refused > 0) {
+      refused++;
     }
+    if (refused > 0) continue;
     updated++;
   }
 }
-console.log(`${profiles.length} profiles: ${created} created, ${updated} updated${DRY ? ' (dry run)' : ''}`);
+console.log(`${profiles.length} profiles: ${created} created, ${updated} updated, ${refused} refused${DRY ? ' (dry run)' : ''}`);
+if (refused > 0) {
+  console.log(
+    `::warning::This token may not edit ${refused} discussions. Run it as the owner: ` +
+      'GITHUB_TOKEN=$(gh auth token) node .github/scripts/printer-discussions.mjs',
+  );
+}
