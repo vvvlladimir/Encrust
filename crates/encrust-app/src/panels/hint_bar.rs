@@ -3,6 +3,7 @@
 
 use egui::{Align2, Id, Modifiers, Rect, pos2};
 
+use crate::cut::parts::{PartsStep, PartsTool};
 use crate::cut::{CLOSED_POINTS, CutMode};
 use crate::drain::Placing as Drain;
 use crate::i18n::tr;
@@ -167,7 +168,10 @@ fn pairs(window: &Window, keys: &Keys) -> Option<Vec<(String, String)>> {
             ],
             Picking::Edges => vec![click(tr!("hint-repair-edge"))],
         },
-        Tool::Cut if tools.cut.mode == CutMode::Line => cut_line(window, keys),
+        Tool::Cut if tools.cut.draws_line() => cut_line(window, keys),
+        Tool::Cut if tools.cut.mode == CutMode::Parts && !tools.cut.picking_part => {
+            cut_parts(&tools.cut.parts, keys)?
+        }
         Tool::Cut if tools.cut.mode == CutMode::Parts && tools.cut.picking_part => {
             vec![click(tr!("hint-cut-part"))]
         }
@@ -216,6 +220,21 @@ fn cut_line(window: &Window, keys: &Keys) -> Vec<(String, String)> {
     pairs.push((keys.backspace.clone(), tr!("hint-cut-line-take-back")));
     pairs.push((tr!("hint-esc"), tr!("hint-clear")));
     pairs
+}
+
+/// The Parts mode's keys: picking a part, its brush, or carrying a point of the chosen cut.
+fn cut_parts(parts: &PartsTool, keys: &Keys) -> Option<Vec<(String, String)>> {
+    match parts.step {
+        PartsStep::Parts if parts.brushing => Some(vec![
+            (keys.drag.clone(), tr!("hint-cut-parts-paint")),
+            (keys.drag_with(&keys.alt), tr!("hint-cut-parts-give")),
+        ]),
+        PartsStep::Parts => Some(vec![(keys.click.clone(), tr!("hint-cut-parts-pick"))]),
+        PartsStep::Cuts if parts.cuts.chosen.is_some() => {
+            Some(vec![(keys.drag.clone(), tr!("hint-cut-line-move"))])
+        }
+        PartsStep::Cuts | PartsStep::Joints => None,
+    }
 }
 
 /// A brush's keys: a drag lays `what` down, with Alt it takes it off.

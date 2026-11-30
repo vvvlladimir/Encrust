@@ -13,6 +13,7 @@ mod line_cut;
 mod measure;
 mod meeting;
 mod orient;
+mod parts;
 mod pipeline;
 mod place;
 mod plate;
@@ -52,6 +53,12 @@ pub use measure::{MeasureJob, MeasureOutcome};
 pub use meeting::{MeetingBody, MeetingJob, spawn_meeting};
 pub use orient::{
     Costs, OrientJob, OrientOutcome, OrientRequest, OrientTask, Pose, Proof, Turn, orient_tasks,
+};
+#[cfg(test)]
+pub use parts::paintable_of;
+pub use parts::{
+    LoopsJob, PaintJob, PaintRead, Paintable, PartsJob, PartsOutcome, PartsRequest, spawn_loops,
+    spawn_paint, spawn_parts,
 };
 #[cfg(target_arch = "wasm32")]
 pub use pipeline::run_into;
@@ -153,12 +160,22 @@ impl<T> Drop for Worker<T> {
 pub struct Counted {
     pub share: f32,
     pub step: Step,
+    /// The pieces of the step done, of how many: zero of zero where it counts none.
+    pub done: usize,
+    pub total: usize,
 }
 
 impl Counted {
     /// What `progress` says, or `None` before the run has begun a step.
     pub fn of(progress: &core_volume::Progress) -> Option<Self> {
-        progress.share().map(|(step, share)| Self { share, step })
+        let (step, done, total) = progress.read()?;
+        let (_, share) = progress.share()?;
+        Some(Self {
+            share,
+            step,
+            done,
+            total,
+        })
     }
 
     /// The step in words a user knows.
@@ -176,6 +193,7 @@ impl Counted {
             Step::Mending => tr!("job-step-mending"),
             Step::Crossing => tr!("job-step-crossing"),
             Step::Searching => tr!("job-step-searching"),
+            Step::Parting => tr!("job-step-parting", done = self.done, total = self.total),
         }
     }
 }

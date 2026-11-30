@@ -9,8 +9,8 @@ use crate::cut::{CutTool, Keep};
 use crate::i18n::tr;
 use crate::job::FitRead;
 use crate::ui::{
-    Segment, Segmented, count_row, describe, icon, nested, notice, number_row, offered_row,
-    switch, theme,
+    Segment, Segmented, count_row, describe, icon, nested, notice, number_row, offered_row, switch,
+    theme,
 };
 
 /// The most fixings one piece of a cut face takes.
@@ -24,7 +24,12 @@ const CLEARANCE_STEP: f64 = 0.01;
 pub(super) fn joints(ui: &mut egui::Ui, cut: &mut CutTool) {
     let both = cut.state.keep == Keep::Both;
     let read = cut.fit().cloned();
-    let joints = &mut cut.state.joints;
+    joints_of(ui, &mut cut.state.joints, both, read);
+}
+
+/// How `joints` join the sides of a cut, where `both` are kept, and what `read` says of them
+/// on the cut, where it was read.
+pub(super) fn joints_of(ui: &mut egui::Ui, joints: &mut Joints, both: bool, read: Option<FitRead>) {
     let mut on = joints.kind.is_some();
     let flipped = ui
         .add_enabled_ui(both, |ui| switch(ui, &mut on, &tr!("cut-joints")).changed())

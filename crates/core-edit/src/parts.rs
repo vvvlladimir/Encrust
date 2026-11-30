@@ -9,8 +9,9 @@ use serde::{Deserialize, Serialize};
 pub enum PartCuts {
     /// Found by painting the object into parts, `precision` from 0, the fewest, to 1, the most.
     Found { precision: Scalar },
-    /// Given, in the order to cut them, plate mm.
-    Drawn { loops: Vec<CutLine> },
+    /// Given, in the order to cut them, plate mm: each a loop, then the loops to try in its
+    /// place where it cuts nothing off.
+    Drawn { loops: Vec<Vec<CutLine>> },
 }
 
 /// The words a precision is named by in a flag and a recipe, with the number each stands for.

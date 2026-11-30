@@ -16,6 +16,7 @@ use crate::workspace::Tool;
 mod bounds;
 mod cut_joint;
 mod cut_line;
+mod cut_parts;
 use bounds::draw_bounds;
 mod gizmo_drag;
 use gizmo_drag::draw_gizmo_drag;
@@ -87,7 +88,9 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> egui::Rect {
     // A support in hand has the whole gesture, shift and all: it neither turns the camera
     // nor slides it.
     let carrying = !painting && drag_support(window, rect, &pointer);
-    let holding = !painting && cut_line::drag_line_point(window, rect, &pointer);
+    let holding = !painting
+        && (cut_line::drag_line_point(window, rect, &pointer)
+            || cut_parts::drag_cut_point(window, rect, &pointer));
     show_carrying(ui.ctx(), window);
     let drag = if carrying || holding {
         Drag::None
@@ -233,6 +236,9 @@ fn click(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, cursor: egui::Pos
             let alt = ui.input(|input| input.modifiers.alt);
             cut_line::add_line_point_under_cursor(window, rect, cursor, alt);
         }
+        Tool::Cut if cut_parts::picks_part(window) => {
+            cut_parts::pick_part_under_cursor(window, rect, cursor);
+        }
         Tool::Cut if window.tools.cut.mode == CutMode::Parts && window.tools.cut.picking_part => {
             mark_part_under_cursor(window, rect, cursor);
         }
@@ -281,13 +287,18 @@ fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, poin
         match window.tools.cut.mode {
             CutMode::Plane => draw_cut_plane(ui, window, rect),
             CutMode::Line => cut_line::draw_line(ui, window, rect),
-            CutMode::Parts => draw_part_mark(ui, window, rect),
+            CutMode::Parts => {
+                draw_part_mark(ui, window, rect);
+                cut_parts::draw_cuts(ui, window, rect);
+                cut_line::draw_line(ui, window, rect);
+            }
         }
     }
     if (*window.tool == Tool::Paint && window.tools.supports.placing.paints())
         || (*window.tool == Tool::Relief && window.tools.relief.paints())
         || paint::picks_faces(window)
         || paint::paints_shown(window)
+        || cut_parts::brushes(window)
     {
         draw_brush(ui, window, rect);
     }

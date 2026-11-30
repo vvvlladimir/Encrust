@@ -1,6 +1,5 @@
 //! What each action does to the window.
 
-use crate::cut::CutMode;
 use crate::i18n::tr;
 use crate::panels::{
     Window, duplicate_selection, frame_view, section, slice_this_plate, toggle_settings,
@@ -178,9 +177,7 @@ pub fn pick(window: &mut Window, tool: Tool) {
 
 /// Whether the Cut tool is drawing a line, with a point of it down.
 fn draws_a_line(window: &Window) -> bool {
-    *window.tool == Tool::Cut
-        && window.tools.cut.mode == CutMode::Line
-        && !window.tools.cut.line.is_empty()
+    *window.tool == Tool::Cut && window.tools.cut.draws_line() && !window.tools.cut.line.is_empty()
 }
 
 fn remove(window: &mut Window) {

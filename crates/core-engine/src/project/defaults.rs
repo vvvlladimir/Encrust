@@ -45,6 +45,8 @@ impl Default for CutState {
             joints: core_joint::Joints::default(),
             parts: PartSettings::default(),
             line: LineSettings::default(),
+            precision: super::PARTS_PRECISION,
+            brush_radius_mm: super::PARTS_BRUSH_MM,
         }
     }
 }

@@ -159,6 +159,8 @@ fn a_run_reading_a_mesh_of_its_own_moves_the_bar() {
     let own = Counted {
         share: 0.3,
         step: Step::Reading,
+        done: 0,
+        total: 0,
     };
     let (step, share) = least_along(std::iter::once((Some(own), &read))).expect("one run");
     assert_eq!(step, Step::Reading);

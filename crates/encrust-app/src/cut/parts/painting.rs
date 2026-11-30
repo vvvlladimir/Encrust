@@ -1,0 +1,231 @@
+//! A model painted into parts in the window: the level of its merge tree the precision picks,
+//! then the parts merged and the faces brushed by hand. Never written to a project.
+
+use std::sync::Arc;
+
+use core_geometry::{Mesh, Region, Scalar, Transform, Vec3};
+use core_segment::Segments;
+use rayon::prelude::*;
+
+use crate::highlight::{LIFT_MM, patch};
+use crate::job::Paintable;
+
+/// What one part of a painting covers.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PartFacts {
+    pub faces: usize,
+    /// The corners of its box, plate mm.
+    pub min: Vec3,
+    pub max: Vec3,
+}
+
+impl PartFacts {
+    const NONE: Self = Self {
+        faces: 0,
+        min: Vec3::splat(Scalar::INFINITY),
+        max: Vec3::splat(Scalar::NEG_INFINITY),
+    };
+
+    /// Its box's sides, mm.
+    pub fn size_mm(&self) -> Vec3 {
+        (self.max - self.min).max(Vec3::ZERO)
+    }
+
+    fn took(mut self, point: Vec3) -> Self {
+        (self.min, self.max) = (self.min.min(point), self.max.max(point));
+        self
+    }
+
+    fn joined(self, other: Self) -> Self {
+        Self {
+            faces: self.faces + other.faces,
+            min: self.min.min(other.min),
+            max: self.max.max(other.max),
+        }
+    }
+}
+
+/// A model's faces painted by part. A part is named by a label that holds through merges and
+/// brushing, so its colour stays; a label whose faces are all gone is no part.
+#[derive(Debug, Clone)]
+pub struct Painting {
+    pub paintable: Paintable,
+    precision: Scalar,
+    part_of_face: Vec<u32>,
+    facts: Vec<PartFacts>,
+    patches: Vec<Option<Arc<Mesh>>>,
+    /// The labels whose faces changed since their facts and patch were read.
+    stale: Vec<bool>,
+    /// Counts every change of the faces, so loops know which painting they were found for.
+    painted: u64,
+}
+
+impl Painting {
+    /// `paintable` painted at `precision`, 0 the fewest parts to 1 the most.
+    pub fn new(paintable: Paintable, precision: Scalar) -> Self {
+        let mut painting = Self {
+            paintable,
+            precision,
+            part_of_face: Vec::new(),
+            facts: Vec::new(),
+            patches: Vec::new(),
+            stale: Vec::new(),
+            painted: 0,
+        };
+        painting.repaint(precision);
+        painting
+    }
+
+    pub fn precision(&self) -> Scalar {
+        self.precision
+    }
+
+    pub fn painted(&self) -> u64 {
+        self.painted
+    }
+
+    /// Paints it again at `precision`, which forgets what was merged or brushed.
+    pub fn repaint(&mut self, precision: Scalar) {
+        let segments = self.paintable.tree.parts(precision);
+        self.precision = precision;
+        self.part_of_face = segments.part_of_face;
+        self.facts = vec![PartFacts::NONE; segments.count];
+        self.patches = vec![None; segments.count];
+        self.stale = vec![true; segments.count];
+        self.painted += 1;
+        self.refresh();
+    }
+
+    /// The parts, by label, with what each covers.
+    pub fn parts(&self) -> impl Iterator<Item = (u32, &PartFacts)> {
+        (self.facts.iter().enumerate())
+            .filter(|(_, facts)| facts.faces > 0)
+            .map(|(label, facts)| (label as u32, facts))
+    }
+
+    pub fn count(&self) -> usize {
+        self.parts().count()
+    }
+
+    /// The part whose surface lies nearest `point`, plate mm.
+    pub fn part_at(&self, point: Vec3) -> Option<u32> {
+        let closest = self.paintable.bvh.closest(point)?;
+        self.part_of_face.get(closest.face).copied()
+    }
+
+    /// The faces of part `label` as a mesh of their own, stood off the surface, plate mm.
+    pub fn patch(&self, label: u32) -> Option<&Arc<Mesh>> {
+        self.patches.get(label as usize)?.as_ref()
+    }
+
+    /// Paints every part of `labels` with the first; answers whether any changed.
+    pub fn merge(&mut self, labels: &[u32]) -> bool {
+        let Some((&into, rest)) = labels.split_first() else {
+            return false;
+        };
+        let mut merged = vec![false; self.facts.len()];
+        for label in rest.iter().filter(|label| **label != into) {
+            merged[*label as usize] = true;
+        }
+        if !merged.contains(&true) {
+            return false;
+        }
+        for part in &mut self.part_of_face {
+            if merged[*part as usize] {
+                *part = into;
+            }
+        }
+        for (stale, merged) in self.stale.iter_mut().zip(&merged) {
+            *stale |= *merged;
+        }
+        self.stale[into as usize] = true;
+        self.painted += 1;
+        true
+    }
+
+    /// Paints the faces within `radius_mm` of plate point `at` with part `label`, or with
+    /// `erase` gives those of `label` to the part beside each; answers whether any changed.
+    pub fn brush(&mut self, at: Vec3, radius_mm: Scalar, label: u32, erase: bool) -> bool {
+        let Paintable { mesh, bvh, .. } = &self.paintable;
+        let mut under = Region::default();
+        under.brush((mesh, bvh, Transform::default()), at, radius_mm, true);
+        let mut changed = false;
+        for face in under.faces() {
+            let now = self.part_of_face[face];
+            let to = match erase {
+                false => label,
+                true if now == label => self.beside(face, label).unwrap_or(label),
+                true => now,
+            };
+            if to != now {
+                self.part_of_face[face] = to;
+                self.stale[now as usize] = true;
+                self.stale[to as usize] = true;
+                changed = true;
+            }
+        }
+        self.painted += u64::from(changed);
+        changed
+    }
+
+    /// The part of a face sharing an edge with `face` that is not `label`.
+    fn beside(&self, face: usize, label: u32) -> Option<u32> {
+        (self.paintable.adjacency.neighbours(face).iter())
+            .map(|other| self.part_of_face[*other as usize])
+            .find(|part| *part != label)
+    }
+
+    /// Reads again the facts and patches of the parts whose faces changed: once a frame at
+    /// most, not once a daub.
+    pub fn refresh(&mut self) {
+        if !self.stale.contains(&true) {
+            return;
+        }
+        let mesh = &self.paintable.mesh;
+        let stale = &self.stale;
+        let empty = || vec![(PartFacts::NONE, Vec::new()); stale.len()];
+        let read = (self.part_of_face.par_iter().enumerate())
+            .filter(|(_, part)| stale[**part as usize])
+            .fold(empty, |mut read, (face, part)| {
+                let (facts, faces) = &mut read[*part as usize];
+                let corners = mesh.faces[face].map(|corner| mesh.vertices[corner as usize]);
+                *facts = corners.into_iter().fold(*facts, PartFacts::took);
+                facts.faces += 1;
+                faces.push(face);
+                read
+            })
+            .reduce(empty, |mut into, from| {
+                for ((facts, faces), (more, mut others)) in into.iter_mut().zip(from) {
+                    *facts = facts.joined(more);
+                    faces.append(&mut others);
+                }
+                into
+            });
+        for (label, (facts, faces)) in read.into_iter().enumerate() {
+            if std::mem::take(&mut self.stale[label]) {
+                self.facts[label] = facts;
+                self.patches[label] = patch(mesh, faces, LIFT_MM);
+            }
+        }
+    }
+
+    /// The painting as parts numbered from 0 for finding the loops between them, with the
+    /// label of each number.
+    pub fn segments(&self) -> (Segments, Vec<u32>) {
+        let labels: Vec<u32> = self.parts().map(|(label, _)| label).collect();
+        let mut number = vec![0u32; self.facts.len()];
+        for (at, label) in labels.iter().enumerate() {
+            number[*label as usize] = at as u32;
+        }
+        let segments = Segments {
+            part_of_face: (self.part_of_face.iter())
+                .map(|part| number[*part as usize])
+                .collect(),
+            count: labels.len(),
+        };
+        (segments, labels)
+    }
+}
+
+#[cfg(test)]
+mod tests;

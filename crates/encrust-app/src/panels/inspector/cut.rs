@@ -12,6 +12,7 @@ use crate::ui::{
 
 mod joint;
 mod line;
+mod parts;
 
 /// Millimetres per point of drag on the position field.
 const OFFSET_STEP: f64 = 0.1;
@@ -66,10 +67,9 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
             }
         }
         CutMode::Parts => {
-            section(ui, &tr!("cut-parts"), None, |ui| {
-                mark(ui, &mut window.tools.cut, Some(object));
-                smallest(ui, &mut window.tools.cut.state.parts);
-            });
+            let place = (&window.doc.scene, &window.doc.plate);
+            let status = &mut window.machine.status;
+            parts::ui(ui, &mut window.tools.cut, place, object, status);
             return;
         }
     }
@@ -208,7 +208,19 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     let picked = window.doc.scene.selected();
     let cut = &mut window.tools.cut;
     let (label, why_not) = match cut.mode {
-        CutMode::Parts => (tr!("cut-split"), None),
+        CutMode::Parts => {
+            let object = picked.and_then(|id| window.doc.scene.get(id));
+            let painted = object.and_then(|object| cut.parts.painting(object));
+            let count = painted.map_or(0, |painting| {
+                painting.count() + cut.parts.cuts.drawn_count()
+            });
+            let why = match painted {
+                None => Some(tr!("cut-parts-unpainted")),
+                Some(_) if cut.parts.cuts.is_empty() => Some(tr!("cut-parts-no-cuts")),
+                Some(_) => None,
+            };
+            (tr!("cut-parts-cut-all", count = count), why)
+        }
         CutMode::Plane => (tr!("cut-cut"), None),
         CutMode::Line => {
             let object = picked.and_then(|id| window.doc.scene.get(id));
@@ -234,7 +246,7 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     let started = match cut.mode {
         CutMode::Plane => cut.start(scene, id),
         CutMode::Line => cut.start_line(scene, id),
-        CutMode::Parts => cut.start_split(scene, id),
+        CutMode::Parts => cut.parts.start(scene, id, cut.state.joints),
     };
     if let Err(error) = started {
         window.machine.status = Status::Error(error.to_string());

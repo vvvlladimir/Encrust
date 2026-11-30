@@ -76,7 +76,7 @@ fn loops_given_by_hand_are_cut_in_their_order() {
     let edit = Edit::Parts {
         object: OBJECT,
         cuts: PartCuts::Drawn {
-            loops: loops.into_iter().flatten().take(1).collect(),
+            loops: loops.into_iter().take(1).collect(),
         },
         joints: Joints::default(),
         own_joints: Vec::new(),
@@ -88,5 +88,27 @@ fn loops_given_by_hand_are_cut_in_their_order() {
         matches!(applied.report, Report::Parts { parts: 2, .. }),
         "{:?}",
         applied.report
+    );
+}
+
+#[test]
+fn a_watched_cut_into_parts_counts_every_loop_it_cuts() {
+    let document = Document::from_project(dumbbell());
+    let model = line_model(&document, OBJECT).expect("the dumbbell is on the plate");
+    let progress = core_volume::Progress::default();
+    let cuts = PartCuts::Found { precision: 0.5 };
+    let asked = PartsAsked {
+        cuts: &cuts,
+        joints: Joints::default(),
+        own_joints: &[],
+    };
+
+    cut_into_parts(&model, &asked, Cancel::never().reporting(&progress), OBJECT)
+        .expect("the dumbbell has two necks to cut at");
+
+    assert_eq!(
+        progress.read(),
+        Some((Step::Parting, 2, 2)),
+        "two necks cut"
     );
 }

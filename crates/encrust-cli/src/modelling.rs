@@ -74,7 +74,7 @@ impl From<Joint> for JointKind {
 #[command(next_help_heading = "Modelling")]
 #[command(group(
     clap::ArgGroup::new("cutting").multiple(false)
-        .args(["cut", "cut_loop", "cut_knife", "cut_through", "parts"])
+        .args(["cut", "cut_loop", "cut_knife", "cut_through", "parts", "parts_loops"])
 ))]
 pub struct ModelArgs {
     /// Combine every model on the command line into one.
@@ -151,9 +151,14 @@ pub struct ModelArgs {
     #[arg(long, value_name = "PRECISION", value_parser = precision)]
     pub parts: Option<Scalar>,
 
+    /// Cut the model into parts along the loops in a JSON file, in the order to cut them: each
+    /// a list of loops to try in turn, each a list of [x, y, z] points, plate millimetres.
+    #[arg(long, value_name = "PATH")]
+    pub parts_loops: Option<PathBuf>,
+
     /// Which halves of the cut are kept; across a line, upper is the part it cuts off.
     #[arg(long, value_enum, default_value_t = Keep::Both, requires = "cutting",
-          conflicts_with = "parts")]
+          conflicts_with_all = ["parts", "parts_loops"])]
     pub keep: Keep,
 
     /// Join the two halves of the cut, at the window's default sizes unless set below.
@@ -185,7 +190,7 @@ pub struct ModelArgs {
     pub unkeyed: bool,
 
     /// Leave the halves standing as they were cut rather than lay each on its cut face.
-    #[arg(long, requires = "cutting", conflicts_with = "parts")]
+    #[arg(long, requires = "cutting", conflicts_with_all = ["parts", "parts_loops"])]
     pub cut_upright: bool,
 
     /// Break each model into the bodies it is made of.
@@ -219,6 +224,7 @@ impl ModelArgs {
         self.cut.is_some()
             || self.line().is_some()
             || self.parts.is_some()
+            || self.parts_loops.is_some()
             || self.split
             || self.part_off.is_some()
     }

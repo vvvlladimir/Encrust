@@ -74,6 +74,17 @@ loop's rings are tried in order. A loop no ring cuts waits for one second try at
 ring does; one that fails then is in `Report::Parts::failed`. The pieces stand where they
 were cut, mended where unsound (ADR 0211), with loose dowels in a row beside them.
 
+## In the window
+
+The Cut tool's Parts mode (`encrust-app/src/cut/parts/`) reads the merge tree off the
+drawing thread from the same welded mesh `Edit::Parts` cuts (`parts_mesh`), then paints a
+level of it; precision walks the tree, merging and the brush relabel faces, and a part
+keeps its label, so its colour, through both. Each change finds the loops again off the
+thread with `loops_between`, never during a stroke. The cut sends `PartCuts::Drawn`, each
+loop with its inward rings, so a painting edited by hand cuts as the found one would; a
+moved point drops a loop's rings, and a drawn loop has none. `--parts-loops` reads the same.
+Nothing of the painting is written to a project; precision and the brush are `CutState`'s.
+
 ## Limits
 
 - A face longer than a neck touches both its folds and blurs the seam.

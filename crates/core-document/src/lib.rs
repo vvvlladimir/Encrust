@@ -40,7 +40,7 @@ pub use orient::{
     Body, Ranked, kept_clear, lifted, orient_plan, placed_by, preset_of, supported_settings,
     vents_of,
 };
-pub use parts::{PartsAsked, found_loops};
+pub use parts::{PartsAsked, PartsLoop, cut_into_parts, found_loops, loops_between, parts_mesh};
 pub use piece::{Piece, Role};
 pub use placement::{
     Footing, degrees_of, euler_degrees, lift_by, moved, onto_plate, sized_to, stood_turned,

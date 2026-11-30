@@ -51,6 +51,8 @@ pub(super) fn project(objects: usize) -> Project {
                 joints: core_joint::Joints::default(),
                 parts: PartSettings::default(),
                 line: LineSettings::default(),
+                precision: PARTS_PRECISION,
+                brush_radius_mm: PARTS_BRUSH_MM,
             },
             array: Array::default(),
             plates: vec!["Plate 1".to_owned()],

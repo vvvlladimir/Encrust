@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use anyhow::{Result, anyhow};
-use core_document::{CutAsked, CutModel, Role, axis_normal};
+use core_document::{CutAsked, CutModel, axis_normal};
 use core_geometry::{CutLine, Plane, Scalar, Vec3, transform_mesh};
 use core_joint::Joints;
-use core_volume::{PartSettings, PartedOff};
+use core_volume::PartSettings;
 
 pub use core_engine::project::Keep;
 
@@ -12,17 +12,20 @@ use core_engine::project::{Axis, CutState};
 
 use crate::i18n::tr;
 use crate::job::{
-    Counted, CutBy, CutJob, CutOutcome, CutRequest, FitRead, LineCutRequest, SplitJob,
-    SplitOutcome, SplitRequest, spawn_cut, spawn_cut_along, spawn_split,
+    Counted, CutBy, CutJob, CutRequest, FitRead, LineCutRequest, SplitJob, SplitOutcome,
+    SplitRequest, spawn_cut, spawn_cut_along, spawn_split,
 };
-use crate::landing::{self, mending, place_all, place_piece};
 use crate::measure::Snap;
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
 use crate::status::Status;
 
 mod fitting;
 pub mod joint_notes;
+mod landing;
 mod line;
+pub mod parts;
+
+use landing::land_parts;
 
 pub use fitting::Fitting;
 use fitting::Wanted;
@@ -58,6 +61,7 @@ pub struct CutTool {
     /// Whether the tool is the one in hand, the only time what its joint takes is read.
     pub in_hand: bool,
     pub fitting: Fitting,
+    pub parts: parts::PartsTool,
 }
 
 /// A cut along a line asked for, plate millimetres.
@@ -222,10 +226,18 @@ impl CutTool {
             }
             *status = land_parts(scene, &taken, outcome);
         }
+        let painted = self.in_hand && self.mode == CutMode::Parts;
+        let selected = painted.then(|| scene.selected()).flatten();
+        let parting = (self.parts).poll(
+            scene,
+            (selected, self.state.precision),
+            &mut self.line,
+            status,
+        );
         let reading = self.line.poll(scene, &self.state.line);
         let wanted = self.fit_wanted(scene);
         let fitting = self.fitting.poll(wanted);
-        self.is_busy() || reading || fitting
+        self.is_busy() || parting || reading || fitting
     }
 
     /// The cut the tool is set to with a joint across it, while there is one to ask of.
@@ -255,19 +267,31 @@ impl CutTool {
         self.fitting.read_for(&self.state.joints)
     }
 
+    /// Whether clicks on the model draw a line: the Line mode's, or a cut of the Parts mode.
+    pub fn draws_line(&self) -> bool {
+        match self.mode {
+            CutMode::Line => true,
+            CutMode::Parts => self.parts.draws_cut(),
+            CutMode::Plane => false,
+        }
+    }
+
     pub fn is_busy(&self) -> bool {
-        self.running.is_some() || self.splitting.is_some()
+        self.running.is_some() || self.splitting.is_some() || self.parts.is_busy()
     }
 
     /// How far the split going has got, while it has counted something; a cut counts
     /// nothing.
     pub fn counted(&self) -> Option<Counted> {
-        self.splitting.as_ref()?.0.counted()
+        match &self.splitting {
+            Some((job, _)) => job.counted(),
+            None => self.parts.counted(),
+        }
     }
 
     /// Gives up on the cut or split going, which leaves the model as it is.
     pub fn cancel(&mut self, status: &mut Status) {
-        if self.running.take().is_some() | self.splitting.take().is_some() {
+        if self.running.take().is_some() | self.splitting.take().is_some() | self.parts.cancel() {
             *status = Status::Info(tr!("cut-cancelled"));
         }
     }
@@ -329,51 +353,6 @@ impl CutTool {
     }
 }
 
-impl Running {
-    fn land(self, scene: &mut Scene, outcome: CutOutcome) -> Status {
-        let name = self.taken.name.clone();
-        let (pieces, fit, open_loops, unjoined) = match outcome {
-            CutOutcome::Cut {
-                pieces,
-                fit,
-                open_loops,
-                unjoined,
-            } => (pieces, fit, open_loops, unjoined),
-            CutOutcome::Missed => return Status::Error(tr!("cut-misses", name = name)),
-            CutOutcome::LineMissed => return Status::Error(tr!("cut-line-misses", name = name)),
-            CutOutcome::BadLine(why) => return Status::Error(refusal(why)),
-            CutOutcome::NotSolid => return Status::Error(tr!("cut-line-not-solid", name = name)),
-            CutOutcome::Undrilled => return Status::Error(tr!("cut-undrilled", name = name)),
-            CutOutcome::Failed(message) => return Status::Error(message),
-        };
-        if let Err(changed) = landing::take_off(scene, std::slice::from_ref(&self.taken)) {
-            return Status::Error(changed);
-        }
-        let mended = pieces.iter().filter(|piece| piece.mended).count();
-        for piece in pieces {
-            let piece_name = piece_name(&name, piece.role);
-            place_piece(scene, self.taken.plate, piece_name, piece);
-        }
-        if open_loops > 0 {
-            let said = tr!("cut-done-open", name = name, open = open_loops);
-            return Status::noted(said, mending(mended).into_iter().collect());
-        }
-        let kind = (self.joints.kind).filter(|_| self.keep == Keep::Both);
-        let mut notes = joint_notes::joint_notes(kind, &fit, unjoined.as_ref());
-        notes.extend(mending(mended));
-        let said = match self.plane {
-            Some((axis, at_mm)) => tr!(
-                "cut-done",
-                name = name,
-                axis = axis.label(),
-                position = format!("{at_mm:.1}")
-            ),
-            None => tr!("cut-line-done", name = name),
-        };
-        Status::noted(said, notes)
-    }
-}
-
 /// What a cut of `object` starts from: what prints, its holes still to take out, and its
 /// outside where it is hollowed.
 fn cut_model(object: &SceneObject) -> CutModel {
@@ -388,76 +367,6 @@ fn cut_model(object: &SceneObject) -> CutModel {
         solid: object.hollow.shell().map(|_| Arc::clone(&object.mesh)),
         transform: object.transform,
     }
-}
-
-/// A piece's name in the window's language, after the model it was cut from.
-fn piece_name(name: &str, role: Role) -> String {
-    let name = name.to_owned();
-    match role {
-        Role::Kept | Role::Copy | Role::Combined => name,
-        Role::Lower => tr!("cut-lower-name", name = name),
-        Role::Upper => tr!("cut-upper-name", name = name),
-        Role::Dowel(index) => tr!("cut-dowel-name", name = name, index = index),
-        Role::Part(index) => tr!("cut-part-name", name = name, index = index),
-        Role::Plug(index) => tr!("drain-plug-name", name = name, index = index),
-    }
-}
-
-/// Puts the parts a split found on the plate in place of the model it took. A model that
-/// is one part and lost no scrap is left alone, supports and all.
-fn land_parts(scene: &mut Scene, taken: &Taken, outcome: SplitOutcome) -> Status {
-    let name = &taken.name;
-    let parts = match outcome {
-        SplitOutcome::Split(parts) => parts,
-        SplitOutcome::PartedOff(parted) => return land_parted_off(scene, taken, parted),
-        SplitOutcome::Failed(message) => return Status::Error(message),
-    };
-    let count = parts.parts.len();
-    if count < 2 && parts.joined + parts.dropped == 0 {
-        return Status::Info(tr!("cut-one-piece", name = name.clone()));
-    }
-    if let Err(changed) = landing::take_off(scene, std::slice::from_ref(taken)) {
-        return Status::Error(changed);
-    }
-    let mut notes = scrap_notes(parts.joined, parts.dropped);
-    let named = parts.parts.into_iter().enumerate().map(|(index, part)| {
-        let part_name = match count {
-            1 => name.clone(),
-            _ => tr!("cut-part-name", name = name.clone(), index = index + 1),
-        };
-        (part_name, part)
-    });
-    notes.extend(mending(place_all(scene, taken.plate, named)));
-    let said = match count {
-        0 | 1 => tr!("cut-cleaned", name = name.clone()),
-        count => tr!("cut-split-done", name = name.clone(), count = count),
-    };
-    Status::noted(said, notes)
-}
-
-/// Puts the marked part and the rest of the model on the plate in its place.
-fn land_parted_off(scene: &mut Scene, taken: &Taken, parted: PartedOff) -> Status {
-    if let Err(changed) = landing::take_off(scene, std::slice::from_ref(taken)) {
-        return Status::Error(changed);
-    }
-    let name = &taken.name;
-    let sides = [parted.part, parted.rest]
-        .into_iter()
-        .enumerate()
-        .map(|(index, side)| {
-            let side_name = tr!("cut-part-name", name = name.clone(), index = index + 1);
-            (side_name, side)
-        });
-    let mended = place_all(scene, taken.plate, sides);
-    let said = tr!("cut-parted-off", name = name.clone());
-    Status::noted(said, mending(mended).into_iter().collect())
-}
-
-/// What the stage notice notes of the scraps a split joined to their parts or dropped.
-fn scrap_notes(joined: usize, dropped: usize) -> Vec<String> {
-    let joined = (joined > 0).then(|| tr!("cut-split-joined", count = joined));
-    let dropped = (dropped > 0).then(|| tr!("cut-split-dropped", count = dropped));
-    joined.into_iter().chain(dropped).collect()
 }
 
 #[cfg(test)]

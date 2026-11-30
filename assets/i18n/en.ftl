@@ -143,6 +143,14 @@ cut-without-joint = The model will be cut without a joint. Undo puts it back.
 cut-replaces = Two models replace one. Undo puts it back.
 cut-cut = Cut
 cut-split = Split
+# The Cut tool's button in the Parts mode, cutting the model into all its parts at once.
+cut-parts-cut-all =
+    { $count ->
+        [one] Cut into { $count } part
+       *[other] Cut into { $count } parts
+    }
+cut-parts-unpainted = The model is still being painted into parts.
+cut-parts-no-cuts = There is no cut to make: no part borders another.
 
 ## cut.rs
 
@@ -230,6 +238,27 @@ cut-mended =
         [one] One piece was mended to close it.
        *[other] { $count } pieces were mended to close them.
     }
+cut-parts-done =
+    { $count ->
+        [one] Cut { $name } into { $count } part
+       *[other] Cut { $name } into { $count } parts
+    }
+cut-parts-one = no cut took a part off { $name }; it is left whole
+cut-parts-failed =
+    { $count ->
+        [one] One cut took nothing off; its parts stay together.
+       *[other] { $count } cuts took nothing off; their parts stay together.
+    }
+cut-parts-unjoined =
+    { $count ->
+        [one] One cut was left without its joint.
+       *[other] { $count } cuts were left without their joints.
+    }
+cut-parts-short =
+    { $count ->
+        [one] One cut has fewer or smaller fixings than set.
+       *[other] { $count } cuts have fewer or smaller fixings than set.
+    }
 
 ## panels/inspector/cut.rs
 
@@ -263,6 +292,42 @@ cut-line-film = Across
 cut-line-through = Through
 cut-line-film-note = The cut runs across a surface spanned over the loop, and takes off only what the loop goes round.
 cut-line-through-note = The loop is pressed straight through the whole model along the view it was drawn in.
+
+## panels/inspector/cut/parts.rs
+
+# The three steps of the Parts mode: painting the parts, going over the cuts between them, joining them.
+cut-parts-step-parts = Parts
+cut-parts-step-cuts = Cuts
+cut-parts-step-joints = Joints
+cut-parts-reading = Painting the model into parts…
+cut-parts-precision = Precision
+cut-parts-precision-note = How many parts the model is painted into: a low value gives a few large parts, a high one many small parts. Changing it undoes merging and painting by hand.
+cut-parts-count = Parts
+cut-parts-part = Part { $index }
+cut-parts-size = { $x } × { $y } × { $z } mm
+cut-parts-too-big =
+    { $count ->
+        [one] One part does not fit the printer
+       *[other] { $count } parts do not fit the printer
+    }
+cut-parts-merge = Merge the selected parts
+cut-parts-brush = Paint by hand
+cut-parts-brush-note = A stroke paints with the part selected in the list, or with the part it starts on. With Alt it gives that part's faces to the parts next to it.
+cut-parts-plain = Other ways to split
+cut-parts-finding = Finding the cuts…
+cut-parts-cuts = Cuts
+cut-parts-cut = Cut { $index }
+# Which two parts a cut runs between, as part numbers.
+cut-parts-between = { $part } · { $other }
+# A cut the user drew on the model, not one found between two parts.
+cut-parts-drawn = Drawn
+cut-parts-remove-cut = Remove the cut and merge its parts
+cut-parts-draw = Draw a cut
+cut-parts-cuts-note = Each cut runs round where two parts meet. Click one to go to it and drag its points over the model. A drawn cut takes off what its loop goes round.
+cut-parts-joints = Joints
+cut-parts-joints-all = Every cut
+cut-parts-joints-chosen = Selected cut
+cut-parts-joints-note = Every cut takes the joints set for all, unless the selected cut is given its own.
 
 ## workspace.rs
 
@@ -2646,6 +2711,7 @@ job-step-finishing = Building the result
 job-step-mending = Repairing the mesh
 job-step-crossing = Finding where it crosses itself
 job-step-searching = Finding the best way to stand it
+job-step-parting = Cuts made: { $done } of { $total }
 job-hollow-preparing = Checking the model
 job-hollow-seeding = Measuring the surface
 job-hollow-carrying = Reaching across the wall
@@ -2892,6 +2958,9 @@ hint-let-go = let go
 hint-supports-place = the model to place a support
 hint-supports-line = a line of them
 hint-cut-part = the part to mark
+hint-cut-parts-pick = a part to select it
+hint-cut-parts-paint = paint with a part
+hint-cut-parts-give = give a part's faces to the parts next to it
 hint-gizmo-steps = a handle in 1 mm and 15° steps
 hint-enter = Enter
 hint-backspace = Backspace

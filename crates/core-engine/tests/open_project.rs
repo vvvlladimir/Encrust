@@ -130,6 +130,8 @@ fn project() -> Project {
                 joints: core_joint::Joints::default(),
                 parts: core_volume::PartSettings::default(),
                 line: core_engine::project::LineSettings::default(),
+                precision: core_engine::project::PARTS_PRECISION,
+                brush_radius_mm: core_engine::project::PARTS_BRUSH_MM,
             },
             array: Array::default(),
             plates: vec!["Plate 1".to_owned()],

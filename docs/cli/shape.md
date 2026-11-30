@@ -79,7 +79,10 @@ made of and cuts each off along a loop round its join, the parts with one neighb
 (ADR 0472, `docs/design/segmentation.md`). `--joint` and its flags join every seam; the parts
 stand where they were cut, so `--arrange` spreads them. A model that comes to one part stops
 the run; a loop that cuts nothing is named and its parts left joined. `encrust render
---parts middle` draws each part in a colour of its own.
+--parts middle` draws each part in a colour of its own. `--parts-loops loops.json` cuts along
+loops given instead, as the window's Parts mode does after painting by hand: a JSON list, in
+the order to cut, of loops each tried in turn until one cuts, each a list of `[x, y, z]`
+points in plate millimetres.
 
 ```sh
 encrust slice figure.stl --printer elegoo-mars-4-ultra --resin my-grey \

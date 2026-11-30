@@ -40,10 +40,7 @@ pub(super) fn start_edit(edit: &Edit, window: &mut Window) -> Result<Option<Obje
             start_cut(window, object, asked)
         }
         Edit::CutAlong { object, .. } => start_cut_along(window, edit, object),
-        // TODO(step-5): run it as the Cut tool's Parts job once the window has that mode.
-        Edit::Parts { .. } => {
-            Err("the window cannot cut a model into parts yet; the command line can".into())
-        }
+        Edit::Parts { object, .. } => start_parts(window, edit, object),
         Edit::Split {
             object,
             smallest_mm3,
@@ -101,6 +98,28 @@ fn start_cut(
     asked: CutAsked,
 ) -> Result<Option<ObjectId>, String> {
     (window.tools.cut)
+        .start_asked(&window.doc.scene, object, asked)
+        .map_err(|error| format!("{error:#}"))?;
+    Ok(Some(object))
+}
+
+/// Starts cutting `object` into parts along the loops `edit` asks as the Cut tool's job.
+fn start_parts(
+    window: &mut Window,
+    edit: &Edit,
+    object: ObjectId,
+) -> Result<Option<ObjectId>, String> {
+    let Edit::Parts {
+        ref cuts,
+        joints,
+        ref own_joints,
+        ..
+    } = *edit
+    else {
+        return Ok(None);
+    };
+    let asked = (cuts.clone(), joints, own_joints.clone());
+    (window.tools.cut.parts)
         .start_asked(&window.doc.scene, object, asked)
         .map_err(|error| format!("{error:#}"))?;
     Ok(Some(object))

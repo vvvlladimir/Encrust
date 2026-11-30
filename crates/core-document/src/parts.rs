@@ -4,11 +4,12 @@
 use core_edit::{CutLine, Joints, LineShape, ObjectId, PartCuts};
 use core_geometry::{BoundingVolume, Bvh, DEFAULT_WELD_TOLERANCE, Mesh, Scalar, weld};
 use core_joint::Dowel;
-use core_volume::Cancel;
+use core_segment::Segments;
+use core_volume::{Cancel, Step};
 use rayon::prelude::*;
 
 use crate::apply::{Applied, Report};
-use crate::cut::dowels_beside;
+use crate::cut::{CutModel, dowels_beside};
 use crate::document::Document;
 use crate::error::ApplyError;
 use crate::line_cut::{cut_piece, line_model};
@@ -31,11 +32,28 @@ pub(crate) fn apply_parts(
     asked: &PartsAsked<'_>,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
-    let (printed, _) = line_model(document, id)?.placed(id)?;
-    let printed = weld(&printed, DEFAULT_WELD_TOLERANCE).mesh;
+    let (pieces, report) = cut_into_parts(&line_model(document, id)?, asked, cancel, id)?;
+    let added = document.replace(id, pieces);
+    Ok(Applied {
+        removed: vec![id],
+        added,
+        report,
+    })
+}
+
+/// `model` cut into the parts its loops part it into, joined as `asked` says, standing where
+/// they were cut, with what the cut came to; `id` names it in the error. Counts the loops cut
+/// as [`Step::Parting`].
+pub fn cut_into_parts(
+    model: &CutModel,
+    asked: &PartsAsked<'_>,
+    cancel: Cancel<'_>,
+    id: ObjectId,
+) -> Result<(Vec<Piece>, Report), ApplyError> {
+    let printed = parts_mesh(model, id)?;
     let loops = match asked.cuts {
         PartCuts::Found { precision } => found_loops(&printed, *precision, id)?,
-        PartCuts::Drawn { loops } => loops.iter().map(|line| vec![line.clone()]).collect(),
+        PartCuts::Drawn { loops } => loops.clone(),
     };
     let done = cut_in_turn(printed, &loops, asked, cancel, id)?;
     let parts = done.pieces.len();
@@ -44,19 +62,22 @@ pub(crate) fn apply_parts(
     }
     let pieces = laid_out(done.pieces, done.loose);
     let mended = pieces.iter().filter(|piece| piece.mended).count();
-    let added = document.replace(id, pieces);
-    Ok(Applied {
-        removed: vec![id],
-        added,
-        report: Report::Parts {
-            parts,
-            placed: done.placed,
-            unjoined: done.unjoined,
-            short: done.short,
-            failed: done.failed,
-            mended,
-        },
-    })
+    let report = Report::Parts {
+        parts,
+        placed: done.placed,
+        unjoined: done.unjoined,
+        short: done.short,
+        failed: done.failed,
+        mended,
+    };
+    Ok((pieces, report))
+}
+
+/// What of `model` is painted into parts and cut: what prints, in plate mm, welded so its
+/// faces meet across shared edges; `id` names it in the error.
+pub fn parts_mesh(model: &CutModel, id: ObjectId) -> Result<Mesh, ApplyError> {
+    let (printed, _) = model.placed(id)?;
+    Ok(weld(&printed, DEFAULT_WELD_TOLERANCE).mesh)
 }
 
 /// The loops between the parts `printed`, welded in plate mm, paints into at `precision`, in
@@ -68,19 +89,36 @@ pub fn found_loops(
     id: ObjectId,
 ) -> Result<Vec<Vec<CutLine>>, ApplyError> {
     let tree = core_segment::merge_tree(printed).map_err(|_| ApplyError::NoParts(id))?;
-    let segments = tree.parts(precision);
+    let loops = loops_between(printed, &tree.parts(precision));
+    Ok(loops.into_iter().map(|found| found.rings).collect())
+}
+
+/// A loop between two parts to cut along, with the rings to try after it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PartsLoop {
+    /// The loop, then the same loop further into its part, plate mm.
+    pub rings: Vec<CutLine>,
+    /// The part it takes off, then the one it borders along most of its length.
+    pub parts: [u32; 2],
+}
+
+/// The loops between the parts of `segments`, painted on `printed`, in the order to cut them.
+pub fn loops_between(printed: &Mesh, segments: &Segments) -> Vec<PartsLoop> {
     let ring = |points: Vec<_>| CutLine {
         points,
         shape: LineShape::Loop,
     };
-    Ok(core_segment::cut_loops(printed, &segments)
+    core_segment::cut_loops(printed, segments)
         .into_iter()
         .map(|found| {
             let mut rings = vec![ring(found.points)];
             rings.extend(found.inward.into_iter().map(ring));
-            rings
+            PartsLoop {
+                rings,
+                parts: found.parts,
+            }
         })
-        .collect())
+        .collect()
 }
 
 /// The pieces cut so far and what joins them.
@@ -93,6 +131,8 @@ struct Cutting {
     placed: usize,
     unjoined: usize,
     short: usize,
+    /// The loops that have cut something off.
+    cut: usize,
     /// The loops that cut nothing, by their place in the loops.
     failed: Vec<usize>,
 }
@@ -122,12 +162,14 @@ fn cut_in_turn(
             }
             let wave = cutting.wave(&waiting, loops);
             waiting.retain(|at| !wave.iter().any(|(taken, _)| taken == at));
+            cancel.reached(Step::Parting, cutting.cut, loops.len());
+            let inner = cancel.unwatched();
             let cut: Vec<_> = wave
                 .par_iter()
                 .map(|&(at, piece)| {
                     let joints = asked.own_joints.get(at).copied().flatten();
                     let rings = (&loops[at][..], &joints.unwrap_or(asked.joints));
-                    let result = first_cut(&cutting.pieces[piece], rings, cancel, id);
+                    let result = first_cut(&cutting.pieces[piece], rings, inner, id);
                     (at, piece, result)
                 })
                 .collect();
@@ -137,6 +179,7 @@ fn cut_in_turn(
         }
         waiting = missed;
     }
+    cancel.reached(Step::Parting, cutting.cut, loops.len());
     cutting.failed = waiting;
     Ok(cutting)
 }
@@ -186,6 +229,7 @@ impl Cutting {
     /// Puts the rest of `piece` in its place and its part after the others.
     fn took(&mut self, piece: usize, done: core_joint::CutJoined) {
         let joined = done.joined;
+        self.cut += 1;
         self.pieces[piece] = joined.below;
         self.bvhs[piece] = None;
         self.pieces.push(joined.above);

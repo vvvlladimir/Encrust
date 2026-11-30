@@ -401,3 +401,35 @@ fn a_precision_past_one_is_refused_before_the_run() {
         stderr(&output)
     );
 }
+
+#[test]
+fn a_box_is_cut_into_parts_along_the_loops_in_a_file() {
+    let path = write_box_stl("model-parts-loops", 16.0, 12, 0);
+    let ring = |z: f32| format!("[[0,0,{z}],[16,0,{z}],[16,16,{z}],[0,16,{z}]]");
+    let loops = path.with_extension("json");
+    std::fs::write(&loops, format!("[[{}], [{}]]", ring(5.0), ring(11.0)))
+        .expect("the temporary folder takes a file");
+    let loops = loops.to_string_lossy().into_owned();
+    let (output, _) = shaped("parts-loops", &[&path], &["--parts-loops", &loops]);
+    succeeded(&output);
+    assert!(
+        stdout(&output).contains("Cut into 3 parts"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
+fn a_loops_file_that_is_not_loops_is_refused() {
+    let path = write_box_stl("model-parts-loops-bad", 16.0, 12, 0);
+    let loops = path.with_extension("json");
+    std::fs::write(&loops, "{\"loops\": 3}").expect("the temporary folder takes a file");
+    let loops = loops.to_string_lossy().into_owned();
+    let (output, _) = shaped("parts-loops-bad", &[&path], &["--parts-loops", &loops]);
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("reading the loops"),
+        "{}",
+        stderr(&output)
+    );
+}

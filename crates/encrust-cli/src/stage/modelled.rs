@@ -3,7 +3,7 @@
 
 use anyhow::{Context, Result, anyhow, bail};
 use core_document::{Applied, ApplyError, Report};
-use core_edit::{CutLine, Edit, ObjectId, PartCuts};
+use core_edit::{CutLine, Edit, LineShape, ObjectId, PartCuts};
 use core_geometry::{Scalar, Vec3};
 use core_joint::{JointKind, Joints};
 use printer_profiles::PrinterProfile;
@@ -47,9 +47,9 @@ pub(super) fn modelled(
             cut_along(staging, id, &line, args, (talk, stop))?;
         }
     }
-    if let Some(precision) = args.parts {
+    if let Some(cuts) = part_cuts(args)? {
         for id in staging.every_target() {
-            into_parts(staging, id, precision, args, (talk, stop))?;
+            into_parts(staging, id, &cuts, args, (talk, stop))?;
         }
     }
     for id in staging.every_target() {
@@ -206,16 +206,38 @@ fn cut_along(
     told_cut(staging, &applied, talk)
 }
 
+/// What `--parts` or `--parts-loops` cuts the models into parts along, if either is given.
+fn part_cuts(args: &ModelArgs) -> Result<Option<PartCuts>> {
+    if let Some(precision) = args.parts {
+        return Ok(Some(PartCuts::Found { precision }));
+    }
+    let Some(path) = &args.parts_loops else {
+        return Ok(None);
+    };
+    let text = std::fs::read_to_string(path)
+        .with_context(|| format!("reading the loops in {}", path.display()))?;
+    let loops: Vec<Vec<Vec<Vec3>>> = serde_json::from_str(&text)
+        .with_context(|| format!("reading the loops in {}", path.display()))?;
+    let ring = |points| CutLine {
+        points,
+        shape: LineShape::Loop,
+    };
+    let loops = (loops.into_iter())
+        .map(|rings| rings.into_iter().map(ring).collect())
+        .collect();
+    Ok(Some(PartCuts::Drawn { loops }))
+}
+
 fn into_parts(
     staging: &mut Staging,
     object: ObjectId,
-    precision: Scalar,
+    cuts: &PartCuts,
     args: &ModelArgs,
     (talk, stop): (bool, &Stop),
 ) -> Result<()> {
     let edit = Edit::Parts {
         object,
-        cuts: PartCuts::Found { precision },
+        cuts: cuts.clone(),
         joints: Joints::asked(args.joint.map(JointKind::from), &args.joint_asked()),
         own_joints: Vec::new(),
     };

@@ -65,6 +65,15 @@ impl<'a> Cancel<'a> {
         }
     }
 
+    /// The same run, telling nobody how far it has got: a run inside a step counted outside it.
+    #[must_use]
+    pub const fn unwatched(self) -> Self {
+        Self {
+            progress: None,
+            ..self
+        }
+    }
+
     /// `pieces` more of the step in hand are done.
     pub(crate) fn advance(&self, pieces: usize) {
         if let Some(progress) = self.progress {
@@ -101,11 +110,13 @@ pub enum Step {
     Crossing,
     /// The ways to stand a model scored and the best printed, counted as the share done.
     Searching,
+    /// A model cut into parts, counted in the loops cut.
+    Parting,
 }
 
 impl Step {
     /// Every step, in the order of its discriminant.
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 13] = [
         Self::Preparing,
         Self::Seeding,
         Self::Carrying,
@@ -118,6 +129,7 @@ impl Step {
         Self::Mending,
         Self::Crossing,
         Self::Searching,
+        Self::Parting,
     ];
 }
 
@@ -137,7 +149,7 @@ impl Step {
             Self::Finishing => (0.9, 1.0),
             Self::Mending => (0.0, 0.2),
             Self::Crossing => (0.2, 0.45),
-            Self::Searching => (0.0, 1.0),
+            Self::Searching | Self::Parting => (0.0, 1.0),
         }
     }
 }
@@ -235,6 +247,15 @@ mod tests {
             Some((Step::Combining, 2, 10)),
             "within a step the count only moves on"
         );
+    }
+
+    #[test]
+    fn a_run_inside_a_counted_step_leaves_its_count_alone() {
+        let progress = Progress::default();
+        let run = Cancel::never().reporting(&progress);
+        run.reached(Step::Parting, 2, 9);
+        run.unwatched().begin(Step::Mending, 0);
+        assert_eq!(progress.read(), Some((Step::Parting, 2, 9)));
     }
 
     #[test]

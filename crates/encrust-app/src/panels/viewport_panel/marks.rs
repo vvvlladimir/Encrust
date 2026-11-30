@@ -3,7 +3,7 @@
 
 use core_geometry::Scalar;
 
-use super::{cut_line, repair};
+use super::{cut_line, cut_parts, repair};
 use crate::camera::CameraTurn;
 use crate::panels::{Window, section};
 use crate::workspace::Tool;
@@ -36,6 +36,7 @@ fn by_tool(
     match *window.tool {
         Tool::Repair => repair::marked(window, rect, cursor),
         Tool::Cut if cut_line::draws_line(window) => cut_line::marked(window),
+        Tool::Cut => cut_parts::marked(window),
         Tool::Check => window.tools.check.highlight(crate::check::Stage {
             plate: crate::preview::plate_fingerprint(&window.doc.scene),
             cut_mm: section_mm,
@@ -50,6 +51,7 @@ pub(super) fn fly_to_marked(ui: &egui::Ui, window: &mut Window, rect: egui::Rect
     let by_tool = match *window.tool {
         Tool::Repair => repair::flight(window),
         Tool::Check => window.tools.check.take_flight(),
+        Tool::Cut => window.tools.cut.parts.take_flight(),
         _ => None,
     };
     let spot = window.doc.meeting.take_flight().or(by_tool);

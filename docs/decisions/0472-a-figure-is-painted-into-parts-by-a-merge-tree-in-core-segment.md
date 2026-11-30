@@ -36,11 +36,12 @@ into parts; the cut stays in `core-volume` and `core-document`. How it works is
   the same loop moved into the part at a quarter, a half and the whole of its radius.
 
 `Edit::Parts { object, cuts, joints, own_joints }` (`core-edit`) cuts along `PartCuts::Found
-{ precision }` or `PartCuts::Drawn { loops }`. `core-document` cuts each loop on the piece it
+{ precision }` or `PartCuts::Drawn { loops }`, each drawn loop a list of rings to try in turn,
+so a painting the window's Parts mode edited by hand keeps the rings a found one has. `core-document` cuts each loop on the piece it
 lies nearest, the first waiting loop of every piece at once, trying a loop's rings in turn;
 a loop none of whose rings cuts gets a second try at the end and is then reported in
 `Report::Parts::failed`. It is one edit, so one undo. The command line is `--parts
-low|middle|high|0..1` with the joint flags; `encrust render --parts` draws each part its own
+low|middle|high|0..1`, or `--parts-loops` with a file of loops, with the joint flags; `encrust render --parts` draws each part its own
 colour; an agent asks `set_shape` for `parts`.
 
 ## Consequences

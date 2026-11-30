@@ -348,7 +348,28 @@ pub struct CutState {
     /// How a line drawn in the Line mode cuts once closed; a file without it reads the defaults.
     #[serde(default)]
     pub line: LineSettings,
+    /// How finely the Parts mode paints a model, 0 the fewest parts to 1 the most; a file
+    /// without it reads the middle.
+    #[serde(default = "middle_precision")]
+    pub precision: Scalar,
+    /// How far the Parts mode's brush reaches, mm; a file without it reads the default.
+    #[serde(default = "parts_brush")]
+    pub brush_radius_mm: Scalar,
 }
+
+fn parts_brush() -> Scalar {
+    PARTS_BRUSH_MM
+}
+
+/// How far the Parts mode's brush reaches at first, mm.
+pub const PARTS_BRUSH_MM: Scalar = 2.0;
+
+fn middle_precision() -> Scalar {
+    PARTS_PRECISION
+}
+
+/// The precision the Parts mode paints at first: the middle of the range.
+pub const PARTS_PRECISION: Scalar = 0.5;
 
 /// What a closed line drawn on a model cuts along.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

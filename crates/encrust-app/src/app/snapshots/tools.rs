@@ -252,9 +252,10 @@ fn the_cut_tool_with_a_joint_that_does_not_fit() {
 }
 
 /// The Cut tool's Line mode with a loop round the pictured cube 14 mm up, its film and the two
-/// sides it leaves read, and its Parts mode.
+/// sides it leaves read, and its Parts mode at each step, the same loop drawn as a cut.
 #[test]
 fn the_cut_tool_drawing_a_loop_and_splitting_into_parts() {
+    use crate::cut::parts::PartsStep;
     use core_geometry::Vec3;
 
     let mut results = SnapshotResults::new();
@@ -281,10 +282,29 @@ fn the_cut_tool_drawing_a_loop_and_splitting_into_parts() {
         std::thread::yield_now();
     }
     results.extend(picture("tool_cut_line_loop", app));
-    let mut app = pictured();
-    app.tool = Tool::Cut;
-    app.tools.cut.mode = crate::cut::CutMode::Parts;
-    results.extend(picture("tool_cut_parts", app));
+    for (name, step) in [
+        ("tool_cut_parts", PartsStep::Parts),
+        ("tool_cut_parts_cuts", PartsStep::Cuts),
+        ("tool_cut_parts_joints", PartsStep::Joints),
+    ] {
+        let mut app = pictured();
+        app.tool = Tool::Cut;
+        let cut = &mut app.tools.cut;
+        (cut.mode, cut.in_hand) = (crate::cut::CutMode::Parts, true);
+        (cut.parts.step, cut.parts.cuts.drawing) = (step, true);
+        let cube = app.doc.scene.objects().first().map(|cube| cube.id);
+        app.doc.scene.select(cube);
+        if let Some(cube) = cube.and_then(|id| app.doc.scene.get(id)) {
+            for (x, y) in around {
+                cut.line.add(cube, Vec3::new(x, y, 14.0), Vec3::NEG_Y);
+            }
+        }
+        cut.line.close();
+        while cut.poll(&mut app.doc.scene, &mut status) {
+            std::thread::yield_now();
+        }
+        results.extend(picture(name, app));
+    }
 }
 
 #[test]

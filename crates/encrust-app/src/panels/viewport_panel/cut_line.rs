@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use core_geometry::{Transform, Vec3};
 
-use crate::cut::{CLOSED_POINTS, CutMode, Preview};
+use crate::cut::{CLOSED_POINTS, Preview};
 use crate::highlight::{FaceMark, Highlight};
 use crate::panels::Window;
 use crate::render::{Ghost, GhostShape};
@@ -31,7 +31,7 @@ const LINE_W: f32 = 2.0;
 
 /// Whether the Cut tool is drawing a line.
 pub(super) fn draws_line(window: &Window) -> bool {
-    *window.tool == Tool::Cut && window.tools.cut.mode == CutMode::Line
+    *window.tool == Tool::Cut && window.tools.cut.draws_line()
 }
 
 /// The model the line is drawn on, as it is now.

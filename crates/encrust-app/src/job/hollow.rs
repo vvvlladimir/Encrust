@@ -171,7 +171,8 @@ impl HollowJob {
             | Step::Finishing
             | Step::Mending
             | Step::Crossing
-            | Step::Searching => {
+            | Step::Searching
+            | Step::Parting => {
                 tr!("job-hollow-shaping")
             }
         }
