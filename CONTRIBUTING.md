@@ -6,12 +6,11 @@ Thanks for looking. Encrust writes files that machines cure resin from, so the b
 Before a large change, open an issue or a discussion first. A refused pull request wastes more of
 your evening than a refused idea.
 
+[SUPPORT.md](SUPPORT.md) says where each thing goes.
+
 Taking part here means following the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## The most useful thing you can do
-
-**Tell us about your printer.** Encrust ships five printer profiles, and exactly one of them has
-ever printed anything. Everything else about this project can be fixed by writing code; this cannot.
 
 Open a **printer profile** issue with:
 

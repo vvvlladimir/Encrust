@@ -114,7 +114,7 @@ cargo run --release -p encrust-cli --bin encrust -- --help
 
 - **Test your printer** and say whether Encrust's file printed —
   [open an issue](https://github.com/vvvlladimir/Encrust/issues/new/choose).
-- **Report what breaks**, or ask in [Discussions](https://github.com/vvvlladimir/Encrust/discussions).
+- **Report what breaks**, ask a question or share an idea: [SUPPORT.md](SUPPORT.md) says where.
 - **Send code:** start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence

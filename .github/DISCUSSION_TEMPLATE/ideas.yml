@@ -1,0 +1,18 @@
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would you like to do, and what gets in the way today?
+      description: English if you can; a machine translation is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: A rough idea or a picture is enough. Leave it empty if you are not sure.
+  - type: input
+    id: printer
+    attributes:
+      label: Printer
+      description: Only if the idea depends on it.

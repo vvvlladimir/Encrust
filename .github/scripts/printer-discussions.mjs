@@ -47,6 +47,8 @@ const body = ({ slug, title }) => `<!-- encrust-printer: ${slug} -->
 - **It didn't:** a 👎, and a comment with what went wrong: the Encrust version, the resin, and what came off the plate.
 
 The more 👍 a printer has, the brighter it shows on the Encrust website's printer map. The numbers behind it are in [the profile](https://github.com/${OWNER}/${NAME}/blob/main/${DIR}/${slug}.toml); if one of them is wrong, [say so in an issue](https://github.com/${OWNER}/${NAME}/issues/new?template=printer-profile.yml).
+
+This thread is for print results. Questions go to [Q&A](https://github.com/${OWNER}/${NAME}/discussions/categories/q-a), ideas to [Ideas](https://github.com/${OWNER}/${NAME}/discussions/categories/ideas). Please write in English if you can; a machine translation is fine.
 `;
 
 const { repository: repo } = await gql(
