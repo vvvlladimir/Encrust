@@ -220,6 +220,7 @@ paints from tokens only.
 | `text_area`, `text_block` | Several lines typed into a full-width `sunken` box under its `field_label`; text shown to be read whole, in the code face on `base` in a hairline box as tall as the text, scrolling with what holds it |
 | `number_row`, `count_row` | The name on the left, a `FIELD_W` box on the right with the unit inside it after the figure, in a slot as wide as the widest short unit, so a column's figures stand on one line |
 | `carried_row` | A `number_row` the window changed for the user: its name in `warn` and a button that puts the old value back |
+| `offered_row` | A `number_row` whose value does not fit where it goes: its name in `warn` and a button, named by what would fit, that takes it; the value stays as typed until then |
 | `limited_row`, `limit_verdict` | A `number_row` held to a machine's limit (ADR 0368): its box takes only what the machine takes, a value that strays is boxed in `danger` with the span under it |
 | `colour_field` | A `FIELD_H` swatch of a colour over a checkerboard; a click opens a picker: a saturation and value square, a hue strip, an opacity strip over the checkerboard, and the colour as `#RRGGBBAA` beside its opacity |
 | `text_row`, `address_field` | A named line of text; the box an IP address is typed in |

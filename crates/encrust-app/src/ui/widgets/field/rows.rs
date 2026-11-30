@@ -82,6 +82,36 @@ pub fn carried_row(
     carried
 }
 
+/// A named number that does not fit where it goes: while `offer` is `Some`, its label is in the
+/// warning colour and a button beside it, named by the offer, is there to take what fits.
+/// Answers whether it was pressed.
+#[allow(clippy::too_many_arguments)]
+pub fn offered_row(
+    ui: &mut Ui,
+    label: &str,
+    value: &mut Scalar,
+    unit: &str,
+    speed: f64,
+    range: RangeInclusive<Scalar>,
+    decimals: usize,
+    offer: Option<&str>,
+) -> bool {
+    let Some(offer) = offer else {
+        number_row(ui, label, value, unit, speed, range, decimals);
+        return false;
+    };
+    labelled(ui, label, theme::colors().warn, "", |ui| {
+        let field = Field {
+            name: label,
+            unit,
+            width: theme::FIELD_W,
+            flagged: false,
+        };
+        boxed_field(ui, &field, value, speed, range, Some(decimals));
+        icon_button(ui, icon::AUTO_ORIENT, offer).clicked()
+    })
+}
+
 /// A named whole number, laid out like `number_row`: pixel counts and layer counts.
 pub fn count_row(
     ui: &mut Ui,

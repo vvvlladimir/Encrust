@@ -2,13 +2,14 @@
 //! across a plane, along a line or into parts, then split or part-off (ADR 0312, 0458).
 
 use anyhow::{Context, Result, anyhow, bail};
-use core_document::{ApplyError, Report};
+use core_document::{Applied, ApplyError, Report};
 use core_edit::{CutLine, Edit, ObjectId, PartCuts};
 use core_geometry::{Scalar, Vec3};
 use core_joint::{JointKind, Joints};
 use printer_profiles::PrinterProfile;
 
 use super::document::{Staging, said};
+use super::joint;
 use super::placed::centre;
 use crate::exit::Stop;
 use crate::modelling::{ModelArgs, Op};
@@ -144,17 +145,18 @@ fn cut(
             ApplyError::Missed(_) => anyhow!("the --cut plane misses the model"),
             other => said(other),
         })?;
-    told_cut(&applied.report, talk)
+    told_cut(staging, &applied, talk)
 }
 
-/// Stops where the joint asked for could not be built, and says what the cut did.
-fn told_cut(report: &Report, talk: bool) -> Result<()> {
+/// Stops where the joint asked for could not be built, and says what the cut did and what of
+/// its joint is not as asked.
+fn told_cut(staging: &mut Staging, applied: &Applied, talk: bool) -> Result<()> {
     let Report::Cut {
         open_loops,
-        placed,
+        fit,
         unjoined,
         ..
-    } = report
+    } = &applied.report
     else {
         return Ok(());
     };
@@ -162,7 +164,15 @@ fn told_cut(report: &Report, talk: bool) -> Result<()> {
         bail!("the joint could not be built into the halves: {reason}");
     }
     if talk {
-        println!("Cut: {placed} fixings, {open_loops} open loops left uncapped\n");
+        let placed = fit.placed;
+        println!("Cut: {placed} fixings, {open_loops} open loops left uncapped");
+        for note in joint::notes(fit) {
+            println!("  {note}");
+        }
+        println!();
+    }
+    if let Some((pieces, report)) = joint::joint_of(applied) {
+        staging.note_joint(pieces, report);
     }
     Ok(())
 }
@@ -193,7 +203,7 @@ fn cut_along(
     if talk {
         println!("Cut along a line of {} points", line.points.len());
     }
-    told_cut(&applied.report, talk)
+    told_cut(staging, &applied, talk)
 }
 
 fn into_parts(
@@ -222,6 +232,7 @@ fn into_parts(
         parts,
         placed,
         unjoined,
+        short,
         failed,
         ..
     } = applied.report
@@ -232,6 +243,9 @@ fn into_parts(
         println!("Cut into {parts} parts: {placed} fixings");
         if unjoined > 0 {
             println!("  {unjoined} seams left plain, the joint not fitting them");
+        }
+        if short > 0 {
+            println!("  {short} seams with fewer or smaller fixings than asked");
         }
         if !failed.is_empty() {
             println!(

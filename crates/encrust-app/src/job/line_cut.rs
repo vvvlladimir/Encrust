@@ -40,10 +40,9 @@ fn cut_along(request: &LineCutRequest, stop: &AtomicBool) -> CutOutcome {
     };
     match cut_along_line(&request.model, &line, Cancel::when(&asked), request.id) {
         Ok((done, up)) => CutOutcome::Cut {
-            placed: done.joined.placed,
-            bare: done.joined.bare,
+            fit: done.joined.fit.clone(),
             open_loops: 0,
-            unjoined: done.unjoined.map(|error| error.to_string()),
+            unjoined: done.unjoined,
             pieces: line_pieces(done.joined, up, &line),
         },
         Err(ApplyError::LineMissed(_)) => CutOutcome::LineMissed,

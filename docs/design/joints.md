@@ -47,7 +47,8 @@ spot is refused if that leaves less than half the peg:
 | Dowels | length / 2 + clearance + 0.2 | length / 2 + clearance + 0.2 |
 | Magnets | thickness + clearance | thickness + clearance |
 
-A magnet is never shortened: a spot not deep enough for it is refused.
+A magnet is never shortened: a spot not deep enough for it is refused. Where a piece takes
+none with 0.8 mm of wall and floor, it is tried once more with 0.4 mm.
 
 An automatic peg is half as wide as the widest circle its piece holds, rounded down to
 0.5 mm and kept within 1.5–6 mm, and half as long again as it is wide. Where fewer fit than
@@ -99,9 +100,38 @@ The seam is accepted only where its faces face along that way or lie square to i
 The lower half's faces lying within 1 µm of it are its cap, drawn flat on the plane. A spot's
 fixing stands at the seam's height over it, read by a ray each way through the seam's `Bvh`.
 Eight more rays round the socket's rim read how far the seam rises or falls against the
-middle. A socket's cutter starts that much further out and a pin sinks that much further in,
-and both sides are sounded short by it. There is no key on a curved seam, and no pillar
-under a curved seam's socket.
+middle. A socket's cutter starts that much further out and a pin sinks that much further in. The
+rim's rays are sounded from the seam where each meets it, and read against the middle, so a
+wave costs no depth of itself. A spot the seam rises past the socket's depth round is refused.
+There is no pillar under a curved seam's socket.
+
+A key's band stands at the seam's height over each of its points: the tongue's foot and the
+groove's cutter carried past what the seam rises within a cell, the groove's top past what it
+rises within the clearance, so a slope does not eat the gap. The face is first narrowed to
+the cells where the upper half is as deep as the groove and 0.8 mm of floor. The distance is
+read to that edge, so the groove comes out of no side that leans in. Where a piece takes no
+tongue half its width, the height is tried at 0.75 and 0.5 of the one asked, and the first
+that leaves the fewest pieces bare is built.
+
+## What fits
+
+`Fit` is what a face takes of the joint asked: how many were asked and placed, what is built
+otherwise than asked (`Change`: a size built smaller, a wall let down to 0.4 mm), and the
+largest sizes that fit. `join` fills it as it builds, and `Joinable::fit` answers it on a cut
+not yet built, with the bodies to draw: both go through one `Site`, so what is told before is
+what is built.
+
+Where something goes in smaller, the sizes offered are those built. Where nothing goes in, each
+size of the kind is brought down alone, the other as asked, by bisection over tenths of a
+millimetre; where neither alone is enough, both together in the proportion asked, by bisection
+over twentieths. A size sized from the face has nothing to offer. Each try finds room and builds
+nothing, at most nine for a size.
+
+The window keeps the cut a read made and asks it again as a size changes, one read at a time;
+a moved line or plane makes it anew. What goes in is drawn in the accent, what does not in red
+in the widest place of its piece, with the models seen through. No field is held to what fits:
+the limit moves with the line, the two sizes trade against each other, and a magnet is as wide
+as it is.
 
 ## Building
 

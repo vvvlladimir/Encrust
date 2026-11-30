@@ -146,8 +146,8 @@ pub struct Shading<'a> {
     pub cut_line: Option<CutLine>,
     /// The support groups left out of the view, by group number.
     pub hidden_groups: &'a [bool],
-    /// What a click under the resting cursor would put down, or `None`.
-    pub ghost: Option<&'a Ghost>,
+    /// What a click under the resting cursor would put down, and what else is not there yet.
+    pub ghosts: &'a [Ghost],
     /// The lighter levels drawn in place of heavy meshes.
     pub light: Option<&'a Light>,
     /// One model drawn as another mesh: the Repair tool's, with some shells hidden.
@@ -305,7 +305,7 @@ fn drawn(scene: &Scene, shading: &Shading<'_>) -> Draws {
         shading.stand_in,
         shading.print_look.map(|look| look.resin),
     );
-    if let Some(ghost) = shading.ghost {
+    for ghost in shading.ghosts {
         draws.ghost(scene, shading.light, ghost);
     }
     draws

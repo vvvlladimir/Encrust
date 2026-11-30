@@ -192,14 +192,11 @@ fn a_knife_with_dowels_lays_both_sides_on_their_seams_and_a_dowel_beside_them() 
     )
     .expect("the knife crosses the cube");
 
-    let Report::Cut {
-        placed, unjoined, ..
-    } = &applied.report
-    else {
+    let Report::Cut { fit, unjoined, .. } = &applied.report else {
         panic!("a cut reports as one, got {:?}", applied.report);
     };
     assert_eq!(
-        (*placed, unjoined.as_deref()),
+        (fit.placed, unjoined.as_deref()),
         (1, None),
         "one dowel on the 10 mm face"
     );
@@ -232,13 +229,10 @@ fn a_knife_that_doubles_back_leaves_both_sides_plain_and_says_why() {
     )
     .expect("the cut itself is made");
 
-    let Report::Cut {
-        placed, unjoined, ..
-    } = applied.report
-    else {
+    let Report::Cut { fit, unjoined, .. } = applied.report else {
         panic!("a cut reports as one");
     };
-    assert_eq!(placed, 0);
+    assert_eq!(fit.placed, 0);
     assert_eq!(
         unjoined,
         Some(core_joint::JointError::NotRelief.to_string()),

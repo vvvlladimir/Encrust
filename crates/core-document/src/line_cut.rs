@@ -4,8 +4,8 @@
 use core_edit::{CutLine, Joints, Keep, ObjectId};
 use core_engine::project::hollow_of;
 use core_geometry::{Mesh, Vec3};
-use core_joint::{CutJoined, Joined, join_along};
-use core_volume::{Cancel, CsgError, VolumeError, cut_along};
+use core_joint::{CutJoined, Joinable, Joined, JointError, join_along, joinable_along};
+use core_volume::{Cancel, CsgError, LineCut, VolumeError, cut_along};
 
 use crate::apply::{Applied, Report};
 use crate::cut::{CutModel, Layout, laid_out};
@@ -34,15 +34,38 @@ pub(crate) fn cut_piece(
     cancel: Cancel<'_>,
     id: ObjectId,
 ) -> Result<(CutJoined, Option<Vec3>), ApplyError> {
-    let cut = cut_along(printed, line, cancel).map_err(|error| match error {
+    let cut = line_cut(printed, line, cancel, id)?;
+    let sides = (cut.parted.rest, cut.parted.part);
+    let joined = join_along(printed, sides, (cut.toward_part, &cut.seam), joints);
+    Ok((joined, cut.toward_part))
+}
+
+fn line_cut(
+    printed: &Mesh,
+    line: &CutLine,
+    cancel: Cancel<'_>,
+    id: ObjectId,
+) -> Result<LineCut, ApplyError> {
+    cut_along(printed, line, cancel).map_err(|error| match error {
         VolumeError::CutMissed => ApplyError::LineMissed(id),
         VolumeError::CutLine(why) => ApplyError::BadLine { object: id, why },
         VolumeError::Csg(CsgError::NotSolid(_)) => ApplyError::NotSolid(id),
         other => ApplyError::of_volume(id, other),
-    })?;
+    })
+}
+
+/// `model` cut along `line`, to be asked what its seam takes of a joint before it is cut for
+/// good; the inner error where it would be left plain. `id` names it in the error.
+pub fn joinable_line(
+    model: &CutModel,
+    line: &CutLine,
+    cancel: Cancel<'_>,
+    id: ObjectId,
+) -> Result<Result<Joinable, JointError>, ApplyError> {
+    let (printed, _) = model.placed(id)?;
+    let cut = line_cut(&printed, line, cancel, id)?;
     let sides = (cut.parted.rest, cut.parted.part);
-    let joined = join_along(printed, sides, (cut.toward_part, &cut.seam), joints);
-    Ok((joined, cut.toward_part))
+    Ok(joinable_along(printed, sides, (cut.toward_part, &cut.seam)))
 }
 
 /// What of object `id` prints, its holes still to be taken out, to cut along a line.
@@ -76,7 +99,7 @@ pub(crate) fn apply_cut_along(
 ) -> Result<Applied, ApplyError> {
     let model = line_model(document, id)?;
     let (done, up) = cut_along_line(&model, asked, cancel, id)?;
-    let (placed, bare) = (done.joined.placed, done.joined.bare);
+    let fit = done.joined.fit.clone();
     let pieces = line_pieces(done.joined, up, asked);
     let mended = pieces.iter().filter(|piece| piece.mended).count();
     let added = document.replace(id, pieces);
@@ -85,8 +108,7 @@ pub(crate) fn apply_cut_along(
         added,
         report: Report::Cut {
             open_loops: 0,
-            placed,
-            bare,
+            fit,
             unjoined: done.unjoined.map(|error| error.to_string()),
             mended,
         },

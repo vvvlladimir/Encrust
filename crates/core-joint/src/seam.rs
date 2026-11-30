@@ -75,8 +75,27 @@ impl Seam {
         match (up, down) {
             (Some(up), Some(down)) if -down < up => down,
             (Some(up), _) => up,
-            (None, down) => down.unwrap_or(0.0),
+            (None, Some(down)) => down,
+            // Past the seam's edge, or through a crack between two of its faces.
+            (None, None) => surface
+                .closest(at)
+                .map_or(0.0, |closest| (closest.point - at).dot(normal)),
         }
+    }
+
+    /// `point` set down on the seam along the normal.
+    pub(crate) fn onto(&self, point: Vec3) -> Vec3 {
+        if self.surface.is_none() {
+            return point;
+        }
+        let base = self.base(point);
+        base + self.plane.normal * self.height_at(base)
+    }
+
+    /// `point` set down on the plane.
+    fn base(&self, point: Vec3) -> Vec3 {
+        let normal = self.plane.normal;
+        point - normal * (point - self.plane.point).dot(normal)
     }
 
     /// How far the seam rises or falls round `at`, on it, within `radius_mm` of it, mm: what
@@ -86,8 +105,7 @@ impl Seam {
             return 0.0;
         }
         let (u, v) = self.plane.basis();
-        let normal = self.plane.normal;
-        let base = at - normal * (at - self.plane.point).dot(normal);
+        let base = self.base(at);
         let middle = self.height_at(base);
         (0..RIM_POINTS)
             .map(|step| {

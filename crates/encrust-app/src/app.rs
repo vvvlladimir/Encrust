@@ -422,6 +422,7 @@ impl SlicerApp {
         if self.tool != Tool::Drain {
             self.tools.drain.forget_read_model();
         }
+        self.tools.cut.in_hand = self.tool == Tool::Cut;
         if self.tool != Tool::Cut {
             self.tools.cut.picking_part = false;
         }

@@ -2,10 +2,9 @@ use core_csg::Solid;
 use core_geometry::{Cut, Mesh, Plane, Scalar, Vec3};
 
 use crate::error::JointError;
-use crate::key::key;
-use crate::pegs::peg;
+use crate::fit::{Face, Fit, Joinable, Site};
 use crate::seam::Seam;
-use crate::settings::{JointKind, Joints};
+use crate::settings::Joints;
 
 /// A model cut in two, with what `join` needs to read its material on either side.
 #[derive(Debug)]
@@ -27,10 +26,8 @@ pub struct Joined {
     pub above: Mesh,
     /// Dowels to print beside the halves.
     pub loose: Vec<Dowel>,
-    /// Pins, dowels or magnets put in, or pieces of the face a key runs round.
-    pub placed: usize,
-    /// Separate pieces of the cut face too small or too thin through to take any.
-    pub bare: usize,
+    /// What of the joint asked went in.
+    pub fit: Fit,
 }
 
 /// A loose dowel standing on the plate at the origin, round the z axis.
@@ -49,33 +46,27 @@ pub(crate) struct Work {
     pub sockets: Mesh,
 }
 
-/// The work on both halves, the dowels to print beside them, and how many fixings went in
-/// and how many pieces of the face took none.
+/// The work on both halves and the dowels to print beside them.
 #[derive(Debug, Default)]
 pub(crate) struct Planned {
     pub below: Work,
     pub above: Work,
     pub loose: Vec<Dowel>,
-    pub placed: usize,
-    pub bare: usize,
 }
 
 /// Joins the two halves of a cut as `joints` asks, so they go back together true. A plain
 /// cut, or a face with no room for any fixing, hands the halves back as they were; a size
-/// that cannot be built is [`JointError::BadSize`], a key on a curved seam
-/// [`JointError::CurvedKey`].
+/// that cannot be built is [`JointError::BadSize`].
 ///
 /// See `docs/design/joints.md` for where fixings go and how big they are.
 pub fn join(halves: Halves<'_>, joints: &Joints) -> Result<Joined, JointError> {
     joints.check()?;
-    if halves.seam.is_curved() && joints.kind == Some(JointKind::Key) {
-        // TODO(step-6): a groove at the seam's height along its edge, in `key.rs`.
-        return Err(JointError::CurvedKey);
-    }
-    let planned = match joints.kind {
-        None => Planned::default(),
-        Some(JointKind::Key) => key(&halves, joints.key),
-        Some(kind) => peg(&halves, kind, joints.pegs, joints.magnets),
+    let (planned, fit) = match Site::of(Face::of(&halves), joints.kind) {
+        None => Default::default(),
+        Some(site) => {
+            let found = site.find(joints);
+            (site.built(joints, &found), site.fit(joints, &found))
+        }
     };
     let needs_solid =
         !planned.below.pillars.faces.is_empty() || !planned.above.pillars.faces.is_empty();
@@ -87,8 +78,7 @@ pub fn join(halves: Halves<'_>, joints: &Joints) -> Result<Joined, JointError> {
         below: worked(halves.cut.below, &planned.below, outside.as_ref())?,
         above: worked(halves.cut.above, &planned.above, outside.as_ref())?,
         loose: planned.loose,
-        placed: planned.placed,
-        bare: planned.bare,
+        fit,
     })
 }
 
@@ -148,6 +138,35 @@ pub fn join_along(
             unjoined: joints.filter(|joints| joints.kind.is_some()).map(|_| error),
         },
     }
+}
+
+/// `printed` cut by `plane`, whose outside is `solid`, to be asked what it takes of a joint;
+/// `None` where the plane misses it.
+pub fn joinable(printed: Mesh, solid: Option<Mesh>, plane: Plane) -> Option<Joinable> {
+    let cut = core_geometry::cut(&printed, plane);
+    let parted = !cut.below.is_empty() && !cut.above.is_empty();
+    parted.then(|| Joinable {
+        cut,
+        seam: Seam::flat(plane),
+        printed,
+        solid,
+    })
+}
+
+/// [`join_along`]'s halves, to be asked what they take of a joint; [`JointError::NotRelief`]
+/// where they would be left plain.
+pub fn joinable_along(
+    printed: Mesh,
+    (below, above): (Mesh, Mesh),
+    (toward, surface): (Option<Vec3>, &Mesh),
+) -> Result<Joinable, JointError> {
+    let seam = Seam::curved(toward.ok_or(JointError::NotRelief)?, surface)?;
+    Ok(Joinable {
+        cut: seam.halves(below, above),
+        seam,
+        printed,
+        solid: None,
+    })
 }
 
 fn plain(halves: Cut) -> Joined {

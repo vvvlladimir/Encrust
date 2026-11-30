@@ -1,6 +1,7 @@
 use core_edit::{Edit, ObjectId};
 use core_engine::project::hollow_of;
 use core_geometry::{Mesh, Scalar, Transform, Vec3};
+use core_joint::Fit;
 use core_volume::Cancel;
 
 use crate::arrange::apply_arrange;
@@ -38,10 +39,8 @@ pub enum Report {
     Cut {
         /// Cut loops that did not close, and were left uncapped.
         open_loops: usize,
-        /// Pins, dowels or magnets put in, or pieces of the face a key runs round.
-        placed: usize,
-        /// Pieces of the cut face too small or thin to take a fixing.
-        bare: usize,
+        /// What of the joint asked went in.
+        fit: Fit,
         /// Why the halves were left plain when they were to be joined.
         unjoined: Option<String>,
         /// Pieces that did not come out sound and were mended.
@@ -54,6 +53,8 @@ pub enum Report {
         placed: usize,
         /// Seams left plain where they were to be joined.
         unjoined: usize,
+        /// Seams whose fixings are fewer or smaller than asked.
+        short: usize,
         /// The loops that cut nothing, by their place among the loops.
         failed: Vec<usize>,
         /// Parts that did not come out sound and were mended.
@@ -375,7 +376,7 @@ fn apply_cut(
         transform: state.transform,
     };
     let done = cut(&model, asked, id)?;
-    let (placed, bare) = (done.joined.placed, done.joined.bare);
+    let fit = done.joined.fit.clone();
     let pieces = pieces(done.joined, asked);
     let mended = pieces.iter().filter(|piece| piece.mended).count();
     let added = document.replace(id, pieces);
@@ -384,8 +385,7 @@ fn apply_cut(
         added,
         report: Report::Cut {
             open_loops: done.open_loops,
-            placed,
-            bare,
+            fit,
             unjoined: done.unjoined.map(|error| error.to_string()),
             mended,
         },

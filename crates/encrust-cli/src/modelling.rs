@@ -156,8 +156,7 @@ pub struct ModelArgs {
           conflicts_with = "parts")]
     pub keep: Keep,
 
-    /// Join the two halves of the cut, at the window's default sizes unless set below; a key
-    /// only across a plane.
+    /// Join the two halves of the cut, at the window's default sizes unless set below.
     #[arg(long, value_enum, requires = "cutting")]
     pub joint: Option<Joint>,
 

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow};
 use core_document::{CutAsked, CutModel, Role, axis_normal};
 use core_geometry::{CutLine, Plane, Scalar, Vec3, transform_mesh};
-use core_joint::{JointKind, Joints};
+use core_joint::Joints;
 use core_volume::{PartSettings, PartedOff};
 
 pub use core_engine::project::Keep;
@@ -12,16 +12,20 @@ use core_engine::project::{Axis, CutState};
 
 use crate::i18n::tr;
 use crate::job::{
-    Counted, CutJob, CutOutcome, CutRequest, LineCutRequest, SplitJob, SplitOutcome, SplitRequest,
-    spawn_cut, spawn_cut_along, spawn_split,
+    Counted, CutBy, CutJob, CutOutcome, CutRequest, FitRead, LineCutRequest, SplitJob,
+    SplitOutcome, SplitRequest, spawn_cut, spawn_cut_along, spawn_split,
 };
 use crate::landing::{self, mending, place_all, place_piece};
 use crate::measure::Snap;
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
 use crate::status::Status;
 
+mod fitting;
+pub mod joint_notes;
 mod line;
 
+pub use fitting::Fitting;
+use fitting::Wanted;
 pub use line::{CLOSED_POINTS, CutMode, DrawnLine, Preview, refusal};
 
 /// Where the Cut tool's plane is, and what it does with the halves.
@@ -51,6 +55,9 @@ pub struct CutTool {
     /// What a point of the line is caught by, as Measure's are.
     pub snap: Snap,
     pub line: DrawnLine,
+    /// Whether the tool is the one in hand, the only time what its joint takes is read.
+    pub in_hand: bool,
+    pub fitting: Fitting,
 }
 
 /// A cut along a line asked for, plate millimetres.
@@ -216,7 +223,36 @@ impl CutTool {
             *status = land_parts(scene, &taken, outcome);
         }
         let reading = self.line.poll(scene, &self.state.line);
-        self.is_busy() || reading
+        let wanted = self.fit_wanted(scene);
+        let fitting = self.fitting.poll(wanted);
+        self.is_busy() || reading || fitting
+    }
+
+    /// The cut the tool is set to with a joint across it, while there is one to ask of.
+    fn fit_wanted(&self, scene: &Scene) -> Option<Wanted> {
+        let joins = self.state.joints.kind.is_some() && self.state.keep == Keep::Both;
+        if !self.in_hand || !joins || self.is_busy() {
+            return None;
+        }
+        let object = scene.get(scene.selected()?)?;
+        let by = match self.mode {
+            CutMode::Plane => CutBy::Plane(self.plane(object)?),
+            CutMode::Line if self.line.held.is_none() => {
+                CutBy::Line(self.line.cut_line(object, &self.state.line)?)
+            }
+            CutMode::Line | CutMode::Parts => return None,
+        };
+        Some(Wanted {
+            id: object.id,
+            model: cut_model(object),
+            by,
+            joints: self.state.joints,
+        })
+    }
+
+    /// What the joint set comes to on the cut the tool is set to, once read.
+    pub fn fit(&self) -> Option<&FitRead> {
+        self.fitting.read_for(&self.state.joints)
     }
 
     pub fn is_busy(&self) -> bool {
@@ -296,14 +332,13 @@ impl CutTool {
 impl Running {
     fn land(self, scene: &mut Scene, outcome: CutOutcome) -> Status {
         let name = self.taken.name.clone();
-        let (pieces, placed, bare, open_loops, unjoined) = match outcome {
+        let (pieces, fit, open_loops, unjoined) = match outcome {
             CutOutcome::Cut {
                 pieces,
-                placed,
-                bare,
+                fit,
                 open_loops,
                 unjoined,
-            } => (pieces, placed, bare, open_loops, unjoined),
+            } => (pieces, fit, open_loops, unjoined),
             CutOutcome::Missed => return Status::Error(tr!("cut-misses", name = name)),
             CutOutcome::LineMissed => return Status::Error(tr!("cut-line-misses", name = name)),
             CutOutcome::BadLine(why) => return Status::Error(refusal(why)),
@@ -324,7 +359,7 @@ impl Running {
             return Status::noted(said, mending(mended).into_iter().collect());
         }
         let kind = (self.joints.kind).filter(|_| self.keep == Keep::Both);
-        let mut notes = joint_notes(kind, placed, bare, unjoined);
+        let mut notes = joint_notes::joint_notes(kind, &fit, unjoined.as_ref());
         notes.extend(mending(mended));
         let said = match self.plane {
             Some((axis, at_mm)) => tr!(
@@ -366,30 +401,6 @@ fn piece_name(name: &str, role: Role) -> String {
         Role::Part(index) => tr!("cut-part-name", name = name, index = index),
         Role::Plug(index) => tr!("drain-plug-name", name = name, index = index),
     }
-}
-
-/// What the stage notice notes of the joint, and of the pieces of the face it missed.
-fn joint_notes(
-    kind: Option<JointKind>,
-    placed: usize,
-    bare: usize,
-    unjoined: Option<String>,
-) -> Vec<String> {
-    let Some(kind) = kind else {
-        return Vec::new();
-    };
-    if let Some(reason) = unjoined {
-        return vec![tr!("cut-joint-failed", reason = reason)];
-    }
-    let joint = match (kind, placed) {
-        (_, 0) => return vec![tr!("cut-no-room-for-joint")],
-        (JointKind::Pins, count) => tr!("cut-with-pins", count = count),
-        (JointKind::Dowels, count) => tr!("cut-with-dowels", count = count),
-        (JointKind::Magnets, count) => tr!("cut-with-magnets", count = count),
-        (JointKind::Key, count) => tr!("cut-with-key", count = count),
-    };
-    let bare = (bare > 0).then(|| tr!("cut-bare", count = bare));
-    std::iter::once(joint).chain(bare).collect()
 }
 
 /// Puts the parts a split found on the plate in place of the model it took. A model that

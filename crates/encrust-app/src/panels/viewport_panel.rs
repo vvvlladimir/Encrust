@@ -1,6 +1,6 @@
 use crate::relief::ReliefMode;
 use core_geometry::{Vec2, Vec3};
-use drawing::{ghost, paint_plate};
+use drawing::{ghosts, paint_plate};
 use egui::{PointerButton, Sense};
 
 use crate::camera::OrbitCamera;
@@ -14,6 +14,7 @@ use crate::viewport_input::{Drag, Pointer};
 use crate::workspace::Tool;
 
 mod bounds;
+mod cut_joint;
 mod cut_line;
 use bounds::draw_bounds;
 mod gizmo_drag;
@@ -120,8 +121,8 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> egui::Rect {
     if rect.width() <= 0.0 || rect.height() <= 0.0 {
         return rect;
     }
-    let ghost = ghost(ui, window, rect, &pointer);
-    paint_plate(ui, window, rect, ghost.as_ref());
+    let ghosts = ghosts(ui, window, rect, &pointer);
+    paint_plate(ui, window, rect, &ghosts);
     draw_tool_overlays(ui, window, rect, &pointer);
     rect
 }

@@ -129,6 +129,25 @@ cut-parts-unmark = Clear the mark
 cut-parts-mark-note = With a part marked, Split cuts it off flat where it narrows into the rest of the model, and leaves the rest of the surface as it was.
 cut-parts-smallest = Smallest part
 cut-parts-smallest-note = A smaller piece is joined to the part it touches, or dropped if it touches none.
+cut-fit-none = The joint does not fit here
+cut-fit-none-why = The model will be cut without it.
+# Under the field of a size that does not fit.
+cut-fit-up-to = Fits up to { $value }
+cut-fit-up-to-together = Fits up to { $value } if the other size is reduced too
+cut-fit-try-key = Try a key: it may fit.
+cut-fit-unjoined = The halves cannot be joined here
+cut-fit-changed = The joint will differ from what is set
+cut-fit-fewer-why = There is no room for the others.
+cut-fit-key = The key fits.
+cut-fit-all =
+    { $count ->
+        [one] The fixing fits.
+       *[other] All { $count } fixings fit.
+    }
+# Tooltips of the button beside a size that does not fit.
+cut-fit-take = Set { $value }, the most that fits
+cut-fit-take-all = Set both sizes to the most that fits
+cut-without-joint = The model will be cut without a joint. Undo puts it back.
 cut-replaces = Two models replace one. Undo puts it back.
 cut-cut = Cut
 cut-split = Split
@@ -144,6 +163,14 @@ cut-upper-name = { $name } (upper)
 cut-part-name = { $name } (part { $index })
 cut-dowel-name = { $name } (dowel { $index })
 cut-no-room-for-joint = The cut face has no room for a joint.
+# A verdict under the joint's sizes, before the cut is made and in the notice after it.
+cut-fit-some = { $placed } of { $asked } fixings fit.
+# A changed size, by the name of its row: "Height: 1.50 mm instead of 2.00 mm".
+cut-fit-smaller = { $size }: { $built } instead of { $asked }
+cut-fit-thin-wall = Only { $wall } of wall is left round the joint.
+cut-fit-most = { $size }: up to { $value } fits
+cut-fit-most-together = { $size }: up to { $value } fits if the other size is reduced too
+cut-fit-not-relief = the halves cannot be pulled apart in one direction
 cut-joint-failed = The joint could not be built into the halves, which are left plain: { $reason }
 # Each starts with a space: it follows the cut's position directly.
 cut-with-pins =

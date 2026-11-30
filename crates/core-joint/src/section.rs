@@ -17,6 +17,11 @@ const MOST_CELLS: Scalar = 1024.0;
 /// Cells of empty margin round the face, so every edge of it lies between two cells.
 const MARGIN: usize = 2;
 
+/// A piece of the face under this share of the largest, and narrower through than twice this,
+/// mm, is a scrap of the seam no fixing was expected on.
+const SCRAP_SHARE: Scalar = 0.01;
+const SCRAP_MM: Scalar = 0.5;
+
 /// Marks a cell outside every piece.
 const OUTSIDE: u32 = u32::MAX;
 
@@ -52,7 +57,7 @@ impl Frame {
 
 /// The face a cut closed a half with, drawn on a square grid in the cut plane: how far
 /// each cell's centre is from the face's edge, and which separate piece of it it is in.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Section {
     pub frame: Frame,
     /// Centre of cell (0, 0), in the frame.
@@ -118,6 +123,33 @@ impl Section {
             }
         }
         cells
+    }
+
+    /// The radius of the widest circle a piece of the face holds, mm.
+    pub fn widest_mm(&self, cells: &[usize]) -> Scalar {
+        (cells.iter().map(|cell| self.distance[*cell])).fold(0.0, Scalar::max)
+    }
+
+    /// Whether a piece is too little of the face, whose largest piece has `largest` cells, to
+    /// be missed.
+    pub fn is_scrap(&self, cells: &[usize], largest: usize) -> bool {
+        (cells.len() as Scalar) < SCRAP_SHARE * largest as Scalar
+            && self.widest_mm(cells) < SCRAP_MM
+    }
+
+    /// Reads every distance anew, to the edge of the cells of the face `keeps` takes.
+    pub fn narrow(&mut self, keeps: impl Fn(Vec2) -> bool + Sync) {
+        let kept: Vec<bool> = (0..self.piece.len())
+            .into_par_iter()
+            .map(|cell| self.piece[cell] != OUTSIDE && keeps(self.point(cell)))
+            .collect();
+        let grid = Grid {
+            corner: self.corner,
+            cell_mm: self.cell_mm,
+            width: self.width,
+            height: self.height,
+        };
+        self.distance = grid.signed(&kept);
     }
 
     /// Signed distance from `point` to the edge, mm, read off the nearest cell, and

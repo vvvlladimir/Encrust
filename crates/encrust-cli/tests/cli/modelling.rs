@@ -290,7 +290,7 @@ fn a_box_cut_along_a_loop_takes_dowels_across_its_seam() {
 }
 
 #[test]
-fn a_key_on_a_loop_is_refused_with_the_reason() {
+fn a_box_cut_along_a_loop_takes_a_key_across_its_seam() {
     let path = write_box_stl("model-cut-loop-key", 16.0, 12, 0);
     let loop_points = "0,0,10 16,0,10 16,16,10 0,16,10";
     let (output, _) = shaped(
@@ -298,12 +298,60 @@ fn a_key_on_a_loop_is_refused_with_the_reason() {
         &[&path],
         &["--cut-loop", loop_points, "--joint", "key", "--arrange"],
     );
-    assert!(!output.status.success());
+    succeeded(&output);
     assert!(
-        String::from_utf8_lossy(&output.stderr).contains("a key runs only round a flat cut"),
+        stdout(&output).contains("Cut: 1 fixings"),
         "{}",
-        String::from_utf8_lossy(&output.stderr)
+        stdout(&output)
     );
+}
+
+#[test]
+fn a_joint_that_does_not_fit_says_what_would() {
+    let path = write_box_stl("model-cut-magnet", 16.0, 12, 0);
+    let (output, _) = shaped(
+        "cut-magnet-too-wide",
+        &[&path],
+        &[
+            "--cut",
+            "z:10",
+            "--joint",
+            "magnets",
+            "--magnet-size",
+            "20:2",
+            "--arrange",
+        ],
+    );
+    succeeded(&output);
+    let told = stdout(&output);
+    assert!(told.contains("the joint does not fit"), "{told}");
+    assert!(told.contains("fits here: magnet diameter up to"), "{told}");
+}
+
+#[test]
+fn a_joint_built_smaller_is_in_the_report() {
+    let path = write_box_stl("model-cut-key", 16.0, 12, 0);
+    let (output, _) = shaped(
+        "cut-key-too-wide",
+        &[&path],
+        &[
+            "--json",
+            "--cut",
+            "z:10",
+            "--joint",
+            "key",
+            "--key-size",
+            "18:2",
+            "--arrange",
+        ],
+    );
+    succeeded(&output);
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("the run answers in JSON");
+    let joint = &report["joint"];
+    assert_eq!(joint["placed"], 1, "{report}");
+    assert_eq!(joint["changes"][0]["change"], "smaller", "{joint}");
+    assert_eq!(joint["changes"][0]["size"], "key-width", "{joint}");
 }
 
 /// Two balls of radius 10 mm, 40 mm apart along X, on a rod of radius 3 mm in rings a

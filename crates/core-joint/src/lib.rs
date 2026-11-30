@@ -8,16 +8,24 @@
 mod band;
 mod distance;
 mod error;
+mod fit;
+mod fixing;
 mod join;
 mod key;
 mod pegs;
+mod probe;
 mod seam;
 mod section;
 mod settings;
 mod shapes;
+mod size;
 mod spots;
 
 pub use error::JointError;
-pub use join::{CutJoined, Dowel, Halves, Joined, cut_and_join, join, join_along};
+pub use fit::{Change, Fit, Joinable, Most, Shown};
+pub use join::{
+    CutJoined, Dowel, Halves, Joined, cut_and_join, join, join_along, joinable, joinable_along,
+};
 pub use seam::Seam;
 pub use settings::{JointAsked, JointKind, Joints, Key, Magnets, Pegs};
+pub use size::Size;

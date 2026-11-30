@@ -1,6 +1,6 @@
 //! Fixings on a curved seam. What has to hold is that every fixing stands the way the halves
-//! pull apart, on the seam where it is, with its socket as deep as on a flat cut, and that a
-//! seam the halves cannot pull straight apart from, or a key, is refused.
+//! pull apart, on the seam where it is, with its socket as deep as on a flat cut, that a key
+//! follows the seam, and that a seam the halves cannot pull straight apart from is refused.
 #![expect(
     clippy::expect_used,
     reason = "a broken fixture must fail the run loudly"
@@ -8,8 +8,8 @@
 
 use core_csg::Solid;
 use core_geometry::{
-    Bvh, LineShape, Mesh, Ray, Scalar, Vec3, cuboid, cylinder, knife_cutter, severed,
-    through_cutter,
+    Bvh, LineShape, Mesh, Ray, Scalar, Vec2, Vec3, cuboid, cylinder, knife_cutter, revolve,
+    severed, through_cutter,
 };
 use core_joint::{CutJoined, JointAsked, JointError, JointKind, Joints, join_along};
 
@@ -93,7 +93,7 @@ fn a_pin_on_a_waved_seam_stands_along_the_bar_on_the_seam() {
         .expect("the seam crosses the bar's axis");
     let done = joined(&bar, cut, JointKind::Pins);
     assert_eq!(done.unjoined, None, "a wave across a bar takes a pin");
-    assert_eq!(done.joined.placed, 1);
+    assert_eq!(done.joined.fit.placed, 1);
 
     let tip_z = (done.joined.below.vertices.iter())
         .map(|vertex| vertex.z)
@@ -154,7 +154,7 @@ fn a_knife_that_doubles_back_along_its_chord_takes_no_joint() {
     );
     let done = joined(&block, cut, JointKind::Pins);
     assert_eq!(done.unjoined, Some(JointError::NotRelief));
-    assert_eq!(done.joined.placed, 0, "the halves are left plain");
+    assert_eq!(done.joined.fit.placed, 0, "the halves are left plain");
 }
 
 #[test]
@@ -170,7 +170,10 @@ fn a_straight_knife_takes_pins_across_it() {
     );
     let done = joined(&block, cut, JointKind::Pins);
     assert_eq!(done.unjoined, None);
-    assert_eq!(done.joined.placed, 1, "one pin on the 20 mm square face");
+    assert_eq!(
+        done.joined.fit.placed, 1,
+        "one pin on the 20 mm square face"
+    );
 }
 
 #[test]
@@ -193,10 +196,124 @@ fn a_cut_through_comes_apart_no_one_way() {
     assert_eq!(done.unjoined, Some(JointError::NotRelief));
 }
 
+/// How high `mesh` reaches over the middle of the key's band at `turn` round the bar, read
+/// down on it from `from_z`.
+fn top_at(mesh: &Bvh, turn: Scalar, from_z: Scalar) -> Scalar {
+    // A 1.2 mm tongue inset by 0.8 mm of wall and its clearance, in from a 5 mm edge.
+    let radius = 5.0 - 0.8 - CLEARANCE_MM - 0.6;
+    let from = Vec3::new(radius * turn.cos(), radius * turn.sin(), from_z);
+    mesh.raycast(&Ray::new(from, Vec3::NEG_Z))
+        .map(|hit| from_z - hit.t)
+        .expect("the ray meets the body under it")
+}
+
 #[test]
-fn a_key_is_refused_on_a_curved_seam() {
+fn a_key_follows_a_waved_seam_and_its_groove_clears_it() {
     let (bar, round) = bar_and_loop();
     let cut = cut_by(&bar, &round, LineShape::Loop);
+    let seam = Bvh::build(&cut.seam);
     let done = joined(&bar, cut, JointKind::Key);
-    assert_eq!(done.unjoined, Some(JointError::CurvedKey));
+    assert_eq!(done.unjoined, None, "a wave across a bar takes a key");
+    assert_eq!((done.joined.fit.placed, done.joined.fit.bare), (1, 0));
+    let key = Joints::default().key;
+    let (below, above) = (
+        Bvh::build(&done.joined.below),
+        Bvh::build(&done.joined.above),
+    );
+    // Between the bar's facets' corners, so no ray runs along an edge.
+    for step in 0..16 {
+        let turn = std::f32::consts::TAU * (step as Scalar + 0.3) / 16.0;
+        let on_seam = top_at(&seam, turn, 60.0);
+        let tongue = top_at(&below, turn, 60.0) - on_seam;
+        assert!(
+            (tongue - key.height_mm).abs() < 0.05,
+            "the tongue stands {} mm on the seam at {turn}, got {tongue}",
+            key.height_mm
+        );
+        // From inside the upper half, the ray down meets the groove's floor from above.
+        let groove = top_at(&above, turn, 39.0) - on_seam;
+        let expected = key.height_mm + CLEARANCE_MM + GLUE_MM;
+        assert!(
+            (groove - expected).abs() < 0.15,
+            "the groove is {expected} mm deep and what the seam climbs beside it, got {groove}"
+        );
+    }
+}
+
+#[test]
+fn a_key_takes_no_groove_out_of_a_side_that_leans_in() {
+    // 5 mm at the seam and 45° in: a groove 2.3 mm deep leaves its wall only from 1.9 mm.
+    let circle: Vec<Vec2> = core_geometry::turns(64).collect();
+    let rings = [(0.0, 8.0), (16.0, 8.0), (19.0, 8.0), (27.0, 0.5)];
+    let cone = revolve(Vec3::ZERO, Vec3::Z, &rings, &circle);
+    let round: Vec<Vec3> = core_geometry::turns(48)
+        .map(|at| (at * 5.0).extend(22.2))
+        .collect();
+    let cut = cut_by(&cone, &round, LineShape::Loop);
+    let whole = Bvh::build(&cut.part);
+    let done = joined(&cone, cut, JointKind::Key);
+    assert_eq!(done.unjoined, None);
+    assert_eq!(done.joined.fit.placed, 1);
+    let keyed = Bvh::build(&done.joined.above);
+    for step in 0..64 {
+        for out in 1..50 {
+            let around = Vec2::from_angle(0.03 + std::f32::consts::TAU * step as Scalar / 64.0);
+            let down = Ray::new((around * (0.1 * out as Scalar)).extend(60.0), Vec3::NEG_Z);
+            let top = |mesh: &Bvh| mesh.raycast(&down).map(|hit| hit.t);
+            let (Some(before), Some(after)) = (top(&whole), top(&keyed)) else {
+                continue;
+            };
+            assert!(
+                (before - after).abs() < 0.01,
+                "the outside is whole {out} tenths out, {before} became {after}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_magnet_keeps_a_thinner_wall_where_the_whole_one_leaves_no_room() {
+    let (round, loop_of) = (
+        |radius| cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 40.0), radius, 64),
+        |radius: Scalar| -> Vec<Vec3> {
+            core_geometry::turns(48)
+                .map(|at| (at * radius).extend(30.0))
+                .collect()
+        },
+    );
+    // A 5 mm magnet, its clearance and 0.8 mm of wall take 3.4 mm; with 0.4 mm, 3.0 mm.
+    for (radius, expected) in [(3.2, 1), (2.8, 0)] {
+        let bar = round(radius);
+        let cut = cut_by(&bar, &loop_of(radius), LineShape::Loop);
+        let done = joined(&bar, cut, JointKind::Magnets);
+        assert_eq!(done.unjoined, None);
+        assert_eq!(
+            done.joined.fit.placed, expected,
+            "on a bar {radius} mm round"
+        );
+    }
+}
+
+#[test]
+fn a_seams_wave_takes_no_length_off_a_pin_under_a_level_roof() {
+    let (mut bar, round) = bar_and_loop();
+    // 5.12 mm over the seam's middle: the pin, its clearance, its glue and a floor take 5.1.
+    for vertex in &mut bar.vertices {
+        vertex.z = vertex.z.min(35.12);
+    }
+    let cut = cut_by(&bar, &round, LineShape::Loop);
+    let seam = Bvh::build(&cut.seam);
+    let done = joined(&bar, cut, JointKind::Pins);
+    assert_eq!(done.joined.fit.placed, 1);
+    let top = |mesh: &Bvh| {
+        mesh.raycast(&Ray::new(Vec3::new(0.0, 0.0, 60.0), Vec3::NEG_Z))
+            .map(|hit| 60.0 - hit.t)
+            .expect("the bar's axis meets it")
+    };
+    let length = top(&Bvh::build(&done.joined.below)) - top(&seam);
+    assert!(
+        (length - PIN_MM[1]).abs() < 0.03,
+        "the pin keeps its {} mm, got {length}",
+        PIN_MM[1]
+    );
 }

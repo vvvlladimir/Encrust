@@ -50,7 +50,9 @@ window's default sizes; `--split` breaks a model into its bodies, scraps under
 on. `--joint-count N`, `--joint-clearance MM`, `--peg-size D:L` (sized from the face unless
 given), `--magnet-size D:T`, `--key-size W:H` and `--unkeyed` set the joint as the Cut tool's
 fields do (ADR 0459). Each half is laid on its cut face as the window's Lay flat does, but a
-lower half pins or a key stand on, and dowels stand beside it (ADR 0456); a cut needs
+lower half pins or a key stand on, and dowels stand beside it (ADR 0456); what of a joint does
+not fit or is built smaller is printed with the sizes that would fit, and is `joint` in the
+report of each piece; a cut needs
 `--arrange`, unless `--cut-upright` leaves the halves standing as they were cut. Each piece is
 hollowed, drilled and supported on its own, as the window's tools would each half (ADR 0458);
 a recipe still takes a model as one, so `--prepare` and `--recipe` refuse a cut model.

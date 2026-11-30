@@ -1,5 +1,6 @@
 use core_document::{ApplyError, CutAsked, CutModel, Piece, cut, pieces};
 use core_edit::ObjectId;
+use core_joint::{Fit, JointError};
 
 use crate::i18n::tr;
 use crate::job::{Worker, pooled};
@@ -17,14 +18,12 @@ pub enum CutOutcome {
     Cut {
         /// The halves kept and the loose dowels, laid out as they stand on the plate.
         pieces: Vec<Piece>,
-        /// Pins, dowels or magnets put in, or pieces of the face a key runs round.
-        placed: usize,
-        /// Pieces of the cut face too small or thin to take a fixing.
-        bare: usize,
+        /// What of the joint asked went in.
+        fit: Fit,
         /// Cut loops that did not close, and were left uncapped.
         open_loops: usize,
         /// Why the halves were left plain when they were to be joined.
-        unjoined: Option<String>,
+        unjoined: Option<JointError>,
     },
     /// The plane does not cross the model, which is left as it was.
     Missed,
@@ -55,10 +54,9 @@ pub fn spawn_cut(request: CutRequest) -> CutJob {
 fn cut_and_lay(request: &CutRequest) -> CutOutcome {
     match cut(&request.model, &request.asked, request.id) {
         Ok(done) => CutOutcome::Cut {
-            placed: done.joined.placed,
-            bare: done.joined.bare,
+            fit: done.joined.fit.clone(),
             open_loops: done.open_loops,
-            unjoined: done.unjoined.map(|error| error.to_string()),
+            unjoined: done.unjoined,
             pieces: pieces(done.joined, &request.asked),
         },
         Err(ApplyError::Missed(_)) => CutOutcome::Missed,

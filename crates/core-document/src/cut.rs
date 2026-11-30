@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use core_edit::{Axis, Keep, ObjectId};
 use core_geometry::{Aabb, Mesh, Plane, Scalar, Transform, Vec3, transform_mesh};
-use core_joint::{CutJoined, Dowel, Joined, JointKind, Joints, cut_and_join};
+use core_joint::{CutJoined, Dowel, Joinable, Joined, JointKind, Joints, cut_and_join, joinable};
 use core_volume::drilled;
 
 use crate::error::ApplyError;
@@ -79,6 +79,13 @@ pub fn cut(model: &CutModel, asked: &CutAsked, id: ObjectId) -> Result<CutJoined
     cut_and_join(&printed, solid.as_ref(), asked.plane(), joints).ok_or(ApplyError::Missed(id))
 }
 
+/// `model` cut by `plane`, to be asked what its cut face takes of a joint before it is cut for
+/// good; its errors are [`cut`]'s.
+pub fn joinable_cut(model: &CutModel, plane: Plane, id: ObjectId) -> Result<Joinable, ApplyError> {
+    let (printed, solid) = model.placed(id)?;
+    joinable(printed, solid, plane).ok_or(ApplyError::Missed(id))
+}
+
 /// The halves `asked` keeps, each laid on its cut face where asked unless it is a lower half
 /// pins or a key stand on, and the loose dowels in a row beside the lower half.
 pub fn pieces(joined: Joined, asked: &CutAsked) -> Vec<Piece> {
@@ -109,7 +116,7 @@ pub(crate) struct Layout {
 pub(crate) fn laid_out(joined: Joined, layout: &Layout) -> Vec<Piece> {
     let kind = layout.kind.filter(|_| layout.keep == Keep::Both);
     // Pins and a tongue stand on the lower half's cut, which it then cannot lie on.
-    let raised = matches!(kind, Some(JointKind::Pins | JointKind::Key)) && joined.placed > 0;
+    let raised = matches!(kind, Some(JointKind::Pins | JointKind::Key)) && joined.fit.placed > 0;
     let [lower, upper] = layout.roles;
     let halves = match layout.keep {
         Keep::Both => vec![(lower, joined.below, true), (upper, joined.above, false)],

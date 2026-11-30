@@ -13,7 +13,8 @@ Part of [what Encrust can do](../features.md).
   - **dowels**: sockets in both halves, with the dowels printed beside them, so both cut
     faces stay flat and can carry the supports where the glue hides them;
   - **pins**: pins on the lower half that go into the upper;
-  - **magnets**: a socket in each half for every disc magnet, sized to the magnet;
+  - **magnets**: a socket in each half for every disc magnet, sized to the magnet, with
+    0.4 mm of wall round it where 0.8 mm leaves no room;
   - **key**: a tongue round the cut face of the lower half that goes into a groove in the
     upper, for hollow walls too thin for a peg.
 - Every separate piece of the cut face gets its own pins, dowels or magnets, placed as far
@@ -34,6 +35,11 @@ Part of [what Encrust can do](../features.md).
   with no material between them, is cut out whole along the gap round it; with no narrow join from the mark the stage notice says so
   and nothing is cut. The split runs off the drawing thread, and the stage notice says what
   it joined and dropped.
+- **What fits** is shown before the cut, across a plane or along a line: the joint stands on the
+  model seen through, orange where it goes in and red where it does not. A size that does not
+  fit says up to what it would, with a button that sets it, and stays as typed until then. A
+  joint built narrower, shorter, with a thinner wall or on fewer places says so before the cut
+  and in the notice after it; the command line and an agent's report say the same.
 - **Cut along a line**, in the window's Line mode, from the command line and an agent. In
   the window, each click on the model puts a point down, caught by the nearest corner or
   edge, or exactly where it lands (Alt). Drag a point to move it, click the first point or
@@ -44,10 +50,12 @@ Part of [what Encrust can do](../features.md).
   seen; a loop round a wrist, neck or belt, cut along a smooth sheet spanned over it, which
   cuts off the smaller side and leaves the rest of the model whole; or a loop pressed straight through. Hollow models are cut
   with their cavity. A line that crosses itself, or cuts nothing off, is refused. Pins,
-  dowels and magnets join the two sides, all standing the one way the part comes off; a
+  dowels, magnets or a key that follows the seam join the two sides, all standing the one way
+  the part comes off; on a curved seam a key gets shorter, down to half, where there is no
+  depth for it, and runs only where its groove stays inside. A
   seam that does not come apart one way, such as a knife drawn as an S, is cut and left
-  unjoined, with the reason. A key, and a pillar over a hollow model's cavity, are for a
-  flat cut only.
+  unjoined, with the reason. A pillar over a hollow model's cavity is for a flat cut
+  only.
 - **Cut into parts**, from the command line and an agent: the model is painted into the parts
   it is made of — head, arms, legs — by its folds, its necks and where it thins, and each is
   cut off along a loop round its join, joined by the joint chosen. Low, middle or high

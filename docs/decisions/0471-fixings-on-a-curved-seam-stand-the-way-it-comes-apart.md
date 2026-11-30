@@ -31,9 +31,10 @@ plane is a seam of zero height.
   two rays through the seam's `Bvh`, and points along the plane's normal.
 - **Rise.** Round the socket's rim, the seam can rise or fall against the middle. A socket's
   cutter starts that much further out, and a pin sinks that much further in, so both meet
-  the seam all round. The depth either side is sounded short by that rise.
-- **Not built yet.** A key on a curved seam is `JointError::CurvedKey`. A hollow model's
-  curved seam is joined on its shell alone, with no pillars over the cavity.
+  the seam all round. The depth either side is sounded from the seam at each ray.
+- **Key.** Its band stands at the seam's height over each point, only where the upper half is
+  deep enough for the groove, and is shorter, down to half, where that leaves no room.
+- **Not built yet.** A hollow model's curved seam is joined on its shell alone, with no pillars over the cavity.
 
 `core_joint::join_along` joins the two sides of a line cut, as `cut_and_join` does for a
 plane. `Edit::CutAlong` carries `joints`, and `--joint` and its flags take a line.
@@ -44,10 +45,8 @@ plane. `Edit::CutAlong` carries `joints`, and `--joint` and its flags take a lin
   plane cut is built exactly as before.
 - A knife that doubles back along its chord, such as an S drawn across a part, is cut but
   not joined. The command line stops and says why.
-- A seam steeper than the fixing is wide wastes depth on its rise. The spot is then refused
-  or the pin shortened, as on thin material.
-- Reopen when a key has to follow a curved seam, or when a hollow model's curved seam needs
-  pillars. Each needs the model's outside cut along the same seam.
+- A spot round which the seam rises past the socket's depth is refused.
+- Reopen when a hollow model's curved seam needs pillars. It needs the model's outside cut along the same seam.
 
 ## Alternatives considered
 

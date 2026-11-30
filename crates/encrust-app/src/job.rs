@@ -4,6 +4,7 @@ mod cut;
 mod drains;
 mod drill;
 mod edit;
+mod fit;
 mod format;
 mod highest;
 mod hollow;
@@ -32,6 +33,7 @@ pub use drill::{
     spawn_printed_supports,
 };
 pub use edit::{Edit, EditJob, EditOutcome};
+pub use fit::{CutBy, FitJob, FitRead, FitRequest, FitShown, spawn_fit};
 #[cfg(not(target_arch = "wasm32"))]
 pub use format::applied_to;
 #[cfg(not(target_arch = "wasm32"))]
@@ -130,6 +132,13 @@ impl<T: Send + 'static> Worker<T> {
             Err(TryRecvError::Empty) => None,
             Err(TryRecvError::Disconnected) => Some((self.lost)()),
         }
+    }
+}
+
+impl<T> Worker<T> {
+    /// Asks the run to stop, its end still to be polled for.
+    pub fn give_up(&self) {
+        self.stop.store(true, Ordering::Relaxed);
     }
 }
 

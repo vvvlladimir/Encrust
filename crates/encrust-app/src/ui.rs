@@ -28,7 +28,7 @@ pub use widgets::{
     hint_bar_names, hover_mix, icon_button, icon_toggle, inline_button, inset, is_renaming,
     issue_card, issue_line, issue_lines, issue_list, issue_row, job_notice, limit_verdict,
     limited_row, list, list_row, meta, mode_column, mode_group, nested, notice, notice_card,
-    number_field, number_row, numbered_square, page_trail, palette_dialog, picker_row,
+    number_field, number_row, numbered_square, offered_row, page_trail, palette_dialog, picker_row,
     picture_square, primary_button, primary_with_companion, progress_bar, progress_bar_of,
     quiet_button, quiet_square, rail_button, readings, rename_box, row_name, search_button,
     secondary_button, section, section_with_action, section_with_actions, section_with_switch,

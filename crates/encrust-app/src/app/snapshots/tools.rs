@@ -205,6 +205,48 @@ fn the_cut_tool_joining_its_halves() {
         let mut app = pictured();
         app.tool = Tool::Cut;
         app.tools.cut.state.joints.kind = Some(kind);
+        fits_read(&mut app);
+        results.extend(picture(name, app));
+    }
+}
+
+/// Reads what the joint set comes to on the cut the Cut tool opens on.
+fn fits_read(app: &mut crate::app::SlicerApp) {
+    let cut = &mut app.tools.cut;
+    if let Some(object) = app
+        .doc
+        .scene
+        .selected()
+        .and_then(|id| app.doc.scene.get(id))
+    {
+        cut.centre_on(object.id, object);
+    }
+    cut.in_hand = true;
+    let mut status = crate::status::Status::default();
+    while cut.poll(&mut app.doc.scene, &mut status) {
+        std::thread::yield_now();
+    }
+}
+
+/// A magnet wider than the cube and pins longer than it is deep: what does not fit and what
+/// is built smaller, each with what would fit under its size.
+#[test]
+fn the_cut_tool_with_a_joint_that_does_not_fit() {
+    use core_joint::JointKind;
+
+    let mut results = SnapshotResults::new();
+    for (name, kind) in [
+        ("tool_cut_magnet_too_wide", JointKind::Magnets),
+        ("tool_cut_pins_too_long", JointKind::Pins),
+    ] {
+        let mut app = pictured();
+        app.tool = Tool::Cut;
+        let joints = &mut app.tools.cut.state.joints;
+        joints.kind = Some(kind);
+        joints.magnets.diameter_mm = 30.0;
+        joints.pegs.auto_size = false;
+        joints.pegs.length_mm = 12.0;
+        fits_read(&mut app);
         results.extend(picture(name, app));
     }
 }

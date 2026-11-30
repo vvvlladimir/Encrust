@@ -74,7 +74,7 @@ fn pins_stand_on_the_lower_half_and_sockets_go_into_the_upper() {
         solid: None,
     };
     let joined = join(halves, &joints(JointKind::Pins, fixed_pegs())).expect("a block joins");
-    assert_eq!((joined.placed, joined.bare), (2, 0));
+    assert_eq!((joined.fit.placed, joined.fit.bare), (2, 0));
 
     let top = joined
         .below
@@ -112,7 +112,7 @@ fn an_automatic_pin_is_half_as_wide_as_the_face_it_stands_on() {
         ..Pegs::default()
     };
     let joined = join(halves, &joints(JointKind::Pins, pegs)).expect("a block joins");
-    assert!(joined.placed > 0, "a 10 mm wide face holds a pin");
+    assert!(joined.fit.placed > 0, "a 10 mm wide face holds a pin");
     let top = joined
         .below
         .vertices
@@ -188,7 +188,7 @@ fn magnets_sit_in_sockets_their_own_size_either_side() {
         solid: None,
     };
     let joined = join(halves, &joints(JointKind::Magnets, Pegs::default())).expect("a block joins");
-    assert_eq!(joined.placed, 2);
+    assert_eq!(joined.fit.placed, 2);
     // A 5 by 2 mm magnet with 0.1 mm round it and under it.
     let taken = 4000.0 - solid_volume(&joined.above, "the upper half");
     near(
@@ -211,7 +211,7 @@ fn a_hollow_model_carries_its_pins_on_pillars_over_the_cavity() {
     let lower_before = signed_volume(&halves.cut.below);
     let joined = join(halves, &joints(JointKind::Pins, fixed_pegs())).expect("a shell joins");
     assert_eq!(
-        joined.placed, 2,
+        joined.fit.placed, 2,
         "the 2 mm wall alone is too thin for a 4 mm pin"
     );
     let gained = solid_volume(&joined.below, "the lower half") - lower_before;
@@ -250,7 +250,7 @@ fn a_thin_wall_cut_beside_a_thick_body_still_takes_a_key() {
     };
     let joined = join(halves, &key).expect("a shell and a block join");
     // The 20 mm body must not hold the 1.4 mm wall's tongue to its own 0.9 mm inset.
-    assert_eq!((joined.placed, joined.bare), (2, 0));
+    assert_eq!((joined.fit.placed, joined.fit.bare), (2, 0));
 }
 
 #[test]
@@ -271,7 +271,7 @@ fn a_thin_shell_takes_a_key_round_its_wall() {
         },
     )
     .expect("a shell joins");
-    assert_eq!((joined.placed, joined.bare), (1, 0));
+    assert_eq!((joined.fit.placed, joined.fit.bare), (1, 0));
     // The 2 mm wall narrows the 1.2 mm tongue to its middle 1 mm, 2 mm high, round a
     // 2 × (38 + 8) = 92 mm ring; the 0.1 mm grid reads each side to half a cell.
     let tongue = solid_volume(&joined.below, "the lower half") - lower_before;
@@ -294,7 +294,7 @@ fn a_face_too_thin_for_a_peg_is_left_as_it_was() {
         solid: None,
     };
     let joined = join(halves, &joints(JointKind::Pins, fixed_pegs())).expect("nothing to build");
-    assert_eq!((joined.placed, joined.bare), (0, 1));
+    assert_eq!((joined.fit.placed, joined.fit.bare), (0, 1));
     near(
         signed_volume(&joined.below),
         1200.0,
@@ -377,5 +377,5 @@ fn a_plane_that_misses_the_model_cuts_nothing_and_one_through_it_joins_the_halve
     )
     .expect("the plane crosses the block");
     assert!(cut.unjoined.is_none(), "a block takes pins");
-    assert!(cut.joined.placed > 0);
+    assert!(cut.joined.fit.placed > 0);
 }

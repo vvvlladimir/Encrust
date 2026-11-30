@@ -30,7 +30,6 @@ pub enum Joint {
 /// What joins the two sides of a cut, as `--joint` and its flags.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Joining {
-    /// A key only across a plane.
     pub joint: Option<Joint>,
     /// Pegs or magnets on each separate piece of the cut face.
     #[serde(default, skip_serializing_if = "Option::is_none")]

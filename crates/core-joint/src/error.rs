@@ -17,10 +17,6 @@ pub enum JointError {
     #[error("the seam does not come apart along one direction")]
     NotRelief,
 
-    /// A key asked on a curved seam, which only takes pins, dowels or magnets.
-    #[error("a key runs only round a flat cut")]
-    CurvedKey,
-
     /// A half, or the model it was cut from, is not a solid the boolean can read, or the
     /// boolean failed on it.
     #[error("the joint could not be built into the halves: {0}")]

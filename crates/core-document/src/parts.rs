@@ -52,6 +52,7 @@ pub(crate) fn apply_parts(
             parts,
             placed: done.placed,
             unjoined: done.unjoined,
+            short: done.short,
             failed: done.failed,
             mended,
         },
@@ -91,6 +92,7 @@ struct Cutting {
     loose: Vec<Dowel>,
     placed: usize,
     unjoined: usize,
+    short: usize,
     /// The loops that cut nothing, by their place in the loops.
     failed: Vec<usize>,
 }
@@ -189,7 +191,9 @@ impl Cutting {
         self.pieces.push(joined.above);
         self.bvhs.push(None);
         self.loose.extend(joined.loose);
-        self.placed += joined.placed;
+        let fit = &joined.fit;
+        self.placed += fit.placed;
+        self.short += usize::from(fit.placed < fit.asked || !fit.changes.is_empty());
         self.unjoined += usize::from(done.unjoined.is_some());
     }
 

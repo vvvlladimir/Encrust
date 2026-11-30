@@ -1,6 +1,5 @@
 //! The plate drawn each frame, and the ghost of what a click would place or a drag carries.
 
-use super::cut_line;
 use super::hollow::{blocker_ghost, channel_point_ghost, drain_ghost};
 use super::marks::marked;
 use super::overlays::{cut_line, draw_axis_letters};
@@ -8,6 +7,7 @@ use super::picking::{aims_elsewhere, material_under, printed_under, surface_unde
 use super::support_ghost::cached_support_ghost;
 use super::supports::carried_ghost;
 use super::{GHOST_OPACITY, levels, picks_instead, text};
+use super::{cut_joint, cut_line};
 use crate::drain::Placing;
 use crate::panels::{Window, section};
 use crate::relief::ReliefMode;
@@ -18,14 +18,22 @@ use crate::viewport_input::Pointer;
 use crate::workspace::Tool;
 use core_geometry::PlacedHit;
 
-/// What a click would put down under a resting cursor, drawn see-through as not placed yet.
-/// Alt shows nothing: it takes away instead.
-pub(super) fn ghost(
+/// Everything drawn over the plate that is not on it yet: the joint of the cut the tool is set
+/// to, and what a click would put down.
+pub(super) fn ghosts(
     ui: &egui::Ui,
     window: &Window,
     rect: egui::Rect,
     pointer: &Pointer,
-) -> Option<Ghost> {
+) -> Vec<Ghost> {
+    let mut ghosts = cut_joint::ghosts(window);
+    ghosts.extend(ghost(ui, window, rect, pointer));
+    ghosts
+}
+
+/// What a click would put down under a resting cursor, drawn see-through as not placed yet.
+/// Alt shows nothing: it takes away instead.
+fn ghost(ui: &egui::Ui, window: &Window, rect: egui::Rect, pointer: &Pointer) -> Option<Ghost> {
     if let Some(carried) = carried_ghost(window) {
         return Some(carried);
     }
@@ -90,12 +98,7 @@ pub(super) fn faded(
 }
 
 /// Hands the 3D pass its frame: the models, the plate, the section and the shading.
-pub(super) fn paint_plate(
-    ui: &egui::Ui,
-    window: &mut Window,
-    rect: egui::Rect,
-    ghost: Option<&Ghost>,
-) {
+pub(super) fn paint_plate(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, ghosts: &[Ghost]) {
     let textures = (*window.tool == Tool::Relief
         && window.tools.relief.mode == ReliefMode::Texture)
         .then(|| window.tools.relief.textures(&window.doc.scene));
@@ -120,11 +123,14 @@ pub(super) fn paint_plate(
         && window.tools.repair.mode == crate::repair::RepairMode::Model)
         .then(|| window.doc.repairs.shells.stand_in(&window.doc.scene))
         .flatten();
+    let mut options = window.view.options;
+    // A joint stands inside the model, so the model is seen through while one is shown.
+    options.xray |= cut_joint::shows(window);
     let callback = ViewportCallback::new(
         &window.doc.scene,
         &window.doc.plate,
         &window.view.camera,
-        window.view.options,
+        options,
         Shading {
             overhang_deg,
             section_mm,
@@ -136,7 +142,7 @@ pub(super) fn paint_plate(
             textures: textures.as_ref(),
             cut_line: cut_line(window),
             hidden_groups: &hidden_groups,
-            ghost,
+            ghosts,
             light: Some(&levels.light),
             stand_in: stand_in.as_ref().map(|(id, mesh)| (*id, mesh)),
             print_look: window.view.options.render.then(|| PrintLook {
