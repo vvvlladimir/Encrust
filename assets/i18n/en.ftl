@@ -146,9 +146,6 @@ cut-joint-flip = On the upper half
 cut-joint-flip-note = What stands on the lower half stands on the upper one instead. Across a line, the upper half is the part.
 cut-place-by-hand = Place by hand
 cut-place-by-hand-note = Click the seam to add a fixing, drag one to move it, click one with Alt to remove it. A red one does not fit where it is and is left out.
-cut-ball-brittle = Needs a tough resin
-cut-ball-brittle-why = An ordinary resin cracks when the ball is pushed into the cup.
-cut-rod-cut = Cut the rod
 # $lengths is one length, or several apart by a dot, each with its unit.
 cut-rod-length =
     { $count ->

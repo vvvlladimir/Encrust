@@ -93,7 +93,7 @@ pub fn refusal_label(why: Refusal) -> String {
 }
 
 /// How long to cut the metal rods, where the joint takes any.
-pub fn rod_note(fit: &Fit) -> Option<String> {
+fn rod_note(fit: &Fit) -> Option<String> {
     let (first, rest) = fit.rods_mm.split_first()?;
     let same = rest.iter().all(|mm| (mm - first).abs() < 0.05);
     let lengths: Vec<String> = match same {

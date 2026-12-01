@@ -18,13 +18,13 @@ Part of [what Encrust can do](../features.md).
   - **magnets**: a socket in each half for every disc magnet, sized to the magnet, with
     0.4 mm of wall round it where 0.8 mm leaves no room;
   - **metal rod**: a hole in each half for brass rod or a paper clip, for a limb too thin for
-    a pin; the window, the notice and the report say how long to cut it;
+    a pin; the notice after the cut and the report say how long to cut it;
   - **key**: a tongue round the cut face of the lower half that goes into a groove in the
     upper, for hollow walls too thin for a peg;
   - **dovetail**: a rail across a flat cut, wider at its top, that the halves slide along from
     one end, which is flush with the model; it runs the long way of the face, or turned as you set;
   - **ball joint**: a ball on one half held in a cup in the other, for a part that turns and
-    leans over by an angle you set. It needs a tough resin, and the window says so.
+    leans over by an angle you set. It needs a tough resin.
 - Pins, dowels and cones are **round, D-shaped, hexagonal, square or triangular**, turned as you
   set; all but the round one keep the halves from turning on a single one. What stands on the
   lower half can be put **on the upper half** instead.
