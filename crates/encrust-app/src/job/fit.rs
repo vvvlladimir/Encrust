@@ -69,18 +69,22 @@ fn read(request: &FitRequest, stop: &AtomicBool) -> FitRead {
             None => return FitRead::Nothing,
         },
     };
-    let fit = held.and_then(|held| Ok((held.fit(&request.joints)?, held)));
-    match fit {
-        Ok(((fit, shown), held)) => {
+    match held {
+        Ok(held) => read_on(held, request.face.clone(), &request.joints),
+        Err(error) => FitRead::Unjoined(error),
+    }
+}
+
+/// What the cut `held` takes of `joints`; `face` is its seam where an earlier read drew it.
+pub(super) fn read_on(held: Arc<Joinable>, face: Option<Arc<Mesh>>, joints: &Joints) -> FitRead {
+    match held.fit(joints) {
+        Ok((fit, shown)) => {
             let some = |mesh: Mesh| (!mesh.faces.is_empty()).then(|| Arc::new(mesh));
             FitRead::Fits(FitShown {
                 fit,
                 stands: some(shown.stands),
                 refused: some(shown.refused),
-                face: match &request.face {
-                    Some(face) => Arc::clone(face),
-                    None => Arc::new(held.face()),
-                },
+                face: face.unwrap_or_else(|| Arc::new(held.face())),
                 held,
             })
         }

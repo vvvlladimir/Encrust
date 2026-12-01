@@ -14,6 +14,7 @@ mod measure;
 mod meeting;
 mod orient;
 mod parts;
+mod parts_fit;
 mod pipeline;
 mod place;
 mod plate;
@@ -61,6 +62,7 @@ pub use parts::{
 };
 #[cfg(test)]
 pub use parts::{level_of, paintable_of};
+pub use parts_fit::{PartsFitJob, PartsFitRead, PartsFitRequest, spawn_parts_fit};
 #[cfg(target_arch = "wasm32")]
 pub use pipeline::run_into;
 pub use pipeline::{SliceRequest, worker_threads};

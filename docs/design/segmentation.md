@@ -72,12 +72,25 @@ largest, the rest taken face by face by the part across the longest edge.
 bordering another, the smallest with one neighbour left, or the smallest of all on a ring.
 A part's loop is its border with the parts not yet taken off, chained into closed loops or
 arcs; an arc ends where an earlier part was cut off, and the cut's walk over the surface
-closes it across that seam. Points are kept 2 mm apart, closer on a loop under 16 mm.
+closes it across that seam. A border runs round faces, so each of its corners first moves to
+the middle of the border 1 mm to either side, less on a short loop or near an arc's end, and
+back onto the surface (`loops/even.rs`). Points are kept 2 mm apart, closer on a loop under 16 mm.
 
 A part with one loop also gets the same loop moved into it (`loops/inward.rs`): the line
 where the distance over its faces from the border reaches a quarter, a half and the whole of
 the loop's radius. A loop round a fold sits on a saddle, and its film carried out flat can
 slice into the rest; a ring further along the limb is square to it.
+
+## Drawn borders
+
+`outlines` (`outline.rs`) draws a painting with its borders through the faces, not round them.
+A vertex where parts meet holds each by its share of the faces there; the shares of the
+vertices within three faces are evened out three times with those of the faces round them
+(`outline/weights.rs`). Across a face they run linearly, and each part is drawn where its share
+is the largest: a convex piece, clipped by every other part in turn (`outline/piece.rs`). The
+pieces cover the face, and both parts beside a border draw the same line. A patch no corner of
+which is still mostly its own part's would vanish, so it is drawn as its faces. What each face
+is painted as, and so what the cut reads, is untouched.
 
 ## Cutting
 
@@ -99,12 +112,31 @@ loop with its inward rings, so a painting edited by hand cuts as the found one w
 moved point drops a loop's rings, and a drawn loop has none. `--parts-loops` reads the same.
 The painted model is drawn as its parts' faces, level with the surface, in place of the model
 (`highlight::Painted`), as the Line mode's two sides are. A ticked part takes the selection's
-colour, and at the Parts step its border, kept with its patch, is marked as wide lines; past it
+colour, and at the Parts step its border as drawn, kept with its patch, is marked as wide lines; past it
 every cut is instead, hidden by the model, and only what is seen can be clicked. Each is walked over the
 surface off the thread (`walked_along`, the cut's own walk), straight between its points until
 then; an arc, its ends apart, stays open. The mode's drawn line is its own, not the Line mode's. `core-document`'s `read_shape` and
 `painted_at` count the reading and the painting for the window's card and stop between steps.
 Nothing of the painting is written to a project; precision and the brush are `CutState`'s.
+
+A stroke draws only the faces it paints, as patches of their own over the parts; once it is let
+go of, the parts it changed and those beside are read again off the thread and the patches go
+(`painting/drawn.rs`). On a ball of a million faces a frame of a stroke takes 0.4–1.8 ms, where
+building its parts' patches again took 42 ms before the upload.
+
+At the Joints step every cut is made off the thread with nothing joined (`joinable_parts`, the
+cut's own turn and rings) and kept while the step shows, so that another joint only asks the
+seams again, each cut's own alone where one is changed. A cut comes after others have taken
+their sockets out, which the preview leaves in: a fixing can come out shorter than shown.
+
+### Undo
+
+The Parts mode keeps the painting, the cuts and the line being drawn as they stood before the
+first edit of a gesture (`kept.rs`); the history takes that for an entry among the plate's and
+the tools' (`undo/parts.rs`). The faces are kept in runs of 4096, those unchanged since the
+last state shared with it. A state put back has the number it had, so the loops found for it
+stand. Once the model moves or is cut, the painting is put by with its cuts, and an undo that
+brings the model back brings them too; the entries of a painting held nowhere are dropped.
 
 ### A moved cut
 

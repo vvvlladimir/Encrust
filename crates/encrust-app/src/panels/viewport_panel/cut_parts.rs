@@ -6,7 +6,7 @@ use std::sync::Arc;
 use core_geometry::Transform;
 
 use crate::cut::CutMode;
-use crate::cut::parts::{PartsStep, PartsTool};
+use crate::cut::parts::{PartsStep, PartsTool, Stroke};
 use crate::highlight::{FaceMark, Painted};
 use crate::panels::Window;
 use crate::scene::SceneObject;
@@ -78,20 +78,23 @@ pub(super) fn stroke(
             && !pointer.command
             && !window.view.gizmo.is_focused()
     }) else {
-        window.tools.cut.parts.stroke = (false, None);
+        window.tools.cut.parts.stroke = Stroke::default();
         return false;
     };
     let cursor = egui::Pos2::new(position.x, position.y);
-    let (mut going, last) = window.tools.cut.parts.stroke;
     if pointer.pressed {
-        going = surface_under(window, viewport, cursor).is_some();
+        window.tools.cut.parts.stroke = Stroke {
+            going: surface_under(window, viewport, cursor).is_some(),
+            last: None,
+            erase: ui.input(|input| input.modifiers.alt),
+        };
     }
+    let Stroke { going, last, erase } = window.tools.cut.parts.stroke;
     if !going {
         return false;
     }
-    let erase = ui.input(|input| input.modifiers.alt);
     let radius_mm = window.tools.cut.state.brush_radius_mm;
-    let from = last.filter(|_| !pointer.pressed).unwrap_or(position);
+    let from = last.unwrap_or(position);
     for (at, along) in daubs(from, position).enumerate() {
         let Some((_, hit)) = surface_under(window, viewport, along) else {
             continue;
@@ -99,7 +102,11 @@ pub(super) fn stroke(
         let starting = pointer.pressed && at == 0;
         (window.tools.cut.parts).brush(hit.point, radius_mm, erase, starting);
     }
-    window.tools.cut.parts.stroke = (true, Some(position));
+    let parts = &mut window.tools.cut.parts;
+    parts.stroke.last = Some(position);
+    if let Some(painting) = parts.painting_mut() {
+        painting.draw_daubs();
+    }
     true
 }
 
@@ -108,21 +115,23 @@ pub(super) fn stroke(
 pub(super) fn painted(window: &Window) -> Option<Painted> {
     let (parts, object) = in_parts(window)?;
     let painting = parts.painting(object)?;
-    let patches = painting.parts().filter_map(|(label, _)| {
+    let patches = painting.drawn().patches().map(|(label, mesh)| {
         let colour = match parts.hovered {
             Some(hovered) if hovered != label => theme::scene().object,
             None if parts.checked.contains(&label) => theme::scene().selected,
             _ => theme::segment_tint(label as usize),
         };
-        Some(FaceMark {
-            mesh: Arc::clone(painting.patch(label)?),
+        FaceMark {
+            mesh: Arc::clone(mesh),
             transform: Transform::default(),
             colour,
-        })
+        }
     });
-    Some(Painted {
+    let patches: Vec<FaceMark> = patches.collect();
+    // Until the parts are first read the model is drawn as itself.
+    (!patches.is_empty()).then_some(Painted {
         id: object.id,
-        patches: patches.collect(),
+        patches,
         drilled: true,
     })
 }

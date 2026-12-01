@@ -30,23 +30,26 @@ struct Asked {
 impl Asked {
     /// Whether it is the cut `wanted` asks of, whatever the joint.
     fn same_cut(&self, wanted: &Wanted) -> bool {
-        let same = |a: &Option<Arc<Mesh>>, b: &Option<Arc<Mesh>>| match (a, b) {
-            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
-            (None, None) => true,
-            _ => false,
-        };
         let (held, now) = (&self.model, &wanted.model);
-        self.id == wanted.id
-            && self.by == wanted.by
-            && held.transform == now.transform
-            && Arc::ptr_eq(&held.printed, &now.printed)
-            && same(&held.cuts, &now.cuts)
-            && same(&held.solid, &now.solid)
+        self.id == wanted.id && self.by == wanted.by && is_same_model(held, now)
     }
 
     fn is(&self, wanted: &Wanted) -> bool {
         self.joints == wanted.joints && self.same_cut(wanted)
     }
+}
+
+/// Whether two cuts start from the same bodies, standing alike.
+pub(super) fn is_same_model(held: &CutModel, now: &CutModel) -> bool {
+    let same = |a: &Option<Arc<Mesh>>, b: &Option<Arc<Mesh>>| match (a, b) {
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        (None, None) => true,
+        _ => false,
+    };
+    held.transform == now.transform
+        && Arc::ptr_eq(&held.printed, &now.printed)
+        && same(&held.cuts, &now.cuts)
+        && same(&held.solid, &now.solid)
 }
 
 /// The last read, and the one under way.

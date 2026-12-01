@@ -1,15 +1,17 @@
 //! Each part's border with the parts left as loops of points a cut can follow, one about every
 //! `LOOP_STEP_MM`; the cut walks over the surface between them, which pulls the loop taut.
 
-use core_geometry::{FastMap, Mesh, Scalar, Vec3};
+use core_geometry::{Bvh, FastMap, Mesh, Scalar, Vec3};
 use rayon::prelude::*;
 
 use crate::faces::FaceGraph;
 use crate::order::cutting_order;
 use crate::segmentation::Segments;
 
+mod even;
 mod inward;
 
+use even::evened;
 use inward::inward_edges;
 
 /// How far apart a loop's points are kept, mm, at most.
@@ -41,8 +43,9 @@ pub fn cut_loops(mesh: &Mesh, segments: &Segments) -> Vec<PartLoop> {
         gone[part as usize] = true;
         let chains = chained(&parted.edges_left(part, &gone));
         let lone = chains.len() == 1;
-        for (corners, beside) in chains {
-            let points = parted.points_of(&corners);
+        for chain in chains {
+            let beside = chain.beside;
+            let points = parted.points_of(&chain);
             if points.len() < 3 {
                 continue;
             }
@@ -70,6 +73,7 @@ struct Parted<'m> {
     neighbours: Vec<Vec<u32>>,
     areas_mm2: Vec<Scalar>,
     faces_of: Vec<Vec<usize>>,
+    bvh: Bvh,
 }
 
 impl<'m> Parted<'m> {
@@ -94,6 +98,7 @@ impl<'m> Parted<'m> {
             neighbours,
             areas_mm2,
             faces_of,
+            bvh: Bvh::build(mesh),
         }
     }
 
@@ -130,17 +135,21 @@ impl<'m> Parted<'m> {
             .filter_map(|ring| {
                 let tagged: Vec<([u32; 2], u32)> =
                     ring.iter().map(|edge| (*edge, beside)).collect();
-                let (longest, _) = chained(&tagged)
-                    .into_iter()
-                    .max_by_key(|(chain, _)| chain.len())?;
+                let longest =
+                    (chained(&tagged).into_iter()).max_by_key(|chain| chain.corners.len())?;
                 Some(self.points_of(&longest)).filter(|points| points.len() >= 3)
             })
             .collect()
     }
 
-    fn points_of(&self, corners: &[u32]) -> Vec<Vec3> {
+    /// The points of a loop along `chain`, the teeth of the faces it runs round evened out.
+    fn points_of(&self, chain: &Chain) -> Vec<Vec3> {
         let vertices = &self.graph.mesh.vertices;
-        thinned(corners.iter().map(|at| vertices[*at as usize]).collect())
+        let corners: Vec<Vec3> = (chain.corners.iter())
+            .map(|at| vertices[*at as usize])
+            .collect();
+        let half_mm = loop_step_mm(&corners) / 2.0;
+        thinned(evened(&corners, chain.closed, half_mm, &self.bvh))
     }
 }
 
@@ -171,9 +180,16 @@ fn border_edges(graph: &FaceGraph<'_>, segments: &Segments) -> FastMap<[u32; 2],
         })
 }
 
-/// The chains `edges` make, each as its corners and the part it borders most: arcs from
-/// where one starts first, then closed loops.
-fn chained(edges: &[([u32; 2], u32)]) -> Vec<(Vec<u32>, u32)> {
+/// A run of border edges.
+struct Chain {
+    corners: Vec<u32>,
+    /// The part it borders along most of its length.
+    beside: u32,
+    closed: bool,
+}
+
+/// The chains `edges` make: arcs from where one starts first, then closed loops.
+fn chained(edges: &[([u32; 2], u32)]) -> Vec<Chain> {
     let mut sorted = edges.to_vec();
     sorted.sort_unstable();
     let mut next: FastMap<u32, Vec<([u32; 2], u32)>> = FastMap::default();
@@ -188,6 +204,7 @@ fn chained(edges: &[([u32; 2], u32)]) -> Vec<(Vec<u32>, u32)> {
     for start in starts {
         let mut chain = vec![start];
         let mut beside: FastMap<u32, usize> = FastMap::default();
+        let mut closed = false;
         // Each step takes an edge out of `next`, so the walk ends within the edges' count.
         while let Some(([_, to], other)) = next
             .get_mut(chain.last().unwrap_or(&start))
@@ -195,6 +212,7 @@ fn chained(edges: &[([u32; 2], u32)]) -> Vec<(Vec<u32>, u32)> {
         {
             *beside.entry(other).or_default() += 1;
             if to == start {
+                closed = true;
                 break;
             }
             chain.push(to);
@@ -203,16 +221,24 @@ fn chained(edges: &[([u32; 2], u32)]) -> Vec<(Vec<u32>, u32)> {
             .into_iter()
             .max_by_key(|(other, count)| (*count, std::cmp::Reverse(*other)));
         if let (true, Some((other, _))) = (chain.len() >= 3, most) {
-            chains.push((chain, other));
+            chains.push(Chain {
+                corners: chain,
+                beside: other,
+                closed,
+            });
         }
     }
     chains
 }
 
+fn loop_step_mm(points: &[Vec3]) -> Scalar {
+    LOOP_STEP_MM.min(perimeter_mm(points) / FEWEST_POINTS)
+}
+
 /// A closed loop's points kept `LOOP_STEP_MM` apart, closer on a loop too short for
 /// `FEWEST_POINTS` of them.
 fn thinned(all: Vec<Vec3>) -> Vec<Vec3> {
-    let step_mm = LOOP_STEP_MM.min(perimeter_mm(&all) / FEWEST_POINTS);
+    let step_mm = loop_step_mm(&all);
     let mut kept: Vec<Vec3> = Vec::new();
     for point in all {
         if kept

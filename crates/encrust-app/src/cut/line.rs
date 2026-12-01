@@ -59,7 +59,44 @@ pub struct DrawnLine {
     reading: Option<(Read, LineReadJob)>,
 }
 
+/// A line as it was drawn, for the history.
+#[derive(Debug, Clone)]
+pub struct LineKept {
+    on: Option<Taken>,
+    points: Vec<Vec3>,
+    closed: bool,
+    toward: Vec3,
+}
+
+impl PartialEq for LineKept {
+    fn eq(&self, other: &Self) -> bool {
+        (&self.points, self.closed) == (&other.points, other.closed)
+    }
+}
+
 impl DrawnLine {
+    /// The line as it is drawn, to put back.
+    pub fn keep(&self) -> LineKept {
+        LineKept {
+            on: self.on.clone(),
+            points: self.points.clone(),
+            closed: self.closed,
+            toward: self.toward,
+        }
+    }
+
+    /// Draws the line `kept` again.
+    pub fn put_back(&mut self, kept: LineKept) {
+        *self = Self {
+            on: kept.on,
+            points: kept.points,
+            closed: kept.closed,
+            toward: kept.toward,
+            drawn: self.drawn + 1,
+            ..Self::default()
+        };
+    }
+
     /// Whether the line is drawn on `object` as it is now.
     pub fn is_on(&self, object: &SceneObject) -> bool {
         self.on.as_ref().is_some_and(|on| on.is_model(object))

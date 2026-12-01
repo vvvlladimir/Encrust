@@ -70,7 +70,11 @@ fn painted(ui: &mut egui::Ui, cut: &mut CutTool, object: &SceneObject, plate: &B
     }
     let is_painted = cut.parts.painting(object).is_some();
     if !is_painted || cut.parts.step == PartsStep::Parts {
-        precision(ui, &mut cut.state.precision);
+        let mut chosen = cut.precision(object);
+        precision(ui, &mut chosen);
+        if chosen != cut.precision(object) {
+            cut.set_precision(object, chosen);
+        }
     }
     if !is_painted {
         return;
@@ -256,13 +260,28 @@ fn joints(ui: &mut egui::Ui, cut: &mut CutTool) {
             .show(ui, &mut for_which);
     });
     cut.parts.joints_for = for_which;
-    let all = cut.state.joints.clone();
-    let own = (chosen.filter(|_| for_which == JointsFor::Chosen))
-        .and_then(|index| cut.parts.cuts.get_mut(index));
-    let set = match own {
-        Some(own) => own.joints.get_or_insert(all),
-        None => &mut cut.state.joints,
-    };
-    joints_of(ui, set, true, (None, None));
+    let own = chosen.filter(|_| for_which == JointsFor::Chosen);
+    match own {
+        Some(index) => own_joints(ui, cut, index),
+        None => _ = joints_of(ui, &mut cut.state.joints, true, (None, None)),
+    }
     describe(ui, &tr!("cut-parts-joints-note"));
+}
+
+/// Cut `index`'s own joints, those of every cut until they are set otherwise.
+fn own_joints(ui: &mut egui::Ui, cut: &mut CutTool, index: usize) {
+    let all = &cut.state.joints;
+    let held = cut
+        .parts
+        .cuts
+        .get(index)
+        .and_then(|cut| cut.joints.as_ref());
+    let mut set = held.unwrap_or(all).clone();
+    let before = set.clone();
+    let read = cut.parts.fit_of(index, &set).cloned();
+    joints_of(ui, &mut set, true, (read.as_ref(), None));
+    if set != before {
+        let own = (set != *all).then_some(set);
+        cut.parts.set_joints(index, own);
+    }
 }

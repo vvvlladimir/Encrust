@@ -74,12 +74,13 @@ fn a_painting_given_up_leaves_the_model_as_it_was_painted() {
 
     paint(&mut tool, &mut scene, id);
     let middle = tool.state.precision;
-    tool.state.precision = PartsPrecision::High;
+    let object = scene.get(id).expect("the body is on the plate");
+    tool.set_precision(object, PartsPrecision::High);
     tool.poll(&mut scene, &mut Status::default());
     tool.cancel_painting(&mut Status::default());
     settle(&mut tool, &mut scene);
 
-    assert_eq!(tool.state.precision, middle, "the precision goes back");
+    assert_eq!(tool.state.precision, middle, "the precision stands");
     let object = scene.get(id).expect("the body is on the plate");
     let painting = tool.parts.painting(object).expect("still painted");
     assert_eq!(painting.precision(), middle);
@@ -119,13 +120,15 @@ fn another_precision_is_painted_off_the_drawing_thread_and_kept_to_go_back_to() 
     let mut tool = in_parts();
     paint(&mut tool, &mut scene, id);
 
-    tool.state.precision = core_edit::PartsPrecision::High;
+    let object = scene.get(id).expect("the body is on the plate");
+    tool.set_precision(object, PartsPrecision::High);
     settle(&mut tool, &mut scene);
     let object = scene.get(id).expect("the body is on the plate");
     let painting = tool.parts.painting(object).expect("painted");
     assert_eq!(painting.precision(), core_edit::PartsPrecision::High);
 
-    tool.state.precision = core_edit::PartsPrecision::Middle;
+    assert_eq!(tool.state.precision, PartsPrecision::High, "the tool's too");
+    tool.set_precision(object, PartsPrecision::Middle);
     tool.poll(&mut scene, &mut Status::default());
     let object = scene.get(id).expect("the body is on the plate");
     let painting = tool.parts.painting(object).expect("painted");

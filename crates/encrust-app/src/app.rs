@@ -304,6 +304,7 @@ impl SlicerApp {
         );
         self.doc.drilling.start(&self.doc.scene, frame.settled);
         self.doc.meeting.start(&self.doc.scene, frame.settled);
+        (self.doc.history).observe_parts(&mut self.tools.cut, frame);
         self.doc.history.observe(
             &self.doc.scene,
             &ToolSettings::of(&self.tools, &self.machine.slicing),

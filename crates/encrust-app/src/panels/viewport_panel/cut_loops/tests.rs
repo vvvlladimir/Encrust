@@ -82,7 +82,11 @@ fn a_click_off_every_cut_picks_the_part_and_marks_its_border_at_the_parts_step_a
 
     let label = *(window.tools.cut.parts.checked.first()).expect("a part is ticked");
     let (parts, object) = in_parts(&window).expect("the body is in the Parts mode");
-    let border = parts.painting(object).expect("painted").border(label);
+    let border = parts
+        .painting(object)
+        .expect("painted")
+        .drawn()
+        .border(label);
     assert!(!border.is_empty(), "it borders the neck");
     let cuts: Vec<[Vec3; 2]> = (parts.cuts.iter()).flat_map(PartCut::pieces).collect();
     assert_eq!(marked(&window).edges[0].edges, cuts, "the cuts alone");

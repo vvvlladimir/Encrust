@@ -3,6 +3,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
+use crate::cut::parts::Kept;
 use crate::scene::{Scene, SceneObject};
 use crate::slicing::Slicing;
 use crate::state::Tools;
@@ -25,20 +26,22 @@ enum Step {
     /// models up by its thickness. Two entries would be taken back one at a time, and the
     /// half left behind would redo the other.
     Both(Scene, Box<ToolSettings>),
+    /// What was painted and cut in the Cut tool's Parts mode, which is in neither.
+    Parts(Box<Kept>),
 }
 
 impl Step {
     fn scene_mut(&mut self) -> Option<&mut Scene> {
         match self {
             Self::Plate(scene) | Self::Both(scene, _) => Some(scene),
-            Self::Tools(_) => None,
+            Self::Tools(_) | Self::Parts(_) => None,
         }
     }
 
     fn scene(&self) -> Option<&Scene> {
         match self {
             Self::Plate(scene) | Self::Both(scene, _) => Some(scene),
-            Self::Tools(_) => None,
+            Self::Tools(_) | Self::Parts(_) => None,
         }
     }
 }
@@ -242,11 +245,14 @@ impl History {
         if self.held {
             return false;
         }
+        self.forget_parts(&tools.cut.parts);
         let Some((id, previous)) = self.past.pop_back() else {
             return false;
         };
         self.plate_changed(previous.scene().is_some());
-        let held = self.put_back(previous, scene, tools, slicing);
+        let Some(held) = self.put_back(previous, scene, tools, slicing) else {
+            return false;
+        };
         self.follow_up(scene, tools);
         self.future.push((id, held));
         true
@@ -257,11 +263,14 @@ impl History {
         if self.held {
             return false;
         }
+        self.forget_parts(&tools.cut.parts);
         let Some((id, next)) = self.future.pop() else {
             return false;
         };
         self.plate_changed(next.scene().is_some());
-        let held = self.put_back(next, scene, tools, slicing);
+        let Some(held) = self.put_back(next, scene, tools, slicing) else {
+            return false;
+        };
         self.follow_up(scene, tools);
         self.past.push_back((id, held));
         true
@@ -276,15 +285,15 @@ impl History {
     }
 
     /// Puts `step` back, and answers with what the window was holding instead, which is
-    /// the entry the other half of the stack takes.
+    /// the entry the other half of the stack takes; none for parts no longer painted.
     fn put_back(
         &mut self,
         step: Step,
         scene: &mut Scene,
         tools: &mut Tools,
         slicing: &mut Slicing,
-    ) -> Step {
-        match step {
+    ) -> Option<Step> {
+        Some(match step {
             Step::Plate(previous) => {
                 let held = put_scene_back(scene, previous);
                 self.settle(scene);
@@ -296,7 +305,8 @@ impl History {
                 let held_settings = self.put_tools_back(*settings, tools, slicing);
                 Step::Both(held, held_settings)
             }
-        }
+            Step::Parts(kept) => Step::Parts(Box::new(self.put_parts_back(*kept, tools)?)),
+        })
     }
 
     /// Puts the tool values back, and answers with the ones the window was holding.
@@ -447,5 +457,6 @@ fn hash_cavity(object: &SceneObject, hasher: &mut DefaultHasher) {
 
 mod edits;
 mod hold;
+mod parts;
 #[cfg(test)]
 mod tests;

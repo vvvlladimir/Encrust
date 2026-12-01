@@ -1,0 +1,122 @@
+//! What every cut of the Parts mode would take of its joint, read off the drawing thread while
+//! the Joints step shows it.
+
+use core_document::CutModel;
+use core_geometry::CutLine;
+use core_joint::{Drift, Joints};
+
+use super::{PartsStep, PartsTool};
+use crate::cut::cut_model;
+use crate::cut::fitting::is_same_model;
+use crate::job::{FitRead, PartsFitJob, PartsFitRead, PartsFitRequest, spawn_parts_fit};
+use crate::scene::{ObjectId, SceneObject};
+
+/// The cuts asked, and the joints of each.
+#[derive(Debug, Clone)]
+struct Asked {
+    id: ObjectId,
+    model: CutModel,
+    loops: Vec<Vec<CutLine>>,
+    joints: Vec<Joints>,
+}
+
+impl Asked {
+    fn same_cuts(&self, other: &Self) -> bool {
+        self.id == other.id && self.loops == other.loops && is_same_model(&self.model, &other.model)
+    }
+}
+
+/// The last read, and the one under way.
+#[derive(Debug, Default)]
+pub(super) struct Fits {
+    read: Option<(Asked, PartsFitRead)>,
+    reading: Option<(Asked, PartsFitJob)>,
+}
+
+impl Fits {
+    /// Keeps the read up with `wanted`, one job at a time; answers whether one is being read.
+    fn poll(&mut self, wanted: Asked) -> bool {
+        if let Some((asked, job)) = &mut self.reading {
+            let is_wanted = asked.same_cuts(&wanted);
+            if !is_wanted {
+                job.give_up();
+            }
+            let Some(read) = job.poll() else {
+                return true;
+            };
+            if let Some((asked, _)) = self.reading.take().filter(|_| is_wanted) {
+                self.read = Some((asked, read));
+            }
+        }
+        self.read = (self.read.take()).filter(|(asked, _)| asked.same_cuts(&wanted));
+        let read = self.read.as_ref();
+        if read.is_some_and(|(asked, _)| asked.joints == wanted.joints) {
+            return false;
+        }
+        let job = spawn_parts_fit(PartsFitRequest {
+            id: wanted.id,
+            model: wanted.model.clone(),
+            loops: wanted.loops.clone(),
+            joints: wanted.joints.clone(),
+            held: read.map(|(_, read)| read.clone()),
+        });
+        self.reading = Some((wanted, job));
+        true
+    }
+}
+
+impl PartsTool {
+    /// Reads what the cuts of `object` take of their joints, `joints` where they have none of
+    /// their own, at the Joints step alone; answers whether any is being read.
+    pub(in crate::cut) fn poll_fits(
+        &mut self,
+        object: Option<&SceneObject>,
+        joints: &Joints,
+    ) -> bool {
+        let painted = object.filter(|object| self.painting(object).is_some());
+        let shown = painted.filter(|_| self.step == PartsStep::Joints && !self.is_busy());
+        let Some(object) = shown.filter(|_| !self.cuts.is_empty()) else {
+            self.fits = Fits::default();
+            return false;
+        };
+        // A cut being dragged, or the loops found again, would be read only to be thrown away.
+        if self.cuts.is_settling() {
+            return false;
+        }
+        let of =
+            |cut: &super::PartCut| with_drift(cut.joints.as_ref().unwrap_or(joints), joints.drift);
+        let joints: Vec<Joints> = self.cuts.iter().map(of).collect();
+        if joints.iter().all(|joints| joints.kind.is_none()) {
+            self.fits = Fits::default();
+            return false;
+        }
+        self.fits.poll(Asked {
+            id: object.id,
+            model: cut_model(object),
+            loops: self.cuts.loops(),
+            joints,
+        })
+    }
+
+    /// What each cut takes of its joint, in their order, as last read.
+    pub fn fits(&self) -> impl Iterator<Item = &FitRead> {
+        let read = self.fits.read.iter().flat_map(|(_, read)| &read.reads);
+        read.map(|(_, read)| read)
+    }
+
+    /// What cut `index` takes of the kind `joints` is set to; it may be a step behind its sizes.
+    pub fn fit_of(&self, index: usize, joints: &Joints) -> Option<&FitRead> {
+        let (read_for, read) = self.fits.read.as_ref()?.1.reads.get(index)?;
+        (read_for.kind == joints.kind).then_some(read)
+    }
+}
+
+fn with_drift(joints: &Joints, drift: Drift) -> Joints {
+    Joints {
+        drift,
+        ..joints.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests;

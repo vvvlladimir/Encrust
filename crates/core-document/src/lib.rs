@@ -41,8 +41,8 @@ pub use orient::{
     vents_of,
 };
 pub use parts::{
-    PartsAsked, PartsLoop, cut_into_parts, found_loops, loops_between, painted_at, parts_mesh,
-    read_shape,
+    PartsAsked, PartsLoop, cut_into_parts, found_loops, joinable_parts, loops_between, painted_at,
+    parts_mesh, read_shape,
 };
 pub use piece::{Piece, Role};
 pub use placement::{

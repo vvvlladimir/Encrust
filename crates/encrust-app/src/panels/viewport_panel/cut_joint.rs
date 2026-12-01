@@ -1,5 +1,5 @@
-//! The joint of the cut the Cut tool is set to, drawn where it would stand: what goes in, and
-//! what does not fit.
+//! The joint of the cut the Cut tool is set to, or of every cut into parts, drawn where it would
+//! stand: what goes in, and what does not fit.
 
 use std::sync::Arc;
 
@@ -34,13 +34,29 @@ fn shown<'a>(window: &'a Window) -> Option<&'a FitShown> {
 /// What goes in and what does not, each in its colour: seen faint through the model, or as
 /// they stand where the model is itself seen through.
 pub(super) fn ghosts(window: &Window) -> Vec<Ghost> {
-    let Some(shown) = shown(window) else {
+    // The seam itself is seen while fixings are put down on it, and on the cut chosen.
+    let seam = super::cut_spots::places(window);
+    if let Some(shown) = shown(window) {
+        return of_joint(window, shown, seam);
+    }
+    let Some((parts, _)) = super::cut_parts::in_parts(window) else {
         return Vec::new();
     };
+    let chosen = parts.cuts.chosen;
+    (parts.fits().enumerate())
+        .filter_map(|(index, read)| match read {
+            FitRead::Fits(shown) => Some((index, shown)),
+            FitRead::Unjoined(_) | FitRead::Nothing => None,
+        })
+        .flat_map(|(index, shown)| of_joint(window, shown, chosen == Some(index)))
+        .collect()
+}
+
+/// One cut's joint, and its `seam` under it.
+fn of_joint(window: &Window, shown: &FitShown, seam: bool) -> Vec<Ghost> {
     let colors = theme::colors();
     let xray = window.view.options.xray;
-    // The seam itself is seen while fixings are put down on it.
-    let seam = super::cut_spots::places(window).then_some(&shown.face);
+    let seam = seam.then_some(&shown.face);
     let bodies = [
         (seam, theme::scene().cut_line.gamma_multiply(SEAM_OPACITY)),
         (shown.stands.as_ref(), colors.accent),

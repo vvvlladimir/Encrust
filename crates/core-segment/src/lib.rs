@@ -12,6 +12,7 @@ mod heap;
 mod loops;
 mod merge;
 mod order;
+mod outline;
 mod patches;
 mod recut;
 mod segmentation;
@@ -22,6 +23,7 @@ mod watch;
 
 pub use error::SegmentError;
 pub use loops::{PartLoop, cut_loops};
+pub use outline::{Outline, outlines};
 pub use recut::{MovedCut, recut};
 pub use segmentation::{Segmentation, Segments, segment};
 pub use watch::{UNWATCHED, Watch};

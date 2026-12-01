@@ -123,13 +123,11 @@ pub fn act(window: &mut Window, action: Action) {
             window.tools.measure.clear();
         }
         // So does a line the Cut tool is drawing, a point at a time for Backspace.
-        Action::Deselect if draws_a_line(window) => window.tools.cut.line_in_hand_mut().clear(),
-        Action::Remove if draws_a_line(window) => {
-            _ = window.tools.cut.line_in_hand_mut().take_back()
-        }
+        Action::Deselect if draws_a_line(window) => window.tools.cut.edit_line().clear(),
+        Action::Remove if draws_a_line(window) => _ = window.tools.cut.edit_line().take_back(),
         Action::CloseLine => {
             if draws_a_line(window) {
-                window.tools.cut.line_in_hand_mut().close();
+                window.tools.cut.edit_line().close();
             }
         }
         Action::Deselect => {

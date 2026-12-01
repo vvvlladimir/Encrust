@@ -8,7 +8,7 @@ use core_volume::PartSettings;
 
 pub use core_engine::project::Keep;
 
-use core_engine::project::{Axis, CutState};
+use core_engine::project::{Axis, CutState, PartsPrecision};
 
 use crate::i18n::tr;
 use crate::job::{
@@ -236,12 +236,18 @@ impl CutTool {
         }
         let painted = self.in_hand && self.mode == CutMode::Parts;
         let selected = painted.then(|| scene.selected()).flatten();
-        let parting = (self.parts).poll(scene, (selected, self.state.precision), status);
+        let parting = (self.parts).poll(scene, selected, status);
+        if let Some(precision) = self.parts.take_repainted() {
+            self.state.precision = precision;
+        }
         let line_settings = self.state.line;
         let reading = self.line_in_hand_mut().poll(scene, &line_settings);
         let wanted = self.fit_wanted(scene);
         let fitting = self.fitting.poll(wanted);
-        self.is_busy() || parting || reading || fitting
+        let object = selected.and_then(|id| scene.get(id));
+        let joints = self.joints();
+        let parts_fitting = self.parts.poll_fits(object, &joints);
+        self.is_busy() || parting || reading || fitting || parts_fitting
     }
 
     /// The cut the tool is set to with a joint across it, while there is one to ask of.
@@ -297,6 +303,27 @@ impl CutTool {
         }
     }
 
+    /// The line clicks draw, to change: the Parts mode's is kept for the history first.
+    pub fn edit_line(&mut self) -> &mut DrawnLine {
+        if self.mode == CutMode::Parts {
+            self.parts.before_edit();
+        }
+        self.line_in_hand_mut()
+    }
+
+    /// The precision `object` is painted into parts at, or would be.
+    pub fn precision(&self, object: &SceneObject) -> PartsPrecision {
+        (self.parts.precision(object)).unwrap_or(self.state.precision)
+    }
+
+    /// Sets that precision: a painting of `object` is painted again, and takes it once it is.
+    pub fn set_precision(&mut self, object: &SceneObject, precision: PartsPrecision) {
+        match self.parts.painting(object) {
+            Some(_) => self.parts.want(precision),
+            None => self.state.precision = precision,
+        }
+    }
+
     pub fn is_busy(&self) -> bool {
         self.running.is_some() || self.splitting.is_some() || self.parts.is_busy()
     }
@@ -319,9 +346,7 @@ impl CutTool {
 
     /// Gives up on painting the model into parts, which leaves it painted as it was.
     pub fn cancel_painting(&mut self, status: &mut Status) {
-        if let Some(painted) = self.parts.cancel_painting() {
-            self.state.precision = painted;
-        }
+        self.parts.cancel_painting();
         *status = Status::Info(tr!("cut-parts-paint-cancelled"));
     }
 

@@ -15,13 +15,16 @@ use crate::scene::{ObjectId, Scene, SceneObject, Taken};
 use crate::status::Status;
 
 mod cuts;
+mod fits;
 #[cfg(test)]
 pub(crate) mod fixtures;
+mod kept;
 mod landing;
 mod painting;
 mod reading;
 
 pub use cuts::{Cuts, PartCut};
+pub use kept::Kept;
 pub use painting::{Painting, PartFacts};
 
 /// Where the Parts mode is: painting the parts, going over the cuts, or joining them.
@@ -50,8 +53,17 @@ pub struct PartsTool {
     pub joints_for: JointsFor,
     painting: Option<(Taken, Painting)>,
     reading: Option<(Taken, PaintJob)>,
-    /// The painting at another precision, on its way.
+    /// The precision a painting is to be painted at again, and the painting on its way.
+    wanted: Option<PartsPrecision>,
     levelling: Option<LevelJob>,
+    /// A painting put by with its cuts while its model is gone, should an undo bring it back.
+    resting: Option<(Taken, Painting, Cuts)>,
+    /// The state before the edit under way, until the history takes it.
+    unrecorded: Option<Kept>,
+    /// The precision the painting was painted at again, until the tool's settings take it.
+    repainted: Option<PartsPrecision>,
+    /// Counts the paintings, so the history knows which one an edit was of.
+    sessions: u64,
     refused: Option<(Taken, String)>,
     /// The parts ticked in the list, by label.
     pub checked: Vec<u32>,
@@ -61,13 +73,23 @@ pub struct PartsTool {
     pub hovered: Option<u32>,
     /// Whether a drag over the model paints rather than turns the view.
     pub brushing: bool,
-    /// The stroke going and where it last went down, in panel points.
-    pub stroke: (bool, Option<Vec2>),
+    pub stroke: Stroke,
     pub cuts: Cuts,
     /// The line being drawn for a cut of its own, apart from the Line mode's.
     pub line: DrawnLine,
+    fits: fits::Fits,
     cutting: Option<(PartsJob, Taken)>,
     flight: Option<Spot>,
+}
+
+/// A stroke of the brush.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Stroke {
+    pub going: bool,
+    /// Where it last went down, panel points.
+    pub last: Option<Vec2>,
+    /// Whether it gives faces to the parts beside rather than paints them.
+    pub erase: bool,
 }
 
 impl PartsTool {
@@ -92,7 +114,7 @@ impl PartsTool {
     pub fn poll(
         &mut self,
         scene: &mut Scene,
-        (selected, precision): (Option<ObjectId>, PartsPrecision),
+        selected: Option<ObjectId>,
         status: &mut Status,
     ) -> bool {
         if let Some(outcome) = self.cutting.as_mut().and_then(|(job, _)| job.poll())
@@ -102,17 +124,19 @@ impl PartsTool {
             self.forget();
         }
         let object = selected.and_then(|id| scene.get(id));
-        let painting = self.poll_painting(scene, object, precision);
+        let painting = self.poll_painting(scene, object);
         if let Some(object) = object.filter(|object| self.painting(object).is_some())
             && let Some(cut) = self.cuts.take_drawn(object, &mut self.line)
         {
             self.cuts.add_drawn(cut);
         }
-        let held = self.stroke.0;
+        let held = self.stroke.going;
         let finding = match self.painting.as_mut() {
             Some((_, painting)) => {
                 let finding = self.cuts.poll(painting, held);
-                finding | self.cuts.poll_walks(painting) | self.cuts.poll_repaint(painting)
+                let drawing = painting.poll_drawn(held);
+                let walking = self.cuts.poll_walks(painting) | self.cuts.poll_repaint(painting);
+                drawing | finding | walking
             }
             None => false,
         };
@@ -134,7 +158,7 @@ impl PartsTool {
     /// the parts beside; a stroke `starting` with none picked takes the part it starts on.
     /// Answers whether any face changed.
     pub fn brush(&mut self, at: Vec3, radius_mm: Scalar, erase: bool, starting: bool) -> bool {
-        let Some((_, painting)) = self.painting.as_mut() else {
+        let Some((_, painting)) = self.painting.as_ref() else {
             return false;
         };
         if starting && self.active.is_none() {
@@ -143,11 +167,17 @@ impl PartsTool {
         let Some(label) = self.active else {
             return false;
         };
-        painting.brush(at, radius_mm, label, erase)
+        let changes = painting.reached(at, radius_mm, label, erase);
+        if changes.is_empty() {
+            return false;
+        }
+        self.before_edit();
+        (self.painting_mut()).is_some_and(|painting| painting.daub(&changes))
     }
 
     /// Paints the ticked parts as one, the first ticked; answers whether any changed.
     pub fn merge_checked(&mut self) -> bool {
+        self.before_edit();
         let mut labels = std::mem::take(&mut self.checked);
         labels.sort_unstable();
         let Some(painting) = self.painting_mut() else {
@@ -160,6 +190,7 @@ impl PartsTool {
 
     /// Takes cut `index` away; a cut found between two parts paints them as one.
     pub fn remove_cut(&mut self, index: usize) {
+        self.before_edit();
         if let Some([kept, gone]) = self.cuts.remove(index)
             && let Some(painting) = self.painting_mut()
         {
@@ -167,6 +198,32 @@ impl PartsTool {
             painting.merge(&[into, merged]);
             self.checked.retain(|label| *label != merged);
             self.active = self.active.filter(|label| *label != merged);
+        }
+    }
+
+    /// Moves point `point` of cut `cut` to plate point `at`.
+    pub fn move_point(&mut self, (cut, point): (usize, usize), at: Vec3) {
+        self.before_edit();
+        self.cuts.move_point((cut, point), at);
+    }
+
+    /// Puts a point down at plate point `at`, on piece `piece` of cut `cut`.
+    pub fn insert_point(&mut self, cut: usize, piece: usize, at: Vec3) {
+        self.before_edit();
+        self.cuts.insert_point(cut, piece, at);
+    }
+
+    /// Takes point `point` of cut `cut` away, unless it has no more than a loop needs.
+    pub fn remove_point(&mut self, (cut, point): (usize, usize)) {
+        self.before_edit();
+        self.cuts.remove_point((cut, point));
+    }
+
+    /// Gives cut `index` joints of its own, or with none those of every cut.
+    pub fn set_joints(&mut self, index: usize, joints: Option<Joints>) {
+        if (self.cuts.get(index)).is_some_and(|cut| cut.joints != joints) {
+            self.before_edit();
+            self.cuts.set_joints(index, joints);
         }
     }
 

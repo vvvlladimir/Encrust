@@ -67,7 +67,7 @@ fn insert_point(window: &mut Window, viewport: egui::Rect, cursor: egui::Pos2) -
         return false;
     };
     let index = steps::place_on(&line.points_on(object), &run, on.piece);
-    let line = window.tools.cut.line_in_hand_mut();
+    let line = window.tools.cut.edit_line();
     if let Some(object) = line.object().and_then(|id| window.doc.scene.get(id)) {
         line.insert(index, object, on.point);
     }
@@ -85,11 +85,11 @@ pub(super) fn add_line_point_under_cursor(
 ) {
     match point_near(window, viewport, cursor) {
         Some(index) if alt => {
-            window.tools.cut.line_in_hand_mut().remove(index);
+            window.tools.cut.edit_line().remove(index);
             return;
         }
         Some(0) if window.tools.cut.line_in_hand().len() >= CLOSED_POINTS => {
-            window.tools.cut.line_in_hand_mut().close();
+            window.tools.cut.edit_line().close();
             return;
         }
         Some(_) => return,
@@ -111,11 +111,7 @@ pub(super) fn add_line_point_under_cursor(
     let (point, _) = snapped_on(&mut window.tools.measure_edges, at, object, &hit, snap);
     let camera = &window.view.camera;
     let toward = (camera.target - camera.eye()).normalize_or_zero();
-    window
-        .tools
-        .cut
-        .line_in_hand_mut()
-        .add(object, point, toward);
+    window.tools.cut.edit_line().add(object, point, toward);
     window.doc.scene.select(Some(id));
 }
 
@@ -149,7 +145,7 @@ pub(super) fn drag_line_point(
         window
             .tools
             .cut
-            .line_in_hand_mut()
+            .edit_line()
             .move_point(index, object, hit.point);
     }
     true

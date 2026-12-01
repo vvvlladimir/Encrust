@@ -16,7 +16,15 @@ fn level(paintable: &Paintable, precision: PartsPrecision) -> Level {
 fn two_parts() -> Painting {
     let paintable = paintable(&two_cubes());
     let level = level(&paintable, PartsPrecision::Middle);
-    Painting::new(paintable, level)
+    let mut painting = Painting::new(paintable, level);
+    painting.refresh();
+    painting
+}
+
+/// Daubs a brush of 1 mm down at `at`.
+fn brushed(painting: &mut Painting, at: Vec3, label: u32, erase: bool) -> bool {
+    let changes = painting.reached(at, 1.0, label, erase);
+    painting.daub(&changes)
 }
 
 fn faces_of(painting: &Painting, label: u32) -> usize {
@@ -37,7 +45,10 @@ fn two_cubes_apart_are_painted_a_part_each_the_size_of_a_cube() {
             (size - Vec3::splat(10.0)).abs().max_element() < 1e-4,
             "part {label} spans 10 × 10 × 10 mm, got {size}"
         );
-        assert!(painting.patch(label).is_some(), "part {label} is drawn");
+        assert!(
+            painting.drawn().patch(label).is_some(),
+            "part {label} is drawn"
+        );
     }
 }
 
@@ -90,14 +101,14 @@ fn the_brush_paints_the_faces_it_reaches_and_alt_gives_them_back_beside() {
         .expect("so is the second");
     let corner = Vec3::new(30.0, 10.0, 10.0);
 
-    assert!(painting.brush(corner, 1.0, first, false));
+    assert!(brushed(&mut painting, corner, first, false));
     painting.refresh();
     assert!(
         faces_of(&painting, first) > 12,
         "the first takes faces of the second"
     );
 
-    assert!(painting.brush(corner, 1.0, first, true));
+    assert!(brushed(&mut painting, corner, first, true));
     painting.refresh();
     assert_eq!(
         (faces_of(&painting, first), faces_of(&painting, second)),
@@ -127,7 +138,7 @@ fn a_patch_lies_level_with_the_surface_it_paints() {
     let painting = two_parts();
     let corners = [[0.0, 10.0], [20.0, 30.0]].concat();
     for (label, _) in painting.parts() {
-        let patch = painting.patch(label).expect("every part has faces");
+        let patch = painting.drawn().patch(label).expect("every part has faces");
         assert!(
             (patch.vertices.iter()).all(|at| corners.contains(&at.x)),
             "no corner is lifted off the cubes"
@@ -139,15 +150,15 @@ fn a_patch_lies_level_with_the_surface_it_paints() {
 fn a_parts_border_is_the_edges_another_part_lies_across() {
     let mut painting = two_parts();
     assert!(
-        (painting.parts()).all(|(label, _)| painting.border(label).is_empty()),
+        (painting.parts()).all(|(label, _)| painting.drawn().border(label).is_empty()),
         "cubes apart share no edge"
     );
 
     let label = (painting.part_at(Vec3::new(5.0, 5.0, 10.0))).expect("the first cube is painted");
-    painting.brush(Vec3::new(30.0, 10.0, 10.0), 1.0, label, false);
+    brushed(&mut painting, Vec3::new(30.0, 10.0, 10.0), label, false);
     painting.refresh();
 
-    let border = painting.border(label).to_vec();
+    let border = painting.drawn().border(label).to_vec();
     assert!(!border.is_empty(), "its faces on the second cube end there");
     assert!(
         (border.iter().flatten()).all(|at| at.x >= 20.0),
@@ -155,10 +166,53 @@ fn a_parts_border_is_the_edges_another_part_lies_across() {
     );
     let other = 1 - label;
     assert!(
-        (border.iter()).all(|[from, to]| painting.border(other).contains(&[*to, *from])),
+        (border.iter()).all(|[from, to]| painting.drawn().border(other).contains(&[*to, *from])),
         "the part across has the same edges, wound the other way"
     );
     painting.merge(&[label, other]);
     painting.refresh();
-    assert!(painting.border(label).is_empty(), "one part has no border");
+    assert!(
+        painting.drawn().border(label).is_empty(),
+        "one part has no border"
+    );
+}
+
+#[test]
+fn a_stroke_draws_its_own_faces_alone_until_it_is_over() {
+    let mut painting = two_parts();
+    let before: Vec<Arc<core_geometry::Mesh>> = (painting.drawn().patches())
+        .map(|(_, patch)| Arc::clone(patch))
+        .collect();
+
+    brushed(&mut painting, Vec3::new(30.0, 10.0, 10.0), 0, false);
+    painting.draw_daubs();
+    assert!(
+        !painting.poll_drawn(true),
+        "nothing is read while it is held"
+    );
+    let during: Vec<_> = painting.drawn().patches().collect();
+    assert_eq!(during.len(), before.len() + 1, "the parts and one daub");
+    for (was, (_, now)) in before.iter().zip(&during) {
+        assert!(Arc::ptr_eq(was, now), "a part is not built again");
+    }
+
+    painting.refresh();
+    let after = painting.drawn().patches().count();
+    assert_eq!(after, before.len(), "the daub is part of its part");
+}
+
+#[test]
+fn faces_put_back_are_the_painting_they_were() {
+    let mut painting = two_parts();
+    let (kept, faces) = (painting.keep(), painting.part_of_face().to_vec());
+    let before = painting.painted();
+
+    painting.merge(&[0, 1]);
+    assert_ne!(painting.painted(), before);
+    painting.put_back(&kept);
+    painting.refresh();
+
+    assert_eq!(painting.part_of_face(), faces);
+    assert_eq!(painting.painted(), before, "the loops found for it stand");
+    assert_eq!((faces_of(&painting, 0), faces_of(&painting, 1)), (12, 12));
 }

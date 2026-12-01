@@ -2,21 +2,23 @@
 //! the piece it lies on, cuts on separate pieces side by side (`docs/design/segmentation.md`).
 
 use std::ops::ControlFlow;
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use core_edit::{CutLine, Joints, LineShape, ObjectId, PartCuts, PartsPrecision};
-use core_geometry::{BoundingVolume, Bvh, CLEAN_MM, DEFAULT_WELD_TOLERANCE, Mesh, Scalar, weld};
-use core_joint::Dowel;
+use core_geometry::{BoundingVolume, DEFAULT_WELD_TOLERANCE, Mesh, weld};
+use core_joint::{CutJoined, Dowel, Fit, Joinable, JointError, joinable_along};
 use core_segment::{SegmentError, Segmentation, Segments};
-use core_volume::{Cancel, LineCut, Step};
-use rayon::prelude::*;
+use core_volume::{Cancel, LineCut, PartedOff, Step};
 
 use crate::apply::{Applied, Report};
 use crate::cut::{CutModel, dowels_beside};
 use crate::document::Document;
 use crate::error::ApplyError;
-use crate::line_cut::{joined_cut, line_cut, line_model};
+use crate::line_cut::{joined_cut, line_model};
 use crate::piece::{Piece, Role};
+
+mod in_turn;
+
+use in_turn::{Sides, cut_in_turn};
 
 /// The pieces a share done is counted in.
 const COUNTED_IN: usize = 1000;
@@ -61,22 +63,64 @@ pub fn cut_into_parts(
         PartCuts::Found { precision } => found_loops(&printed, *precision, cancel.unwatched(), id)?,
         PartCuts::Drawn { loops } => loops.clone(),
     };
-    let done = cut_in_turn(printed, &loops, asked, cancel, id)?;
+    let join = |at: usize, piece: &Mesh, cut: LineCut| {
+        let own = asked.own_joints.get(at).and_then(Option::as_ref);
+        let joints = own.unwrap_or(&asked.joints);
+        let CutJoined {
+            joined, unjoined, ..
+        } = joined_cut(piece, cut, Some(joints)).0;
+        Sides {
+            below: joined.below,
+            above: joined.above,
+            made: (joined.loose, joined.fit, unjoined),
+        }
+    };
+    let done = cut_in_turn(printed, &loops, &join, cancel, id)?;
     let parts = done.pieces.len();
     if parts < 2 {
         return Err(ApplyError::NoParts(id));
     }
-    let pieces = laid_out(done.pieces, done.loose);
+    let made = || done.made.iter().map(|(_, made)| made);
+    let short = |fit: &Fit| fit.placed < fit.asked || !fit.changes.is_empty();
+    let loose = made().flat_map(|(loose, ..)| loose.clone()).collect();
+    let pieces = laid_out(done.pieces, loose);
     let mended = pieces.iter().filter(|piece| piece.mended).count();
     let report = Report::Parts {
         parts,
-        placed: done.placed,
-        unjoined: done.unjoined,
-        short: done.short,
+        placed: made().map(|(_, fit, _)| fit.placed).sum(),
+        unjoined: made().filter(|(.., unjoined)| unjoined.is_some()).count(),
+        short: made().filter(|(_, fit, _)| short(fit)).count(),
         failed: done.failed,
         mended,
     };
     Ok((pieces, report))
+}
+
+/// Each of `loops` cut as [`cut_into_parts`] would cut it, nothing joined, to be asked what its
+/// seam takes of a joint; the inner error where it would be left plain, none for a loop that
+/// cuts nothing. `id` names the model in the error.
+pub fn joinable_parts(
+    model: &CutModel,
+    loops: &[Vec<CutLine>],
+    cancel: Cancel<'_>,
+    id: ObjectId,
+) -> Result<Vec<Option<Result<Joinable, JointError>>>, ApplyError> {
+    let hold = |_: usize, piece: &Mesh, cut: LineCut| {
+        let PartedOff { part, rest } = cut.parted;
+        let sides = (rest.clone(), part.clone());
+        let seam = (cut.toward_part, &cut.seam);
+        Sides {
+            made: joinable_along(piece.clone(), sides, seam),
+            below: rest,
+            above: part,
+        }
+    };
+    let done = cut_in_turn(parts_mesh(model, id)?, loops, &hold, cancel, id)?;
+    let mut held: Vec<_> = loops.iter().map(|_| None).collect();
+    for (at, joinable) in done.made {
+        held[at] = Some(joinable);
+    }
+    Ok(held)
 }
 
 /// What of `model` is painted into parts and cut: what prints, in plate mm, welded so its
@@ -166,180 +210,6 @@ pub fn loops_between(printed: &Mesh, segments: &Segments) -> Vec<PartsLoop> {
             }
         })
         .collect()
-}
-
-/// The pieces cut so far and what joins them.
-#[derive(Default)]
-struct Cutting {
-    pieces: Vec<Mesh>,
-    /// Built for a piece on the first ask, dropped when it is cut.
-    bvhs: Vec<Option<Bvh>>,
-    loose: Vec<Dowel>,
-    placed: usize,
-    unjoined: usize,
-    short: usize,
-    /// The loops that have cut something off.
-    cut: usize,
-    /// The loops that cut nothing, by their place in the loops.
-    failed: Vec<usize>,
-}
-
-/// `printed` cut along each of `loops` in waves: each wave cuts the first loop waiting on each
-/// piece, side by side, trying its rings in turn. A loop none of whose rings leaves something on
-/// both sides waits for one second try at the end, as a ring's first loop does; one that fails
-/// then is reported.
-fn cut_in_turn(
-    printed: Mesh,
-    loops: &[Vec<CutLine>],
-    asked: &PartsAsked<'_>,
-    cancel: Cancel<'_>,
-    id: ObjectId,
-) -> Result<Cutting, ApplyError> {
-    let mut cutting = Cutting {
-        pieces: vec![printed],
-        bvhs: vec![None],
-        ..Cutting::default()
-    };
-    let mut waiting: Vec<usize> = (0..loops.len()).collect();
-    for _try in 0..2 {
-        let mut missed = Vec::new();
-        while !waiting.is_empty() {
-            if cancel.asked() {
-                return Err(ApplyError::Cancelled);
-            }
-            let wave = cutting.wave(&waiting, loops);
-            waiting.retain(|at| !wave.iter().any(|(taken, _)| taken == at));
-            cancel.reached(Step::Parting, cutting.cut, loops.len());
-            let inner = cancel.unwatched();
-            let so_far = AtomicUsize::new(cutting.cut);
-            let cut: Vec<_> = wave
-                .par_iter()
-                .map(|&(at, piece)| {
-                    let own = asked.own_joints.get(at).and_then(Option::as_ref);
-                    let rings = (&loops[at][..], own.unwrap_or(&asked.joints));
-                    let result = first_cut(&cutting.pieces[piece], rings, inner, id);
-                    if result.is_ok() {
-                        let done = so_far.fetch_add(1, Relaxed) + 1;
-                        cancel.reached(Step::Parting, done, loops.len());
-                    }
-                    (at, piece, result)
-                })
-                .collect();
-            for (at, piece, result) in cut {
-                cutting.settle((at, piece), result, &mut missed)?;
-            }
-        }
-        waiting = missed;
-    }
-    cancel.reached(Step::Parting, cutting.cut, loops.len());
-    cutting.failed = waiting;
-    Ok(cutting)
-}
-
-/// `piece` cut along the first of `rings` that cuts it cleanly, or else the cleanest, joined by
-/// `joints`; the last ring's error where none cuts it.
-fn first_cut(
-    piece: &Mesh,
-    (rings, joints): (&[CutLine], &Joints),
-    cancel: Cancel<'_>,
-    id: ObjectId,
-) -> Result<core_joint::CutJoined, ApplyError> {
-    let mut failed = ApplyError::LineMissed(id);
-    let mut best: Option<LineCut> = None;
-    for ring in rings {
-        match line_cut(piece, ring, cancel, id) {
-            Ok(cut) => {
-                let is_clean = cut.proud_mm <= CLEAN_MM;
-                if best
-                    .as_ref()
-                    .is_none_or(|best| cut.proud_mm < best.proud_mm)
-                {
-                    best = Some(cut);
-                }
-                if is_clean {
-                    break;
-                }
-            }
-            Err(
-                error @ (ApplyError::LineMissed(_)
-                | ApplyError::BadLine { .. }
-                | ApplyError::NotSolid(_)),
-            ) => failed = error,
-            Err(other) => return Err(other),
-        }
-    }
-    let cut = best.ok_or(failed)?;
-    Ok(joined_cut(piece, cut, Some(joints)).0)
-}
-
-impl Cutting {
-    /// The first of `waiting` on each piece, with the piece: the one its points lie nearest.
-    fn wave(&mut self, waiting: &[usize], loops: &[Vec<CutLine>]) -> Vec<(usize, usize)> {
-        for (bvh, piece) in self.bvhs.iter_mut().zip(&self.pieces) {
-            bvh.get_or_insert_with(|| Bvh::build(piece));
-        }
-        let bvhs: Vec<&Bvh> = self.bvhs.iter().flatten().collect();
-        let mut wave: Vec<(usize, usize)> = Vec::new();
-        for &at in waiting {
-            let piece = loops[at]
-                .first()
-                .map_or(0, |ring| nearest_piece(&bvhs, ring));
-            if !wave.iter().any(|(_, taken)| *taken == piece) {
-                wave.push((at, piece));
-            }
-        }
-        wave
-    }
-
-    /// Puts the rest of `piece` in its place and its part after the others.
-    fn took(&mut self, piece: usize, done: core_joint::CutJoined) {
-        let joined = done.joined;
-        self.cut += 1;
-        self.pieces[piece] = joined.below;
-        self.bvhs[piece] = None;
-        self.pieces.push(joined.above);
-        self.bvhs.push(None);
-        self.loose.extend(joined.loose);
-        let fit = &joined.fit;
-        self.placed += fit.placed;
-        self.short += usize::from(fit.placed < fit.asked || !fit.changes.is_empty());
-        self.unjoined += usize::from(done.unjoined.is_some());
-    }
-
-    /// Takes what cutting `piece` along loop `at` came to: its sides, or the loop in `missed`;
-    /// any other error stops the cut.
-    fn settle(
-        &mut self,
-        (at, piece): (usize, usize),
-        result: Result<core_joint::CutJoined, ApplyError>,
-        missed: &mut Vec<usize>,
-    ) -> Result<(), ApplyError> {
-        match result {
-            Ok(done) => self.took(piece, done),
-            // A hole on one loop's way is no reason to leave the other parts uncut.
-            Err(
-                ApplyError::LineMissed(_) | ApplyError::BadLine { .. } | ApplyError::NotSolid(_),
-            ) => missed.push(at),
-            Err(other) => return Err(other),
-        }
-        Ok(())
-    }
-}
-
-/// The piece whose surface `line`'s points lie nearest on the whole, the first where two tie.
-fn nearest_piece(bvhs: &[&Bvh], line: &CutLine) -> usize {
-    let off = |bvh: &Bvh| -> Scalar {
-        (line.points.iter())
-            .map(|point| {
-                bvh.closest(*point)
-                    .map_or(Scalar::MAX, |closest| closest.distance)
-            })
-            .sum()
-    };
-    (0..bvhs.len())
-        .map(|piece| (piece, off(bvhs[piece])))
-        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
-        .map_or(0, |(piece, _)| piece)
 }
 
 /// The parts where they were cut, counted from one, and the loose dowels in a row past them.

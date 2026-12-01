@@ -7,8 +7,10 @@ use core_edit::PartCuts;
 use core_geometry::{CutLine, LineShape, Scalar, Vec3};
 use core_joint::Joints;
 
+mod kept;
 mod repaint;
 
+pub use kept::CutsKept;
 use repaint::Repaint;
 
 use super::Painting;
@@ -122,7 +124,7 @@ impl Cuts {
         self.iter().nth(index)
     }
 
-    pub fn get_mut(&mut self, index: usize) -> Option<&mut PartCut> {
+    fn get_mut(&mut self, index: usize) -> Option<&mut PartCut> {
         self.found.iter_mut().chain(&mut self.drawn).nth(index)
     }
 
@@ -216,7 +218,7 @@ impl Cuts {
 
     /// Moves point `point` of cut `cut` to plate point `at`; the rings found further in no
     /// longer follow it.
-    pub fn move_point(&mut self, (cut, point): (usize, usize), at: Vec3) {
+    pub(super) fn move_point(&mut self, (cut, point): (usize, usize), at: Vec3) {
         let Some(cut) = self.get_mut(cut) else {
             return;
         };
@@ -230,7 +232,7 @@ impl Cuts {
 
     /// Puts a point down at plate point `at`, on piece `piece` of cut `cut`, which runs as it
     /// did.
-    pub fn insert_point(&mut self, cut: usize, piece: usize, at: Vec3) {
+    pub(super) fn insert_point(&mut self, cut: usize, piece: usize, at: Vec3) {
         let Some(cut) = self.get_mut(cut) else {
             return;
         };
@@ -247,7 +249,7 @@ impl Cuts {
     }
 
     /// Takes point `point` of cut `cut` away, unless it has no more than a loop needs.
-    pub fn remove_point(&mut self, (cut, point): (usize, usize)) {
+    pub(super) fn remove_point(&mut self, (cut, point): (usize, usize)) {
         self.held = None;
         let Some(cut) = self.get_mut(cut) else {
             return;
@@ -282,14 +284,30 @@ impl Cuts {
         Some(PartCut::new(vec![ring], None))
     }
 
+    pub(super) fn set_joints(&mut self, index: usize, joints: Option<Joints>) {
+        if let Some(cut) = self.get_mut(index) {
+            cut.joints = joints;
+        }
+    }
+
     pub(super) fn add_drawn(&mut self, cut: PartCut) {
         self.drawn.push(cut);
         self.chosen = Some(self.len() - 1);
     }
 
+    /// Each cut's loop and the rings to try after it.
+    pub(super) fn loops(&self) -> Vec<Vec<CutLine>> {
+        self.iter().map(|cut| cut.rings.clone()).collect()
+    }
+
+    /// Whether a cut is being dragged, or painted along, or the loops found again.
+    pub(super) fn is_settling(&self) -> bool {
+        self.held.is_some() || self.is_finding() || self.repainting.is_some()
+    }
+
     /// What the cuts ask of a cut into parts: their loops, and each one's own joints.
     pub(super) fn asked(&self) -> (PartCuts, Vec<Option<Joints>>) {
-        let loops = self.iter().map(|cut| cut.rings.clone()).collect();
+        let loops = self.loops();
         let own = self.iter().map(|cut| cut.joints.clone()).collect();
         (PartCuts::Drawn { loops }, own)
     }

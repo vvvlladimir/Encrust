@@ -136,3 +136,49 @@ fn a_painting_given_up_is_a_cancelled_edit() {
     );
     assert!(matches!(found, Err(ApplyError::Cancelled)), "{found:?}");
 }
+
+#[test]
+fn the_seams_held_are_those_the_cut_into_parts_joins() {
+    use core_joint::JointKind;
+
+    let document = Document::from_project(dumbbell());
+    let model = line_model(&document, OBJECT).expect("the dumbbell is on the plate");
+    let printed = parts_mesh(&model, OBJECT).expect("it has faces");
+    let mut loops = found_loops(&printed, PartsPrecision::Low, Cancel::never(), OBJECT)
+        .expect("the dumbbell has faces");
+    // A loop with no ring cuts nothing.
+    loops.push(Vec::new());
+    let held = joinable_parts(&model, &loops, Cancel::never(), OBJECT).expect("the rod is cut");
+    assert_eq!(held.len(), 2, "one a loop");
+    assert!(held[1].is_none(), "the second cuts nothing");
+
+    let joints = Joints {
+        kind: Some(JointKind::Dowels),
+        ..Joints::default()
+    };
+    let cuts = PartCuts::Drawn { loops };
+    let asked = PartsAsked {
+        cuts: &cuts,
+        joints: joints.clone(),
+        own_joints: &[],
+    };
+    let (_, report) =
+        cut_into_parts(&model, &asked, Cancel::never(), OBJECT).expect("the rod is cut across");
+    let Report::Parts { placed, failed, .. } = report else {
+        panic!("a cut into parts reports parts");
+    };
+    let joinable = held[0].as_ref().expect("the first cuts the rod");
+    let joinable = joinable.as_ref().expect("across the rod is a flat seam");
+    let (fit, _) = joinable.fit(&joints).expect("dowels have sizes");
+    assert!(placed > 0, "a 6 mm rod takes a dowel");
+    assert_eq!((fit.placed, failed), (placed, vec![1]));
+}
+
+#[test]
+fn seams_given_up_on_are_a_cancelled_edit() {
+    let document = Document::from_project(dumbbell());
+    let model = line_model(&document, OBJECT).expect("the dumbbell is on the plate");
+    let given_up = || true;
+    let held = joinable_parts(&model, &[Vec::new()], Cancel::when(&given_up), OBJECT);
+    assert!(matches!(held, Err(ApplyError::Cancelled)));
+}

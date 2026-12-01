@@ -320,6 +320,8 @@ fn the_cut_tool_drawing_a_loop_and_splitting_into_parts() {
         let cut = &mut app.tools.cut;
         (cut.mode, cut.in_hand) = (crate::cut::CutMode::Parts, true);
         cut.parts.step = step;
+        cut.state.joints.kind =
+            (step == PartsStep::Joints).then_some(core_joint::JointKind::Dowels);
         let cube = app.doc.scene.objects().first().map(|cube| cube.id);
         app.doc.scene.select(cube);
         if let Some(cube) = cube.and_then(|id| app.doc.scene.get(id)) {

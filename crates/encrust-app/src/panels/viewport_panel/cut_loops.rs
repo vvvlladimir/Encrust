@@ -3,7 +3,7 @@
 
 use core_geometry::{Vec2, Vec3};
 
-use crate::cut::parts::{PartCut, PartsStep, PartsTool};
+use crate::cut::parts::{JointsFor, PartCut, PartsStep, PartsTool};
 use crate::highlight::{EdgeMark, Highlight};
 use crate::panels::{Window, section};
 use crate::pick::sight_blocked;
@@ -37,7 +37,7 @@ pub(super) fn marked(window: &Window) -> Highlight {
     let edges: Vec<[Vec3; 2]> = match cuts_shown(window) {
         Some(parts) => parts.cuts.iter().flat_map(PartCut::pieces).collect(),
         None => (parts.checked.iter())
-            .flat_map(|label| painting.border(*label))
+            .flat_map(|label| painting.drawn().border(*label))
             .copied()
             .collect(),
     };
@@ -74,7 +74,7 @@ pub(super) fn click(
     let chosen = window.tools.cut.parts.cuts.chosen;
     if let (Some(cut), Some(point)) = (chosen, point_near(window, viewport, cursor)) {
         if alt {
-            window.tools.cut.parts.cuts.remove_point((cut, point));
+            window.tools.cut.parts.remove_point((cut, point));
         }
         return true;
     }
@@ -84,10 +84,13 @@ pub(super) fn click(
     let cuts = &window.tools.cut.parts.cuts;
     let on = (cuts.get(near).filter(|_| chosen == Some(near) && !alt))
         .and_then(|cut| on_line(window, (viewport, cursor), cut.pieces()));
-    let cuts = &mut window.tools.cut.parts.cuts;
+    let parts = &mut window.tools.cut.parts;
     match on {
-        Some(on) => cuts.insert_point(near, on.piece, on.point),
-        None => cuts.chosen = Some(near),
+        Some(on) => parts.insert_point(near, on.piece, on.point),
+        None => {
+            parts.cuts.chosen = Some(near);
+            parts.joints_for = JointsFor::Chosen;
+        }
     }
     true
 }
@@ -129,8 +132,8 @@ pub(super) fn drag_cut_point(window: &mut Window, viewport: egui::Rect, pointer:
     if pointer.delta != Vec2::ZERO
         && let Some((_, hit)) = surface_under(window, viewport, cursor)
     {
-        let cuts = &mut window.tools.cut.parts.cuts;
-        cuts.move_point((cut, point), hit.point);
+        let parts = &mut window.tools.cut.parts;
+        parts.move_point((cut, point), hit.point);
     }
     true
 }
