@@ -395,7 +395,6 @@ cut-parts-step-parts = Части
 cut-parts-step-cuts = Разрезы
 cut-parts-step-joints = Соединения
 cut-parts-reading = Раскраска модели по частям…
-cut-parts-none = Выберите детализацию и раскрасьте модель по частям.
 cut-parts-precision = Детализация
 cut-parts-precision-low = Низкая
 cut-parts-precision-middle = Средняя

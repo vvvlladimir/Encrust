@@ -3,11 +3,11 @@ use core_volume::PartSettings;
 use crate::cut::{CutMode, CutTool, Keep};
 use crate::i18n::tr;
 use crate::panels::Window;
-use crate::scene::{Axis, ObjectId, SceneObject};
+use crate::scene::{Axis, ObjectId, Scene, SceneObject};
 use crate::status::Status;
 use crate::ui::{
-    Segment, Segmented, describe, hint, icon, icon_toggle, number_row, primary_button,
-    secondary_button, section, switch,
+    FlowButton, Segment, Segmented, describe, flow_buttons, hint, icon, icon_toggle, number_row,
+    primary_button, section, switch,
 };
 
 mod joint;
@@ -141,13 +141,15 @@ enum Marking {
     Unmarked,
 }
 
-/// Mark a part, which waits for a click on the model; once one is marked, the same button
-/// takes the mark away.
-fn mark(ui: &mut egui::Ui, cut: &mut CutTool, object: Option<&SceneObject>) {
-    let marking = match (
-        cut.picking_part,
-        object.and_then(|object| cut.marked_on(object)),
-    ) {
+/// Mark a part and Split side by side. Marking waits for a click on the model; once a part
+/// is marked, the same button takes the mark away.
+fn mark_and_split(
+    ui: &mut egui::Ui,
+    cut: &mut CutTool,
+    (scene, object): (&Scene, &SceneObject),
+    status: &mut Status,
+) {
+    let marking = match (cut.picking_part, cut.marked_on(object)) {
         (true, _) => Marking::Waiting,
         (false, Some(_)) => Marking::Marked,
         (false, None) => Marking::Unmarked,
@@ -157,12 +159,33 @@ fn mark(ui: &mut egui::Ui, cut: &mut CutTool, object: Option<&SceneObject>) {
         Marking::Marked => tr!("cut-parts-unmark"),
         Marking::Unmarked => tr!("cut-parts-mark"),
     };
-    if secondary_button(ui, icon::SELECT, &label).clicked() {
-        match marking {
+    let split = tr!("cut-split");
+    let buttons = [
+        FlowButton {
+            glyph: icon::SELECT,
+            text: &label,
+            tip: &label,
+            lead: false,
+        },
+        FlowButton {
+            glyph: icon::PARTS,
+            text: &split,
+            tip: &split,
+            lead: false,
+        },
+    ];
+    match flow_buttons(ui, true, &buttons) {
+        Some(0) => match marking {
             Marking::Waiting => cut.picking_part = false,
             Marking::Marked => cut.unmark_part(),
             Marking::Unmarked => cut.picking_part = true,
+        },
+        Some(_) => {
+            if let Err(error) = cut.start_split(scene, object.id) {
+                *status = Status::Error(error.to_string());
+            }
         }
+        None => {}
     }
     describe(ui, &tr!("cut-parts-mark-note"));
 }

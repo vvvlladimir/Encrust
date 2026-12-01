@@ -373,7 +373,6 @@ cut-parts-step-parts = Parts
 cut-parts-step-cuts = Cuts
 cut-parts-step-joints = Joints
 cut-parts-reading = Painting the model into parts…
-cut-parts-none = Choose the precision, then paint the model into parts.
 cut-parts-precision = Precision
 # The three counts of parts the model's own shape offers, fewest first.
 cut-parts-precision-low = Low

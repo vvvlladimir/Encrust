@@ -25,20 +25,23 @@ pub(super) fn ui(
     object: &SceneObject,
     status: &mut Status,
 ) {
+    // Cuts and joints stand on a painting: until one does, the steps are not drawn.
+    let is_painted = cut.parts.painting(object).is_some();
     section(ui, &tr!("cut-parts"), None, |ui| {
-        steps(ui, &mut cut.parts.step);
+        if is_painted {
+            steps(ui, &mut cut.parts.step);
+        }
         painted(ui, cut, object, plate);
     });
-    match cut.parts.step {
+    let step = match is_painted {
+        true => cut.parts.step,
+        false => PartsStep::Parts,
+    };
+    match step {
         PartsStep::Parts => {
             section(ui, &tr!("cut-parts-plain"), None, |ui| {
-                super::mark(ui, cut, Some(object));
                 super::smallest(ui, &mut cut.state.parts);
-                if secondary_button(ui, icon::PARTS, &tr!("cut-split")).clicked()
-                    && let Err(error) = cut.start_split(scene, object.id)
-                {
-                    *status = Status::Error(error.to_string());
-                }
+                super::mark_and_split(ui, cut, (scene, object), status);
             });
         }
         PartsStep::Cuts => {}
@@ -65,17 +68,11 @@ fn painted(ui: &mut egui::Ui, cut: &mut CutTool, object: &SceneObject, plate: &B
         hint(ui, why);
         return;
     }
-    if cut.parts.step == PartsStep::Parts {
+    let is_painted = cut.parts.painting(object).is_some();
+    if !is_painted || cut.parts.step == PartsStep::Parts {
         precision(ui, &mut cut.state.precision);
     }
-    if cut.parts.painting(object).is_none() {
-        hint(
-            ui,
-            &match cut.parts.is_painting(object) {
-                true => tr!("cut-parts-reading"),
-                false => tr!("cut-parts-none"),
-            },
-        );
+    if !is_painted {
         return;
     }
     match cut.parts.step {
