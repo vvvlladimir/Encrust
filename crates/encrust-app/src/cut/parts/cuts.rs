@@ -166,7 +166,7 @@ impl Cuts {
     /// What the cuts ask of a cut into parts: their loops, and each one's own joints.
     pub(super) fn asked(&self) -> (PartCuts, Vec<Option<Joints>>) {
         let loops = self.iter().map(|cut| cut.rings.clone()).collect();
-        let own = self.iter().map(|cut| cut.joints).collect();
+        let own = self.iter().map(|cut| cut.joints.clone()).collect();
         (PartCuts::Drawn { loops }, own)
     }
 }

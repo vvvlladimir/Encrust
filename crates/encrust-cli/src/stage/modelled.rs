@@ -5,7 +5,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use core_document::{Applied, ApplyError, Report};
 use core_edit::{CutLine, Edit, LineShape, ObjectId, PartCuts};
 use core_geometry::{Scalar, Vec3};
-use core_joint::{JointKind, Joints};
+use core_joint::{Drift, Joints};
 use printer_profiles::PrinterProfile;
 
 use super::document::{Staging, said};
@@ -16,14 +16,16 @@ use crate::modelling::{ModelArgs, Op};
 use crate::pipeline::Watch;
 
 /// Combines, centres the one model that makes where `centred` names the printer's plate, then
-/// labels, cuts and parts the plate's objects as `args` ask.
+/// labels, cuts and parts the plate's objects as `args` ask, a joint on a resin whose offsets
+/// open a fit by `drift`.
 pub(super) fn modelled(
     staging: &mut Staging,
-    args: &ModelArgs,
+    (args, drift): (&ModelArgs, Drift),
     centred: Option<Option<&PrinterProfile>>,
     watch: &Watch,
 ) -> Result<()> {
     let (talk, stop) = (watch.talk, watch.stop);
+    let joints = args.joints(drift);
     if let Some(op) = args.combine {
         combine(staging, op, (talk, stop))?;
         if let Some(printer) = centred {
@@ -39,17 +41,17 @@ pub(super) fn modelled(
     }
     if let Some(plane) = args.cut {
         for id in staging.every_target() {
-            cut(staging, id, plane, args, (talk, stop))?;
+            cut(staging, id, plane, (args, &joints), (talk, stop))?;
         }
     }
     if let Some(line) = args.line() {
         for id in staging.every_target() {
-            cut_along(staging, id, &line, args, (talk, stop))?;
+            cut_along(staging, id, &line, (args, &joints), (talk, stop))?;
         }
     }
     if let Some(cuts) = part_cuts(args)? {
         for id in staging.every_target() {
-            into_parts(staging, id, &cuts, args, (talk, stop))?;
+            into_parts(staging, id, &cuts, &joints, (talk, stop))?;
         }
     }
     for id in staging.every_target() {
@@ -128,7 +130,7 @@ fn cut(
     staging: &mut Staging,
     object: ObjectId,
     (axis, at_mm): (core_edit::Axis, Scalar),
-    args: &ModelArgs,
+    (args, joints): (&ModelArgs, &Joints),
     (talk, stop): (bool, &Stop),
 ) -> Result<()> {
     let edit = Edit::Cut {
@@ -136,7 +138,7 @@ fn cut(
         axis,
         at_mm,
         keep: args.keep.into(),
-        joints: Joints::asked(args.joint.map(JointKind::from), &args.joint_asked()),
+        joints: joints.clone(),
         lay_flat: !args.cut_upright,
     };
     let applied = staging
@@ -181,14 +183,14 @@ fn cut_along(
     staging: &mut Staging,
     object: ObjectId,
     line: &CutLine,
-    args: &ModelArgs,
+    (args, joints): (&ModelArgs, &Joints),
     (talk, stop): (bool, &Stop),
 ) -> Result<()> {
     let edit = Edit::CutAlong {
         object,
         line: line.clone(),
         keep: args.keep.into(),
-        joints: Joints::asked(args.joint.map(JointKind::from), &args.joint_asked()),
+        joints: joints.clone(),
         lay_flat: !args.cut_upright,
     };
     let applied = (staging.apply(&edit, object, stop))
@@ -232,13 +234,16 @@ fn into_parts(
     staging: &mut Staging,
     object: ObjectId,
     cuts: &PartCuts,
-    args: &ModelArgs,
+    joints: &Joints,
     (talk, stop): (bool, &Stop),
 ) -> Result<()> {
+    if !joints.at.is_empty() {
+        bail!("--joint-at places the fixings of one cut, and --parts makes several");
+    }
     let edit = Edit::Parts {
         object,
         cuts: cuts.clone(),
-        joints: Joints::asked(args.joint.map(JointKind::from), &args.joint_asked()),
+        joints: joints.clone(),
         own_joints: Vec::new(),
     };
     let applied = (staging.apply(&edit, object, stop))

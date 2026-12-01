@@ -1,11 +1,12 @@
 //! The cuts a job asks for — across a plane, along a line or into parts — and what joins
 //! their sides, each field one or more flags and, for the window, one edit.
 
-use core_edit::{CutLine, Edit, JointAsked, JointKind, Joints, LineShape, ObjectId, PartCuts};
+use core_edit::{CutLine, Drift, Edit, LineShape, ObjectId, PartCuts};
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, Serialize};
 
 use super::Axis;
+use super::joint::Joining;
 use crate::recipe::{kebab, triple};
 
 /// Which halves of a cut stay, as `--keep`.
@@ -17,85 +18,6 @@ pub enum Keep {
     Upper,
 }
 
-/// What joins the halves of a cut, as `--joint`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub enum Joint {
-    Dowels,
-    Pins,
-    Magnets,
-    Key,
-}
-
-/// What joins the two sides of a cut, as `--joint` and its flags.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
-pub struct Joining {
-    pub joint: Option<Joint>,
-    /// Pegs or magnets on each separate piece of the cut face.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub joint_count: Option<u32>,
-    /// Gap a side between a peg, magnet or tongue and its socket, mm.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub clearance_mm: Option<f32>,
-    /// A peg's diameter and length, mm, in place of sizing it from the face.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub peg_mm: Option<[f32; 2]>,
-    /// A magnet's diameter and thickness, mm.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub magnet_mm: Option<[f32; 2]>,
-    /// The tongue's width and height, mm.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub key_mm: Option<[f32; 2]>,
-    /// Every peg the same width, so the halves go together either way.
-    #[serde(default)]
-    pub unkeyed: bool,
-}
-
-impl Joining {
-    fn joints(&self) -> Joints {
-        let kind = self.joint.map(|joint| match joint {
-            Joint::Dowels => JointKind::Dowels,
-            Joint::Pins => JointKind::Pins,
-            Joint::Magnets => JointKind::Magnets,
-            Joint::Key => JointKind::Key,
-        });
-        let asked = JointAsked {
-            per_piece: self.joint_count,
-            clearance_mm: self.clearance_mm,
-            peg_mm: self.peg_mm,
-            magnet_mm: self.magnet_mm,
-            key_mm: self.key_mm,
-            unkeyed: self.unkeyed,
-        };
-        Joints::asked(kind, &asked)
-    }
-
-    fn push_flags(&self, flags: &mut Vec<String>) {
-        let Some(joint) = self.joint else {
-            return;
-        };
-        flags.push(format!("--joint={}", kebab(&joint)));
-        if let Some(count) = self.joint_count {
-            flags.push(format!("--joint-count={count}"));
-        }
-        if let Some(mm) = self.clearance_mm {
-            flags.push(format!("--joint-clearance={mm}"));
-        }
-        for (flag, sizes) in [
-            ("--peg-size", self.peg_mm),
-            ("--magnet-size", self.magnet_mm),
-            ("--key-size", self.key_mm),
-        ] {
-            if let Some([a, b]) = sizes {
-                flags.push(format!("{flag}={a}:{b}"));
-            }
-        }
-        if self.unkeyed {
-            flags.push("--unkeyed".into());
-        }
-    }
-}
-
 /// A plane cut square to an axis, as `--cut`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Cut {
@@ -104,7 +26,7 @@ pub struct Cut {
     pub at_mm: f32,
     pub keep: Option<Keep>,
     #[serde(flatten)]
-    pub joining: Joining,
+    pub joining: Box<Joining>,
     /// Leaves the halves standing as cut rather than each laid on its cut face.
     #[serde(default)]
     pub upright: bool,
@@ -134,7 +56,7 @@ pub struct CutAlong {
     /// `upper` keeps the part the line cuts off, `lower` the rest.
     pub keep: Option<Keep>,
     #[serde(flatten)]
-    pub joining: Joining,
+    pub joining: Box<Joining>,
     /// Leaves both sides standing as cut rather than each laid on its seam.
     #[serde(default)]
     pub upright: bool,
@@ -154,23 +76,24 @@ pub enum Precision {
 pub struct Parts {
     pub precision: Precision,
     #[serde(flatten)]
-    pub joining: Joining,
+    pub joining: Box<Joining>,
 }
 
 impl Parts {
-    /// The cut as an edit of `object` on a plate, as `--parts` makes it.
-    pub fn edit(&self, object: ObjectId) -> Edit {
+    /// The cut as an edit of `object` on a plate, as `--parts` makes it; none where a joint
+    /// is asked and the resin's `drift` is not known yet.
+    pub fn edit(&self, object: ObjectId, drift: Option<Drift>) -> Option<Edit> {
         let precision = match self.precision {
             Precision::Low => core_edit::PartsPrecision::Low,
             Precision::Middle => core_edit::PartsPrecision::Middle,
             Precision::High => core_edit::PartsPrecision::High,
         };
-        Edit::Parts {
+        Some(Edit::Parts {
             object,
             cuts: PartCuts::Found { precision },
-            joints: self.joining.joints(),
+            joints: self.joining.joints(drift)?,
             own_joints: Vec::new(),
-        }
+        })
     }
 
     pub(in crate::recipe) fn push_flags(&self, flags: &mut Vec<String>) {
@@ -189,24 +112,25 @@ fn kept(keep: Option<Keep>) -> core_edit::Keep {
 }
 
 impl CutAlong {
-    /// The cut as an edit of `object` on a plate, as the command line's flags make it.
-    pub fn edit(&self, object: ObjectId) -> Edit {
+    /// The cut as an edit of `object` on a plate, as the command line's flags make it; none
+    /// where a joint is asked and the resin's `drift` is not known yet.
+    pub fn edit(&self, object: ObjectId, drift: Option<Drift>) -> Option<Edit> {
         let toward = self.toward.unwrap_or([0.0, 0.0, -1.0]).into();
         let shape = match self.line {
             LineKind::Loop => LineShape::Loop,
             LineKind::Knife => LineShape::Knife { toward },
             LineKind::Through => LineShape::Through { toward },
         };
-        Edit::CutAlong {
+        Some(Edit::CutAlong {
             object,
             line: CutLine {
                 points: self.points_mm.iter().map(|point| (*point).into()).collect(),
                 shape,
             },
             keep: kept(self.keep),
-            joints: self.joining.joints(),
+            joints: self.joining.joints(drift)?,
             lay_flat: !self.upright,
-        }
+        })
     }
 
     pub(in crate::recipe) fn push_flags(&self, flags: &mut Vec<String>) {
@@ -227,16 +151,17 @@ impl CutAlong {
 
 impl Cut {
     /// The cut as an edit of `object` on a plate, its halves laid on their cut faces unless
-    /// left upright, as `--cut` does (ADR 0456).
-    pub fn edit(&self, object: ObjectId) -> Edit {
-        Edit::Cut {
+    /// left upright, as `--cut` does (ADR 0456); none where a joint is asked and the resin's
+    /// `drift` is not known yet.
+    pub fn edit(&self, object: ObjectId, drift: Option<Drift>) -> Option<Edit> {
+        Some(Edit::Cut {
             object,
             axis: self.axis.into(),
             at_mm: self.at_mm,
             keep: kept(self.keep),
-            joints: self.joining.joints(),
+            joints: self.joining.joints(drift)?,
             lay_flat: !self.upright,
-        }
+        })
     }
 
     pub(in crate::recipe) fn push_flags(&self, flags: &mut Vec<String>) {

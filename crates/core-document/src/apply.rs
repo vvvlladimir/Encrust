@@ -225,14 +225,14 @@ fn apply_modelling(
             axis,
             at_mm,
             keep,
-            joints,
+            ref joints,
             lay_flat,
         } => {
             let asked = CutAsked {
                 axis,
                 at_mm,
                 keep,
-                joints,
+                joints: joints.clone(),
                 lay_flat,
             };
             apply_cut(document, object, &asked)
@@ -241,13 +241,13 @@ fn apply_modelling(
             object,
             ref line,
             keep,
-            joints,
+            ref joints,
             lay_flat,
         } => {
             let asked = LineAsked {
                 line,
                 keep,
-                joints,
+                joints: joints.clone(),
                 lay_flat,
             };
             apply_cut_along(document, object, &asked, cancel)
@@ -255,12 +255,12 @@ fn apply_modelling(
         Edit::Parts {
             object,
             ref cuts,
-            joints,
+            ref joints,
             ref own_joints,
         } => {
             let asked = PartsAsked {
                 cuts,
-                joints,
+                joints: joints.clone(),
                 own_joints,
             };
             apply_parts(document, object, &asked, cancel)

@@ -104,7 +104,7 @@ fn a_necked_body_is_painted_and_cut_into_its_parts_at_the_neck() {
     assert!(!tool.parts.cuts.is_empty(), "a cut runs round the neck");
 
     tool.parts
-        .start(&scene, id, tool.state.joints)
+        .start(&scene, id, tool.state.joints.clone())
         .expect("there are cuts to make");
     let status = settle(&mut tool, &mut scene);
 
@@ -158,7 +158,7 @@ fn bodies_no_part_of_which_borders_another_are_refused_before_the_cut() {
     let mut tool = in_parts();
     paint(&mut tool, &mut scene, id);
 
-    let refused = tool.parts.start(&scene, id, tool.state.joints);
+    let refused = tool.parts.start(&scene, id, tool.state.joints.clone());
 
     assert_eq!(
         refused.map_err(|error| error.to_string()),
@@ -185,7 +185,7 @@ fn a_cut_drawn_round_a_cube_takes_off_what_it_goes_round() {
     assert!(tool.line.is_empty(), "and left the line clear");
 
     tool.parts
-        .start(&scene, id, tool.state.joints)
+        .start(&scene, id, tool.state.joints.clone())
         .expect("one cut to make");
     let status = settle(&mut tool, &mut scene);
 

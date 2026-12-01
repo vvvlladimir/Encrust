@@ -59,13 +59,18 @@ encrust profiles new-resin --printer elegoo-mars-4-ultra --name "ABS-like grey" 
 ```
 
 `test-print NAME` writes one of the window's test prints as an STL — `detail`, `exposure`,
-`surface` or `fit` — under its own name in the current directory, or to `-o PATH`, a file or
+`surface`, `fit` or `joint` — under its own name in the current directory, or to `-o PATH`, a file or
 a directory; `--json` gives `print` and `path`. The exposure check, printed at a resin's stated
 exposure, tells by which pins stand and which holes stay open whether it is right (ADR 0461):
 
 ```sh
 encrust test-print exposure -o ~/prints
+encrust test-print joint --joint frustum --joint-profile hex -o ~/prints
 ```
+
+`joint` is a cut's joint as `--joint` and its flags set it (`shape.md`), dowels unless given, in
+five pairs of blocks with 0, 0.05, 0.10, 0.15 and 0.20 mm of clearance, marked with one to five
+bumps: the pair that goes together best is the clearance to set (ADR 0475).
 
 `--config FILE` holds flags written down: a key is a flag's long name, `true` the bare flag,
 `false` nothing, an array the flag once per element. Keys at the top are the global flags,

@@ -77,13 +77,13 @@ that bind it are in `.claude/rules/architecture.md`.
 | `core-supports` | Where supports go and their meshes: `SupportPoint`, `SupportTree`, `columns`, `grow`, `generate_supports`, `mesh_trees`/`mesh_groups`; the rules a support edited by hand is held to (`carried`, `allowed`, `Refused`); `Blocked`, `Shown`, `ModelSupports`; `gives`, how a grown tree gives at each tip (ADR 0469); `TrapScan` for resin with no way out (ADR 0026, 0029) |
 | `core-plate` | A model's pose and the plate's layout: `orient` and `orient_printed` with `OrientSettings`, `finalists`, `rank`/`rulings`; `PlateFit` and `crossings` between models; `arrange`, `nearest_free`, `move_clear`; `Watch`, a search's progress and cancel (ADR 0275, 0384) |
 | `core-csg` | `Solid` — a closed mesh readied once for `union`, `difference` and `intersection`, exact, over `boolmesh` — and `CsgError` (ADR 0303) |
-| `core-joint` | Joints for a cut: `Joints` of a `JointKind` — dowels, pins, magnets, a key — sized by `Joints::asked` and built by `join` into a `Joined` (ADR 0306) |
+| `core-joint` | Joints for a cut: `Joints` of a `JointKind` — dowels, pins, frusta, magnets, a rod, a key, a dovetail, a ball — sized by `Joints::asked` and built by `join` into a `Joined` (ADR 0306, 0475) |
 | `core-segment` | A figure painted into parts: `segment` reads its patches and their spectrum into a `Segmentation`, `parts` paints one of its three counts into `Segments`, both told to a `Watch` that may give them up, and `cut_loops` gives the `PartLoop`s that cut them off in turn (ADR 0472, 0474) |
 | `core-text` | Text on a model: `Font`, `outline` into `Shape`s, `label` with `LabelSettings` into a `Label` (ADR 0305) |
 | `core-volume` | Fields and what is built on them: `Sdf`/`VoxelGrid` with `build` and `extract`; `combine`, exact or through the field, `repair` and `wrap`; `hollow` with `HollowSettings` and infill; drain holes (`DrainHole`, `drill`, `holes_out`, `plugs`); `parts` and `part_off`; `press`, a relief from a picture or a painted `Region`; `StackField`; `hollowing_saves_mm3` (ADR 0059, 0071, 0304) |
 | `printer-profiles` | Printers, resins, support profiles, presets and the user's recipes as data: `PrinterProfile`, `MaterialProfile`, `SupportProfile`, `Catalogue`, `ProfileStore`/`DirStore`, `ForeignResin` read from another program's export, `STANDARD_PRINTER` (ADR 0226, 0235) |
 | `core-thumbnail` | `Thumbnail`, `Part`, `Look`, `ThumbnailSettings`, `RESIN`, `SUPPORT`, `render` (CPU only); `render_view` from a `View` with `Marker`s drawn over it |
-| `core-samples` | `TestPrint` — detail, exposure, surface and fit — each built in code with the mark raised on it, and `stl`, its file (ADR 0461) |
+| `core-samples` | `TestPrint` — detail, exposure, surface and fit — each built in code with the mark raised on it, `joint_gauge`, a joint at each clearance (ADR 0475), and `stl`, their file (ADR 0461) |
 | `core-format` | What every sliced file shares: `PrintJob` with its `ExposurePlan`, `SlicedFileWriter`, `LayerSink`, `FormatError`, the PNG and RLE7 codecs, the Chitu containers' common blocks, `Crc32`, and the bounds every reader puts a header through (ADR 0010, 0168, 0171) |
 | `core-pipeline` | The write stage every front end shares (ADR 0127): `SlicedFormat` picked by extension, `write_to`/`write` streaming a stack into a sink, `measure` without writing, `convert` between containers, `Observer` for progress and stop, `PipelineError` (ADR 0175, 0180) |
 | `core-engine` | The plate every front end runs (ADR 0174): `Model`/`Plate`, `bake` and `Run` writing or measuring it; the autopilot's decisions — `needs_repair`, `hollowing`, `stand_under`, `strengthen` (ADR 0402) and `firm_up`, grown trees checked as springs (ADR 0469); drains (`suggest_drains`, `trapped_in`); Check's fixes (`island_floors`, `lever_holds`, `cup_vents`); `orient_for_print` proving poses, with `KeepClear`; `ShownAt`; `open_plate`, `file_stem`; and `project`, the `.encrust` manifest with `ObjectId`s and `insert` (ADR 0191, 0456) |
@@ -160,7 +160,7 @@ net-sdcp ──> (nothing in this workspace; tungstenite, ureq, md-5, serde, if-
 net-prusalink ──> (nothing in this workspace; ureq, md-5, serde)
 core-format ──> core-raster, core-slicer, printer-profiles, core-thumbnail, png, zip
 core-thumbnail ──> core-geometry
-core-samples ──> core-geometry
+core-samples ──> core-geometry, core-joint
 core-raster ──> core-slicer
 core-supports ──> core-slicer, core-raster, core-geometry, printer-profiles, rayon
 core-analysis ──> core-raster

@@ -1,12 +1,13 @@
 use core_geometry::{Mesh, Scalar, Vec3};
 
 use crate::band::band;
-use crate::fit::{Change, Face, Fit, Shown};
+use crate::fit::{Change, Fit, Shown};
 use crate::join::{Planned, Work};
 use crate::probe::Probe;
 use crate::seam::Seam;
 use crate::section::Section;
-use crate::settings::Key;
+use crate::settings::{Joints, Key};
+use crate::site::Face;
 use crate::size::Size;
 
 /// Least resin the groove keeps outside it, mm, and the least a thin wall is let down to
@@ -18,9 +19,6 @@ const THIN_WALL_MM: Scalar = 0.4;
 /// its own, mm.
 const SINK_MM: Scalar = 0.1;
 const CLEAR_MM: Scalar = 0.5;
-
-/// Groove depth past the tongue's end, mm, where spare glue goes.
-const GLUE_MM: Scalar = 0.2;
 
 /// On a curved seam: the heights a tongue is tried at, as shares of the one asked, and the
 /// least width, mm, or half the one asked, a piece of the face has to keep to take one.
@@ -92,9 +90,9 @@ fn fields(section: &Section, key: Key, least_mm: Scalar) -> Fields {
     fields
 }
 
-/// How deep the groove for a tongue goes past the seam, mm.
-fn groove_mm(key: Key) -> Scalar {
-    key.height_mm + key.clearance_mm + GLUE_MM
+/// How deep the groove for a tongue goes past the seam, `glue_mm` of it under the tongue, mm.
+fn groove_mm(key: Key, glue_mm: Scalar) -> Scalar {
+    key.height_mm + key.clearance_mm + glue_mm
 }
 
 /// Narrows `section` to where `material` is deep enough over `seam` for a groove `depth_mm`
@@ -132,8 +130,9 @@ pub(crate) struct KeySite<'a> {
 pub(crate) struct KeyFound {
     section: Section,
     asked: Key,
-    /// As built, its height what the face is deep enough for.
+    /// As built, its height what the face is deep enough for and its gap as drawn.
     key: Key,
+    glue_mm: Scalar,
     fields: Fields,
 }
 
@@ -170,25 +169,35 @@ impl<'a> KeySite<'a> {
         Self { face, material }
     }
 
-    /// Where `key` goes; none where the cut left no cap.
-    pub fn find(&self, key: Key) -> Option<KeyFound> {
+    /// Where the key of `joints` goes; none where the cut left no cap.
+    pub fn find(&self, joints: &Joints) -> Option<KeyFound> {
+        let key = Key {
+            clearance_mm: joints.drawn_mm(),
+            ..joints.key
+        };
         let finest = key.width_mm / CELLS_ACROSS;
         let mut section = Section::of(self.face.cut, self.face.seam.plane, finest)?;
         let (built, fields) = match &self.material {
-            Some(material) => self.fitted(&mut section, material, key),
+            Some(material) => self.fitted(&mut section, material, (key, joints.glue_mm)),
             None => (key, fields(&section, key, 0.0)),
         };
         Some(KeyFound {
             section,
             asked: key,
             key: built,
+            glue_mm: joints.glue_mm,
             fields,
         })
     }
 
     /// The tongue a curved seam takes: of the heights tried, the first that leaves fewest
     /// pieces of the face bare, with its fields over `section`.
-    fn fitted(&self, section: &mut Section, material: &Probe, key: Key) -> (Key, Fields) {
+    fn fitted(
+        &self,
+        section: &mut Section,
+        material: &Probe,
+        (key, glue_mm): (Key, Scalar),
+    ) -> (Key, Fields) {
         let least_mm = LEAST_WIDTH_MM.min(key.width_mm / 2.0);
         let mut best: Option<(Key, Fields)> = None;
         for share in HEIGHTS {
@@ -196,7 +205,8 @@ impl<'a> KeySite<'a> {
                 height_mm: key.height_mm * share,
                 ..key
             };
-            keep_deep(section, (self.face.seam, material), groove_mm(shorter));
+            let deep = groove_mm(shorter, glue_mm);
+            keep_deep(section, (self.face.seam, material), deep);
             let found = fields(section, shorter, least_mm);
             let done = found.bare == 0;
             if (best.as_ref()).is_none_or(|(_, best)| found.bare < best.bare) {
@@ -217,7 +227,8 @@ impl<'a> KeySite<'a> {
             let over = (seam, frame.lift(point));
             // The groove's top clears the tongue's a clearance to the side as well as over it.
             let round_mm = key.clearance_mm + cell_mm;
-            stood(over, (CLEAR_MM, groove_mm(key)), (cell_mm, round_mm))
+            let deep = groove_mm(key, found.glue_mm);
+            stood(over, (CLEAR_MM, deep), (cell_mm, round_mm))
         });
         Planned {
             below: Work {

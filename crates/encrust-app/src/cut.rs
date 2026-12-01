@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::{Result, anyhow};
 use core_document::{CutAsked, CutModel, axis_normal};
 use core_geometry::{CutLine, Plane, Scalar, Vec3, transform_mesh};
-use core_joint::Joints;
+use core_joint::{Drift, Joints};
 use core_volume::PartSettings;
 
 pub use core_engine::project::Keep;
@@ -12,8 +12,8 @@ use core_engine::project::{Axis, CutState};
 
 use crate::i18n::tr;
 use crate::job::{
-    Counted, CutBy, CutJob, CutRequest, FitRead, LineCutRequest, SplitJob, SplitOutcome,
-    SplitRequest, spawn_cut, spawn_cut_along, spawn_split,
+    Counted, CutBy, CutJob, CutRequest, FitRead, GaugeJob, GaugeOutcome, LineCutRequest, SplitJob,
+    SplitOutcome, SplitRequest, spawn_cut, spawn_cut_along, spawn_gauge, spawn_split,
 };
 use crate::measure::Snap;
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
@@ -24,12 +24,14 @@ pub mod joint_notes;
 mod landing;
 mod line;
 pub mod parts;
+mod placing;
 
 use landing::land_parts;
 
 pub use fitting::Fitting;
 use fitting::Wanted;
 pub use line::{CLOSED_POINTS, CutMode, DrawnLine, Preview, refusal};
+pub use placing::{Placing, drift_of};
 
 /// Where the Cut tool's plane is, and what it does with the halves.
 #[derive(Debug, Default)]
@@ -61,6 +63,10 @@ pub struct CutTool {
     /// Whether the tool is the one in hand, the only time what its joint takes is read.
     pub in_hand: bool,
     pub fitting: Fitting,
+    pub placing: Placing,
+    /// How far the resin in hand opens a fit, taken off what the joints are drawn with.
+    pub drift: Drift,
+    gauge: Option<GaugeJob>,
     pub parts: parts::PartsTool,
 }
 
@@ -135,7 +141,7 @@ impl CutTool {
             axis: self.state.axis,
             at_mm: self.position_mm(object),
             keep: self.state.keep,
-            joints: self.state.joints,
+            joints: self.joints_for(object),
             lay_flat: self.lay_flat,
         };
         self.start_asked(scene, id, asked)
@@ -147,6 +153,8 @@ impl CutTool {
         let object = scene
             .get(id)
             .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
+        let (keep, joints) = (asked.keep, asked.joints.clone());
+        let plane = Some((asked.axis, asked.at_mm));
         let job = spawn_cut(CutRequest {
             id,
             model: cut_model(object),
@@ -155,9 +163,9 @@ impl CutTool {
         self.running = Some(Running {
             job,
             taken: Taken::of(object),
-            keep: asked.keep,
-            joints: asked.joints,
-            plane: Some((asked.axis, asked.at_mm)),
+            keep,
+            joints,
+            plane,
         });
         Ok(())
     }
@@ -174,7 +182,7 @@ impl CutTool {
         let asked = LineCutAsked {
             line,
             keep: self.state.keep,
-            joints: self.state.joints,
+            joints: self.joints_for(object),
             lay_flat: self.lay_flat,
         };
         self.start_line_asked(scene, id, asked)
@@ -197,7 +205,7 @@ impl CutTool {
             model: cut_model(object),
             line: asked.line,
             keep,
-            joints,
+            joints: joints.clone(),
             lay_flat: asked.lay_flat,
         });
         self.running = Some(Running {
@@ -208,6 +216,32 @@ impl CutTool {
             plane: None,
         });
         Ok(())
+    }
+
+    /// Starts building the fit gauge of `joints` off the drawing thread;
+    /// [`CutTool::take_gauge`] hands it over.
+    pub fn start_gauge(&mut self, joints: Joints) {
+        self.gauge = Some(spawn_gauge(joints));
+    }
+
+    /// Whether a fit gauge is being built.
+    pub fn builds_gauge(&self) -> bool {
+        self.gauge.is_some()
+    }
+
+    /// The fit gauge asked, once built, as an STL's bytes; why not goes to `status`.
+    pub fn take_gauge(&mut self, status: &mut Status) -> Option<Vec<u8>> {
+        let outcome = self.gauge.as_mut()?.poll()?;
+        self.gauge = None;
+        match outcome {
+            GaugeOutcome::Built(bytes) => return Some(bytes),
+            GaugeOutcome::Refused(why) => {
+                let reason = joint_notes::unjoined(&why);
+                *status = Status::Error(tr!("cut-joint-gauge-failed", reason = reason));
+            }
+            GaugeOutcome::Failed(why) => *status = Status::Error(why),
+        }
+        None
     }
 
     /// Lands a finished cut in the scene. Returns whether one is still going, which is
@@ -237,7 +271,7 @@ impl CutTool {
         let reading = self.line.poll(scene, &self.state.line);
         let wanted = self.fit_wanted(scene);
         let fitting = self.fitting.poll(wanted);
-        self.is_busy() || parting || reading || fitting
+        self.is_busy() || parting || reading || fitting || self.builds_gauge()
     }
 
     /// The cut the tool is set to with a joint across it, while there is one to ask of.
@@ -258,7 +292,7 @@ impl CutTool {
             id: object.id,
             model: cut_model(object),
             by,
-            joints: self.state.joints,
+            joints: self.joints_for(object),
         })
     }
 

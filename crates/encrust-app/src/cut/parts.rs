@@ -184,7 +184,11 @@ impl PartsTool {
         if self.painting(object).is_none() || self.cuts.is_empty() {
             return Err(anyhow!(tr!("cut-parts-no-cuts")));
         }
-        let (cuts, own_joints) = self.cuts.asked();
+        let (cuts, mut own_joints) = self.cuts.asked();
+        // The resin in hand opens every joint alike, a cut's own among them.
+        for own in own_joints.iter_mut().flatten() {
+            own.drift = joints.drift;
+        }
         self.start_asked(scene, id, (cuts, joints, own_joints))
     }
 

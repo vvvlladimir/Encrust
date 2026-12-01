@@ -201,6 +201,10 @@ fn the_cut_tool_joining_its_halves() {
     for (name, kind) in [
         ("tool_cut_dowels", core_joint::JointKind::Dowels),
         ("tool_cut_key", core_joint::JointKind::Key),
+        ("tool_cut_cones", core_joint::JointKind::Frustum),
+        ("tool_cut_rod", core_joint::JointKind::Rod),
+        ("tool_cut_dovetail", core_joint::JointKind::Dovetail),
+        ("tool_cut_ball", core_joint::JointKind::Ball),
     ] {
         let mut app = pictured();
         app.tool = Tool::Cut;
@@ -226,6 +230,29 @@ fn fits_read(app: &mut crate::app::SlicerApp) {
     while cut.poll(&mut app.doc.scene, &mut status) {
         std::thread::yield_now();
     }
+}
+
+/// Pins put down by hand, one of them at the cube's edge, where it does not fit.
+#[test]
+fn the_cut_tool_with_fixings_placed_by_hand() {
+    use core_geometry::Vec3;
+
+    let mut app = pictured();
+    app.tool = Tool::Cut;
+    app.tools.cut.state.joints.kind = Some(core_joint::JointKind::Pins);
+    fits_read(&mut app);
+    let fit = match app.tools.cut.fit() {
+        Some(crate::job::FitRead::Fits(shown)) => Some(shown.fit.clone()),
+        _ => None,
+    };
+    if let Some(cube) = app.doc.scene.objects().first() {
+        app.tools.cut.placing.start(cube, fit.as_ref());
+        let edge = cube.world_bounds().map_or(Vec3::ZERO, |bounds| bounds.maxs);
+        app.tools.cut.placing.add(cube, edge - Vec3::splat(0.5));
+    }
+    fits_read(&mut app);
+    let mut results = SnapshotResults::new();
+    results.extend(picture("tool_cut_placed_by_hand", app));
 }
 
 /// A magnet wider than the cube and pins longer than it is deep: what does not fit and what

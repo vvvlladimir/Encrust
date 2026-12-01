@@ -28,6 +28,7 @@ unit-mm = мм
 unit-mm2 = мм²
 unit-mm3 = мм³
 unit-mm-min = мм/мин
+unit-percent = %
 unit-um = мкм
 unit-px = пикс.
 unit-s = с
@@ -109,6 +110,69 @@ cut-joint-dowels-note = Гнёзда в обеих половинах и дюб�
 cut-joint-pins-note = Штифты стоят на нижней половине и входят в гнёзда верхней.
 cut-joint-magnets-note = В каждой половине гнездо под каждый дисковый магнит, чтобы вклеить его.
 cut-joint-key-note = Выступ по грани разреза нижней половины входит в паз верхней — для стенок, слишком тонких для штифта.
+# The list the joint is picked from: dowels, pins, cones, magnets and so on.
+cut-joint-kind = Соединение
+cut-joint-frustum = Конусы
+cut-joint-rod = Металлический стержень
+cut-joint-dovetail = Ласточкин хвост
+cut-joint-ball = Шарнир
+cut-joint-frustum-note = Штифты, сужающиеся к концу: сами центрируют половины при сборке и печатаются без нависаний.
+cut-joint-rod-note = В каждой половине отверстие под кусок латунного стержня или скрепки. Самое прочное соединение для тонкой конечности, где штифт из смолы сломался бы.
+cut-joint-dovetail-note = Рельс поперёк грани разреза, сверху шире. Половины задвигаются вдоль него. Только для плоского разреза.
+cut-joint-ball-note = Шар на одной половине держится в чашке другой, поэтому часть можно поворачивать и наклонять.
+cut-profile = Профиль
+cut-profile-note = Контур крепления, если смотреть вдоль его оси. Любой, кроме круглого, не даёт половинам проворачиваться на одном креплении.
+cut-profile-round = Круг
+# A circle with one side cut flat, like the letter D.
+cut-profile-d = D-образный
+cut-profile-hexagon = Шестигранник
+cut-profile-square = Квадрат
+cut-profile-triangle = Треугольник
+cut-rotation = Поворот
+cut-magnet = Магнит
+# A disc magnet, diameter by thickness.
+cut-magnet-size = { $diameter } × { $thickness } мм
+# The magnet's size is none of those in the list.
+cut-magnet-own = Свой размер
+cut-rod = Диаметр стержня
+cut-rod-depth = Глубина в половине
+cut-depth = Глубина
+# How far the sides of a cone lean in.
+cut-taper = Сужение
+cut-taper-note = Насколько стенки конуса наклонены внутрь от вертикали.
+# How far the sides of a dovetail lean out.
+cut-flank = Угол боков
+cut-direction = Направление
+cut-direction-note = Насколько рельс повёрнут от длинной стороны грани разреза.
+cut-swing = Наклон
+cut-swing-note = На сколько часть наклоняется на шаре. При 0 она только вращается; при большем угле грань разреза срезается наискось, чтобы освободить место.
+cut-grip = Охват
+cut-grip-note = Какая доля высоты шара находится в чашке. Чем больше, тем крепче держит, но тем труднее вставить.
+cut-glue = Место под клей
+cut-clearance-note = Зазор задаётся с каждой стороны. Если компенсация допусков смолы выключена, зазор уменьшается на собственные поправки смолы, и посадка печатается такой, как задана. Место под клей — на сколько гнездо глубже того, что в него входит.
+cut-joint-flip = На верхней половине
+cut-joint-flip-note = Всё, что стоит на нижней половине, встаёт на верхнюю. При разрезе по линии верхняя половина — отрезанная часть.
+cut-place-by-hand = Расставить вручную
+cut-place-by-hand-note = Щёлкните шов, чтобы добавить крепление; перетащите крепление, чтобы передвинуть его; щёлкните его с Alt, чтобы убрать. Красное не помещается там, где стоит, и будет пропущено.
+cut-joint-gauge = Добавить пробник посадки
+cut-joint-gauge-note = Ставит это соединение на платформу пятью парами маленьких блоков с зазорами 0; 0,05; 0,10; 0,15 и 0,20 мм. Пары помечены выступами, от одного до пяти. Напечатайте пробник и задайте зазор той пары, что подходит лучше.
+cut-joint-gauge-failed = не удалось построить пробник посадки: { $reason }
+cut-ball-brittle = Нужна прочная смола
+cut-ball-brittle-why = Обычная смола трескается, когда шар вдавливают в чашку.
+cut-rod-cut = Отрежьте стержень
+# $lengths is one length, or several apart by a dot, each with its unit.
+cut-rod-length =
+    { $count ->
+        [one] { $count } кусок: { $lengths }
+        [few] { $count } куска: { $lengths }
+       *[many] { $count } кусков: { $lengths }
+    }
+# One line of a list; $why is one of the four below.
+cut-spot-refused = Крепление { $index }: { $why }
+cut-spot-off-face = вне грани разреза
+cut-spot-at-edge = слишком близко к краю
+cut-spot-crowded = слишком близко к другому
+cut-spot-shallow = здесь не хватает глубины
 cut-per-piece = На кусок
 cut-auto-size = Размер по сечению
 cut-auto-size-note = Каждый кусок сечения получает штифты такой толщины, какая в нём помещается.
@@ -173,6 +237,9 @@ cut-fit-thin-wall = Вокруг соединения остаётся стен�
 cut-fit-most = { $size }: помещается до { $value }
 cut-fit-most-together = { $size }: помещается до { $value }, если уменьшить и второй размер
 cut-fit-not-relief = половины нельзя разнять, потянув в одну сторону
+cut-fit-not-flat = ласточкину хвосту нужен плоский разрез
+cut-fit-no-tip = конус сходится в точку: при таком сужении и диаметре его высота не больше { $most }
+cut-fit-no-grip = чашка не удержит шар: при таком зазоре она должна охватывать не меньше { $least }% его высоты
 cut-joint-failed = Соединение не удалось встроить в половины, они оставлены без него: { $reason }
 # Each starts with a space: it follows the cut's position directly.
 cut-with-pins =
@@ -198,6 +265,30 @@ cut-with-key =
         [one] Шпонка идёт по { $count } куску грани разреза.
         [few] Шпонка идёт по { $count } кускам грани разреза.
        *[many] Шпонка идёт по { $count } кускам грани разреза.
+    }
+cut-with-cones =
+    { $count ->
+        [one] Половины соединяет { $count } конус.
+        [few] Половины соединяют { $count } конуса.
+       *[many] Половины соединяют { $count } конусов.
+    }
+cut-with-rods =
+    { $count ->
+        [one] В обеих половинах отверстия под { $count } металлический стержень.
+        [few] В обеих половинах отверстия под { $count } металлических стержня.
+       *[many] В обеих половинах отверстия под { $count } металлических стержней.
+    }
+cut-with-dovetail =
+    { $count ->
+        [one] Ласточкин хвост соединяет { $count } кусок грани разреза.
+        [few] Ласточкин хвост соединяет { $count } куска грани разреза.
+       *[many] Ласточкин хвост соединяет { $count } кусков грани разреза.
+    }
+cut-with-balls =
+    { $count ->
+        [one] Половины соединяет { $count } шарнир.
+        [few] Половины соединяют { $count } шарнира.
+       *[many] Половины соединяют { $count } шарниров.
     }
 cut-bare =
     { $count ->
@@ -1187,6 +1278,7 @@ boolean-done-sampled =
     }
 job-thread-stopped-boolean = поток объединения остановился, не закончив
 job-thread-stopped-cut = поток разреза остановился, не закончив
+job-thread-stopped-gauge = поток построения пробника посадки остановился, не закончив
 job-thread-stopped-split = поток разделения остановился, не закончив
 job-thread-stopped-measure-walk = поток измерения остановился, не закончив
 job-thread-stopped-plugs = поток вырезания пробок остановился, не закончив
@@ -3045,6 +3137,9 @@ hint-cut-line-freely = точка там, куда пришёлся щелчок
 hint-cut-line-move = точку, чтобы передвинуть её
 hint-cut-line-close = замкнуть линию
 hint-cut-line-take-back = убрать последнюю точку
+hint-cut-spot-add = шов, чтобы добавить крепление
+hint-cut-spot-move = крепление, чтобы передвинуть его
+hint-cut-spot-remove = крепление, чтобы убрать его
 
 ## panels/send_file.rs
 

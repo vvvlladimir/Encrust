@@ -14,6 +14,8 @@ use super::document::{Named, Seed, Staging, said};
 use super::finished;
 use super::{Found, Laid, Shaping, asked_of, imported, modelled, placed, repaired};
 use crate::args::{JobArgs, ProfileArgs};
+use crate::joint_args::drift_of;
+
 use crate::pipeline::{Watch, read_again};
 use crate::plate_edits::{EditArgs, each_edit};
 use crate::profiles::Chosen;
@@ -61,7 +63,12 @@ pub(super) fn shaped(
         }
     }
     let centred = (combining && centred).then_some(printer);
-    modelled::modelled(&mut staging, &job.model, centred, watch)?;
+    modelled::modelled(
+        &mut staging,
+        (&job.model, drift_of(&chosen.material)),
+        centred,
+        watch,
+    )?;
     if pieces {
         let trial = catalogue_ids(&job.profile).0;
         placed::placed(

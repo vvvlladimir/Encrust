@@ -9,7 +9,7 @@ mod parts;
 pub use bridge::bridge_edges;
 pub use core_engine::project::{Axis, Keep, ObjectId, PartsPrecision};
 pub use core_geometry::{CutLine, LineShape};
-pub use core_joint::{JointAsked, JointKind, Joints};
+pub use core_joint::{Drift, JointAsked, JointKind, Joints, Profile};
 /// How `Edit::Combine` joins its objects.
 pub use core_volume::Boolean as Op;
 pub use core_volume::{HoleKind, PLUG_GAP_MM};

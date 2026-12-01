@@ -114,6 +114,13 @@ impl Section {
         self.corner + Vec2::new(x as Scalar, y as Scalar) * self.cell_mm
     }
 
+    /// The corners of the box round the face, in the frame.
+    pub fn corners(&self) -> [Vec2; 4] {
+        let size = Vec2::new((self.width - 1) as Scalar, (self.height - 1) as Scalar);
+        let along = size * self.cell_mm;
+        [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y].map(|corner| self.corner + corner * along)
+    }
+
     /// The cells of each piece, piece by piece.
     pub fn cells_by_piece(&self) -> Vec<Vec<usize>> {
         let mut cells = vec![Vec::new(); self.pieces];
@@ -123,6 +130,12 @@ impl Section {
             }
         }
         cells
+    }
+
+    /// The piece of the face `point` is on.
+    pub fn piece_at(&self, point: Vec2) -> Option<usize> {
+        let piece = self.piece[self.cell_at(point)?];
+        (piece != OUTSIDE).then_some(piece as usize)
     }
 
     /// The radius of the widest circle a piece of the face holds, mm.
@@ -155,15 +168,18 @@ impl Section {
     /// Signed distance from `point` to the edge, mm, read off the nearest cell, and
     /// negative off the grid.
     pub fn distance_at(&self, point: Vec2) -> Scalar {
+        (self.cell_at(point)).map_or(-Scalar::MAX, |cell| self.distance[cell])
+    }
+
+    /// The cell whose centre is nearest `point`, where it is on the grid.
+    fn cell_at(&self, point: Vec2) -> Option<usize> {
         let cell = ((point - self.corner) / self.cell_mm).round();
-        if cell.x < 0.0 || cell.y < 0.0 {
-            return -Scalar::MAX;
+        // Not `<`: a point that is no number is off the grid too.
+        if !(cell.x >= 0.0 && cell.y >= 0.0) {
+            return None;
         }
         let (x, y) = (cell.x as usize, cell.y as usize);
-        if x >= self.width || y >= self.height {
-            return -Scalar::MAX;
-        }
-        self.distance[y * self.width + x]
+        (x < self.width && y < self.height).then(|| y * self.width + x)
     }
 }
 

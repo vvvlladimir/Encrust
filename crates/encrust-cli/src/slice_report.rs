@@ -11,6 +11,8 @@ pub struct SliceReport {
     pub settings: SliceSettings,
     /// How much wider, mm a side, a hole-and-part fit prints with the run's resin.
     pub fit_drift_mm: Scalar,
+    /// How much wider a hole about something not printed comes out, mm a side.
+    pub hole_drift_mm: Scalar,
     plan: LayerPlan,
     layers: usize,
     contours: usize,
@@ -32,6 +34,7 @@ impl SliceReport {
         Self {
             settings,
             fit_drift_mm: 0.0,
+            hole_drift_mm: 0.0,
             plan,
             layers: 0,
             contours: 0,
@@ -61,6 +64,7 @@ impl SliceReport {
         Some(Self {
             settings: self.settings,
             fit_drift_mm: self.fit_drift_mm,
+            hole_drift_mm: self.hole_drift_mm,
             plan: self.plan.clone(),
             layers: self.layers,
             contours: self.contours,

@@ -1,10 +1,13 @@
+use std::sync::OnceLock;
+
 use core_csg::Solid;
 use core_geometry::{Cut, Mesh, Plane, Scalar, Vec3};
 
 use crate::error::JointError;
-use crate::fit::{Face, Fit, Joinable, Site};
+use crate::fit::{Fit, Joinable};
 use crate::seam::Seam;
 use crate::settings::Joints;
+use crate::site::{Face, Site};
 
 /// A model cut in two, with what `join` needs to read its material on either side.
 #[derive(Debug)]
@@ -19,7 +22,7 @@ pub struct Halves<'a> {
     pub solid: Option<&'a Mesh>,
 }
 
-/// The halves joined: the lower carrying the pins or tongue, both their sockets.
+/// The halves joined: one carrying what goes into the other, both their sockets.
 #[derive(Debug, Clone, Default)]
 pub struct Joined {
     pub below: Mesh,
@@ -37,13 +40,15 @@ pub struct Dowel {
     pub radius_mm: Scalar,
 }
 
-/// What one half gains and loses, in the order it is done: pillars cut to the model's
-/// outside, then pegs, then sockets.
+/// What one half gains and loses, in the order it is done: pillars and rails cut to the
+/// model's outside, then pegs, then sockets.
 #[derive(Debug, Default)]
 pub(crate) struct Work {
     pub pillars: Mesh,
     pub pegs: Mesh,
     pub sockets: Mesh,
+    /// Taken out one after another, as two of them may cross.
+    pub cups: Vec<Mesh>,
 }
 
 /// The work on both halves and the dowels to print beside them.
@@ -55,24 +60,31 @@ pub(crate) struct Planned {
 }
 
 /// Joins the two halves of a cut as `joints` asks, so they go back together true. A plain
-/// cut, or a face with no room for any fixing, hands the halves back as they were; a size
-/// that cannot be built is [`JointError::BadSize`].
+/// cut, or a face with no room for any fixing, hands the halves back as they were; sizes that
+/// cannot be built are [`Joints::check`]'s errors, a dovetail on a curved seam
+/// [`JointError::NotFlat`].
 ///
 /// See `docs/design/joints.md` for where fixings go and how big they are.
 pub fn join(halves: Halves<'_>, joints: &Joints) -> Result<Joined, JointError> {
     joints.check()?;
-    let (planned, fit) = match Site::of(Face::of(&halves), joints.kind) {
+    let flipped = joints.is_flipped();
+    let seam = halves.seam.seen(flipped);
+    let (mut planned, fit) = match Site::of(Face::of(&halves, &seam), joints.kind)? {
         None => Default::default(),
         Some(site) => {
             let found = site.find(joints);
-            (site.built(joints, &found), site.fit(joints, &found))
+            (site.built(&found), site.fit(joints, &found))
         }
     };
+    if flipped {
+        std::mem::swap(&mut planned.below, &mut planned.above);
+    }
     let needs_solid =
         !planned.below.pillars.faces.is_empty() || !planned.above.pillars.faces.is_empty();
-    let outside = match (needs_solid, halves.solid) {
-        (true, Some(solid)) => Some(Solid::new(solid)?),
-        _ => None,
+    let outside = if needs_solid {
+        Some(Solid::new(halves.solid.unwrap_or(halves.printed))?)
+    } else {
+        None
     };
     Ok(Joined {
         below: worked(halves.cut.below, &planned.below, outside.as_ref())?,
@@ -150,6 +162,7 @@ pub fn joinable(printed: Mesh, solid: Option<Mesh>, plane: Plane) -> Option<Join
         seam: Seam::flat(plane),
         printed,
         solid,
+        face: OnceLock::new(),
     })
 }
 
@@ -166,6 +179,7 @@ pub fn joinable_along(
         seam,
         printed,
         solid: None,
+        face: OnceLock::new(),
     })
 }
 
@@ -214,7 +228,7 @@ fn worked(half: Mesh, work: &Work, outside: Option<&Solid>) -> Result<Mesh, Join
     let idle = [&work.pillars, &work.pegs, &work.sockets]
         .iter()
         .all(|mesh| mesh.faces.is_empty());
-    if idle {
+    if idle && work.cups.is_empty() {
         return Ok(half);
     }
     let mut solid = Solid::new(&half)?;
@@ -226,6 +240,9 @@ fn worked(half: Mesh, work: &Work, outside: Option<&Solid>) -> Result<Mesh, Join
     }
     if !work.sockets.faces.is_empty() {
         solid = solid.difference(&Solid::new(&work.sockets)?)?;
+    }
+    for cup in &work.cups {
+        solid = solid.difference(&Solid::new(cup)?)?;
     }
     Ok(solid.mesh())
 }

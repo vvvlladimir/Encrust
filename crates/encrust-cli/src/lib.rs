@@ -11,6 +11,7 @@ mod estimate;
 mod exit;
 mod fixes;
 mod hollowing;
+mod joint_args;
 mod json;
 mod keep_solid;
 mod kept_poses;

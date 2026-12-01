@@ -176,7 +176,7 @@ fn parted(request: &PartsRequest, stop: &AtomicBool, progress: &Progress) -> Par
     let asked = || stop.load(Relaxed);
     let parts = PartsAsked {
         cuts: &request.cuts,
-        joints: request.joints,
+        joints: request.joints.clone(),
         own_joints: &request.own_joints,
     };
     let cancel = Cancel::when(&asked).reporting(progress);

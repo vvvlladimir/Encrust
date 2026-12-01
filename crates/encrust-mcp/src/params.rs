@@ -8,7 +8,7 @@ use rmcp::schemars::{self, JsonSchema};
 use serde::Deserialize;
 
 use crate::recipe::{
-    Drains, Fixes, Hollow, Mend, Modelling, Pose, Relief, Repair, Slicing, Supports,
+    Drains, Fixes, Hollow, Joining, Mend, Modelling, Pose, Relief, Repair, Slicing, Supports,
 };
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -48,6 +48,9 @@ pub struct WriteTestPrint {
     pub print: TestPrint,
     /// Absolute path of the folder the STL is written into, under the print's own name.
     pub folder: PathBuf,
+    /// The joint the joint gauge is of, dowels where unset.
+    #[serde(default)]
+    pub joining: Option<Joining>,
 }
 
 /// The project's test prints, as the window's start page offers them.
@@ -64,6 +67,10 @@ pub enum TestPrint {
     Surface,
     /// A hole and pins at each clearance: what fits.
     Fit,
+    /// A cut's joint, as `joining` sets it, in a pair of blocks at each clearance from 0 to
+    /// 0.2 mm, the lower marked with one to five bumps: the pair that goes together as the
+    /// user wants is the joint's clearance.
+    Joint,
 }
 
 impl TestPrint {
@@ -73,6 +80,7 @@ impl TestPrint {
             Self::Exposure => "exposure",
             Self::Surface => "surface",
             Self::Fit => "fit",
+            Self::Joint => "joint",
         }
     }
 }

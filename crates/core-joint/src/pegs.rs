@@ -1,57 +1,87 @@
-use core_geometry::{Mesh, Scalar, Vec2, Vec3};
+use core_geometry::{Scalar, Vec2, Vec3};
 
-use crate::fit::{Change, Face, Fit, Shown};
-use crate::fixing::{
-    AUTO_DIAMETER_MM, AUTO_LENGTH, CLEAR_MM, Fixing, LENGTH_MM, LOWER, SINK_MM, STEP_MM,
-    THIN_WALL_MM, UPPER, WALL_MM, fixing_for,
-};
-use crate::join::{Dowel, Planned};
+use crate::fit::{Change, Fit, Shown, Spot};
+use crate::fixing::{CLEAR_MM, Fixing, LENGTH_MM, LOWER, THIN_WALL_MM, UPPER, WALL_MM, fixing_for};
+use crate::join::Planned;
 use crate::probe::Probe;
 use crate::seam::Seam;
 use crate::section::{Frame, Section};
 use crate::settings::{JointKind, Joints};
-use crate::shapes;
+use crate::shapes::Stand;
+use crate::site::Face;
 use crate::size::Size;
 use crate::spots::spread;
+
+mod build;
+mod by_hand;
 
 /// The narrower peg of a keyed set, as a share of the others' width, and its least, mm.
 const KEYED_SHARE: Scalar = 0.7;
 const KEYED_LEAST_MM: Scalar = 0.75;
 
-/// One peg or magnet as it was put in: where on the cut, how wide, how long, how far the
-/// seam rises and falls round it, and the pillars standing under it in a hollow model, one
-/// each half.
+/// Rings over a curved seam its rise is read at for a ball's half to lean over.
+const LEANT_RINGS: usize = 8;
+
+/// One fixing as it was put in: where on the cut and what, how far the seam rises and falls
+/// round it, the pillars standing under it in a hollow model, one each half, and how far out
+/// a ball's half needs room to lean over.
 #[derive(Debug, Clone, Copy)]
 struct Placed {
     at: Vec3,
-    radius_mm: Scalar,
-    length_mm: Scalar,
+    fixing: Fixing,
     rise_mm: Scalar,
     pillars: [Option<Scalar>; 2],
+    out_mm: Scalar,
 }
 
-/// A face read for pegs or magnets.
+impl Placed {
+    fn stand(&self, normal: Vec3) -> Stand {
+        Stand {
+            at: self.at,
+            normal,
+        }
+    }
+}
+
+/// A face read for fixings that each stand in a spot of their own.
 pub(crate) struct PegSite<'a> {
     section: Section,
     context: Context<'a>,
 }
 
-/// Where pegs or magnets go on a face, and where pieces of it take none.
+/// Where fixings go on a face, and where pieces of it take none.
+#[derive(Default)]
 pub(crate) struct PegsFound {
     placed: Vec<Placed>,
-    /// Where one as asked is drawn on each piece that takes none.
+    /// Where one as asked is drawn on each piece that takes none, or each spot asked.
     refused: Vec<Placed>,
+    /// The spots asked by hand, and what became of each; those found on their own elsewhere.
+    asked_at: Vec<Spot>,
     asked: usize,
+    bare: usize,
     changes: Vec<Change>,
 }
 
 impl PegsFound {
     pub fn tally(&self) -> Fit {
+        let rods = (self.placed.iter()).filter(|peg| peg.fixing.kind == JointKind::Rod);
+        let spots = if self.asked_at.is_empty() {
+            (self.placed.iter())
+                .map(|peg| Spot {
+                    at_mm: peg.at,
+                    refused: None,
+                })
+                .collect()
+        } else {
+            self.asked_at.clone()
+        };
         Fit {
             asked: self.asked,
             placed: self.placed.len(),
-            bare: self.refused.len(),
+            bare: self.bare,
             changes: self.changes.clone(),
+            spots,
+            rods_mm: rods.map(|peg| peg.fixing.length_mm).collect(),
             ..Fit::default()
         }
     }
@@ -73,62 +103,67 @@ impl<'a> PegSite<'a> {
             seam: face.seam,
             material: Probe::new(face.solid.unwrap_or(face.printed)),
             shell: shell.zip(printed),
+            corners: section.corners(),
         };
         Some(Self { section, context })
     }
 
-    /// Where `joints`' pegs or magnets go on each piece of the face.
+    /// Where `joints`' fixings go: where they are asked, or spread over each piece of the face.
     pub fn find(&self, joints: &Joints) -> PegsFound {
-        let mut found = PegsFound {
-            placed: Vec::new(),
-            refused: Vec::new(),
-            asked: 0,
-            changes: Vec::new(),
+        let pieces = self.section.cells_by_piece();
+        let mut found = if joints.at.is_empty() {
+            self.spread_over(&pieces, joints)
+        } else {
+            self.by_hand(&pieces, joints)
         };
-        let section = &self.section;
-        let pieces = section.cells_by_piece();
-        let largest = pieces.iter().map(Vec::len).max().unwrap_or(0);
-        let mut thin = false;
-        for cells in &pieces {
-            let (count, fixing) = fixing_for(section, cells, joints);
-            let (spots, wall_mm) = self.piece_spots(cells, (count, fixing), joints);
-            if spots.is_empty() && section.is_scrap(cells, largest) {
-                continue;
-            }
-            found.asked += count;
-            thin |= !spots.is_empty() && wall_mm < WALL_MM;
-            if spots.is_empty() && count > 0 {
-                found.refused.extend(self.refused(cells, &fixing));
-            }
-            found.placed.extend(spots);
-        }
-        let pegged = joints.kind != Some(JointKind::Magnets);
-        if pegged && !joints.pegs.auto_size {
-            found.changes.extend(shortened(&found.placed, joints));
-        }
-        if thin {
+        found.changes.extend(shortened(&found.placed, joints));
+        let thin = |peg: &Placed| peg.fixing.wall_mm < WALL_MM;
+        if found.placed.iter().any(thin) {
             found.changes.push(Change::ThinWall {
                 wall_mm: THIN_WALL_MM,
             });
         }
-        if pegged && joints.pegs.keyed && found.placed.len() > 1 {
-            let radius_mm = found.placed[0].radius_mm;
-            let least_mm = (KEYED_LEAST_MM / 2.0).min(radius_mm);
-            found.placed[0].radius_mm = (radius_mm * KEYED_SHARE).max(least_mm);
+        let keyed = joints.pegs_set().is_some_and(|pegs| pegs.keyed);
+        if keyed && found.placed.len() > 1 {
+            found.placed[0].fixing = keyed_of(&found.placed[0].fixing);
+        }
+        if joints.kind == Some(JointKind::Ball) {
+            for peg in &mut found.placed {
+                peg.out_mm = self.reach_of(&pieces, peg.at);
+            }
         }
         found
     }
 
-    /// What one piece of the face takes, and the wall it keeps: of the sizes `fixing` may be,
-    /// the widest that fits in as many places as any does.
+    fn spread_over(&self, pieces: &[Vec<usize>], joints: &Joints) -> PegsFound {
+        let section = &self.section;
+        let mut found = PegsFound::default();
+        let largest = pieces.iter().map(Vec::len).max().unwrap_or(0);
+        for cells in pieces {
+            let (count, fixing) = fixing_for(section, cells, joints);
+            let spots = self.piece_spots(cells, (count, fixing), joints);
+            if spots.is_empty() && section.is_scrap(cells, largest) {
+                continue;
+            }
+            found.asked += count;
+            if spots.is_empty() && count > 0 {
+                found.bare += 1;
+                found.refused.extend(self.refused(cells, &fixing));
+            }
+            found.placed.extend(spots);
+        }
+        found
+    }
+
+    /// What one piece of the face takes: of the sizes `fixing` may be, the widest that fits in
+    /// as many places as any does.
     fn piece_spots(
         &self,
         cells: &[usize],
         (count, mut fixing): (usize, Fixing),
         joints: &Joints,
-    ) -> (Vec<Placed>, Scalar) {
-        let magnets = fixing.kind == JointKind::Magnets;
-        let shrinks = !magnets && joints.pegs.auto_size;
+    ) -> Vec<Placed> {
+        let shrinks = joints.pegs_set().is_some_and(|pegs| pegs.auto_size);
         let mut best = Vec::new();
         // Half a millimetre narrower each turn, so the loop ends within the sizes' range.
         loop {
@@ -138,16 +173,14 @@ impl<'a> PegSite<'a> {
             if spots.len() > best.len() {
                 best = spots.into_iter().map(|(_, placed)| placed).collect();
             }
-            let radius_mm = fixing.radius_mm - STEP_MM / 2.0;
-            if best.is_empty() && magnets && fixing.wall_mm > THIN_WALL_MM {
+            if best.is_empty() && fixing.is_bought() && fixing.wall_mm > THIN_WALL_MM {
                 fixing.wall_mm = THIN_WALL_MM;
                 continue;
             }
-            if best.len() >= count || !shrinks || 2.0 * radius_mm < AUTO_DIAMETER_MM.0 {
-                return (best, fixing.wall_mm);
+            match fixing.narrower() {
+                Some(narrower) if best.len() < count && shrinks => fixing = narrower,
+                _ => return best,
             }
-            fixing.radius_mm = radius_mm;
-            fixing.length_mm = 2.0 * radius_mm * AUTO_LENGTH;
         }
     }
 
@@ -155,72 +188,82 @@ impl<'a> PegSite<'a> {
     fn refused(&self, cells: &[usize], fixing: &Fixing) -> Option<Placed> {
         let depth = |cell: &usize| self.section.distance[*cell];
         let widest = cells.iter().max_by(|a, b| depth(a).total_cmp(&depth(b)))?;
-        let on_plane = self.context.frame.lift(self.section.point(*widest));
-        Some(Placed {
-            at: self.context.seam.onto(on_plane),
-            radius_mm: fixing.radius_mm,
-            length_mm: fixing.length_mm,
+        Some(self.unfitted(self.section.point(*widest), fixing))
+    }
+
+    /// `fixing` set down on the seam at `point`, whether it fits there or not.
+    fn unfitted(&self, point: Vec2, fixing: &Fixing) -> Placed {
+        Placed {
+            at: self.context.seam.onto(self.context.frame.lift(point)),
+            fixing: *fixing,
             rise_mm: 0.0,
             pillars: [None; 2],
-        })
+            out_mm: 0.0,
+        }
+    }
+
+    /// How far the piece of the face `at` is on runs from it.
+    fn reach_of(&self, pieces: &[Vec<usize>], at: Vec3) -> Scalar {
+        let from = self.context.frame.flat(at);
+        let cells = (self.section.piece_at(from)).map_or(&[][..], |piece| &pieces[piece]);
+        (cells.iter())
+            .map(|cell| self.section.point(*cell).distance(from))
+            .fold(0.0, Scalar::max)
+            + CLEAR_MM
     }
 
     /// The fixings themselves, as they stand across the seam.
-    pub fn shown(&self, joints: &Joints, found: &PegsFound) -> Shown {
+    pub fn shown(&self, found: &PegsFound) -> Shown {
         let normal = self.context.frame.normal;
-        let bodies = |placed: &[Placed]| {
-            let mut mesh = Mesh::default();
-            for peg in placed {
-                // A pin stands on the seam, a dowel half in either side, a magnet in each.
-                let (under, long) = match joints.kind {
-                    Some(JointKind::Pins) => (0.0, peg.length_mm),
-                    Some(JointKind::Dowels) => (peg.length_mm / 2.0, peg.length_mm),
-                    _ => (peg.length_mm, 2.0 * peg.length_mm),
-                };
-                let from = peg.at - normal * under;
-                mesh.append(&shapes::bar(from, normal, peg.radius_mm, long));
-            }
-            mesh
-        };
         Shown {
-            stands: bodies(&found.placed),
-            refused: bodies(&found.refused),
+            stands: build::bodies(&found.placed, normal),
+            refused: build::bodies(&found.refused, normal),
         }
     }
 
     /// The pegs, sockets, pillars and loose dowels of what was found.
-    pub fn built(&self, joints: &Joints, found: &PegsFound) -> Planned {
-        let Some(kind) = joints.kind else {
-            return Planned::default();
-        };
-        built(
-            &found.placed,
-            kind,
-            &self.context.frame,
-            clearance(kind, joints),
-        )
+    pub fn built(&self, found: &PegsFound) -> Planned {
+        build::built(&found.placed, self.context.frame.normal)
     }
 }
 
-/// The pegs of `placed` shorter than `joints` asks, at the shortest.
+/// `peg` as the one that keeps the halves from going together two ways.
+fn keyed_of(peg: &Fixing) -> Fixing {
+    let least_mm = (KEYED_LEAST_MM / 2.0).min(peg.radius_mm);
+    let radius_mm = (peg.radius_mm * KEYED_SHARE).max(least_mm);
+    let length_mm = match peg.kind {
+        // Scaled whole, so its tip is no narrower than its sides let it be.
+        JointKind::Frustum => peg.length_mm * radius_mm / peg.radius_mm,
+        _ => peg.length_mm,
+    };
+    Fixing {
+        radius_mm,
+        length_mm,
+        ..*peg
+    }
+}
+
+/// The pegs or rods of `placed` shorter than `joints` asks, at the shortest.
 fn shortened(placed: &[Placed], joints: &Joints) -> Option<Change> {
-    let asked_mm = joints.pegs.length_mm;
+    let (size, halves) = match joints.kind? {
+        JointKind::Pins | JointKind::Dowels => (Size::PegLength, 1.0),
+        JointKind::Frustum => (Size::ConeHeight, 1.0),
+        JointKind::Rod => (Size::RodDepth, 2.0),
+        _ => return None,
+    };
+    if !Size::set_by(joints).contains(&size) {
+        return None;
+    }
+    let asked_mm = size.of(joints);
     let built_mm = placed
         .iter()
-        .map(|peg| peg.length_mm)
+        .map(|peg| peg.fixing.length_mm / halves)
         .fold(asked_mm, Scalar::min);
     (built_mm < asked_mm - LENGTH_MM).then_some(Change::Smaller {
-        size: Size::PegLength,
+        size,
         asked_mm,
         built_mm,
     })
-}
-
-fn clearance(kind: JointKind, joints: &Joints) -> Scalar {
-    match kind {
-        JointKind::Magnets => joints.magnets.clearance_mm,
-        _ => joints.pegs.clearance_mm,
-    }
 }
 
 /// What a spot is sounded against: the seam it stands on, the model's material, and in a
@@ -231,29 +274,50 @@ struct Context<'a> {
     seam: &'a Seam,
     material: Probe,
     shell: Option<(Probe, Section)>,
+    /// The corners of the box round the face, on the plane.
+    corners: [Vec2; 4],
 }
 
 impl Context<'_> {
-    /// The peg a spot takes, sized to the material either side of it, or `None`.
+    /// The fixing a spot takes, sized to the material either side of it, or `None`.
     fn fit(&self, point: Vec2, fixing: &Fixing) -> Option<Placed> {
         let on_plane = self.frame.lift(point);
         let at = on_plane + self.frame.normal * self.seam.height_at(on_plane);
         let into = [-self.frame.normal, self.frame.normal];
         let rim = fixing.socket_radius();
-        let rise_mm = self.seam.rise_round(at, rim);
+        let rise_mm = self.rise(point, at, fixing);
         let sounded = |direction| self.material.sound(at, (self.seam, direction), rim, false);
         let length_mm = fixing.length_for(into.map(sounded), rise_mm)?;
         let pillars = [LOWER, UPPER].map(|side| {
-            let need = fixing.socket_depth(side, length_mm) + WALL_MM;
+            let need = fixing.socket_depth(side, length_mm, rise_mm) + WALL_MM;
             self.pillar(point, at, into[side], rim, need)
         });
         Some(Placed {
             at,
-            radius_mm: fixing.radius_mm,
-            length_mm,
+            fixing: Fixing {
+                length_mm,
+                ..*fixing
+            },
             rise_mm,
             pillars,
+            out_mm: 0.0,
         })
+    }
+
+    /// How far the seam rises or falls round `fixing` at `at`: round its socket, and all over
+    /// the face where a ball's half leans over it.
+    fn rise(&self, point: Vec2, at: Vec3, fixing: &Fixing) -> Scalar {
+        let rim = fixing.socket_radius();
+        let round = self.seam.rise_round(at, rim);
+        if fixing.kind != JointKind::Ball || !fixing.ball.leans() || !self.seam.is_curved() {
+            return round;
+        }
+        let furthest = self.corners.map(|corner| corner.distance(point));
+        let out = furthest.into_iter().fold(rim, Scalar::max);
+        (1..=LEANT_RINGS)
+            .map(|ring| rim + (out - rim) * ring as Scalar / LEANT_RINGS as Scalar)
+            .map(|radius| self.seam.rise_round(at, radius))
+            .fold(round, Scalar::max)
     }
 
     /// How long a pillar has to be under a socket at `at` for the shell to hold it, or
@@ -274,44 +338,4 @@ impl Context<'_> {
         let most = (self.material).sound(at, (self.seam, direction), rim + WALL_MM, true);
         Some(most + CLEAR_MM)
     }
-}
-
-/// The pegs, sockets, pillars and loose dowels for what was placed.
-fn built(placed: &[Placed], kind: JointKind, frame: &Frame, clearance_mm: Scalar) -> Planned {
-    let mut pegged = Planned::default();
-    let into = [-frame.normal, frame.normal];
-    for peg in placed {
-        let socket_radius = peg.radius_mm + clearance_mm;
-        for (side, work) in [(LOWER, &mut pegged.below), (UPPER, &mut pegged.above)] {
-            if let Some(length) = peg.pillars[side] {
-                let radius = socket_radius + WALL_MM;
-                work.pillars
-                    .append(&shapes::bar(peg.at, into[side], radius, length));
-            }
-            if kind == JointKind::Pins && side == LOWER {
-                let sink = SINK_MM + peg.rise_mm;
-                let pin = shapes::pin(peg.at, frame.normal, peg.radius_mm, peg.length_mm, sink);
-                work.pegs.append(&pin);
-                continue;
-            }
-            let fixing = Fixing {
-                kind,
-                radius_mm: peg.radius_mm,
-                length_mm: peg.length_mm,
-                clearance_mm,
-                wall_mm: WALL_MM,
-            };
-            let depth = fixing.socket_depth(side, peg.length_mm);
-            let clear = CLEAR_MM + peg.rise_mm;
-            let socket = shapes::socket(peg.at, into[side], socket_radius, depth, clear);
-            work.sockets.append(&socket);
-        }
-        if kind == JointKind::Dowels {
-            pegged.loose.push(Dowel {
-                mesh: shapes::dowel(peg.radius_mm, peg.length_mm),
-                radius_mm: peg.radius_mm,
-            });
-        }
-    }
-    pegged
 }

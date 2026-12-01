@@ -259,12 +259,17 @@ fn joints(ui: &mut egui::Ui, cut: &mut CutTool) {
             .show(ui, &mut for_which);
     });
     cut.parts.joints_for = for_which;
-    let all = cut.state.joints;
+    let all = cut.state.joints.clone();
     let own = (chosen.filter(|_| for_which == JointsFor::Chosen))
         .and_then(|index| cut.parts.cuts.get_mut(index));
-    match own {
-        Some(own) => joints_of(ui, own.joints.get_or_insert(all), true, None),
-        None => joints_of(ui, &mut cut.state.joints, true, None),
+    let set = match own {
+        Some(own) => own.joints.get_or_insert(all),
+        None => &mut cut.state.joints,
+    };
+    let pressed = joints_of(ui, set, true, (None, None));
+    let gauge = pressed.gauge.then(|| set.clone());
+    if let Some(joints) = gauge {
+        cut.start_gauge(joints);
     }
     describe(ui, &tr!("cut-parts-joints-note"));
 }

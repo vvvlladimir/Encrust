@@ -12,6 +12,9 @@ use crate::render::{Ghost, GhostShape};
 use crate::ui::theme;
 use crate::workspace::Tool;
 
+/// How opaque the seam is drawn under the fixings put down on it.
+const SEAM_OPACITY: f32 = 0.35;
+
 fn shown<'a>(window: &'a Window) -> Option<&'a FitShown> {
     let scene = &window.doc.scene;
     scene
@@ -36,13 +39,16 @@ pub(super) fn ghosts(window: &Window) -> Vec<Ghost> {
     };
     let colors = theme::colors();
     let xray = window.view.options.xray;
+    // The seam itself is seen while fixings are put down on it.
+    let seam = super::cut_spots::places(window).then_some(&shown.face);
     let bodies = [
-        (&shown.stands, colors.accent),
-        (&shown.refused, colors.danger),
+        (seam, theme::scene().cut_line.gamma_multiply(SEAM_OPACITY)),
+        (shown.stands.as_ref(), colors.accent),
+        (shown.refused.as_ref(), colors.danger),
     ];
     (bodies.into_iter())
         .filter_map(|(mesh, colour)| {
-            let mesh = Arc::clone(mesh.as_ref()?);
+            let mesh = Arc::clone(mesh?);
             Some(match xray {
                 true => Ghost {
                     shape: GhostShape::Body {

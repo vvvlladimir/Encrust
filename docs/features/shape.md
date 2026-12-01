@@ -9,21 +9,40 @@ Part of [what Encrust can do](../features.md).
   from the centre of mass.
 - The cut only divides: the halves keep the model's drain holes and channels, cut into them.
   A model whose holes cannot be cut into it exactly is left whole, and the window says so.
-- **Join the halves** so they glue back true, choosing one of four kinds:
+- **Join the halves** so they glue back true, choosing one of eight kinds:
   - **dowels**: sockets in both halves, with the dowels printed beside them, so both cut
     faces stay flat and can carry the supports where the glue hides them;
   - **pins**: pins on the lower half that go into the upper;
+  - **cones**: pins that narrow to the tip by an angle you set, so the halves find their own
+    place and nothing overhangs;
   - **magnets**: a socket in each half for every disc magnet, sized to the magnet, with
-    0.4 mm of wall round it where 0.8 mm leaves no room;
+    0.4 mm of wall round it where 0.8 mm leaves no room; the sizes sold most are in a list;
+  - **metal rod**: a hole in each half for brass rod or a paper clip, for a limb too thin for
+    a pin; the window, the notice and the report say how long to cut it;
   - **key**: a tongue round the cut face of the lower half that goes into a groove in the
-    upper, for hollow walls too thin for a peg.
-- Every separate piece of the cut face gets its own pins, dowels or magnets, placed as far
+    upper, for hollow walls too thin for a peg;
+  - **dovetail**: a rail across a flat cut, wider at its top, that the halves slide along, its
+    ends flush with the model; it runs the long way of the face, or turned as you set;
+  - **ball joint**: a ball on one half held in a cup in the other, for a part that turns and
+    leans over by an angle you set. It needs a tough resin, and the window says so.
+- Pins, dowels and cones are **round, D-shaped, hexagonal, square or triangular**, turned as you
+  set; all but the round one keep the halves from turning on a single one. What stands on the
+  lower half can be put **on the upper half** instead. The room for glue under a fixing is set
+  beside the clearance.
+- **Place by hand**: click the seam, shown through the model, to put a fixing down, drag one
+  along it, Alt-click to take one away. It starts from where they were spread. One that does not
+  fit is red, with why, and is left out of the cut. For a plane or a line, not between parts;
+  a key and a dovetail are not placed. The points are not saved with the project.
+- **The fit**: if the resin's tolerance compensation is off, its offsets are taken off the
+  clearance, as for drain plugs. **Add a fit gauge** puts the joint as set on the plate as five
+  pairs of small blocks, at 0 to 0.20 mm of clearance, marked with one to five bumps.
+- Every separate piece of the cut face gets its own fixings, placed as far
   apart as it allows and only where both halves are deep enough to take a socket. Pegs can
   be sized from the width of each piece, with a gap you set. One peg can be made narrower,
   so the halves go together only one way.
 - In a hollow model a pillar carries a socket over the cavity. Sockets are part of the
   half, not drain holes. The halves are built off the drawing thread, and the stage notice
-  says how many went in and which pieces had no room. A half with pins or a tongue is not
+  says how many went in and which pieces had no room. A half something stands on is not
   laid flat on its cut.
 - Lay each half flat on its cut face.
 - **Split into its parts**, in the Parts mode: bodies that touch only at a corner or along an edge become
@@ -50,8 +69,8 @@ Part of [what Encrust can do](../features.md).
   smooth sheet or **Through**. A knife along an open line, through the whole model as it is
   seen; a loop round a wrist, neck or belt, cut along a smooth sheet spanned over it, which
   cuts off the smaller side and leaves the rest of the model whole; or a loop pressed straight through. Hollow models are cut
-  with their cavity. A line that crosses itself, or cuts nothing off, is refused. Pins,
-  dowels, magnets or a key that follows the seam join the two sides, all standing the one way
+  with their cavity. A line that crosses itself, or cuts nothing off, is refused. Every
+  joint but a dovetail joins the two sides, a key following the seam, all standing the one way
   the part comes off; on a curved seam a key gets shorter, down to half, where there is no
   depth for it, and runs only where its groove stays inside. A
   seam that does not come apart one way, such as a knife drawn as an S, is cut and left

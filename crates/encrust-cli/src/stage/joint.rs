@@ -38,6 +38,11 @@ pub(super) fn notes(fit: &Fit) -> Vec<String> {
     } else if fit.placed < fit.asked {
         lines.push(format!("{} of {} fixings fit", fit.placed, fit.asked));
     }
+    lines.extend(fit.spots.iter().filter_map(|spot| {
+        let [x, y, z] = spot.at_mm.to_array();
+        let why = spot.refused?;
+        Some(format!("no fixing at {x:.2},{y:.2},{z:.2}: {why}"))
+    }));
     lines.extend(
         fit.changes
             .iter()
@@ -48,12 +53,17 @@ pub(super) fn notes(fit: &Fit) -> Vec<String> {
         let and = if fit.together { ", with " } else { ", or " };
         lines.push(format!("fits here: {}", sizes.join(and)));
     }
+    if !fit.rods_mm.is_empty() {
+        let rods: Vec<String> = fit.rods_mm.iter().map(|mm| format!("{mm:.1}")).collect();
+        lines.push(format!("cut the rods to {} mm", rods.join(", ")));
+    }
     lines
 }
 
 #[cfg(test)]
 mod tests {
-    use core_joint::{Change, Most, Size};
+    use core_geometry::Vec3;
+    use core_joint::{Change, Most, Refusal, Size, Spot};
 
     use super::*;
 
@@ -86,6 +96,29 @@ mod tests {
             [
                 "the joint does not fit: the halves are left plain",
                 "fits here: magnet diameter up to 4.0 mm, with magnet thickness up to 1.5 mm",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_place_that_does_not_fit_and_the_rods_to_cut_are_noted() {
+        let spot = |x, refused| Spot {
+            at_mm: Vec3::new(x, 2.0, 3.0),
+            refused,
+        };
+        let fit = Fit {
+            asked: 2,
+            placed: 1,
+            spots: vec![spot(1.0, None), spot(4.0, Some(Refusal::AtEdge))],
+            rods_mm: vec![9.6],
+            ..Fit::default()
+        };
+        assert_eq!(
+            notes(&fit),
+            [
+                "1 of 2 fixings fit",
+                "no fixing at 4.00,2.00,3.00: it is too near the edge of the cut face",
+                "cut the rods to 9.6 mm",
             ]
         );
     }

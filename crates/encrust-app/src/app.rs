@@ -401,6 +401,7 @@ impl SlicerApp {
         working |= tools.relief.poll(scene, status);
         working |= tools.boolean.poll(scene, status);
         working |= tools.text.poll(scene, status);
+        tools.cut.drift = crate::cut::drift_of(&machine.slicing.material);
         working |= tools.cut.poll(scene, status);
         working |= tools.drain.poll(scene, status);
         working |= tools
@@ -408,9 +409,18 @@ impl SlicerApp {
             .poll(&mut tools.measure, &mut tools.measure_edges, scene);
         working |= tools.orient.poll(scene, &doc.plate, status);
         working |= self.land_plugs();
+        self.land_gauge();
         let (doc, settled) = (&mut self.doc, ctx.input(|input| !input.pointer.any_down()));
         working |= crate::prepare::poll(doc, &mut self.tools, &mut self.machine, settled);
         working | crate::panels::animate_preview(ctx, &mut self.machine.preview)
+    }
+
+    /// Opens the joint's fit gauge the Cut panel asked for, once it is built.
+    fn land_gauge(&mut self) {
+        if let Some(bytes) = self.tools.cut.take_gauge(&mut self.machine.status) {
+            let bytes = std::sync::Arc::from(bytes);
+            self.open_model(Handed::bytes(core_samples::JOINT_GAUGE, bytes));
+        }
     }
 
     /// Drops what a tool kept for its own panel once another is in hand, and makes way

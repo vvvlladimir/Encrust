@@ -81,7 +81,7 @@ pub(crate) fn line_model(document: &Document, id: ObjectId) -> Result<CutModel, 
 }
 
 /// How a cut along a line asked for is set.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct LineAsked<'a> {
     pub line: &'a CutLine,
     /// `Above` is the part the line cuts off, `Below` the rest.
@@ -123,7 +123,7 @@ pub fn line_pieces(joined: Joined, up: Option<Vec3>, asked: &LineAsked<'_>) -> V
         roles: [Role::Part(2), Role::Part(1)],
         keep: asked.keep,
         lay_flat: asked.lay_flat,
-        kind: asked.joints.kind,
+        joints: &asked.joints,
     };
     laid_out(joined, &layout)
 }

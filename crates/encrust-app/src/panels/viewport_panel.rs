@@ -17,6 +17,7 @@ mod bounds;
 mod cut_joint;
 mod cut_line;
 mod cut_parts;
+mod cut_spots;
 use bounds::draw_bounds;
 mod gizmo_drag;
 use gizmo_drag::draw_gizmo_drag;
@@ -89,7 +90,8 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> egui::Rect {
     // nor slides it.
     let carrying = !painting && drag_support(window, rect, &pointer);
     let holding = !painting
-        && (cut_line::drag_line_point(window, rect, &pointer)
+        && (cut_spots::drag(window, rect, &pointer)
+            || cut_line::drag_line_point(window, rect, &pointer)
             || cut_parts::drag_cut_point(window, rect, &pointer));
     show_carrying(ui.ctx(), window);
     let drag = if carrying || holding {
@@ -232,6 +234,12 @@ fn click(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, cursor: egui::Pos
         Tool::Position if window.tools.orient.picking_face => {
             lay_face_under_cursor(window, rect, cursor);
         }
+        Tool::Cut if cut_spots::places(window) => {
+            let alt = ui.input(|input| input.modifiers.alt);
+            if !cut_spots::click(window, rect, cursor, alt) {
+                select_under_cursor(window, rect, cursor, false);
+            }
+        }
         Tool::Cut if cut_line::draws_line(window) => {
             let alt = ui.input(|input| input.modifiers.alt);
             cut_line::add_line_point_under_cursor(window, rect, cursor, alt);
@@ -293,6 +301,7 @@ fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, poin
                 cut_line::draw_line(ui, window, rect);
             }
         }
+        cut_spots::draw(ui, window, rect);
     }
     if (*window.tool == Tool::Paint && window.tools.supports.placing.paints())
         || (*window.tool == Tool::Relief && window.tools.relief.paints())

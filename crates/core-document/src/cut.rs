@@ -41,7 +41,7 @@ impl CutModel {
 }
 
 /// How a cut asked for is set.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CutAsked {
     pub axis: Axis,
     /// Where the plane crosses `axis`, plate millimetres.
@@ -86,21 +86,21 @@ pub fn joinable_cut(model: &CutModel, plane: Plane, id: ObjectId) -> Result<Join
     joinable(printed, solid, plane).ok_or(ApplyError::Missed(id))
 }
 
-/// The halves `asked` keeps, each laid on its cut face where asked unless it is a lower half
-/// pins or a key stand on, and the loose dowels in a row beside the lower half.
+/// The halves `asked` keeps, each laid on its cut face where asked unless something of the
+/// joint stands on it, and the loose dowels in a row beside the lower half.
 pub fn pieces(joined: Joined, asked: &CutAsked) -> Vec<Piece> {
     let layout = Layout {
         up: Some(asked.plane().normal),
         roles: [Role::Lower, Role::Upper],
         keep: asked.keep,
         lay_flat: asked.lay_flat,
-        kind: asked.joints.kind,
+        joints: &asked.joints,
     };
     laid_out(joined, &layout)
 }
 
 /// How the halves of a cut are put down.
-pub(crate) struct Layout {
+pub(crate) struct Layout<'a> {
     /// Unit, across the seam from the lower half into the upper; none where there is no
     /// face to lay a half on.
     pub up: Option<Vec3>,
@@ -108,15 +108,16 @@ pub(crate) struct Layout {
     pub roles: [Role; 2],
     pub keep: Keep,
     pub lay_flat: bool,
-    pub kind: Option<JointKind>,
+    pub joints: &'a Joints,
 }
 
-/// The halves `layout` keeps, each laid on its seam where asked unless it is a lower half
-/// pins or a key stand on, and the loose dowels in a row beside the lower half.
-pub(crate) fn laid_out(joined: Joined, layout: &Layout) -> Vec<Piece> {
-    let kind = layout.kind.filter(|_| layout.keep == Keep::Both);
-    // Pins and a tongue stand on the lower half's cut, which it then cannot lie on.
-    let raised = matches!(kind, Some(JointKind::Pins | JointKind::Key)) && joined.fit.placed > 0;
+/// The halves `layout` keeps, each laid on its seam where asked unless something of the joint
+/// stands on it, and the loose dowels in a row beside the lower half.
+pub(crate) fn laid_out(joined: Joined, layout: &Layout<'_>) -> Vec<Piece> {
+    let kind = (layout.joints.kind).filter(|_| layout.keep == Keep::Both);
+    // What one half carries stands on its cut, which it then cannot lie on.
+    let carried = kind.is_some_and(JointKind::is_carried) && joined.fit.placed > 0;
+    let flipped = layout.joints.is_flipped();
     let [lower, upper] = layout.roles;
     let halves = match layout.keep {
         Keep::Both => vec![(lower, joined.below, true), (upper, joined.above, false)],
@@ -129,7 +130,9 @@ pub(crate) fn laid_out(joined: Joined, layout: &Layout) -> Vec<Piece> {
             let piece = Piece::sound(role, mesh);
             let seam_faces = layout.up.map(|up| if is_lower { up } else { -up });
             match seam_faces {
-                Some(face) if layout.lay_flat && !(is_lower && raised) => piece.laid_on(face),
+                Some(face) if layout.lay_flat && !(carried && is_lower != flipped) => {
+                    piece.laid_on(face)
+                }
                 _ => piece,
             }
         })

@@ -96,24 +96,25 @@ impl Fitting {
             id: wanted.id,
             model: wanted.model.clone(),
             by: wanted.by.clone(),
-            joints: wanted.joints,
+            joints: wanted.joints.clone(),
         };
         let job = spawn_fit(FitRequest {
             id: wanted.id,
             model: wanted.model,
             by: wanted.by,
             joints: wanted.joints,
-            held,
+            face: held.as_ref().map(|(_, face)| Arc::clone(face)),
+            held: held.map(|(held, _)| held),
         });
         self.reading = Some((asked, job));
         true
     }
 
-    /// The cut the last read made, where it is the one `wanted` asks of.
-    fn held_for(&self, wanted: &Wanted) -> Option<Arc<Joinable>> {
+    /// The cut the last read made and its seam, where it is the one `wanted` asks of.
+    fn held_for(&self, wanted: &Wanted) -> Option<(Arc<Joinable>, Arc<Mesh>)> {
         match self.read.as_ref()? {
             (asked, FitRead::Fits(shown)) if asked.same_cut(wanted) => {
-                Some(Arc::clone(&shown.held))
+                Some((Arc::clone(&shown.held), Arc::clone(&shown.face)))
             }
             _ => None,
         }

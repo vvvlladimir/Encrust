@@ -24,6 +24,8 @@ pub struct FitRequest {
     pub joints: Joints,
     /// The same cut as an earlier read made it, where only the joint has changed.
     pub held: Option<Arc<Joinable>>,
+    /// Its seam, as that read drew it.
+    pub face: Option<Arc<Mesh>>,
 }
 
 /// What a cut's face takes of the joint asked.
@@ -44,6 +46,8 @@ pub struct FitShown {
     pub refused: Option<Arc<Mesh>>,
     /// The cut it was read on, to read another joint on.
     pub held: Arc<Joinable>,
+    /// The seam itself, to be put down on by hand.
+    pub face: Arc<Mesh>,
 }
 
 /// A read on its own thread: a knife's cut is a boolean of a second on a large model.
@@ -73,6 +77,10 @@ fn read(request: &FitRequest, stop: &AtomicBool) -> FitRead {
                 fit,
                 stands: some(shown.stands),
                 refused: some(shown.refused),
+                face: match &request.face {
+                    Some(face) => Arc::clone(face),
+                    None => Arc::new(held.face()),
+                },
                 held,
             })
         }

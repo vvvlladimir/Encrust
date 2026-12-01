@@ -22,7 +22,7 @@ use crate::piece::{Piece, Role};
 const COUNTED_IN: usize = 1000;
 
 /// How a cut into parts asked for is set.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct PartsAsked<'a> {
     pub cuts: &'a PartCuts,
     pub joints: Joints,
@@ -215,8 +215,8 @@ fn cut_in_turn(
             let cut: Vec<_> = wave
                 .par_iter()
                 .map(|&(at, piece)| {
-                    let joints = asked.own_joints.get(at).copied().flatten();
-                    let rings = (&loops[at][..], &joints.unwrap_or(asked.joints));
+                    let own = asked.own_joints.get(at).and_then(Option::as_ref);
+                    let rings = (&loops[at][..], own.unwrap_or(&asked.joints));
                     let result = first_cut(&cutting.pieces[piece], rings, inner, id);
                     if result.is_ok() {
                         let done = so_far.fetch_add(1, Relaxed) + 1;

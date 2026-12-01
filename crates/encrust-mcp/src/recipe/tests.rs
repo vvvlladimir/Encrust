@@ -260,15 +260,19 @@ fn the_modelling_and_a_relief_become_the_command_lines_flags_with_the_others_aft
                 axis: shape::Axis::Z,
                 at_mm: 10.0,
                 keep: Some(shape::cut::Keep::Lower),
-                joining: shape::cut::Joining {
-                    joint: Some(shape::cut::Joint::Dowels),
+                joining: Box::new(shape::joint::Joining {
+                    joint: Some(shape::joint::Joint::Dowels),
                     joint_count: Some(3),
                     clearance_mm: Some(0.2),
                     peg_mm: Some([5.0, 8.0]),
-                    magnet_mm: None,
-                    key_mm: None,
                     unkeyed: true,
-                },
+                    joint_flip: true,
+                    joint_profile: Some(shape::joint::Profile::Hexagon),
+                    joint_at_mm: vec![[1.0, 2.0, 10.0], [5.0, 2.0, 10.0]],
+                    rod_mm: Some(1.5),
+                    dovetail_mm: Some([4.0, 3.0]),
+                    ..shape::joint::Joining::default()
+                }),
                 upright: true,
             }),
             cut_along: None,
@@ -310,6 +314,11 @@ fn the_modelling_and_a_relief_become_the_command_lines_flags_with_the_others_aft
         "--joint-clearance=0.2",
         "--peg-size=5:8",
         "--unkeyed",
+        "--joint-flip",
+        "--joint-profile=hexagon",
+        "--joint-at=1,2,10 5,2,10",
+        "--joint-rod=1.5",
+        "--dovetail-size=4:3",
         "--cut-upright",
         "--label-font=/fonts/serif.ttf",
         "--split",
@@ -746,10 +755,10 @@ fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
         points_mm: vec![[0.0, 0.0, 12.0], [16.0, 0.0, 12.0], [8.0, 16.0, 12.0]],
         toward: Some([0.0, 0.0, -1.0]),
         keep: Some(shape::cut::Keep::Upper),
-        joining: shape::cut::Joining {
-            joint: Some(shape::cut::Joint::Pins),
-            ..shape::cut::Joining::default()
-        },
+        joining: Box::new(shape::joint::Joining {
+            joint: Some(shape::joint::Joint::Pins),
+            ..shape::joint::Joining::default()
+        }),
         upright: false,
     };
     let recipe = Recipe {
@@ -771,13 +780,13 @@ fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
         !flags.iter().any(|given| given.starts_with("--cut-toward")),
         "a loop is walked over the surface, seen from nowhere: {flags:?}"
     );
-    let core_edit::Edit::CutAlong {
+    let Some(core_edit::Edit::CutAlong {
         line,
         keep,
         joints,
         lay_flat,
         ..
-    } = cut.edit(core_edit::ObjectId(1))
+    }) = cut.edit(core_edit::ObjectId(1), Some(core_edit::Drift::default()))
     else {
         panic!("a cut along a line is a CutAlong edit");
     };
@@ -790,10 +799,10 @@ fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
 fn parts_at_a_precision_are_their_flags_and_their_edit() {
     let parts = shape::Parts {
         precision: shape::cut::Precision::Middle,
-        joining: shape::cut::Joining {
-            joint: Some(shape::cut::Joint::Pins),
-            ..shape::cut::Joining::default()
-        },
+        joining: Box::new(shape::joint::Joining {
+            joint: Some(shape::joint::Joint::Pins),
+            ..shape::joint::Joining::default()
+        }),
     };
     let recipe = Recipe {
         modelling: Some(Modelling {
@@ -810,7 +819,9 @@ fn parts_at_a_precision_are_their_flags_and_their_edit() {
         );
     }
     assert!(recipe.makes_pieces(), "parts are pieces of the model");
-    let core_edit::Edit::Parts { cuts, joints, .. } = parts.edit(core_edit::ObjectId(1)) else {
+    let Some(core_edit::Edit::Parts { cuts, joints, .. }) =
+        parts.edit(core_edit::ObjectId(1), Some(core_edit::Drift::default()))
+    else {
         panic!("parts are a Parts edit");
     };
     assert_eq!(

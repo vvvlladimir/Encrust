@@ -67,7 +67,7 @@ fn cuboid(size: Vec3) -> Mesh {
     core_geometry::cuboid(Vec3::ZERO, size)
 }
 
-fn scene_with(mesh: Mesh, transform: Transform) -> (Scene, ObjectId) {
+pub(in crate::cut) fn scene_with(mesh: Mesh, transform: Transform) -> (Scene, ObjectId) {
     let mesh = Arc::new(mesh);
     let mut scene = Scene::default();
     let id = scene.insert(Imported::new(

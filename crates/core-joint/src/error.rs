@@ -1,3 +1,5 @@
+use std::ops::RangeInclusive;
+
 use core_csg::CsgError;
 use core_geometry::Scalar;
 use thiserror::Error;
@@ -12,10 +14,33 @@ pub enum JointError {
         value_mm: Scalar,
     },
 
+    /// An angle or a share of the kind asked for is past what it can be built at.
+    #[error("the {what} must be from {} to {}, got {value}", range.start(), range.end())]
+    OutOfRange {
+        what: &'static str,
+        value: Scalar,
+        range: RangeInclusive<Scalar>,
+    },
+
+    /// A frustum comes to a point below its height; `most_mm` is how tall its angle lets it be.
+    #[error("the cone comes to a point: at this angle it is at most {most_mm:.2} mm tall")]
+    NoTip { most_mm: Scalar },
+
+    /// A ball's cup is wider at its lip than the ball, so nothing holds it; `least_pct` is the
+    /// grip that would.
+    #[error(
+        "the cup does not hold the ball: at this clearance its grip is at least {least_pct:.0} %"
+    )]
+    NoGrip { least_pct: Scalar },
+
     /// A seam the halves do not pull straight apart from along one line, so no two fixings
     /// would go in the same way.
     #[error("the seam does not come apart along one direction")]
     NotRelief,
+
+    /// A dovetail asked of a curved seam, which the halves cannot slide along.
+    #[error("a dovetail joins only a flat cut")]
+    NotFlat,
 
     /// A half, or the model it was cut from, is not a solid the boolean can read, or the
     /// boolean failed on it.

@@ -1,6 +1,8 @@
 //! The surface a cut runs along, over the plane its halves pull apart square to; see
 //! `docs/design/joints.md`, "A curved seam".
 
+use std::sync::Arc;
+
 use core_geometry::{Bvh, Cut, Mesh, Plane, Ray, Scalar, Vec3, faces_on};
 
 use crate::error::JointError;
@@ -17,12 +19,12 @@ const RIM_POINTS: usize = 8;
 
 /// The surface a cut runs along: a plane, or a surface one height over the plane its halves
 /// pull apart square to, so every fixing stands the same way.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Seam {
     /// The plane the halves pull apart square to, its normal into the upper half.
     pub plane: Plane,
     /// The surface itself, where it is not the plane.
-    surface: Option<Bvh>,
+    surface: Option<Arc<Bvh>>,
 }
 
 impl Seam {
@@ -54,10 +56,28 @@ impl Seam {
         match point {
             Some(point) if one_way && along.max(against) > 0.0 => Ok(Self {
                 plane: Plane { point, normal },
-                surface: Some(Bvh::build(surface)),
+                surface: Some(Arc::new(Bvh::build(surface))),
             }),
             _ => Err(JointError::NotRelief),
         }
+    }
+
+    /// The same seam seen from the other half, which is then the one below it.
+    pub(crate) fn turned(&self) -> Self {
+        let Plane { point, normal } = self.plane;
+        Self {
+            plane: Plane {
+                point,
+                normal: -normal,
+            },
+            surface: self.surface.clone(),
+        }
+    }
+
+    /// The seam as the half that carries what goes into the other sees it, `flipped` where
+    /// that is the upper.
+    pub(crate) fn seen(&self, flipped: bool) -> Self {
+        if flipped { self.turned() } else { self.clone() }
     }
 
     pub fn is_curved(&self) -> bool {
@@ -120,7 +140,7 @@ impl Seam {
     /// `below` lying on the seam last, as its cap.
     pub(crate) fn halves(&self, mut below: Mesh, above: Mesh) -> Cut {
         let on = match &self.surface {
-            Some(surface) => faces_on(&below, surface),
+            Some(surface) => faces_on(&below, surface.as_ref()),
             None => vec![None; below.faces.len()],
         };
         let (mut cap, mut rest): (Vec<_>, Vec<_>) = (Vec::new(), Vec::new());

@@ -168,6 +168,7 @@ fn pairs(window: &Window, keys: &Keys) -> Option<Vec<(String, String)>> {
             ],
             Picking::Edges => vec![click(tr!("hint-repair-edge"))],
         },
+        Tool::Cut if tools.cut.places() && window.doc.scene.selected().is_some() => cut_spots(keys),
         Tool::Cut if tools.cut.draws_line() => cut_line(window, keys),
         Tool::Cut if tools.cut.mode == CutMode::Parts && !tools.cut.picking_part => {
             let object = (window.doc.scene.selected()).and_then(|id| window.doc.scene.get(id));
@@ -222,6 +223,16 @@ fn cut_line(window: &Window, keys: &Keys) -> Vec<(String, String)> {
     pairs.push((keys.backspace.clone(), tr!("hint-cut-line-take-back")));
     pairs.push((tr!("hint-esc"), tr!("hint-clear")));
     pairs
+}
+
+/// The Cut tool's keys while fixings are put down by hand: the next one, carrying one, and
+/// taking one away.
+fn cut_spots(keys: &Keys) -> Vec<(String, String)> {
+    vec![
+        (keys.click.clone(), tr!("hint-cut-spot-add")),
+        (keys.drag.clone(), tr!("hint-cut-spot-move")),
+        (keys.click_with(&keys.alt), tr!("hint-cut-spot-remove")),
+    ]
 }
 
 /// The Parts mode's keys: picking a part, its brush, or carrying a point of the chosen cut.

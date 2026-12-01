@@ -1,7 +1,7 @@
 # Joints
 
 How `core_joint::join` finds room on a cut face, sizes what goes there and builds it into
-the two halves. Why it is done this way is in ADR 0306.
+the two halves. Why it is done this way is in ADR 0306; the kinds made for resin are in ADR 0475.
 
 ## The face on a grid
 
@@ -26,7 +26,8 @@ pillar (below).
 
 A fixing needs `reach` from its centre to the edge, and `gap` to the next fixing:
 
-- `reach` = socket radius + 0.8 mm of wall, where socket radius = peg radius + clearance;
+- `reach` = socket radius + 0.8 mm of wall, where socket radius = peg radius + clearance, round
+  the corners of a profile that has them;
 - `gap` = 2 × `reach` + 0.5 mm, so two sockets, or two pillars, never meet.
 
 The candidates on each piece are about a thousand cells at least `reach` from the edge, every
@@ -38,17 +39,20 @@ furthest from those already taken (the other end, then the widest gaps).
 The try sounds the model from the spot into each half: nine rays through the `Bvh`, one at
 the centre and eight round the socket's rim, the least distance counting. The ray runs
 against the uncut model, so the first hit is the far surface. A peg is shortened to what
-the depth allows after 0.8 mm of floor, the clearance and 0.2 mm of glue space, and the
+the depth allows after 0.8 mm of floor, the clearance and the glue space, 0.2 mm unless set, and the
 spot is refused if that leaves less than half the peg:
 
 | Kind | Socket depth in the lower half | Socket depth in the upper half |
 |---|---|---|
-| Pins | — (the pin sinks 0.1 mm into it) | length + clearance + 0.2 |
-| Dowels | length / 2 + clearance + 0.2 | length / 2 + clearance + 0.2 |
+| Pins, frusta | — (the pin sinks 0.1 mm into it) | length + clearance + glue |
+| Dowels | length / 2 + clearance + glue | length / 2 + clearance + glue |
 | Magnets | thickness + clearance | thickness + clearance |
+| Rods | length / 2 + glue | length / 2 + glue |
+| Balls | — (the neck sinks 0.1 mm into it) | the ball's top + clearance |
 
-A magnet is never shortened: a spot not deep enough for it is refused. Where a piece takes
-none with 0.8 mm of wall and floor, it is tried once more with 0.4 mm.
+A magnet or a ball is never shortened: a spot not deep enough for it is refused. Where a piece
+takes no magnet or rod with 0.8 mm of wall and floor, it is tried once more with 0.4 mm. A rod's
+length, which the holes' glue space leaves free at both ends, is `Fit::rods_mm`.
 
 An automatic peg is half as wide as the widest circle its piece holds, rounded down to
 0.5 mm and kept within 1.5–6 mm, and half as long again as it is wide. Where fewer fit than
@@ -57,6 +61,27 @@ as many places as any did is taken. A piece under 1 % of the largest and under 1
 a scrap of the seam, not a piece left bare. A keyed set makes its
 first peg 0.7 times as wide, at least 0.75 mm, so no turn of one half maps the sockets
 onto the pins.
+
+## Placed by hand
+
+Where `Joints::at` is not empty, each point is set down on the seam along its normal and taken in
+turn where it stands on the face, `reach` from its edge, clear of those taken before it, and deep
+enough; else its `Refusal` is the first of these it fails, and the others stay. A peg sized from
+the face is tried narrower there as on a spread, a magnet or a rod at the thinner wall. Nothing
+is asked of pieces no point is on.
+
+## Flipped
+
+What stands on the lower half stands on the upper where `flipped`, for the kinds one half carries.
+The seam is turned over, its plane's normal into the lower half, everything is placed and built as
+ever, and the two halves' work changes places at the end.
+
+## The resin
+
+A front end gives `Drift`: how much wider than drawn a hole, and a fit of hole and part, prints on
+the resin while its tolerance compensation is off (ADR 0313). The gap drawn is the clearance less
+it: less the hole's for a magnet or a rod, which were not printed. It may come out under nought, a
+peg drawn wider than its socket, down to −0.2 mm.
 
 ## Pillars
 
@@ -69,12 +94,51 @@ surface, and joined to the shell before the socket is taken out of it.
 
 ## The shapes
 
-Pins, dowels, sockets and pillars are solids of revolution, their flats within 0.01 mm
-of the circle and never fewer than 24. Pins and dowels have one side cut flat at 0.85 of
-their radius, which vents a blind socket of air and spare glue. Their ends are chamfered
+Pins, dowels, sockets and pillars are an outline carried along an axis and scaled on the way:
+a circle, its flats within 0.01 mm of it and never fewer than 24, a circle cut flat at 0.6 of
+its radius (D), or a hexagon, square or triangle. A peg's diameter is that of the circle round
+its outline. A socket's outline stands the clearance off every side, so its circle is wider by
+the clearance over the cosine of half the angle between two corners. Pins and dowels have one
+side or corner cut flat at 0.85 of their radius, which vents a blind socket of air and spare glue.
+Both outlines are laid on the seam's own axes, so a profile meets itself from either half. Their ends are chamfered
 by a quarter of the radius, at most 0.4 mm. A socket's mouth is chamfered at 45°, by a
 fifth of its radius and at most 0.3 mm, against the flare of the first layers. A socket's
 cutter starts 0.5 mm outside its half, so no face of it lies on the cut.
+
+A frustum's sides lean in by its taper, read square to a flat. Its socket leans alike, wider by
+the clearance square to the side. Its tip keeps 0.2 mm across its flats, or the sizes are refused
+as `NoTip`. Sized from the face it is as tall as it is wide, or only as tall as leaves its tip
+0.4 of its width. The narrower one of a keyed set is scaled whole.
+
+## The ball
+
+The ball stands on a neck on the half that carries it, and the other half holds the share of its
+height asked, `grip`, over its lip. With R the ball's radius, the lip runs `u = (2 grip − 1) R`
+under its middle, at radius `l = √(R² − u²)`. The half leans over by `swing`. A point of a cone
+that leans up from the cut by `swing` about the ball's axis, turned by `swing` about the ball's
+middle, comes no lower than the cut. So the other half is cut away under that cone, out past the
+face's furthest point, and the ball's middle stands `u + l tan(swing)` over the cut, where the
+cone runs through the lip. At nought nothing is cut away and the ball sits `u` over the cut. The
+neck is as wide as stays 5° clear of the lip with the half leant right over, and no wider than 45°
+of the ball. On a curved seam the ball stands higher by the seam's rise all over the face.
+
+The cup is R + clearance about the same middle, its lip still `u` under it. It holds only where
+its lip is narrower than the ball: `grip > ½ + √((R + clearance)² − R²) / 2R`, else `NoGrip`. Cups
+are taken out one after another, as two faces' cones may cross.
+
+## The dovetail
+
+A rail across a flat face, `width` at the cut and wider by its flanks' lean at its top. It runs
+the face's long way, the longer axis of its second moments, turned by `direction`, through the
+widest place of the largest piece. Every piece the groove and its 0.8 mm walls run over is joined
+by the same rail; pieces left take one of their own beside it. A rail is taken where both walls
+run along at least half of it, and the upper half is as deep as the groove and its floor over the
+middle 0.6 of it; else it is tried at 0.75 and 0.5 of its depth.
+
+The rail is a bar cut to the model's outside, so its ends are flush with the surface, and the
+groove runs out of the model both ways, so the halves slide together from either. In a hollow
+model the rail and the groove each stand in a block cut to the outside as well. A curved seam is
+`NotFlat`: the halves would have to slide along it.
 
 ## The key
 
@@ -82,7 +146,7 @@ The tongue is the band of the shell's own cut face from `inset` to `inset + widt
 from its edge. That is a rim inset round a solid face. On a wall narrower than the band
 needs, `inset` shrinks so the tongue keeps to the wall's middle, but never below 0.4 mm of
 wall outside the groove. The groove is the same band widened by the clearance on each side,
-and deeper by the clearance and 0.2 mm.
+and deeper by the clearance and the glue space.
 
 A band is traced by marching squares over `min(d − from, to − d)` at the cell centres.
 Each cell's inside is a polygon of its inside corners and the edge crossings between them.
@@ -134,6 +198,12 @@ in the widest place of its piece, faint and seen through the model; under the x-
 stand. No field is held to what fits:
 the limit moves with the line, the two sizes trade against each other, and a magnet is as wide
 as it is.
+
+## The gauge
+
+`core_samples::joint_gauge` cuts a small block for each clearance from 0 to 0.2 mm, joins it as
+set with one fixing in its middle, and lays the halves with their faces up. One to five bumps on
+the lower block's front count the pairs. A magnet's and a rod's are tried with the real thing.
 
 ## Building
 

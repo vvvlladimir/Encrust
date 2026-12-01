@@ -223,7 +223,7 @@ fn draw_planes(ui: &egui::Ui, window: &Window, viewport: egui::Rect) {
 }
 
 /// A figure on a small plate of the panel colour, so it reads over any model.
-fn tag(painter: &egui::Painter, at: egui::Pos2, text: String, colour: egui::Color32) {
+pub(super) fn tag(painter: &egui::Painter, at: egui::Pos2, text: String, colour: egui::Color32) {
     let galley = painter.layout_no_wrap(text, theme::figures(11.5), colour);
     let plate = egui::Rect::from_center_size(at, galley.size() + egui::vec2(10.0, 6.0));
     painter.rect_filled(plate, theme::R_CONTROL, theme::colors().panel);

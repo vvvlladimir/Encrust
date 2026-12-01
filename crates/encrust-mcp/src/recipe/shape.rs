@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::{kebab, triple};
 
 pub mod cut;
+pub mod joint;
 
 pub use cut::{Cut, CutAlong, Parts};
 

@@ -128,7 +128,9 @@ fn afterwards(ui: &mut egui::Ui, window: &mut Window) {
         .show(ui, &mut window.tools.cut.state.keep);
     switch(ui, &mut window.tools.cut.lay_flat, &tr!("cut-lay-flat"));
     describe(ui, &tr!("cut-lay-flat-note"));
-    joint::joints(ui, &mut window.tools.cut);
+    let scene = &window.doc.scene;
+    let object = scene.selected().and_then(|id| scene.get(id));
+    joint::joints(ui, &mut window.tools.cut, object);
 }
 
 /// Where marking a part stands on the selected model.
@@ -243,7 +245,10 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     let started = match cut.mode {
         CutMode::Plane => cut.start(scene, id),
         CutMode::Line => cut.start_line(scene, id),
-        CutMode::Parts => cut.parts.start(scene, id, cut.state.joints),
+        CutMode::Parts => {
+            let joints = cut.joints();
+            cut.parts.start(scene, id, joints)
+        }
     };
     if let Err(error) = started {
         window.machine.status = Status::Error(error.to_string());

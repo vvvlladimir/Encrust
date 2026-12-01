@@ -5,11 +5,12 @@ use std::path::PathBuf;
 
 use core_edit::{Axis, CutLine, LineShape, PartsPrecision};
 use core_geometry::{Scalar, Vec3};
-use core_joint::JointKind;
+use core_joint::{Drift, Joints};
 use core_text::{LABEL_DEPTH_MM, LETTER_HEIGHT_MM};
 use core_volume::PartSettings;
 
 use crate::hollowing::point;
+use crate::joint_args::{Joint, JointArgs};
 
 /// How `--combine` joins the models.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
@@ -45,26 +46,6 @@ impl From<Keep> for core_edit::Keep {
             Keep::Both => Self::Both,
             Keep::Lower => Self::Below,
             Keep::Upper => Self::Above,
-        }
-    }
-}
-
-/// What `--joint` joins the halves of a cut by.
-#[derive(Debug, Clone, Copy, clap::ValueEnum)]
-pub enum Joint {
-    Dowels,
-    Pins,
-    Magnets,
-    Key,
-}
-
-impl From<Joint> for JointKind {
-    fn from(joint: Joint) -> Self {
-        match joint {
-            Joint::Dowels => Self::Dowels,
-            Joint::Pins => Self::Pins,
-            Joint::Magnets => Self::Magnets,
-            Joint::Key => Self::Key,
         }
     }
 }
@@ -165,29 +146,8 @@ pub struct ModelArgs {
     #[arg(long, value_enum, requires = "cutting")]
     pub joint: Option<Joint>,
 
-    /// Pegs or magnets on each separate piece of the cut face.
-    #[arg(long, value_name = "N", requires = "joint")]
-    pub joint_count: Option<u32>,
-
-    /// Gap a side between a peg, magnet or tongue and its socket, millimetres.
-    #[arg(long, value_name = "MM", requires = "joint")]
-    pub joint_clearance: Option<Scalar>,
-
-    /// A peg's diameter and length, millimetres, in place of sizing it from the face.
-    #[arg(long, value_name = "D:L", value_parser = pair, requires = "joint")]
-    pub peg_size: Option<[Scalar; 2]>,
-
-    /// A magnet's diameter and thickness, millimetres.
-    #[arg(long, value_name = "D:T", value_parser = pair, requires = "joint")]
-    pub magnet_size: Option<[Scalar; 2]>,
-
-    /// The tongue's width and height, millimetres.
-    #[arg(long, value_name = "W:H", value_parser = pair, requires = "joint")]
-    pub key_size: Option<[Scalar; 2]>,
-
-    /// Make every peg the same width, so the halves go together either way.
-    #[arg(long, requires = "joint")]
-    pub unkeyed: bool,
+    #[command(flatten)]
+    pub joint_sizes: JointArgs,
 
     /// Leave the halves standing as they were cut rather than lay each on its cut face.
     #[arg(long, requires = "cutting", conflicts_with_all = ["parts", "parts_loops"])]
@@ -209,6 +169,11 @@ pub struct ModelArgs {
 }
 
 impl ModelArgs {
+    /// What joins the halves of a cut, on a resin whose offsets open a fit by `drift`.
+    pub fn joints(&self, drift: Drift) -> Joints {
+        self.joint_sizes.joints(self.joint, drift)
+    }
+
     /// Whether the models are cut into pieces, which then each stand on their own.
     pub fn makes_pieces(&self) -> bool {
         self.splits()
@@ -250,7 +215,7 @@ impl ModelArgs {
 pub struct Points(pub Vec<Vec3>);
 
 /// Points apart by spaces, each `x,y,z`, millimetres.
-fn points(text: &str) -> Result<Points, String> {
+pub fn points(text: &str) -> Result<Points, String> {
     text.split_whitespace()
         .map(point)
         .collect::<Result<_, _>>()
@@ -263,34 +228,6 @@ pub fn precision(text: &str) -> Result<PartsPrecision, String> {
         let words: Vec<&str> = PartsPrecision::ALL.iter().map(|p| p.word()).collect();
         format!("a precision is {}, got {text:?}", words.join(", "))
     })
-}
-
-/// `a:b` as two sizes, millimetres, each above nought.
-fn pair(text: &str) -> Result<[Scalar; 2], String> {
-    let (a, b) = text
-        .split_once(':')
-        .ok_or_else(|| format!("two sizes are A:B, such as 4:6, got {text:?}"))?;
-    let size = |part: &str| -> Result<Scalar, String> {
-        let mm: Scalar = part.trim().parse().map_err(|error| format!("{error}"))?;
-        (mm.is_finite() && mm > 0.0)
-            .then_some(mm)
-            .ok_or_else(|| format!("a size is above nought, got {part:?}"))
-    };
-    Ok([size(a)?, size(b)?])
-}
-
-impl ModelArgs {
-    /// What the joint flags ask beyond `--joint`'s kind.
-    pub fn joint_asked(&self) -> core_joint::JointAsked {
-        core_joint::JointAsked {
-            per_piece: self.joint_count,
-            clearance_mm: self.joint_clearance,
-            peg_mm: self.peg_size,
-            magnet_mm: self.magnet_size,
-            key_mm: self.key_size,
-            unkeyed: self.unkeyed,
-        }
-    }
 }
 
 /// `axis:mm` as the axis of the plate a cut is square to and the coordinate it crosses at.

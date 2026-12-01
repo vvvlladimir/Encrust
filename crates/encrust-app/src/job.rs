@@ -6,6 +6,7 @@ mod drill;
 mod edit;
 mod fit;
 mod format;
+mod gauge;
 mod highest;
 mod hollow;
 mod import;
@@ -40,6 +41,7 @@ pub use format::applied_to;
 #[cfg(not(target_arch = "wasm32"))]
 pub use format::dialog_filters;
 pub use format::label_of;
+pub use gauge::{GaugeJob, GaugeOutcome, spawn_gauge};
 pub use highest::Highest;
 pub use hollow::{
     HollowJob, HollowOutcome, HollowRequest, HollowTask, SharedFields, again_tasks, hollow_tasks,

@@ -1,35 +1,59 @@
 //! How the halves of a cut are joined: the kind, its sizes, and what of them fits on the cut the
 //! tool is set to.
 
-use core_joint::{Fit, JointKind, Joints, Pegs, Size};
+use core_joint::{Fit, JointKind, Joints};
 
-use super::OFFSET_STEP;
-use crate::cut::joint_notes::{change_notes, size_label, some_fit, unjoined, value_mm};
 use crate::cut::{CutTool, Keep};
 use crate::i18n::tr;
 use crate::job::FitRead;
+use crate::scene::SceneObject;
 use crate::ui::{
-    Segment, Segmented, count_row, describe, icon, nested, notice, number_row, offered_row, switch,
-    theme,
+    DropdownRow, describe, dropdown_menu, dropdown_row, icon, nested, picker_row, secondary_button,
+    switch,
 };
 
-/// The most fixings one piece of a cut face takes.
-const MAX_PER_PIECE: u32 = 6;
-
-/// Millimetres per point of drag on a clearance.
-const CLEARANCE_STEP: f64 = 0.01;
+mod rows;
+mod verdict;
 
 /// How the halves are joined, the numbers of the kind chosen, and what of them fits. A half
 /// kept alone has nothing to be joined to.
-pub(super) fn joints(ui: &mut egui::Ui, cut: &mut CutTool) {
+pub(super) fn joints(ui: &mut egui::Ui, cut: &mut CutTool, object: Option<&SceneObject>) {
     let both = cut.state.keep == Keep::Both;
     let read = cut.fit().cloned();
-    joints_of(ui, &mut cut.state.joints, both, read);
+    let placed_by = cut.may_place().then_some(cut.placing.by_hand);
+    let pressed = joints_of(ui, &mut cut.state.joints, both, (read.as_ref(), placed_by));
+    if let (Some(true), Some(object)) = (pressed.by_hand, object) {
+        let fit = match &read {
+            Some(FitRead::Fits(shown)) => Some(&shown.fit),
+            _ => None,
+        };
+        cut.placing.start(object, fit);
+    } else if pressed.by_hand == Some(false) {
+        cut.placing.by_hand = false;
+    }
+    if pressed.gauge {
+        cut.start_gauge(cut.state.joints.clone());
+    }
 }
 
-/// How `joints` join the sides of a cut, where `both` are kept, and what `read` says of them
-/// on the cut, where it was read.
-pub(super) fn joints_of(ui: &mut egui::Ui, joints: &mut Joints, both: bool, read: Option<FitRead>) {
+/// What the panel was asked beyond a joint's own numbers.
+#[derive(Debug, Default)]
+pub(super) struct Pressed {
+    /// Placing by hand switched on or off.
+    by_hand: Option<bool>,
+    /// A fit gauge of the joint to be built.
+    pub gauge: bool,
+}
+
+/// How `joints` join the sides of a cut, where `both` are kept; what `read` says of them on the
+/// cut, where it was read, and whether they are placed by hand, where they may be.
+pub(super) fn joints_of(
+    ui: &mut egui::Ui,
+    joints: &mut Joints,
+    both: bool,
+    (read, by_hand): (Option<&FitRead>, Option<bool>),
+) -> Pressed {
+    let mut pressed = Pressed::default();
     let mut on = joints.kind.is_some();
     let flipped = ui
         .add_enabled_ui(both, |ui| switch(ui, &mut on, &tr!("cut-joints")).changed())
@@ -37,47 +61,31 @@ pub(super) fn joints_of(ui: &mut egui::Ui, joints: &mut Joints, both: bool, read
     if flipped {
         joints.kind = on.then_some(JointKind::Dowels);
     }
-    let Some(mut kind) = joints.kind.filter(|_| both) else {
+    let Some(kind) = joints.kind.filter(|_| both) else {
         describe(ui, &tr!("cut-joints-note"));
-        return;
+        return pressed;
     };
     nested(ui, |ui| {
-        let kinds: Vec<Segment<'_, JointKind>> = JointKind::ALL
-            .iter()
-            .map(|kind| Segment::new(*kind, kind_label(*kind)))
-            .collect();
-        let width = ui.available_width();
-        Segmented::new(&kinds).width(width).show(ui, &mut kind);
-        let read = read.filter(|_| joints.kind == Some(kind));
-        joints.kind = Some(kind);
-        describe(ui, &kind_note(kind));
-        let fit = match &read {
+        let chosen = pick_kind(ui, kind);
+        joints.kind = Some(chosen);
+        let read = read.filter(|_| chosen == kind);
+        describe(ui, &kind_note(chosen));
+        let fit = match read {
             Some(FitRead::Fits(shown)) => shown.fit.clone(),
             _ => Fit::default(),
         };
-        match kind {
-            JointKind::Pins | JointKind::Dowels => pegs(ui, &mut joints.pegs),
-            JointKind::Magnets => per_piece(ui, &mut joints.magnets.per_piece),
-            JointKind::Key => {}
+        rows::rows(ui, joints, &fit, by_hand == Some(true));
+        if let Some(mut placed) = by_hand {
+            if switch(ui, &mut placed, &tr!("cut-place-by-hand")).changed() {
+                pressed.by_hand = Some(placed);
+            }
+            describe(ui, &tr!("cut-place-by-hand-note"));
         }
-        sizes(ui, joints, &fit);
-        match kind {
-            JointKind::Pins | JointKind::Dowels => keyed(ui, &mut joints.pegs),
-            JointKind::Magnets => clearance(ui, &mut joints.magnets.clearance_mm),
-            JointKind::Key => clearance(ui, &mut joints.key.clearance_mm),
-        }
-        match read {
-            Some(FitRead::Fits(shown)) => verdict(ui, kind, &shown.fit),
-            Some(FitRead::Unjoined(why)) => notice(
-                ui,
-                icon::ERROR,
-                theme::colors().danger,
-                &tr!("cut-fit-unjoined"),
-                &unjoined(&why),
-            ),
-            Some(FitRead::Nothing) | None => {}
-        }
+        pressed.gauge = secondary_button(ui, icon::TEST_PRINT, &tr!("cut-joint-gauge")).clicked();
+        describe(ui, &tr!("cut-joint-gauge-note"));
+        verdict::read(ui, chosen, read);
     });
+    pressed
 }
 
 /// Whether what was read says the cut would be left without the joint set.
@@ -89,80 +97,32 @@ pub(super) fn is_plain(read: &FitRead) -> bool {
     }
 }
 
-/// The sizes the kind is set by, each offering what would fit where the one set does not.
-fn sizes(ui: &mut egui::Ui, joints: &mut Joints, fit: &Fit) {
-    let mut taken = None;
-    for size in Size::set_by(joints).into_iter().flatten() {
-        let most = fit.most.iter().find(|most| most.size == size);
-        let offer = most.map(|most| match fit.together {
-            true => tr!("cut-fit-take-all"),
-            false => tr!("cut-fit-take", value = value_mm(most.mm)),
-        });
-        let pressed = offered_row(
-            ui,
-            &size_label(size),
-            size.held(joints),
-            &tr!("unit-mm"),
-            OFFSET_STEP,
-            size.range_mm(),
-            1,
-            offer.as_deref(),
-        );
-        if pressed {
-            taken = Some(size);
+/// The kind the halves are joined by, picked from the list of them.
+fn pick_kind(ui: &mut egui::Ui, kind: JointKind) -> JointKind {
+    let mut chosen = kind;
+    let response = picker_row(ui, &tr!("cut-joint-kind"), icon::PARTS, &kind_label(kind));
+    dropdown_menu(&response, |ui| {
+        for choice in JointKind::ALL {
+            let name = kind_label(choice);
+            if dropdown_row(ui, &DropdownRow::named(&name, choice == kind)).clicked() {
+                chosen = choice;
+                ui.close();
+            }
         }
-    }
-    let Some(taken) = taken else {
-        return;
-    };
-    for most in &fit.most {
-        if fit.together || most.size == taken {
-            *most.size.held(joints) = most.mm;
-        }
-    }
-}
-
-/// What goes in, what is built otherwise than set, and what would fit.
-fn verdict(ui: &mut egui::Ui, kind: JointKind, fit: &Fit) {
-    if fit.asked == 0 {
-        return;
-    }
-    let colors = theme::colors();
-    if fit.placed == 0 {
-        let mut why = vec![tr!("cut-fit-none-why")];
-        if fit.most.is_empty() && kind != JointKind::Key {
-            why.push(tr!("cut-fit-try-key"));
-        }
-        let title = tr!("cut-fit-none");
-        notice(ui, icon::ERROR, colors.danger, &title, &lines(why));
-        return;
-    }
-    let changes: Vec<String> = change_notes(fit).collect();
-    let fewer = fit.placed < fit.asked;
-    if !fewer && changes.is_empty() {
-        return;
-    }
-    let title = match fewer {
-        true => some_fit(fit),
-        false => tr!("cut-fit-changed"),
-    };
-    let mut why = changes;
-    if why.is_empty() {
-        why.push(tr!("cut-fit-fewer-why"));
-    }
-    notice(ui, icon::WARNING, colors.warn, &title, &lines(why));
-}
-
-fn lines(lines: Vec<String>) -> String {
-    lines.join("\n")
+    });
+    chosen
 }
 
 fn kind_label(kind: JointKind) -> String {
     match kind {
         JointKind::Pins => tr!("cut-joint-pins"),
         JointKind::Dowels => tr!("cut-joint-dowels"),
+        JointKind::Frustum => tr!("cut-joint-frustum"),
         JointKind::Magnets => tr!("cut-joint-magnets"),
+        JointKind::Rod => tr!("cut-joint-rod"),
         JointKind::Key => tr!("cut-joint-key"),
+        JointKind::Dovetail => tr!("cut-joint-dovetail"),
+        JointKind::Ball => tr!("cut-joint-ball"),
     }
 }
 
@@ -170,37 +130,11 @@ fn kind_note(kind: JointKind) -> String {
     match kind {
         JointKind::Pins => tr!("cut-joint-pins-note"),
         JointKind::Dowels => tr!("cut-joint-dowels-note"),
+        JointKind::Frustum => tr!("cut-joint-frustum-note"),
         JointKind::Magnets => tr!("cut-joint-magnets-note"),
+        JointKind::Rod => tr!("cut-joint-rod-note"),
         JointKind::Key => tr!("cut-joint-key-note"),
+        JointKind::Dovetail => tr!("cut-joint-dovetail-note"),
+        JointKind::Ball => tr!("cut-joint-ball-note"),
     }
-}
-
-fn per_piece(ui: &mut egui::Ui, count: &mut u32) {
-    count_row(ui, &tr!("cut-per-piece"), count, "", 0.1, 1..=MAX_PER_PIECE);
-}
-
-fn clearance(ui: &mut egui::Ui, value: &mut f32) {
-    number_row(
-        ui,
-        &tr!("cut-clearance"),
-        value,
-        &tr!("unit-mm"),
-        CLEARANCE_STEP,
-        0.0..=1.0,
-        2,
-    );
-}
-
-fn pegs(ui: &mut egui::Ui, pegs: &mut Pegs) {
-    per_piece(ui, &mut pegs.per_piece);
-    switch(ui, &mut pegs.auto_size, &tr!("cut-auto-size"));
-    if pegs.auto_size {
-        describe(ui, &tr!("cut-auto-size-note"));
-    }
-}
-
-fn keyed(ui: &mut egui::Ui, pegs: &mut Pegs) {
-    clearance(ui, &mut pegs.clearance_mm);
-    switch(ui, &mut pegs.keyed, &tr!("cut-keyed"));
-    describe(ui, &tr!("cut-keyed-note"));
 }

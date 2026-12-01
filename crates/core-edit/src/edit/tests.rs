@@ -252,6 +252,10 @@ fn kind() -> impl Strategy<Value = Option<JointKind>> {
         JointKind::Dowels,
         JointKind::Magnets,
         JointKind::Key,
+        JointKind::Frustum,
+        JointKind::Rod,
+        JointKind::Dovetail,
+        JointKind::Ball,
     ]))
 }
 

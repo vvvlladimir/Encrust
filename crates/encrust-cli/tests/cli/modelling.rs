@@ -434,3 +434,75 @@ fn a_loops_file_that_is_not_loops_is_refused() {
         stderr(&output)
     );
 }
+
+#[test]
+fn every_joint_of_resin_is_built_and_its_rods_are_in_the_report() {
+    let path = write_box_stl("model-cut-kinds", 20.0, 12, 0);
+    for kind in ["frustum", "rod", "dovetail", "ball", "magnets"] {
+        let (output, out) = shaped(
+            &format!("cut-{kind}"),
+            &[&path],
+            &[
+                "--cut",
+                "z:10",
+                "--joint",
+                kind,
+                "--joint-flip",
+                "--magnet",
+                "3x2",
+                "--arrange",
+            ],
+        );
+        succeeded(&output);
+        let told = stdout(&output);
+        assert!(!told.contains("does not fit"), "{kind}: {told}");
+        assert!(out.exists(), "{kind}");
+        assert_eq!(
+            told.contains("cut the rods to 10.0 mm"),
+            kind == "rod",
+            "{told}"
+        );
+    }
+}
+
+#[test]
+fn a_fixing_placed_by_hand_where_it_does_not_fit_says_why() {
+    let path = write_box_stl("model-cut-at", 20.0, 12, 0);
+    let (output, _) = shaped(
+        "cut-at",
+        &[&path],
+        &[
+            "--cut",
+            "z:10",
+            "--joint",
+            "pins",
+            "--joint-at",
+            "10,10,10 0.5,10,10",
+            "--arrange",
+        ],
+    );
+    succeeded(&output);
+    let told = stdout(&output);
+    assert!(told.contains("1 of 2 fixings fit"), "{told}");
+    assert!(told.contains("too near the edge of the cut face"), "{told}");
+}
+
+#[test]
+fn fixings_are_not_placed_by_hand_on_the_cuts_between_parts() {
+    let path = write_box_stl("model-parts-at", 20.0, 12, 0);
+    let (output, _) = shaped(
+        "parts-at",
+        &[&path],
+        &[
+            "--parts",
+            "middle",
+            "--joint",
+            "pins",
+            "--joint-at",
+            "1,1,1",
+            "--arrange",
+        ],
+    );
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--joint-at"));
+}

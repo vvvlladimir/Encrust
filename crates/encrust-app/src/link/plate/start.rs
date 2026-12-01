@@ -27,14 +27,14 @@ pub(super) fn start_edit(edit: &Edit, window: &mut Window) -> Result<Option<Obje
             axis,
             at_mm,
             keep,
-            joints,
+            ref joints,
             lay_flat,
         } => {
             let asked = CutAsked {
                 axis,
                 at_mm,
                 keep,
-                joints,
+                joints: joints.clone(),
                 lay_flat,
             };
             start_cut(window, object, asked)
@@ -111,14 +111,14 @@ fn start_parts(
 ) -> Result<Option<ObjectId>, String> {
     let Edit::Parts {
         ref cuts,
-        joints,
+        ref joints,
         ref own_joints,
         ..
     } = *edit
     else {
         return Ok(None);
     };
-    let asked = (cuts.clone(), joints, own_joints.clone());
+    let asked = (cuts.clone(), joints.clone(), own_joints.clone());
     (window.tools.cut.parts)
         .start_asked(&window.doc.scene, object, asked)
         .map_err(|error| format!("{error:#}"))?;
@@ -134,7 +134,7 @@ fn start_cut_along(
     let Edit::CutAlong {
         ref line,
         keep,
-        joints,
+        ref joints,
         lay_flat,
         ..
     } = *edit
@@ -144,7 +144,7 @@ fn start_cut_along(
     let asked = LineCutAsked {
         line: line.clone(),
         keep,
-        joints,
+        joints: joints.clone(),
         lay_flat,
     };
     (window.tools.cut)

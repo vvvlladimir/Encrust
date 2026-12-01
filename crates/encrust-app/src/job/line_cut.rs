@@ -35,7 +35,7 @@ fn cut_along(request: &LineCutRequest, stop: &AtomicBool) -> CutOutcome {
     let line = LineAsked {
         line: &request.line,
         keep: request.keep,
-        joints: request.joints,
+        joints: request.joints.clone(),
         lay_flat: request.lay_flat,
     };
     match cut_along_line(&request.model, &line, Cancel::when(&asked), request.id) {

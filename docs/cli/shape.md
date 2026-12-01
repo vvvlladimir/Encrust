@@ -44,13 +44,13 @@ a difference keeping the first, joined where their files put them and, with `--c
 they make centred; `--label TEXT --label-at X,Y,Z` writes on the surface nearest
 that plate point, with `--label-height`, `--label-depth`, `--label-sunk`, `--label-follow`,
 `--label-angle` and `--label-font`; `--cut x|y|z:MM` cuts at a plate coordinate, `--keep
-both|lower|upper` picks the halves and `--joint dowels|pins|magnets|key` joins them at the
+both|lower|upper` picks the halves and `--joint dowels|pins|frustum|magnets|rod|key|dovetail|ball` joins them at the
 window's default sizes; `--split` breaks a model into its bodies, scraps under
 `--split-smallest` joined or dropped, and `--part-off X,Y,Z` cuts off the part that point is
 on. `--joint-count N`, `--joint-clearance MM`, `--peg-size D:L` (sized from the face unless
-given), `--magnet-size D:T`, `--key-size W:H` and `--unkeyed` set the joint as the Cut tool's
-fields do (ADR 0459). Each half is laid on its cut face as the window's Lay flat does, but a
-lower half pins or a key stand on, and dowels stand beside it (ADR 0456); what of a joint does
+given), `--magnet-size D:T` (or `--magnet 5x2`), `--key-size W:H` and `--unkeyed` set the joint as
+the Cut tool's fields do (ADR 0459), as do those below. Each half is laid on its cut face as the window's Lay flat does, but a
+half something stands on, and dowels stand beside it (ADR 0456); what of a joint does
 not fit or is built smaller is printed with the sizes that would fit, and is `joint` in the
 report of each piece; a cut needs
 `--arrange`, unless `--cut-upright` leaves the halves standing as they were cut. Each piece is
@@ -64,6 +64,25 @@ encrust slice bust.stl --printer elegoo-mars-4-ultra --resin my-grey \
   --cut z:60 --joint dowels --arrange -o bust.goo
 ```
 
+More of the joint (ADR 0475): `--joint-profile round|d|hex|square|triangle` gives pins, dowels and
+cones their outline, `--joint-rotation DEG` turns it, or a dovetail from the long way of the face,
+and `--joint-angle DEG` is a cone's taper, a dovetail's flank or a ball's tilt. `--joint-flip`
+stands on the upper half what stands on the lower, `--joint-glue MM` is the room under a fixing,
+`--joint-rod MM` and `--rod-depth MM` set a metal rod, whose length to cut is printed,
+`--dovetail-size W:D` a dovetail, `--ball-size MM` and `--ball-grip PCT` a ball joint.
+`--joint-at "X,Y,Z X,Y,Z …"` puts each fixing at a plate point, set down on the cut; one that does
+not fit is named with why and left out. It is for one cut, so not with `--parts`. A resin whose
+tolerance compensation is off has its offsets taken off the clearance. The report's `joint` has
+`spots`, where each fixing stands, and `rods_mm`.
+
+```sh
+encrust slice arm.stl --printer elegoo-mars-4-ultra --resin my-grey \
+  --cut z:30 --joint rod --joint-rod 1.5 --arrange -o arm.goo
+encrust slice bust.stl --printer elegoo-mars-4-ultra --resin my-grey \
+  --cut z:60 --joint frustum --joint-profile hex --joint-flip \
+  --joint-at "40,30,60 52,30,60" --arrange -o bust.goo
+```
+
 In place of `--cut`, a model is cut along a line of plate points, each `X,Y,Z`, apart by
 spaces (ADR 0470). `--cut-loop` walks a closed loop over the surface and cuts off the side
 less of the model's surface is on, along a smooth sheet spanned over the loop (ADR 0473).
@@ -71,7 +90,7 @@ less of the model's surface is on, along a smooth sheet spanned over the loop (A
 DX,DY,DZ`; the part is on the line's right as seen. `--cut-through` presses a closed loop
 along `--cut-toward` through the model. `--keep upper` keeps the part, `lower` the rest; each
 side is laid on its seam unless `--cut-upright`, and needs `--arrange` as a cut does. `--joint`
-and its flags join the two sides, every fixing standing the way the part comes off; a key,
+and its flags join the two sides, every fixing standing the way the part comes off; a dovetail,
 or a seam that does not come apart one way, stops the run with the reason (ADR 0471).
 
 `--parts low|middle|high`, or a precision from 0 to 1, paints the model into the parts it is
