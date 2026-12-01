@@ -96,7 +96,7 @@ rmcp = { version = "3.9", default-features = false }
 tokio = { version = "1", default-features = false }
 base64 = "0.23"
 # The date and time a sliced file's name may carry; see docs/decisions/0387.
-jiff = "0.2"
+jiff = "1.0"
 
 # Plain HTTP and WebSocket on the local network only, so no TLS stack is pulled in.
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
