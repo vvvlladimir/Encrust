@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.10.0](https://github.com/vvvlladimir/Encrust/compare/v0.9.0...v0.10.0) (2026-11-30)
+
+
+### ✨ New
+
+* **MCP:** Enhance AI integration with MCP server, rendering, and job preparation ([#269](https://github.com/vvvlladimir/Encrust/issues/269)) ([3eb9694](https://github.com/vvvlladimir/Encrust/commit/3eb969454260c292b64821a199ec2c1b366e8c2e))
+* **support:** Enhance support structures and fix stability issues ([#273](https://github.com/vvvlladimir/Encrust/issues/273)) ([bf6d693](https://github.com/vvvlladimir/Encrust/commit/bf6d6936f5cddaffb706a7333dc4e326fc58cd61))
+
+
+### 🐛 Fixed
+
+* **support:** Fix profile linking in core engine ([#274](https://github.com/vvvlladimir/Encrust/issues/274)) ([46eee52](https://github.com/vvvlladimir/Encrust/commit/46eee529edcc48e27c214b2548bbfc8a58ce987c))
+
 ## [0.9.0](https://github.com/vvvlladimir/Encrust/compare/v0.8.0...v0.9.0) (2026-11-17)
 
 
