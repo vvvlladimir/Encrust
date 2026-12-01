@@ -163,3 +163,28 @@ fn a_bow_tie_loop_is_refused_by_its_preview_for_the_area_it_cancels() {
         "a bow tie's two halves wind opposite ways and cancel, got {shown:?}"
     );
 }
+
+#[test]
+fn a_point_goes_in_where_it_is_put_and_a_loop_left_with_two_opens() {
+    let scene = cube();
+    let object = &scene.objects()[0];
+    let mut line = DrawnLine::default();
+    let at = |x: f32, y: f32| Vec3::new(x, y, 10.0);
+    for point in [at(2.0, 2.0), at(8.0, 2.0), at(8.0, 8.0)] {
+        line.add(object, point, Vec3::NEG_Z);
+    }
+    assert!(line.close());
+
+    line.insert(1, object, at(5.0, 2.0));
+    let expected = [at(2.0, 2.0), at(5.0, 2.0), at(8.0, 2.0), at(8.0, 8.0)];
+    let points = line.points_on(object);
+    for (point, expected) in points.iter().zip(expected) {
+        assert!(point.distance(expected) < 1e-4, "{expected}, got {point}");
+    }
+    assert_eq!(points.len(), 4);
+
+    line.remove(0);
+    assert!(line.is_closed(), "three points still close");
+    line.remove(0);
+    assert!(!line.is_closed() && line.len() == 2, "two do not");
+}

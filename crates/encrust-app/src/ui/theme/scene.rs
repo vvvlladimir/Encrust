@@ -81,14 +81,9 @@ pub struct Scene {
     /// The flat face Orient to Face would lay on the plate, over the model: apart from the
     /// amber of the picked model it is usually laid over.
     pub facet: Color32,
-    /// Where the Cut tool's plane crosses the model: darker than the selection it is
+    /// Where the Cut tool cuts the model, by any mode, and a picked part's border: darker than the selection it is
     /// traced over, and apart from the red that marks a model past the build volume.
     pub cut_line: Color32,
-    /// A cut between the parts of a painted model, and the border of a picked part: white,
-    /// apart from every tint a part is drawn in.
-    pub cut_loop: Color32,
-    /// The chosen cut among them: magenta, apart from the amber of a picked part.
-    pub cut_loop_chosen: Color32,
     /// The X, Y and Z arrows in the plate's corner, in the same CAD convention as
     /// `Palette::axis`.
     pub plate_axis: [Color32; 3],
@@ -150,8 +145,6 @@ pub(super) const DARK: Scene = Scene {
     bounds: Color32::from_rgb(0xf2, 0xf2, 0xf2),
     facet: Color32::from_rgba_premultiplied(0xce, 0xce, 0xce, 0xd9),
     cut_line: Color32::from_rgb(0xa8, 0x3a, 0x12),
-    cut_loop: Color32::from_rgb(0xff, 0xff, 0xff),
-    cut_loop_chosen: Color32::from_rgb(0xff, 0x1f, 0xb4),
     plate_axis: super::palette::DARK.axis,
     gizmo: [
         Color32::from_rgb(0xff, 0x4f, 0x4f),

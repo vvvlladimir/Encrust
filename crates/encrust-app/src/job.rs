@@ -56,7 +56,8 @@ pub use orient::{
 };
 pub use parts::{
     Level, LevelJob, LoopsJob, PaintJob, PaintRead, Paintable, PartsJob, PartsOutcome,
-    PartsRequest, spawn_level, spawn_loops, spawn_paint, spawn_parts,
+    PartsRequest, RecutJob, Walk, WalkJob, spawn_level, spawn_loops, spawn_paint, spawn_parts,
+    spawn_recut, spawn_walk,
 };
 #[cfg(test)]
 pub use parts::{level_of, paintable_of};

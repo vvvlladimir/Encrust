@@ -8,7 +8,7 @@ mod pieces;
 use core_geometry::{Bvh, DEFAULT_WELD_TOLERANCE, Mesh, Scalar, weld};
 use serde::{Deserialize, Serialize};
 
-pub use along::{LineCut, LinePreview, cut_along, preview_along};
+pub use along::{LineCut, LinePreview, cut_along, preview_along, walked_along};
 pub use cutter::PartedOff;
 pub use neck::part_off;
 use pieces::{Body, nest, shells};

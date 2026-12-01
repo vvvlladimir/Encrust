@@ -69,7 +69,7 @@ mod tests {
                 EdgeMark {
                     edges: vec![[Vec3::Y, Vec3::Z]],
                     colour: focus,
-                    width: theme::CUT_LOOP_CHOSEN_W,
+                    width: theme::CUT_LINE_W,
                 },
             ],
         };
@@ -79,7 +79,7 @@ mod tests {
         let size = core_geometry::Vec2::splat(100.0);
         let ends = [
             WideLine::new([Vec3::ZERO, Vec3::X], rest, theme::MARK_LINE_W, size),
-            WideLine::new([Vec3::Y, Vec3::Z], focus, theme::CUT_LOOP_CHOSEN_W, size),
+            WideLine::new([Vec3::Y, Vec3::Z], focus, theme::CUT_LINE_W, size),
         ];
         assert_eq!(
             bytemuck::cast_slice::<_, u8>(&marked.lines.wide),

@@ -27,6 +27,7 @@ use refusal::draw_refusal;
 mod hollow;
 mod levels;
 mod marks;
+mod on_line;
 use marks::fly_to_marked;
 mod drawing;
 mod overlays;
@@ -247,7 +248,8 @@ fn click(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, cursor: egui::Pos
             cut_line::add_line_point_under_cursor(window, rect, cursor, alt);
         }
         Tool::Cut if cut_parts::picks_part(window) => {
-            let taken = cut_loops::choose_under_cursor(window, rect, cursor)
+            let alt = ui.input(|input| input.modifiers.alt);
+            let taken = cut_loops::click(window, rect, cursor, alt)
                 || cut_parts::pick_part_under_cursor(window, rect, cursor);
             if !taken && window.tools.cut.parts.step != PartsStep::Parts {
                 select_under_cursor(window, rect, cursor, false);
@@ -303,7 +305,7 @@ fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, poin
             CutMode::Line => cut_line::draw_line(ui, window, rect),
             CutMode::Parts => {
                 draw_part_mark(ui, window, rect);
-                cut_loops::draw_chosen(ui, window, rect);
+                cut_loops::draw_points(ui, window, rect);
                 cut_line::draw_line(ui, window, rect);
             }
         }

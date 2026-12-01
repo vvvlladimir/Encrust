@@ -177,12 +177,12 @@ fn a_cut_drawn_round_a_cube_takes_off_what_it_goes_round() {
     let object = scene.get(id).expect("the cube is on the plate");
     for corner in [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]] {
         let point = Vec3::new(corner[0], corner[1], 7.0);
-        tool.line.add(object, point, Vec3::NEG_Z);
+        tool.parts.line.add(object, point, Vec3::NEG_Z);
     }
-    assert!(tool.line.close());
+    assert!(tool.parts.line.close());
     settle(&mut tool, &mut scene);
     assert_eq!(tool.parts.cuts.drawn_count(), 1, "the loop became a cut");
-    assert!(tool.line.is_empty(), "and left the line clear");
+    assert!(tool.parts.line.is_empty(), "and left the line clear");
 
     tool.parts
         .start(&scene, id, tool.state.joints.clone())
@@ -241,4 +241,145 @@ fn parts_left_where_they_were_cut_do_not_meet_until_one_is_moved() {
         !meeting.pairs(&scene).is_empty(),
         "pushed 1 mm into the rest"
     );
+}
+
+#[test]
+fn a_line_drawn_in_the_line_mode_stays_there_and_is_no_cut_of_the_parts() {
+    let (mut scene, id) = scene_of(cuboid(Vec3::ZERO, Vec3::splat(10.0)));
+    let mut tool = in_parts();
+    let object = scene.get(id).expect("the cube is on the plate");
+    for corner in [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]] {
+        let point = Vec3::new(corner[0], corner[1], 7.0);
+        tool.line.add(object, point, Vec3::NEG_Z);
+    }
+    assert!(tool.line.close());
+    tool.parts.step = PartsStep::Cuts;
+    paint(&mut tool, &mut scene, id);
+    tool.parts.cuts.drawing = true;
+
+    settle(&mut tool, &mut scene);
+
+    assert_eq!(tool.parts.cuts.drawn_count(), 0, "nothing was drawn here");
+    assert!(tool.line_in_hand().is_empty(), "nor is its line shown");
+    assert!(tool.line.is_closed(), "the Line mode keeps it");
+}
+
+#[test]
+fn a_found_cut_runs_round_the_neck_on_its_surface_and_again_once_a_point_moves() {
+    let (mut scene, id) = scene_of(necked());
+    let mut tool = in_parts();
+    paint(&mut tool, &mut scene, id);
+    let points = |tool: &CutTool| tool.parts.cuts.get(0).expect("a cut").points().len();
+    let drawn = |tool: &CutTool| -> Vec<[Vec3; 2]> {
+        (tool.parts.cuts.get(0).expect("a cut").pieces()).collect()
+    };
+    let walked = drawn(&tool);
+    assert!(walked.len() > points(&tool), "through the edges it crosses");
+    for [from, to] in &walked {
+        let on = scene.get(id).expect("the body is on the plate");
+        let off_mm =
+            (on.bvh.closest((*from + *to) / 2.0)).map(|at| at.point.distance((*from + *to) / 2.0));
+        assert!(
+            off_mm.is_some_and(|off| off < 1e-3),
+            "0 mm off; got {off_mm:?}"
+        );
+    }
+    assert_eq!(walked[0][0], walked[walked.len() - 1][1], "closed");
+
+    let at = walked[0][0] + Vec3::X * 0.2;
+    tool.parts.cuts.held = Some(0);
+    tool.parts.cuts.move_point((0, 0), at);
+    assert_eq!(drawn(&tool).len(), points(&tool), "straight while carried");
+    tool.parts.cuts.held = None;
+    settle(&mut tool, &mut scene);
+    assert!(drawn(&tool).len() > points(&tool), "walked once let go");
+}
+
+/// The parts of the faces whose middle `is` true of, plate coordinates.
+fn parts_where(tool: &CutTool, scene: &Scene, is: impl Fn(Vec3) -> bool) -> Vec<u32> {
+    let object = scene.objects().first().expect("the body is on the plate");
+    let painting = tool.parts.painting(object).expect("painted");
+    let mesh = &painting.paintable.mesh;
+    let middle = |face: &[u32; 3]| {
+        let [a, b, c] = face.map(|corner| mesh.vertices[corner as usize]);
+        (a + b + c) / 3.0
+    };
+    let faces = mesh.faces.iter().zip(painting.part_of_face());
+    let mut parts: Vec<u32> = (faces.filter(|(face, _)| is(middle(face))))
+        .map(|(_, part)| *part)
+        .collect();
+    parts.sort_unstable();
+    parts.dedup();
+    parts
+}
+
+#[test]
+fn the_paint_follows_a_cut_moved_and_the_cut_stays_where_it_was_put() {
+    let (mut scene, id) = scene_of(necked());
+    let mut tool = in_parts();
+    paint(&mut tool, &mut scene, id);
+    // Each ball is found in two halves: one part a ball leaves the cut at the neck alone.
+    for _ in 0..2 {
+        tool.parts.remove_cut(0);
+        settle(&mut tool, &mut scene);
+    }
+    assert_eq!(tool.parts.cuts.len(), 1, "the neck's");
+    let [ball, other] =
+        [4.0, 32.0].map(|x| parts_where(&tool, &scene, |at| (at.x - x).abs() < 1.0));
+    let ring = tool.parts.cuts.get(0).expect("a cut").clone();
+    assert!(
+        ring.points().iter().all(|at| (at.x - 16.0).abs() < 1e-3),
+        "at the neck's end"
+    );
+    for (point, was) in ring.points().iter().enumerate() {
+        let round = Vec3::new(0.0, was.y, was.z - 8.0).normalize() * 2.0;
+        let at = Vec3::new(18.25, round.y, 8.0 + round.z);
+        tool.parts.cuts.move_point((0, point), at);
+    }
+    let put = tool.parts.cuts.get(0).expect("a cut").points().to_vec();
+
+    settle(&mut tool, &mut scene);
+
+    // A ring of faces, 0.5 mm along, is crossed and may go to either side.
+    let before = parts_where(&tool, &scene, |at| at.x < 17.5);
+    assert_eq!(before, ball, "what the line passed over changes part");
+    let beyond = parts_where(&tool, &scene, |at| at.x > 19.0);
+    assert_eq!(beyond, other, "and nothing past it does");
+    let cut = tool.parts.cuts.get(0).expect("a cut");
+    assert_eq!(cut.points(), put, "not found again along the paint");
+    assert_eq!(cut.parts, ring.parts);
+}
+
+#[test]
+fn a_cut_keeps_the_points_a_loop_needs() {
+    let (mut scene, id) = scene_of(necked());
+    let mut tool = in_parts();
+    paint(&mut tool, &mut scene, id);
+    let count = tool.parts.cuts.get(0).expect("a cut").points().len();
+    for _ in 0..count {
+        tool.parts.cuts.remove_point((0, 0));
+    }
+    let left = tool.parts.cuts.get(0).expect("a cut").points().len();
+    assert_eq!(left, crate::cut::CLOSED_POINTS);
+}
+
+#[test]
+fn a_point_put_down_on_a_cut_leaves_the_paint_and_stays_once_the_loops_are_found() {
+    let (mut scene, id) = scene_of(necked());
+    let mut tool = in_parts();
+    paint(&mut tool, &mut scene, id);
+    let painted = |tool: &CutTool, scene: &Scene| {
+        let object = scene.get(id).expect("the body is on the plate");
+        tool.parts.painting(object).expect("painted").painted()
+    };
+    let before = painted(&tool, &scene);
+    let cut = tool.parts.cuts.get(0).expect("a cut").clone();
+    let [from, to] = cut.pieces().next().expect("a piece");
+    tool.parts.cuts.insert_point(0, 0, (from + to) / 2.0);
+    settle(&mut tool, &mut scene);
+
+    assert_eq!(painted(&tool, &scene), before, "it runs as it did");
+    let after = tool.parts.cuts.get(0).expect("a cut");
+    assert_eq!(after.points().len(), cut.points().len() + 1);
+    assert_eq!(after.points()[1], (from + to) / 2.0);
 }

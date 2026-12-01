@@ -119,6 +119,7 @@ impl PartsTool {
         (self.painting, self.reading, self.refused) = (None, None, None);
         self.levelling = None;
         self.cuts = Cuts::default();
+        self.line.clear();
         (self.checked, self.active, self.hovered) = (Vec::new(), None, None);
     }
 }

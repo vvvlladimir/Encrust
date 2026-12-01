@@ -64,7 +64,7 @@ Part of [what Encrust can do](../features.md).
   and in the notice after it; the command line and an agent's report say the same.
 - **Cut along a line**, in the window's Line mode, from the command line and an agent. In
   the window, each click on the model puts a point down, caught by the nearest corner or
-  edge, or exactly where it lands (Alt). Drag a point to move it, click the first point or
+  edge, or exactly where it lands (Alt). Click the line to add a point on it, drag a point to move it, Alt-click one to remove it, click the first point or
   press Enter to close the line, Backspace takes the last point back and Esc clears it.
   While the line is drawn the model is washed in two colours, the part and the rest, and a
   loop shows its film, all read off the drawing thread. A closed line cuts **Across** a
@@ -89,10 +89,10 @@ Part of [what Encrust can do](../features.md).
   the window's foot. The list gives each part's size and says which do not fit the printer. Merge the selected parts, or paint by
   hand: a stroke carries the part picked, or the one it starts on, and Alt gives a part's
   faces to the parts beside. Pointing at a row shows that part alone in its colour. A click on
-  the model, at any step, selects the part under it, drawn as a selected model with its border lit.
-  **Cuts**: the loop between each two parts, a bright line; a click on it, here or at Joints,
-  selects it; picking one in the list brings the camera round to it and
-  its points can be dragged over the model; removing one merges its two parts; Draw a cut
+  the model, at any step, selects the part under it, drawn as a selected model, its border lit at Parts.
+  **Cuts**: the loop between each two parts, a line as one drawn by hand; a click on it, here or at Joints,
+  selects it and shows its points; picking one in the list brings the camera round to it and
+  its points can be dragged over the model, the colours following once let go; a click on the selected line adds a point, Alt and a click on one removes it; removing one merges its two parts; Draw a cut
   adds a loop of your own. **Joints**: one set for every cut, or the selected cut's own.
   *Cut into N parts* runs off the drawing thread, its card counting the cuts made, with Cancel; the
   parts stand where they were cut and one undo puts the model back. What was painted is not

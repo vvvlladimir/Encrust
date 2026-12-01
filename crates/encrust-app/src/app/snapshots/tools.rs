@@ -319,18 +319,20 @@ fn the_cut_tool_drawing_a_loop_and_splitting_into_parts() {
         app.tool = Tool::Cut;
         let cut = &mut app.tools.cut;
         (cut.mode, cut.in_hand) = (crate::cut::CutMode::Parts, true);
-        (cut.parts.step, cut.parts.cuts.drawing) = (step, true);
+        cut.parts.step = step;
         let cube = app.doc.scene.objects().first().map(|cube| cube.id);
         app.doc.scene.select(cube);
         if let Some(cube) = cube.and_then(|id| app.doc.scene.get(id)) {
-            for (x, y) in around {
-                cut.line.add(cube, Vec3::new(x, y, 14.0), Vec3::NEG_Y);
-            }
             if name != "tool_cut_parts_unpainted" {
                 cut.parts.start_painting(cube, cut.state.precision);
+                cut.parts.cuts.drawing = true;
+            }
+            for (x, y) in around {
+                let point = Vec3::new(x, y, 14.0);
+                cut.parts.line.add(cube, point, Vec3::NEG_Y);
             }
         }
-        cut.line.close();
+        cut.parts.line.close();
         while cut.poll(&mut app.doc.scene, &mut status) {
             std::thread::yield_now();
         }

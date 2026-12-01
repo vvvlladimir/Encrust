@@ -99,10 +99,23 @@ loop with its inward rings, so a painting edited by hand cuts as the found one w
 moved point drops a loop's rings, and a drawn loop has none. `--parts-loops` reads the same.
 The painted model is drawn as its parts' faces, level with the surface, in place of the model
 (`highlight::Painted`), as the Line mode's two sides are. A ticked part takes the selection's
-colour and its border, kept with its patch, is marked as wide lines; past the Parts step so is
-every cut, hidden by the model, and only what is seen can be clicked. `core-document`'s `read_shape` and
+colour, and at the Parts step its border, kept with its patch, is marked as wide lines; past it
+every cut is instead, hidden by the model, and only what is seen can be clicked. Each is walked over the
+surface off the thread (`walked_along`, the cut's own walk), straight between its points until
+then; an arc, its ends apart, stays open. The mode's drawn line is its own, not the Line mode's. `core-document`'s `read_shape` and
 `painted_at` count the reading and the painting for the window's card and stop between steps.
 Nothing of the painting is written to a project; precision and the brush are `CutState`'s.
+
+### A moved cut
+
+A found cut let go of after a drag repaints its part off the thread (`core-segment`'s `recut`):
+the border it ran along, the chain nearest its old points, is opened, the faces the walked line
+crosses become a wall, and the faces of the parts not yet cut off are grouped by what is left
+joined. A group goes to the side it holds the larger share of the area of; what its part gives
+up goes to the part nearest it. An arc is first walked on from its ends to the parts gone. A
+line that leaves one group nearly all of both sides parts nothing, and the painting stays. The loops
+are then found again: a cut never moved takes its new one, a moved one stays where it was put,
+and all of them stay where the parts would be cut otherwise. A drawn cut has no part to paint.
 
 ## Limits
 

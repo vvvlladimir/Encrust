@@ -201,10 +201,10 @@ fn measure(window: &Window, keys: &Keys) -> Vec<(String, String)> {
 }
 
 /// The Cut tool's keys while it draws a line: the next point, putting it down off the snap,
-/// carrying one, closing the line, taking a point back and starting again.
+/// one on the line, carrying or removing one, closing, taking back and starting again.
 fn cut_line(window: &Window, keys: &Keys) -> Vec<(String, String)> {
     let cut = &window.tools.cut;
-    let line = &cut.line;
+    let line = cut.line_in_hand();
     let next = match line.is_empty() || line.is_closed() {
         true => tr!("hint-cut-line-first"),
         false => tr!("hint-cut-line-next"),
@@ -216,7 +216,11 @@ fn cut_line(window: &Window, keys: &Keys) -> Vec<(String, String)> {
     if line.is_empty() {
         return pairs;
     }
+    if line.len() > 1 {
+        pairs.push((keys.click.clone(), tr!("hint-cut-line-insert")));
+    }
     pairs.push((keys.drag.clone(), tr!("hint-cut-line-move")));
+    pairs.push((keys.click_with(&keys.alt), tr!("hint-cut-line-remove")));
     if !line.is_closed() && line.len() >= CLOSED_POINTS {
         pairs.push((keys.enter.clone(), tr!("hint-cut-line-close")));
     }
@@ -245,8 +249,10 @@ fn cut_parts(parts: &PartsTool, keys: &Keys) -> Option<Vec<(String, String)>> {
         PartsStep::Parts => Some(vec![(keys.click.clone(), tr!("hint-cut-parts-pick"))]),
         PartsStep::Cuts | PartsStep::Joints => {
             let mut pairs = vec![(keys.click.clone(), tr!("hint-cut-parts-choose"))];
-            if parts.step == PartsStep::Cuts && parts.cuts.chosen.is_some() {
+            if parts.cuts.chosen.is_some() {
+                pairs.push((keys.click.clone(), tr!("hint-cut-line-insert")));
                 pairs.push((keys.drag.clone(), tr!("hint-cut-line-move")));
+                pairs.push((keys.click_with(&keys.alt), tr!("hint-cut-line-remove")));
             }
             Some(pairs)
         }

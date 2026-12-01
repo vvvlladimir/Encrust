@@ -145,9 +145,8 @@ pub const SEEN_THROUGH: f32 = 0.80;
 /// Points across an edge a tool marks on a model: wide enough to aim a click at.
 pub const MARK_LINE_W: f32 = 3.0;
 
-/// Points across a cut between the parts of a painted model, and across the chosen one.
-pub const CUT_LOOP_W: f32 = 4.0;
-pub const CUT_LOOP_CHOSEN_W: f32 = 6.0;
+/// Points across a line the Cut tool cuts along, drawn on the model or between its parts.
+pub const CUT_LINE_W: f32 = 2.0;
 
 /// A token as the vertex and uniform buffers want it: gamma-space, not linear.
 ///

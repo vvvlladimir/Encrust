@@ -215,6 +215,26 @@ impl Painting {
         changed
     }
 
+    /// The part of every face, by label.
+    pub fn part_of_face(&self) -> &[u32] {
+        &self.part_of_face
+    }
+
+    /// Paints each face of `changes` with the part beside it; answers whether there was any.
+    pub fn relabel(&mut self, changes: &[(usize, u32)]) -> bool {
+        for (face, to) in changes {
+            let now = std::mem::replace(&mut self.part_of_face[*face], *to);
+            self.stale[now as usize] = true;
+            self.stale[*to as usize] = true;
+            // A part beside may hold an edge of the face's as its border.
+            for other in self.paintable.adjacency.neighbours(*face) {
+                self.stale[self.part_of_face[*other as usize] as usize] = true;
+            }
+        }
+        self.painted += u64::from(!changes.is_empty());
+        !changes.is_empty()
+    }
+
     /// The part of a face sharing an edge with `face` that is not `label`.
     fn beside(&self, face: usize, label: u32) -> Option<u32> {
         (self.paintable.adjacency.neighbours(face).iter())

@@ -9,10 +9,10 @@ use core_document::{
     painted_at, parts_mesh, read_shape,
 };
 use core_edit::{ObjectId, PartCuts, PartsPrecision};
-use core_geometry::{Adjacency, Bvh, Mesh};
+use core_geometry::{Adjacency, Bvh, Mesh, Vec3};
 use core_joint::Joints;
-use core_segment::{Segmentation, Segments};
-use core_volume::{Cancel, Progress};
+use core_segment::{MovedCut, Segmentation, Segments, recut};
+use core_volume::{Cancel, Progress, walked_along};
 
 use crate::i18n::tr;
 use crate::job::{Worker, pooled};
@@ -137,6 +137,53 @@ pub fn spawn_loops(mesh: Arc<Mesh>, segments: Segments) -> LoopsJob {
         move |_, _| pooled(|| loops_between(&mesh, &segments), |_| Vec::new()),
         Vec::new,
     )
+}
+
+/// A line to walk over a painted model: its points in plate mm, and whether it closes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Walk {
+    pub points: Vec<Vec3>,
+    pub closed: bool,
+}
+
+/// Lines walked over a painted model, on their own thread; none for one that could not be.
+pub type WalkJob = Worker<Vec<Option<Vec<Vec3>>>>;
+
+/// Starts walking `lines` over the surface of `paintable`.
+pub fn spawn_walk(paintable: &Paintable, lines: Vec<Walk>) -> WalkJob {
+    let (mesh, adjacency) = (
+        Arc::clone(&paintable.mesh),
+        Arc::clone(&paintable.adjacency),
+    );
+    let bvh = Arc::clone(&paintable.bvh);
+    Worker::spawn(
+        move |stop, _| {
+            let walked = |line: &Walk| {
+                let asked = || stop.load(Relaxed);
+                let read = (&*mesh, &*adjacency, &*bvh);
+                walked_along(read, &line.points, line.closed, Cancel::when(&asked)).ok()
+            };
+            // One at a time: `Adjacency::joins` fills a lock with rayon, and a walk stolen
+            // meanwhile would wait on the lock its own thread holds.
+            pooled(|| lines.iter().map(walked).collect(), |_| Vec::new())
+        },
+        Vec::new,
+    )
+}
+
+/// A painting redrawn along a moved cut, on its own thread: the faces that change part, none
+/// where the cut no longer parts the model.
+pub type RecutJob = Worker<Option<Vec<(usize, u32)>>>;
+
+/// Starts redrawing `part_of_face`, painted on `paintable`, along `cut`.
+pub fn spawn_recut(paintable: &Paintable, part_of_face: Vec<u32>, cut: MovedCut) -> RecutJob {
+    let (mesh, adjacency) = (
+        Arc::clone(&paintable.mesh),
+        Arc::clone(&paintable.adjacency),
+    );
+    let bvh = Arc::clone(&paintable.bvh);
+    let recut = move || recut((&mesh, &adjacency, &bvh), &part_of_face, &cut);
+    Worker::spawn(move |_, _| pooled(recut, |_| None), || None)
 }
 
 /// One model to cut into parts, and how.

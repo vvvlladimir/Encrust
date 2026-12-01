@@ -86,7 +86,8 @@ fn cut_round(
     points: &[Vec3],
     cancel: Cancel<'_>,
 ) -> Result<(Severed, Vec<Vec3>), VolumeError> {
-    let walked = walked_round(welded, &Adjacency::of(welded), points, cancel)?;
+    let read = (welded, &Adjacency::of(welded), &Bvh::build(welded));
+    let walked = walked_along(read, points, true, cancel)?;
     if cancel.asked() {
         return Err(VolumeError::Cancelled);
     }
@@ -98,15 +99,16 @@ fn cut_round(
     Ok((cut, walked))
 }
 
-/// The closed loop through `points` walked over `mesh`'s surface from each to the next; a
-/// step between surfaces no edge joins is taken straight.
-fn walked_round(
-    mesh: &Mesh,
-    adjacency: &Adjacency,
+/// The line through `points` walked over the mesh's surface from each to the next, round to
+/// the first where `closed`; a step between surfaces no edge joins is taken straight.
+///
+/// [`VolumeError::Cancelled`] when `cancel` gives up.
+pub fn walked_along(
+    (mesh, adjacency, bvh): (&Mesh, &Adjacency, &Bvh),
     points: &[Vec3],
+    closed: bool,
     cancel: Cancel<'_>,
 ) -> Result<Vec<Vec3>, VolumeError> {
-    let bvh = Bvh::build(mesh);
     let on_surface: Vec<SurfacePoint> = points
         .iter()
         .filter_map(|point| bvh.closest(*point))
@@ -118,6 +120,10 @@ fn walked_round(
     let count = on_surface.len();
     let mut walked = Vec::new();
     for (index, from) in on_surface.iter().enumerate() {
+        if !closed && index + 1 == count {
+            walked.push(from.point);
+            break;
+        }
         let to = on_surface[(index + 1) % count];
         let mut watch = |_: Scalar| {
             if cancel.asked() {

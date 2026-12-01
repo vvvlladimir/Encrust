@@ -25,6 +25,7 @@ mod landing;
 mod line;
 pub mod parts;
 mod placing;
+pub mod steps;
 
 use landing::land_parts;
 
@@ -235,13 +236,9 @@ impl CutTool {
         }
         let painted = self.in_hand && self.mode == CutMode::Parts;
         let selected = painted.then(|| scene.selected()).flatten();
-        let parting = (self.parts).poll(
-            scene,
-            (selected, self.state.precision),
-            &mut self.line,
-            status,
-        );
-        let reading = self.line.poll(scene, &self.state.line);
+        let parting = (self.parts).poll(scene, (selected, self.state.precision), status);
+        let line_settings = self.state.line;
+        let reading = self.line_in_hand_mut().poll(scene, &line_settings);
         let wanted = self.fit_wanted(scene);
         let fitting = self.fitting.poll(wanted);
         self.is_busy() || parting || reading || fitting
@@ -269,9 +266,11 @@ impl CutTool {
         })
     }
 
-    /// What the joint set comes to on the cut the tool is set to, once read.
+    /// What the joint set comes to on the cut the tool is set to, once read; nothing in the
+    /// Parts mode, which is set to no one cut.
     pub fn fit(&self) -> Option<&FitRead> {
-        self.fitting.read_for(&self.state.joints)
+        let fitting = (self.mode != CutMode::Parts).then_some(&self.fitting)?;
+        fitting.read_for(&self.state.joints)
     }
 
     /// Whether clicks on the model draw a line: the Line mode's, or a cut of the Parts mode.
@@ -280,6 +279,21 @@ impl CutTool {
             CutMode::Line => true,
             CutMode::Parts => self.parts.draws_cut(),
             CutMode::Plane => false,
+        }
+    }
+
+    /// The line clicks draw: the Parts mode's own there, the Line mode's elsewhere.
+    pub fn line_in_hand(&self) -> &DrawnLine {
+        match self.mode {
+            CutMode::Parts => &self.parts.line,
+            CutMode::Plane | CutMode::Line => &self.line,
+        }
+    }
+
+    pub fn line_in_hand_mut(&mut self) -> &mut DrawnLine {
+        match self.mode {
+            CutMode::Parts => &mut self.parts.line,
+            CutMode::Plane | CutMode::Line => &mut self.line,
         }
     }
 

@@ -13,6 +13,7 @@ mod loops;
 mod merge;
 mod order;
 mod patches;
+mod recut;
 mod segmentation;
 mod smooth;
 mod spectral;
@@ -21,5 +22,6 @@ mod watch;
 
 pub use error::SegmentError;
 pub use loops::{PartLoop, cut_loops};
+pub use recut::{MovedCut, recut};
 pub use segmentation::{Segmentation, Segments, segment};
 pub use watch::{UNWATCHED, Watch};

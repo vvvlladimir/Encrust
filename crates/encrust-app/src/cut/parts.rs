@@ -64,6 +64,8 @@ pub struct PartsTool {
     /// The stroke going and where it last went down, in panel points.
     pub stroke: (bool, Option<Vec2>),
     pub cuts: Cuts,
+    /// The line being drawn for a cut of its own, apart from the Line mode's.
+    pub line: DrawnLine,
     cutting: Option<(PartsJob, Taken)>,
     flight: Option<Spot>,
 }
@@ -91,7 +93,6 @@ impl PartsTool {
         &mut self,
         scene: &mut Scene,
         (selected, precision): (Option<ObjectId>, PartsPrecision),
-        line: &mut DrawnLine,
         status: &mut Status,
     ) -> bool {
         if let Some(outcome) = self.cutting.as_mut().and_then(|(job, _)| job.poll())
@@ -103,13 +104,16 @@ impl PartsTool {
         let object = selected.and_then(|id| scene.get(id));
         let painting = self.poll_painting(scene, object, precision);
         if let Some(object) = object.filter(|object| self.painting(object).is_some())
-            && let Some(cut) = self.cuts.take_drawn(object, line)
+            && let Some(cut) = self.cuts.take_drawn(object, &mut self.line)
         {
             self.cuts.add_drawn(cut);
         }
         let held = self.stroke.0;
         let finding = match self.painting.as_mut() {
-            Some((_, painting)) => self.cuts.poll(painting, held),
+            Some((_, painting)) => {
+                let finding = self.cuts.poll(painting, held);
+                finding | self.cuts.poll_walks(painting) | self.cuts.poll_repaint(painting)
+            }
             None => false,
         };
         painting || finding || self.cutting.is_some()

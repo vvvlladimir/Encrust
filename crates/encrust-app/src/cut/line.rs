@@ -118,6 +118,33 @@ impl DrawnLine {
         }
     }
 
+    /// Puts a point down at plate point `point` of `object`, on the line, as its `index`th.
+    pub fn insert(&mut self, index: usize, object: &SceneObject, point: Vec3) {
+        if let (true, Some(local)) = (self.is_on(object), local(object, point)) {
+            self.points.insert(index.min(self.points.len()), local);
+            self.drawn += 1;
+        }
+    }
+
+    /// Takes point `index` away; a closed line left with too few points opens again.
+    pub fn remove(&mut self, index: usize) {
+        if index < self.points.len() {
+            self.points.remove(index);
+            self.closed &= self.points.len() >= CLOSED_POINTS;
+            self.held = None;
+            self.drawn += 1;
+        }
+    }
+
+    /// The line on `object` as it is drawn, plate coordinates: as the cut runs once read, and
+    /// straight between its points until then.
+    pub fn run_on(&self, object: &SceneObject) -> Vec<Vec3> {
+        match self.read_line(object) {
+            Some(read) => read.to_vec(),
+            None => self.points_on(object),
+        }
+    }
+
     /// Joins the last point back to the first; answers whether it did, which takes
     /// [`CLOSED_POINTS`] and a line not closed yet.
     pub fn close(&mut self) -> bool {
