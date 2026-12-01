@@ -34,13 +34,27 @@ pub(crate) fn cut_piece(
     cancel: Cancel<'_>,
     id: ObjectId,
 ) -> Result<(CutJoined, Option<Vec3>), ApplyError> {
-    let cut = line_cut(printed, line, cancel, id)?;
-    let sides = (cut.parted.rest, cut.parted.part);
-    let joined = join_along(printed, sides, (cut.toward_part, &cut.seam), joints);
-    Ok((joined, cut.toward_part))
+    Ok(joined_cut(
+        printed,
+        line_cut(printed, line, cancel, id)?,
+        joints,
+    ))
 }
 
-fn line_cut(
+/// `printed`'s `cut` with its sides joined by `joints` where given, and the way its part comes
+/// off.
+pub(crate) fn joined_cut(
+    printed: &Mesh,
+    cut: LineCut,
+    joints: Option<&Joints>,
+) -> (CutJoined, Option<Vec3>) {
+    let sides = (cut.parted.rest, cut.parted.part);
+    let joined = join_along(printed, sides, (cut.toward_part, &cut.seam), joints);
+    (joined, cut.toward_part)
+}
+
+/// `printed` cut along `line`, nothing joined; `id` names it in the error.
+pub(crate) fn line_cut(
     printed: &Mesh,
     line: &CutLine,
     cancel: Cancel<'_>,

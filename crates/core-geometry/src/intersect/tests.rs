@@ -216,3 +216,19 @@ fn a_cube_wholly_inside_another_crosses_none_of_its_faces() {
         "inside is not crossing"
     );
 }
+
+#[test]
+fn a_triangle_passes_through_another_as_far_as_its_nearer_end_and_not_at_a_shared_corner() {
+    let floor = [Vec3::ZERO, Vec3::X * 10.0, Vec3::Y * 10.0];
+    let low = Vec3::new(2.0, 2.0, -0.5);
+    let through = [low, Vec3::new(2.0, 2.0, 3.0), Vec3::new(3.0, 2.0, 3.0)];
+    let depth = depth_through(floor, through);
+    assert!((depth - 0.5).abs() < 1e-6, "0.5 mm under it, got {depth}");
+
+    let standing = [
+        Vec3::ZERO,
+        Vec3::new(2.0, 2.0, 3.0),
+        Vec3::new(3.0, 2.0, 3.0),
+    ];
+    assert_eq!(depth_through(floor, standing), 0.0);
+}

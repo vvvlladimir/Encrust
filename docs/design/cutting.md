@@ -104,7 +104,11 @@ with the part if a vertex of it lies inside. The side of less surface is the par
 
 **The cap.** The lines close into rings, filled across the plane. Inner edges over three cells
 are halved and turned to the Delaunay side, each point made stands on the sheet, and the
-rings' own edges are never touched. Both sides take the same cap, one turned over. Rings that
+rings' own edges are never touched. Both sides take the same cap, one turned over. A triangle that passes
+through the model's surface by over 1 µm is halved, at most 24 rounds, and its inner points
+put 2 µm under it along the loop's normal; the round that passes least stands. Over 2 µm, the
+cut is made again on a sheet with half the surface's lean, then none, and the cleanest kept; a
+cut into parts goes on to the loop's next ring. Rings that
 cross each other, of a model that crosses itself, are filled one by one: the caps overlap, but
 leave no hole. A line that does not close is `SeverError::Open`.
 

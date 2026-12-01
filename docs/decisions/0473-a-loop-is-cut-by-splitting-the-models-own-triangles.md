@@ -1,6 +1,6 @@
 # 0473. Cut along a loop by splitting the model's own triangles along a smooth sheet
 
-- **Status:** Proposed
+- **Status:** Proposed; amended by 0477
 - **Date:** 2026-11-30
 
 ## Context

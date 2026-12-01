@@ -25,6 +25,8 @@ pub struct LineCut {
     pub parted: PartedOff,
     /// Unit, from the rest across the seam into the part; none for a cut through.
     pub toward_part: Option<Vec3>,
+    /// How far a loop's cap passes through the model at most, mm: its sides overlap there.
+    pub proud_mm: Scalar,
     /// The surface the cut ran along: a loop's seam itself, any other line's sheet carried
     /// out past the model.
     pub seam: Mesh,
@@ -47,6 +49,7 @@ pub fn cut_along(mesh: &Mesh, line: &CutLine, cancel: Cancel<'_>) -> Result<Line
                 rest: cut.rest,
             },
             toward_part: Some(cut.toward_part),
+            proud_mm: cut.proud_mm,
             seam: cut.seam,
         });
     }
@@ -62,6 +65,7 @@ pub fn cut_along(mesh: &Mesh, line: &CutLine, cancel: Cancel<'_>) -> Result<Line
     Ok(LineCut {
         parted: parted(part, rest, &VolumeError::CutMissed)?,
         toward_part: cutter.toward_part,
+        proud_mm: 0.0,
         seam: cutter.seam,
     })
 }

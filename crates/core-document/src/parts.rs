@@ -5,17 +5,17 @@ use std::ops::ControlFlow;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use core_edit::{CutLine, Joints, LineShape, ObjectId, PartCuts, PartsPrecision};
-use core_geometry::{BoundingVolume, Bvh, DEFAULT_WELD_TOLERANCE, Mesh, Scalar, weld};
+use core_geometry::{BoundingVolume, Bvh, CLEAN_MM, DEFAULT_WELD_TOLERANCE, Mesh, Scalar, weld};
 use core_joint::Dowel;
 use core_segment::{SegmentError, Segmentation, Segments};
-use core_volume::{Cancel, Step};
+use core_volume::{Cancel, LineCut, Step};
 use rayon::prelude::*;
 
 use crate::apply::{Applied, Report};
 use crate::cut::{CutModel, dowels_beside};
 use crate::document::Document;
 use crate::error::ApplyError;
-use crate::line_cut::{cut_piece, line_model};
+use crate::line_cut::{joined_cut, line_cut, line_model};
 use crate::piece::{Piece, Role};
 
 /// The pieces a share done is counted in.
@@ -236,8 +236,8 @@ fn cut_in_turn(
     Ok(cutting)
 }
 
-/// `piece` cut along the first of `rings` that cuts it, joined by `joints`; the last ring's
-/// error where none does.
+/// `piece` cut along the first of `rings` that cuts it cleanly, or else the cleanest, joined by
+/// `joints`; the last ring's error where none cuts it.
 fn first_cut(
     piece: &Mesh,
     (rings, joints): (&[CutLine], &Joints),
@@ -245,9 +245,21 @@ fn first_cut(
     id: ObjectId,
 ) -> Result<core_joint::CutJoined, ApplyError> {
     let mut failed = ApplyError::LineMissed(id);
+    let mut best: Option<LineCut> = None;
     for ring in rings {
-        match cut_piece(piece, (ring, Some(joints)), cancel, id) {
-            Ok((done, _)) => return Ok(done),
+        match line_cut(piece, ring, cancel, id) {
+            Ok(cut) => {
+                let is_clean = cut.proud_mm <= CLEAN_MM;
+                if best
+                    .as_ref()
+                    .is_none_or(|best| cut.proud_mm < best.proud_mm)
+                {
+                    best = Some(cut);
+                }
+                if is_clean {
+                    break;
+                }
+            }
             Err(
                 error @ (ApplyError::LineMissed(_)
                 | ApplyError::BadLine { .. }
@@ -256,7 +268,8 @@ fn first_cut(
             Err(other) => return Err(other),
         }
     }
-    Err(failed)
+    let cut = best.ok_or(failed)?;
+    Ok(joined_cut(piece, cut, Some(joints)).0)
 }
 
 impl Cutting {

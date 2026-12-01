@@ -3,6 +3,7 @@
 use crate::section::{closed_rings, fill_rings};
 use crate::{FastMap, Scalar, Vec2, Vec3, triangulate};
 
+use super::clear::cleared;
 use super::contour::{Contours, Sides};
 use super::even::evened;
 use super::split::Split;
@@ -15,6 +16,8 @@ const LONGEST_CELLS: Scalar = 3.0;
 pub(super) struct Cap {
     pub made: Vec<Vec3>,
     pub faces: Vec<[u32; 3]>,
+    /// How far it passes through the model's surface, mm.
+    pub proud_mm: Scalar,
 }
 
 /// The cap over the lines `sides` cuts along.
@@ -52,7 +55,12 @@ pub(super) fn cap(
     let made = (flat[count..].iter())
         .map(|point| over.onto(frame.lift(*point, 0.0)))
         .collect();
-    Ok(Cap { made, faces })
+    let (made, faces, proud_mm) = cleared((split, over), (made, faces), crossing);
+    Ok(Cap {
+        made,
+        faces,
+        proud_mm,
+    })
 }
 
 /// `rings` filled so that a triangle walks each of `segments`. Rings that cross each other, of

@@ -39,8 +39,8 @@ struct Drawn {
 
 impl Sheet {
     /// The sheet through `looped`, leaving it outward the way the surface's `normals` at its
-    /// corners point.
-    pub fn over(looped: &LoopRing, normals: &[Vec3]) -> Self {
+    /// corners point, `lean` of that way.
+    pub fn over(looped: &LoopRing, normals: &[Vec3], lean: Scalar) -> Self {
         let (low, high) = looped.bounds();
         let cell_mm = (high - low).max_element() / CELLS;
         let size = (high - low) / cell_mm + Vec2::splat(2.0 * MARGIN);
@@ -52,7 +52,7 @@ impl Sheet {
             heights: Vec::new(),
         };
         let mut drawn = sheet.held(looped);
-        sheet.lean(&mut drawn, looped, &leans(looped, normals));
+        sheet.lean(&mut drawn, looped, &leans(looped, normals, lean));
         sheet.relax(&drawn);
         sheet
     }
@@ -158,7 +158,7 @@ impl Sheet {
 
 /// How steeply the surface's `normals` climb out of the loop at each corner, radians, evened
 /// out over a sixteenth of the loop either way.
-fn leans(looped: &LoopRing, normals: &[Vec3]) -> Vec<Scalar> {
+fn leans(looped: &LoopRing, normals: &[Vec3], share: Scalar) -> Vec<Scalar> {
     let count = looped.ring.len();
     let raw: Vec<Scalar> = (0..count)
         .map(|at| {
@@ -174,7 +174,7 @@ fn leans(looped: &LoopRing, normals: &[Vec3]) -> Vec<Scalar> {
     (0..count)
         .map(|at| {
             let window = (0..=2 * reach).map(|step| raw[(at + count + step - reach) % count]);
-            window.sum::<Scalar>() / (2 * reach + 1) as Scalar
+            share * window.sum::<Scalar>() / (2 * reach + 1) as Scalar
         })
         .collect()
 }

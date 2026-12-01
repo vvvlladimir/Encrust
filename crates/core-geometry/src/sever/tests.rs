@@ -232,3 +232,31 @@ proptest! {
         prop_assert!((both - whole).abs() < 1e-3 * whole, "{both} of {whole} mm³");
     }
 }
+
+/// A loop waving 3 mm three times round the top of a faceted ball: the cap's flat triangles
+/// came 0.018 mm out of the ball beside the rim, where both sides then held them.
+#[test]
+fn a_cap_beside_a_rim_it_leaves_at_a_graze_keeps_inside_the_model() {
+    let globe = ball(Vec3::ZERO, BALL_MM, 24, 32);
+    let bvh = Bvh::build(&globe);
+    let line: Vec<Vec3> = (0..96)
+        .map(|step| {
+            let turn = std::f32::consts::TAU * step as Scalar / 96.0;
+            let z = (9.0 + 3.0 * (3.0 * turn).sin()).clamp(-9.5, 9.5);
+            let radius = (BALL_MM * BALL_MM - z * z).sqrt();
+            let at = Vec3::new(radius * turn.cos(), radius * turn.sin(), z);
+            bvh.closest(at).expect("a ball has faces").point
+        })
+        .collect();
+
+    let cut = severed(&globe, &line).expect("a loop round a ball cuts");
+
+    assert_closed(&cut);
+    assert!(cut.proud_mm <= CLEAN_MM, "{} mm out", cut.proud_mm);
+    let sum = signed_volume(&cut.part) + signed_volume(&cut.rest);
+    let whole = signed_volume(&globe);
+    assert!(
+        (sum - whole).abs() < 1e-4 * whole,
+        "the sides hold all the ball held, {whole} mm³, got {sum}"
+    );
+}

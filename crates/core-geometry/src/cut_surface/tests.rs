@@ -186,7 +186,7 @@ fn a_loop_in_a_tilted_plane_is_spanned_flat() {
         .iter()
         .map(|corner| looped.frame.u * corner.x)
         .collect();
-    let sheet = Sheet::over(&looped, &level);
+    let sheet = Sheet::over(&looped, &level, 1.0);
     for corner in &looped.ring {
         for share in [0.0, 0.5, 1.0] {
             let height = sheet.at(*corner * share);
@@ -208,7 +208,7 @@ fn a_waved_loop_is_followed_by_its_sheet() {
         })
         .collect();
     let looped = ring_of(&points).expect("a waved circle is a loop");
-    let sheet = Sheet::over(&looped, &[]);
+    let sheet = Sheet::over(&looped, &[], 1.0);
     for (corner, height) in looped.ring.iter().zip(&looped.heights) {
         let off = sheet.at(*corner) - height;
         assert!(

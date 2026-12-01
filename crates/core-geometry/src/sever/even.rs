@@ -8,9 +8,9 @@ const ROUNDS: usize = 16;
 const TURNS: usize = 8;
 
 /// An edge inside the ring: the triangles either side of it and the corner of each across it.
-struct Inner {
-    edge: (u32, u32),
-    faces: [usize; 2],
+pub(super) struct Inner {
+    pub edge: (u32, u32),
+    pub faces: [usize; 2],
     across: [u32; 2],
 }
 
@@ -110,7 +110,7 @@ fn area(flat: &[Vec2], face: [u32; 3]) -> f64 {
 }
 
 /// The edges exactly two triangles share, in order.
-fn inner(faces: &[[u32; 3]]) -> Vec<Inner> {
+pub(super) fn inner(faces: &[[u32; 3]]) -> Vec<Inner> {
     let mut uses: FastMap<(u32, u32), Vec<(usize, u32)>> = FastMap::default();
     for (face, corners) in faces.iter().enumerate() {
         for side in 0..3 {

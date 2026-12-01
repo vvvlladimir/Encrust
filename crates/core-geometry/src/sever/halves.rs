@@ -72,6 +72,7 @@ pub(super) fn halves(
         part: part.mesh,
         rest: rest.mesh,
         seam: seam.mesh,
+        proud_mm: cap.proud_mm,
         toward_part: if flips { -up } else { up },
     })
 }

@@ -2,7 +2,7 @@ use rayon::prelude::*;
 
 use glam::{DVec2, DVec3, Mat4};
 
-use crate::{Aabb, Bvh, Mesh, Transform, Vec3};
+use crate::{Aabb, Bvh, Mesh, Scalar, Transform, Vec3};
 
 /// A mesh as it stands on the plate: its faces with their hierarchy in its own space, its
 /// placement, and the box it stands in, plate millimetres.
@@ -157,6 +157,22 @@ fn cross(one: &Corners, other: &Corners, rim: Rim) -> bool {
     }
     edges(one).any(|edge| through(other, edge, rim))
         || edges(other).any(|edge| through(one, edge, rim))
+}
+
+/// How far one triangle passes through the other, mm: of each edge that does, the nearer of
+/// its ends to the other's plane, at most over the edges; 0 for none. Corners they share give 0.
+pub(crate) fn depth_through(one: [Vec3; 3], other: [Vec3; 3]) -> Scalar {
+    let (one, other) = (one.map(Vec3::as_dvec3), other.map(Vec3::as_dvec3));
+    let deepest = |triangle: &Corners, edges_of: &Corners| {
+        let [a, b, c] = *triangle;
+        let double_area = (b - a).cross(c - a).length().max(f64::MIN_POSITIVE);
+        edges(edges_of)
+            .filter(|&edge| through(triangle, edge, Rim::Open))
+            .map(|edge| edge.map(|end| orient(triangle, end).abs() / double_area))
+            .map(|[from, to]| from.min(to))
+            .fold(0.0, f64::max)
+    };
+    deepest(&other, &one).max(deepest(&one, &other)) as Scalar
 }
 
 fn edges(triangle: &Corners) -> impl Iterator<Item = [DVec3; 2]> + '_ {

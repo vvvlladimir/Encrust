@@ -213,3 +213,32 @@ fn a_stroke_with_no_part_picked_paints_with_the_part_it_starts_on() {
     assert_eq!(parts.active, first, "the first cube's part is taken");
     assert!(parts.brush(Vec3::new(20.0, 0.0, 0.0), 1.0, false, false));
 }
+
+#[test]
+fn parts_left_where_they_were_cut_do_not_meet_until_one_is_moved() {
+    use crate::meeting::Meeting;
+
+    let (mut scene, id) = scene_of(necked());
+    let mut tool = in_parts();
+    paint(&mut tool, &mut scene, id);
+    (tool.parts.start(&scene, id, tool.state.joints.clone())).expect("there are cuts to make");
+    settle(&mut tool, &mut scene);
+
+    let mut meeting = Meeting::default();
+    meeting.settle(&scene);
+    assert!(scene.objects().len() >= 2, "cut into parts");
+    assert_eq!(meeting.pairs(&scene).len(), 0, "what they share is the cut");
+
+    let part = &mut scene.objects_mut()[0];
+    let inward = if part.center_of_mass.x < 18.0 {
+        1.0
+    } else {
+        -1.0
+    };
+    part.transform.translation.x += inward;
+    meeting.settle(&scene);
+    assert!(
+        !meeting.pairs(&scene).is_empty(),
+        "pushed 1 mm into the rest"
+    );
+}

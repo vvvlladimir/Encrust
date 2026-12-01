@@ -64,7 +64,7 @@ pub use repair::{
     list_shells, remove_duplicate_faces, remove_faces, remove_shells, stitch_seams,
 };
 pub use ring::{ring_area, ring_contains};
-pub use sever::{SeverError, Severed, severed};
+pub use sever::{CLEAN_MM, SeverError, Severed, severed};
 pub use smooth::{SmoothNormals, smooth_normals};
 pub use split::{split, split_at_edges};
 pub use surface_path::{SurfacePath, SurfacePathError, SurfacePoint, WalkWatch, surface_path};

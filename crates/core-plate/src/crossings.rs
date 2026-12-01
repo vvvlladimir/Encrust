@@ -4,13 +4,15 @@
 use std::borrow::Cow;
 
 use core_geometry::{
-    Aabb, BoundingVolume, Buckets, Bvh, FastMap, FastSet, Mesh, PlacedMesh, Scalar, Transform,
-    Vec3, Winding, placed_aabb, placed_crossings,
+    Aabb, BoundingVolume, Buckets, Bvh, Crossing, FastMap, FastSet, Mesh, PlacedMesh, Scalar,
+    Transform, Vec3, Winding, placed_aabb, placed_crossings,
 };
 use rayon::prelude::*;
 
+use overlap::{Solid, overlap};
 use places::places;
 
+mod overlap;
 mod places;
 
 /// How wide a bucket of the search for neighbours is, millimetres: about a small model, so
@@ -48,7 +50,8 @@ pub struct Meeting {
     pub seam_mm: Vec<[Vec3; 2]>,
 }
 
-/// The models that meet, lower owner first, ascending. Supports meeting supports are not a
+/// The models that share room, lower owner first, ascending; those that only touch do not meet,
+/// as the parts of a cut model lie against each other. Supports meeting supports are not a
 /// meeting: they print as one and come off together.
 pub fn crossings(bodies: &[Body<'_>]) -> Vec<Meeting> {
     let bounds: Vec<Option<Aabb>> = bodies
@@ -56,13 +59,20 @@ pub fn crossings(bodies: &[Body<'_>]) -> Vec<Meeting> {
         .map(|body| placed_aabb(body.mesh, body.transform))
         .collect();
     let candidates = candidates(bodies, &bounds);
-    let asked = Asked::of(bodies, &bounds, &candidates);
+    let mut asked = Asked::of(bodies, &bounds, &candidates);
+    let crossed = asked.crossed(bodies, &bounds, &candidates);
+    asked.wind(bodies, &crossed);
     let mut met: Vec<Meeting> = candidates
         .into_par_iter()
         .filter_map(|(owners, pairs)| {
             let (mut places_mm, mut seam_mm) = (Vec::new(), Vec::new());
             for &[one, other] in &pairs {
-                if let Some((places, seam)) = meet(bodies, &bounds, &asked, one, other) {
+                if let Some((places, seam)) = meet(
+                    bodies,
+                    &bounds,
+                    &asked,
+                    ([one, other], crossed.get(&[one, other])),
+                ) {
                     places_mm.extend(places);
                     seam_mm.extend(seam);
                 }
@@ -116,6 +126,9 @@ struct Asked<'a> {
     windings: Vec<Option<Winding>>,
 }
 
+/// The faces each pair of bodies crosses at.
+type Crossed = FastMap<[usize; 2], Vec<Crossing>>;
+
 impl<'a> Asked<'a> {
     fn of(
         bodies: &'a [Body<'a>],
@@ -143,6 +156,51 @@ impl<'a> Asked<'a> {
             .collect();
         Self { bvhs, windings }
     }
+
+    /// The faces each pair of `candidates` crosses at, for the pairs that do.
+    fn crossed(
+        &self,
+        bodies: &[Body<'_>],
+        bounds: &[Option<Aabb>],
+        candidates: &FastMap<[usize; 2], Vec<[usize; 2]>>,
+    ) -> Crossed {
+        let placed = |index: usize| {
+            let body = &bodies[index];
+            Some(PlacedMesh {
+                mesh: body.mesh,
+                bvh: self.bvhs[index].as_deref()?,
+                transform: body.transform,
+                bounds_mm: bounds[index]?,
+            })
+        };
+        let pairs: Vec<[usize; 2]> = candidates.values().flatten().copied().collect();
+        (pairs.into_par_iter())
+            .filter_map(|[one, other]| {
+                let crossed = placed_crossings(&placed(one)?, &placed(other)?);
+                (!crossed.is_empty()).then_some(([one, other], crossed))
+            })
+            .collect()
+    }
+
+    /// Reads the insides of the bodies of `crossed` too.
+    fn wind(&mut self, bodies: &[Body<'_>], crossed: &Crossed) {
+        let mut asked = vec![false; bodies.len()];
+        for body in crossed.keys().flatten() {
+            asked[*body] = true;
+        }
+        (self.windings.par_iter_mut().zip(bodies).zip(&asked))
+            .filter(|((winding, _), asked)| **asked && winding.is_none())
+            .for_each(|((winding, body), _)| *winding = Some(Winding::build(body.mesh)));
+    }
+
+    fn solid<'b>(&'b self, bodies: &'b [Body<'_>], index: usize) -> Option<Solid<'b>> {
+        Some(Solid {
+            mesh: bodies[index].mesh,
+            bvh: self.bvhs[index].as_deref()?,
+            winding: self.windings[index].as_ref()?,
+            transform: bodies[index].transform,
+        })
+    }
 }
 
 /// The seam two bodies' faces cut, or where they meet cutting none: round faces lying on
@@ -151,20 +209,18 @@ fn meet(
     bodies: &[Body<'_>],
     bounds: &[Option<Aabb>],
     asked: &Asked<'_>,
-    one: usize,
-    other: usize,
+    ([one, other], crossed): ([usize; 2], Option<&Vec<Crossing>>),
 ) -> Option<(Vec<Aabb>, Vec<[Vec3; 2]>)> {
     let (box_one, box_other) = (bounds[one]?, bounds[other]?);
-    let placed = |index: usize, bounds_mm: Aabb| {
-        let body = &bodies[index];
-        Some(PlacedMesh {
-            mesh: body.mesh,
-            bvh: asked.bvhs[index].as_deref()?,
-            transform: body.transform,
-            bounds_mm,
-        })
+    let crossed: Vec<Crossing> = match crossed {
+        Some(crossed) => {
+            let solids = [asked.solid(bodies, one)?, asked.solid(bodies, other)?];
+            (crossed.par_iter().copied())
+                .filter(|crossing| overlap(&solids[0], &solids[1], crossing))
+                .collect()
+        }
+        None => Vec::new(),
     };
-    let crossed = placed_crossings(&placed(one, box_one)?, &placed(other, box_other)?);
     let seam: Vec<[Vec3; 2]> = crossed
         .iter()
         .filter_map(|crossing| crossing.seam_mm)
@@ -211,16 +267,16 @@ fn inside(
 ) -> bool {
     let ((inner, inner_box), (outer, outer_box)) = (inner, outer);
     let contained = outer_box.contains(inner_box);
-    let (body, around) = (&bodies[inner], &bodies[outer]);
-    let (true, Some(vertex), Some(into_outer)) = (
-        contained,
-        body.mesh.vertices.first(),
-        around.transform.inverse_matrix(),
-    ) else {
+    let body = &bodies[inner];
+    let (true, Some(vertex)) = (contained, body.mesh.vertices.first()) else {
         return false;
     };
-    let at = into_outer.transform_point3(body.transform.to_matrix().transform_point3(*vertex));
-    (asked.windings[outer].as_ref()).is_some_and(|winding| winding.is_inside(around.mesh, at))
+    let at = body.transform.to_matrix().transform_point3(*vertex);
+    match asked.solid(bodies, outer) {
+        // A vertex on a surface the two share is in or out by rounding alone.
+        Some(solid) => solid.holds(at),
+        None => false,
+    }
 }
 
 #[cfg(test)]
