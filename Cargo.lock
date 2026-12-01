@@ -1259,7 +1259,6 @@ name = "core-samples"
 version = "0.9.0"
 dependencies = [
  "core-geometry",
- "core-joint",
  "workspace-hack",
 ]
 

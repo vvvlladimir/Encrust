@@ -18,7 +18,6 @@ pub use by_object::{ObjectBox, PlatePoints, split_by_object};
 pub use finish::{Drains, Fixes, HoleKind, Hollow, Supports};
 pub use runs::PREVIOUS;
 pub use scoped::ForObjects;
-pub use shape::joint::Joining;
 pub use shape::{Cut, Mend, Modelling, Relief};
 pub use slicing::Slicing;
 

@@ -52,7 +52,6 @@ pub(crate) struct Fixing {
     pub length_mm: Scalar,
     /// As drawn, which the resin's drift may have taken below nought.
     pub clearance_mm: Scalar,
-    pub glue_mm: Scalar,
     /// Least resin kept round its socket and under its floor.
     pub wall_mm: Scalar,
     pub ball: BallShape,
@@ -69,7 +68,6 @@ impl Fixing {
             radius_mm: 0.0,
             length_mm: 0.0,
             clearance_mm: 0.0,
-            glue_mm: 0.0,
             wall_mm: WALL_MM,
             ball: BallShape::of(&Ball::default()),
         }
@@ -101,12 +99,9 @@ impl Fixing {
     pub fn socket_depth(&self, side: usize, length_mm: Scalar, rise_mm: Scalar) -> Scalar {
         match (self.kind, side) {
             (JointKind::Pins | JointKind::Frustum | JointKind::Ball, LOWER) => SINK_MM,
-            (JointKind::Pins | JointKind::Frustum, _) => {
-                length_mm + self.clearance_mm.max(0.0) + self.glue_mm
-            }
+            (JointKind::Pins | JointKind::Frustum, _) => length_mm + self.clearance_mm.max(0.0),
             (JointKind::Ball, _) => self.ball.top_mm(rise_mm) + self.clearance_mm,
-            (JointKind::Dowels, _) => length_mm / 2.0 + self.clearance_mm.max(0.0) + self.glue_mm,
-            (JointKind::Rod, _) => length_mm / 2.0 + self.glue_mm,
+            (JointKind::Dowels | JointKind::Rod, _) => length_mm / 2.0 + self.clearance_mm.max(0.0),
             _ => length_mm + self.clearance_mm,
         }
     }
@@ -233,7 +228,6 @@ pub(crate) fn fixing_for(section: &Section, cells: &[usize], joints: &Joints) ->
     };
     let fixing = Fixing {
         clearance_mm: joints.drawn_mm(),
-        glue_mm: joints.glue_mm,
         ..fixing
     };
     (count as usize, fixing)

@@ -16,7 +16,7 @@ The whole pipeline from a terminal. See [`cli.md`](../cli.md) for every flag.
 | `profiles` | List, show, export and import profiles, and make a resin from the numbers on its bottle. |
 | `recipes` | List the built-in and your own recipes, show one as TOML to copy and edit, and keep a recipe file as one of yours once it is checked. |
 | `diagnose` | What a failed print most likely came from: its symptoms read against the report of the file printed, each cause with the change to try. |
-| `test-print` | The window's test prints — detail, exposure check, surface finish, fit gauge — and a gauge of a cut's joint, written as STL files to prepare and print like any model. |
+| `test-print` | The window's test prints — detail, exposure check, surface finish, fit gauge — written as STL files to prepare and print like any model. |
 | `printer` | Discover, status and send with optional start; pause, resume and stop a print, list the last prints, turn the camera on or off, save the plate's picture. |
 | `completions` | Shell completion for bash, zsh, fish, elvish, PowerShell. |
 

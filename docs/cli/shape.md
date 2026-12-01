@@ -67,7 +67,7 @@ encrust slice bust.stl --printer elegoo-mars-4-ultra --resin my-grey \
 More of the joint (ADR 0475): `--joint-profile round|d|hex|square|triangle` gives pins, dowels and
 cones their outline, `--joint-rotation DEG` turns it, or a dovetail from the long way of the face,
 and `--joint-angle DEG` is a cone's taper, a dovetail's flank or a ball's tilt. `--joint-flip`
-stands on the upper half what stands on the lower, `--joint-glue MM` is the room under a fixing,
+stands on the upper half what stands on the lower,
 `--joint-rod MM` and `--rod-depth MM` set a metal rod, whose length to cut is printed,
 `--dovetail-size W:D` a dovetail, `--ball-size MM` and `--ball-grip PCT` a ball joint.
 `--joint-at "X,Y,Z X,Y,Z …"` puts each fixing at a plate point, set down on the cut; one that does

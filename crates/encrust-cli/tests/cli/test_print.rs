@@ -33,23 +33,3 @@ fn a_test_print_that_is_not_one_is_a_usage_error() {
     let output = encrust(&["test-print", "benchy"]);
     assert_eq!(output.status.code(), Some(2));
 }
-
-#[test]
-fn a_joint_gauge_is_of_the_joint_asked() {
-    let dir = output_dir("joint-gauges");
-    std::fs::create_dir_all(&dir).expect("the temp dir is writable");
-    let written = |flags: &[&str]| {
-        let folder = dir.to_string_lossy().into_owned();
-        let args = [&["test-print", "joint", "-o", folder.as_str()], flags].concat();
-        let output = encrust(&args);
-        assert!(output.status.success(), "{}", stderr(&output));
-        std::fs::metadata(dir.join("joint-gauge.stl"))
-            .expect("the gauge is written")
-            .len()
-    };
-    let dowels = written(&[]);
-    let cones = written(&["--joint", "frustum", "--joint-profile", "hex"]);
-    assert_ne!(dowels, cones, "a gauge of each is its own");
-    let refused = encrust(&["test-print", "joint", "--joint", "pins", "--joint-glue=-1"]);
-    assert!(!refused.status.success());
-}

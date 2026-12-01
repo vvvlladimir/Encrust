@@ -1,15 +1,15 @@
 # Joints
 
 How `core_joint::join` finds room on a cut face, sizes what goes there and builds it into
-the two halves. Why it is done this way is in ADR 0306; the kinds made for resin are in ADR 0475.
+the two halves. Why it is done this way is in ADR 0306; the kinds made for resin are in ADR 0475,
+and how they stay inside the model in ADR 0476.
 
 ## The face on a grid
 
 The lower half's cut face is read back from its triangles: those lying on the plane and
 facing along its normal. Their edges used only once are the face's outline. The outline is
 filled into a square grid in the plane by the even-odd rule, one row at a time. Each cell
-is as fine as 0.05 mm, no coarser than 0.25 mm for pegs or a twelfth of a tongue's width,
-and never more than 1024 cells across the face.
+is 0.05 mm, or as much coarser as keeps it to 1024 cells across the face.
 
 Two exact Euclidean distance transforms, one to the outside and one to the inside, give
 every cell centre its signed distance to the edge. Each is one pass down the columns and one
@@ -36,23 +36,25 @@ those that take the fixing stay. A single fixing takes the widest of them. Sever
 first, the one furthest from their middle (one end of the piece), then each time the one
 furthest from those already taken (the other end, then the widest gaps).
 
-The try sounds the model from the spot into each half: nine rays through the `Bvh`, one at
-the centre and eight round the socket's rim, the least distance counting. The ray runs
-against the uncut model, so the first hit is the far surface. A peg is shortened to what
-the depth allows after 0.8 mm of floor, the clearance and the glue space, 0.2 mm unless set, and the
-spot is refused if that leaves less than half the peg:
+The try sounds the model from the spot into each half: a ray through the `Bvh` at the centre
+and rings of them at half the socket's rim, at the rim and two cells short of `reach`, eight or
+more to a ring and at most 0.8 mm apart. The rays run against the uncut model, so the first hit
+is the far surface. Within the rim the least distance has to hold the socket and its floor; on
+the outer ring the socket alone, so a side that leans in keeps a wall all the way down, nothing
+of the socket coming out of it. A peg is shortened to what that allows after 0.8 mm of floor and
+the clearance, and the spot is refused if it leaves less than half the peg:
 
 | Kind | Socket depth in the lower half | Socket depth in the upper half |
 |---|---|---|
-| Pins, frusta | — (the pin sinks 0.1 mm into it) | length + clearance + glue |
-| Dowels | length / 2 + clearance + glue | length / 2 + clearance + glue |
+| Pins, frusta | — (the pin sinks 0.1 mm into it) | length + clearance |
+| Dowels | length / 2 + clearance | length / 2 + clearance |
 | Magnets | thickness + clearance | thickness + clearance |
-| Rods | length / 2 + glue | length / 2 + glue |
+| Rods | length / 2 + clearance | length / 2 + clearance |
 | Balls | — (the neck sinks 0.1 mm into it) | the ball's top + clearance |
 
 A magnet or a ball is never shortened: a spot not deep enough for it is refused. Where a piece
 takes no magnet or rod with 0.8 mm of wall and floor, it is tried once more with 0.4 mm. A rod's
-length, which the holes' glue space leaves free at both ends, is `Fit::rods_mm`.
+length, which the holes' clearance leaves free at both ends, is `Fit::rods_mm`.
 
 An automatic peg is half as wide as the widest circle its piece holds, rounded down to
 0.5 mm and kept within 1.5–6 mm, and half as long again as it is wide. Where fewer fit than
@@ -88,7 +90,7 @@ peg drawn wider than its socket, down to −0.2 mm.
 In a hollow model a socket may fall over the cavity, or on a wall too thin to hold it. That
 happens where the shell's own face is less than `reach` from its edge at the spot, or the
 shell is shallower there than the socket and its floor. A bar of radius `reach` then runs
-from the cut into that half, to 0.5 mm past the furthest of the nine rays against the
+from the cut into that half, to 0.5 mm past the furthest of the rays at `reach` against the
 outside. It is intersected with the model's outside, so it never shows through the
 surface, and joined to the shell before the socket is taken out of it.
 
@@ -131,12 +133,17 @@ are taken out one after another, as two faces' cones may cross.
 A rail across a flat face, `width` at the cut and wider by its flanks' lean at its top. It runs
 the face's long way, the longer axis of its second moments, turned by `direction`, through the
 widest place of the largest piece. Every piece the groove and its 0.8 mm walls run over is joined
-by the same rail; pieces left take one of their own beside it. A rail is taken where both walls
-run along at least half of it, and the upper half is as deep as the groove and its floor over the
-middle 0.6 of it; else it is tried at 0.75 and 0.5 of its depth.
+by the same rail; pieces left take one of their own beside it. It is
+sounded every 0.4 mm along and across: there, the face has to be as wide as the groove and its
+walls, the upper half as deep as the groove under the walls and 0.8 mm deeper over it, and the
+lower as deep as the rail's root. The longest run along each piece where all of that holds has
+to be at least half the piece and as long as the rail is wide; else the rail is tried at 0.75
+and 0.5 of its depth, then refused.
 
-The rail is a bar cut to the model's outside, so its ends are flush with the surface, and the
-groove runs out of the model both ways, so the halves slide together from either. In a hollow
+The groove is closed 0.8 mm short of where the run ends at one end, and runs out of the model at
+the other, so the halves slide together from there. It opens where less of the rail lies past the
+run. The rail is a bar cut to the model's outside, flush with it at the open end and the
+clearance short of the groove at the closed. In a hollow
 model the rail and the groove each stand in a block cut to the outside as well. A curved seam is
 `NotFlat`: the halves would have to slide along it.
 
@@ -146,7 +153,14 @@ The tongue is the band of the shell's own cut face from `inset` to `inset + widt
 from its edge. That is a rim inset round a solid face. On a wall narrower than the band
 needs, `inset` shrinks so the tongue keeps to the wall's middle, but never below 0.4 mm of
 wall outside the groove. The groove is the same band widened by the clearance on each side,
-and deeper by the clearance and the glue space.
+and deeper by the clearance.
+
+The face is first narrowed to the cells where the upper half is as deep as the groove and 0.8 mm
+of floor, and the lower as deep as the tongue's root and as much. The distance is read to that
+edge, so the groove comes out of no side that leans in, hole or hollow. Where a piece takes no
+tongue half its width, the height is tried at 0.75 and 0.5 of the one asked, and the first that
+leaves the fewest pieces bare is built. The depth of every cell is sounded once for a face, two
+rays a cell over at most a million cells, and each size tried reads it.
 
 A band is traced by marching squares over `min(d − from, to − d)` at the cell centres.
 Each cell's inside is a polygon of its inside corners and the edge crossings between them.
@@ -171,11 +185,7 @@ There is no pillar under a curved seam's socket.
 
 A key's band stands at the seam's height over each of its points: the tongue's foot and the
 groove's cutter carried past what the seam rises within a cell, the groove's top past what it
-rises within the clearance, so a slope does not eat the gap. The face is first narrowed to
-the cells where the upper half is as deep as the groove and 0.8 mm of floor. The distance is
-read to that edge, so the groove comes out of no side that leans in. Where a piece takes no
-tongue half its width, the height is tried at 0.75 and 0.5 of the one asked, and the first
-that leaves the fewest pieces bare is built.
+rises within the clearance, so a slope does not eat the gap.
 
 ## What fits
 
@@ -198,12 +208,6 @@ in the widest place of its piece, faint and seen through the model; under the x-
 stand. No field is held to what fits:
 the limit moves with the line, the two sizes trade against each other, and a magnet is as wide
 as it is.
-
-## The gauge
-
-`core_samples::joint_gauge` cuts a small block for each clearance from 0 to 0.2 mm, joins it as
-set with one fixing in its middle, and lays the halves with their faces up. One to five bumps on
-the lower block's front count the pairs. A magnet's and a rod's are tried with the real thing.
 
 ## Building
 

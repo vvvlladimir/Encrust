@@ -8,7 +8,7 @@ use crate::i18n::tr;
 use crate::job::FitRead;
 use crate::scene::SceneObject;
 use crate::ui::{
-    DropdownRow, describe, dropdown_menu, dropdown_row, icon, nested, picker_row, secondary_button,
+    DropdownFace, DropdownRow, describe, dropdown, dropdown_menu, dropdown_row, icon, nested,
     switch,
 };
 
@@ -21,39 +21,28 @@ pub(super) fn joints(ui: &mut egui::Ui, cut: &mut CutTool, object: Option<&Scene
     let both = cut.state.keep == Keep::Both;
     let read = cut.fit().cloned();
     let placed_by = cut.may_place().then_some(cut.placing.by_hand);
-    let pressed = joints_of(ui, &mut cut.state.joints, both, (read.as_ref(), placed_by));
-    if let (Some(true), Some(object)) = (pressed.by_hand, object) {
+    let switched = joints_of(ui, &mut cut.state.joints, both, (read.as_ref(), placed_by));
+    if let (Some(true), Some(object)) = (switched, object) {
         let fit = match &read {
             Some(FitRead::Fits(shown)) => Some(&shown.fit),
             _ => None,
         };
         cut.placing.start(object, fit);
-    } else if pressed.by_hand == Some(false) {
+    } else if switched == Some(false) {
         cut.placing.by_hand = false;
     }
-    if pressed.gauge {
-        cut.start_gauge(cut.state.joints.clone());
-    }
-}
-
-/// What the panel was asked beyond a joint's own numbers.
-#[derive(Debug, Default)]
-pub(super) struct Pressed {
-    /// Placing by hand switched on or off.
-    by_hand: Option<bool>,
-    /// A fit gauge of the joint to be built.
-    pub gauge: bool,
 }
 
 /// How `joints` join the sides of a cut, where `both` are kept; what `read` says of them on the
-/// cut, where it was read, and whether they are placed by hand, where they may be.
+/// cut, where it was read, and whether they are placed by hand, where they may be. Answers
+/// what placing by hand was switched to.
 pub(super) fn joints_of(
     ui: &mut egui::Ui,
     joints: &mut Joints,
     both: bool,
     (read, by_hand): (Option<&FitRead>, Option<bool>),
-) -> Pressed {
-    let mut pressed = Pressed::default();
+) -> Option<bool> {
+    let mut switched = None;
     let mut on = joints.kind.is_some();
     let flipped = ui
         .add_enabled_ui(both, |ui| switch(ui, &mut on, &tr!("cut-joints")).changed())
@@ -63,7 +52,7 @@ pub(super) fn joints_of(
     }
     let Some(kind) = joints.kind.filter(|_| both) else {
         describe(ui, &tr!("cut-joints-note"));
-        return pressed;
+        return switched;
     };
     nested(ui, |ui| {
         let chosen = pick_kind(ui, kind);
@@ -77,15 +66,13 @@ pub(super) fn joints_of(
         rows::rows(ui, joints, &fit, by_hand == Some(true));
         if let Some(mut placed) = by_hand {
             if switch(ui, &mut placed, &tr!("cut-place-by-hand")).changed() {
-                pressed.by_hand = Some(placed);
+                switched = Some(placed);
             }
             describe(ui, &tr!("cut-place-by-hand-note"));
         }
-        pressed.gauge = secondary_button(ui, icon::TEST_PRINT, &tr!("cut-joint-gauge")).clicked();
-        describe(ui, &tr!("cut-joint-gauge-note"));
         verdict::read(ui, chosen, read);
     });
-    pressed
+    switched
 }
 
 /// Whether what was read says the cut would be left without the joint set.
@@ -100,7 +87,9 @@ pub(super) fn is_plain(read: &FitRead) -> bool {
 /// The kind the halves are joined by, picked from the list of them.
 fn pick_kind(ui: &mut egui::Ui, kind: JointKind) -> JointKind {
     let mut chosen = kind;
-    let response = picker_row(ui, &tr!("cut-joint-kind"), icon::PARTS, &kind_label(kind));
+    let label = kind_label(kind);
+    let face = DropdownFace::plain(icon::PARTS, &label);
+    let response = dropdown(ui, &face, ui.available_width());
     dropdown_menu(&response, |ui| {
         for choice in JointKind::ALL {
             let name = kind_label(choice);

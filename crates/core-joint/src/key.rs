@@ -1,4 +1,5 @@
 use core_geometry::{Mesh, Scalar, Vec3};
+use rayon::prelude::*;
 
 use crate::band::band;
 use crate::fit::{Change, Fit, Shown};
@@ -20,14 +21,10 @@ const THIN_WALL_MM: Scalar = 0.4;
 const SINK_MM: Scalar = 0.1;
 const CLEAR_MM: Scalar = 0.5;
 
-/// On a curved seam: the heights a tongue is tried at, as shares of the one asked, and the
+/// The heights a tongue is tried at, as shares of the one asked, and the
 /// least width, mm, or half the one asked, a piece of the face has to keep to take one.
 const HEIGHTS: [Scalar; 3] = [1.0, 0.75, 0.5];
 const LEAST_WIDTH_MM: Scalar = 0.6;
-
-/// Cells across the tongue, at least: a cell's centre reads the edge to within half a
-/// cell, so twelve keep a 1.2 mm tongue's width to some 0.1 mm.
-const CELLS_ACROSS: Scalar = 12.0;
 
 /// The tongue's field and the groove's over a face, and what of its pieces took one.
 struct Fields {
@@ -90,19 +87,9 @@ fn fields(section: &Section, key: Key, least_mm: Scalar) -> Fields {
     fields
 }
 
-/// How deep the groove for a tongue goes past the seam, `glue_mm` of it under the tongue, mm.
-fn groove_mm(key: Key, glue_mm: Scalar) -> Scalar {
-    key.height_mm + key.clearance_mm + glue_mm
-}
-
-/// Narrows `section` to where `material` is deep enough over `seam` for a groove `depth_mm`
-/// deep and its floor, so it nowhere comes out of a side that leans in.
-fn keep_deep(section: &mut Section, (seam, material): (&Seam, &Probe), depth_mm: Scalar) {
-    let frame = section.frame;
-    section.narrow(|point| {
-        let at = seam.onto(frame.lift(point));
-        material.depth(at, frame.normal) >= depth_mm + WALL_MM
-    });
+/// How deep the groove for a tongue goes past the seam, mm.
+fn groove_mm(key: Key) -> Scalar {
+    key.height_mm + key.clearance_mm.max(0.0)
 }
 
 /// From `foot_mm` under `seam` over `at`, a point of its plane, to `top_mm` over it: the foot
@@ -119,11 +106,28 @@ fn stood(
     )
 }
 
+/// How deep `face`'s model is either side of the seam at each cell of `section`, mm.
+fn depths(section: &Section, face: Face<'_>) -> Vec<[Scalar; 2]> {
+    let material = Probe::new(face.printed);
+    let frame = section.frame;
+    (0..section.distance.len())
+        .into_par_iter()
+        .map(|cell| {
+            if !section.holds(cell) {
+                return [0.0; 2];
+            }
+            let at = face.seam.onto(frame.lift(section.point(cell)));
+            [-frame.normal, frame.normal].map(|into| material.depth(at, into))
+        })
+        .collect()
+}
+
 /// A face read for a key.
 pub(crate) struct KeySite<'a> {
     face: Face<'a>,
-    /// The model's material, where the seam is curved.
-    material: Option<Probe>,
+    section: Option<Section>,
+    /// How deep the model is under and over each cell, mm.
+    depths: Vec<[Scalar; 2]>,
 }
 
 /// A key as it goes on a face.
@@ -132,7 +136,6 @@ pub(crate) struct KeyFound {
     asked: Key,
     /// As built, its height what the face is deep enough for and its gap as drawn.
     key: Key,
-    glue_mm: Scalar,
     fields: Fields,
 }
 
@@ -165,8 +168,15 @@ impl KeyFound {
 
 impl<'a> KeySite<'a> {
     pub fn of(face: Face<'a>) -> Self {
-        let material = face.seam.is_curved().then(|| Probe::new(face.printed));
-        Self { face, material }
+        let section = Section::of(face.cut, face.seam.plane, Scalar::MAX);
+        let depths = section
+            .as_ref()
+            .map_or_else(Vec::new, |section| depths(section, face));
+        Self {
+            face,
+            section,
+            depths,
+        }
     }
 
     /// Where the key of `joints` goes; none where the cut left no cap.
@@ -175,48 +185,44 @@ impl<'a> KeySite<'a> {
             clearance_mm: joints.drawn_mm(),
             ..joints.key
         };
-        let finest = key.width_mm / CELLS_ACROSS;
-        let mut section = Section::of(self.face.cut, self.face.seam.plane, finest)?;
-        let (built, fields) = match &self.material {
-            Some(material) => self.fitted(&mut section, material, (key, joints.glue_mm)),
-            None => (key, fields(&section, key, 0.0)),
-        };
+        let mut section = self.section.clone()?;
+        let (built, fields) = self.fitted(&mut section, key);
         Some(KeyFound {
             section,
             asked: key,
             key: built,
-            glue_mm: joints.glue_mm,
             fields,
         })
     }
 
-    /// The tongue a curved seam takes: of the heights tried, the first that leaves fewest
-    /// pieces of the face bare, with its fields over `section`.
-    fn fitted(
-        &self,
-        section: &mut Section,
-        material: &Probe,
-        (key, glue_mm): (Key, Scalar),
-    ) -> (Key, Fields) {
+    /// The tongue the face takes: of the heights tried, the first that leaves fewest pieces
+    /// of it bare, with its fields over `section`, narrowed to where it stays inside.
+    fn fitted(&self, section: &mut Section, key: Key) -> (Key, Fields) {
         let least_mm = LEAST_WIDTH_MM.min(key.width_mm / 2.0);
-        let mut best: Option<(Key, Fields)> = None;
+        let mut best: Option<(Section, Key, Fields)> = None;
         for share in HEIGHTS {
             let shorter = Key {
                 height_mm: key.height_mm * share,
                 ..key
             };
-            let deep = groove_mm(shorter, glue_mm);
-            keep_deep(section, (self.face.seam, material), deep);
+            let need = [SINK_MM, groove_mm(shorter)].map(|depth_mm| depth_mm + WALL_MM);
+            section.narrow(|cell| (0..2).all(|side| self.depths[cell][side] >= need[side]));
             let found = fields(section, shorter, least_mm);
             let done = found.bare == 0;
-            if (best.as_ref()).is_none_or(|(_, best)| found.bare < best.bare) {
-                best = Some((shorter, found));
+            if (best.as_ref()).is_none_or(|(_, _, best)| found.bare < best.bare) {
+                best = Some((section.clone(), shorter, found));
             }
             if done {
                 break;
             }
         }
-        best.unwrap_or_else(|| (key, fields(section, key, least_mm)))
+        match best {
+            Some((narrowed, key, fields)) => {
+                *section = narrowed;
+                (key, fields)
+            }
+            None => (key, fields(section, key, least_mm)),
+        }
     }
 
     /// A tongue round the lower half's cut face and the groove in the upper it goes into.
@@ -227,7 +233,7 @@ impl<'a> KeySite<'a> {
             let over = (seam, frame.lift(point));
             // The groove's top clears the tongue's a clearance to the side as well as over it.
             let round_mm = key.clearance_mm + cell_mm;
-            let deep = groove_mm(key, found.glue_mm);
+            let deep = groove_mm(key);
             stood(over, (CLEAR_MM, deep), (cell_mm, round_mm))
         });
         Planned {

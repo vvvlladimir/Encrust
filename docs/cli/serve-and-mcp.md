@@ -110,7 +110,7 @@ revision, or of the one named, and appends the symptoms, `at_mm` and the user's 
 job's `prints.jsonl`.
 `import_resin` runs `profiles import` on the file given, `create_resin` `profiles new-resin`
 on the numbers given; `write_test_print` runs `test-print`
-into the folder given, a joint's gauge by `joining`.
+into the folder given.
 `set_pose`, `set_hollow`, `set_drains` and `set_supports` check the changed recipe with
 `estimate --check-drainage` and keep it as the next revision only if the command line took
 it; every check is set `--against` the revision before and the autopilot, and the answer

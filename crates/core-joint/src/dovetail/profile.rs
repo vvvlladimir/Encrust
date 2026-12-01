@@ -15,9 +15,8 @@ pub(super) struct Rail {
     /// How far each flank leans out for a millimetre off the cut.
     lean: Scalar,
     /// The gap square to a flank, and across at one height.
-    clearance_mm: Scalar,
+    pub clearance_mm: Scalar,
     gap_mm: Scalar,
-    glue_mm: Scalar,
 }
 
 impl Rail {
@@ -30,7 +29,6 @@ impl Rail {
             lean: flank.tan(),
             clearance_mm,
             gap_mm: clearance_mm / flank.cos(),
-            glue_mm: joints.glue_mm,
         }
     }
 
@@ -45,7 +43,7 @@ impl Rail {
 
     /// How deep its groove goes into the other half.
     pub fn groove_mm(&self) -> Scalar {
-        self.depth_mm + self.clearance_mm.max(0.0) + self.glue_mm
+        self.depth_mm + self.clearance_mm.max(0.0)
     }
 
     /// Half the width its groove and the wall either side of it take.

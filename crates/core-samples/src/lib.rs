@@ -4,12 +4,10 @@
 mod detail;
 mod exposure;
 mod fit;
-mod joint;
 mod mark;
 mod solid;
 mod surface;
 mod test_print;
 
-pub use joint::{JOINT_GAUGE, joint_gauge};
 pub use solid::stl;
 pub use test_print::TestPrint;

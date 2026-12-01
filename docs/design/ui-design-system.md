@@ -172,7 +172,7 @@ paints from tokens only.
 | `boxed` | A box set into a page on `raised` ringed in a hairline, 14 inside: a release found |
 | `release_hero`, `steps` | The release a sheet offers: its name, the line under it; the install's steps in a row, done ticked in `ok`, the one under way in the accent |
 | `dropdown_search_menu` | A `dropdown_menu` a click inside keeps open, headed by a field that filters its rows: the text tool's font families |
-| `picker_row` | A `dropdown` under a `field_label` of its own, for a choice too long for a field box |
+| `choice_row`, `picker_row` | A named choice on one line, a `dropdown` with no glyph at a field box's width; or under a `field_label` of its own, for a choice too long for it |
 | `primary_button` | The one action a screen is for: its words alone, in Medium, `on_accent` on `accent`, no glyph — the tool's glyph already heads the card; unusable, it is the raised button's off look, bordered in `line`. There is never a second in view |
 | `companion_button` | A second action beside the primary, raised rather than accented and as tall |
 | `inline_button` | A button as wide as what it says, in a row of several |

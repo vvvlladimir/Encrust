@@ -104,6 +104,7 @@ impl<'a> PegSite<'a> {
             material: Probe::new(face.solid.unwrap_or(face.printed)),
             shell: shell.zip(printed),
             corners: section.corners(),
+            cell_mm: section.cell_mm,
         };
         Some(Self { section, context })
     }
@@ -276,6 +277,7 @@ struct Context<'a> {
     shell: Option<(Probe, Section)>,
     /// The corners of the box round the face, on the plane.
     corners: [Vec2; 4],
+    cell_mm: Scalar,
 }
 
 impl Context<'_> {
@@ -284,13 +286,12 @@ impl Context<'_> {
         let on_plane = self.frame.lift(point);
         let at = on_plane + self.frame.normal * self.seam.height_at(on_plane);
         let into = [-self.frame.normal, self.frame.normal];
-        let rim = fixing.socket_radius();
         let rise_mm = self.rise(point, at, fixing);
-        let sounded = |direction| self.material.sound(at, (self.seam, direction), rim, false);
+        let sounded = |direction| self.depth(&self.material, at, direction, fixing);
         let length_mm = fixing.length_for(into.map(sounded), rise_mm)?;
         let pillars = [LOWER, UPPER].map(|side| {
             let need = fixing.socket_depth(side, length_mm, rise_mm) + WALL_MM;
-            self.pillar(point, at, into[side], rim, need)
+            self.pillar((point, at), into[side], fixing, need)
         });
         Some(Placed {
             at,
@@ -302,6 +303,16 @@ impl Context<'_> {
             pillars,
             out_mm: 0.0,
         })
+    }
+
+    /// How deep a socket and the floor under it may go along `direction` from `at`: no deeper
+    /// than leaves the wall round it inside as far down as the socket goes.
+    fn depth(&self, probe: &Probe, at: Vec3, direction: Vec3, fixing: &Fixing) -> Scalar {
+        let (rim, wall) = (fixing.socket_radius(), fixing.wall_mm);
+        // Two cells in: a spot is told its distance to the edge to within them.
+        let round = rim + (wall - 2.0 * self.cell_mm).max(0.0);
+        let sound = |radius| probe.sound(at, (self.seam, direction), radius, false);
+        sound(rim).min(sound(rim / 2.0)).min(sound(round) + wall)
     }
 
     /// How far the seam rises or falls round `fixing` at `at`: round its socket, and all over
@@ -324,15 +335,15 @@ impl Context<'_> {
     /// `None` where the shell is already thick enough there, or the model solid.
     fn pillar(
         &self,
-        point: Vec2,
-        at: Vec3,
+        (point, at): (Vec2, Vec3),
         direction: Vec3,
-        rim: Scalar,
+        fixing: &Fixing,
         need: Scalar,
     ) -> Option<Scalar> {
         let (shell, face) = self.shell.as_ref()?;
+        let rim = fixing.socket_radius();
         let wide = face.distance_at(point) >= rim + WALL_MM;
-        if wide && shell.sound(at, (self.seam, direction), rim, false) >= need {
+        if wide && self.depth(shell, at, direction, fixing) >= need {
             return None;
         }
         let most = (self.material).sound(at, (self.seam, direction), rim + WALL_MM, true);

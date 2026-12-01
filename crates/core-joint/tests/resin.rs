@@ -96,7 +96,7 @@ fn a_pin_of_each_profile_has_its_prisms_volume_and_its_socket_is_wider_by_the_cl
             "a prism, less vent and chamfer",
         );
         let around = 2.0 + 0.1 / inner;
-        let expected = area * around * around * 6.3;
+        let expected = area * around * around * 6.1;
         near(
             socket,
             expected,
@@ -184,8 +184,8 @@ fn a_flipped_joint_stands_on_the_upper_half() {
 fn a_rod_leaves_two_holes_and_says_how_long_to_cut_it() {
     let (below, _, [gained, lost], fit) = halves(&of_kind(JointKind::Rod));
     assert_eq!(fit.rods_mm, [10.0], "5 mm into each half");
-    let hole = PI * 0.6 * 0.6 * 5.2;
-    near(lost, hole, 0.1, "a hole 0.1 mm wider a side, 0.2 mm deeper");
+    let hole = PI * 0.6 * 0.6 * 5.1;
+    near(lost, hole, 0.1, "a hole 0.1 mm wider a side, 0.1 mm deeper");
     near(-gained, hole, 0.1, "the same in the other half");
     assert!(below.aabb().expect("a half has bounds").maxs.z <= 10.0 + 1e-4);
 }
@@ -206,28 +206,11 @@ fn a_rod_too_deep_for_its_half_is_cut_shorter_and_says_so() {
     };
     near(
         built_mm,
-        4.0 - 0.8 - 0.2,
+        4.0 - 0.8 - 0.1,
         0.01,
-        "4 mm less the floor and the glue",
+        "4 mm less the floor and the clearance",
     );
     near(fit.rods_mm[0], 2.0 * built_mm, 1e-4, "a rod for both holes");
-}
-
-#[test]
-fn the_glue_gap_deepens_a_socket() {
-    let deep = |glue_mm| {
-        let joints = Joints {
-            glue_mm,
-            ..of_kind(JointKind::Pins)
-        };
-        halves(&joints).2[1]
-    };
-    near(
-        deep(1.2) - deep(0.2),
-        PI * 2.1 * 2.1,
-        0.03,
-        "a millimetre more of a 2.1 mm hole",
-    );
 }
 
 #[test]
@@ -237,14 +220,16 @@ fn a_dovetail_slides_along_its_rail_and_holds_across_it() {
     let top = 4.0 + 2.0 * 3.0 * 15f32.to_radians().tan();
     near(
         rail,
-        f32::midpoint(4.0, top) * 3.0 * 40.0,
+        f32::midpoint(4.0, top) * 3.0 * 39.1,
         0.01,
-        "a trapezoid along the block",
+        "a trapezoid along the block, short of its wall and the gap",
     );
     assert!(groove > rail, "its groove is wider");
     let moved = |by: Vec3| transform_mesh(&above, Transform::from_translation(by));
-    let along = shared(&below, &moved(Vec3::X * 15.0));
-    assert!(along.abs() < 0.01, "it slides along the block: {along}");
+    let mut along = [15.0, -15.0].map(|by| shared(&below, &moved(Vec3::X * by)));
+    along.sort_by(Scalar::total_cmp);
+    assert!(along[0].abs() < 0.01, "it slides off one way: {along:?}");
+    assert!(along[1] > 1.0, "and is stopped the other: {along:?}");
     let up = shared(&below, &moved(Vec3::Z * 1.0));
     assert!(up > 1.0, "its flanks keep it from lifting off: {up}");
     let bounds = below.aabb().expect("a half has bounds");
@@ -252,7 +237,7 @@ fn a_dovetail_slides_along_its_rail_and_holds_across_it() {
         bounds.maxs.x - bounds.mins.x,
         40.0,
         1e-4,
-        "its ends are flush",
+        "its open end is flush",
     );
 }
 
@@ -264,7 +249,7 @@ fn a_dovetail_turned_square_runs_the_short_way() {
     let top = 4.0 + 2.0 * 3.0 * 15f32.to_radians().tan();
     near(
         rail,
-        f32::midpoint(4.0, top) * 3.0 * 20.0,
+        f32::midpoint(4.0, top) * 3.0 * 19.1,
         0.01,
         "across the block",
     );
@@ -284,9 +269,9 @@ fn a_dovetail_runs_over_every_piece_in_line_and_takes_another_beside() {
     let top = 4.0 + 2.0 * 3.0 * 15f32.to_radians().tan();
     near(
         gained,
-        f32::midpoint(4.0, top) * 3.0 * 60.0,
+        f32::midpoint(4.0, top) * 3.0 * 58.2,
         0.02,
-        "20 mm of rail a leg",
+        "20 mm of rail a leg, each of two rails 0.9 mm short at one end",
     );
 }
 
@@ -505,7 +490,7 @@ fn a_resin_that_prints_holes_wide_gets_a_tighter_socket() {
     let (_, _, [_, plain], _) = halves(&joints);
     joints.drift.fit_mm = 0.1;
     let (_, _, [_, tight], _) = halves(&joints);
-    let bare = PI * 6.3;
+    let bare = PI * 6.1;
     near(
         plain - tight,
         bare * (2.1 * 2.1 - 4.0),
@@ -529,13 +514,6 @@ fn a_size_an_angle_or_a_share_that_cannot_be_built_is_refused_by_name() {
                 ..of_kind(JointKind::Rod)
             },
             "rod diameter",
-        ),
-        (
-            Joints {
-                glue_mm: -0.1,
-                ..of_kind(JointKind::Pins)
-            },
-            "glue gap",
         ),
         (
             Joints {

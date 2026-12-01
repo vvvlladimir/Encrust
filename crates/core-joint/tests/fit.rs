@@ -146,8 +146,8 @@ fn a_key_wider_than_its_face_says_how_wide_it_comes_out() {
 
 #[test]
 fn a_shorter_key_on_a_curved_seam_is_no_secret() {
-    // 2.4 mm over a level loop: a 2 mm key takes 2.0 + 0.1 + 0.2 + 0.8, one of 1.0 mm takes 2.1.
-    let bar = cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 32.4), 5.0, 64);
+    // 2.2 mm over a level loop: a 2 mm key takes 2.0 + 0.1 + 0.8, one of 1.0 mm takes 1.9.
+    let bar = cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 32.2), 5.0, 64);
     let round: Vec<Vec3> = turns(48).map(|at| (at * 5.0).extend(30.0)).collect();
     let cut = severed(&bar, &round).expect("the loop cuts");
     let on = joinable_along(
@@ -194,8 +194,8 @@ fn a_peg_shortened_to_its_depth_says_so() {
         panic!("a 6 mm pin does not fit in 5.5 mm: {found:?}");
     };
     assert!(
-        (built_mm - 4.4).abs() < 0.01,
-        "5.5 − 0.8 − 0.1 − 0.2 is 4.4 mm, got {built_mm}"
+        (built_mm - 4.6).abs() < 0.01,
+        "5.5 − 0.8 − 0.1 is 4.6 mm, got {built_mm}"
     );
 }
 

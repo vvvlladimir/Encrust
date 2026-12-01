@@ -52,9 +52,6 @@ pub struct Joining {
     /// Gap a side between what goes in and what it goes into, mm.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub clearance_mm: Option<f32>,
-    /// Socket depth past what goes into it, where spare glue goes, mm.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub joint_glue_mm: Option<f32>,
     /// Stands pins, cones, a key, a dovetail or a ball on the upper half in place of the lower.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub joint_flip: bool,
@@ -130,7 +127,6 @@ impl Joining {
         let asked = JointAsked {
             per_piece: self.joint_count,
             clearance_mm: self.clearance_mm,
-            glue_mm: self.joint_glue_mm,
             peg_mm: self.peg_mm,
             profile,
             angle_deg: self.joint_angle_deg,
@@ -164,7 +160,6 @@ impl Joining {
         }
         for (flag, number) in [
             ("--joint-clearance", self.clearance_mm),
-            ("--joint-glue", self.joint_glue_mm),
             ("--joint-rotation", self.joint_rotation_deg),
             ("--joint-angle", self.joint_angle_deg),
             ("--joint-rod", self.rod_mm),

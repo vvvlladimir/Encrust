@@ -111,33 +111,3 @@ fn a_joint_is_asked_for_the_resin_in_hand() {
         "and not kept with the settings"
     );
 }
-
-#[test]
-fn a_fit_gauge_is_built_off_the_drawing_thread_and_handed_over_once() {
-    let (mut scene, _, mut tool) = cube_and_tool(JointKind::Pins);
-    tool.start_gauge(tool.joints());
-    let mut status = Status::default();
-    let bytes = loop {
-        tool.poll(&mut scene, &mut status);
-        if let Some(bytes) = tool.take_gauge(&mut status) {
-            break bytes;
-        }
-        std::thread::yield_now();
-    };
-    assert!(bytes.len() > 84, "an STL with faces in it");
-    assert!(!tool.builds_gauge());
-}
-
-#[test]
-fn a_joint_that_cannot_be_built_has_no_gauge_and_says_why() {
-    let (_, _, mut tool) = cube_and_tool(JointKind::Frustum);
-    tool.state.joints.frustum.taper_deg = 45.0;
-    tool.state.joints.frustum.pegs.length_mm = 20.0;
-    tool.start_gauge(tool.joints());
-    let mut status = Status::default();
-    while tool.builds_gauge() {
-        assert!(tool.take_gauge(&mut status).is_none());
-        std::thread::yield_now();
-    }
-    assert!(matches!(status, Status::Error(_)));
-}

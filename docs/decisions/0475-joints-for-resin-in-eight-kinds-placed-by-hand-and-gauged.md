@@ -1,6 +1,6 @@
 # 0475. Join a cut by what cured resin needs: eight kinds, placed by hand, fitted to the resin
 
-- **Status:** Proposed
+- **Status:** Proposed; its gauge superseded by 0476
 - **Date:** 2026-12-01
 
 ## Context

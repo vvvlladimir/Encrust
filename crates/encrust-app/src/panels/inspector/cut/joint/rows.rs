@@ -2,16 +2,15 @@
 
 use core_geometry::Scalar;
 use core_joint::{
-    FLANK_DEG, Fit, GRIP_PCT, JointKind, Joints, Magnets, Pegs, Profile, Rod, SWING_DEG, Size,
-    TAPER_DEG,
+    FLANK_DEG, Fit, GRIP_PCT, JointKind, Joints, Pegs, Profile, SWING_DEG, Size, TAPER_DEG,
 };
 
 use super::super::OFFSET_STEP;
 use crate::cut::joint_notes::{size_label, value_mm};
 use crate::i18n::tr;
 use crate::ui::{
-    DropdownRow, Segment, Segmented, count_row, describe, dropdown_menu, dropdown_row, field_label,
-    icon, number_row, offered_row, picker_row, switch, theme,
+    DropdownRow, choice_row, count_row, describe, dropdown_menu, dropdown_row, number_row,
+    offered_row, switch,
 };
 
 /// The most fixings one piece of a cut face takes.
@@ -24,9 +23,6 @@ const MOST_CLEARANCE_MM: Scalar = 1.0;
 /// Degrees, and percents, per point of drag.
 const ANGLE_STEP: f64 = 0.5;
 const PERCENT_STEP: f64 = 0.25;
-
-/// How near a size is to one sold to be it, mm.
-const SOLD_MM: Scalar = 0.005;
 
 /// Every number of the kind set, the sizes each offering what `fit` says would fit. How many
 /// go on a piece is not asked of fixings placed `by_hand`.
@@ -41,9 +37,7 @@ pub(super) fn rows(ui: &mut egui::Ui, joints: &mut Joints, fit: &Fit, by_hand: b
     match kind {
         JointKind::Pins | JointKind::Dowels => shape(ui, &mut joints.pegs),
         JointKind::Frustum => shape(ui, &mut joints.frustum.pegs),
-        JointKind::Magnets => sold_magnets(ui, &mut joints.magnets),
-        JointKind::Rod => sold_rods(ui, &mut joints.rod),
-        JointKind::Key | JointKind::Dovetail | JointKind::Ball => {}
+        _ => {}
     }
     sizes(ui, joints, fit);
     angles(ui, joints, kind);
@@ -77,7 +71,7 @@ fn count_of(joints: &mut Joints, kind: JointKind) -> Option<&mut u32> {
 /// A peg's outline, how it is turned, and whether its sizes are the face's.
 fn shape(ui: &mut egui::Ui, pegs: &mut Pegs) {
     let label = profile_label(pegs.profile);
-    let response = picker_row(ui, &tr!("cut-profile"), icon::SHAPE, &label);
+    let response = choice_row(ui, &tr!("cut-profile"), &label);
     dropdown_menu(&response, |ui| {
         for choice in Profile::ALL {
             let name = profile_label(choice);
@@ -110,55 +104,6 @@ fn profile_label(profile: Profile) -> String {
         Profile::Hexagon => tr!("cut-profile-hexagon"),
         Profile::Square => tr!("cut-profile-square"),
         Profile::Triangle => tr!("cut-profile-triangle"),
-    }
-}
-
-/// The magnets sold most; a size of its own stands in the rows under it.
-fn sold_magnets(ui: &mut egui::Ui, magnets: &mut Magnets) {
-    let named = |[diameter, thickness]: [Scalar; 2]| {
-        tr!(
-            "cut-magnet-size",
-            diameter = format!("{diameter:.0}"),
-            thickness = format!("{thickness:.0}")
-        )
-    };
-    let is = |[diameter, thickness]: [Scalar; 2], magnets: &Magnets| {
-        (magnets.diameter_mm - diameter).abs() < SOLD_MM
-            && (magnets.thickness_mm - thickness).abs() < SOLD_MM
-    };
-    let sold = Magnets::SOLD_MM.into_iter().find(|size| is(*size, magnets));
-    let label = sold.map_or_else(|| tr!("cut-magnet-own"), named);
-    let response = picker_row(ui, &tr!("cut-magnet"), icon::PARTS, &label);
-    dropdown_menu(&response, |ui| {
-        for size in Magnets::SOLD_MM {
-            let name = named(size);
-            if dropdown_row(ui, &DropdownRow::named(&name, is(size, magnets))).clicked() {
-                [magnets.diameter_mm, magnets.thickness_mm] = size;
-                ui.close();
-            }
-        }
-    });
-}
-
-/// The rods sold most; a size of its own stands in the row under it.
-fn sold_rods(ui: &mut egui::Ui, rod: &mut Rod) {
-    field_label(
-        ui,
-        &tr!("cut-rod"),
-        theme::colors().text_mid,
-        &tr!("unit-mm"),
-    );
-    let sold: Vec<Segment<'_, usize>> = (Rod::SOLD_MM.iter().enumerate())
-        .map(|(index, mm)| Segment::new(index, format!("{mm:.1}")))
-        .collect();
-    let of =
-        |rod: &Rod| (Rod::SOLD_MM.iter()).position(|mm| (mm - rod.diameter_mm).abs() < SOLD_MM);
-    // None of them is lit for a size of its own.
-    let mut chosen = of(rod).unwrap_or(sold.len());
-    let width = ui.available_width();
-    Segmented::new(&sold).width(width).show(ui, &mut chosen);
-    if let Some(mm) = Rod::SOLD_MM.get(chosen) {
-        rod.diameter_mm = *mm;
     }
 }
 
@@ -236,13 +181,8 @@ fn degrees(
     number_row(ui, label, value, &tr!("unit-deg"), ANGLE_STEP, range, 1);
 }
 
-/// The gap round what goes in and, where it goes into a blind socket, under it.
+/// The gap round what goes in.
 fn clearance(ui: &mut egui::Ui, joints: &mut Joints, kind: JointKind) {
-    let unit = tr!("unit-mm");
-    let mut row = |label: String, value: &mut Scalar| {
-        let range = 0.0..=MOST_CLEARANCE_MM;
-        number_row(ui, &label, value, &unit, CLEARANCE_STEP, range, 2);
-    };
     let value = match kind {
         JointKind::Pins | JointKind::Dowels => &mut joints.pegs.clearance_mm,
         JointKind::Frustum => &mut joints.frustum.pegs.clearance_mm,
@@ -252,9 +192,8 @@ fn clearance(ui: &mut egui::Ui, joints: &mut Joints, kind: JointKind) {
         JointKind::Dovetail => &mut joints.dovetail.clearance_mm,
         JointKind::Ball => &mut joints.ball.clearance_mm,
     };
-    row(tr!("cut-clearance"), value);
-    if !matches!(kind, JointKind::Magnets | JointKind::Ball) {
-        row(tr!("cut-glue"), &mut joints.glue_mm);
-    }
+    let (label, unit) = (tr!("cut-clearance"), tr!("unit-mm"));
+    let range = 0.0..=MOST_CLEARANCE_MM;
+    number_row(ui, &label, value, &unit, CLEARANCE_STEP, range, 2);
     describe(ui, &tr!("cut-clearance-note"));
 }

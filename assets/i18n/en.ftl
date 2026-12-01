@@ -111,15 +111,13 @@ cut-joint-dowels-note = Sockets in both halves and dowels printed beside them, s
 cut-joint-pins-note = Pins stand on the lower half and go into sockets in the upper.
 cut-joint-magnets-note = A socket in each half for every disc magnet, to glue them in.
 cut-joint-key-note = A tongue round the lower half's cut face into a groove in the upper, for walls too thin for a peg.
-# The list the joint is picked from: dowels, pins, cones, magnets and so on.
-cut-joint-kind = Joint
 cut-joint-frustum = Cones
 cut-joint-rod = Metal rod
 cut-joint-dovetail = Dovetail
 cut-joint-ball = Ball joint
 cut-joint-frustum-note = Pins that narrow to the tip: they bring the halves together by themselves and print without an overhang.
 cut-joint-rod-note = A hole in each half for a piece of brass rod or a paper clip. The strongest joint for a thin limb, where a resin pin would break.
-cut-joint-dovetail-note = A rail across the cut face, wider at its top. The halves slide together along it. Only for a flat cut.
+cut-joint-dovetail-note = A rail across the cut face, wider at its top. The halves slide together along it, in at the open end of the groove. Only for a flat cut.
 cut-joint-ball-note = A ball on one half is held in a cup in the other, so the part can be turned and tilted.
 cut-profile = Profile
 cut-profile-note = The outline of a fixing seen along its axis. Any but the round one keeps the halves from turning on a single fixing.
@@ -130,12 +128,6 @@ cut-profile-hexagon = Hexagon
 cut-profile-square = Square
 cut-profile-triangle = Triangle
 cut-rotation = Rotation
-cut-magnet = Magnet
-# A disc magnet, diameter by thickness.
-cut-magnet-size = { $diameter } × { $thickness } mm
-# The magnet's size is none of those in the list.
-cut-magnet-own = Own size
-cut-rod = Rod diameter
 cut-rod-depth = Into each half
 cut-depth = Depth
 # How far the sides of a cone lean in.
@@ -149,15 +141,11 @@ cut-swing = Tilt
 cut-swing-note = How far the part can tilt on the ball. At 0 it only turns; above that the cut face is cut away at an angle to make room.
 cut-grip = Cup
 cut-grip-note = How much of the height of the ball is inside the cup. More holds better but is harder to push in.
-cut-glue = Room for glue
-cut-clearance-note = Clearance is the gap on each side. When the resin's tolerance compensation is off, the clearance is reduced by the resin's own offsets, so the fit prints as set. Room for glue is how much deeper the hole is than what goes into it.
+cut-clearance-note = Clearance is the gap on each side. When the resin's tolerance compensation is off, the clearance is reduced by the resin's own offsets, so the fit prints as set.
 cut-joint-flip = On the upper half
 cut-joint-flip-note = What stands on the lower half stands on the upper one instead. Across a line, the upper half is the part.
 cut-place-by-hand = Place by hand
 cut-place-by-hand-note = Click the seam to add a fixing, drag one to move it, click one with Alt to remove it. A red one does not fit where it is and is left out.
-cut-joint-gauge = Add a fit gauge
-cut-joint-gauge-note = Puts this joint on the plate as five pairs of small blocks, with clearances of 0, 0.05, 0.10, 0.15 and 0.20 mm. One to five bumps mark the pairs. Print it and set the clearance of the pair that fits best.
-cut-joint-gauge-failed = the fit gauge could not be built: { $reason }
 cut-ball-brittle = Needs a tough resin
 cut-ball-brittle-why = An ordinary resin cracks when the ball is pushed into the cup.
 cut-rod-cut = Cut the rod
@@ -1246,7 +1234,6 @@ boolean-done-sampled =
     }
 job-thread-stopped-boolean = the combining thread stopped without finishing
 job-thread-stopped-cut = the cutting thread stopped without finishing
-job-thread-stopped-gauge = the thread building the fit gauge stopped without finishing
 job-thread-stopped-split = the splitting thread stopped without finishing
 job-thread-stopped-measure-walk = the measuring thread stopped without finishing
 job-thread-stopped-plugs = the thread cutting the plugs stopped without finishing

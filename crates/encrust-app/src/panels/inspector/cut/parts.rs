@@ -266,10 +266,6 @@ fn joints(ui: &mut egui::Ui, cut: &mut CutTool) {
         Some(own) => own.joints.get_or_insert(all),
         None => &mut cut.state.joints,
     };
-    let pressed = joints_of(ui, set, true, (None, None));
-    let gauge = pressed.gauge.then(|| set.clone());
-    if let Some(joints) = gauge {
-        cut.start_gauge(joints);
-    }
+    joints_of(ui, set, true, (None, None));
     describe(ui, &tr!("cut-parts-joints-note"));
 }

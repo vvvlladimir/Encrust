@@ -15,15 +15,13 @@ const TIGHTEST_MM: Scalar = -0.2;
 
 /// How the two halves of a cut are joined, and what every kind is set to, so switching
 /// between kinds keeps each one's numbers.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Joints {
     /// The kind a cut is joined by, or `None` for a plain cut.
     pub kind: Option<JointKind>,
     /// Whether the upper half carries what goes into the lower.
     pub flipped: bool,
-    /// Socket depth past what goes into it, mm, where spare glue goes.
-    pub glue_mm: Scalar,
     /// What pins and dowels are set to.
     pub pegs: Pegs,
     pub frustum: Frustum,
@@ -38,25 +36,6 @@ pub struct Joints {
     pub at: Vec<Vec3>,
     #[serde(skip_serializing_if = "Drift::is_none")]
     pub drift: Drift,
-}
-
-impl Default for Joints {
-    fn default() -> Self {
-        Self {
-            kind: None,
-            flipped: false,
-            glue_mm: 0.2,
-            pegs: Pegs::default(),
-            frustum: Frustum::default(),
-            magnets: Magnets::default(),
-            rod: Rod::default(),
-            key: Key::default(),
-            dovetail: Dovetail::default(),
-            ball: Ball::default(),
-            at: Vec::new(),
-            drift: Drift::default(),
-        }
-    }
 }
 
 /// How much wider a fit prints than it is drawn, by a resin's offsets while its tolerance

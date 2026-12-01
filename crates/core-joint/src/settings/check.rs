@@ -34,7 +34,6 @@ impl Joints {
         let drift_mm = self.drift.fit_mm + self.drift.hole_mm;
         for (what, value_mm) in [
             (clearance_name(kind), self.clearance_mm()),
-            ("glue gap", self.glue_mm),
             (
                 "fit drift",
                 if drift_mm.is_finite() { 0.0 } else { drift_mm },

@@ -1,4 +1,4 @@
-//! The flags that set a joint, for a cut and for a fit gauge of it (ADR 0459, 0475).
+//! The flags that set a joint (ADR 0459, 0475).
 
 use core_geometry::Scalar;
 use core_joint::{Drift, JointAsked, JointKind, Joints};
@@ -77,10 +77,6 @@ pub struct JointArgs {
     #[arg(long, value_name = "MM", requires = "joint")]
     pub joint_clearance: Option<Scalar>,
 
-    /// Socket depth past what goes into it, where spare glue goes, millimetres.
-    #[arg(long, value_name = "MM", requires = "joint")]
-    pub joint_glue: Option<Scalar>,
-
     /// Stand pins, cones, a key, a dovetail or a ball on the upper half in place of the lower.
     #[arg(long, requires = "joint")]
     pub joint_flip: bool,
@@ -155,7 +151,6 @@ impl JointArgs {
         let asked = JointAsked {
             per_piece: self.joint_count,
             clearance_mm: self.joint_clearance,
-            glue_mm: self.joint_glue,
             peg_mm: self.peg_size,
             profile: self.joint_profile.map(core_joint::Profile::from),
             angle_deg: self.joint_angle,

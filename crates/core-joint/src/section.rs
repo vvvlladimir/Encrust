@@ -108,6 +108,11 @@ impl Section {
         })
     }
 
+    /// Whether cell `index` is on the face.
+    pub fn holds(&self, index: usize) -> bool {
+        self.piece[index] != OUTSIDE
+    }
+
     /// The centre of cell `index`, in the frame.
     pub fn point(&self, index: usize) -> Vec2 {
         let (x, y) = (index % self.width, index / self.width);
@@ -151,10 +156,10 @@ impl Section {
     }
 
     /// Reads every distance anew, to the edge of the cells of the face `keeps` takes.
-    pub fn narrow(&mut self, keeps: impl Fn(Vec2) -> bool + Sync) {
+    pub fn narrow(&mut self, keeps: impl Fn(usize) -> bool + Sync) {
         let kept: Vec<bool> = (0..self.piece.len())
             .into_par_iter()
-            .map(|cell| self.piece[cell] != OUTSIDE && keeps(self.point(cell)))
+            .map(|cell| self.piece[cell] != OUTSIDE && keeps(cell))
             .collect();
         let grid = Grid {
             corner: self.corner,

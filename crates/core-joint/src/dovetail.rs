@@ -18,21 +18,40 @@ use profile::Rail;
 
 /// The depths a rail is tried at, as shares of the one asked.
 const DEPTHS: [Scalar; 3] = [1.0, 0.75, 0.5];
-/// The groove's walls run along at least this share of the rail.
-const WALLED_SHARE: Scalar = 0.5;
-/// The middle of the rail the upper half has to be deep enough over, as a share of it, and
-/// the places along it that is sounded at.
-const DEEP_SHARE: Scalar = 0.6;
-const SOUNDED: usize = 16;
+/// The groove stays inside the upper half along at least this share of the rail, one run of it.
+const INSIDE_SHARE: Scalar = 0.5;
+/// How far apart the places a groove is sounded at are, mm.
+const SOUNDED_MM: Scalar = 0.4;
 
 /// A rail as it goes across the face: how far off the frame's origin it runs, from where to
-/// where along it, and how deep.
+/// where along it, at which end its groove is open to slide it in by, and how deep.
 #[derive(Debug, Clone, Copy)]
 struct Laid {
     off_mm: Scalar,
     from_mm: Scalar,
     to_mm: Scalar,
+    opens_low: bool,
     rail: Rail,
+}
+
+impl Laid {
+    /// From where to where a bar of the rail runs, `past_mm` out of the open end and `short_mm`
+    /// short of the closed.
+    fn ends(&self, past_mm: Scalar, short_mm: Scalar) -> (Scalar, Scalar) {
+        if self.opens_low {
+            (self.from_mm - past_mm, self.to_mm - short_mm)
+        } else {
+            (self.from_mm + short_mm, self.to_mm + past_mm)
+        }
+    }
+}
+
+/// Where along a rail a piece of the face runs, and the longest run of it the groove, its
+/// walls and its floor stay inside over.
+#[derive(Debug, Clone, Copy)]
+struct Over {
+    span: (Scalar, Scalar),
+    inside: (Scalar, Scalar),
 }
 
 /// A face read for a dovetail.
@@ -172,27 +191,20 @@ impl<'a> DovetailSite<'a> {
             if !others.iter().all(apart) {
                 return None;
             }
-            let mut laid = Laid {
-                off_mm,
-                from_mm: Scalar::MAX,
-                to_mm: Scalar::MIN,
-                rail,
-            };
-            let mut over = Vec::new();
+            let (mut over, mut runs) = (Vec::new(), Vec::new());
             for (piece, (low, high)) in wide.iter().enumerate() {
                 // A piece off to the side is not walked cell by cell for a rail it never meets.
                 if off_mm + rail.half_mm() < *low || off_mm - rail.half_mm() > *high {
                     continue;
                 }
-                let Some((from, to)) = self.span(piece, along, (off_mm, rail.half_mm())) else {
+                let Some(span) = self.span(piece, along, (off_mm, rail.half_mm())) else {
                     continue;
                 };
-                if !self.takes(piece, along, &laid) {
-                    return None;
-                }
-                (laid.from_mm, laid.to_mm) = (laid.from_mm.min(from), laid.to_mm.max(to));
+                let inside = self.inside(piece, along, (off_mm, &rail))?;
+                runs.push(Over { span, inside });
                 over.push(piece);
             }
+            let laid = laid_over(&runs, off_mm, rail)?;
             over.contains(&at).then_some((laid, over))
         })
     }
@@ -229,35 +241,55 @@ impl<'a> DovetailSite<'a> {
             })
     }
 
-    /// Whether piece `piece` has room for the rail: a wall along most of it either side of the
-    /// groove, and depth for it over its middle.
-    fn takes(&self, piece: usize, along: Vec2, laid: &Laid) -> bool {
-        let length = |off_mm: Scalar| {
-            let band = (off_mm, self.section.cell_mm);
-            (self.span(piece, along, band)).map_or(0.0, |(from, to)| to - from)
-        };
-        let (middle, half) = (length(laid.off_mm), laid.rail.half_mm());
-        let walled = [-half, half]
-            .iter()
-            .all(|side| length(laid.off_mm + side) >= WALLED_SHARE * middle);
-        walled && middle >= laid.rail.width_mm && self.is_deep(piece, along, laid)
+    /// The longest run of piece `piece` the groove of `rail` stays inside over; none where it
+    /// is too short a share of it to hold.
+    fn inside(
+        &self,
+        piece: usize,
+        along: Vec2,
+        (off_mm, rail): (Scalar, &Rail),
+    ) -> Option<(Scalar, Scalar)> {
+        let (from, to) = self.span(piece, along, (off_mm, self.section.cell_mm))?;
+        // A cell in from the edge, where a ray would run along the side it starts on.
+        let cell_mm = self.section.cell_mm;
+        let (from, to) = (from + cell_mm, (to - cell_mm).max(from + cell_mm));
+        let steps = ((to - from) / SOUNDED_MM).ceil().max(1.0) as usize;
+        let mut longest: Option<(Scalar, Scalar)> = None;
+        let mut start: Option<Scalar> = None;
+        for step in 0..=steps {
+            let at = from + (to - from) * step as Scalar / steps as Scalar;
+            if !self.is_inside(along * at + across(along) * off_mm, along, rail) {
+                start = None;
+                continue;
+            }
+            let run = (*start.get_or_insert(at), at);
+            if longest.is_none_or(|best| run.1 - run.0 > best.1 - best.0) {
+                longest = Some(run);
+            }
+        }
+        let least_mm = (INSIDE_SHARE * (to - from)).max(rail.width_mm);
+        longest.filter(|run| run.1 - run.0 >= least_mm)
     }
 
-    fn is_deep(&self, piece: usize, along: Vec2, laid: &Laid) -> bool {
-        let Some((from, to)) = self.span(piece, along, (laid.off_mm, self.section.cell_mm)) else {
-            return false;
-        };
-        let (middle, reach) = (f32::midpoint(from, to), (to - from) / 2.0 * DEEP_SHARE);
-        let need = laid.rail.groove_mm() + WALL_MM;
-        let (frame, side) = (self.section.frame, across(along));
-        (0..SOUNDED).all(|step| {
-            let share = 2.0 * step as Scalar / (SOUNDED - 1) as Scalar - 1.0;
-            let top = laid.rail.top_mm() / 2.0;
-            [-top, 0.0, top].iter().all(|off| {
-                let point = along * (middle + reach * share) + side * (laid.off_mm + off);
-                let gap = self.section.distance_at(point) < 0.0;
-                gap || self.material.depth(frame.lift(point), frame.normal) >= need
-            })
+    /// Whether, right across the groove of `rail` at `middle`, its walls and floor are inside
+    /// the upper half and its root inside the lower.
+    fn is_inside(&self, middle: Vec2, along: Vec2, rail: &Rail) -> bool {
+        let frame = self.section.frame;
+        // Two cells in: the face's own edge is read to within them.
+        let reach = rail.half_mm() - (2.0 * self.section.cell_mm).min(WALL_MM);
+        let steps = (2.0 * reach / SOUNDED_MM).ceil() as usize;
+        (0..=steps).all(|step| {
+            let off = reach * (2.0 * step as Scalar / steps as Scalar - 1.0);
+            let point = middle + across(along) * off;
+            if self.section.distance_at(point) < 0.0 {
+                return false;
+            }
+            let at = frame.lift(point);
+            let floor = off.abs() <= rail.half_mm() - WALL_MM;
+            let need = rail.groove_mm() + if floor { WALL_MM } else { 0.0 };
+            let rooted = off.abs() > rail.width_mm / 2.0
+                || self.material.depth(at, -frame.normal) >= ROOT_MM + WALL_MM;
+            rooted && self.material.depth(at, frame.normal) >= need
         })
     }
 
@@ -269,6 +301,7 @@ impl<'a> DovetailSite<'a> {
             off_mm,
             from_mm,
             to_mm,
+            opens_low: true,
             rail,
         })
     }
@@ -285,11 +318,11 @@ impl<'a> DovetailSite<'a> {
         profile::bar(outline, lift, ends)
     }
 
-    /// The rail, cut to the model's outside so it ends flush with it, and its groove.
+    /// The rail, cut to the model's outside so its open end is flush with it, and its groove.
     pub fn built(&self, found: &DovetailFound) -> Planned {
         let mut planned = Planned::default();
         let hollow = self.face.solid.is_some();
-        // The groove runs out of the model both ways, so the rail can slide out of it.
+        // The groove runs out of the model at its open end, so the rail can slide out of it.
         let far = (self.face.printed.aabb()).map_or(0.0, |bounds| {
             let from = self.section.frame.origin;
             from.distance(bounds.center()) + bounds.half_extents().length() + CLEAR_MM
@@ -297,14 +330,23 @@ impl<'a> DovetailSite<'a> {
         for laid in &found.laid {
             let rail = &laid.rail;
             let past = rail.depth_mm + CLEAR_MM;
-            let ends = (laid.from_mm - past, laid.to_mm + past);
+            let gap = rail.clearance_mm.max(0.0);
+            let groove = if laid.opens_low {
+                (-far, laid.to_mm)
+            } else {
+                (laid.from_mm, far)
+            };
             let bar = |outline: &[Vec2], ends| self.bar(found.along, laid, outline, ends);
             let (below, above): (&mut Work, &mut Work) = (&mut planned.below, &mut planned.above);
-            below.pillars.append(&bar(&rail.tail(hollow), ends));
+            below
+                .pillars
+                .append(&bar(&rail.tail(hollow), laid.ends(past, gap)));
             if hollow {
-                above.pillars.append(&bar(&rail.block(), ends));
+                above
+                    .pillars
+                    .append(&bar(&rail.block(), laid.ends(past, -WALL_MM)));
             }
-            above.sockets.append(&bar(&rail.groove(), (-far, far)));
+            above.sockets.append(&bar(&rail.groove(), groove));
         }
         planned
     }
@@ -314,7 +356,7 @@ impl<'a> DovetailSite<'a> {
         let bodies = |laid: &[Laid]| {
             let mut mesh = Mesh::default();
             for laid in laid {
-                let ends = (laid.from_mm, laid.to_mm);
+                let ends = laid.ends(0.0, laid.rail.clearance_mm.max(0.0));
                 mesh.append(&self.bar(found.along, laid, &laid.rail.tail(false), ends));
             }
             mesh
@@ -324,6 +366,26 @@ impl<'a> DovetailSite<'a> {
             refused: bodies(&found.refused),
         }
     }
+}
+
+/// A rail over the pieces of `runs`, its groove open at the end it is out of the model along
+/// least at, and closed short of the surface at the other.
+fn laid_over(runs: &[Over], off_mm: Scalar, rail: Rail) -> Option<Laid> {
+    let first = (runs.iter()).min_by(|a, b| a.span.0.total_cmp(&b.span.0))?;
+    let last = (runs.iter()).max_by(|a, b| a.span.1.total_cmp(&b.span.1))?;
+    let opens_low = first.inside.0 - first.span.0 <= last.span.1 - last.inside.1;
+    let (from_mm, to_mm) = if opens_low {
+        (first.span.0, last.inside.1 - WALL_MM)
+    } else {
+        (first.inside.0 + WALL_MM, last.span.1)
+    };
+    Some(Laid {
+        off_mm,
+        from_mm,
+        to_mm,
+        opens_low,
+        rail,
+    })
 }
 
 /// Unit, square to `along`, anticlockwise of it.

@@ -140,6 +140,18 @@ pub fn picker_row(ui: &mut Ui, label: &str, glyph: &str, chosen: &str) -> egui::
     crate::ui::widgets::dropdown(ui, &face, ui.available_width())
 }
 
+/// A named choice laid out like `number_row`: a `dropdown` of a field box's width, with no
+/// glyph, which would leave a word no room.
+pub fn choice_row(ui: &mut Ui, label: &str, chosen: &str) -> egui::Response {
+    let face = crate::ui::widgets::DropdownFace {
+        lead: None,
+        ..crate::ui::widgets::DropdownFace::plain("", chosen)
+    };
+    labelled(ui, label, theme::colors().text_mid, "", |ui| {
+        crate::ui::widgets::dropdown(ui, &face, theme::FIELD_W)
+    })
+}
+
 pub(in crate::ui::widgets) fn row(
     ui: &mut Ui,
     label: &str,

@@ -9,8 +9,6 @@ pub struct JointAsked {
     pub per_piece: Option<u32>,
     /// Gap a side between what goes in and what it goes into, mm.
     pub clearance_mm: Option<Scalar>,
-    /// Socket depth past what goes into it, mm, where spare glue goes.
-    pub glue_mm: Option<Scalar>,
     /// A peg's diameter and length, mm, in place of sizing it from the face.
     pub peg_mm: Option<[Scalar; 2]>,
     /// The outline of pegs.
@@ -61,7 +59,6 @@ impl Joints {
             drift: asked.drift,
             ..Self::default()
         };
-        set(asked.glue_mm, &mut [&mut joints.glue_mm]);
         joints.set_pegs(asked);
         joints.set_sizes(asked);
         for held in joints.clearances() {

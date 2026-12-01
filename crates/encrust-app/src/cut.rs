@@ -12,8 +12,8 @@ use core_engine::project::{Axis, CutState};
 
 use crate::i18n::tr;
 use crate::job::{
-    Counted, CutBy, CutJob, CutRequest, FitRead, GaugeJob, GaugeOutcome, LineCutRequest, SplitJob,
-    SplitOutcome, SplitRequest, spawn_cut, spawn_cut_along, spawn_gauge, spawn_split,
+    Counted, CutBy, CutJob, CutRequest, FitRead, LineCutRequest, SplitJob, SplitOutcome,
+    SplitRequest, spawn_cut, spawn_cut_along, spawn_split,
 };
 use crate::measure::Snap;
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
@@ -66,7 +66,6 @@ pub struct CutTool {
     pub placing: Placing,
     /// How far the resin in hand opens a fit, taken off what the joints are drawn with.
     pub drift: Drift,
-    gauge: Option<GaugeJob>,
     pub parts: parts::PartsTool,
 }
 
@@ -218,32 +217,6 @@ impl CutTool {
         Ok(())
     }
 
-    /// Starts building the fit gauge of `joints` off the drawing thread;
-    /// [`CutTool::take_gauge`] hands it over.
-    pub fn start_gauge(&mut self, joints: Joints) {
-        self.gauge = Some(spawn_gauge(joints));
-    }
-
-    /// Whether a fit gauge is being built.
-    pub fn builds_gauge(&self) -> bool {
-        self.gauge.is_some()
-    }
-
-    /// The fit gauge asked, once built, as an STL's bytes; why not goes to `status`.
-    pub fn take_gauge(&mut self, status: &mut Status) -> Option<Vec<u8>> {
-        let outcome = self.gauge.as_mut()?.poll()?;
-        self.gauge = None;
-        match outcome {
-            GaugeOutcome::Built(bytes) => return Some(bytes),
-            GaugeOutcome::Refused(why) => {
-                let reason = joint_notes::unjoined(&why);
-                *status = Status::Error(tr!("cut-joint-gauge-failed", reason = reason));
-            }
-            GaugeOutcome::Failed(why) => *status = Status::Error(why),
-        }
-        None
-    }
-
     /// Lands a finished cut in the scene. Returns whether one is still going, which is
     /// what tells the window to keep repainting.
     pub fn poll(&mut self, scene: &mut Scene, status: &mut Status) -> bool {
@@ -271,7 +244,7 @@ impl CutTool {
         let reading = self.line.poll(scene, &self.state.line);
         let wanted = self.fit_wanted(scene);
         let fitting = self.fitting.poll(wanted);
-        self.is_busy() || parting || reading || fitting || self.builds_gauge()
+        self.is_busy() || parting || reading || fitting
     }
 
     /// The cut the tool is set to with a joint across it, while there is one to ask of.

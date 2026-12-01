@@ -1,6 +1,6 @@
 [package]
 name = "core-samples"
-description = "The project's own test prints, built in code: detail, exposure, surface finish, fit and joints."
+description = "The project's own test prints, built in code: detail, exposure, surface finish and fit."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,7 +13,6 @@ doctest = false
 
 [dependencies]
 core-geometry.workspace = true
-core-joint.workspace = true
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [lints]

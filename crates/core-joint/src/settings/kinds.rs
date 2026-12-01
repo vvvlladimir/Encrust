@@ -141,21 +141,6 @@ pub struct Magnets {
     pub clearance_mm: Scalar,
 }
 
-impl Magnets {
-    /// The disc magnets sold most, diameter by thickness, mm.
-    pub const SOLD_MM: [[Scalar; 2]; 9] = [
-        [3.0, 1.0],
-        [3.0, 2.0],
-        [4.0, 2.0],
-        [5.0, 2.0],
-        [5.0, 3.0],
-        [6.0, 2.0],
-        [6.0, 3.0],
-        [8.0, 3.0],
-        [10.0, 3.0],
-    ];
-}
-
 impl Default for Magnets {
     fn default() -> Self {
         Self {
@@ -175,13 +160,8 @@ pub struct Rod {
     pub diameter_mm: Scalar,
     /// How far the rod goes into each half, mm.
     pub depth_mm: Scalar,
-    /// Gap for glue round the rod, millimetres a side.
+    /// Gap between the rod and its hole, at its end too, millimetres a side.
     pub clearance_mm: Scalar,
-}
-
-impl Rod {
-    /// The rods sold most and a paper clip, by diameter, mm.
-    pub const SOLD_MM: [Scalar; 4] = [0.8, 1.0, 1.5, 2.0];
 }
 
 impl Default for Rod {

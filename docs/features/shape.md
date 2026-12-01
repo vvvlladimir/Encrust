@@ -16,26 +16,28 @@ Part of [what Encrust can do](../features.md).
   - **cones**: pins that narrow to the tip by an angle you set, so the halves find their own
     place and nothing overhangs;
   - **magnets**: a socket in each half for every disc magnet, sized to the magnet, with
-    0.4 mm of wall round it where 0.8 mm leaves no room; the sizes sold most are in a list;
+    0.4 mm of wall round it where 0.8 mm leaves no room;
   - **metal rod**: a hole in each half for brass rod or a paper clip, for a limb too thin for
     a pin; the window, the notice and the report say how long to cut it;
   - **key**: a tongue round the cut face of the lower half that goes into a groove in the
     upper, for hollow walls too thin for a peg;
-  - **dovetail**: a rail across a flat cut, wider at its top, that the halves slide along, its
-    ends flush with the model; it runs the long way of the face, or turned as you set;
+  - **dovetail**: a rail across a flat cut, wider at its top, that the halves slide along from
+    one end, which is flush with the model; it runs the long way of the face, or turned as you set;
   - **ball joint**: a ball on one half held in a cup in the other, for a part that turns and
     leans over by an angle you set. It needs a tough resin, and the window says so.
 - Pins, dowels and cones are **round, D-shaped, hexagonal, square or triangular**, turned as you
   set; all but the round one keep the halves from turning on a single one. What stands on the
-  lower half can be put **on the upper half** instead. The room for glue under a fixing is set
-  beside the clearance.
+  lower half can be put **on the upper half** instead.
 - **Place by hand**: click the seam, shown through the model, to put a fixing down, drag one
   along it, Alt-click to take one away. It starts from where they were spread. One that does not
   fit is red, with why, and is left out of the cut. For a plane or a line, not between parts;
   a key and a dovetail are not placed. The points are not saved with the project.
 - **The fit**: if the resin's tolerance compensation is off, its offsets are taken off the
-  clearance, as for drain plugs. **Add a fit gauge** puts the joint as set on the plate as five
-  pairs of small blocks, at 0 to 0.20 mm of clearance, marked with one to five bumps.
+  clearance, as for drain plugs.
+- **Nothing comes out of the model**: every socket, groove and tongue keeps a wall from its
+  sides as deep as it goes, and is moved in, made shorter or left out with why where there is
+  no room. A dovetail's groove is open at the one end it slides in by, and a ball that tilts
+  has the cut face cut away at its edge.
 - Every separate piece of the cut face gets its own fixings, placed as far
   apart as it allows and only where both halves are deep enough to take a socket. Pegs can
   be sized from the width of each piece, with a gap you set. One peg can be made narrower,
@@ -71,7 +73,7 @@ Part of [what Encrust can do](../features.md).
   cuts off the smaller side and leaves the rest of the model whole; or a loop pressed straight through. Hollow models are cut
   with their cavity. A line that crosses itself, or cuts nothing off, is refused. Every
   joint but a dovetail joins the two sides, a key following the seam, all standing the one way
-  the part comes off; on a curved seam a key gets shorter, down to half, where there is no
+  the part comes off; a key gets shorter, down to half, where there is no
   depth for it, and runs only where its groove stays inside. A
   seam that does not come apart one way, such as a knife drawn as an S, is cut and left
   unjoined, with the reason. A pillar over a hollow model's cavity is for a flat cut

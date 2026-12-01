@@ -139,10 +139,10 @@ fn dowels_leave_sockets_in_both_halves_and_print_beside_them() {
     assert_eq!(joined.loose.len(), 2, "one dowel a socket pair");
     for (half, what) in [(&joined.below, "lower"), (&joined.above, "upper")] {
         let taken = 4000.0 - solid_volume(half, what);
-        // Half a 6 mm dowel each side, and 0.3 mm of clearance and glue under it.
+        // Half a 6 mm dowel each side, and 0.1 mm of clearance under it.
         near(
             taken,
-            2.0 * PI * 2.1 * 2.1 * 3.3,
+            2.0 * PI * 2.1 * 2.1 * 3.1,
             0.1,
             "two sockets of pi r2 h",
         );

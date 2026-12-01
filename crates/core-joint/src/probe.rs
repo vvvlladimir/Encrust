@@ -2,8 +2,10 @@ use core_geometry::{Bvh, Mesh, Ray, Scalar, Vec3};
 
 use crate::seam::Seam;
 
-/// Points round a socket's rim that are sounded, besides its centre.
+/// Points round a ring that are sounded, at least, and how far apart they are at most, mm: no
+/// wider than a wall, so a side that comes in between two of them is not missed.
 const RIM_RAYS: usize = 8;
+const APART_MM: Scalar = 0.8;
 
 /// A model's material along a ray from the cut, read off one of its meshes.
 pub(crate) struct Probe {
@@ -35,8 +37,10 @@ impl Probe {
     ) -> Scalar {
         let side = direction.any_orthonormal_vector();
         let up = direction.cross(side);
-        let rim = (0..RIM_RAYS).map(|step| {
-            let angle = std::f32::consts::TAU * step as Scalar / RIM_RAYS as Scalar;
+        let round_mm = std::f32::consts::TAU * radius_mm;
+        let rays = RIM_RAYS.max((round_mm / APART_MM).ceil() as usize);
+        let rim = (0..rays).map(|step| {
+            let angle = std::f32::consts::TAU * step as Scalar / rays as Scalar;
             seam.onto(at + (side * angle.cos() + up * angle.sin()) * radius_mm)
         });
         let depths = std::iter::once(at)

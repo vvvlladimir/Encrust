@@ -16,8 +16,6 @@ use core_joint::{CutJoined, JointAsked, JointError, JointKind, Joints, join_alon
 /// A pin's size, mm, and the gap a side round it.
 const PIN_MM: [Scalar; 2] = [3.0, 4.0];
 const CLEARANCE_MM: Scalar = 0.1;
-/// Socket depth past the pin's end, as `pegs.rs` leaves for glue.
-const GLUE_MM: Scalar = 0.2;
 
 /// A cut's seam and the way its part comes off, what is left of the model and the part.
 struct Cut {
@@ -128,10 +126,10 @@ fn a_socket_in_a_waved_seam_is_as_deep_as_on_a_flat_cut() {
         .raycast(&Ray::new(Vec3::new(0.0, 0.0, peak - 2.0), Vec3::Z))
         .map(|hit| peak - 2.0 + hit.t)
         .expect("the ray up the axis meets the socket's floor");
-    let expected = peak + PIN_MM[1] + CLEARANCE_MM + GLUE_MM;
+    let expected = peak + PIN_MM[1] + CLEARANCE_MM;
     assert!(
         (floor - expected).abs() < 0.05,
-        "the socket goes the pin's length, clearance and glue past the seam, to {expected}, got {floor}"
+        "the socket goes the pin's length and clearance past the seam, to {expected}, got {floor}"
     );
 }
 
@@ -232,7 +230,7 @@ fn a_key_follows_a_waved_seam_and_its_groove_clears_it() {
         );
         // From inside the upper half, the ray down meets the groove's floor from above.
         let groove = top_at(&above, turn, 39.0) - on_seam;
-        let expected = key.height_mm + CLEARANCE_MM + GLUE_MM;
+        let expected = key.height_mm + CLEARANCE_MM;
         assert!(
             (groove - expected).abs() < 0.15,
             "the groove is {expected} mm deep and what the seam climbs beside it, got {groove}"
@@ -297,9 +295,9 @@ fn a_magnet_keeps_a_thinner_wall_where_the_whole_one_leaves_no_room() {
 #[test]
 fn a_seams_wave_takes_no_length_off_a_pin_under_a_level_roof() {
     let (mut bar, round) = bar_and_loop();
-    // 5.12 mm over the seam's middle: the pin, its clearance, its glue and a floor take 5.1.
+    // 4.92 mm over the seam's middle: the pin, its clearance and a floor take 4.9.
     for vertex in &mut bar.vertices {
-        vertex.z = vertex.z.min(35.12);
+        vertex.z = vertex.z.min(34.92);
     }
     let cut = cut_by(&bar, &round, LineShape::Loop);
     let seam = Bvh::build(&cut.seam);

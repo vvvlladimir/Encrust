@@ -139,14 +139,11 @@ impl Server {
     ) -> Answer {
         let written = async {
             absolute(&write.folder, "the folder")?;
-            let mut args = vec![
+            let args = [
                 "test-print".into(),
                 write.print.name().into(),
                 format!("--output={}", write.folder.display()),
             ];
-            if let Some(joining) = &write.joining {
-                joining.push_flags(&mut args);
-            }
             let outcome = self.watched(&args, &ctx).await?;
             Ok(reported(&outcome, outcome.report.clone()))
         };
