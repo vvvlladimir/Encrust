@@ -16,12 +16,12 @@ use crate::status::Status;
 
 mod cuts;
 #[cfg(test)]
-mod fixtures;
+pub(crate) mod fixtures;
 mod landing;
 mod painting;
 mod reading;
 
-pub use cuts::Cuts;
+pub use cuts::{Cuts, PartCut};
 pub use painting::{Painting, PartFacts};
 
 /// Where the Parts mode is: painting the parts, going over the cuts, or joining them.
@@ -159,7 +159,10 @@ impl PartsTool {
         if let Some([kept, gone]) = self.cuts.remove(index)
             && let Some(painting) = self.painting_mut()
         {
-            painting.merge(&[kept.min(gone), kept.max(gone)]);
+            let (into, merged) = (kept.min(gone), kept.max(gone));
+            painting.merge(&[into, merged]);
+            self.checked.retain(|label| *label != merged);
+            self.active = self.active.filter(|label| *label != merged);
         }
     }
 

@@ -4,7 +4,6 @@ use super::ViewportCallback;
 use crate::highlight::Highlight;
 use crate::render::gpu::ModelDraw;
 use crate::render::vertex::{ModelInstance, NOT_MARKED, WideLine};
-use crate::ui::theme;
 
 impl ViewportCallback {
     /// The same frame with `highlight` marked over the models: faces in patches of their
@@ -21,7 +20,7 @@ impl ViewportCallback {
             self.lines.wide.extend(
                 mark.edges
                     .iter()
-                    .map(|&ends| WideLine::new(ends, mark.colour, theme::MARK_LINE_W, size)),
+                    .map(|&ends| WideLine::new(ends, mark.colour, mark.width, size)),
             );
         }
         self
@@ -37,6 +36,7 @@ mod tests {
     use crate::highlight::{EdgeMark, FaceMark};
     use crate::plate::BuildPlate;
     use crate::scene::Scene;
+    use crate::ui::theme;
     use crate::workspace::ViewOptions;
 
     #[test]
@@ -64,10 +64,12 @@ mod tests {
                 EdgeMark {
                     edges: vec![[Vec3::ZERO, Vec3::X]],
                     colour: rest,
+                    width: theme::MARK_LINE_W,
                 },
                 EdgeMark {
                     edges: vec![[Vec3::Y, Vec3::Z]],
                     colour: focus,
+                    width: theme::CUT_LOOP_CHOSEN_W,
                 },
             ],
         };
@@ -77,12 +79,12 @@ mod tests {
         let size = core_geometry::Vec2::splat(100.0);
         let ends = [
             WideLine::new([Vec3::ZERO, Vec3::X], rest, theme::MARK_LINE_W, size),
-            WideLine::new([Vec3::Y, Vec3::Z], focus, theme::MARK_LINE_W, size),
+            WideLine::new([Vec3::Y, Vec3::Z], focus, theme::CUT_LOOP_CHOSEN_W, size),
         ];
         assert_eq!(
             bytemuck::cast_slice::<_, u8>(&marked.lines.wide),
             bytemuck::cast_slice::<_, u8>(&ends),
-            "each edge runs end to end in the colour of its mark, in order"
+            "each edge runs end to end in the colour and width of its mark, in order"
         );
     }
 }

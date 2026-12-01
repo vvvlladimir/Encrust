@@ -361,6 +361,7 @@ impl Visit {
             edges: vec![EdgeMark {
                 edges: visited.rings.clone(),
                 colour: visited.colour,
+                width: crate::ui::theme::MARK_LINE_W,
             }],
         }
     }

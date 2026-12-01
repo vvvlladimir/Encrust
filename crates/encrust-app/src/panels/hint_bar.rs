@@ -243,10 +243,13 @@ fn cut_parts(parts: &PartsTool, keys: &Keys) -> Option<Vec<(String, String)>> {
             (keys.drag_with(&keys.alt), tr!("hint-cut-parts-give")),
         ]),
         PartsStep::Parts => Some(vec![(keys.click.clone(), tr!("hint-cut-parts-pick"))]),
-        PartsStep::Cuts if parts.cuts.chosen.is_some() => {
-            Some(vec![(keys.drag.clone(), tr!("hint-cut-line-move"))])
+        PartsStep::Cuts | PartsStep::Joints => {
+            let mut pairs = vec![(keys.click.clone(), tr!("hint-cut-parts-choose"))];
+            if parts.step == PartsStep::Cuts && parts.cuts.chosen.is_some() {
+                pairs.push((keys.drag.clone(), tr!("hint-cut-line-move")));
+            }
+            Some(pairs)
         }
-        PartsStep::Cuts | PartsStep::Joints => None,
     }
 }
 

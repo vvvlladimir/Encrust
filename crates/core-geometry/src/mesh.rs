@@ -26,6 +26,15 @@ impl Mesh {
         ))
     }
 
+    /// The edge face `from` shares with face `to`, in the order `from` winds it; `None` where
+    /// they share no two corners or either is out of range.
+    pub fn shared_edge(&self, from: usize, to: usize) -> Option<[u32; 2]> {
+        let (a, b) = (self.faces.get(from)?, self.faces.get(to)?);
+        (0..3)
+            .map(|at| [a[at], a[(at + 1) % 3]])
+            .find(|edge| edge.iter().all(|corner| b.contains(corner)))
+    }
+
     pub fn triangles(&self) -> impl Iterator<Item = Triangle> + '_ {
         (0..self.faces.len()).filter_map(|i| self.triangle(i))
     }
@@ -109,6 +118,14 @@ mod tests {
         let total: Scalar = mesh.triangles().map(|t| t.area()).sum();
         assert_eq!(mesh.triangles().count(), 2);
         assert!(total > 0.0);
+    }
+
+    #[test]
+    fn a_shared_edge_is_wound_as_its_first_face_winds_it() {
+        let quad = slanted_quad();
+        assert_eq!(quad.shared_edge(0, 1), Some([2, 0]));
+        assert_eq!(quad.shared_edge(1, 0), Some([0, 2]));
+        assert_eq!(quad.shared_edge(0, 9), None);
     }
 
     #[test]

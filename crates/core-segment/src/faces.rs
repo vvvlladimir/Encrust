@@ -41,13 +41,4 @@ impl<'m> FaceGraph<'m> {
             .iter()
             .map(|&other| other as usize)
     }
-
-    /// The edge `from` shares with `to`, in the order `from` winds it; `None` where they
-    /// share no two corners.
-    pub fn shared_edge(&self, from: usize, to: usize) -> Option<[u32; 2]> {
-        let (a, b) = (self.mesh.faces[from], self.mesh.faces[to]);
-        (0..3)
-            .map(|at| [a[at], a[(at + 1) % 3]])
-            .find(|edge| edge.iter().all(|corner| b.contains(corner)))
-    }
 }

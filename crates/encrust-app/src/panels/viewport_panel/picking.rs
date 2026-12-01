@@ -44,6 +44,24 @@ pub(super) fn surface_under(
     pick_surface(scene, camera, viewport, cursor, section::shown(window))
 }
 
+/// How far behind the surface under the cursor a line on it may lie and still be taken, as a
+/// share of the camera's distance: the rim of a hole is that surface's own edge.
+const BEHIND_SHARE: f32 = 0.02;
+
+/// Whether a point near `cursor` on screen lies no deeper than the surface under it.
+pub(super) fn seen_near(
+    window: &Window,
+    viewport: egui::Rect,
+    cursor: egui::Pos2,
+) -> impl Fn(Vec3) -> bool + use<> {
+    let camera = window.view.camera;
+    let forward = (camera.target - camera.eye()).normalize_or_zero();
+    let depth = move |point: Vec3| (point - camera.eye()).dot(forward);
+    let limit = surface_under(window, viewport, cursor)
+        .map(|(_, hit)| depth(hit.point) + camera.distance_mm * BEHIND_SHARE);
+    move |point| limit.is_none_or(|limit| depth(point) <= limit)
+}
+
 /// The face or cap under the cursor through the section this frame shows; see
 /// [`pick_material`].
 pub(super) fn material_under(

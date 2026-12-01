@@ -98,7 +98,9 @@ thread with `loops_between`, never during a stroke. The cut sends `PartCuts::Dra
 loop with its inward rings, so a painting edited by hand cuts as the found one would; a
 moved point drops a loop's rings, and a drawn loop has none. `--parts-loops` reads the same.
 The painted model is drawn as its parts' faces, level with the surface, in place of the model
-(`highlight::Painted`), as the Line mode's two sides are. `core-document`'s `read_shape` and
+(`highlight::Painted`), as the Line mode's two sides are. A ticked part takes the selection's
+colour and its border, kept with its patch, is marked as wide lines; past the Parts step so is
+every cut, hidden by the model, and only what is seen can be clicked. `core-document`'s `read_shape` and
 `painted_at` count the reading and the painting for the window's card and stop between steps.
 Nothing of the painting is written to a project; precision and the brush are `CutState`'s.
 

@@ -88,8 +88,10 @@ Part of [what Encrust can do](../features.md).
   them. Another precision chosen later paints it again. Progress and Cancel stand in a card at
   the window's foot. The list gives each part's size and says which do not fit the printer. Merge the selected parts, or paint by
   hand: a stroke carries the part picked, or the one it starts on, and Alt gives a part's
-  faces to the parts beside. Pointing at a row shows that part alone in its colour.
-  **Cuts**: the loop between each two parts; picking one brings the camera round to it and
+  faces to the parts beside. Pointing at a row shows that part alone in its colour. A click on
+  the model, at any step, selects the part under it, drawn as a selected model with its border lit.
+  **Cuts**: the loop between each two parts, a bright line; a click on it, here or at Joints,
+  selects it; picking one in the list brings the camera round to it and
   its points can be dragged over the model; removing one merges its two parts; Draw a cut
   adds a loop of your own. **Joints**: one set for every cut, or the selected cut's own.
   *Cut into N parts* runs off the drawing thread, its card counting the cuts made, with Cancel; the

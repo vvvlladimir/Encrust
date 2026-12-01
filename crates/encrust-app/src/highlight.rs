@@ -36,6 +36,8 @@ pub struct Painted {
 pub struct EdgeMark {
     pub edges: Vec<[Vec3; 2]>,
     pub colour: Color32,
+    /// How wide they are drawn, points.
+    pub width: f32,
 }
 
 /// Everything marked over the models this frame, drawn in the order it is listed.

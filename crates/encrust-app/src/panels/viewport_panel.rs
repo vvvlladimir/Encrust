@@ -5,6 +5,7 @@ use egui::{PointerButton, Sense};
 
 use crate::camera::OrbitCamera;
 use crate::cut::CutMode;
+use crate::cut::parts::PartsStep;
 use crate::drain::Placing;
 use crate::panels::Window;
 use crate::plate::BuildPlate;
@@ -16,6 +17,7 @@ use crate::workspace::Tool;
 mod bounds;
 mod cut_joint;
 mod cut_line;
+mod cut_loops;
 mod cut_parts;
 mod cut_spots;
 use bounds::draw_bounds;
@@ -92,7 +94,7 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> egui::Rect {
     let holding = !painting
         && (cut_spots::drag(window, rect, &pointer)
             || cut_line::drag_line_point(window, rect, &pointer)
-            || cut_parts::drag_cut_point(window, rect, &pointer));
+            || cut_loops::drag_cut_point(window, rect, &pointer));
     show_carrying(ui.ctx(), window);
     let drag = if carrying || holding {
         Drag::None
@@ -245,7 +247,11 @@ fn click(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, cursor: egui::Pos
             cut_line::add_line_point_under_cursor(window, rect, cursor, alt);
         }
         Tool::Cut if cut_parts::picks_part(window) => {
-            cut_parts::pick_part_under_cursor(window, rect, cursor);
+            let taken = cut_loops::choose_under_cursor(window, rect, cursor)
+                || cut_parts::pick_part_under_cursor(window, rect, cursor);
+            if !taken && window.tools.cut.parts.step != PartsStep::Parts {
+                select_under_cursor(window, rect, cursor, false);
+            }
         }
         Tool::Cut if window.tools.cut.mode == CutMode::Parts && window.tools.cut.picking_part => {
             mark_part_under_cursor(window, rect, cursor);
@@ -297,7 +303,7 @@ fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, poin
             CutMode::Line => cut_line::draw_line(ui, window, rect),
             CutMode::Parts => {
                 draw_part_mark(ui, window, rect);
-                cut_parts::draw_cuts(ui, window, rect);
+                cut_loops::draw_chosen(ui, window, rect);
                 cut_line::draw_line(ui, window, rect);
             }
         }

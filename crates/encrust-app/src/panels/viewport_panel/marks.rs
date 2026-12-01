@@ -3,13 +3,13 @@
 
 use core_geometry::Scalar;
 
-use super::repair;
+use super::{cut_loops, repair};
 use crate::camera::CameraTurn;
 use crate::panels::{Window, section};
 use crate::workspace::Tool;
 
 /// The seam where models meet, in every tool but the render view, then what the Repair tool
-/// found or the issues Check went to while the plate and the cut at `section_mm` stay put.
+/// found, the Cut tool's cuts or the issues Check went to while the plate and the cut at `section_mm` stay put.
 pub(super) fn marked(
     window: &Window,
     section_mm: Option<Scalar>,
@@ -34,6 +34,7 @@ fn by_tool(
     (rect, cursor): (egui::Rect, Option<egui::Pos2>),
 ) -> crate::highlight::Highlight {
     match *window.tool {
+        Tool::Cut => cut_loops::marked(window),
         Tool::Repair => repair::marked(window, rect, cursor),
         Tool::Check => window.tools.check.highlight(crate::check::Stage {
             plate: crate::preview::plate_fingerprint(&window.doc.scene),

@@ -46,6 +46,28 @@ impl PartFacts {
     }
 }
 
+/// What is read of one part's faces at once.
+#[derive(Debug, Clone)]
+struct PartRead {
+    facts: PartFacts,
+    faces: Vec<usize>,
+    border: Vec<[Vec3; 2]>,
+}
+
+impl PartRead {
+    const NONE: Self = Self {
+        facts: PartFacts::NONE,
+        faces: Vec::new(),
+        border: Vec::new(),
+    };
+
+    fn join(&mut self, mut other: Self) {
+        self.facts = self.facts.joined(other.facts);
+        self.faces.append(&mut other.faces);
+        self.border.append(&mut other.border);
+    }
+}
+
 /// A model's faces painted by part. A part is named by a label that holds through merges and
 /// brushing, so its colour stays; a label whose faces are all gone is no part.
 #[derive(Debug, Clone)]
@@ -57,7 +79,8 @@ pub struct Painting {
     part_of_face: Vec<u32>,
     facts: Vec<PartFacts>,
     patches: Vec<Option<Arc<Mesh>>>,
-    /// The labels whose faces changed since their facts and patch were read.
+    borders: Vec<Vec<[Vec3; 2]>>,
+    /// The labels whose faces changed since their facts, patch and border were read.
     stale: Vec<bool>,
     /// Counts every change of the faces, so loops know which painting they were found for.
     painted: u64,
@@ -73,6 +96,7 @@ impl Painting {
             part_of_face: Vec::new(),
             facts: Vec::new(),
             patches: Vec::new(),
+            borders: Vec::new(),
             stale: Vec::new(),
             painted: 0,
         };
@@ -108,6 +132,7 @@ impl Painting {
         self.part_of_face = segments.part_of_face;
         self.facts = vec![PartFacts::NONE; segments.count];
         self.patches = vec![None; segments.count];
+        self.borders = vec![Vec::new(); segments.count];
         self.stale = vec![true; segments.count];
         self.painted += 1;
         self.refresh();
@@ -133,6 +158,11 @@ impl Painting {
     /// The faces of part `label` as a mesh of their own, plate mm.
     pub fn patch(&self, label: u32) -> Option<&Arc<Mesh>> {
         self.patches.get(label as usize)?.as_ref()
+    }
+
+    /// The edges part `label` shares with the parts beside it, as their two ends, plate mm.
+    pub fn border(&self, label: u32) -> &[[Vec3; 2]] {
+        self.borders.get(label as usize).map_or(&[], Vec::as_slice)
     }
 
     /// Paints every part of `labels` with the first; answers whether any changed.
@@ -192,38 +222,54 @@ impl Painting {
             .find(|part| *part != label)
     }
 
-    /// Reads again the facts and patches of the parts whose faces changed: once a frame at
+    /// Reads again the facts, patches and borders of the parts whose faces changed: once a frame at
     /// most, not once a daub.
     pub fn refresh(&mut self) {
         if !self.stale.contains(&true) {
             return;
         }
-        let mesh = &self.paintable.mesh;
-        let stale = &self.stale;
-        let empty = || vec![(PartFacts::NONE, Vec::new()); stale.len()];
-        let read = (self.part_of_face.par_iter().enumerate())
-            .filter(|(_, part)| stale[**part as usize])
+        for (label, read) in self.read_stale().into_iter().enumerate() {
+            if std::mem::take(&mut self.stale[label]) {
+                self.facts[label] = read.facts;
+                self.patches[label] = patch(&self.paintable.mesh, read.faces, 0.0);
+                self.borders[label] = read.border;
+            }
+        }
+    }
+
+    /// What each part covers by label, read for the stale ones alone.
+    fn read_stale(&self) -> Vec<PartRead> {
+        let empty = || vec![PartRead::NONE; self.stale.len()];
+        (self.part_of_face.par_iter().enumerate())
+            .filter(|(_, part)| self.stale[**part as usize])
             .fold(empty, |mut read, (face, part)| {
-                let (facts, faces) = &mut read[*part as usize];
+                let mesh = &self.paintable.mesh;
+                let into = &mut read[*part as usize];
                 let corners = mesh.faces[face].map(|corner| mesh.vertices[corner as usize]);
-                *facts = corners.into_iter().fold(*facts, PartFacts::took);
-                facts.faces += 1;
-                faces.push(face);
+                into.facts = corners.into_iter().fold(into.facts, PartFacts::took);
+                into.facts.faces += 1;
+                into.faces.push(face);
+                into.border.extend(self.border_edges(face));
                 read
             })
             .reduce(empty, |mut into, from| {
-                for ((facts, faces), (more, mut others)) in into.iter_mut().zip(from) {
-                    *facts = facts.joined(more);
-                    faces.append(&mut others);
+                for (into, from) in into.iter_mut().zip(from) {
+                    into.join(from);
                 }
                 into
-            });
-        for (label, (facts, faces)) in read.into_iter().enumerate() {
-            if std::mem::take(&mut self.stale[label]) {
-                self.facts[label] = facts;
-                self.patches[label] = patch(mesh, faces, 0.0);
-            }
-        }
+            })
+    }
+
+    /// The edges of `face` that another part lies across.
+    fn border_edges(&self, face: usize) -> impl Iterator<Item = [Vec3; 2]> + '_ {
+        let Paintable {
+            mesh, adjacency, ..
+        } = &self.paintable;
+        let part = self.part_of_face[face];
+        (adjacency.neighbours(face).iter())
+            .filter(move |other| self.part_of_face[**other as usize] != part)
+            .filter_map(move |other| mesh.shared_edge(face, *other as usize))
+            .map(|edge| edge.map(|corner| mesh.vertices[corner as usize]))
     }
 
     /// The painting as parts numbered from 0 for finding the loops between them, with the

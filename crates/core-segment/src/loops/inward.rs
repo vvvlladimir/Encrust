@@ -32,7 +32,7 @@ pub(super) fn inward_edges(
                 }
                 for other in graph.neighbours(face) {
                     let beyond = distance.get(&other).is_some_and(|far| *far >= depth_mm);
-                    if let (true, Some(edge)) = (beyond, graph.shared_edge(other, face)) {
+                    if let (true, Some(edge)) = (beyond, graph.mesh.shared_edge(other, face)) {
                         edges.push(edge);
                     }
                 }

@@ -153,7 +153,7 @@ fn border_edges(graph: &FaceGraph<'_>, segments: &Segments) -> FastMap<[u32; 2],
             for other in graph.neighbours(face) {
                 let (mine, theirs) = (part[face], part[other]);
                 if mine < theirs
-                    && let Some(edge) = graph.shared_edge(face, other)
+                    && let Some(edge) = graph.mesh.shared_edge(face, other)
                 {
                     found
                         .entry([mine, theirs])

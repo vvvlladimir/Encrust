@@ -3109,6 +3109,7 @@ hint-supports-place = по модели, чтобы поставить подд�
 hint-supports-line = поставить их линией
 hint-cut-part = по части, чтобы отметить её
 hint-cut-parts-pick = по части, чтобы выбрать её
+hint-cut-parts-choose = по линии разреза или по части, чтобы выбрать
 hint-cut-parts-paint = раскрасить цветом части
 hint-cut-parts-give = отдать грани части соседним частям
 hint-gizmo-steps = за ручку шагами по 1 мм и 15°

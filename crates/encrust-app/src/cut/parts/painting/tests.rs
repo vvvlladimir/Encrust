@@ -134,3 +134,31 @@ fn a_patch_lies_level_with_the_surface_it_paints() {
         );
     }
 }
+
+#[test]
+fn a_parts_border_is_the_edges_another_part_lies_across() {
+    let mut painting = two_parts();
+    assert!(
+        (painting.parts()).all(|(label, _)| painting.border(label).is_empty()),
+        "cubes apart share no edge"
+    );
+
+    let label = (painting.part_at(Vec3::new(5.0, 5.0, 10.0))).expect("the first cube is painted");
+    painting.brush(Vec3::new(30.0, 10.0, 10.0), 1.0, label, false);
+    painting.refresh();
+
+    let border = painting.border(label).to_vec();
+    assert!(!border.is_empty(), "its faces on the second cube end there");
+    assert!(
+        (border.iter().flatten()).all(|at| at.x >= 20.0),
+        "only on the second cube"
+    );
+    let other = 1 - label;
+    assert!(
+        (border.iter()).all(|[from, to]| painting.border(other).contains(&[*to, *from])),
+        "the part across has the same edges, wound the other way"
+    );
+    painting.merge(&[label, other]);
+    painting.refresh();
+    assert!(painting.border(label).is_empty(), "one part has no border");
+}

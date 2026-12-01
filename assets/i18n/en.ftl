@@ -3038,6 +3038,7 @@ hint-supports-place = the model to place a support
 hint-supports-line = a line of them
 hint-cut-part = the part to mark
 hint-cut-parts-pick = a part to select it
+hint-cut-parts-choose = a cut line or a part to select it
 hint-cut-parts-paint = paint with a part
 hint-cut-parts-give = give a part's faces to the parts next to it
 hint-gizmo-steps = a handle in 1 mm and 15° steps
