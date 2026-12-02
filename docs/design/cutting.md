@@ -74,7 +74,17 @@ A **cut through** is the same sweep of the closed loop, turned anticlockwise.
 
 A **loop** is first walked over the welded model from point to point by `surface_path`; a
 step between surfaces no edge joins goes straight. `severed` (`core_geometry::sever`) then
-splits the model's own triangles along a smooth sheet through it, with no boolean (ADR 0473).
+splits the model's own triangles along that line, or else along a smooth sheet through it,
+with no boolean (ADR 0473, 0478).
+
+**Along the line** (`sever/on_line.rs`). Each point of the walk lies on a corner, an edge or in
+a face: within 1 µm of a corner or of a point made before it is that one, within 0.1 µm of an
+edge on it. A step along an edge goes through every point on it between, and a step back over
+the one before is dropped. Each face the line crosses or touches is parted along its runs and
+filled again. The sides are what stays joined across every edge but the line's, the line
+walked clockwise seen from over the sheet. It is not taken where a point lies 1 µm off the
+surface, a step has no face, a run crosses another in a face, an edge has one face, a shell
+the line is not on lies inside the ring, or the sides come out unsound; the sheet's split is.
 
 **The ring.** The loop is thinned to points at least 1/128 of its perimeter apart. Its normal
 is Newell's, the sum of its corners' cross products about their mean; under 10⁻⁴ of the
@@ -107,10 +117,28 @@ are halved and turned to the Delaunay side, each point made stands on the sheet,
 rings' own edges are never touched. Both sides take the same cap, one turned over. A triangle that passes
 through the model's surface by over 1 µm is halved, at most 24 rounds, and its inner points
 put 2 µm under it along the loop's normal; the round that passes least stands. Over 2 µm, the
-cut is made again on a sheet with half the surface's lean, then none, and the cleanest kept; a
-cut into parts goes on to the loop's next ring. Rings that
-cross each other, of a model that crosses itself, are filled one by one: the caps overlap, but
-leave no hole. A line that does not close is `SeverError::Open`.
+cut is made again on a sheet with half the surface's lean, then none, and the cleanest kept. A
+rim off the sheet with no field to read, the line's, lifts the inner points off it by the rim's
+heights carried in harmonically, 400 rounds at most; they are then faired in space with the rim
+held, each next to the rim put 2 µm under the surface at its rim points, and cleared square to
+the face they pass, each point made standing off the sheet as its neighbours do. A cap face on
+a face of the surface gives that face to the other side. Rings that cross each other, of a
+model that crosses itself, are filled one by one: the caps overlap, but leave no hole. A line
+that does not close is `SeverError::Open`.
+
+**The cap's field** (`sever/disc.rs`, `field.rs`, `fit.rs`; ADR 0478). A cut along the line
+makes one ring, capped in space, not on the plane. The ring is filled as a disc by cutting ears,
+shortest new side first, ears turning against the ring's Newell normal later and those with no
+area (under 10⁻⁶ of their longest side squared) last. A field fills a grid of at most 64 cells
+along the ring's longest side, 35 % of it, and three cells at least, past it. A cell within ¾
+of a cell of the surface holds the side of its nearest face, one for the part, nought for the
+rest; a cell inside the model, by winding number, starts at the nearest held value and is
+relaxed (ω 1.85, 400 sweeps, settled under 10⁻⁴); a cell outside is carried the mean of its
+neighbours three cells out. The disc's long edges, over two cells, are halved and turned to the
+Delaunay side where the edge turned to is not already one; its inner points then move to the
+half level by Newton steps of at most a cell and half way to their neighbours' mean along it, 100
+rounds at most, settled under 0.1 µm; a point the field does not reach walks to the nearest cell
+it does. Four rounds of halving and setting at most. The cap is then tucked and cleared as above.
 
 ## Preview
 

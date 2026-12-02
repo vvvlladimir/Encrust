@@ -1,7 +1,6 @@
 //! A model's surface painted into parts that print and glue well, seams in its folds and
 //! necks, and the loops a cut follows between them; see `docs/design/segmentation.md`.
 
-mod cheapest;
 mod count;
 mod eigen;
 mod error;

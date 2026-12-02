@@ -170,7 +170,7 @@ fn unpainted(error: SegmentError, id: ObjectId) -> ApplyError {
 }
 
 /// The loops between the parts `printed`, welded in plate mm, paints into at `precision`, in
-/// the order to cut them, each with the rings further into its part to try after it;
+/// the order to cut them, each as the one ring a drawn loop is kept as;
 /// [`ApplyError::NoParts`] where it has no faces.
 pub fn found_loops(
     printed: &Mesh,
@@ -181,14 +181,14 @@ pub fn found_loops(
     let painted = read_shape(printed, cancel, id)?;
     let painted = painted_at(&painted, precision, cancel, id)?;
     let loops = loops_between(printed, &painted);
-    Ok(loops.into_iter().map(|found| found.rings).collect())
+    Ok(loops.into_iter().map(|found| vec![found.line]).collect())
 }
 
-/// A loop between two parts to cut along, with the rings to try after it.
+/// A loop between two parts to cut along.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PartsLoop {
-    /// The loop, then the same loop further into its part, plate mm.
-    pub rings: Vec<CutLine>,
+    /// The loop, plate mm.
+    pub line: CutLine,
     /// The points of the loop to move it by, by index, rising; an arc's ends among them.
     pub handles: Vec<usize>,
     /// Whether the loop closes, rather than end on a part cut off before.
@@ -199,21 +199,16 @@ pub struct PartsLoop {
 
 /// The loops between the parts of `segments`, painted on `printed`, in the order to cut them.
 pub fn loops_between(printed: &Mesh, segments: &Segments) -> Vec<PartsLoop> {
-    let ring = |points: Vec<_>| CutLine {
-        points,
-        shape: LineShape::Loop,
-    };
     core_segment::cut_loops(printed, segments)
         .into_iter()
-        .map(|found| {
-            let mut rings = vec![ring(found.line)];
-            rings.extend(found.inward.into_iter().map(ring));
-            PartsLoop {
-                rings,
-                handles: found.handles,
-                closed: found.closed,
-                parts: found.parts,
-            }
+        .map(|found| PartsLoop {
+            line: CutLine {
+                points: found.line,
+                shape: LineShape::Loop,
+            },
+            handles: found.handles,
+            closed: found.closed,
+            parts: found.parts,
         })
         .collect()
 }

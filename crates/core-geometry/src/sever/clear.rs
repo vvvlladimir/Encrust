@@ -8,6 +8,7 @@ use crate::{Aabb, Bvh, FastMap, Mesh, Region, Scalar, Transform, Triangle, Vec3,
 
 use super::Over;
 use super::even::{Inner, inner};
+use super::membrane::tucked;
 use super::split::Split;
 
 /// A cap passing this far through the surface, mm, is rounding of the points they share.
@@ -33,6 +34,9 @@ struct Cleared<'a> {
     over: &'a Over,
     made: Vec<Vec3>,
     faces: Vec<[u32; 3]>,
+    /// For a cap faired off the sheet, the way the surface faces at each rim point: its points
+    /// are put back square to the surface, and kept under it beside the rim.
+    rim_normals: Option<&'a FastMap<u32, Vec3>>,
 }
 
 /// `made` and `faces`, over the points of `split`, halved where they pass through the model's
@@ -41,13 +45,14 @@ struct Cleared<'a> {
 pub(super) fn cleared(
     (split, over): (&Split, &Over),
     (made, faces): (Vec<Vec3>, Vec<[u32; 3]>),
-    fixed: bool,
+    (fixed, rim_normals): (bool, Option<&FastMap<u32, Vec3>>),
 ) -> (Vec<Vec3>, Vec<[u32; 3]>, Scalar) {
     let mut cap = Cleared {
         split,
         over,
         made,
         faces,
+        rim_normals,
     };
     let Some((near, bvh)) = cap.surface() else {
         return (cap.made, cap.faces, 0.0);
@@ -143,6 +148,12 @@ impl Cleared<'_> {
             under.entry(point).or_default().extend(passed);
         }
         self.sink(near, &under);
+        if let Some(normals) = self.rim_normals {
+            let vertices = &self.split.mesh.vertices;
+            let rim = |at: u32| vertices[at as usize];
+            let normal_at = |at: u32| normals.get(&at).copied().unwrap_or_default();
+            tucked(&self.faces, (count, &mut self.made), (rim, normal_at));
+        }
         again.resize(self.faces.len(), true);
         for found in through {
             again[found.face] = true;
@@ -195,15 +206,29 @@ impl Cleared<'_> {
         points
     }
 
-    /// Puts a point over `flat` on the sheet and answers its number.
-    fn make(&mut self, flat: Vec3) -> u32 {
-        self.made.push(self.over.onto(flat));
+    /// Puts a point in the middle of `between` and answers its number: on the sheet, or for a
+    /// faired cap off it by as much as they stand on the whole.
+    fn make(&mut self, between: &[u32]) -> u32 {
+        let points: Vec<Vec3> = between.iter().map(|at| self.point(*at)).collect();
+        let count = points.len().max(1) as Scalar;
+        let middle = points.iter().sum::<Vec3>() / count;
+        let lift_mm = if self.rim_normals.is_some() {
+            points
+                .iter()
+                .map(|at| self.over.height(*at))
+                .sum::<Scalar>()
+                / count
+        } else {
+            0.0
+        };
+        let along = self.over.looped.frame.along;
+        self.made.push(self.over.onto(middle) + along * lift_mm);
         (self.split.mesh.vertices.len() + self.made.len() - 1) as u32
     }
 
     fn halve(&mut self, edge: &Inner) -> u32 {
         let (a, b) = edge.edge;
-        let made = self.make(self.point(a).midpoint(self.point(b)));
+        let made = self.make(&[a, b]);
         for face in edge.faces {
             let before = self.faces[face];
             self.faces[face] = before.map(|at| if at == b { made } else { at });
@@ -215,7 +240,7 @@ impl Cleared<'_> {
 
     fn in_three(&mut self, face: usize) -> u32 {
         let [a, b, c] = self.faces[face];
-        let made = self.make(self.corners(face).into_iter().sum::<Vec3>() / 3.0);
+        let made = self.make(&[a, b, c]);
         self.faces[face] = [a, b, made];
         self.faces.extend([[b, c, made], [c, a, made]]);
         made
@@ -236,7 +261,9 @@ impl Cleared<'_> {
                 let beside = (off + normal * height).length();
                 if height > -INSIDE_MM && beside <= height.abs() + INSIDE_MM {
                     let lean = normal.dot(along);
-                    if lean.abs() > STEEP {
+                    if self.rim_normals.is_some() {
+                        *at -= normal * (height + INSIDE_MM);
+                    } else if lean.abs() > STEEP {
                         *at -= along * ((height + INSIDE_MM) / lean);
                     }
                 }

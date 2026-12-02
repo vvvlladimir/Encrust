@@ -79,11 +79,6 @@ so it stays on the paint; every 2 mm of it, closer on a loop under 16 mm, is a p
 Walked the shortest way between those points alone, a cut would take a bend's corner by up to
 2 mm on a figure; along the line it keeps within 0.3 mm of the paint.
 
-A part with one loop also gets the same loop moved into it (`loops/inward.rs`): the line
-where the distance over its faces from the border reaches a quarter, a half and the whole of
-the loop's radius. A loop round a fold sits on a saddle, and its film carried out flat can
-slice into the rest; a ring further along the limb is square to it.
-
 ## Drawn borders
 
 `outlines` (`outline.rs`) draws a painting with its borders through the faces, not round them.
@@ -98,9 +93,9 @@ is painted as, and so what the cut reads, is untouched.
 ## Cutting
 
 `Edit::Parts` cuts the drilled model in plate mm along each loop in turn, each on the piece
-its points lie nearest. A wave cuts the first waiting loop of every piece side by side. A
-loop's rings are tried in order. A loop no ring cuts waits for one second try at the end, as the first loop of a
-ring does; one that fails then is in `Report::Parts::failed`. The pieces stand where they
+its points lie nearest. A wave cuts the first waiting loop of every piece side by side, along
+its line alone (ADR 0478). A loop that cuts nothing waits for one second try at the end, as the
+first loop of a ring does; one that fails then is in `Report::Parts::failed`. The pieces stand where they
 were cut, mended where unsound (ADR 0211), with loose dowels in a row beside them.
 
 ## In the window
@@ -111,8 +106,8 @@ precision set; another precision is painted off the thread too, the painting sta
 it comes, and kept to go back to. Merging and the brush relabel faces, and a part keeps its
 label, so its colour, through both. Each change finds the loops again off the
 thread with `loops_between`, never during a stroke. The cut sends `PartCuts::Drawn`, each
-loop with its inward rings, so a painting edited by hand cuts as the found one would; a
-moved point drops a loop's rings, and a drawn loop has none. `--parts-loops` reads the same.
+loop as one ring, so a painting edited by hand cuts as the found one would; a ring after the
+first, of a project saved before ADR 0478, is not cut along. `--parts-loops` reads the same.
 The painted model is drawn as its parts' faces, level with the surface, in place of the model
 (`highlight::Painted`), as the Line mode's two sides are. A ticked part takes the selection's
 colour, and at the Parts step its border as drawn, kept with its patch, is marked as wide lines; past it

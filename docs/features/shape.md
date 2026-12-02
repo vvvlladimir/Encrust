@@ -69,8 +69,8 @@ Part of [what Encrust can do](../features.md).
   While the line is drawn the model is washed in two colours, the part and the rest, and a
   loop shows its film, all read off the drawing thread. A closed line cuts **Across** a
   smooth sheet or **Through**. A knife along an open line, through the whole model as it is
-  seen; a loop round a wrist, neck or belt, cut along a smooth sheet spanned over it, which
-  cuts off the smaller side and leaves the rest of the model whole; or a loop pressed straight through. Hollow models are cut
+  seen; a loop round a wrist, neck or belt, cut along the line itself and closed by a smooth
+  cap spanned over it, which cuts off the smaller side and leaves the rest of the model whole; or a loop pressed straight through. Hollow models are cut
   with their cavity. A line that crosses itself, or cuts nothing off, is refused. Every
   joint but a dovetail joins the two sides, a key following the seam, all standing the one way
   the part comes off; a key gets shorter, down to half, where there is no
@@ -80,7 +80,8 @@ Part of [what Encrust can do](../features.md).
   only.
 - **Cut into parts**, from the command line and an agent: the model is painted into the parts
   it is made of — head, arms, legs — by its folds, its necks and where it thins, and each is
-  cut off along a loop round its join, joined by the joint chosen. Low, middle or high
+  cut off along the border painted round its join, closed inside by a cap that bends
+  with a bent knee or elbow rather than passing out through it, joined by the joint chosen. Low, middle or high
   precision gives fewer or more parts. A loop that cannot cut its part off is named and the
   two parts are left joined; a model that comes to one part is refused.
 - In the window's Parts mode, three steps. **Parts**: choose Low, Middle or High precision and

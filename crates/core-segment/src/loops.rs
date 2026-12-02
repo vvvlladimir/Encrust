@@ -9,10 +9,8 @@ use crate::order::cutting_order;
 use crate::segmentation::Segments;
 
 mod even;
-mod inward;
 
 use even::evened;
-use inward::inward_edges;
 
 /// How far apart the points to move a loop by are, mm, at most.
 const LOOP_STEP_MM: Scalar = 2.0;
@@ -33,9 +31,6 @@ pub struct PartLoop {
     /// Whether `line` closes; an arc ends where a part cut off before met this one, and the
     /// walk over the cut surface closes it.
     pub closed: bool,
-    /// The same loop moved into the part, further each, to try in turn where the film over
-    /// `line` would slice into the rest, as at a limb's slanted join.
-    pub inward: Vec<Vec<Vec3>>,
     /// The part it takes off, then the one it borders along most of its length.
     pub parts: [u32; 2],
 }
@@ -49,25 +44,17 @@ pub fn cut_loops(mesh: &Mesh, segments: &Segments) -> Vec<PartLoop> {
     let mut loops = Vec::new();
     for part in cutting_order(&parted.neighbours, &parted.areas_mm2) {
         gone[part as usize] = true;
-        let chains = chained(&parted.edges_left(part, &gone));
-        let lone = chains.len() == 1;
-        for chain in chains {
+        for chain in chained(&parted.edges_left(part, &gone)) {
             let beside = chain.beside;
             let line = parted.points_of(&chain);
             let handles = handles(&line, chain.closed);
             if handles.len() < 3 {
                 continue;
             }
-            let inward = if lone {
-                parted.inward_rings((part, beside), &gone, perimeter_mm(&line))
-            } else {
-                Vec::new()
-            };
             loops.push(PartLoop {
                 line,
                 handles,
                 closed: chain.closed,
-                inward,
                 parts: [part, beside],
             });
         }
@@ -78,12 +65,10 @@ pub fn cut_loops(mesh: &Mesh, segments: &Segments) -> Vec<PartLoop> {
 /// A mesh painted into parts, read for the borders between them.
 struct Parted<'m> {
     graph: FaceGraph<'m>,
-    part_of_face: &'m [u32],
     /// The edges between two parts, keyed lower part first, wound as its faces wind them.
     borders: FastMap<[u32; 2], Vec<[u32; 2]>>,
     neighbours: Vec<Vec<u32>>,
     areas_mm2: Vec<Scalar>,
-    faces_of: Vec<Vec<usize>>,
     bvh: Bvh,
 }
 
@@ -97,18 +82,14 @@ impl<'m> Parted<'m> {
             neighbours[*b as usize].push(*a);
         }
         let mut areas_mm2 = vec![0.0; segments.count];
-        let mut faces_of: Vec<Vec<usize>> = vec![Vec::new(); segments.count];
         for (face, part) in segments.part_of_face.iter().enumerate() {
             areas_mm2[*part as usize] += graph.areas_mm2[face];
-            faces_of[*part as usize].push(face);
         }
         Self {
             graph,
-            part_of_face: &segments.part_of_face,
             borders,
             neighbours,
             areas_mm2,
-            faces_of,
             bvh: Bvh::build(mesh),
         }
     }
@@ -123,32 +104,6 @@ impl<'m> Parted<'m> {
                 let pair = [part.min(other), part.max(other)];
                 (self.borders[&pair].iter())
                     .map(move |&[from, to]| (if flipped { [to, from] } else { [from, to] }, other))
-            })
-            .collect()
-    }
-
-    /// `part`'s one loop moved into it at each of the depths, beside `beside`, the loop
-    /// `perimeter_mm` round; a depth the part does not reach gives none.
-    fn inward_rings(
-        &self,
-        (part, beside): (u32, u32),
-        gone: &[bool],
-        perimeter_mm: Scalar,
-    ) -> Vec<Vec<Vec3>> {
-        let left = |other: u32| !gone[other as usize];
-        let faces = (
-            part,
-            self.faces_of[part as usize].as_slice(),
-            &left as &dyn Fn(u32) -> bool,
-        );
-        let radius_mm = perimeter_mm / std::f32::consts::TAU;
-        (inward_edges(&self.graph, self.part_of_face, faces, radius_mm).iter())
-            .filter_map(|ring| {
-                let tagged: Vec<([u32; 2], u32)> =
-                    ring.iter().map(|edge| (*edge, beside)).collect();
-                let longest =
-                    (chained(&tagged).into_iter()).max_by_key(|chain| chain.corners.len())?;
-                Some(self.points_of(&longest)).filter(|points| points.len() >= 3)
             })
             .collect()
     }

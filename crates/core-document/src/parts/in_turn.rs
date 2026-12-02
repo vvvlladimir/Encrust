@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use core_edit::{CutLine, ObjectId};
-use core_geometry::{Bvh, CLEAN_MM, Mesh, Scalar};
+use core_geometry::{Bvh, Mesh, Scalar};
 use core_volume::{Cancel, LineCut, Step};
 use rayon::prelude::*;
 
@@ -31,9 +31,9 @@ pub(super) struct Cutting<T> {
 }
 
 /// `printed` cut along each of `loops` in waves: each wave cuts the first loop waiting on each
-/// piece, side by side, trying its rings in turn, and `join` makes its sides of the cut. A loop
-/// none of whose rings leaves something on both sides waits for one second try at the end, as a
-/// ring's first loop does; one that fails then is told.
+/// piece, side by side, along its line, and `join` makes its sides of the cut. A loop that
+/// leaves nothing on one side waits for one second try at the end, as a ring's first loop does;
+/// one that fails then is told.
 pub(super) fn cut_in_turn<T: Send + Sync>(
     printed: Mesh,
     loops: &[Vec<CutLine>],
@@ -83,39 +83,16 @@ pub(super) fn cut_in_turn<T: Send + Sync>(
     Ok(cutting)
 }
 
-/// `piece` cut along the first of `rings` that cuts it cleanly, or else the cleanest; the last
-/// ring's error where none cuts it.
+/// `piece` cut along a loop's line, the first of `rings`: a ring after it, of a project saved
+/// when one was tried further in, would leave the line drawn.
 fn first_cut(
     piece: &Mesh,
     rings: &[CutLine],
     cancel: Cancel<'_>,
     id: ObjectId,
 ) -> Result<LineCut, ApplyError> {
-    let mut failed = ApplyError::LineMissed(id);
-    let mut best: Option<LineCut> = None;
-    for ring in rings {
-        match line_cut(piece, ring, cancel, id) {
-            Ok(cut) => {
-                let is_clean = cut.proud_mm <= CLEAN_MM;
-                if best
-                    .as_ref()
-                    .is_none_or(|best| cut.proud_mm < best.proud_mm)
-                {
-                    best = Some(cut);
-                }
-                if is_clean {
-                    break;
-                }
-            }
-            Err(
-                error @ (ApplyError::LineMissed(_)
-                | ApplyError::BadLine { .. }
-                | ApplyError::NotSolid(_)),
-            ) => failed = error,
-            Err(other) => return Err(other),
-        }
-    }
-    best.ok_or(failed)
+    let line = rings.first().ok_or(ApplyError::LineMissed(id))?;
+    line_cut(piece, line, cancel, id)
 }
 
 impl<T> Cutting<T> {

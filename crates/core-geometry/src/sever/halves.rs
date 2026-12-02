@@ -42,6 +42,8 @@ pub(super) fn halves(
     up: Vec3,
 ) -> Result<Severed, SeverError> {
     let mut is_part = sides.is_part.clone();
+    let unfolded = cap.unfolded(split, &mut is_part);
+    let cap = &unfolded;
     let mut upper = side(split, &is_part, true);
     cap.close(split, &mut upper, true);
     if nested(split, sides, &mut is_part, &upper.mesh) {
@@ -134,6 +136,40 @@ fn side(split: &Split, is_part: &[bool], part: bool) -> Side {
 }
 
 impl Cap {
+    /// The cap without the faces it shares with the surface, each such face of the surface
+    /// given to the other side: a line that runs round a face's corner along two of its edges
+    /// caps onto that face, and runs along its third instead.
+    fn unfolded(&self, split: &Split, is_part: &mut [bool]) -> Self {
+        let first = split.mesh.vertices.len() as u32;
+        let key = |face: &[u32; 3]| {
+            let mut corners = *face;
+            corners.sort_unstable();
+            corners
+        };
+        let on_rim: FastMap<[u32; 3], usize> = (self.faces.iter().enumerate())
+            .filter(|(_, face)| face.iter().all(|at| *at < first))
+            .map(|(at, face)| (key(face), at))
+            .collect();
+        let mut shared = vec![false; self.faces.len()];
+        if !on_rim.is_empty() {
+            for (face, corners) in split.mesh.faces.iter().enumerate() {
+                if let Some(&at) = on_rim.get(&key(corners)).filter(|at| !shared[**at]) {
+                    shared[at] = true;
+                    is_part[face] = !is_part[face];
+                }
+            }
+        }
+        let faces = (self.faces.iter().zip(&shared))
+            .filter(|(_, shared)| !**shared)
+            .map(|(face, _)| *face)
+            .collect();
+        Self {
+            made: self.made.clone(),
+            faces,
+            proud_mm: self.proud_mm,
+        }
+    }
+
     /// Puts the cap on `side`, turned down where it closes the part.
     fn close(&self, split: &Split, side: &mut Side, down: bool) {
         let first = split.mesh.vertices.len() as u32;
@@ -162,4 +198,32 @@ fn part_faces(mesh: &Mesh, split: &Split, is_part: &[bool]) -> Vec<usize> {
         area[*parent as usize] += if *part { size } else { -size };
     }
     (0..area.len()).filter(|face| area[*face] > 0.0).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Mesh;
+
+    #[test]
+    fn a_cap_face_on_a_face_of_the_surface_goes_and_the_face_changes_side() {
+        let vertices = vec![Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::ONE];
+        let split = Split {
+            mesh: Mesh::new(vertices, vec![[0, 1, 2], [1, 3, 2]]),
+            parent: vec![0, 1],
+            over: vec![true, true],
+            segments: Vec::new(),
+        };
+        let cap = Cap {
+            made: Vec::new(),
+            faces: vec![[0, 2, 1], [1, 2, 3]],
+            proud_mm: 0.0,
+        };
+        let mut is_part = vec![true, true];
+
+        let unfolded = cap.unfolded(&split, &mut is_part);
+
+        assert_eq!(unfolded.faces.len(), 0, "both lie on faces of the surface");
+        assert_eq!(is_part, [false, false], "which go to the other side");
+    }
 }

@@ -89,7 +89,7 @@ impl Cuts {
             return;
         }
         for (old, new) in self.found.iter_mut().zip(found) {
-            if !old.moved && (old.course != new.course || old.inward != new.inward) {
+            if !old.moved && old.course != new.course {
                 let joints = old.joints.take();
                 *old = PartCut { joints, ..new };
             }

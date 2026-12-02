@@ -21,12 +21,10 @@ use crate::cut::{CLOSED_POINTS, DrawnLine};
 use crate::job::{LoopsJob, Walk, WalkJob, spawn_loops, spawn_walk};
 use crate::scene::SceneObject;
 
-/// One cut into parts: a loop and the rings to try after it.
+/// One cut into parts: a loop.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PartCut {
     course: Course,
-    /// The same loop further into its part, to try after it; none once it is moved.
-    inward: Vec<CutLine>,
     /// The parts it parts by label, the one it takes off first; none for one drawn by hand.
     pub parts: Option<[u32; 2]>,
     /// Its own joints, where they are not those of every cut.
@@ -40,20 +38,16 @@ pub struct PartCut {
 impl PartCut {
     /// Along the border `found` runs on, parting `parts` by label.
     fn found(found: PartsLoop, parts: [u32; 2]) -> Self {
-        let mut rings = found.rings.into_iter();
-        let line = rings.next().map(|ring| ring.points).unwrap_or_default();
         Self::of(
-            Course::along(&line, &found.handles, found.closed),
-            rings.collect(),
+            Course::along(&found.line.points, &found.handles, found.closed),
             Some(parts),
         )
     }
 
-    fn of(course: Course, inward: Vec<CutLine>, parts: Option<[u32; 2]>) -> Self {
+    fn of(course: Course, parts: Option<[u32; 2]>) -> Self {
         Self {
             painted: course.points().to_vec(),
             course,
-            inward,
             parts,
             joints: None,
             moved: false,
@@ -71,15 +65,12 @@ impl PartCut {
         self.course.points()
     }
 
-    /// The loop, then the rings to try after it.
+    /// The loop, as the one ring a drawn loop is kept as.
     fn rings(&self) -> Vec<CutLine> {
-        let loop_ = CutLine {
+        vec![CutLine {
             points: self.course.line().to_vec(),
             shape: LineShape::Loop,
-        };
-        std::iter::once(loop_)
-            .chain(self.inward.iter().cloned())
-            .collect()
+        }]
     }
 }
 
@@ -224,13 +215,11 @@ impl Cuts {
         None
     }
 
-    /// Moves point `point` of cut `cut` to plate point `at`; the rings found further in no
-    /// longer follow it.
+    /// Moves point `point` of cut `cut` to plate point `at`.
     pub(super) fn move_point(&mut self, (cut, point): (usize, usize), at: Vec3) {
         let Some(cut) = self.get_mut(cut).filter(|cut| point < cut.points().len()) else {
             return;
         };
-        cut.inward.clear();
         cut.course.move_point(point, at);
         cut.moved = true;
     }
@@ -258,7 +247,6 @@ impl Cuts {
         let count = cut.points().len();
         if count > CLOSED_POINTS && point < count {
             cut.course.remove_point(point);
-            cut.inward.clear();
             cut.moved = true;
         }
     }
@@ -275,7 +263,7 @@ impl Cuts {
         let points = line.points_on(object);
         line.clear();
         self.drawing = false;
-        Some(PartCut::of(Course::new(points, true), Vec::new(), None))
+        Some(PartCut::of(Course::new(points, true), None))
     }
 
     pub(super) fn set_joints(&mut self, index: usize, joints: Option<Joints>) {
@@ -289,7 +277,7 @@ impl Cuts {
         self.chosen = Some(self.len() - 1);
     }
 
-    /// Each cut's loop and the rings to try after it.
+    /// Each cut's loop.
     pub(super) fn loops(&self) -> Vec<Vec<CutLine>> {
         self.iter().map(PartCut::rings).collect()
     }

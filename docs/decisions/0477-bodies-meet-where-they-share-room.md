@@ -1,6 +1,6 @@
 # 0477. Keep a cut's cap inside the model, and take bodies to meet only where they share room
 
-- **Status:** Proposed
+- **Status:** Proposed; its rings further in superseded by 0478
 - **Date:** 2026-12-01
 
 ## Context

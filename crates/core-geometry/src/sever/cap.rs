@@ -1,16 +1,28 @@
 //! What closes both sides over a cut: the rings it runs along filled on the sheet.
 
 use crate::section::{closed_rings, fill_rings};
-use crate::{FastMap, Scalar, Vec2, Vec3, triangulate};
+use crate::{FastMap, Mesh, Scalar, Vec2, Vec3, Winding, triangulate};
 
 use super::clear::cleared;
 use super::contour::{Contours, Sides};
+use super::disc::disc;
 use super::even::evened;
+use super::field::Field;
+use super::fit::fitted;
+use super::membrane::{faired, lifts, tucked};
 use super::split::Split;
 use super::{Over, SeverError};
 
-/// The longest edge inside a cap, in the sheet's cells.
+/// A cap standing off the sheet by more than this anywhere, mm, has a rim off it: one along
+/// the line walked, faired to keep inside the model.
+const OFF_SHEET_MM: Scalar = 1e-3;
+
+/// The longest edge inside a cap, in the sheet's cells, and in the field's.
 const LONGEST_CELLS: Scalar = 3.0;
+const FIELD_CELLS: Scalar = 2.0;
+
+/// Rounds of halving a cap on the field and setting it on the field again, at most.
+const REFITS: usize = 4;
 
 /// A cap over the points of a split mesh and `made`, numbered after them, facing up.
 pub(super) struct Cap {
@@ -20,12 +32,13 @@ pub(super) struct Cap {
     pub proud_mm: Scalar,
 }
 
-/// The cap over the lines `sides` cuts along.
+/// The cap over the lines `sides` cuts along; where `model` is read for what is inside it and
+/// the cut is one ring, a disc set on the field between the sides.
 pub(super) fn cap(
     split: &Split,
-    contours: &Contours,
-    sides: &Sides,
+    (contours, sides): (&Contours, &Sides),
     over: &Over,
+    model: Option<(&Mesh, &Winding)>,
 ) -> Result<Cap, SeverError> {
     let segments: Vec<(u32, u32)> = (split.segments.iter().zip(&contours.of_segment))
         .filter(|(_, line)| sides.cuts[**line as usize])
@@ -34,6 +47,11 @@ pub(super) fn cap(
     let (rings, open) = closed_rings(&segments);
     if open > 0 {
         return Err(SeverError::Open);
+    }
+    if let (Some(model), [ring]) = (model, rings.as_slice())
+        && let Some(cap) = on_field(split, (ring, &segments), (sides, over, model))
+    {
+        return Ok(cap);
     }
     let frame = &over.looped.frame;
     let count = split.mesh.vertices.len();
@@ -52,11 +70,98 @@ pub(super) fn cap(
     if !crossing {
         evened(&mut flat, &mut faces, LONGEST_CELLS * over.sheet.cell_mm);
     }
-    let made = (flat[count..].iter())
-        .map(|point| over.onto(frame.lift(*point, 0.0)))
-        .collect();
-    let (made, faces, proud_mm) = cleared((split, over), (made, faces), crossing);
+    let (made, rim_normals) = inner_points((split, over), &flat[count..], &faces);
+    let (made, faces, proud_mm) = cleared(
+        (split, over),
+        (made, faces),
+        (crossing, rim_normals.as_ref()),
+    );
     Ok(Cap {
+        made,
+        faces,
+        proud_mm,
+    })
+}
+
+/// The points a cap's `faces` make over `flat`, numbered after those of `split`: on the sheet,
+/// or where the rim is off it, faired to it and kept under the surface beside it, with the way
+/// the surface faces at each rim point.
+fn inner_points(
+    (split, over): (&Split, &Over),
+    flat: &[Vec2],
+    faces: &[[u32; 3]],
+) -> (Vec<Vec3>, Option<FastMap<u32, Vec3>>) {
+    let frame = &over.looped.frame;
+    let on_sheet = flat.iter().map(|point| over.onto(frame.lift(*point, 0.0)));
+    let first = split.mesh.vertices.len() as u32;
+    let rim = |at: u32| split.mesh.vertices[at as usize];
+    let lifts = lifts(faces, (first, flat.len()), |at| over.height(rim(at)));
+    if lifts.iter().all(|lift_mm| lift_mm.abs() <= OFF_SHEET_MM) {
+        return (on_sheet.collect(), None);
+    }
+    let mut made: Vec<Vec3> = (on_sheet.zip(lifts))
+        .map(|(point, lift_mm)| point + frame.along * lift_mm)
+        .collect();
+    faired(faces, (first, &mut made), rim);
+    let normals = split.normals_at(faces, first);
+    let normal_at = |at: u32| normals.get(&at).copied().unwrap_or_default();
+    tucked(faces, (first, &mut made), (rim, normal_at));
+    (made, Some(normals))
+}
+
+/// The cap over `ring`, the one ring a cut along the line makes, a disc set on the field between
+/// the sides; none where the field cannot be read there.
+fn on_field(
+    split: &Split,
+    (ring, segments): (&[u32], &[(u32, u32)]),
+    (sides, over, model): (&Sides, &Over, (&Mesh, &Winding)),
+) -> Option<Cap> {
+    let mut points: Vec<Vec3> = (ring.iter())
+        .map(|at| split.mesh.vertices[*at as usize])
+        .collect();
+    let field = Field::of((&split.mesh, &sides.is_part), model, &points)?;
+    let corners: Vec<u32> = (0..ring.len() as u32).collect();
+    let mut local = disc(&corners, &points);
+    let rim_count = ring.len();
+    let longest_mm = FIELD_CELLS * field.cell_mm;
+    for _ in 0..REFITS {
+        let before = local.len();
+        evened(&mut points, &mut local, longest_mm);
+        if before == local.len() && points.len() > rim_count {
+            break;
+        }
+        let (rim, made) = points.split_at_mut(rim_count);
+        fitted(
+            &local,
+            (rim_count as u32, made),
+            |at| rim[at as usize],
+            &field,
+        );
+    }
+    let first = split.mesh.vertices.len() as u32;
+    let global = |at: u32| {
+        (at.checked_sub(rim_count as u32)).map_or_else(|| ring[at as usize], |made| first + made)
+    };
+    let mut faces: Vec<[u32; 3]> = local.iter().map(|face| face.map(global)).collect();
+    if !covers(&faces, segments) {
+        for face in &mut faces {
+            face.swap(1, 2);
+        }
+    }
+    if !covers(&faces, segments) {
+        return None;
+    }
+    // The face under the cut walks it with the material on its right, seen from over it.
+    for face in &mut faces {
+        face.swap(1, 2);
+    }
+    let mut made = points.split_off(rim_count);
+    let rim = |at: u32| split.mesh.vertices[at as usize];
+    let normals = split.normals_at(&faces, first);
+    let normal_at = |at: u32| normals.get(&at).copied().unwrap_or_default();
+    tucked(&faces, (first, &mut made), (rim, normal_at));
+    let (made, faces, proud_mm) = cleared((split, over), (made, faces), (false, Some(&normals)));
+    Some(Cap {
         made,
         faces,
         proud_mm,

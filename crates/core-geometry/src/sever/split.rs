@@ -75,6 +75,31 @@ pub(super) fn split(refined: Refined, over: &Over) -> Split {
 }
 
 impl Split {
+    /// The way the surface faces at each of its points a cap's `faces` have, those before
+    /// `first_made`: the mean of the faces at it, by area.
+    pub fn normals_at(&self, faces: &[[u32; 3]], first_made: u32) -> FastMap<u32, Vec3> {
+        let mut normals: FastMap<u32, Vec3> = FastMap::default();
+        for at in faces.iter().flatten().filter(|at| **at < first_made) {
+            normals.insert(*at, Vec3::ZERO);
+        }
+        for ids in &self.mesh.faces {
+            if !ids.iter().any(|at| normals.contains_key(at)) {
+                continue;
+            }
+            let [a, b, c] = ids.map(|at| self.mesh.vertices[at as usize]);
+            let normal = (b - a).cross(c - a);
+            for at in ids {
+                if let Some(sum) = normals.get_mut(at) {
+                    *sum += normal;
+                }
+            }
+        }
+        for normal in normals.values_mut() {
+            *normal = normal.normalize_or_zero();
+        }
+        normals
+    }
+
     fn push(&mut self, face: [u32; 3], parent: u32, over: bool) {
         self.mesh.faces.push(face);
         self.parent.push(parent);
