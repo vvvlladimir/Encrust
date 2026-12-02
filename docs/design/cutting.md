@@ -138,7 +138,8 @@ neighbours three cells out. The disc's long edges, over two cells, are halved an
 Delaunay side where the edge turned to is not already one; its inner points then move to the
 half level by Newton steps of at most a cell and half way to their neighbours' mean along it, 100
 rounds at most, settled under 0.1 µm; a point the field does not reach walks to the nearest cell
-it does. Four rounds of halving and setting at most. The cap is then tucked and cleared as above.
+it does. Four rounds of halving and setting at most. The grid's creases are then smoothed out by
+30 passes of Taubin's pair (½ in, 0.53 out), the rim held, and the cap tucked and cleared as above.
 
 ## Preview
 

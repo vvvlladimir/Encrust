@@ -8,7 +8,7 @@ use super::contour::{Contours, Sides};
 use super::disc::disc;
 use super::even::evened;
 use super::field::Field;
-use super::fit::fitted;
+use super::fit::{fitted, smoothed};
 use super::membrane::{faired, lifts, tucked};
 use super::split::Split;
 use super::{Over, SeverError};
@@ -138,6 +138,8 @@ fn on_field(
             &field,
         );
     }
+    let (rim, made) = points.split_at_mut(rim_count);
+    smoothed(&local, (rim_count as u32, made), |at| rim[at as usize]);
     let first = split.mesh.vertices.len() as u32;
     let global = |at: u32| {
         (at.checked_sub(rim_count as u32)).map_or_else(|| ring[at as usize], |made| first + made)
