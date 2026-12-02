@@ -1,5 +1,6 @@
 //! A model cut along loops in waves, each loop on the piece it lies on.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use core_edit::{CutLine, ObjectId};
@@ -21,7 +22,8 @@ pub(super) struct Sides<T> {
 
 /// The pieces cut so far and what was made of each cut.
 pub(super) struct Cutting<T> {
-    pub pieces: Vec<Mesh>,
+    /// Shared with what `join` keeps of a piece, so that keeping one copies nothing.
+    pub pieces: Vec<Arc<Mesh>>,
     /// Built for a piece on the first ask, dropped when it is cut.
     bvhs: Vec<Option<Bvh>>,
     /// What was made of each loop that cut something off, with its place in the loops.
@@ -37,12 +39,12 @@ pub(super) struct Cutting<T> {
 pub(super) fn cut_in_turn<T: Send + Sync>(
     printed: Mesh,
     loops: &[Vec<CutLine>],
-    join: &(impl Fn(usize, &Mesh, LineCut) -> Sides<T> + Sync),
+    join: &(impl Fn(usize, &Arc<Mesh>, LineCut) -> Sides<T> + Sync),
     cancel: Cancel<'_>,
     id: ObjectId,
 ) -> Result<Cutting<T>, ApplyError> {
     let mut cutting = Cutting {
-        pieces: vec![printed],
+        pieces: vec![Arc::new(printed)],
         bvhs: vec![None],
         made: Vec::new(),
         failed: Vec::new(),
@@ -127,9 +129,9 @@ impl<T> Cutting<T> {
     ) -> Result<(), ApplyError> {
         match result {
             Ok(sides) => {
-                self.pieces[piece] = sides.below;
+                self.pieces[piece] = Arc::new(sides.below);
                 self.bvhs[piece] = None;
-                self.pieces.push(sides.above);
+                self.pieces.push(Arc::new(sides.above));
                 self.bvhs.push(None);
                 self.made.push((at, sides.made));
             }

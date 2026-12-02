@@ -2,6 +2,7 @@
 //! the piece it lies on, cuts on separate pieces side by side (`docs/design/segmentation.md`).
 
 use std::ops::ControlFlow;
+use std::sync::Arc;
 
 use core_edit::{CutLine, Joints, LineShape, ObjectId, PartCuts, PartsPrecision};
 use core_geometry::{BoundingVolume, DEFAULT_WELD_TOLERANCE, Mesh, weld};
@@ -63,7 +64,7 @@ pub fn cut_into_parts(
         PartCuts::Found { precision } => found_loops(&printed, *precision, cancel.unwatched(), id)?,
         PartCuts::Drawn { loops } => loops.clone(),
     };
-    let join = |at: usize, piece: &Mesh, cut: LineCut| {
+    let join = |at: usize, piece: &Arc<Mesh>, cut: LineCut| {
         let own = asked.own_joints.get(at).and_then(Option::as_ref);
         let joints = own.unwrap_or(&asked.joints);
         let CutJoined {
@@ -83,7 +84,10 @@ pub fn cut_into_parts(
     let made = || done.made.iter().map(|(_, made)| made);
     let short = |fit: &Fit| fit.placed < fit.asked || !fit.changes.is_empty();
     let loose = made().flat_map(|(loose, ..)| loose.clone()).collect();
-    let pieces = laid_out(done.pieces, loose);
+    let pieces = (done.pieces.into_iter())
+        .map(Arc::unwrap_or_clone)
+        .collect();
+    let pieces = laid_out(pieces, loose);
     let mended = pieces.iter().filter(|piece| piece.mended).count();
     let report = Report::Parts {
         parts,
@@ -105,12 +109,12 @@ pub fn joinable_parts(
     cancel: Cancel<'_>,
     id: ObjectId,
 ) -> Result<Vec<Option<Result<Joinable, JointError>>>, ApplyError> {
-    let hold = |_: usize, piece: &Mesh, cut: LineCut| {
+    let hold = |_: usize, piece: &Arc<Mesh>, cut: LineCut| {
         let PartedOff { part, rest } = cut.parted;
         let sides = (rest.clone(), part.clone());
         let seam = (cut.toward_part, &cut.seam);
         Sides {
-            made: joinable_along(piece.clone(), sides, seam),
+            made: joinable_along(Arc::clone(piece), sides, seam),
             below: rest,
             above: part,
         }

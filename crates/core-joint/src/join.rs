@@ -1,4 +1,4 @@
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use core_csg::Solid;
 use core_geometry::{Cut, Mesh, Plane, Scalar, Vec3};
@@ -160,7 +160,7 @@ pub fn joinable(printed: Mesh, solid: Option<Mesh>, plane: Plane) -> Option<Join
     parted.then(|| Joinable {
         cut,
         seam: Seam::flat(plane),
-        printed,
+        printed: Arc::new(printed),
         solid,
         face: OnceLock::new(),
     })
@@ -169,7 +169,7 @@ pub fn joinable(printed: Mesh, solid: Option<Mesh>, plane: Plane) -> Option<Join
 /// [`join_along`]'s halves, to be asked what they take of a joint; [`JointError::NotRelief`]
 /// where they would be left plain.
 pub fn joinable_along(
-    printed: Mesh,
+    printed: Arc<Mesh>,
     (below, above): (Mesh, Mesh),
     (toward, surface): (Option<Vec3>, &Mesh),
 ) -> Result<Joinable, JointError> {

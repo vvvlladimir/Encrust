@@ -126,6 +126,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0476](0476-a-joint-stays-inside-the-model.md) | Keep a joint inside the model, with no gauge and no room for glue | Proposed |
 | [0477](0477-bodies-meet-where-they-share-room.md) | Keep a cut's cap inside the model, and take bodies to meet only where they share room | Proposed; its rings further in superseded by 0478 |
 | [0478](0478-a-loop-is-cut-along-its-own-line.md) | Cut a loop along its own line, and cap it on a field between the sides | Proposed |
+| [0479](0479-a-loop-is-cut-on-the-region-round-it.md) | Cut a loop on the region round it, not the whole piece | Proposed |
 | [0308](0308-a-relief-reads-its-grey-and-holds-level-faces.md) | Read a relief's grey and hold its level faces in the press | Accepted |
 | [0309](0309-ship-a-dozen-height-maps-in-the-window.md) | Ship a dozen height maps in the window | Accepted |
 | [0310](0310-a-field-is-moved-as-it-is-built-and-flat-faces-collapse.md) | Move a relief's field as it is built, and collapse faces with no area | Accepted |

@@ -1,6 +1,8 @@
 //! A model cut along a line drawn on it into the part it cuts off and the rest, joined across
 //! the seam (`docs/design/cutting.md`, "Cut along a line").
 
+use std::sync::Arc;
+
 use core_edit::{CutLine, Joints, Keep, ObjectId};
 use core_engine::project::hollow_of;
 use core_geometry::{Mesh, Vec3};
@@ -79,7 +81,11 @@ pub fn joinable_line(
     let (printed, _) = model.placed(id)?;
     let cut = line_cut(&printed, line, cancel, id)?;
     let sides = (cut.parted.rest, cut.parted.part);
-    Ok(joinable_along(printed, sides, (cut.toward_part, &cut.seam)))
+    Ok(joinable_along(
+        Arc::new(printed),
+        sides,
+        (cut.toward_part, &cut.seam),
+    ))
 }
 
 /// What of object `id` prints, its holes still to be taken out, to cut along a line.

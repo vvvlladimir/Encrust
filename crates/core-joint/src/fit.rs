@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use core_geometry::{Bvh, Cut, Mesh, Ray, Scalar, Vec3};
 use serde::Serialize;
@@ -126,7 +126,7 @@ pub struct Shown {
 pub struct Joinable {
     pub(crate) cut: Cut,
     pub(crate) seam: Seam,
-    pub(crate) printed: Mesh,
+    pub(crate) printed: Arc<Mesh>,
     pub(crate) solid: Option<Mesh>,
     /// The cut face, read on the first ask.
     pub(crate) face: OnceLock<Bvh>,

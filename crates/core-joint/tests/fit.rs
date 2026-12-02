@@ -151,7 +151,7 @@ fn a_shorter_key_on_a_curved_seam_is_no_secret() {
     let round: Vec<Vec3> = turns(48).map(|at| (at * 5.0).extend(30.0)).collect();
     let cut = severed(&bar, &Bvh::build(&bar), &round).expect("the loop cuts");
     let on = joinable_along(
-        bar.clone(),
+        std::sync::Arc::new(bar.clone()),
         (cut.rest.clone(), cut.part.clone()),
         (Some(cut.toward_part), &cut.seam),
     )
@@ -232,6 +232,6 @@ fn a_plain_cut_is_asked_nothing_and_a_size_that_is_none_is_refused() {
     assert!(matches!(refused, Err(JointError::BadSize { .. })));
     let seam = cut(&mesh, plane).below;
     let halves = (mesh.clone(), mesh.clone());
-    let none = joinable_along(mesh, halves, (None, &seam));
+    let none = joinable_along(std::sync::Arc::new(mesh), halves, (None, &seam));
     assert!(matches!(none, Err(JointError::NotRelief)));
 }
