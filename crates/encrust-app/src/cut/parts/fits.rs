@@ -1,5 +1,5 @@
-//! What every cut of the Parts mode would take of its joint, read off the drawing thread while
-//! the Joints step shows it.
+//! What every cut of the Parts mode would take of its joint, read off the drawing thread: its
+//! seam from the Cuts step on, so the Joints step only asks the seams.
 
 use core_document::CutModel;
 use core_geometry::CutLine;
@@ -67,14 +67,15 @@ impl Fits {
 
 impl PartsTool {
     /// Reads what the cuts of `object` take of their joints, `joints` where they have none of
-    /// their own, at the Joints step alone; answers whether any is being read.
+    /// their own: the seams alone at the Cuts step, the joints at the Joints step. Answers
+    /// whether any is being read.
     pub(in crate::cut) fn poll_fits(
         &mut self,
         object: Option<&SceneObject>,
         joints: &Joints,
     ) -> bool {
         let painted = object.filter(|object| self.painting(object).is_some());
-        let shown = painted.filter(|_| self.step == PartsStep::Joints && !self.is_busy());
+        let shown = painted.filter(|_| self.step != PartsStep::Parts && !self.is_busy());
         let Some(object) = shown.filter(|_| !self.cuts.is_empty()) else {
             self.fits = Fits::default();
             return false;
@@ -83,13 +84,15 @@ impl PartsTool {
         if self.cuts.is_settling() {
             return false;
         }
-        let of =
-            |cut: &super::PartCut| with_drift(cut.joints.as_ref().unwrap_or(joints), joints.drift);
+        let joining = self.step == PartsStep::Joints;
+        let of = |cut: &super::PartCut| match joining {
+            true => with_drift(cut.joints.as_ref().unwrap_or(joints), joints.drift),
+            false => Joints {
+                kind: None,
+                ..joints.clone()
+            },
+        };
         let joints: Vec<Joints> = self.cuts.iter().map(of).collect();
-        if joints.iter().all(|joints| joints.kind.is_none()) {
-            self.fits = Fits::default();
-            return false;
-        }
         self.fits.poll(Asked {
             id: object.id,
             model: cut_model(object),
@@ -98,9 +101,17 @@ impl PartsTool {
         })
     }
 
-    /// What each cut takes of its joint, in their order, as last read.
+    /// Whether what the cuts take of their joints is being read while the Joints step shows.
+    pub fn reads_fits(&self) -> bool {
+        self.step == PartsStep::Joints && self.fits.reading.is_some()
+    }
+
+    /// What each cut takes of its joint, in their order, as last read; none but at the Joints
+    /// step.
     pub fn fits(&self) -> impl Iterator<Item = &FitRead> {
-        let read = self.fits.read.iter().flat_map(|(_, read)| &read.reads);
+        let joining = self.step == PartsStep::Joints;
+        let read =
+            (self.fits.read.iter().filter(move |_| joining)).flat_map(|(_, read)| &read.reads);
         read.map(|(_, read)| read)
     }
 

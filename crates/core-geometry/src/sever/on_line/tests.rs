@@ -89,7 +89,7 @@ fn rim(seam: &Mesh) -> Vec<Vec3> {
 fn a_saddle_round_a_bar_is_cut_where_it_was_walked() {
     let mesh = bar();
     let line = saddle(&mesh, 6.0);
-    let cut = severed(&mesh, &line).expect("a loop round a bar cuts");
+    let cut = severed(&mesh, &Bvh::build(&mesh), &line).expect("a loop round a bar cuts");
 
     let far_mm = rim(&cut.seam)
         .iter()
@@ -202,7 +202,7 @@ fn a_line_round_a_faces_corner_along_its_edges_cuts_sound_sides_through_its_corn
         .map(|at| mesh.vertices[*at as usize])
         .collect();
 
-    let cut = severed(&mesh, &line).expect("a loop round a bar cuts");
+    let cut = severed(&mesh, &Bvh::build(&mesh), &line).expect("a loop round a bar cuts");
     for (side, piece) in [("part", &cut.part), ("rest", &cut.rest)] {
         let report = diagnose(piece);
         assert!(report.is_sound(), "the {side} is sound: {report:?}");
@@ -256,7 +256,7 @@ fn round_the_knee(mesh: &Mesh, swing_mm: Scalar) -> Vec<Vec3> {
 fn a_cap_round_a_bent_knee_keeps_inside_it_and_its_rim_on_the_line() {
     let mesh = knee();
     let line = round_the_knee(&mesh, 6.0);
-    let cut = severed(&mesh, &line).expect("a loop round a knee cuts");
+    let cut = severed(&mesh, &Bvh::build(&mesh), &line).expect("a loop round a knee cuts");
 
     assert!(
         cut.proud_mm <= super::super::CLEAN_MM,

@@ -167,3 +167,40 @@ fn a_click_on_the_chosen_cut_puts_a_point_there_and_alt_takes_it_away() {
         "Alt takes that one away"
     );
 }
+
+#[test]
+fn a_cut_its_joint_leaves_plain_is_marked_in_the_danger_colour_at_the_joints_step() {
+    let mut held = painted_at(PartsStep::Joints);
+    let cut = &mut held.tools.cut;
+    // A 2 mm neck takes no magnet.
+    cut.state.joints.kind = Some(core_joint::JointKind::Magnets);
+    while cut.poll(&mut held.doc.scene, &mut Status::default()) {
+        std::thread::yield_now();
+    }
+    let window = held.window();
+    let parts = &window.tools.cut.parts;
+    let plain: Vec<usize> = (parts.fits().enumerate())
+        .filter_map(|(index, read)| read.is_plain().then_some(index))
+        .collect();
+    assert!(!plain.is_empty(), "the neck's cut gets no magnet");
+    let pieces: usize = (plain.iter())
+        .map(|index| {
+            parts
+                .cuts
+                .get(*index)
+                .expect("read in order")
+                .pieces()
+                .count()
+        })
+        .sum();
+
+    let highlight = marked(&window);
+    let danger = (highlight.edges.iter())
+        .find(|mark| mark.colour == theme::colors().danger)
+        .expect("the plain cuts are marked apart");
+    assert_eq!(
+        danger.edges.len(),
+        pieces,
+        "every piece of the plain cuts, none else"
+    );
+}

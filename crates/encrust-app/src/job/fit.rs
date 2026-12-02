@@ -38,6 +38,17 @@ pub enum FitRead {
     Nothing,
 }
 
+impl FitRead {
+    /// Whether the cut would be left without the joint set.
+    pub fn is_plain(&self) -> bool {
+        match self {
+            Self::Fits(shown) => shown.fit.asked > 0 && shown.fit.placed == 0,
+            Self::Unjoined(_) => true,
+            Self::Nothing => false,
+        }
+    }
+}
+
 /// What goes in and what does not, plate millimetres.
 #[derive(Debug, Clone)]
 pub struct FitShown {

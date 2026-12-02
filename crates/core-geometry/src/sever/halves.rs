@@ -1,5 +1,7 @@
 //! The two sides of a cut put together, each closed by the cap.
 
+use rayon::prelude::*;
+
 use crate::{Components, FastMap, Mesh, Scalar, Vec3, Winding};
 
 use super::cap::Cap;
@@ -11,24 +13,52 @@ impl Split {
     /// Faces joined across the edges they share, but for the segments `is_wall` says: those
     /// part what is over the sheet from what is under.
     pub fn pieces(&self, is_wall: impl Fn(usize) -> bool) -> Components {
-        let mut pieces = Components::new(self.mesh.faces.len());
-        let mut walked: FastMap<(u32, u32, bool), u32> = FastMap::default();
-        for (face, corners) in self.mesh.faces.iter().enumerate() {
-            for side in 0..3 {
-                let (from, to) = (corners[side], corners[(side + 1) % 3]);
-                // Faces over and under a segment are told apart, and joined below if it is
-                // no wall: an edge of the model's own has all its faces on one side.
-                let key = (from.min(to), from.max(to), self.over[face]);
-                let first = *walked.entry(key).or_insert(face as u32);
-                pieces.union(first, face as u32);
-            }
-        }
+        let (starts, ends) = self.edges_by_lower_end();
+        // Faces over and under a segment are told apart, and joined below if it is no wall:
+        // an edge of the model's own has all its faces on one side.
+        let shared = starts.par_windows(2).flat_map_iter(|range| {
+            let group = &ends[range[0] as usize..range[1] as usize];
+            (group.iter().enumerate()).filter_map(move |(at, &(high, face))| {
+                let over = self.over[face as usize];
+                let first = group[..at]
+                    .iter()
+                    .find(|(other, by)| *other == high && self.over[*by as usize] == over)?;
+                Some([first.1, face])
+            })
+        });
+        let mut pieces = Components::joined(self.mesh.faces.len(), shared);
         for (at, segment) in self.segments.iter().enumerate() {
             if !is_wall(at) {
                 pieces.union(segment.over, segment.under);
             }
         }
         pieces
+    }
+
+    /// Every side of every face as its higher end and its face, grouped by its lower end:
+    /// the group of point `at` runs from `starts[at]` to `starts[at + 1]`.
+    fn edges_by_lower_end(&self) -> (Vec<u32>, Vec<(u32, u32)>) {
+        let faces = &self.mesh.faces;
+        let sides = || {
+            (faces.iter().enumerate()).flat_map(|(face, corners)| {
+                (0..3).map(move |side| (face as u32, corners[side], corners[(side + 1) % 3]))
+            })
+        };
+        let mut starts = vec![0u32; self.mesh.vertices.len() + 1];
+        for (_, from, to) in sides() {
+            starts[from.min(to) as usize + 1] += 1;
+        }
+        for at in 1..starts.len() {
+            starts[at] += starts[at - 1];
+        }
+        let mut next = starts.clone();
+        let mut ends = vec![(0, 0); 3 * faces.len()];
+        for (face, from, to) in sides() {
+            let slot = &mut next[from.min(to) as usize];
+            ends[*slot as usize] = (from.max(to), face);
+            *slot += 1;
+        }
+        (starts, ends)
     }
 }
 

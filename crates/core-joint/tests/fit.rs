@@ -6,7 +6,7 @@
 )]
 
 use core_geometry::{
-    Mesh, Plane, Scalar, Vec3, cuboid, cut, cylinder, severed, signed_volume, turns,
+    Bvh, Mesh, Plane, Scalar, Vec3, cuboid, cut, cylinder, severed, signed_volume, turns,
 };
 use core_joint::{
     Change, Fit, Joinable, JointError, JointKind, Joints, Magnets, Pegs, Shown, Size, cut_and_join,
@@ -149,7 +149,7 @@ fn a_shorter_key_on_a_curved_seam_is_no_secret() {
     // 2.2 mm over a level loop: a 2 mm key takes 2.0 + 0.1 + 0.8, one of 1.0 mm takes 1.9.
     let bar = cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 32.2), 5.0, 64);
     let round: Vec<Vec3> = turns(48).map(|at| (at * 5.0).extend(30.0)).collect();
-    let cut = severed(&bar, &round).expect("the loop cuts");
+    let cut = severed(&bar, &Bvh::build(&bar), &round).expect("the loop cuts");
     let on = joinable_along(
         bar.clone(),
         (cut.rest.clone(), cut.part.clone()),

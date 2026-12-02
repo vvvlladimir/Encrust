@@ -75,15 +75,6 @@ pub(super) fn joints_of(
     switched
 }
 
-/// Whether what was read says the cut would be left without the joint set.
-pub(super) fn is_plain(read: &FitRead) -> bool {
-    match read {
-        FitRead::Fits(shown) => shown.fit.asked > 0 && shown.fit.placed == 0,
-        FitRead::Unjoined(_) => true,
-        FitRead::Nothing => false,
-    }
-}
-
 /// The kind the halves are joined by, picked from the list of them.
 fn pick_kind(ui: &mut egui::Ui, kind: JointKind) -> JointKind {
     let mut chosen = kind;

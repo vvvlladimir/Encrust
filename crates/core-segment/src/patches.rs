@@ -96,18 +96,23 @@ pub(crate) fn walk_from(
     dist: &mut [f64],
     touched: &mut Vec<usize>,
 ) {
+    if dist[seed] <= 0.0 {
+        return;
+    }
+    dist[seed] = 0.0;
     let mut queue = MinHeap::of(std::iter::once((0.0, seed as u64, 0)));
+    // A face is lowered as it is queued, so an entry left behind by a lower one is passed over.
     while let Some((d, face, _)) = queue.pop() {
         let face = face as usize;
-        if d >= dist[face] {
+        if d > dist[face] {
             continue;
         }
-        dist[face] = d;
         touched.push(face);
         for link in surface.links_of(face) {
             let next = d + cost[link.edge as usize];
             let other = link.face as usize;
             if next < dist[other] {
+                dist[other] = next;
                 queue.push(next, other as u64, 0);
             }
         }

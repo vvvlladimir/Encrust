@@ -8,8 +8,8 @@
 
 use core_csg::Solid;
 use core_geometry::{
-    Mesh, Plane, Ray, Scalar, Transform, Vec3, cuboid, cylinder, diagnose, severed, signed_volume,
-    transform_mesh, turns,
+    Bvh, Mesh, Plane, Ray, Scalar, Transform, Vec3, cuboid, cylinder, diagnose, severed,
+    signed_volume, transform_mesh, turns,
 };
 use core_joint::{
     Ball, Change, Dovetail, Fit, Frustum, JointAsked, JointError, JointKind, Joints, Pegs, Profile,
@@ -310,7 +310,7 @@ fn a_dovetail_on_a_curved_seam_is_refused_by_name() {
     let round: Vec<Vec3> = turns(48)
         .map(|at| (at * 8.0).extend(20.0 + at.x * at.y))
         .collect();
-    let cut = severed(&bar, &round).expect("the loop cuts");
+    let cut = severed(&bar, &Bvh::build(&bar), &round).expect("the loop cuts");
     let sides = (cut.rest, cut.part);
     let seam = (Some(cut.toward_part), &cut.seam);
     let joined = join_along(&bar, sides, seam, Some(&of_kind(JointKind::Dovetail)));
@@ -323,7 +323,7 @@ fn every_other_kind_goes_into_a_waved_seam_either_way_round() {
     let round: Vec<Vec3> = turns(48)
         .map(|at| (at * 8.0).extend(30.0 + 0.6 * at.x * at.y))
         .collect();
-    let cut = severed(&bar, &round).expect("the loop cuts");
+    let cut = severed(&bar, &Bvh::build(&bar), &round).expect("the loop cuts");
     for kind in JointKind::ALL {
         if kind == JointKind::Dovetail {
             continue;

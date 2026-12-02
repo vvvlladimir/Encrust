@@ -9,11 +9,12 @@ use super::joint::joints_of;
 use crate::cut::CutTool;
 use crate::cut::parts::{JointsFor, PartFacts, PartsStep, PartsTool};
 use crate::i18n::tr;
+use crate::job::FitRead;
 use crate::plate::BuildPlate;
 use crate::scene::{Scene, SceneObject};
 use crate::status::Status;
 use crate::ui::{
-    ListRow, Segment, Segmented, describe, field_label, hint, icon, list, list_row, notice,
+    ListRow, Segment, Segmented, busy, describe, field_label, hint, icon, list, list_row, notice,
     number_row, readings, secondary_button, section, theme, toggle_button,
 };
 
@@ -263,9 +264,38 @@ fn joints(ui: &mut egui::Ui, cut: &mut CutTool) {
     let own = chosen.filter(|_| for_which == JointsFor::Chosen);
     match own {
         Some(index) => own_joints(ui, cut, index),
-        None => _ = joints_of(ui, &mut cut.state.joints, true, (None, None)),
+        None => {
+            _ = joints_of(ui, &mut cut.state.joints, true, (None, None));
+            every_read(ui, &cut.parts);
+        }
     }
     describe(ui, &tr!("cut-parts-joints-note"));
+}
+
+/// How many of the cuts take their joint, or that it is still being read.
+fn every_read(ui: &mut egui::Ui, tool: &PartsTool) {
+    if tool.reads_fits() {
+        busy(ui, &tr!("cut-parts-joints-reading"), None, false);
+        return;
+    }
+    let asked = tool.fits().filter(|read| !matches!(read, FitRead::Nothing));
+    let (cuts, plain) = asked.fold((0, 0), |(cuts, plain), read| {
+        (cuts + 1, plain + usize::from(read.is_plain()))
+    });
+    if cuts == 0 {
+        return;
+    }
+    let joined = tr!(
+        "cut-parts-joints-joined-of",
+        joined = cuts - plain,
+        cuts = cuts
+    );
+    readings(ui, &[(tr!("cut-parts-joints-joined"), joined)]);
+    if plain > 0 {
+        let title = tr!("cut-parts-joints-plain", count = plain);
+        let why = tr!("cut-parts-joints-plain-why");
+        notice(ui, icon::WARNING, theme::colors().warn, &title, &why);
+    }
 }
 
 /// Cut `index`'s own joints, those of every cut until they are set otherwise.

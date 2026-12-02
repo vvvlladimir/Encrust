@@ -123,9 +123,9 @@ go of, the parts it changed and those beside are read again off the thread and t
 (`painting/drawn.rs`). On a ball of a million faces a frame of a stroke takes 0.4–1.8 ms, where
 building its parts' patches again took 42 ms before the upload.
 
-At the Joints step every cut is made off the thread with nothing joined (`joinable_parts`, the
-cut's own turn and rings) and kept while the step shows, so that another joint only asks the
-seams again, each cut's own alone where one is changed. A cut comes after others have taken
+From the Cuts step on, once the cuts settle, every cut is made off the thread with nothing joined
+(`joinable_parts`, the cut's own turn and rings) and kept, so that at the Joints step a joint only
+asks the seams, each cut's own alone where one is changed. A cut comes after others have taken
 their sockets out, which the preview leaves in: a fixing can come out shorter than shown.
 
 ### Undo

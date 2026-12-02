@@ -98,6 +98,9 @@ fn first_cut(
 impl<T> Cutting<T> {
     /// The first of `waiting` on each piece, with the piece: the one its points lie nearest.
     fn wave(&mut self, waiting: &[usize], loops: &[Vec<CutLine>]) -> Vec<(usize, usize)> {
+        if let ([_], Some(&at)) = (&self.pieces[..], waiting.first()) {
+            return vec![(at, 0)];
+        }
         for (bvh, piece) in self.bvhs.iter_mut().zip(&self.pieces) {
             bvh.get_or_insert_with(|| Bvh::build(piece));
         }

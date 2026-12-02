@@ -73,5 +73,30 @@ fn no_joint_asked_is_nothing_read() {
     let (mut tool, mut scene, _) = at_joints();
     tool.state.joints.kind = None;
     settle(&mut tool, &mut scene);
-    assert_eq!(tool.parts.fits().count(), 0);
+    let nothing = |read: &FitRead| matches!(read, FitRead::Nothing);
+    assert!(tool.parts.fits().all(nothing), "no cut takes a joint");
+}
+
+#[test]
+fn the_seams_cut_at_the_cuts_step_are_those_the_joints_step_asks() {
+    let (mut tool, mut scene, _) = at_joints();
+    tool.parts.step = PartsStep::Cuts;
+    settle(&mut tool, &mut scene);
+    let seams = |parts: &PartsTool| {
+        let (_, read) = parts
+            .fits
+            .read
+            .as_ref()
+            .expect("the cuts are read at the Cuts step");
+        std::sync::Arc::clone(&read.seams)
+    };
+    let cut = seams(&tool.parts);
+
+    tool.parts.step = PartsStep::Joints;
+    settle(&mut tool, &mut scene);
+    assert!(
+        std::sync::Arc::ptr_eq(&cut, &seams(&tool.parts)),
+        "not cut again"
+    );
+    assert!(standing(&tool.parts) > 0, "dowels stand in the balls' cuts");
 }

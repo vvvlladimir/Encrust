@@ -32,7 +32,7 @@ fn cut_by(model: &Mesh, points: &[Vec3], shape: LineShape) -> Cut {
         LineShape::Knife { toward } => knife_cutter(points, toward, &bounds),
         LineShape::Through { toward } => through_cutter(points, toward, &bounds),
         LineShape::Loop => {
-            let cut = severed(model, points).expect("the loop cuts");
+            let cut = severed(model, &Bvh::build(model), points).expect("the loop cuts");
             return Cut {
                 seam: cut.seam,
                 toward_part: Some(cut.toward_part),

@@ -165,22 +165,16 @@ impl Field {
     /// from the nearest held value; NaN outside.
     fn solved(&self, cells: &[Cell]) -> Vec<Scalar> {
         let mut values = self.nearest_held(cells);
+        let (free, starts, beside) = self.free_cells(cells);
         for _ in 0..SWEEPS {
             let mut moved: Scalar = 0.0;
-            for at in 0..values.len() {
-                if cells[at] != Cell::Free {
-                    continue;
-                }
-                let (sum, count) = (self.beside(at))
-                    .filter(|next| cells[*next] != Cell::Outside)
-                    .fold((0.0, 0.0), |(sum, count), next| {
-                        (sum + values[next], count + 1.0)
-                    });
-                if count == 0.0 {
-                    continue;
-                }
-                let step = OMEGA * (sum / count - values[at]);
-                values[at] += step;
+            for (at, range) in free.iter().zip(starts.windows(2)) {
+                let around = &beside[range[0] as usize..range[1] as usize];
+                let sum = around
+                    .iter()
+                    .fold(0.0, |sum, next| sum + values[*next as usize]);
+                let step = OMEGA * (sum / around.len() as Scalar - values[*at as usize]);
+                values[*at as usize] += step;
                 moved = moved.max(step.abs());
             }
             if moved < SETTLED {
@@ -188,6 +182,22 @@ impl Field {
             }
         }
         values
+    }
+
+    /// The free cells with a cell inside beside them, in order, and those cells: those of the
+    /// `n`th run from `starts[n]` to `starts[n + 1]`.
+    fn free_cells(&self, cells: &[Cell]) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
+        let (mut free, mut starts, mut beside) = (Vec::new(), vec![0], Vec::new());
+        for at in (0..cells.len()).filter(|at| cells[*at] == Cell::Free) {
+            let before = beside.len();
+            let inside = self.beside(at).filter(|next| cells[*next] != Cell::Outside);
+            beside.extend(inside.map(|next| next as u32));
+            if beside.len() > before {
+                free.push(at as u32);
+                starts.push(beside.len() as u32);
+            }
+        }
+        (free, starts, beside)
     }
 
     /// Each cell inside given the value of the held cell nearest it over the grid, by a walk

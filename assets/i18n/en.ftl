@@ -405,6 +405,16 @@ cut-parts-joints = Joints
 cut-parts-joints-all = Every cut
 cut-parts-joints-chosen = Selected cut
 cut-parts-joints-note = Every cut takes the joints set for all, unless the selected cut is given its own.
+cut-parts-joints-reading = Finding where the joints go…
+cut-parts-joints-joined = Cuts joined
+# The value beside "Cuts joined".
+cut-parts-joints-joined-of = { $joined } of { $cuts }
+cut-parts-joints-plain =
+    { $count ->
+        [one] { $count } cut gets no joint
+       *[other] { $count } cuts get no joint
+    }
+cut-parts-joints-plain-why = Such cuts are red on the model. Select one to see why.
 
 ## workspace.rs
 

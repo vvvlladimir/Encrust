@@ -28,6 +28,7 @@ mod split;
 mod surface_path;
 mod topology;
 mod transform;
+mod tree;
 mod triangle;
 mod triangulate;
 mod uv;

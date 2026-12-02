@@ -86,12 +86,12 @@ fn cut_round(
     points: &[Vec3],
     cancel: Cancel<'_>,
 ) -> Result<(Severed, Vec<Vec3>), VolumeError> {
-    let read = (welded, &Adjacency::of(welded), &Bvh::build(welded));
-    let walked = walked_along(read, points, true, cancel)?;
+    let bvh = Bvh::build(welded);
+    let walked = walked_along((welded, &Adjacency::of(welded), &bvh), points, true, cancel)?;
     if cancel.asked() {
         return Err(VolumeError::Cancelled);
     }
-    let cut = severed(welded, &walked).map_err(|error| match error {
+    let cut = severed(welded, &bvh, &walked).map_err(|error| match error {
         SeverError::Line(why) => VolumeError::CutLine(why),
         SeverError::Missed => VolumeError::CutMissed,
         SeverError::Open => CsgError::NotSolid(error.to_string()).into(),

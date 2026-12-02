@@ -76,17 +76,17 @@ impl Over {
     }
 }
 
-/// `mesh`, welded, cut in two along the closed line through `points`, which lie on it.
+/// `mesh`, welded, cut in two along the closed line through `points`, which lie on it; `bvh`
+/// is its hierarchy.
 ///
 /// [`SeverError::Line`] where the line encloses nothing or crosses itself,
 /// [`SeverError::Missed`] where it parts nothing from the rest and [`SeverError::Open`]
 /// where the model has a hole on the cut.
-pub fn severed(mesh: &Mesh, points: &[Vec3]) -> Result<Severed, SeverError> {
+pub fn severed(mesh: &Mesh, bvh: &Bvh, points: &[Vec3]) -> Result<Severed, SeverError> {
     let bounds = mesh.aabb().ok_or(SeverError::Missed)?;
     let looped = LoopRing::of(points, &bounds)?;
-    let bvh = Bvh::build(mesh);
-    let normals = normals(mesh, &bvh, &looped);
-    let on_line = on_line::split_along(mesh, &bvh, (&clockwise(points, &looped), &looped));
+    let normals = normals(mesh, bvh, &looped);
+    let on_line = on_line::split_along(mesh, bvh, (&clockwise(points, &looped), &looped));
     let over = |lean: Scalar| Over {
         sheet: Sheet::over(&looped, &normals, lean),
         looped: looped.clone(),

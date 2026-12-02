@@ -96,7 +96,8 @@ Part of [what Encrust can do](../features.md).
   selects it and shows its points; picking one in the list brings the camera round to it and
   its points can be dragged over the model, the colours following once let go; a click on the selected line adds a point, Alt and a click on one removes it; removing one merges its two parts; Draw a cut
   adds a loop of your own. **Joints**: one set for every cut, or the selected cut's own, shown where they
-  would stand, in red what does not fit. A click on a cut on the model selects it to be given its own.
+  would stand, in red what does not fit; with every cut, how many are joined, and the cuts that
+  get no joint are red on the model. A click on a cut on the model selects it to be given its own.
   Every stroke, merge, change of precision, removed, moved or drawn cut and joint can be undone; the
   painting comes back when a move of the model or the cut itself is undone.
   *Cut into N parts* runs off the drawing thread, its card counting the cuts made, with Cancel; the

@@ -5,6 +5,7 @@ use core_geometry::{Vec2, Vec3};
 
 use crate::cut::parts::{JointsFor, PartCut, PartsStep, PartsTool};
 use crate::highlight::{EdgeMark, Highlight};
+use crate::job::FitRead;
 use crate::panels::{Window, section};
 use crate::pick::sight_blocked;
 use crate::ui::theme;
@@ -24,7 +25,8 @@ fn cuts_shown<'a>(window: &'a Window<'_>) -> Option<&'a PartsTool> {
 }
 
 /// The borders of the ticked parts at the Parts step, and past it every cut instead, all in the Line
-/// mode's style; as far as the section leaves them shown.
+/// mode's style, a cut its joint leaves plain in the danger colour; as far as the section leaves
+/// them shown.
 pub(super) fn marked(window: &Window) -> Highlight {
     let mut highlight = Highlight::default();
     let Some((parts, object)) = in_parts(window) else {
@@ -34,21 +36,31 @@ pub(super) fn marked(window: &Window) -> Highlight {
         return highlight;
     };
     let shown = section::shown(window);
-    let edges: Vec<[Vec3; 2]> = match cuts_shown(window) {
-        Some(parts) => parts.cuts.iter().flat_map(PartCut::pieces).collect(),
-        None => (parts.checked.iter())
-            .flat_map(|label| painting.drawn().border(*label))
-            .copied()
-            .collect(),
+    let mut mark = |edges: Vec<[Vec3; 2]>, colour| {
+        highlight.edges.push(EdgeMark {
+            edges: (edges.into_iter())
+                .filter_map(|ends| shown.part_of(ends))
+                .collect(),
+            colour,
+            width: theme::CUT_LINE_W,
+        });
     };
-    highlight.edges.push(EdgeMark {
-        edges: (edges.into_iter())
-            .filter_map(|ends| shown.part_of(ends))
-            .collect(),
-        colour: theme::scene().cut_line,
-        width: theme::CUT_LINE_W,
-    });
+    let Some(parts) = cuts_shown(window) else {
+        let borders = parts.checked.iter();
+        let edges = borders.flat_map(|label| painting.drawn().border(*label));
+        mark(edges.copied().collect(), theme::scene().cut_line);
+        return highlight;
+    };
+    let plain: Vec<bool> = parts.fits().map(FitRead::is_plain).collect();
+    let (left_plain, joined): (Vec<_>, Vec<_>) = (parts.cuts.iter().enumerate())
+        .partition(|(index, _)| plain.get(*index).copied().unwrap_or(false));
+    mark(edges_of(&joined), theme::scene().cut_line);
+    mark(edges_of(&left_plain), theme::colors().danger);
     highlight
+}
+
+fn edges_of(cuts: &[(usize, &PartCut)]) -> Vec<[Vec3; 2]> {
+    cuts.iter().flat_map(|(_, cut)| cut.pieces()).collect()
 }
 
 /// The cut nearest `cursor` on screen within [`GRAB_PX`] that the model does not hide, by index.

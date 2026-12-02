@@ -427,6 +427,16 @@ cut-parts-joints = Соединения
 cut-parts-joints-all = Все разрезы
 cut-parts-joints-chosen = Выбранный
 cut-parts-joints-note = Все разрезы получают общие соединения, кроме выбранного, если ему заданы свои.
+cut-parts-joints-reading = Поиск мест для соединений…
+cut-parts-joints-joined = Соединено разрезов
+cut-parts-joints-joined-of = { $joined } из { $cuts }
+cut-parts-joints-plain =
+    { $count ->
+        [one] { $count } разрез без соединения
+        [few] { $count } разреза без соединения
+       *[many] { $count } разрезов без соединения
+    }
+cut-parts-joints-plain-why = Такие разрезы показаны на модели красным. Выберите разрез, чтобы узнать причину.
 
 ## workspace.rs
 

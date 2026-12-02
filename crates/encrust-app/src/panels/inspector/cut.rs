@@ -2,6 +2,7 @@ use core_volume::PartSettings;
 
 use crate::cut::{CutMode, CutTool, Keep};
 use crate::i18n::tr;
+use crate::job::FitRead;
 use crate::panels::Window;
 use crate::scene::{Axis, ObjectId, Scene, SceneObject};
 use crate::status::Status;
@@ -254,7 +255,7 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
         false => why_not,
     };
     let enabled = picked.is_some() && why_not.is_none();
-    let plain = cut.fit().is_some_and(joint::is_plain);
+    let plain = cut.fit().is_some_and(FitRead::is_plain);
     let pressed = primary_button(ui, &label, enabled);
     let pressed = match why_not {
         Some(why) => pressed.on_disabled_hover_text(why),
