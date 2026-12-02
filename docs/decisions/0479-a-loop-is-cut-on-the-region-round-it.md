@@ -1,6 +1,6 @@
 # 0479. Cut a loop on the region round it, not the whole piece
 
-- **Status:** Proposed
+- **Status:** Deprecated: built and measured, it did not pay (see Consequences); not landed
 - **Date:** 2026-12-02
 
 ## Context
@@ -45,8 +45,19 @@ the cut left it unchanged.
   whole piece is cut as now.
 - `severed`'s soundness check reads the region alone; a fault elsewhere in the piece is no
   longer found per cut, but once, by the check after the cut.
-- Reopen if a profile shows the connectivity pass or the halves' copy dominating, or the
-  wider retry being taken on more than a few loops of the recipe bench.
+- Built, it cut the figure as the whole does once two faults were mended: `split_along` took
+  the region's open border for a hole, and a sheet's split along that border left the joined
+  halves open. A region now has a border `split_along` allows, never a sheet, and its halves
+  are taken the smaller as the whole piece's are. 15 of 16 loops then cut on both ways, the
+  same faces and volume; one seam at the 2% relief bound turns over with the cap's triangles.
+- It did not pay. `severed` ran 3 times faster on the region, but the cut keeps its other
+  passes over the piece (weld, adjacency, hierarchy, walk, the seam's faces on the lower
+  half) and the region adds its own (the piece's winding, connectivity, the joined halves).
+  The cutting took 3–13% less processor time on the figure, and the `criterion` bench of a
+  small loop on a 1 M-face ball no less: within noise, for 350 lines and a second way to cut.
+  The work is kept outside the repository, in `local-docs/0479-region-cut.patch`.
+- Reopen once the other passes are of the region too: a piece carrying its welded adjacency,
+  hierarchy and winding from one cut to the next, as "Carry each pass's data" below would.
 
 ## Alternatives considered
 

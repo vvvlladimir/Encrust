@@ -75,6 +75,22 @@ fn benchmarks(c: &mut Criterion) {
             });
         });
     }
+    // A loop 5.6 mm across 19.8 mm up a 20 mm ball, as a limb's loop on a body: what of a
+    // cut grows with the body and not the loop (ADR 0479).
+    let small = CutLine {
+        points: (0..24)
+            .map(|step| {
+                let turn = std::f32::consts::TAU * step as Scalar / 24.0;
+                let across = (400.0_f32 - 19.8 * 19.8).sqrt();
+                Vec3::new(across * turn.cos(), across * turn.sin(), 19.8)
+            })
+            .collect(),
+        shape: LineShape::Loop,
+    };
+    let globe = ball(Vec3::ZERO, 20.0, 708, 708);
+    group.bench_function("a small loop near the top of a ball of 1M faces", |b| {
+        b.iter(|| cut_along(&globe, &small, Cancel::never()).expect("the loop goes round the top"));
+    });
     group.finish();
 }
 
