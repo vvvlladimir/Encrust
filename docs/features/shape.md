@@ -91,7 +91,7 @@ Part of [what Encrust can do](../features.md).
   faces to the parts beside. The border is drawn and cut as a smooth line, redrawn once the
   stroke is let go of. Pointing at a row shows that part alone in its colour. A click on
   the model, at any step, selects the part under it, drawn as a selected model, its border lit at Parts.
-  **Cuts**: the loop between each two parts, a line as one drawn by hand; a click on it, here or at Joints,
+  **Cuts**: the loop between each two parts, along the border of their colours, a line as one drawn by hand; a click on it, here or at Joints,
   selects it and shows its points; picking one in the list brings the camera round to it and
   its points can be dragged over the model, the colours following once let go; a click on the selected line adds a point, Alt and a click on one removes it; removing one merges its two parts; Draw a cut
   adds a loop of your own. **Joints**: one set for every cut, or the selected cut's own, shown where they

@@ -189,6 +189,10 @@ pub fn found_loops(
 pub struct PartsLoop {
     /// The loop, then the same loop further into its part, plate mm.
     pub rings: Vec<CutLine>,
+    /// The points of the loop to move it by, by index, rising; an arc's ends among them.
+    pub handles: Vec<usize>,
+    /// Whether the loop closes, rather than end on a part cut off before.
+    pub closed: bool,
     /// The part it takes off, then the one it borders along most of its length.
     pub parts: [u32; 2],
 }
@@ -202,10 +206,12 @@ pub fn loops_between(printed: &Mesh, segments: &Segments) -> Vec<PartsLoop> {
     core_segment::cut_loops(printed, segments)
         .into_iter()
         .map(|found| {
-            let mut rings = vec![ring(found.points)];
+            let mut rings = vec![ring(found.line)];
             rings.extend(found.inward.into_iter().map(ring));
             PartsLoop {
                 rings,
+                handles: found.handles,
+                closed: found.closed,
                 parts: found.parts,
             }
         })

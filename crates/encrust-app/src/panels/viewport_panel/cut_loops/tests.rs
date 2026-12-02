@@ -151,7 +151,12 @@ fn a_click_on_the_chosen_cut_puts_a_point_there_and_alt_takes_it_away() {
     assert!(click(&mut window, VIEWPORT, cursor, false));
     let more = cut(&window);
     assert_eq!(more.points().len(), found.points().len() + 1);
-    assert!(more.pieces().eq(found.pieces()), "it runs as it did");
+    let through = |cut: &PartCut| cut.pieces().map(|[from, _]| from).collect::<Vec<_>>();
+    let (was, now) = (through(&found), through(&more));
+    assert!(
+        now.len() == was.len() + 1 && was.iter().all(|at| now.contains(at)),
+        "it runs as it did, through the point put down"
+    );
     assert!(click(&mut window, VIEWPORT, cursor, false));
     assert_eq!(cut(&window), more, "a click on a point puts none down");
 

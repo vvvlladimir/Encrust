@@ -276,26 +276,38 @@ fn a_found_cut_runs_round_the_neck_on_its_surface_and_again_once_a_point_moves()
     let drawn = |tool: &CutTool| -> Vec<[Vec3; 2]> {
         (tool.parts.cuts.get(0).expect("a cut").pieces()).collect()
     };
+    let on_surface = |scene: &Scene, [from, to]: [Vec3; 2]| {
+        let middle = (from + to) / 2.0;
+        let on = scene.get(id).expect("the body is on the plate");
+        let off_mm = (on.bvh.closest(middle)).map(|at| at.point.distance(middle));
+        off_mm.is_some_and(|off| off < 1e-3)
+    };
     let walked = drawn(&tool);
     assert!(walked.len() > points(&tool), "through the edges it crosses");
-    for [from, to] in &walked {
-        let on = scene.get(id).expect("the body is on the plate");
-        let off_mm =
-            (on.bvh.closest((*from + *to) / 2.0)).map(|at| at.point.distance((*from + *to) / 2.0));
-        assert!(
-            off_mm.is_some_and(|off| off < 1e-3),
-            "0 mm off; got {off_mm:?}"
-        );
-    }
+    assert!(
+        walked.iter().all(|piece| on_surface(&scene, *piece)),
+        "0 mm off"
+    );
     assert_eq!(walked[0][0], walked[walked.len() - 1][1], "closed");
 
     let at = walked[0][0] + Vec3::X * 0.2;
     tool.parts.cuts.held = Some(0);
     tool.parts.cuts.move_point((0, 0), at);
-    assert_eq!(drawn(&tool).len(), points(&tool), "straight while carried");
+    let carried = drawn(&tool);
+    let kept = carried
+        .iter()
+        .filter(|piece| walked.contains(piece))
+        .count();
+    assert_eq!(
+        kept + 2,
+        carried.len(),
+        "as found but for the two runs beside the point, straight while carried"
+    );
     tool.parts.cuts.held = None;
     settle(&mut tool, &mut scene);
-    assert!(drawn(&tool).len() > points(&tool), "walked once let go");
+    let let_go = drawn(&tool);
+    assert!(let_go.len() > carried.len(), "walked once let go");
+    assert!(let_go.iter().all(|piece| on_surface(&scene, *piece)));
 }
 
 /// The parts of the faces whose middle `is` true of, plate coordinates.

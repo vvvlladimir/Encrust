@@ -66,13 +66,27 @@ fn a_dumbbell_is_cut_round_its_rod_between_the_balls() {
     let loops = cut_loops(&body, &parts_of(&body, 0));
     assert_eq!(loops.len(), 1);
     // The rod has radius 3 mm; it leaves the balls at |x| = 10.46, where x² + 3² = 10².
-    for point in &loops[0].points {
+    let found = &loops[0];
+    assert!(found.closed, "round the rod");
+    for point in &found.line {
         let off_rod_mm = (point.y.hypot(point.z) - 3.0).abs();
         assert!(
             off_rod_mm < 0.1 && point.x.abs() < 10.0,
             "a point {point} is not on the rod between the balls"
         );
     }
+    let steps = found.line.windows(2).map(|pair| pair[0].distance(pair[1]));
+    let longest_mm = steps.fold(0.0, f32::max);
+    assert!(
+        longest_mm <= 1.01,
+        "a point at every corner on the border, the rod's rings 1 mm apart; got {longest_mm}"
+    );
+    let round_mm = std::f32::consts::TAU * 3.0;
+    assert!(
+        (found.handles.len() as f32 - round_mm / 2.0).abs() <= 2.0,
+        "a point to move it by every 2 mm of 18.8 mm round; got {}",
+        found.handles.len()
+    );
 }
 
 #[test]

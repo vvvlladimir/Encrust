@@ -74,7 +74,10 @@ A part's loop is its border with the parts not yet taken off, chained into close
 arcs; an arc ends where an earlier part was cut off, and the cut's walk over the surface
 closes it across that seam. A border runs round faces, so each of its corners first moves to
 the middle of the border 1 mm to either side, less on a short loop or near an arc's end, and
-back onto the surface (`loops/even.rs`). Points are kept 2 mm apart, closer on a loop under 16 mm.
+back onto the surface (`loops/even.rs`). The cut follows that line, a point kept every 0.25 mm,
+so it stays on the paint; every 2 mm of it, closer on a loop under 16 mm, is a point to move it by.
+Walked the shortest way between those points alone, a cut would take a bend's corner by up to
+2 mm on a figure; along the line it keeps within 0.3 mm of the paint.
 
 A part with one loop also gets the same loop moved into it (`loops/inward.rs`): the line
 where the distance over its faces from the border reaches a quarter, a half and the whole of
@@ -114,8 +117,9 @@ The painted model is drawn as its parts' faces, level with the surface, in place
 (`highlight::Painted`), as the Line mode's two sides are. A ticked part takes the selection's
 colour, and at the Parts step its border as drawn, kept with its patch, is marked as wide lines; past it
 every cut is instead, hidden by the model, and only what is seen can be clicked. Each is walked over the
-surface off the thread (`walked_along`, the cut's own walk), straight between its points until
-then; an arc, its ends apart, stays open. The mode's drawn line is its own, not the Line mode's. `core-document`'s `read_shape` and
+surface off the thread (`walked_along`, the cut's own walk) a run between two of its points at a
+time (`cuts/course.rs`): a found run through its line, a moved point's two runs straight between
+the points until walked, every other run as it was; an arc, its ends apart, stays open. The mode's drawn line is its own, not the Line mode's. `core-document`'s `read_shape` and
 `painted_at` count the reading and the painting for the window's card and stop between steps.
 Nothing of the painting is written to a project; precision and the brush are `CutState`'s.
 

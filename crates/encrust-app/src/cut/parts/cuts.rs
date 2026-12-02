@@ -3,36 +3,34 @@
 
 use std::sync::Arc;
 
+use core_document::PartsLoop;
 use core_edit::PartCuts;
-use core_geometry::{CutLine, LineShape, Scalar, Vec3};
+use core_geometry::{CutLine, LineShape, Vec3};
 use core_joint::Joints;
 
+mod course;
 mod kept;
 mod repaint;
 
+use course::Course;
 pub use kept::CutsKept;
 use repaint::Repaint;
 
 use super::Painting;
-use crate::cut::{CLOSED_POINTS, DrawnLine, steps};
+use crate::cut::{CLOSED_POINTS, DrawnLine};
 use crate::job::{LoopsJob, Walk, WalkJob, spawn_loops, spawn_walk};
 use crate::scene::SceneObject;
-
-/// How many times a found loop's longest step the gap between its ends is, at least, for it
-/// to be an arc: one an earlier cut's seam closes.
-const ARC_GAP: Scalar = 2.0;
 
 /// One cut into parts: a loop and the rings to try after it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PartCut {
-    rings: Vec<CutLine>,
+    course: Course,
+    /// The same loop further into its part, to try after it; none once it is moved.
+    inward: Vec<CutLine>,
     /// The parts it parts by label, the one it takes off first; none for one drawn by hand.
     pub parts: Option<[u32; 2]>,
     /// Its own joints, where they are not those of every cut.
     pub joints: Option<Joints>,
-    closed: bool,
-    /// The loop as walked over the model; none until it is read for the points as they are.
-    walked: Option<Vec<Vec3>>,
     /// The points the painting is painted along.
     painted: Vec<Vec3>,
     /// Whether its points were changed by hand.
@@ -40,48 +38,49 @@ pub struct PartCut {
 }
 
 impl PartCut {
-    fn new(rings: Vec<CutLine>, parts: Option<[u32; 2]>) -> Self {
-        let points = rings.first().map_or(&[][..], |ring| &ring.points);
+    /// Along the border `found` runs on, parting `parts` by label.
+    fn found(found: PartsLoop, parts: [u32; 2]) -> Self {
+        let mut rings = found.rings.into_iter();
+        let line = rings.next().map(|ring| ring.points).unwrap_or_default();
+        Self::of(
+            Course::along(&line, &found.handles, found.closed),
+            rings.collect(),
+            Some(parts),
+        )
+    }
+
+    fn of(course: Course, inward: Vec<CutLine>, parts: Option<[u32; 2]>) -> Self {
         Self {
-            closed: parts.is_none() || closes(points),
-            painted: points.to_vec(),
-            moved: false,
-            rings,
+            painted: course.points().to_vec(),
+            course,
+            inward,
             parts,
             joints: None,
-            walked: None,
+            moved: false,
         }
     }
 
-    /// The pieces it is drawn as, plate mm: as it runs over the model once that is read, and
-    /// straight between its points until then; an arc stays open.
+    /// The pieces it is drawn as, plate mm: over the model, straight where a moved point's runs
+    /// are not walked yet; an arc stays open.
     pub fn pieces(&self) -> impl Iterator<Item = [Vec3; 2]> + '_ {
-        steps::pieces(self.run(), self.closed)
+        self.course.pieces()
     }
 
-    fn run(&self) -> &[Vec3] {
-        self.walked.as_deref().unwrap_or(self.points())
-    }
-
-    fn to_walk(&self) -> Walk {
-        Walk {
-            points: self.points().to_vec(),
-            closed: self.closed,
-        }
-    }
-
-    /// The loop's points, plate mm.
+    /// The points it is moved by, plate mm.
     pub fn points(&self) -> &[Vec3] {
-        self.rings.first().map_or(&[], |ring| &ring.points)
+        self.course.points()
     }
-}
 
-/// Whether a found loop's ends meet, rather than lie on an earlier cut's seam.
-fn closes(points: &[Vec3]) -> bool {
-    let steps = points.windows(2).map(|pair| pair[0].distance(pair[1]));
-    let longest_mm = steps.fold(0.0, Scalar::max);
-    let gap = points.last().zip(points.first());
-    gap.is_some_and(|(last, first)| last.distance(*first) < ARC_GAP * longest_mm)
+    /// The loop, then the rings to try after it.
+    fn rings(&self) -> Vec<CutLine> {
+        let loop_ = CutLine {
+            points: self.course.line().to_vec(),
+            shape: LineShape::Loop,
+        };
+        std::iter::once(loop_)
+            .chain(self.inward.iter().cloned())
+            .collect()
+    }
 }
 
 /// The cuts a model is to be cut into parts along.
@@ -148,7 +147,10 @@ impl Cuts {
             } else if let Some(found) = job.poll() {
                 let label = |number: u32| labels.get(number as usize).copied().unwrap_or(number);
                 let found = (found.into_iter())
-                    .map(|found| PartCut::new(found.rings, Some(found.parts.map(label))))
+                    .map(|found| {
+                        let parts = found.parts.map(label);
+                        PartCut::found(found, parts)
+                    })
                     .collect();
                 // A drawn cut chosen stays chosen; a found one is gone with its painting.
                 (self.found_for, self.finding) = (Some(now), None);
@@ -183,11 +185,12 @@ impl Cuts {
             let mut walked = walked.into_iter();
             for line in std::mem::take(lines) {
                 // One that cannot be walked stays straight, not asked for again.
-                let run = walked.next().flatten();
+                let run = walked
+                    .next()
+                    .flatten()
+                    .unwrap_or_else(|| line.points.clone());
                 for cut in self.found.iter_mut().chain(&mut self.drawn) {
-                    if cut.walked.is_none() && cut.to_walk() == line {
-                        cut.walked = Some(run.clone().unwrap_or_else(|| line.points.clone()));
-                    }
+                    cut.course.take_walk(&line.points, &run);
                 }
             }
             self.walking = None;
@@ -195,8 +198,13 @@ impl Cuts {
         if self.held.is_some() {
             return false;
         }
-        let unwalked = self.iter().filter(|cut| cut.walked.is_none());
-        let lines: Vec<Walk> = unwalked.map(PartCut::to_walk).collect();
+        let unwalked = self.iter().flat_map(|cut| cut.course.unwalked());
+        let lines: Vec<Walk> = unwalked
+            .map(|points| Walk {
+                points,
+                closed: false,
+            })
+            .collect();
         if lines.is_empty() {
             return false;
         }
@@ -219,15 +227,12 @@ impl Cuts {
     /// Moves point `point` of cut `cut` to plate point `at`; the rings found further in no
     /// longer follow it.
     pub(super) fn move_point(&mut self, (cut, point): (usize, usize), at: Vec3) {
-        let Some(cut) = self.get_mut(cut) else {
+        let Some(cut) = self.get_mut(cut).filter(|cut| point < cut.points().len()) else {
             return;
         };
-        cut.rings.truncate(1);
-        if let Some(moved) = (cut.rings.first_mut()).and_then(|ring| ring.points.get_mut(point)) {
-            *moved = at;
-            cut.walked = None;
-            cut.moved = true;
-        }
+        cut.inward.clear();
+        cut.course.move_point(point, at);
+        cut.moved = true;
     }
 
     /// Puts a point down at plate point `at`, on piece `piece` of cut `cut`, which runs as it
@@ -236,14 +241,10 @@ impl Cuts {
         let Some(cut) = self.get_mut(cut) else {
             return;
         };
-        let index = steps::place_on(cut.points(), cut.run(), piece);
-        let Some(ring) = cut.rings.first_mut() else {
-            return;
-        };
-        let was_painted = cut.painted == ring.points;
-        ring.points.insert(index.min(ring.points.len()), at);
+        let was_painted = cut.painted == cut.points();
+        cut.course.insert_point(piece, at);
         if was_painted {
-            cut.painted.clone_from(&ring.points);
+            cut.painted = cut.points().to_vec();
         }
         cut.moved = true;
     }
@@ -254,13 +255,10 @@ impl Cuts {
         let Some(cut) = self.get_mut(cut) else {
             return;
         };
-        let Some(ring) = cut.rings.first_mut() else {
-            return;
-        };
-        if ring.points.len() > CLOSED_POINTS && point < ring.points.len() {
-            ring.points.remove(point);
-            cut.rings.truncate(1);
-            cut.walked = None;
+        let count = cut.points().len();
+        if count > CLOSED_POINTS && point < count {
+            cut.course.remove_point(point);
+            cut.inward.clear();
             cut.moved = true;
         }
     }
@@ -277,11 +275,7 @@ impl Cuts {
         let points = line.points_on(object);
         line.clear();
         self.drawing = false;
-        let ring = CutLine {
-            points,
-            shape: LineShape::Loop,
-        };
-        Some(PartCut::new(vec![ring], None))
+        Some(PartCut::of(Course::new(points, true), Vec::new(), None))
     }
 
     pub(super) fn set_joints(&mut self, index: usize, joints: Option<Joints>) {
@@ -297,7 +291,7 @@ impl Cuts {
 
     /// Each cut's loop and the rings to try after it.
     pub(super) fn loops(&self) -> Vec<Vec<CutLine>> {
-        self.iter().map(|cut| cut.rings.clone()).collect()
+        self.iter().map(PartCut::rings).collect()
     }
 
     /// Whether a cut is being dragged, or painted along, or the loops found again.

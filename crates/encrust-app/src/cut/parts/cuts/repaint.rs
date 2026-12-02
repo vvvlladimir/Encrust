@@ -47,7 +47,8 @@ impl Cuts {
     /// Found cut `index` to be painted along, where it was moved since and is walked.
     fn moved_cut(&self, index: usize) -> Option<MovedCut> {
         let cut = self.found.get(index)?;
-        let ([part, _], line) = (cut.parts?, cut.walked.as_ref()?);
+        let [part, _] = cut.parts?;
+        let line = cut.course.is_walked().then_some(cut.course.line())?;
         let before = self.found[..index].iter().filter_map(|cut| cut.parts);
         (cut.painted != cut.points()).then(|| MovedCut {
             part,
@@ -56,8 +57,8 @@ impl Cuts {
                 .filter(|gone| *gone != part)
                 .collect(),
             was: cut.painted.clone(),
-            line: line.clone(),
-            closed: cut.closed,
+            line: line.to_vec(),
+            closed: cut.course.is_closed(),
         })
     }
 
@@ -88,7 +89,7 @@ impl Cuts {
             return;
         }
         for (old, new) in self.found.iter_mut().zip(found) {
-            if !old.moved && old.rings != new.rings {
+            if !old.moved && (old.course != new.course || old.inward != new.inward) {
                 let joints = old.joints.take();
                 *old = PartCut { joints, ..new };
             }
