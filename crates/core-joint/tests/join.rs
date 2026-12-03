@@ -98,7 +98,7 @@ fn pins_stand_on_the_lower_half_and_sockets_go_into_the_upper() {
 }
 
 #[test]
-fn an_automatic_pin_is_half_as_wide_as_the_face_it_stands_on() {
+fn an_automatic_pin_is_sized_from_its_face_and_cut_to_the_depth_above_it() {
     let (mesh, plane) = block();
     let halves = Halves {
         cut: cut(&mesh, plane),
@@ -119,10 +119,11 @@ fn an_automatic_pin_is_half_as_wide_as_the_face_it_stands_on() {
         .iter()
         .map(|vertex| vertex.z)
         .fold(0.0, Scalar::max);
-    // A 10 mm face holds a 10 mm circle: a pin about 5 mm wide and 7.5 mm long.
+    // A 10 mm face holds a 10 mm circle: a pin 6 mm wide asks 12 mm, and the 10 mm above
+    // the cut leaves it 10 less 0.8 of floor and 0.1 of clearance.
     assert!(
-        (16.5..=17.5 + 1e-3).contains(&top),
-        "pins of about 5 mm by 7.5 mm stand on the cut at 10 mm, got a top at {top}"
+        (19.0..=19.2).contains(&top),
+        "a pin 9.1 mm long stands on the cut at 10 mm, got a top at {top}"
     );
 }
 

@@ -213,13 +213,17 @@ fn a_knife_with_dowels_lays_both_sides_on_their_seams_and_a_dowel_beside_them() 
 }
 
 #[test]
-fn a_knife_that_doubles_back_leaves_both_sides_plain_and_says_why() {
+fn a_knife_that_hooks_back_leaves_both_sides_plain_and_says_why() {
     let mut document = Document::from_project(cube());
+    // Strokes every way along x and y, so no way across has the line all ahead of it.
     let line = vec![
-        Vec3::new(2.0, -1.0, 10.0),
-        Vec3::new(2.0, 7.0, 10.0),
-        Vec3::new(8.0, 3.0, 10.0),
-        Vec3::new(8.0, 11.0, 10.0),
+        Vec3::new(-1.0, 5.0, 10.0),
+        Vec3::new(4.0, 5.0, 10.0),
+        Vec3::new(4.0, 2.0, 10.0),
+        Vec3::new(8.0, 2.0, 10.0),
+        Vec3::new(8.0, 8.0, 10.0),
+        Vec3::new(6.0, 8.0, 10.0),
+        Vec3::new(6.0, 11.0, 10.0),
     ];
 
     let applied = apply(

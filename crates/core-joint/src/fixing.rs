@@ -19,12 +19,12 @@ pub(crate) const CLEAR_MM: Scalar = 0.5;
 
 /// An automatic peg's diameter as a share of the widest circle its piece of the face
 /// holds, and the bounds it is kept within, mm; its length is half as much again.
-pub(crate) const AUTO_SHARE: Scalar = 0.5;
-pub(crate) const AUTO_DIAMETER_MM: (Scalar, Scalar) = (1.5, 6.0);
-pub(crate) const AUTO_LENGTH: Scalar = 1.5;
+pub(crate) const AUTO_SHARE: Scalar = 0.6;
+pub(crate) const AUTO_DIAMETER_MM: (Scalar, Scalar) = (1.5, 12.0);
+pub(crate) const AUTO_LENGTH: Scalar = 2.0;
 /// An automatic frustum's height as a share of its diameter, and the least share of its
 /// width its tip keeps.
-const AUTO_HEIGHT: Scalar = 1.0;
+const AUTO_HEIGHT: Scalar = 1.5;
 const AUTO_TIP: Scalar = 0.4;
 /// What an automatic peg's diameter is rounded to, and shrunk by where none fits, mm.
 pub(crate) const STEP_MM: Scalar = 0.5;
@@ -87,6 +87,11 @@ impl Fixing {
             reach_mm,
             gap_mm: 2.0 * reach_mm + CLEAR_MM,
         }
+    }
+
+    /// Its diameter and length, mm.
+    pub fn size_mm(&self) -> [Scalar; 2] {
+        [2.0 * self.radius_mm, self.length_mm]
     }
 
     /// Whether it is let down to a thinner wall, as it cannot be made smaller.

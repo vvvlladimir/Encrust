@@ -39,7 +39,11 @@ impl PegSite<'_> {
                     Some(why)
                 }
             };
-            found.asked_at.push(Spot { at_mm, refused });
+            found.asked_at.push(Spot {
+                at_mm,
+                refused,
+                size_mm: None,
+            });
         }
         found
     }

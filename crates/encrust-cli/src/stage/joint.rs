@@ -105,6 +105,7 @@ mod tests {
         let spot = |x, refused| Spot {
             at_mm: Vec3::new(x, 2.0, 3.0),
             refused,
+            size_mm: None,
         };
         let fit = Fit {
             asked: 2,

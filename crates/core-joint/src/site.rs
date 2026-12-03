@@ -9,6 +9,7 @@ use crate::fit::{Change, Fit, Most, Shown};
 use crate::join::{Halves, Planned};
 use crate::key::{KeyFound, KeySite};
 use crate::pegs::{PegSite, PegsFound};
+use crate::probe::Probes;
 use crate::seam::Seam;
 use crate::settings::{JointKind, Joints};
 use crate::size::Size;
@@ -25,15 +26,17 @@ pub(crate) struct Face<'a> {
     pub seam: &'a Seam,
     pub printed: &'a Mesh,
     pub solid: Option<&'a Mesh>,
+    pub probes: &'a Probes,
 }
 
 impl<'a> Face<'a> {
-    pub fn of(halves: &'a Halves<'a>, seam: &'a Seam) -> Self {
+    pub fn of(halves: &'a Halves<'a>, seam: &'a Seam, probes: &'a Probes) -> Self {
         Self {
             cut: &halves.cut,
             seam,
             printed: halves.printed,
             solid: halves.solid,
+            probes,
         }
     }
 }

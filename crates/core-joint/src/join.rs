@@ -5,6 +5,7 @@ use core_geometry::{Cut, Mesh, Plane, Scalar, Vec3};
 
 use crate::error::JointError;
 use crate::fit::{Fit, Joinable};
+use crate::probe::Probes;
 use crate::seam::Seam;
 use crate::settings::Joints;
 use crate::site::{Face, Site};
@@ -69,7 +70,8 @@ pub fn join(halves: Halves<'_>, joints: &Joints) -> Result<Joined, JointError> {
     joints.check()?;
     let flipped = joints.is_flipped();
     let seam = halves.seam.seen(flipped);
-    let (mut planned, fit) = match Site::of(Face::of(&halves, &seam), joints.kind)? {
+    let probes = Probes::default();
+    let (mut planned, fit) = match Site::of(Face::of(&halves, &seam, &probes), joints.kind)? {
         None => Default::default(),
         Some(site) => {
             let found = site.find(joints);
@@ -163,6 +165,7 @@ pub fn joinable(printed: Mesh, solid: Option<Mesh>, plane: Plane) -> Option<Join
         printed: Arc::new(printed),
         solid,
         face: OnceLock::new(),
+        probes: Probes::default(),
     })
 }
 
@@ -180,6 +183,7 @@ pub fn joinable_along(
         printed,
         solid: None,
         face: OnceLock::new(),
+        probes: Probes::default(),
     })
 }
 

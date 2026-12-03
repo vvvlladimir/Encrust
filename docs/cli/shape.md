@@ -73,7 +73,7 @@ stands on the upper half what stands on the lower,
 `--joint-at "X,Y,Z X,Y,Z …"` puts each fixing at a plate point, set down on the cut; one that does
 not fit is named with why and left out. It is for one cut, so not with `--parts`. A resin whose
 tolerance compensation is off has its offsets taken off the clearance. The report's `joint` has
-`spots`, where each fixing stands, and `rods_mm`.
+`spots`, where each fixing stands and its `size_mm`, diameter and length as built, and `rods_mm`.
 
 ```sh
 encrust slice arm.stl --printer elegoo-mars-4-ultra --resin my-grey \

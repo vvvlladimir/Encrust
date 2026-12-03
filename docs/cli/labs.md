@@ -12,6 +12,18 @@ cargo run --release -p encrust-cli --bin hollow-lab -- model.stl [case index]
 cargo run --release -p encrust-cli --bin hollow-lab -- model.stl --wall 0.3 --precision 0.5
 ```
 
+## `joint-lab`
+
+Each seam of a model painted into parts at middle precision: the seconds a joint's read takes,
+and again with the cut's probes kept; how many fixings go in of those asked; each one's
+diameter by its length; and why a seam takes none. Frustum pegs, hexagonal and sized from the
+face, unless told otherwise:
+
+```sh
+cargo run --release -p encrust-cli --bin joint-lab -- figure.stl other.3mf
+cargo run --release -p encrust-cli --bin joint-lab -- figure.stl --pins --per-piece 2 --fixed 4:8
+```
+
 ## `orient-lab`
 
 Each orientation goal's choice, four poses by hand — as the file stands on supports and

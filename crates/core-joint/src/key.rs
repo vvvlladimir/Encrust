@@ -4,7 +4,6 @@ use rayon::prelude::*;
 use crate::band::band;
 use crate::fit::{Change, Fit, Shown};
 use crate::join::{Planned, Work};
-use crate::probe::Probe;
 use crate::seam::Seam;
 use crate::section::Section;
 use crate::settings::{Joints, Key};
@@ -108,7 +107,7 @@ fn stood(
 
 /// How deep `face`'s model is either side of the seam at each cell of `section`, mm.
 fn depths(section: &Section, face: Face<'_>) -> Vec<[Scalar; 2]> {
-    let material = Probe::new(face.printed);
+    let material = face.probes.printed(face.printed);
     let frame = section.frame;
     (0..section.distance.len())
         .into_par_iter()

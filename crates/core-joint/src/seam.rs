@@ -7,12 +7,7 @@ use core_geometry::{Bvh, Cut, Mesh, Plane, Ray, Scalar, Vec3, faces_on};
 
 use crate::error::JointError;
 
-/// Under this cosine to the way the halves pull apart, a face of a seam stands square to it.
-const SQUARE_COS: Scalar = 1e-3;
-
-/// The most of a seam that may face the other way and still come apart: slivers at its rim,
-/// where the line it was cut along doubles back on itself, not a fold.
-const TURNED_SHARE: Scalar = 0.02;
+mod pull;
 
 /// Points round a fixing's rim the seam's rise under it is read at.
 const RIM_POINTS: usize = 8;
@@ -36,30 +31,20 @@ impl Seam {
         }
     }
 
-    /// A cut along `surface` whose halves pull apart along `toward`, into the upper half.
-    /// [`JointError::NotRelief`] where some of it faces along `toward` and some against it,
-    /// or none of it either way: the halves would not come straight apart along one line.
+    /// A cut along `surface` whose part, the upper half, lies along `toward`, pulled apart the
+    /// way it comes apart; [`JointError::NotRelief`] where no way on `toward`'s side does.
     pub fn curved(toward: Vec3, surface: &Mesh) -> Result<Self, JointError> {
-        let normal = toward.try_normalize().ok_or(JointError::NotRelief)?;
-        let (mut along, mut against) = (0.0, 0.0);
-        for triangle in surface.triangles() {
-            let turned = triangle.normal_unnormalized();
-            let cos = turned.normalize_or_zero().dot(normal);
-            if cos > SQUARE_COS {
-                along += turned.length();
-            } else if cos < -SQUARE_COS {
-                against += turned.length();
-            }
-        }
-        let one_way = along.min(against) <= TURNED_SHARE * along.max(against);
+        let toward = toward.try_normalize().ok_or(JointError::NotRelief)?;
+        let normals: Vec<Vec3> = (surface.triangles())
+            .map(|triangle| triangle.normal_unnormalized())
+            .collect();
+        let normal = pull::pull(&normals, toward).ok_or(JointError::NotRelief)?;
         let point = surface.aabb().map(|bounds| bounds.center());
-        match point {
-            Some(point) if one_way && along.max(against) > 0.0 => Ok(Self {
-                plane: Plane { point, normal },
-                surface: Some(Arc::new(Bvh::build(surface))),
-            }),
-            _ => Err(JointError::NotRelief),
-        }
+        let point = point.ok_or(JointError::NotRelief)?;
+        Ok(Self {
+            plane: Plane { point, normal },
+            surface: Some(Arc::new(Bvh::build(surface))),
+        })
     }
 
     /// The same seam seen from the other half, which is then the one below it.

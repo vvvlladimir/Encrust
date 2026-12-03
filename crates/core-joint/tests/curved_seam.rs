@@ -133,26 +133,41 @@ fn a_socket_in_a_waved_seam_is_as_deep_as_on_a_flat_cut() {
     );
 }
 
-#[test]
-fn a_knife_that_doubles_back_along_its_chord_takes_no_joint() {
+/// The block, and it cut by a knife along `points` seen from above.
+fn knifed(points: &[(Scalar, Scalar)]) -> (Mesh, Cut) {
     let block = cuboid(Vec3::ZERO, Vec3::new(30.0, 10.0, 10.0));
-    // Seen from above, an S across the block: the middle stroke runs back against the others.
-    let line = vec![
-        Vec3::new(-1.0, 2.0, 10.0),
-        Vec3::new(20.0, 2.0, 10.0),
-        Vec3::new(10.0, 8.0, 10.0),
-        Vec3::new(31.0, 8.0, 10.0),
-    ];
-    let cut = cut_by(
-        &block,
-        &line,
-        LineShape::Knife {
-            toward: Vec3::NEG_Z,
-        },
-    );
+    let line: Vec<Vec3> = (points.iter())
+        .map(|(x, y)| Vec3::new(*x, *y, 10.0))
+        .collect();
+    let toward = Vec3::NEG_Z;
+    let cut = cut_by(&block, &line, LineShape::Knife { toward });
+    (block, cut)
+}
+
+#[test]
+fn a_knife_that_runs_every_way_takes_no_joint() {
+    // Seen from above, strokes every way along x and y: no way across has the line all ahead
+    // of it, as square to it a stroke is free to slide.
+    let (block, cut) = knifed(&[
+        (-1.0, 5.0),
+        (12.0, 5.0),
+        (12.0, 2.0),
+        (20.0, 2.0),
+        (20.0, 8.0),
+        (16.0, 8.0),
+        (16.0, 11.0),
+    ]);
     let done = joined(&block, cut, JointKind::Pins);
     assert_eq!(done.unjoined, Some(JointError::NotRelief));
     assert_eq!(done.joined.fit.placed, 0, "the halves are left plain");
+}
+
+#[test]
+fn a_knife_that_doubles_back_along_its_chord_comes_apart_aslant() {
+    // An S whose middle stroke runs back, yet climbs: the halves slide apart up and to the left.
+    let (block, cut) = knifed(&[(-1.0, 2.0), (20.0, 2.0), (10.0, 8.0), (31.0, 8.0)]);
+    let done = joined(&block, cut, JointKind::Pins);
+    assert_eq!(done.unjoined, None);
 }
 
 #[test]

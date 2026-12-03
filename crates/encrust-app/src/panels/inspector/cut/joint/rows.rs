@@ -10,7 +10,7 @@ use crate::cut::joint_notes::{size_label, value_mm};
 use crate::i18n::tr;
 use crate::ui::{
     DropdownRow, choice_row, count_row, describe, dropdown_menu, dropdown_row, number_row,
-    offered_row, switch,
+    offered_row, readings, switch,
 };
 
 /// The most fixings one piece of a cut face takes.
@@ -35,8 +35,8 @@ pub(super) fn rows(ui: &mut egui::Ui, joints: &mut Joints, fit: &Fit, by_hand: b
         count_row(ui, &tr!("cut-per-piece"), count, "", 0.1, range);
     }
     match kind {
-        JointKind::Pins | JointKind::Dowels => shape(ui, &mut joints.pegs),
-        JointKind::Frustum => shape(ui, &mut joints.frustum.pegs),
+        JointKind::Pins | JointKind::Dowels => shape(ui, &mut joints.pegs, fit),
+        JointKind::Frustum => shape(ui, &mut joints.frustum.pegs, fit),
         _ => {}
     }
     sizes(ui, joints, fit);
@@ -68,8 +68,9 @@ fn count_of(joints: &mut Joints, kind: JointKind) -> Option<&mut u32> {
     }
 }
 
-/// A peg's outline, how it is turned, and whether its sizes are the face's.
-fn shape(ui: &mut egui::Ui, pegs: &mut Pegs) {
+/// A peg's outline, how it is turned, and whether its sizes are the face's, with those `fit`
+/// built them at.
+fn shape(ui: &mut egui::Ui, pegs: &mut Pegs, fit: &Fit) {
     let label = profile_label(pegs.profile);
     let response = choice_row(ui, &tr!("cut-profile"), &label);
     dropdown_menu(&response, |ui| {
@@ -94,7 +95,22 @@ fn shape(ui: &mut egui::Ui, pegs: &mut Pegs) {
     switch(ui, &mut pegs.auto_size, &tr!("cut-auto-size"));
     if pegs.auto_size {
         describe(ui, &tr!("cut-auto-size-note"));
+        if let Some(size) = sized(fit) {
+            readings(ui, &[(tr!("cut-auto-built"), size)]);
+        }
     }
+}
+
+/// The widest peg `fit` placed, its diameter by its length; a keyed set's narrower one aside.
+fn sized(fit: &Fit) -> Option<String> {
+    let widest =
+        (fit.spots.iter().filter_map(|spot| spot.size_mm)).max_by(|a, b| a[0].total_cmp(&b[0]))?;
+    let (diameter, length) = (format!("{:.2}", widest[0]), format!("{:.2}", widest[1]));
+    Some(tr!(
+        "cut-auto-built-size",
+        diameter = diameter,
+        length = length
+    ))
 }
 
 fn profile_label(profile: Profile) -> String {

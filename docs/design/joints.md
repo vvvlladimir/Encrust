@@ -2,7 +2,7 @@
 
 How `core_joint::join` finds room on a cut face, sizes what goes there and builds it into
 the two halves. Why it is done this way is in ADR 0306; the kinds made for resin are in ADR 0475,
-and how they stay inside the model in ADR 0476.
+how they stay inside the model in ADR 0476, and how they are sized and placed in ADR 0480.
 
 ## The face on a grid
 
@@ -32,13 +32,15 @@ A fixing needs `reach` from its centre to the edge, and `gap` to the next fixing
 
 The candidates on each piece are about a thousand cells at least `reach` from the edge, every
 so many of the grid's rows and columns, and the widest. All are tried, side by side, and only
-those that take the fixing stay. A single fixing takes the widest of them. Several take,
+those that take the fixing stay. A single fixing takes the one where it is built longest, in
+0.25 mm steps, and the widest of those. Several take,
 first, the one furthest from their middle (one end of the piece), then each time the one
 furthest from those already taken (the other end, then the widest gaps).
 
 The try sounds the model from the spot into each half: a ray through the `Bvh` at the centre
 and rings of them at half the socket's rim, at the rim and two cells short of `reach`, eight or
-more to a ring and at most 0.8 mm apart. The rays run against the uncut model, so the first hit
+more to a ring and at most 0.8 mm apart. A ring's rays lean in by a frustum's taper, along its
+socket's wall. The rays run against the uncut model, so the first hit
 is the far surface. Within the rim the least distance has to hold the socket and its floor; on
 the outer ring the socket alone, so a side that leans in keeps a wall all the way down, nothing
 of the socket coming out of it. A peg is shortened to what that allows after 0.8 mm of floor and
@@ -56,8 +58,8 @@ A magnet or a ball is never shortened: a spot not deep enough for it is refused.
 takes no magnet or rod with 0.8 mm of wall and floor, it is tried once more with 0.4 mm. A rod's
 length, which the holes' clearance leaves free at both ends, is `Fit::rods_mm`.
 
-An automatic peg is half as wide as the widest circle its piece holds, rounded down to
-0.5 mm and kept within 1.5–6 mm, and half as long again as it is wide. Where fewer fit than
+An automatic peg is 0.6 as wide as the widest circle its piece holds, rounded down to
+0.5 mm and kept within 1.5–12 mm, and twice as long as it is wide. Where fewer fit than
 asked, it is tried half a millimetre narrower, down to the least, and the widest that fits in
 as many places as any did is taken. A piece under 1 % of the largest and under 1 mm across is
 a scrap of the seam, not a piece left bare. A keyed set makes its
@@ -109,8 +111,8 @@ cutter starts 0.5 mm outside its half, so no face of it lies on the cut.
 
 A frustum's sides lean in by its taper, read square to a flat. Its socket leans alike, wider by
 the clearance square to the side. Its tip keeps 0.2 mm across its flats, or the sizes are refused
-as `NoTip`. Sized from the face it is as tall as it is wide, or only as tall as leaves its tip
-0.4 of its width. The narrower one of a keyed set is scaled whole.
+as `NoTip`. Sized from the face it is 1.5 times as tall as it is wide, or only as tall as leaves
+its tip 0.4 of its width. The narrower one of a keyed set is scaled whole.
 
 ## The ball
 
@@ -174,7 +176,10 @@ at the band's foot and its top, and walled round every directed edge that has no
 A cut along a line (`cutting.md`) joins across its seam as a plane cut does, with every
 fixing standing the one way the halves come apart: the plane's normal in `Seam` (ADR 0471).
 The seam is accepted only where its faces face along that way or lie square to it, but for
-2 % of its area: slivers at its rim. A loop's seam is its cap, a knife's the sheet it sweeps.
+2 % of its area: slivers at its rim. Where they do not, the way is the middle of the narrowest
+cone round the seam's normals, all but 1 % of its area (Bădoiu–Clarkson, 96 steps), turned
+1.5° a step toward the faces still against it, at most 16 steps; it is turned onto the given
+way's side, and refused nearer square to it than a cosine of 0.1. A loop's seam is its cap, a knife's the sheet it sweeps.
 The lower half's faces lying within 1 µm of it are its cap, drawn flat on the plane. A spot's
 fixing stands at the seam's height over it, read by a ray each way through the seam's `Bvh`.
 Eight more rays round the socket's rim read how far the seam rises or falls against the
@@ -208,6 +213,9 @@ in the widest place of its piece, faint and seen through the model; under the x-
 stand. No field is held to what fits:
 the limit moves with the line, the two sizes trade against each other, and a magnet is as wide
 as it is.
+
+A `Joinable` keeps the `Bvh` of what prints and of its outside, so a cut asked one joint after
+another sounds the same ones.
 
 ## Building
 

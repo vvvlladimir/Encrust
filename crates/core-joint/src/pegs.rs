@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use core_geometry::{Scalar, Vec2, Vec3};
 
 use crate::fit::{Change, Fit, Shown, Spot};
@@ -65,15 +67,24 @@ pub(crate) struct PegsFound {
 impl PegsFound {
     pub fn tally(&self) -> Fit {
         let rods = (self.placed.iter()).filter(|peg| peg.fixing.kind == JointKind::Rod);
+        let mut sizes = self.placed.iter().map(|peg| peg.fixing.size_mm());
         let spots = if self.asked_at.is_empty() {
             (self.placed.iter())
-                .map(|peg| Spot {
+                .zip(sizes)
+                .map(|(peg, size_mm)| Spot {
                     at_mm: peg.at,
                     refused: None,
+                    size_mm: Some(size_mm),
                 })
                 .collect()
         } else {
-            self.asked_at.clone()
+            // Those taken stand in `placed` in the order they were asked.
+            (self.asked_at.iter())
+                .map(|spot| Spot {
+                    size_mm: spot.refused.is_none().then(|| sizes.next()).flatten(),
+                    ..*spot
+                })
+                .collect()
         };
         Fit {
             asked: self.asked,
@@ -97,11 +108,11 @@ impl<'a> PegSite<'a> {
         let printed = face
             .solid
             .and_then(|_| Section::of(face.cut, plane, Scalar::MAX));
-        let shell = face.solid.map(|_| Probe::new(face.printed));
+        let shell = face.solid.map(|_| face.probes.printed(face.printed));
         let context = Context {
             frame: section.frame,
             seam: face.seam,
-            material: Probe::new(face.solid.unwrap_or(face.printed)),
+            material: face.probes.material(face.printed, face.solid),
             shell: shell.zip(printed),
             corners: section.corners(),
             cell_mm: section.cell_mm,
@@ -169,7 +180,8 @@ impl<'a> PegSite<'a> {
         // Half a millimetre narrower each turn, so the loop ends within the sizes' range.
         loop {
             let spots = spread(&self.section, cells, count, fixing.room(), |point| {
-                self.context.fit(point, &fixing)
+                let placed = self.context.fit(point, &fixing)?;
+                Some((placed, placed.fixing.length_mm))
             });
             if spots.len() > best.len() {
                 best = spots.into_iter().map(|(_, placed)| placed).collect();
@@ -273,8 +285,8 @@ fn shortened(placed: &[Placed], joints: &Joints) -> Option<Change> {
 struct Context<'a> {
     frame: Frame,
     seam: &'a Seam,
-    material: Probe,
-    shell: Option<(Probe, Section)>,
+    material: Arc<Probe>,
+    shell: Option<(Arc<Probe>, Section)>,
     /// The corners of the box round the face, on the plane.
     corners: [Vec2; 4],
     cell_mm: Scalar,
@@ -311,7 +323,7 @@ impl Context<'_> {
         let (rim, wall) = (fixing.socket_radius(), fixing.wall_mm);
         // Two cells in: a spot is told its distance to the edge to within them.
         let round = rim + (wall - 2.0 * self.cell_mm).max(0.0);
-        let sound = |radius| probe.sound(at, (self.seam, direction), radius, false);
+        let sound = |radius| probe.sound(at, (self.seam, direction), (radius, fixing.lean), false);
         sound(rim).min(sound(rim / 2.0)).min(sound(round) + wall)
     }
 
@@ -346,7 +358,8 @@ impl Context<'_> {
         if wide && self.depth(shell, at, direction, fixing) >= need {
             return None;
         }
-        let most = (self.material).sound(at, (self.seam, direction), rim + WALL_MM, true);
+        let ring = (rim + WALL_MM, 0.0);
+        let most = (self.material).sound(at, (self.seam, direction), ring, true);
         Some(most + CLEAR_MM)
     }
 }

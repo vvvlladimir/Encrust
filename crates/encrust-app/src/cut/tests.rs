@@ -565,7 +565,17 @@ fn a_seam_that_comes_apart_no_one_way_is_said_before_the_cut() {
     scene.select(Some(id));
     let mut tool = magnet_tool(3.0);
     tool.mode = CutMode::Line;
-    for (x, y) in [(2.0, -1.0), (2.0, 7.0), (8.0, 3.0), (8.0, 11.0)] {
+    // Strokes every way along x and y: no way across has the line all ahead of it.
+    let line = [
+        (-1.0, 5.0),
+        (4.0, 5.0),
+        (4.0, 2.0),
+        (8.0, 2.0),
+        (8.0, 8.0),
+        (6.0, 8.0),
+        (6.0, 11.0),
+    ];
+    for (x, y) in line {
         let object = scene.get(id).expect("the cube is on the plate");
         tool.line.add(object, Vec3::new(x, y, 10.0), Vec3::NEG_Z);
     }

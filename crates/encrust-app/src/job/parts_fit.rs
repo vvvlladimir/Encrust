@@ -6,6 +6,7 @@ use core_edit::ObjectId;
 use core_geometry::CutLine;
 use core_joint::{Joinable, JointError, Joints};
 use core_volume::Cancel;
+use rayon::prelude::*;
 
 use super::fit::{FitRead, read_on};
 use crate::job::{Worker, pooled};
@@ -49,7 +50,7 @@ fn read(request: &PartsFitRequest, stop: &AtomicBool) -> PartsFitRead {
         Some(held) => (Arc::clone(&held.seams), &held.reads[..]),
         None => (Arc::new(made(request, stop)), &[][..]),
     };
-    let reads = (request.joints.iter().enumerate()).map(|(at, joints)| {
+    let reads = (request.joints.par_iter().enumerate()).map(|(at, joints)| {
         let seam = seams.get(at).and_then(Option::as_ref);
         let read = match seam {
             _ if stop.load(Relaxed) || joints.kind.is_none() => FitRead::Nothing,

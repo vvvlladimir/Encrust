@@ -61,7 +61,8 @@ Part of [what Encrust can do](../features.md).
   the model is the faint one. A size that does not fit, or fits fewer than asked, has a button
   that sets the largest at which as many go in as any size takes, and stays as typed until then. A
   joint built narrower, shorter, with a thinner wall or on fewer places says so before the cut
-  and in the notice after it; the command line and an agent's report say the same.
+  and in the notice after it; the command line and an agent's report say the same. Pegs sized
+  from the face show the size they are built at, on the cut selected.
 - **Cut along a line**, in the window's Line mode, from the command line and an agent. In
   the window, each click on the model puts a point down, caught by the nearest corner or
   edge, or exactly where it lands (Alt). Click the line to add a point on it, drag a point to move it, Alt-click one to remove it, click the first point or

@@ -9,6 +9,7 @@ use core_geometry::{Bvh, Cut, Mesh, Ray, Scalar, Vec3};
 use serde::Serialize;
 
 use crate::error::JointError;
+use crate::probe::Probes;
 use crate::seam::Seam;
 use crate::settings::Joints;
 use crate::site::{Face, Site};
@@ -41,6 +42,8 @@ pub struct Fit {
 pub struct Spot {
     pub at_mm: Vec3,
     pub refused: Option<Refusal>,
+    /// The fixing's diameter and length as built, mm; none where it is refused.
+    pub size_mm: Option<[Scalar; 2]>,
 }
 
 /// Why a fixing cannot stand where it was asked to.
@@ -130,6 +133,7 @@ pub struct Joinable {
     pub(crate) solid: Option<Mesh>,
     /// The cut face, read on the first ask.
     pub(crate) face: OnceLock<Bvh>,
+    pub(crate) probes: Probes,
 }
 
 impl Joinable {
@@ -164,6 +168,7 @@ impl Joinable {
             seam: &seam,
             printed: &self.printed,
             solid: self.solid.as_ref(),
+            probes: &self.probes,
         };
         let Some(site) = Site::of(face, joints.kind)? else {
             return Ok(Default::default());

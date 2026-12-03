@@ -161,6 +161,10 @@ cut-spot-shallow = not deep enough here
 cut-per-piece = Per piece
 cut-auto-size = Size from the face
 cut-auto-size-note = Each piece of the cut face takes pegs as wide as it has room for.
+# A reading: the size the pegs came out at when sized from the cut face.
+cut-auto-built = Built size
+# The widest peg's diameter by its length.
+cut-auto-built-size = { $diameter } × { $length } mm
 cut-diameter = Diameter
 cut-length = Length
 cut-thickness = Thickness

@@ -6,6 +6,10 @@ use crate::section::Section;
 /// Spots one piece is tried at, about: a coarser grid over a bigger piece.
 const MOST_TRIED: usize = 1024;
 
+/// What a single spot's hold is rounded to before the wider place is preferred, mm: sounding
+/// a fraction of it deeper is no reason to stand nearer the edge.
+const HOLD_STEP_MM: Scalar = 0.25;
+
 /// What a spot must have round it, mm.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Room {
@@ -15,27 +19,26 @@ pub(crate) struct Room {
     pub gap_mm: Scalar,
 }
 
-/// Up to `count` spots on one piece of `section`, made of `cells`, each with the `room`
-/// it needs and taken by `fits`, spread as far apart as the piece allows.
-///
-/// One spot goes where the piece is widest. More start from the two ends of what takes them
-/// and add the spot furthest from those already taken; see `docs/design/joints.md`.
+/// Up to `count` spots on one piece of `section`'s `cells` with the `room` each needs, taken
+/// by `fits` with how far it holds, mm, spread apart; see `docs/design/joints.md`.
 pub(crate) fn spread<T: Copy + Send + Sync>(
     section: &Section,
     cells: &[usize],
     count: usize,
     room: Room,
-    fits: impl Fn(Vec2) -> Option<T> + Sync,
+    fits: impl Fn(Vec2) -> Option<(T, Scalar)> + Sync,
 ) -> Vec<(Vec2, T)> {
     let mut open: Vec<(Candidate, T)> = (tried(section, cells, room.reach_mm).par_iter())
         .filter_map(|cell| {
             let point = section.point(*cell);
+            let (fit, hold_mm) = fits(point)?;
             let candidate = Candidate {
                 point,
                 depth: section.distance[*cell],
+                hold: (hold_mm / HOLD_STEP_MM).floor(),
                 gap: Scalar::MAX,
             };
-            Some((candidate, fits(point)?))
+            Some((candidate, fit))
         })
         .collect();
     let mut taken = Vec::new();
@@ -75,12 +78,15 @@ struct Candidate {
     point: Vec2,
     /// From the edge of the face, mm.
     depth: Scalar,
+    /// How far the fixing holds there, in steps of `HOLD_STEP_MM`.
+    hold: Scalar,
     /// From the nearest spot taken, mm.
     gap: Scalar,
 }
 
-/// The candidate to try next: the widest place for a single spot, the furthest from
-/// the middle for the first of several, then the furthest from those taken.
+/// The candidate to try next: the place that holds furthest for a single spot, the widest
+/// of those, the furthest from the middle for the first of several, then the furthest from
+/// those taken.
 fn next<T>(open: &[(Candidate, T)], taken: usize, count: usize) -> Option<usize> {
     let best = |score: &dyn Fn(&Candidate) -> Scalar| {
         open.iter()
@@ -89,7 +95,13 @@ fn next<T>(open: &[(Candidate, T)], taken: usize, count: usize) -> Option<usize>
             .map(|(index, _)| index)
     };
     match (taken, count) {
-        (0, 1) => best(&|candidate| candidate.depth),
+        (0, 1) => open
+            .iter()
+            .enumerate()
+            .max_by(|(_, (a, _)), (_, (b, _))| {
+                (a.hold.total_cmp(&b.hold)).then(a.depth.total_cmp(&b.depth))
+            })
+            .map(|(index, _)| index),
         (0, _) => {
             let middle = open
                 .iter()
@@ -125,7 +137,7 @@ mod tests {
     fn two_spots_stand_at_the_two_ends_of_a_long_face() {
         let section = long_face();
         let cells = &section.cells_by_piece()[0];
-        let spots = spread(&section, cells, 2, room(), |_| Some(()));
+        let spots = spread(&section, cells, 2, room(), |_| Some(((), 1.0)));
         assert_eq!(spots.len(), 2);
         let apart = spots[0].0.distance(spots[1].0);
         assert!(
@@ -147,10 +159,28 @@ mod tests {
         let frame = section.frame;
         // Everything left of the middle is too shallow, say, for a socket.
         let spots = spread(&section, cells, 1, room(), |point| {
-            (frame.lift(point).x > 20.0).then_some(())
+            (frame.lift(point).x > 20.0).then_some(((), 1.0))
         });
         assert_eq!(spots.len(), 1);
         assert!(frame.lift(spots[0].0).x > 20.0);
+    }
+
+    #[test]
+    fn a_single_spot_stands_where_it_holds_furthest_rather_than_where_the_face_is_widest() {
+        let section = long_face();
+        let cells = &section.cells_by_piece()[0];
+        let frame = section.frame;
+        // The far end is deeper, say, as where a limb runs on straight from the cut.
+        let spots = spread(&section, cells, 1, room(), |point| {
+            let x = frame.lift(point).x;
+            Some(((), if x > 30.0 { 6.0 } else { 3.0 }))
+        });
+        assert_eq!(spots.len(), 1);
+        let x = frame.lift(spots[0].0).x;
+        assert!(
+            x > 30.0,
+            "the spot holds 6 mm past x = 30 and 3 mm elsewhere, got x = {x}"
+        );
     }
 
     #[test]
@@ -163,7 +193,7 @@ mod tests {
         let middle = Vec2::splat(20.0);
         // Only a 10 mm circle about the middle is deep enough, as on a domed seam.
         let spots = spread(&section, cells, 2, room(), |point| {
-            (frame.lift(point).truncate().distance(middle) < 5.0).then_some(())
+            (frame.lift(point).truncate().distance(middle) < 5.0).then_some(((), 1.0))
         });
         assert_eq!(spots.len(), 2, "two spots 6 mm apart fit in 10 mm");
     }
@@ -176,6 +206,6 @@ mod tests {
             reach_mm: 6.0,
             gap_mm: 12.0,
         };
-        assert!(spread(&section, cells, 2, wide, |_| Some(())).is_empty());
+        assert!(spread(&section, cells, 2, wide, |_| Some(((), 1.0))).is_empty());
     }
 }
