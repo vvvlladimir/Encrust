@@ -24,13 +24,18 @@ impl Asked {
     fn same_cuts(&self, other: &Self) -> bool {
         self.id == other.id && self.loops == other.loops && is_same_model(&self.model, &other.model)
     }
+
+    fn is_same(&self, other: &Self) -> bool {
+        self.same_cuts(other) && self.joints == other.joints
+    }
 }
 
-/// The last read, and the one under way.
+/// The last read, the one under way, and the one given up, not read again until asked otherwise.
 #[derive(Debug, Default)]
 pub(super) struct Fits {
     read: Option<(Asked, PartsFitRead)>,
     reading: Option<(Asked, PartsFitJob)>,
+    given_up: Option<Asked>,
 }
 
 impl Fits {
@@ -51,6 +56,10 @@ impl Fits {
         self.read = (self.read.take()).filter(|(asked, _)| asked.same_cuts(&wanted));
         let read = self.read.as_ref();
         if read.is_some_and(|(asked, _)| asked.joints == wanted.joints) {
+            return false;
+        }
+        self.given_up = self.given_up.take().filter(|given| given.is_same(&wanted));
+        if self.given_up.is_some() {
             return false;
         }
         let job = spawn_parts_fit(PartsFitRequest {
@@ -104,6 +113,11 @@ impl PartsTool {
     /// Whether what the cuts take of their joints is being read while the Joints step shows.
     pub fn reads_fits(&self) -> bool {
         self.step == PartsStep::Joints && self.fits.reading.is_some()
+    }
+
+    /// Stops the read under way; the same cuts and joints are not read again.
+    pub fn give_up_fits(&mut self) {
+        self.fits.given_up = self.fits.reading.take().map(|(asked, _)| asked);
     }
 
     /// What each cut takes of its joint, in their order, as last read; none but at the Joints

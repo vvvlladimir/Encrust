@@ -14,7 +14,7 @@ use crate::plate::BuildPlate;
 use crate::scene::{Scene, SceneObject};
 use crate::status::Status;
 use crate::ui::{
-    ListRow, Segment, Segmented, busy, describe, field_label, hint, icon, list, list_row, notice,
+    ListRow, Segment, Segmented, describe, field_label, hint, icon, list, list_row, notice,
     number_row, readings, secondary_button, section, theme, toggle_button,
 };
 
@@ -272,10 +272,10 @@ fn joints(ui: &mut egui::Ui, cut: &mut CutTool) {
     describe(ui, &tr!("cut-parts-joints-note"));
 }
 
-/// How many of the cuts take their joint, or that it is still being read.
+/// How many of the cuts take their joint; nothing while it is read, which the stage's
+/// notices tell.
 fn every_read(ui: &mut egui::Ui, tool: &PartsTool) {
     if tool.reads_fits() {
-        busy(ui, &tr!("cut-parts-joints-reading"), None, false);
         return;
     }
     let asked = tool.fits().filter(|read| !matches!(read, FitRead::Nothing));

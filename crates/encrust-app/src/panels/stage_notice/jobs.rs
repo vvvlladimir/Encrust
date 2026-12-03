@@ -51,6 +51,11 @@ pub(super) fn jobs(stack: &mut Stack, window: &mut Window) {
     if job_card(stack, "cut-painting", painting(window)) {
         window.tools.cut.cancel_painting(&mut window.machine.status);
     }
+    let joints = (window.tool.card() == Tool::Cut && window.tools.cut.parts.reads_fits())
+        .then(|| (tr!("cut-parts-joints-reading"), None, false));
+    if job_card(stack, "cut-joints", joints) {
+        window.tools.cut.parts.give_up_fits();
+    }
     if job_card(stack, "cut", cutting(window)) {
         window.tools.cut.cancel(&mut window.machine.status);
     }

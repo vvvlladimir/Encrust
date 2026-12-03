@@ -100,3 +100,18 @@ fn the_seams_cut_at_the_cuts_step_are_those_the_joints_step_asks() {
     );
     assert!(standing(&tool.parts) > 0, "dowels stand in the balls' cuts");
 }
+
+#[test]
+fn a_read_given_up_is_not_read_again_until_the_joints_change() {
+    let (mut tool, mut scene, _) = at_joints();
+    tool.state.joints.pegs.diameter_mm += 0.5;
+    tool.poll(&mut scene, &mut Status::default());
+    assert!(tool.parts.reads_fits(), "a new size is read");
+    tool.parts.give_up_fits();
+    settle(&mut tool, &mut scene);
+    assert!(!tool.parts.reads_fits());
+
+    tool.state.joints.pegs.diameter_mm += 0.5;
+    tool.poll(&mut scene, &mut Status::default());
+    assert!(tool.parts.reads_fits(), "another size is read again");
+}
