@@ -3,6 +3,8 @@
 
 use crate::{Bvh, FastMap, FastSet, Mesh, Scalar, Vec3};
 
+use super::Line;
+
 /// Farther than this off the surface, mm, a point was not walked over it.
 const OFF_MM: Scalar = 1e-3;
 
@@ -32,17 +34,23 @@ pub(super) struct Placed {
     pub on_edge: FastMap<[u32; 2], Vec<u32>>,
 }
 
-/// `line` placed on `mesh`, closed; none where a point of it is off the surface, or it has
-/// fewer than three.
-pub(super) fn placed(mesh: &Mesh, bvh: &Bvh, line: &[Vec3]) -> Option<Placed> {
+/// `line` placed on `mesh`, closed, a point on the edge it crossed where known; none where a
+/// point of it is off the surface, or it has fewer than three.
+pub(super) fn placed(mesh: &Mesh, bvh: &Bvh, line: Line<'_>) -> Option<Placed> {
     let mut placed = Placed {
         vertices: mesh.vertices.clone(),
-        nodes: Vec::with_capacity(line.len()),
+        nodes: Vec::with_capacity(line.points.len()),
         on_edge: FastMap::default(),
     };
-    let mut nodes = Vec::with_capacity(line.len());
-    for point in line {
-        let (at, on) = locate(mesh, bvh, *point)?;
+    let mut nodes = Vec::with_capacity(line.points.len());
+    for (index, point) in line.points.iter().enumerate() {
+        let crossed = line
+            .crossed_at(index)
+            .and_then(|edge| on_edge(mesh, edge, *point));
+        let (at, on) = match crossed {
+            Some(on_edge) => on_edge,
+            None => locate(mesh, bvh, *point)?,
+        };
         nodes.push((placed.vertex(at, on), at));
     }
     placed.nodes = placed.tidied(&nodes);
@@ -175,6 +183,27 @@ fn shared_edge(from: At, to: At) -> Option<[u32; 2]> {
         (At::Corner(a), At::Corner(b)) => Some([a.min(b), a.max(b)]),
         _ => None,
     }
+}
+
+/// Where `point`, on `edge` as a walk crossed it, lies on `mesh`: on that edge or a corner of
+/// it, never on another edge however near; none off it. See `docs/design/cutting.md`, "A loop".
+fn on_edge(mesh: &Mesh, [a, b]: [u32; 2], point: Vec3) -> Option<(At, Vec3)> {
+    let from = *mesh.vertices.get(a as usize)?;
+    let to = *mesh.vertices.get(b as usize)?;
+    let length_squared = (to - from).length_squared();
+    if length_squared <= 0.0 {
+        return None;
+    }
+    let along = ((point - from).dot(to - from) / length_squared).clamp(0.0, 1.0);
+    let foot = from.lerp(to, along);
+    if foot.distance(point) > OFF_MM {
+        return None;
+    }
+    let near = |at: &u32| mesh.vertices[*at as usize].distance(foot) < SAME_MM;
+    Some(match [a, b].into_iter().find(near) {
+        Some(corner) => (At::Corner(corner), mesh.vertices[corner as usize]),
+        None => (At::Edge([a.min(b), a.max(b)]), foot),
+    })
 }
 
 /// Where `point` lies on `mesh`, and the point there; none off its surface.

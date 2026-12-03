@@ -29,8 +29,13 @@ fn assert_closed(cut: &Severed) {
 #[test]
 fn a_level_loop_cuts_a_balls_cap_off() {
     let globe = ball(Vec3::ZERO, BALL_MM, 64, 96);
-    let cut = severed(&globe, &Bvh::build(&globe), &round_ball(Vec3::Z, 4.0, 48))
-        .expect("a loop round a ball cuts");
+    let cut = severed(
+        &globe,
+        &Bvh::build(&globe),
+        &round_ball(Vec3::Z, 4.0, 48),
+        &[],
+    )
+    .expect("a loop round a ball cuts");
     assert_closed(&cut);
     // A cap `h` high of a ball holds π h² (3r − h) / 3.
     let height: Scalar = BALL_MM - 4.0;
@@ -46,8 +51,13 @@ fn a_level_loop_cuts_a_balls_cap_off() {
 #[test]
 fn both_sides_meet_over_the_one_seam() {
     let globe = ball(Vec3::ZERO, BALL_MM, 48, 64);
-    let cut = severed(&globe, &Bvh::build(&globe), &round_ball(Vec3::Z, 4.0, 48))
-        .expect("a loop round a ball cuts");
+    let cut = severed(
+        &globe,
+        &Bvh::build(&globe),
+        &round_ball(Vec3::Z, 4.0, 48),
+        &[],
+    )
+    .expect("a loop round a ball cuts");
     let corners = |mesh: &Mesh| -> Vec<[[u32; 3]; 3]> {
         let caps = &mesh.faces[mesh.faces.len() - cut.seam.faces.len()..];
         let mut faces: Vec<_> = (caps.iter())
@@ -86,7 +96,7 @@ fn a_waved_loop_round_a_low_poly_bar_bends_inside_its_faces() {
             .map(move |(_, at, z)| side(*at) + Vec3::Z * *z)
     })
     .collect();
-    let cut = severed(&bar, &Bvh::build(&bar), &ring).expect("a loop round a bar cuts");
+    let cut = severed(&bar, &Bvh::build(&bar), &ring, &[]).expect("a loop round a bar cuts");
     assert_closed(&cut);
     let seam = cut.seam.aabb().expect("the seam has bounds");
     let height = seam.maxs.z - seam.mins.z;
@@ -107,7 +117,7 @@ fn a_loop_cuts_only_the_limb_it_goes_round() {
             Vec3::new(5.0 * turn.cos(), 5.0 * turn.sin(), 30.0)
         })
         .collect();
-    let cut = severed(&pair, &Bvh::build(&pair), &ring).expect("a loop round one bar cuts");
+    let cut = severed(&pair, &Bvh::build(&pair), &ring, &[]).expect("a loop round one bar cuts");
     assert_closed(&cut);
     let part = cut.part.aabb().expect("the part has bounds");
     assert!(part.maxs.x < 6.0, "the bar beside it is whole, {part:?}");
@@ -119,8 +129,13 @@ fn a_cavity_is_cut_with_the_body_round_it() {
     let mut cavity = ball(Vec3::ZERO, 6.0, 32, 48);
     cavity.faces.iter_mut().for_each(|face| face.swap(1, 2));
     shell.append(&cavity);
-    let cut = severed(&shell, &Bvh::build(&shell), &round_ball(Vec3::Z, 0.5, 48))
-        .expect("a hollow ball cuts");
+    let cut = severed(
+        &shell,
+        &Bvh::build(&shell),
+        &round_ball(Vec3::Z, 0.5, 48),
+        &[],
+    )
+    .expect("a hollow ball cuts");
     assert_closed(&cut);
     let both = signed_volume(&cut.part) + signed_volume(&cut.rest);
     let whole = signed_volume(&shell);
@@ -136,8 +151,13 @@ fn a_bubble_inside_the_part_goes_with_it() {
     let mut bubble = ball(Vec3::new(0.0, 0.0, 7.0), 1.0, 16, 16);
     bubble.faces.iter_mut().for_each(|face| face.swap(1, 2));
     globe.append(&bubble);
-    let cut =
-        severed(&globe, &Bvh::build(&globe), &round_ball(Vec3::Z, 4.0, 48)).expect("a ball cuts");
+    let cut = severed(
+        &globe,
+        &Bvh::build(&globe),
+        &round_ball(Vec3::Z, 4.0, 48),
+        &[],
+    )
+    .expect("a ball cuts");
     assert!(
         (cut.part.vertices.iter()).any(|at| at.distance(Vec3::new(0.0, 0.0, 7.0)) < 1.01),
         "the bubble is in the cap it was in"
@@ -157,7 +177,8 @@ fn a_part_cut_is_cut_again_and_again() {
                 Vec3::new(5.0 * turn.cos(), 5.0 * turn.sin(), z)
             })
             .collect();
-        let cut = severed(&rest, &Bvh::build(&rest), &ring).expect("what a cut left is cut again");
+        let cut =
+            severed(&rest, &Bvh::build(&rest), &ring, &[]).expect("what a cut left is cut again");
         assert_closed(&cut);
         parts += signed_volume(&cut.part);
         rest = cut.rest;
@@ -176,7 +197,7 @@ fn a_loop_beside_the_model_misses_it() {
         .map(|point| point + Vec3::X * 100.0)
         .collect();
     assert_eq!(
-        severed(&globe, &Bvh::build(&globe), &away).map(|_| ()),
+        severed(&globe, &Bvh::build(&globe), &away, &[]).map(|_| ()),
         Err(SeverError::Missed)
     );
 }
@@ -198,7 +219,7 @@ fn a_model_with_a_hole_on_the_line_is_open() {
         })
         .collect();
     assert_eq!(
-        severed(&bar, &Bvh::build(&bar), &ring).map(|_| ()),
+        severed(&bar, &Bvh::build(&bar), &ring, &[]).map(|_| ()),
         Err(SeverError::Open)
     );
 }
@@ -206,7 +227,7 @@ fn a_model_with_a_hole_on_the_line_is_open() {
 #[test]
 fn a_line_that_is_no_loop_is_named() {
     let globe = ball(Vec3::ZERO, BALL_MM, 24, 32);
-    let error = severed(&globe, &Bvh::build(&globe), &[Vec3::X, Vec3::Y]).map(|_| ());
+    let error = severed(&globe, &Bvh::build(&globe), &[Vec3::X, Vec3::Y], &[]).map(|_| ());
     assert_eq!(
         error,
         Err(SeverError::Line(CutLineError::TooFewPoints {
@@ -234,7 +255,7 @@ proptest! {
                 (point + axis * wave * (2.0 * turn).sin()).normalize() * BALL_MM
             })
             .collect();
-        let cut = severed(&globe, &Bvh::build(&globe), &points).expect("a loop round a ball cuts");
+        let cut = severed(&globe, &Bvh::build(&globe), &points, &[]).expect("a loop round a ball cuts");
         prop_assert!(diagnose(&cut.part).is_closed());
         prop_assert!(diagnose(&cut.rest).is_closed());
         let whole = signed_volume(&globe);
@@ -259,7 +280,7 @@ fn a_cap_beside_a_rim_it_leaves_at_a_graze_keeps_inside_the_model() {
         })
         .collect();
 
-    let cut = severed(&globe, &Bvh::build(&globe), &line).expect("a loop round a ball cuts");
+    let cut = severed(&globe, &Bvh::build(&globe), &line, &[]).expect("a loop round a ball cuts");
 
     assert_closed(&cut);
     assert!(cut.proud_mm <= CLEAN_MM, "{} mm out", cut.proud_mm);
@@ -269,4 +290,39 @@ fn a_cap_beside_a_rim_it_leaves_at_a_graze_keeps_inside_the_model() {
         (sum - whole).abs() < 1e-4 * whole,
         "the sides hold all the ball held, {whole} mm³, got {sum}"
     );
+}
+
+#[test]
+fn a_small_loop_is_cut_on_its_region_as_on_the_whole_ball() {
+    // The fifth ring of points from the top of a 40 mm ball, 6.5 mm round: on the surface, as
+    // a walked line is, and its region under a fifth of the ball.
+    let globe = ball(Vec3::ZERO, 4.0 * BALL_MM, 96, 128);
+    let mut heights: Vec<Scalar> = globe.vertices.iter().map(|at| at.z).collect();
+    heights.sort_by(|a, b| b.total_cmp(a));
+    heights.dedup_by(|a, b| (*a - *b).abs() < 1e-4);
+    let mut ring: Vec<Vec3> = (globe.vertices.iter())
+        .filter(|at| (at.z - heights[5]).abs() < 1e-4)
+        .copied()
+        .collect();
+    ring.sort_by(|a, b| a.y.atan2(a.x).total_cmp(&b.y.atan2(b.x)));
+    let line = Line {
+        points: &ring,
+        crossed: &[],
+    };
+    let on_region = region::on_region(&globe, line).expect("the loop's region is a cap of it");
+    let whole = severed_with(&globe, &Bvh::build(&globe), line, None, &Ok)
+        .expect("a loop round a ball cuts");
+
+    assert_closed(&on_region);
+    assert_eq!(on_region.part_faces, whole.part_faces);
+    for (side, region_mesh, whole_mesh) in [
+        ("part", &on_region.part, &whole.part),
+        ("rest", &on_region.rest, &whole.rest),
+    ] {
+        let (region_mm3, whole_mm3) = (signed_volume(region_mesh), signed_volume(whole_mesh));
+        assert!(
+            (region_mm3 - whole_mm3).abs() <= 1e-3 * whole_mm3.abs(),
+            "the {side}: the whole ball cuts {whole_mm3} mm³, its region {region_mm3} mm³"
+        );
+    }
 }

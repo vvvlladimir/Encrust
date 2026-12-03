@@ -161,7 +161,8 @@ pub fn spawn_walk(paintable: &Paintable, lines: Vec<Walk>) -> WalkJob {
             let walked = |line: &Walk| {
                 let asked = || stop.load(Relaxed);
                 let read = (&*mesh, &*adjacency, &*bvh);
-                walked_along(read, &line.points, line.closed, Cancel::when(&asked)).ok()
+                let walked = walked_along(read, &line.points, line.closed, Cancel::when(&asked));
+                walked.ok().map(|walked| walked.points)
             };
             // One at a time: `Adjacency::joins` fills a lock with rayon, and a walk stolen
             // meanwhile would wait on the lock its own thread holds.

@@ -91,12 +91,21 @@ fn cut_round(
     if cancel.asked() {
         return Err(VolumeError::Cancelled);
     }
-    let cut = severed(welded, &bvh, &walked).map_err(|error| match error {
-        SeverError::Line(why) => VolumeError::CutLine(why),
-        SeverError::Missed => VolumeError::CutMissed,
-        SeverError::Open => CsgError::NotSolid(error.to_string()).into(),
-    })?;
-    Ok((cut, walked))
+    let cut =
+        severed(welded, &bvh, &walked.points, &walked.crossed).map_err(|error| match error {
+            SeverError::Line(why) => VolumeError::CutLine(why),
+            SeverError::Missed => VolumeError::CutMissed,
+            SeverError::Open => CsgError::NotSolid(error.to_string()).into(),
+        })?;
+    Ok((cut, walked.points))
+}
+
+/// A line walked over a mesh's surface.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct WalkedLine {
+    pub points: Vec<Vec3>,
+    /// The edge of the mesh each point lies on where the walk crossed one, lower corner first.
+    pub crossed: Vec<Option<[u32; 2]>>,
 }
 
 /// The line through `points` walked over the mesh's surface from each to the next, round to
@@ -108,7 +117,7 @@ pub fn walked_along(
     points: &[Vec3],
     closed: bool,
     cancel: Cancel<'_>,
-) -> Result<Vec<Vec3>, VolumeError> {
+) -> Result<WalkedLine, VolumeError> {
     let on_surface: Vec<SurfacePoint> = points
         .iter()
         .filter_map(|point| bvh.closest(*point))
@@ -118,10 +127,11 @@ pub fn walked_along(
         })
         .collect();
     let count = on_surface.len();
-    let mut walked = Vec::new();
+    let mut walked = WalkedLine::default();
     for (index, from) in on_surface.iter().enumerate() {
+        walked.points.push(from.point);
+        walked.crossed.push(None);
         if !closed && index + 1 == count {
-            walked.push(from.point);
             break;
         }
         let to = on_surface[(index + 1) % count];
@@ -132,13 +142,16 @@ pub fn walked_along(
                 ControlFlow::Continue(())
             }
         };
-        match surface_path(mesh, adjacency, Mat4::IDENTITY, *from, to, &mut watch) {
-            Ok(path) => walked.extend(&path.points[..path.points.len().saturating_sub(1)]),
+        let path = match surface_path(mesh, adjacency, Mat4::IDENTITY, *from, to, &mut watch) {
+            Ok(path) => path,
             Err(SurfacePathError::Stopped) => return Err(VolumeError::Cancelled),
             Err(SurfacePathError::Unreachable { .. } | SurfacePathError::FaceOutOfRange { .. }) => {
-                walked.push(from.point);
+                continue;
             }
-        }
+        };
+        let between = path.points.len().saturating_sub(1).max(1);
+        walked.points.extend(&path.points[1..between]);
+        walked.crossed.extend(path.crossed.into_iter().map(Some));
     }
     Ok(walked)
 }

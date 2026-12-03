@@ -1,6 +1,7 @@
 //! A face the line crosses, or touches on an edge, made again: its outline with the line's
 //! points on its edges, parted along each run of the line inside it, then filled.
 
+use crate::triangulate::{flip_folded, folded_corner};
 use crate::{FastMap, Mesh, Vec2, Vec3, triangulate};
 
 use super::placed::Placed;
@@ -98,7 +99,8 @@ impl Plane {
     }
 }
 
-/// `piece`, a ring of points of `placed`, filled with triangles wound as the face was.
+/// `piece`, a ring of points of `placed`, filled with triangles wound as the face was, none with
+/// no area: three points of one side, flat on the plane by rounding, are flipped away.
 fn filled(piece: &[u32], plane: &Plane, placed: &Placed) -> Vec<[u32; 3]> {
     let mut local: FastMap<u32, u32> = FastMap::default();
     let mut flat = Vec::with_capacity(piece.len());
@@ -117,7 +119,11 @@ fn filled(piece: &[u32], plane: &Plane, placed: &Placed) -> Vec<[u32; 3]> {
         }
         global
     };
-    (triangulate(&ring, &[], &flat).into_iter())
+    let mut triangles: Vec<[u32; 3]> = (triangulate(&ring, &[], &flat).into_iter())
         .map(|triangle| triangle.map(|at| global[at as usize]))
-        .collect()
+        .collect();
+    flip_folded(&mut triangles, |triangle| {
+        folded_corner(triangle, &placed.vertices)
+    });
+    triangles
 }

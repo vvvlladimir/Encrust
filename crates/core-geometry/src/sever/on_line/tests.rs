@@ -2,8 +2,8 @@ use std::ops::ControlFlow;
 
 use crate::fixtures::{knee, on_knee};
 use crate::{
-    Adjacency, Mat4, Scalar, SurfacePoint, Vec2, diagnose, revolve, signed_volume, surface_path,
-    turns,
+    Adjacency, Mat4, Scalar, SurfacePoint, Vec2, Vec3, diagnose, revolve, signed_volume,
+    surface_path, turns,
 };
 
 use super::super::severed;
@@ -22,9 +22,8 @@ fn bar() -> Mesh {
 
 /// A loop round the bar at 15 mm, rising and falling `wave_mm` twice round, as one round a bent
 /// knee does, walked over the surface from each of 32 points to the next.
-fn saddle(mesh: &Mesh, wave_mm: Scalar) -> Vec<Vec3> {
+fn saddle(mesh: &Mesh, wave_mm: Scalar) -> Walked {
     let bvh = Bvh::build(mesh);
-    let adjacency = Adjacency::of(mesh);
     let on: Vec<SurfacePoint> = (0..32)
         .map(|step| {
             let turn = std::f32::consts::TAU * step as Scalar / 32.0;
@@ -40,13 +39,45 @@ fn saddle(mesh: &Mesh, wave_mm: Scalar) -> Vec<Vec3> {
             }
         })
         .collect();
-    let mut walked = Vec::new();
+    walked(mesh, &on)
+}
+
+/// A closed line walked over a mesh, and the edge each of its points crossed, where one.
+struct Walked {
+    points: Vec<Vec3>,
+    crossed: Vec<Option<[u32; 2]>>,
+}
+
+impl Walked {
+    fn line(&self) -> Line<'_> {
+        Line {
+            points: &self.points,
+            crossed: &self.crossed,
+        }
+    }
+
+    fn cut(&self, mesh: &Mesh) -> Result<super::super::Severed, super::super::SeverError> {
+        severed(mesh, &Bvh::build(mesh), &self.points, &self.crossed)
+    }
+}
+
+/// The closed line through `on` walked over `mesh` from each point to the next.
+fn walked(mesh: &Mesh, on: &[SurfacePoint]) -> Walked {
+    let adjacency = Adjacency::of(mesh);
+    let mut walked = Walked {
+        points: Vec::new(),
+        crossed: Vec::new(),
+    };
     for (at, from) in on.iter().enumerate() {
         let to = on[(at + 1) % on.len()];
         let mut watch = |_: Scalar| ControlFlow::Continue(());
         let path = surface_path(mesh, &adjacency, Mat4::IDENTITY, *from, to, &mut watch)
-            .expect("the bar is one surface");
-        walked.extend(&path.points[..path.points.len() - 1]);
+            .expect("the mesh is one surface");
+        walked.points.extend(&path.points[..path.points.len() - 1]);
+        walked.crossed.push(None);
+        walked
+            .crossed
+            .extend(path.crossed.iter().copied().map(Some));
     }
     walked
 }
@@ -88,12 +119,13 @@ fn rim(seam: &Mesh) -> Vec<Vec3> {
 #[test]
 fn a_saddle_round_a_bar_is_cut_where_it_was_walked() {
     let mesh = bar();
-    let line = saddle(&mesh, 6.0);
-    let cut = severed(&mesh, &Bvh::build(&mesh), &line).expect("a loop round a bar cuts");
+    let walked = saddle(&mesh, 6.0);
+    let line = &walked.points;
+    let cut = walked.cut(&mesh).expect("a loop round a bar cuts");
 
     let far_mm = rim(&cut.seam)
         .iter()
-        .map(|at| off_line(*at, &line))
+        .map(|at| off_line(*at, line))
         .fold(0.0, Scalar::max);
     assert!(
         far_mm < 1e-3,
@@ -115,8 +147,9 @@ fn a_saddle_round_a_bar_is_cut_where_it_was_walked() {
 #[test]
 fn a_line_split_puts_every_face_on_one_side_of_it() {
     let mesh = bar();
-    let line = saddle(&mesh, 6.0);
-    let split = split_along(&mesh, &Bvh::build(&mesh), (&line, &ring_of(&line, &mesh)))
+    let walked = saddle(&mesh, 6.0);
+    let ring = ring_of(&walked.points, &mesh);
+    let split = split_along(&mesh, &Bvh::build(&mesh), (walked.line(), &ring), false)
         .expect("the line parts the bar");
     let over = split.over.iter().filter(|over| **over).count();
     assert!(over > 0 && over < split.over.len(), "both sides have faces");
@@ -128,16 +161,18 @@ fn a_line_split_puts_every_face_on_one_side_of_it() {
 #[test]
 fn a_line_off_the_surface_splits_nothing() {
     let mesh = bar();
-    let mut line = saddle(&mesh, 2.0);
-    line[3] += Vec3::X * 5.0;
-    assert!(split_along(&mesh, &Bvh::build(&mesh), (&line, &ring_of(&line, &mesh))).is_none());
+    let mut walked = saddle(&mesh, 2.0);
+    walked.points[3] += Vec3::X * 5.0;
+    walked.crossed[3] = None;
+    let ring = ring_of(&walked.points, &mesh);
+    assert!(split_along(&mesh, &Bvh::build(&mesh), (walked.line(), &ring), false).is_none());
 }
 
 #[test]
 fn a_hollow_bar_or_an_open_one_is_not_split_along_the_line() {
     let mesh = bar();
-    let line = saddle(&mesh, 2.0);
-    let ring = ring_of(&line, &mesh);
+    let walked = saddle(&mesh, 2.0);
+    let ring = ring_of(&walked.points, &mesh);
     let mut hollow = mesh.clone();
     let mut inside = revolve(
         Vec3::new(0.0, 0.0, 5.0),
@@ -148,14 +183,14 @@ fn a_hollow_bar_or_an_open_one_is_not_split_along_the_line() {
     inside.faces.iter_mut().for_each(|face| face.swap(1, 2));
     hollow.append(&inside);
     assert!(
-        split_along(&hollow, &Bvh::build(&hollow), (&line, &ring)).is_none(),
+        split_along(&hollow, &Bvh::build(&hollow), (walked.line(), &ring), false).is_none(),
         "its inside crosses the loop"
     );
 
     let mut open = mesh;
     open.faces.pop();
     assert!(
-        split_along(&open, &Bvh::build(&open), (&line, &ring)).is_none(),
+        split_along(&open, &Bvh::build(&open), (walked.line(), &ring), false).is_none(),
         "it has a hole"
     );
 }
@@ -202,7 +237,7 @@ fn a_line_round_a_faces_corner_along_its_edges_cuts_sound_sides_through_its_corn
         .map(|at| mesh.vertices[*at as usize])
         .collect();
 
-    let cut = severed(&mesh, &Bvh::build(&mesh), &line).expect("a loop round a bar cuts");
+    let cut = severed(&mesh, &Bvh::build(&mesh), &line, &[]).expect("a loop round a bar cuts");
     for (side, piece) in [("part", &cut.part), ("rest", &cut.rest)] {
         let report = diagnose(piece);
         assert!(report.is_sound(), "the {side} is sound: {report:?}");
@@ -222,9 +257,8 @@ fn a_line_round_a_faces_corner_along_its_edges_cuts_sound_sides_through_its_corn
 
 /// A loop round the [`knee`] where its bend starts, swinging `swing_mm` along it each way round
 /// the bar, walked over the surface from each of 48 points to the next.
-fn round_the_knee(mesh: &Mesh, swing_mm: Scalar) -> Vec<Vec3> {
+fn round_the_knee(mesh: &Mesh, swing_mm: Scalar) -> Walked {
     let bvh = Bvh::build(mesh);
-    let adjacency = Adjacency::of(mesh);
     let on: Vec<SurfacePoint> = (0..48)
         .map(|step| {
             let turn = std::f32::consts::TAU * step as Scalar / 48.0;
@@ -241,22 +275,15 @@ fn round_the_knee(mesh: &Mesh, swing_mm: Scalar) -> Vec<Vec3> {
             }
         })
         .collect();
-    let mut walked = Vec::new();
-    for (at, from) in on.iter().enumerate() {
-        let to = on[(at + 1) % on.len()];
-        let mut watch = |_: Scalar| ControlFlow::Continue(());
-        let path = surface_path(mesh, &adjacency, Mat4::IDENTITY, *from, to, &mut watch)
-            .expect("the knee is one surface");
-        walked.extend(&path.points[..path.points.len() - 1]);
-    }
-    walked
+    walked(mesh, &on)
 }
 
 #[test]
 fn a_cap_round_a_bent_knee_keeps_inside_it_and_its_rim_on_the_line() {
     let mesh = knee();
-    let line = round_the_knee(&mesh, 6.0);
-    let cut = severed(&mesh, &Bvh::build(&mesh), &line).expect("a loop round a knee cuts");
+    let walked = round_the_knee(&mesh, 6.0);
+    let line = &walked.points;
+    let cut = walked.cut(&mesh).expect("a loop round a knee cuts");
 
     assert!(
         cut.proud_mm <= super::super::CLEAN_MM,
@@ -264,7 +291,7 @@ fn a_cap_round_a_bent_knee_keeps_inside_it_and_its_rim_on_the_line() {
         cut.proud_mm
     );
     let far_mm = (rim(&cut.seam).iter())
-        .map(|at| off_line(*at, &line))
+        .map(|at| off_line(*at, line))
         .fold(0.0, Scalar::max);
     assert!(far_mm < 1e-3, "the rim on the line, 0 mm off; got {far_mm}");
     let whole = signed_volume(&mesh);
@@ -272,5 +299,63 @@ fn a_cap_round_a_bent_knee_keeps_inside_it_and_its_rim_on_the_line() {
     assert!(
         (shared - whole).abs() < 0.01 * whole,
         "the knee's {whole} mm³ shared once; got {shared}"
+    );
+}
+
+/// `mesh` with each face split at a point `off_mm` inside it from the middle of its first side:
+/// a needle along that side, whose other two sides a walk crosses `off_mm` or less apart.
+fn needled(mesh: &Mesh, off_mm: Scalar) -> Mesh {
+    let mut needled = Mesh::new(mesh.vertices.clone(), Vec::new());
+    for &[a, b, c] in &mesh.faces {
+        let [at_a, at_b, at_c] = [a, b, c].map(|at| mesh.vertices[at as usize]);
+        let middle = at_a.lerp(at_b, 0.5);
+        let inward = (at_c - middle).reject_from(at_b - at_a).normalize();
+        let d = needled.vertices.len() as u32;
+        needled.vertices.push(middle + inward * off_mm);
+        needled.faces.extend([[a, b, d], [a, d, c], [d, b, c]]);
+    }
+    needled
+}
+
+#[test]
+fn a_line_over_needles_is_cut_where_it_was_walked() {
+    // Needles 50 nm thin: the two sides of one a walk crosses lie under 0.1 µm apart.
+    let mesh = needled(&bar(), 5e-5);
+    let walked = saddle(&mesh, 2.0);
+    let cut = walked.cut(&mesh).expect("a loop round a bar cuts");
+
+    let far_mm = (rim(&cut.seam).iter())
+        .map(|at| off_line(*at, &walked.points))
+        .fold(0.0, Scalar::max);
+    assert!(far_mm < 1e-3, "the rim on the line, 0 mm off; got {far_mm}");
+    for (side, piece) in [("part", &cut.part), ("rest", &cut.rest)] {
+        let report = diagnose(piece);
+        assert!(report.is_sound(), "the {side} is sound: {report:?}");
+        assert_eq!(report.shells, 1, "the {side} is one shell: {report:?}");
+        assert_eq!(
+            report.non_manifold_edges, 0,
+            "the {side} does not branch: {report:?}"
+        );
+    }
+    let whole = signed_volume(&mesh);
+    let shared = signed_volume(&cut.part) + signed_volume(&cut.rest);
+    assert!(
+        (shared - whole).abs() < 0.01 * whole,
+        "the bar's {whole} mm³ shared once; got {shared}"
+    );
+}
+
+#[test]
+fn a_split_over_needles_leaves_no_face_without_area() {
+    let mesh = needled(&bar(), 9e-5);
+    let walked = saddle(&mesh, 6.0);
+    let ring = ring_of(&walked.points, &mesh);
+    let split = split_along(&mesh, &Bvh::build(&mesh), (walked.line(), &ring), false)
+        .expect("the line parts the bar");
+
+    let report = diagnose(&split.mesh);
+    assert_eq!(
+        report.degenerate_faces, 0,
+        "every face has area: {report:?}"
     );
 }

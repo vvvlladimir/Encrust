@@ -6,20 +6,25 @@ mod faces;
 mod placed;
 
 use crate::cut_surface::loop_ring::LoopRing;
-use crate::{Bvh, Components, FastMap, FastSet, Mesh, Vec3, ring_contains};
+use crate::{Bvh, Components, FastMap, FastSet, Mesh, ring_contains};
 
+use super::Line;
 use super::split::{Segment, Split};
 use placed::{At, Placed, placed};
 
 /// `mesh` split along the closed `line`, which walks over it, the faces on the line's left
-/// over it; none where a point is off the surface, two points share no face, the line crosses
-/// itself inside a face or leaves both sides joined, the mesh is open, or another of its
-/// shells lies inside the loop, seen along `looped`, as a hollow model's inside does.
+/// over it, each point on the edge it crossed where known; none where a point is off the
+/// surface, two points share no face, the line crosses itself inside a face or leaves both
+/// sides joined, the mesh is open, or another of its shells lies inside the loop, seen along
+/// `looped`, as a hollow model's inside does. A
+/// `bordered` mesh is a region cut out of a model: open at its border, and what reaches the
+/// border goes on past it.
 // TODO(step-2): carry the line onto such a shell along the surface's normals and split it there too.
 pub(super) fn split_along(
     mesh: &Mesh,
     bvh: &Bvh,
-    (line, looped): (&[Vec3], &LoopRing),
+    (line, looped): (Line<'_>, &LoopRing),
+    bordered: bool,
 ) -> Option<Split> {
     let placed = placed(mesh, bvh, line)?;
     let faces_at = placed.faces_at(mesh);
@@ -32,7 +37,7 @@ pub(super) fn split_along(
         segments: Vec::new(),
     };
     split.segments = segments(&split.mesh, &placed)?;
-    split.over = over(&split, looped)?;
+    split.over = over(&split, looped, bordered)?;
     Some(split)
 }
 
@@ -152,7 +157,7 @@ fn segments(mesh: &Mesh, placed: &Placed) -> Option<Vec<Segment>> {
 /// Whether each face of `split` is on the line's left, over it, by what it stays joined to
 /// across every edge but the line's; none where the line leaves the two sides joined, an edge
 /// has one face, or a shell the line is not on lies inside `looped`.
-fn over(split: &Split, looped: &LoopRing) -> Option<Vec<bool>> {
+fn over(split: &Split, looped: &LoopRing, bordered: bool) -> Option<Vec<bool>> {
     let walls: FastSet<(u32, u32)> = (split.segments.iter())
         .map(|segment| (segment.from.min(segment.to), segment.from.max(segment.to)))
         .collect();
@@ -169,10 +174,15 @@ fn over(split: &Split, looped: &LoopRing) -> Option<Vec<bool>> {
             }
         }
     }
-    if first.values().any(|(_, faces)| *faces < 2) {
+    let open = first.values().filter(|(_, faces)| *faces < 2);
+    if !bordered && open.clone().next().is_some() {
         return None;
     }
     let (labels, count) = joined.labels();
+    let mut reaches_out = vec![false; count];
+    for (face, _) in open {
+        reaches_out[labels[*face as usize] as usize] = true;
+    }
     let (mut left, mut right) = (vec![false; count], vec![false; count]);
     for segment in &split.segments {
         left[labels[segment.over as usize] as usize] = true;
@@ -192,7 +202,7 @@ fn over(split: &Split, looped: &LoopRing) -> Option<Vec<bool>> {
         flat.cmpge(low).all() && flat.cmple(high).all()
     };
     let hollow = (split.mesh.faces.iter().zip(&labels))
-        .filter(|(_, label)| !on_line(**label))
+        .filter(|(_, label)| !on_line(**label) && !reaches_out[**label as usize])
         .any(|(ids, _)| ids.iter().any(|at| in_box(*at) && inside(*at)));
     if hollow {
         return None;

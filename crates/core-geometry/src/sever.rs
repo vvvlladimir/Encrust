@@ -12,6 +12,7 @@ mod halves;
 mod membrane;
 mod on_line;
 mod refine;
+mod region;
 mod split;
 
 use rayon::prelude::*;
@@ -77,26 +78,70 @@ impl Over {
 }
 
 /// `mesh`, welded, cut in two along the closed line through `points`, which lie on it; `bvh`
-/// is its hierarchy.
+/// is its hierarchy. `crossed` is the edge of `mesh` each point lies on where a walk over it
+/// crossed one, lower corner first, by index; empty where none is known.
 ///
 /// [`SeverError::Line`] where the line encloses nothing or crosses itself,
 /// [`SeverError::Missed`] where it parts nothing from the rest and [`SeverError::Open`]
 /// where the model has a hole on the cut.
-pub fn severed(mesh: &Mesh, bvh: &Bvh, points: &[Vec3]) -> Result<Severed, SeverError> {
-    let bounds = mesh.aabb().ok_or(SeverError::Missed)?;
-    let looped = LoopRing::of(points, &bounds)?;
+pub fn severed(
+    mesh: &Mesh,
+    bvh: &Bvh,
+    points: &[Vec3],
+    crossed: &[Option<[u32; 2]>],
+) -> Result<Severed, SeverError> {
+    let line = Line { points, crossed };
+    if let Some(cut) = region::on_region(mesh, line) {
+        return Ok(cut);
+    }
+    severed_with(mesh, bvh, line, None, &Ok)
+}
+
+/// A closed line on a mesh: its points, and the edge each lies on where a walk crossed one.
+#[derive(Clone, Copy)]
+struct Line<'a> {
+    points: &'a [Vec3],
+    /// By index, as many as the points or none.
+    crossed: &'a [Option<[u32; 2]>],
+}
+
+impl Line<'_> {
+    /// The edge point `at` lies on, where known.
+    fn crossed_at(&self, at: usize) -> Option<[u32; 2]> {
+        self.crossed.get(at).copied().flatten()
+    }
+}
+
+/// [`severed`] with `model` read for what is inside it, `mesh` being a region cut out of it,
+/// or `mesh` alone where none; each cut `finish`ed before it is judged.
+fn severed_with(
+    mesh: &Mesh,
+    bvh: &Bvh,
+    line: Line<'_>,
+    model: Option<(&Mesh, &Winding)>,
+    finish: &dyn Fn(Severed) -> Result<Severed, SeverError>,
+) -> Result<Severed, SeverError> {
+    let whole = model.map_or(mesh, |(model, _)| model);
+    let bounds = whole.aabb().ok_or(SeverError::Missed)?;
+    let looped = LoopRing::of(line.points, &bounds)?;
     let normals = normals(mesh, bvh, &looped);
-    let on_line = on_line::split_along(mesh, bvh, (&clockwise(points, &looped), &looped));
+    let (points, crossed) = clockwise(line, &looped);
+    let line = Line {
+        points: &points,
+        crossed: &crossed,
+    };
+    let bordered = model.is_some();
+    let on_line = on_line::split_along(mesh, bvh, (line, &looped), bordered);
     let over = |lean: Scalar| Over {
         sheet: Sheet::over(&looped, &normals, lean),
         looped: looped.clone(),
     };
     // A loop over a flat face caps onto that face itself: the sheet's cut is taken instead.
     let sound = |cut: &Severed| diagnose(&cut.part).is_sound() && diagnose(&cut.rest).is_sound();
-    let winding = on_line.as_ref().map(|_| Winding::build(mesh));
-    let model = winding.as_ref().map(|winding| (mesh, winding));
+    let winding = (on_line.as_ref()).and_then(|_| model.is_none().then(|| Winding::build(mesh)));
+    let model = model.or_else(|| winding.as_ref().map(|winding| (mesh, winding)));
     let along_line = |split: &split::Split, lean: Scalar| {
-        let cut = severed_by(mesh, split, &over(lean), model)?;
+        let cut = finish(severed_by(mesh, split, &over(lean), model)?)?;
         if sound(&cut) {
             Ok(cut)
         } else {
@@ -109,14 +154,14 @@ pub fn severed(mesh: &Mesh, bvh: &Bvh, points: &[Vec3]) -> Result<Severed, Sever
     {
         return Ok(cut);
     }
+    // The sheet splits faces wherever it crosses them: a region's border among them.
+    if bordered {
+        return Err(SeverError::Missed);
+    }
     leaned(|lean| {
         let over = over(lean);
-        severed_by(
-            mesh,
-            &split::split(refine::refined(mesh, &over), &over),
-            &over,
-            None,
-        )
+        let split = split::split(refine::refined(mesh, &over), &over);
+        finish(severed_by(mesh, &split, &over, None)?)
     })
 }
 
@@ -137,13 +182,16 @@ fn leaned(cut: impl Fn(Scalar) -> Result<Severed, SeverError>) -> Result<Severed
     Ok(best)
 }
 
-/// `points` running clockwise seen from over the sheet, as a cut round material does.
-fn clockwise(points: &[Vec3], looped: &LoopRing) -> Vec<Vec3> {
-    let mut points = points.to_vec();
+/// `line` running clockwise seen from over the sheet, as a cut round material does: its points
+/// and the edge each lies on.
+fn clockwise(line: Line<'_>, looped: &LoopRing) -> (Vec<Vec3>, Vec<Option<[u32; 2]>>) {
+    let mut points = line.points.to_vec();
+    let mut crossed: Vec<_> = (0..points.len()).map(|at| line.crossed_at(at)).collect();
     if ring_area(points.iter().map(|point| looped.frame.flat(*point))) > 0.0 {
         points.reverse();
+        crossed.reverse();
     }
-    points
+    (points, crossed)
 }
 
 /// `mesh` cut where `split` parts it, capped on the sheet, or on the field between the sides

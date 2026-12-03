@@ -79,9 +79,13 @@ with no boolean (ADR 0473, 0478).
 
 **Along the line** (`sever/on_line.rs`). Each point of the walk lies on a corner, an edge or in
 a face: within 1 µm of a corner or of a point made before it is that one, within 0.1 µm of an
-edge on it. A step along an edge goes through every point on it between, and a step back over
-the one before is dropped. Each face the line crosses or touches is parted along its runs and
-filled again. The sides are what stays joined across every edge but the line's, the line
+edge on it. A point where the walk crossed an edge is put on that edge, or on a corner of it,
+never found by distance: the two sides of a needle a walk crosses lie under 0.1 µm apart, and
+read by distance they are one edge, the step between them skips a face and the line is lost.
+A step along an edge goes through every point on it between, and a step back over the one
+before is dropped. Each face the line crosses or touches is parted along its runs and filled
+again; a triangle of three points on one side, flat in space yet not in the plane it was
+filled on, is flipped across that side. The sides are what stays joined across every edge but the line's, the line
 walked clockwise seen from over the sheet. It is not taken where a point lies 1 µm off the
 surface, a step has no face, a run crosses another in a face, an edge has one face, a shell
 the line is not on lies inside the ring, or the sides come out unsound; the sheet's split is.

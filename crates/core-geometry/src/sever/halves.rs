@@ -13,7 +13,7 @@ impl Split {
     /// Faces joined across the edges they share, but for the segments `is_wall` says: those
     /// part what is over the sheet from what is under.
     pub fn pieces(&self, is_wall: impl Fn(usize) -> bool) -> Components {
-        let (starts, ends) = self.edges_by_lower_end();
+        let (starts, ends) = edges_by_lower_end(&self.mesh);
         // Faces over and under a segment are told apart, and joined below if it is no wall:
         // an edge of the model's own has all its faces on one side.
         let shared = starts.par_windows(2).flat_map_iter(|range| {
@@ -34,32 +34,32 @@ impl Split {
         }
         pieces
     }
+}
 
-    /// Every side of every face as its higher end and its face, grouped by its lower end:
-    /// the group of point `at` runs from `starts[at]` to `starts[at + 1]`.
-    fn edges_by_lower_end(&self) -> (Vec<u32>, Vec<(u32, u32)>) {
-        let faces = &self.mesh.faces;
-        let sides = || {
-            (faces.iter().enumerate()).flat_map(|(face, corners)| {
-                (0..3).map(move |side| (face as u32, corners[side], corners[(side + 1) % 3]))
-            })
-        };
-        let mut starts = vec![0u32; self.mesh.vertices.len() + 1];
-        for (_, from, to) in sides() {
-            starts[from.min(to) as usize + 1] += 1;
-        }
-        for at in 1..starts.len() {
-            starts[at] += starts[at - 1];
-        }
-        let mut next = starts.clone();
-        let mut ends = vec![(0, 0); 3 * faces.len()];
-        for (face, from, to) in sides() {
-            let slot = &mut next[from.min(to) as usize];
-            ends[*slot as usize] = (from.max(to), face);
-            *slot += 1;
-        }
-        (starts, ends)
+/// Every side of every face as its higher end and its face, grouped by its lower end:
+/// the group of point `at` runs from `starts[at]` to `starts[at + 1]`.
+pub(super) fn edges_by_lower_end(mesh: &Mesh) -> (Vec<u32>, Vec<(u32, u32)>) {
+    let faces = &mesh.faces;
+    let sides = || {
+        (faces.iter().enumerate()).flat_map(|(face, corners)| {
+            (0..3).map(move |side| (face as u32, corners[side], corners[(side + 1) % 3]))
+        })
+    };
+    let mut starts = vec![0u32; mesh.vertices.len() + 1];
+    for (_, from, to) in sides() {
+        starts[from.min(to) as usize + 1] += 1;
     }
+    for at in 1..starts.len() {
+        starts[at] += starts[at - 1];
+    }
+    let mut next = starts.clone();
+    let mut ends = vec![(0, 0); 3 * faces.len()];
+    for (face, from, to) in sides() {
+        let slot = &mut next[from.min(to) as usize];
+        ends[*slot as usize] = (from.max(to), face);
+        *slot += 1;
+    }
+    (starts, ends)
 }
 
 /// `split` put together as `sides` says, `cap` closing both and facing `up` into the part;
