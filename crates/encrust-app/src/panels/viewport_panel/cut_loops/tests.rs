@@ -169,7 +169,7 @@ fn a_click_on_the_chosen_cut_puts_a_point_there_and_alt_takes_it_away() {
 }
 
 #[test]
-fn a_cut_its_joint_leaves_plain_is_marked_in_the_danger_colour_at_the_joints_step() {
+fn a_cut_its_joint_leaves_plain_is_marked_in_the_refused_red_at_the_joints_step() {
     let mut held = painted_at(PartsStep::Joints);
     let cut = &mut held.tools.cut;
     // A 2 mm neck takes no magnet.
@@ -196,7 +196,7 @@ fn a_cut_its_joint_leaves_plain_is_marked_in_the_danger_colour_at_the_joints_ste
 
     let highlight = marked(&window);
     let danger = (highlight.edges.iter())
-        .find(|mark| mark.colour == theme::colors().danger)
+        .find(|mark| mark.colour == theme::scene().refused)
         .expect("the plain cuts are marked apart");
     assert_eq!(
         danger.edges.len(),

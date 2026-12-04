@@ -1,92 +1,80 @@
+//! A model's cuts into parts made off the drawing thread, nothing joined, then each seam asked
+//! what it takes of its joint: two jobs, so a joint changed asks the seams again alone.
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
-use core_document::{CutModel, joinable_parts};
+use core_document::{CutModel, CutSeams, joinable_parts};
 use core_edit::ObjectId;
-use core_geometry::CutLine;
-use core_joint::{Joinable, JointError, Joints};
+use core_geometry::{CutLine, Mesh};
+use core_joint::{Joinable, Joints};
 use core_volume::Cancel;
 use rayon::prelude::*;
 
 use super::fit::{FitRead, read_on};
 use crate::job::{Worker, pooled};
 
-/// Every cut into parts made, to be asked what it takes of a joint; none where a loop cuts
-/// nothing, the error where its seam takes no joint.
-pub type Seams = Vec<Option<Result<Arc<Joinable>, JointError>>>;
-
-/// The cuts of a model into parts to be asked what each one's seam takes of its joint.
-pub struct PartsFitRequest {
+/// The cuts of a model into parts to be made.
+pub struct PartsCutRequest {
     pub id: ObjectId,
     pub model: CutModel,
     pub loops: Vec<Vec<CutLine>>,
-    /// Each loop's, in their order.
-    pub joints: Vec<Joints>,
-    /// The same cuts as an earlier read made them, where only joints have changed.
-    pub held: Option<PartsFitRead>,
+    /// An earlier cut of the model: what a loop moved leaves as it was is not cut again.
+    pub before: Option<Arc<CutSeams>>,
 }
 
-/// What each cut takes of its joint, in the loops' order.
-#[derive(Debug, Clone, Default)]
-pub struct PartsFitRead {
-    pub seams: Arc<Seams>,
-    /// The joints each was read for, and what came of it.
-    pub reads: Vec<(Joints, FitRead)>,
-}
+/// The cuts being made, seconds on a large model; none where given up on or failed.
+pub type PartsCutJob = Worker<Option<CutSeams>>;
 
-/// A read on its own thread: every cut is made once, seconds on a large model.
-pub type PartsFitJob = Worker<PartsFitRead>;
-
-/// Starts reading what the cuts take. Dropping the job gives it up.
-pub fn spawn_parts_fit(request: PartsFitRequest) -> PartsFitJob {
+/// Starts making the cuts. Dropping the job gives it up.
+pub fn spawn_parts_cut(request: PartsCutRequest) -> PartsCutJob {
     Worker::spawn(
-        move |stop, _| pooled(|| read(&request, stop), |_| PartsFitRead::default()),
-        PartsFitRead::default,
+        move |stop, _| pooled(|| cut(&request, stop), |_| None),
+        || None,
     )
 }
 
-fn read(request: &PartsFitRequest, stop: &AtomicBool) -> PartsFitRead {
-    let (seams, before) = match &request.held {
-        Some(held) => (Arc::clone(&held.seams), &held.reads[..]),
-        None => (Arc::new(made(request, stop)), &[][..]),
-    };
-    let reads = (request.joints.par_iter().enumerate()).map(|(at, joints)| {
-        let seam = seams.get(at).and_then(Option::as_ref);
-        let read = match seam {
-            _ if stop.load(Relaxed) || joints.kind.is_none() => FitRead::Nothing,
-            None => FitRead::Nothing,
-            Some(Err(error)) => FitRead::Unjoined(error.clone()),
-            Some(Ok(held)) => read_again(held, before.get(at), joints),
-        };
-        (joints.clone(), read)
-    });
-    PartsFitRead {
-        reads: reads.collect(),
-        seams,
-    }
-}
-
-/// What `held` takes of `joints`, as `before` read it where it was asked the same.
-fn read_again(
-    held: &Arc<Joinable>,
-    before: Option<&(Joints, FitRead)>,
-    joints: &Joints,
-) -> FitRead {
-    let face = match before {
-        Some((same, read)) if same == joints => return read.clone(),
-        Some((_, FitRead::Fits(shown))) => Some(Arc::clone(&shown.face)),
-        _ => None,
-    };
-    read_on(Arc::clone(held), face, joints)
-}
-
-fn made(request: &PartsFitRequest, stop: &AtomicBool) -> Seams {
+fn cut(request: &PartsCutRequest, stop: &AtomicBool) -> Option<CutSeams> {
     let asked = || stop.load(Relaxed);
-    let cancel = Cancel::when(&asked);
-    let seams = joinable_parts(&request.model, &request.loops, cancel, request.id);
-    let held = |seam: Option<Result<Joinable, JointError>>| Some(seam?.map(Arc::new));
-    seams.map_or_else(
-        |_| Seams::new(),
-        |seams| seams.into_iter().map(held).collect(),
+    let none = CutSeams::default();
+    let before = request.before.as_deref().unwrap_or(&none);
+    joinable_parts(
+        &request.model,
+        &request.loops,
+        before,
+        Cancel::when(&asked),
+        request.id,
     )
+    .ok()
+}
+
+/// One seam to ask what it takes of `joints`, by its place among the cuts; `face` is the seam
+/// as an earlier read drew it.
+pub struct SeamAsked {
+    pub at: usize,
+    pub seam: Arc<Joinable>,
+    pub joints: Joints,
+    pub face: Option<Arc<Mesh>>,
+}
+
+/// The seams being asked, a fraction of a second each, side by side; what each takes, by its
+/// place.
+pub type SeamsReadJob = Worker<Vec<(usize, FitRead)>>;
+
+/// Starts asking `seams`. Dropping the job gives it up: no seam not begun is asked.
+pub fn spawn_seams_read(seams: Vec<SeamAsked>) -> SeamsReadJob {
+    Worker::spawn(
+        move |stop, _| pooled(|| read(&seams, stop), |_| Vec::new()),
+        Vec::new,
+    )
+}
+
+fn read(seams: &[SeamAsked], stop: &AtomicBool) -> Vec<(usize, FitRead)> {
+    (seams.par_iter())
+        .filter(|_| !stop.load(Relaxed))
+        .map(|asked| {
+            let read = read_on(Arc::clone(&asked.seam), asked.face.clone(), &asked.joints);
+            (asked.at, read)
+        })
+        .collect()
 }

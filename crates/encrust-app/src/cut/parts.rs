@@ -14,6 +14,7 @@ use crate::job::{Counted, LevelJob, PaintJob, PartsJob, PartsRequest, spawn_part
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
 use crate::status::Status;
 
+mod check;
 mod cuts;
 mod fits;
 #[cfg(test)]
@@ -78,6 +79,8 @@ pub struct PartsTool {
     /// The line being drawn for a cut of its own, apart from the Line mode's.
     pub line: DrawnLine,
     fits: fits::Fits,
+    /// A cut asked for, waiting on its joints to be read or on the user.
+    check: Option<check::Check>,
     cutting: Option<(PartsJob, Taken)>,
     flight: Option<Spot>,
 }
@@ -242,18 +245,30 @@ impl PartsTool {
     /// Starts cutting `id` into parts along every cut, each joined by its own joints or
     /// `joints`; [`PartsTool::poll`] puts the parts on the plate.
     pub fn start(&mut self, scene: &Scene, id: ObjectId, joints: Joints) -> Result<()> {
+        let object = self.cuttable(scene, id)?;
+        self.cut_now(object, joints);
+        Ok(())
+    }
+
+    /// Model `id`, where it is painted and has cuts to make.
+    fn cuttable<'s>(&self, scene: &'s Scene, id: ObjectId) -> Result<&'s SceneObject> {
         let object = scene
             .get(id)
             .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
         if self.painting(object).is_none() || self.cuts.is_empty() {
             return Err(anyhow!(tr!("cut-parts-no-cuts")));
         }
+        Ok(object)
+    }
+
+    /// Starts cutting `object` along every cut, as [`PartsTool::start`] does.
+    fn cut_now(&mut self, object: &SceneObject, joints: Joints) {
         let (cuts, mut own_joints) = self.cuts.asked();
         // The resin in hand opens every joint alike, a cut's own among them.
         for own in own_joints.iter_mut().flatten() {
             own.drift = joints.drift;
         }
-        self.start_asked(scene, id, (cuts, joints, own_joints))
+        self.start_on(object, (cuts, joints, own_joints));
     }
 
     /// Starts the cut into parts an edit over the window link asks, whatever is painted.
@@ -266,15 +281,23 @@ impl PartsTool {
         let object = scene
             .get(id)
             .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
+        self.start_on(object, (cuts, joints, own_joints));
+        Ok(())
+    }
+
+    fn start_on(
+        &mut self,
+        object: &SceneObject,
+        (cuts, joints, own_joints): (PartCuts, Joints, Vec<Option<Joints>>),
+    ) {
         let job = spawn_parts(PartsRequest {
-            id,
+            id: object.id,
             model: cut_model(object),
             cuts,
             joints,
             own_joints,
         });
         self.cutting = Some((job, Taken::of(object)));
-        Ok(())
     }
 
     pub fn is_busy(&self) -> bool {

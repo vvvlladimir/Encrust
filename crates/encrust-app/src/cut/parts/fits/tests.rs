@@ -78,27 +78,42 @@ fn no_joint_asked_is_nothing_read() {
 }
 
 #[test]
-fn the_seams_cut_at_the_cuts_step_are_those_the_joints_step_asks() {
-    let (mut tool, mut scene, _) = at_joints();
-    tool.parts.step = PartsStep::Cuts;
-    settle(&mut tool, &mut scene);
-    let seams = |parts: &PartsTool| {
-        let (_, read) = parts
-            .fits
-            .read
-            .as_ref()
-            .expect("the cuts are read at the Cuts step");
-        std::sync::Arc::clone(&read.seams)
-    };
-    let cut = seams(&tool.parts);
-
-    tool.parts.step = PartsStep::Joints;
-    settle(&mut tool, &mut scene);
+fn what_was_read_stays_while_nothing_is_selected_or_the_parts_step_shows() {
+    let (mut tool, mut scene, id) = at_joints();
+    let before = seams(&tool.parts);
     assert!(
-        std::sync::Arc::ptr_eq(&cut, &seams(&tool.parts)),
-        "not cut again"
+        before.iter().any(Option::is_some),
+        "dowels stand in the balls' cuts"
     );
-    assert!(standing(&tool.parts) > 0, "dowels stand in the balls' cuts");
+
+    scene.select(None);
+    settle(&mut tool, &mut scene);
+    scene.select(Some(id));
+    tool.parts.step = PartsStep::Parts;
+    settle(&mut tool, &mut scene);
+    tool.parts.step = PartsStep::Joints;
+    assert!(
+        !tool.poll(&mut scene, &mut Status::default()),
+        "nothing is cut or read again"
+    );
+    let same = |a: &Option<std::sync::Arc<_>>, b: &Option<std::sync::Arc<_>>| match (a, b) {
+        (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
+        (a, b) => a.is_none() && b.is_none(),
+    };
+    let after = seams(&tool.parts);
+    assert!(before.iter().zip(&after).all(|(a, b)| same(a, b)));
+}
+
+#[test]
+fn a_joint_changed_and_changed_back_is_not_read_again() {
+    let (mut tool, mut scene, _) = at_joints();
+    tool.state.joints.pegs.diameter_mm += 0.5;
+    settle(&mut tool, &mut scene);
+    tool.state.joints.pegs.diameter_mm -= 0.5;
+    assert!(
+        !tool.poll(&mut scene, &mut Status::default()),
+        "the first size's reads are kept"
+    );
 }
 
 #[test]
@@ -114,4 +129,83 @@ fn a_read_given_up_is_not_read_again_until_the_joints_change() {
     tool.state.joints.pegs.diameter_mm += 0.5;
     tool.poll(&mut scene, &mut Status::default());
     assert!(tool.parts.reads_fits(), "another size is read again");
+}
+
+/// Each cut's seam as last read, none where the loop cut nothing or takes no joint.
+fn seams(parts: &PartsTool) -> Vec<Option<std::sync::Arc<core_joint::Joinable>>> {
+    (parts.fits())
+        .map(|read| match read {
+            FitRead::Fits(shown) => Some(std::sync::Arc::clone(&shown.held)),
+            FitRead::Unjoined(_) | FitRead::Nothing => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_moved_cut_is_cut_again_and_the_cuts_before_it_are_kept() {
+    let (mut tool, mut scene, _) = at_joints();
+    let before = seams(&tool.parts);
+    let last = before.len() - 1;
+    let point = tool
+        .parts
+        .cuts
+        .get(last)
+        .expect("the cuts are there")
+        .points()[0];
+    tool.parts
+        .move_point((last, 0), point + core_geometry::Vec3::X * 0.5);
+    settle(&mut tool, &mut scene);
+
+    let after = seams(&tool.parts);
+    let same = |a: &Option<_>, b: &Option<_>| match (a, b) {
+        (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
+        _ => false,
+    };
+    assert!(
+        !same(&before[last], &after[last]),
+        "the moved cut is cut again"
+    );
+    let kept = (before.iter().zip(&after).take(last)).filter(|(a, b)| same(a, b));
+    assert!(kept.count() > 0, "a cut made before it is not");
+}
+
+#[test]
+fn a_cut_asked_for_that_leaves_a_cut_plain_waits_for_cut_anyway() {
+    let (mut tool, mut scene, id) = at_joints();
+    // A 2 mm neck takes no magnet; the check reads it though the Joints step is not shown.
+    tool.state.joints.kind = Some(JointKind::Magnets);
+    tool.parts.step = PartsStep::Cuts;
+    (tool.parts.ask_start(&scene, id, tool.joints())).expect("there are cuts to make");
+    settle(&mut tool, &mut scene);
+    let plain = tool
+        .parts
+        .plain_cuts()
+        .expect("the neck's cut gets no magnet");
+    assert!(!plain.is_empty());
+    assert_eq!(scene.objects().len(), 1, "nothing is cut while it waits");
+
+    tool.parts.cut_anyway(&scene).expect("the model is there");
+    settle(&mut tool, &mut scene);
+    assert!(scene.objects().len() >= 2, "cut anyway");
+}
+
+#[test]
+fn a_cut_asked_for_whose_plain_joints_are_turned_off_is_made_at_once() {
+    let (mut tool, mut scene, id) = at_joints();
+    tool.state.joints.kind = Some(JointKind::Magnets);
+    settle(&mut tool, &mut scene);
+    let plain: Vec<usize> = (tool.parts.fits().enumerate())
+        .filter_map(|(index, read)| read.is_plain().then_some(index))
+        .collect();
+    let off = core_joint::Joints {
+        kind: None,
+        ..tool.state.joints.clone()
+    };
+    for index in plain {
+        tool.parts.set_joints(index, Some(off.clone()));
+    }
+    (tool.parts.ask_start(&scene, id, tool.joints())).expect("there are cuts to make");
+    settle(&mut tool, &mut scene);
+    assert!(tool.parts.plain_cuts().is_none(), "no cut is left plain");
+    assert!(scene.objects().len() >= 2, "cut without asking");
 }

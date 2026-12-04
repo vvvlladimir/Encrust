@@ -139,7 +139,15 @@ building its parts' patches again took 42 ms before the upload.
 
 From the Cuts step on, once the cuts settle, every cut is made off the thread with nothing joined
 (`joinable_parts`, the cut's own turn and rings) and kept, so that at the Joints step a joint only
-asks the seams, each cut's own alone where one is changed. A cut comes after others have taken
+asks the seams, each cut's own alone where one is changed; a seam keeps its last four reads, so
+going back costs nothing, and all of it stays while another model or step is shown. A moved
+cut is made again on the piece it was made on, and with it only the cuts made after it on that
+piece whose joints reach its change: a cylinder round the seam, as wide as the loop and 2.5
+radii each way, an automatic peg being 1.2 radii wide and twice as long; and the cuts between
+that such a cut would be missing near it (`parts/seams/local/`). Each is made on the side of the
+cut above it its line lies nearest; else the cuts are made in turn. Moving each of the 13
+loops of a 1.5 million-face figure took 1.3–10 s, 3.7 s on the whole, where cutting it in turn
+took 17 s. *Cut into N parts* first waits on that read, at any step: a cut left plain holds it back. A cut comes after others have taken
 their sockets out, which the preview leaves in: a fixing can come out shorter than shown.
 
 ### Undo

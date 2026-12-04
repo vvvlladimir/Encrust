@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use core_edit::{CutLine, ObjectId};
-use core_geometry::{Bvh, Mesh, Scalar};
+use core_geometry::{Bvh, FastMap, Mesh, Scalar};
 use core_volume::{Cancel, LineCut, Step};
 use rayon::prelude::*;
 
@@ -12,13 +12,18 @@ use crate::error::ApplyError;
 use crate::line_cut::line_cut;
 
 /// The two sides of one cut, and what was made of it.
+#[derive(Clone)]
 pub(super) struct Sides<T> {
     /// The rest.
-    pub below: Mesh,
+    pub below: Arc<Mesh>,
     /// The part taken off.
-    pub above: Mesh,
+    pub above: Arc<Mesh>,
     pub made: T,
 }
+
+/// A loop's sides as an earlier cut made them, each with the piece it was cut from: taken
+/// where that piece is cut again, so the cut is not made twice.
+pub(super) type Kept<'a, T> = &'a (dyn Fn(&[CutLine]) -> Vec<(Arc<Mesh>, Sides<T>)> + Sync);
 
 /// The pieces cut so far and what was made of each cut.
 pub(super) struct Cutting<T> {
@@ -35,16 +40,19 @@ pub(super) struct Cutting<T> {
 /// `printed` cut along each of `loops` in waves: each wave cuts the first loop waiting on each
 /// piece, side by side, along its line, and `join` makes its sides of the cut. A loop that
 /// leaves nothing on one side waits for one second try at the end, as a ring's first loop does;
-/// one that fails then is told.
+/// one that fails then is told. A loop `kept` has cut its piece before takes those sides.
 pub(super) fn cut_in_turn<T: Send + Sync>(
-    printed: Mesh,
+    printed: Arc<Mesh>,
     loops: &[Vec<CutLine>],
-    join: &(impl Fn(usize, &Arc<Mesh>, LineCut) -> Sides<T> + Sync),
+    (join, kept): (
+        &(impl Fn(usize, &Arc<Mesh>, LineCut) -> Sides<T> + Sync),
+        Kept<'_, T>,
+    ),
     cancel: Cancel<'_>,
     id: ObjectId,
 ) -> Result<Cutting<T>, ApplyError> {
     let mut cutting = Cutting {
-        pieces: vec![Arc::new(printed)],
+        pieces: vec![printed],
         bvhs: vec![None],
         made: Vec::new(),
         failed: Vec::new(),
@@ -56,17 +64,20 @@ pub(super) fn cut_in_turn<T: Send + Sync>(
             if cancel.asked() {
                 return Err(ApplyError::Cancelled);
             }
-            let wave = cutting.wave(&waiting, loops);
-            waiting.retain(|at| !wave.iter().any(|(taken, _)| taken == at));
+            let wave = cutting.wave(&waiting, loops, kept);
+            waiting.retain(|at| !wave.iter().any(|(taken, ..)| taken == at));
             cancel.reached(Step::Parting, cutting.made.len(), loops.len());
             let inner = cancel.unwatched();
             let so_far = AtomicUsize::new(cutting.made.len());
-            let cut: Vec<_> = wave
-                .par_iter()
-                .map(|&(at, piece)| {
+            let cut: Vec<_> = (wave.into_par_iter())
+                .map(|(at, piece, sides)| {
                     let mesh = &cutting.pieces[piece];
-                    let result = first_cut(mesh, &loops[at], inner, id);
-                    let result = result.map(|cut| join(at, mesh, cut));
+                    let result = match sides {
+                        Some(sides) => Ok(sides),
+                        None => {
+                            first_cut(mesh, &loops[at], inner, id).map(|cut| join(at, mesh, cut))
+                        }
+                    };
                     if result.is_ok() {
                         let done = so_far.fetch_add(1, Relaxed) + 1;
                         cancel.reached(Step::Parting, done, loops.len());
@@ -97,26 +108,46 @@ fn first_cut(
     line_cut(piece, line, cancel, id)
 }
 
+/// A loop to cut in a wave, the piece it lies on, and its sides where kept.
+type Waved<T> = (usize, usize, Option<Sides<T>>);
+
 impl<T> Cutting<T> {
-    /// The first of `waiting` on each piece, with the piece: the one its points lie nearest.
-    fn wave(&mut self, waiting: &[usize], loops: &[Vec<CutLine>]) -> Vec<(usize, usize)> {
-        if let ([_], Some(&at)) = (&self.pieces[..], waiting.first()) {
-            return vec![(at, 0)];
+    /// The first of `waiting` on each piece, with the piece: the one a kept cut of it was made
+    /// on, else the one its points lie nearest.
+    fn wave(
+        &mut self,
+        waiting: &[usize],
+        loops: &[Vec<CutLine>],
+        kept: Kept<'_, T>,
+    ) -> Vec<Waved<T>> {
+        let index: FastMap<*const Mesh, usize> = (self.pieces.iter().enumerate())
+            .map(|(at, piece)| (Arc::as_ptr(piece), at))
+            .collect();
+        let mut wave: Vec<Waved<T>> = Vec::new();
+        for &at in waiting {
+            let reused = (kept(&loops[at]).into_iter())
+                .find_map(|(from, sides)| Some((*index.get(&Arc::as_ptr(&from))?, sides)));
+            let (piece, sides) = match reused {
+                Some((piece, sides)) => (piece, Some(sides)),
+                None => (self.nearest(&loops[at]), None),
+            };
+            if !wave.iter().any(|(_, taken, _)| *taken == piece) {
+                wave.push((at, piece, sides));
+            }
         }
+        wave
+    }
+
+    /// The piece `rings`' first line lies nearest, the BVHs built on the first ask.
+    fn nearest(&mut self, rings: &[CutLine]) -> usize {
+        let Some(ring) = rings.first().filter(|_| self.pieces.len() > 1) else {
+            return 0;
+        };
         for (bvh, piece) in self.bvhs.iter_mut().zip(&self.pieces) {
             bvh.get_or_insert_with(|| Bvh::build(piece));
         }
         let bvhs: Vec<&Bvh> = self.bvhs.iter().flatten().collect();
-        let mut wave: Vec<(usize, usize)> = Vec::new();
-        for &at in waiting {
-            let piece = loops[at]
-                .first()
-                .map_or(0, |ring| nearest_piece(&bvhs, ring));
-            if !wave.iter().any(|(_, taken)| *taken == piece) {
-                wave.push((at, piece));
-            }
-        }
-        wave
+        nearest_piece(&bvhs, ring)
     }
 
     /// Takes what cutting `piece` along loop `at` came to: its rest in its place and its part
@@ -129,9 +160,9 @@ impl<T> Cutting<T> {
     ) -> Result<(), ApplyError> {
         match result {
             Ok(sides) => {
-                self.pieces[piece] = Arc::new(sides.below);
+                self.pieces[piece] = sides.below;
                 self.bvhs[piece] = None;
-                self.pieces.push(Arc::new(sides.above));
+                self.pieces.push(sides.above);
                 self.bvhs.push(None);
                 self.made.push((at, sides.made));
             }
@@ -146,7 +177,7 @@ impl<T> Cutting<T> {
 }
 
 /// The piece whose surface `line`'s points lie nearest on the whole, the first where two tie.
-fn nearest_piece(bvhs: &[&Bvh], line: &CutLine) -> usize {
+pub(super) fn nearest_piece(bvhs: &[&Bvh], line: &CutLine) -> usize {
     let off = |bvh: &Bvh| -> Scalar {
         (line.points.iter())
             .map(|point| {

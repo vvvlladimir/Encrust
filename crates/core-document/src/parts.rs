@@ -6,9 +6,9 @@ use std::sync::Arc;
 
 use core_edit::{CutLine, Joints, LineShape, ObjectId, PartCuts, PartsPrecision};
 use core_geometry::{BoundingVolume, DEFAULT_WELD_TOLERANCE, Mesh, weld};
-use core_joint::{CutJoined, Dowel, Fit, Joinable, JointError, joinable_along};
+use core_joint::{CutJoined, Dowel, Fit};
 use core_segment::{SegmentError, Segmentation, Segments};
-use core_volume::{Cancel, LineCut, PartedOff, Step};
+use core_volume::{Cancel, LineCut, Step};
 
 use crate::apply::{Applied, Report};
 use crate::cut::{CutModel, dowels_beside};
@@ -18,8 +18,10 @@ use crate::line_cut::{joined_cut, line_model};
 use crate::piece::{Piece, Role};
 
 mod in_turn;
+mod seams;
 
 use in_turn::{Sides, cut_in_turn};
+pub use seams::{CutSeams, Seam, joinable_parts};
 
 /// The pieces a share done is counted in.
 const COUNTED_IN: usize = 1000;
@@ -71,12 +73,18 @@ pub fn cut_into_parts(
             joined, unjoined, ..
         } = joined_cut(piece, cut, Some(joints)).0;
         Sides {
-            below: joined.below,
-            above: joined.above,
+            below: Arc::new(joined.below),
+            above: Arc::new(joined.above),
             made: (joined.loose, joined.fit, unjoined),
         }
     };
-    let done = cut_in_turn(printed, &loops, &join, cancel, id)?;
+    let done = cut_in_turn(
+        Arc::new(printed),
+        &loops,
+        (&join, &|_| Vec::new()),
+        cancel,
+        id,
+    )?;
     let parts = done.pieces.len();
     if parts < 2 {
         return Err(ApplyError::NoParts(id));
@@ -98,33 +106,6 @@ pub fn cut_into_parts(
         mended,
     };
     Ok((pieces, report))
-}
-
-/// Each of `loops` cut as [`cut_into_parts`] would cut it, nothing joined, to be asked what its
-/// seam takes of a joint; the inner error where it would be left plain, none for a loop that
-/// cuts nothing. `id` names the model in the error.
-pub fn joinable_parts(
-    model: &CutModel,
-    loops: &[Vec<CutLine>],
-    cancel: Cancel<'_>,
-    id: ObjectId,
-) -> Result<Vec<Option<Result<Joinable, JointError>>>, ApplyError> {
-    let hold = |_: usize, piece: &Arc<Mesh>, cut: LineCut| {
-        let PartedOff { part, rest } = cut.parted;
-        let sides = (rest.clone(), part.clone());
-        let seam = (cut.toward_part, &cut.seam);
-        Sides {
-            made: joinable_along(Arc::clone(piece), sides, seam),
-            below: rest,
-            above: part,
-        }
-    };
-    let done = cut_in_turn(parts_mesh(model, id)?, loops, &hold, cancel, id)?;
-    let mut held: Vec<_> = loops.iter().map(|_| None).collect();
-    for (at, joinable) in done.made {
-        held[at] = Some(joinable);
-    }
-    Ok(held)
 }
 
 /// What of `model` is painted into parts and cut: what prints, in plate mm, welded so its

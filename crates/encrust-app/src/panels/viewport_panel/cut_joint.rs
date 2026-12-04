@@ -60,7 +60,7 @@ fn of_joint(window: &Window, shown: &FitShown, seam: bool) -> Vec<Ghost> {
     let bodies = [
         (seam, theme::scene().cut_line.gamma_multiply(SEAM_OPACITY)),
         (shown.stands.as_ref(), colors.accent),
-        (shown.refused.as_ref(), colors.danger),
+        (shown.refused.as_ref(), theme::scene().refused),
     ];
     (bodies.into_iter())
         .filter_map(|(mesh, colour)| {

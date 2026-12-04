@@ -84,6 +84,9 @@ pub struct Scene {
     /// Where the Cut tool cuts the model, by any mode, and a picked part's border: darker than the selection it is
     /// traced over, and apart from the red that marks a model past the build volume.
     pub cut_line: Color32,
+    /// A cut its joint leaves plain, and a fixing that cannot stand: a full red, apart from
+    /// the cut line's rust it is drawn beside.
+    pub refused: Color32,
     /// The X, Y and Z arrows in the plate's corner, in the same CAD convention as
     /// `Palette::axis`.
     pub plate_axis: [Color32; 3],
@@ -145,6 +148,7 @@ pub(super) const DARK: Scene = Scene {
     bounds: Color32::from_rgb(0xf2, 0xf2, 0xf2),
     facet: Color32::from_rgba_premultiplied(0xce, 0xce, 0xce, 0xd9),
     cut_line: Color32::from_rgb(0xa8, 0x3a, 0x12),
+    refused: Color32::from_rgb(0xff, 0x1f, 0x3d),
     plate_axis: super::palette::DARK.axis,
     gizmo: [
         Color32::from_rgb(0xff, 0x4f, 0x4f),
@@ -181,6 +185,7 @@ pub(super) const LIGHT: Scene = Scene {
     bounds: Color32::from_rgb(0x44, 0x4c, 0x57),
     facet: Color32::from_rgba_premultiplied(0xca, 0x4c, 0x24, 0xd9),
     cut_line: Color32::from_rgb(0x5a, 0x0f, 0x08),
+    refused: Color32::from_rgb(0xe0, 0x00, 0x28),
     plate_axis: super::palette::LIGHT.axis,
     gizmo: [
         Color32::from_rgb(0xe0, 0x3a, 0x3a),

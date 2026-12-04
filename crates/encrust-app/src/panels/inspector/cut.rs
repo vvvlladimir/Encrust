@@ -271,7 +271,7 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
         CutMode::Line => cut.start_line(scene, id),
         CutMode::Parts => {
             let joints = cut.joints();
-            cut.parts.start(scene, id, joints)
+            cut.parts.ask_start(scene, id, joints)
         }
     };
     if let Err(error) = started {

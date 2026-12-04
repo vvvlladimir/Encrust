@@ -2379,6 +2379,18 @@ notice-no-resin-why = Slicing needs exposure times.
 notice-no-printer-why = Slicing needs the screen and the volume of a machine.
 notice-set-up = Set up
 notice-put-away = Put away
+# A cut into parts was asked for, but some of its cuts would be made with no joint.
+notice-cut-plain = { $count ->
+    [one] { $count } cut would get no joint
+   *[other] { $count } cuts would get no joint
+}
+# $cuts is the numbers of those cuts, as in the Cuts list: "2, 5".
+notice-cut-plain-which = { $count ->
+    [one] Cut { $cuts }: change or turn off its joint, or move the cut
+   *[other] Cuts { $cuts }: change or turn off their joints, or move the cuts
+}
+# Makes the cut into parts though those cuts get no joint.
+notice-cut-anyway = Cut anyway
 # Over a copy of a plate Encrust kept while it was not saved, from a run that ended without closing.
 notice-recover = The last run ended without saving
 notice-recover-when = Copied { $when }

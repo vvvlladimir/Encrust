@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
-use core_document::{CutModel, found_loops, joinable_parts, parts_mesh};
-use core_edit::{ObjectId, PartsPrecision};
+use core_document::{CutModel, CutSeams, found_loops, joinable_parts, parts_mesh};
+use core_edit::{CutLine, ObjectId, PartsPrecision};
 use core_geometry::Transform;
 use core_joint::{Joinable, JointKind, Joints, Profile};
 use core_mesh_io::loader_for_extension;
@@ -20,6 +20,7 @@ fn main() -> Result<()> {
     let mut per_piece = 1;
     let mut fixed = None;
     let mut precision = PartsPrecision::Middle;
+    let mut moved = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -30,6 +31,7 @@ fn main() -> Result<()> {
             }
             "--low" => precision = PartsPrecision::Low,
             "--high" => precision = PartsPrecision::High,
+            "--moved" => moved = true,
             "--fixed" => {
                 let size = args.next().context("--fixed D:L")?;
                 let (diameter, length) = size.split_once(':').context("--fixed D:L")?;
@@ -40,7 +42,7 @@ fn main() -> Result<()> {
     }
     if paths.is_empty() {
         bail!(
-            "joint-lab model.stl [more] [--pins|--dowels] [--per-piece N] [--fixed D:L] [--low|--high]"
+            "joint-lab model.stl [more] [--pins|--dowels] [--per-piece N] [--fixed D:L] [--low|--high] [--moved]"
         );
     }
     let mut joints = asked(kind, per_piece);
@@ -50,7 +52,7 @@ fn main() -> Result<()> {
         }
     }
     for path in &paths {
-        run(path, &joints, precision)?;
+        run(path, &joints, precision, moved)?;
     }
     Ok(())
 }
@@ -67,7 +69,7 @@ fn asked(kind: JointKind, per_piece: u32) -> Joints {
     joints
 }
 
-fn run(path: &Path, joints: &Joints, precision: PartsPrecision) -> Result<()> {
+fn run(path: &Path, joints: &Joints, precision: PartsPrecision, moved: bool) -> Result<()> {
     let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("stl");
     let mesh = loader_for_extension(extension)?
         .load(path)
@@ -90,8 +92,12 @@ fn run(path: &Path, joints: &Joints, precision: PartsPrecision) -> Result<()> {
         started.elapsed().as_secs_f64()
     );
     let started = Instant::now();
-    let seams = joinable_parts(&model, &loops, Cancel::never(), id)?;
+    let cut = joinable_parts(&model, &loops, &CutSeams::default(), Cancel::never(), id)?;
     println!("cut: {:.2} s", started.elapsed().as_secs_f64());
+    if moved {
+        cut_again_moved(&model, &loops, &cut, id)?;
+    }
+    let seams = cut.seams;
     let mut total = 0.0;
     let mut joined = 0;
     for (at, seam) in seams.iter().enumerate() {
@@ -147,4 +153,27 @@ fn read(seam: &Joinable, joints: &Joints) -> (String, f64, bool) {
         changes.join("; ")
     );
     (line, seconds, fit.placed > 0)
+}
+
+/// Each loop moved in turn, as a drag that ends where it began does, and cut again after `cut`.
+fn cut_again_moved(
+    model: &CutModel,
+    loops: &[Vec<CutLine>],
+    cut: &CutSeams,
+    id: ObjectId,
+) -> Result<()> {
+    for at in 0..loops.len() {
+        let mut moved = loops.to_vec();
+        if let Some(ring) = moved[at].first_mut() {
+            ring.points.rotate_left(1);
+        }
+        let started = Instant::now();
+        joinable_parts(model, &moved, cut, Cancel::never(), id)?;
+        println!(
+            "  moved {:>2}: cut again in {:.2} s",
+            at + 1,
+            started.elapsed().as_secs_f64()
+        );
+    }
+    Ok(())
 }

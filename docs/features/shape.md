@@ -103,6 +103,10 @@ Part of [what Encrust can do](../features.md).
   get no joint are red on the model. A click on a cut on the model selects it to be given its own.
   Every stroke, merge, change of precision, removed, moved or drawn cut and joint can be undone; the
   painting comes back when a move of the model or the cut itself is undone.
+  A moved cut is cut again with the cuts beside it alone; the others keep their joints, and
+  what was read stays when another model or step is selected. A cut whose joint does not go in
+  is bright red on the model at the Cuts and Joints steps, and its fixings that cannot stand too. Where some cut would get no joint, *Cut into N parts* waits and a notice names those
+  cuts: change or turn off their joint, move the cut, or press *Cut anyway*.
   *Cut into N parts* runs off the drawing thread, its card counting the cuts made, with Cancel; the
   parts stand where they were cut and one undo puts the model back. What was painted is not
   saved with the project. The command line cuts along the same loops with `--parts-loops`.

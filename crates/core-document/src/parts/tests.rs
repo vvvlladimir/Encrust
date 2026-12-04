@@ -148,7 +148,15 @@ fn the_seams_held_are_those_the_cut_into_parts_joins() {
         .expect("the dumbbell has faces");
     // A loop with no ring cuts nothing.
     loops.push(Vec::new());
-    let held = joinable_parts(&model, &loops, Cancel::never(), OBJECT).expect("the rod is cut");
+    let held = joinable_parts(
+        &model,
+        &loops,
+        &CutSeams::default(),
+        Cancel::never(),
+        OBJECT,
+    )
+    .expect("the rod is cut")
+    .seams;
     assert_eq!(held.len(), 2, "one a loop");
     assert!(held[1].is_none(), "the second cuts nothing");
 
@@ -179,6 +187,74 @@ fn seams_given_up_on_are_a_cancelled_edit() {
     let document = Document::from_project(dumbbell());
     let model = line_model(&document, OBJECT).expect("the dumbbell is on the plate");
     let given_up = || true;
-    let held = joinable_parts(&model, &[Vec::new()], Cancel::when(&given_up), OBJECT);
+    let before = CutSeams::default();
+    let held = joinable_parts(
+        &model,
+        &[Vec::new()],
+        &before,
+        Cancel::when(&given_up),
+        OBJECT,
+    );
     assert!(matches!(held, Err(ApplyError::Cancelled)));
+}
+
+#[test]
+fn a_moved_loop_is_cut_again_and_the_others_are_kept() {
+    let document = Document::from_project(dumbbell());
+    let model = line_model(&document, OBJECT).expect("the dumbbell is on the plate");
+    let printed = parts_mesh(&model, OBJECT).expect("it has faces");
+    let found = found_loops(&printed, PartsPrecision::Low, Cancel::never(), OBJECT)
+        .expect("the dumbbell has faces");
+    let across = found[0][0].clone();
+    // The rod runs 30 mm along X; its found loop goes round its middle.
+    let ring = |x_mm: f32| {
+        let points = (across.points.iter())
+            .map(|point| *point + core_geometry::Vec3::X * x_mm)
+            .collect();
+        vec![CutLine {
+            points,
+            shape: LineShape::Loop,
+        }]
+    };
+    let rod = |seams: &CutSeams, at: usize| {
+        let seam = seams.seams[at].as_ref().expect("the ring cuts the rod");
+        Arc::clone(seam.as_ref().expect("across the rod is a flat seam"))
+    };
+    let cut = |loops: &[Vec<CutLine>], before: &CutSeams| {
+        joinable_parts(&model, loops, before, Cancel::never(), OBJECT).expect("the rod is cut")
+    };
+    let first = cut(&[ring(-8.0)], &CutSeams::default());
+    let again = cut(&[ring(-8.0), ring(8.0)], &first);
+    assert!(
+        Arc::ptr_eq(&rod(&first, 0), &rod(&again, 0)),
+        "the first loop is the same, so its seam is kept"
+    );
+    // The first loop is cut first, and the second on what it leaves: 16 mm away, past the span
+    // of a 6 mm rod's ring, so the second keeps its seam.
+    let moved = cut(&[ring(-7.0), ring(8.0)], &again);
+    assert!(
+        !Arc::ptr_eq(&rod(&again, 0), &rod(&moved, 0)),
+        "the moved loop is cut again"
+    );
+    assert!(
+        Arc::ptr_eq(&rod(&again, 1), &rod(&moved, 1)),
+        "the loop far from it keeps its seam"
+    );
+    let near = cut(&[ring(6.0), ring(8.0)], &moved);
+    assert!(
+        !Arc::ptr_eq(&rod(&moved, 1), &rod(&near, 1)),
+        "a loop moved up to one cut after it cuts that one again"
+    );
+    let exact = cut(&[ring(6.0), ring(8.0)], &CutSeams::default());
+    for at in 0..2 {
+        let (area, want) = (
+            rod(&near, at).face().surface_area(),
+            rod(&exact, at).face().surface_area(),
+        );
+        // A seam across the 6 mm rod is a disc of 28.3 mm².
+        assert!(
+            (area - want).abs() < 0.01 * want,
+            "seam {at}: {area} mm² against {want} mm² cut in turn"
+        );
+    }
 }

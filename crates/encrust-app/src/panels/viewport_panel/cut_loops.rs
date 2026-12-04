@@ -5,7 +5,6 @@ use core_geometry::{Vec2, Vec3};
 
 use crate::cut::parts::{JointsFor, PartCut, PartsStep, PartsTool};
 use crate::highlight::{EdgeMark, Highlight};
-use crate::job::FitRead;
 use crate::panels::{Window, section};
 use crate::pick::sight_blocked;
 use crate::ui::theme;
@@ -25,7 +24,7 @@ fn cuts_shown<'a>(window: &'a Window<'_>) -> Option<&'a PartsTool> {
 }
 
 /// The borders of the ticked parts at the Parts step, and past it every cut instead, all in the Line
-/// mode's style, a cut its joint leaves plain in the danger colour; as far as the section leaves
+/// mode's style, a cut its joint leaves plain in the refused red; as far as the section leaves
 /// them shown.
 pub(super) fn marked(window: &Window) -> Highlight {
     let mut highlight = Highlight::default();
@@ -51,11 +50,11 @@ pub(super) fn marked(window: &Window) -> Highlight {
         mark(edges.copied().collect(), theme::scene().cut_line);
         return highlight;
     };
-    let plain: Vec<bool> = parts.fits().map(FitRead::is_plain).collect();
+    let plain: Vec<bool> = parts.plain().collect();
     let (left_plain, joined): (Vec<_>, Vec<_>) = (parts.cuts.iter().enumerate())
         .partition(|(index, _)| plain.get(*index).copied().unwrap_or(false));
     mark(edges_of(&joined), theme::scene().cut_line);
-    mark(edges_of(&left_plain), theme::colors().danger);
+    mark(edges_of(&left_plain), theme::scene().refused);
     highlight
 }
 

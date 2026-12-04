@@ -2419,6 +2419,18 @@ notice-no-resin-why = Для нарезки нужно время экспози
 notice-no-printer-why = Для нарезки нужны экран и область печати принтера.
 notice-set-up = Настроить
 notice-put-away = Скрыть
+notice-cut-plain =
+    { $count ->
+        [one] { $count } разрез останется без соединения
+        [few] { $count } разреза останутся без соединения
+       *[many] { $count } разрезов останутся без соединения
+    }
+notice-cut-plain-which =
+    { $count ->
+        [one] Разрез { $cuts }: измените или отключите соединение либо сдвиньте разрез
+       *[other] Разрезы { $cuts }: измените или отключите соединения либо сдвиньте разрезы
+    }
+notice-cut-anyway = Всё равно разрезать
 notice-recover = Прошлый сеанс прервался без сохранения
 notice-recover-when = Скопировано { $when }
 notice-recover-of = { $name }, скопировано { $when }
