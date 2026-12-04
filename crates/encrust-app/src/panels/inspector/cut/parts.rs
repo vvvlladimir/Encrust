@@ -309,9 +309,14 @@ fn own_joints(ui: &mut egui::Ui, cut: &mut CutTool, index: usize) {
     let mut set = held.unwrap_or(all).clone();
     let before = set.clone();
     let read = cut.parts.fit_of(index, &set).cloned();
-    joints_of(ui, &mut set, true, (read.as_ref(), None));
+    let parts = &mut cut.parts;
+    let by_hand = (parts.may_place_on(index, &set)).then(|| parts.places_on(index));
+    let switched = joints_of(ui, &mut set, true, (read.as_ref(), by_hand));
     if set != before {
-        let own = (set != *all).then_some(set);
-        cut.parts.set_joints(index, own);
+        let own = (set != *all).then_some(set.clone());
+        parts.set_joints(index, own);
+    }
+    if let Some(on) = switched {
+        parts.place_by_hand(index, &set, on);
     }
 }

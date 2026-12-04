@@ -104,10 +104,11 @@ impl PartsTool {
         self.last_reads().filter(move |_| joining)
     }
 
-    /// Which cuts their joints leave plain, in their order, as last read: from the Cuts step on.
-    pub fn plain(&self) -> impl Iterator<Item = bool> + '_ {
+    /// What each cut takes of its joint, in their order, as last read: from the Cuts step on,
+    /// where what does not go in is shown.
+    pub fn reads_shown(&self) -> impl Iterator<Item = &FitRead> {
         let shown = self.step != PartsStep::Parts;
-        (self.last_reads().filter(move |_| shown)).map(FitRead::is_plain)
+        self.last_reads().filter(move |_| shown)
     }
 
     /// The last read, while it is of as many cuts as stand.

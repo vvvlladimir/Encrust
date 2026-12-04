@@ -169,7 +169,7 @@ fn a_click_on_the_chosen_cut_puts_a_point_there_and_alt_takes_it_away() {
 }
 
 #[test]
-fn a_cut_its_joint_leaves_plain_is_marked_in_the_refused_red_at_the_joints_step() {
+fn a_joint_that_does_not_go_in_is_shown_in_the_refused_red_at_the_cuts_step_not_its_cut() {
     let mut held = painted_at(PartsStep::Joints);
     let cut = &mut held.tools.cut;
     // A 2 mm neck takes no magnet.
@@ -177,30 +177,25 @@ fn a_cut_its_joint_leaves_plain_is_marked_in_the_refused_red_at_the_joints_step(
     while cut.poll(&mut held.doc.scene, &mut Status::default()) {
         std::thread::yield_now();
     }
+    cut.parts.step = PartsStep::Cuts;
     let window = held.window();
     let parts = &window.tools.cut.parts;
-    let plain: Vec<usize> = (parts.fits().enumerate())
-        .filter_map(|(index, read)| read.is_plain().then_some(index))
-        .collect();
-    assert!(!plain.is_empty(), "the neck's cut gets no magnet");
-    let pieces: usize = (plain.iter())
-        .map(|index| {
-            parts
-                .cuts
-                .get(*index)
-                .expect("read in order")
-                .pieces()
-                .count()
-        })
-        .sum();
+    assert!(
+        parts.reads_shown().any(crate::job::FitRead::is_plain),
+        "the neck's cut gets no magnet"
+    );
 
     let highlight = marked(&window);
-    let danger = (highlight.edges.iter())
-        .find(|mark| mark.colour == theme::scene().refused)
-        .expect("the plain cuts are marked apart");
-    assert_eq!(
-        danger.edges.len(),
-        pieces,
-        "every piece of the plain cuts, none else"
+    let refused = theme::scene().refused;
+    assert!(
+        (highlight.edges.iter()).all(|mark| mark.colour != refused || mark.edges.is_empty()),
+        "the cut keeps its colour"
+    );
+
+    let ghosts = super::super::cut_joint::ghosts(&window);
+    let faint = refused.gamma_multiply(super::super::GHOST_OPACITY);
+    assert!(
+        !ghosts.is_empty() && ghosts.iter().all(|ghost| ghost.colour == faint),
+        "the magnet that does not go in, and only that, at the Cuts step"
     );
 }

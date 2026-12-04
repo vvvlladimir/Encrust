@@ -5,6 +5,7 @@ use core_geometry::{Vec2, Vec3};
 
 use crate::cut::parts::{JointsFor, PartCut, PartsStep, PartsTool};
 use crate::highlight::{EdgeMark, Highlight};
+use crate::job::FitRead;
 use crate::panels::{Window, section};
 use crate::pick::sight_blocked;
 use crate::ui::theme;
@@ -24,8 +25,8 @@ fn cuts_shown<'a>(window: &'a Window<'_>) -> Option<&'a PartsTool> {
 }
 
 /// The borders of the ticked parts at the Parts step, and past it every cut instead, all in the Line
-/// mode's style, a cut its joint leaves plain in the refused red; as far as the section leaves
-/// them shown.
+/// mode's style, a cut whose seam takes no joint at all in the refused red; as far as the
+/// section leaves them shown.
 pub(super) fn marked(window: &Window) -> Highlight {
     let mut highlight = Highlight::default();
     let Some((parts, object)) = in_parts(window) else {
@@ -50,7 +51,10 @@ pub(super) fn marked(window: &Window) -> Highlight {
         mark(edges.copied().collect(), theme::scene().cut_line);
         return highlight;
     };
-    let plain: Vec<bool> = parts.plain().collect();
+    // A cut whose seam takes no joint at all has none to draw in red, so the cut is.
+    let plain: Vec<bool> = (parts.reads_shown())
+        .map(|read| matches!(read, FitRead::Unjoined(_)))
+        .collect();
     let (left_plain, joined): (Vec<_>, Vec<_>) = (parts.cuts.iter().enumerate())
         .partition(|(index, _)| plain.get(*index).copied().unwrap_or(false));
     mark(edges_of(&joined), theme::scene().cut_line);

@@ -33,7 +33,7 @@ fn object<'a>(window: &'a Window<'_>) -> Option<&'a SceneObject> {
 }
 
 fn at(window: &Window) -> Vec<Vec3> {
-    object(window).map_or_else(Vec::new, |object| window.tools.cut.placing.at_on(object))
+    object(window).map_or_else(Vec::new, |object| window.tools.cut.spots_on(object))
 }
 
 /// The fixing nearest `cursor` on screen within [`GRAB_PX`], by index.
@@ -66,7 +66,7 @@ pub(super) fn click(
 ) -> bool {
     if let Some(index) = near(window, viewport, cursor) {
         if alt {
-            window.tools.cut.placing.remove(index);
+            window.tools.cut.take_spot(index);
         }
         return true;
     }
@@ -77,7 +77,7 @@ pub(super) fn click(
     let Some(object) = scene.selected().and_then(|id| scene.get(id)) else {
         return false;
     };
-    window.tools.cut.placing.add(object, point);
+    window.tools.cut.put_spot(object, point);
     true
 }
 
@@ -104,7 +104,7 @@ pub(super) fn drag(window: &mut Window, viewport: egui::Rect, pointer: &Pointer)
     if let Some(point) = seam_under(window, viewport, cursor)
         && let Some(object) = scene.selected().and_then(|id| scene.get(id))
     {
-        window.tools.cut.placing.move_to(index, object, point);
+        window.tools.cut.move_spot(index, object, point);
     }
     true
 }

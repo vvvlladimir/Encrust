@@ -91,9 +91,52 @@ impl CutTool {
             && (self.state.joints.kind).is_some_and(JointKind::stands_in_spots)
     }
 
-    /// Whether clicks on the seam put fixings down.
+    /// Whether clicks on the seam put fixings down: on the cut, or the chosen cut in Parts.
     pub fn places(&self) -> bool {
-        self.placing.by_hand && self.may_place()
+        match self.mode {
+            CutMode::Parts => self.parts.placing_cut().is_some(),
+            CutMode::Plane | CutMode::Line => self.placing.by_hand && self.may_place(),
+        }
+    }
+
+    /// Where the fixings put down by hand stand on `object`, plate mm.
+    pub fn spots_on(&self, object: &SceneObject) -> Vec<Vec3> {
+        match self.mode {
+            CutMode::Parts => self.parts.spots(),
+            CutMode::Plane | CutMode::Line => self.placing.at_on(object),
+        }
+    }
+
+    /// Puts a fixing down at plate point `point` of `object`.
+    pub fn put_spot(&mut self, object: &SceneObject, point: Vec3) {
+        match self.mode {
+            CutMode::Parts => self.parts.put_spot(point),
+            CutMode::Plane | CutMode::Line => self.placing.add(object, point),
+        }
+    }
+
+    /// Moves fixing `index` to plate point `point` of `object`.
+    pub fn move_spot(&mut self, index: usize, object: &SceneObject, point: Vec3) {
+        match self.mode {
+            CutMode::Parts => self.parts.move_spot(index, point),
+            CutMode::Plane | CutMode::Line => self.placing.move_to(index, object, point),
+        }
+    }
+
+    /// Takes fixing `index` away.
+    pub fn take_spot(&mut self, index: usize) {
+        match self.mode {
+            CutMode::Parts => self.parts.take_spot(index),
+            CutMode::Plane | CutMode::Line => self.placing.remove(index),
+        }
+    }
+
+    /// The read the fixings put down by hand stand on: the cut's, or the chosen cut's in Parts.
+    fn placed_read(&self) -> Option<&FitRead> {
+        match self.mode {
+            CutMode::Parts => self.parts.placing_read(),
+            CutMode::Plane | CutMode::Line => self.fit(),
+        }
     }
 
     /// The joint set, as it is asked of a cut of `object`: where its fixings are put down, for
@@ -119,7 +162,7 @@ impl CutTool {
 
     /// Where `ray` meets the seam of the cut, once its joint is read.
     pub fn seam_under(&self, ray: &Ray) -> Option<Vec3> {
-        match self.fit()? {
+        match self.placed_read()? {
             FitRead::Fits(shown) => shown.held.face_under(ray),
             FitRead::Unjoined(_) | FitRead::Nothing => None,
         }
@@ -128,7 +171,7 @@ impl CutTool {
     /// What became of each of the `count` fixings put down, as last read; none while they are
     /// not read yet.
     pub fn spots_read(&self, count: usize) -> Option<&[Spot]> {
-        match self.fit()? {
+        match self.placed_read()? {
             FitRead::Fits(shown) if shown.fit.spots.len() == count => Some(&shown.fit.spots),
             _ => None,
         }

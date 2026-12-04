@@ -30,8 +30,8 @@ Part of [what Encrust can do](../features.md).
   lower half can be put **on the upper half** instead.
 - **Place by hand**: click the seam, shown through the model, to put a fixing down, drag one
   along it, Alt-click to take one away. It starts from where they were spread. One that does not
-  fit is red, with why, and is left out of the cut. For a plane or a line, not between parts;
-  a key and a dovetail are not placed. The points are not saved with the project.
+  fit is red, with why, and is left out of the cut. Between parts, on the selected cut's own
+  joint at the Joints step; a key and a dovetail are not placed. The points are not saved with the project.
 - **The fit**: if the resin's tolerance compensation is off, its offsets are taken off the
   clearance, as for drain plugs.
 - **Nothing comes out of the model**: every socket, groove and tongue keeps a wall from its
@@ -104,8 +104,10 @@ Part of [what Encrust can do](../features.md).
   Every stroke, merge, change of precision, removed, moved or drawn cut and joint can be undone; the
   painting comes back when a move of the model or the cut itself is undone.
   A moved cut is cut again with the cuts beside it alone; the others keep their joints, and
-  what was read stays when another model or step is selected. A cut whose joint does not go in
-  is bright red on the model at the Cuts and Joints steps, and its fixings that cannot stand too. Where some cut would get no joint, *Cut into N parts* waits and a notice names those
+  what was read stays when another model or step is selected. A fixing that does not go in stands
+  bright red where it would go, at the Cuts and Joints steps; select its cut, give it its own
+  joint and change the size or shape, or place it by hand. A seam no joint can go into at all
+  has its cut drawn bright red instead. Where some cut would get no joint, *Cut into N parts* waits and a notice names those
   cuts: change or turn off their joint, move the cut, or press *Cut anyway*.
   *Cut into N parts* runs off the drawing thread, its card counting the cuts made, with Cancel; the
   parts stand where they were cut and one undo puts the model back. What was painted is not

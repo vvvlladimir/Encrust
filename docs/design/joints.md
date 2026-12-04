@@ -72,7 +72,8 @@ Where `Joints::at` is not empty, each point is set down on the seam along its no
 turn where it stands on the face, `reach` from its edge, clear of those taken before it, and deep
 enough; else its `Refusal` is the first of these it fails, and the others stay. A peg sized from
 the face is tried narrower there as on a spread, a magnet or a rod at the thinner wall. Nothing
-is asked of pieces no point is on.
+is asked of pieces no point is on. In the Parts mode the points are the chosen cut's own joint's,
+in plate mm, as the painting is (`cut/parts/by_hand.rs`).
 
 ## Flipped
 

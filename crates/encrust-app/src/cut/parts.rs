@@ -14,6 +14,7 @@ use crate::job::{Counted, LevelJob, PaintJob, PartsJob, PartsRequest, spawn_part
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
 use crate::status::Status;
 
+mod by_hand;
 mod check;
 mod cuts;
 mod fits;
@@ -81,6 +82,8 @@ pub struct PartsTool {
     fits: fits::Fits,
     /// A cut asked for, waiting on its joints to be read or on the user.
     check: Option<check::Check>,
+    /// The cut whose fixings are put down by hand, by index.
+    hand: Option<usize>,
     cutting: Option<(PartsJob, Taken)>,
     flight: Option<Spot>,
 }
