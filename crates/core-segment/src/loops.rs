@@ -8,8 +8,10 @@ use crate::faces::FaceGraph;
 use crate::order::cutting_order;
 use crate::segmentation::Segments;
 
+mod cuttable;
 mod even;
 
+pub(crate) use cuttable::cuttable;
 use even::evened;
 
 /// How far apart the points to move a loop by are, mm, at most.
@@ -39,14 +41,16 @@ pub struct PartLoop {
 /// the order to cut them: each part's border with those not yet cut off, a part with one
 /// neighbour first.
 pub fn cut_loops(mesh: &Mesh, segments: &Segments) -> Vec<PartLoop> {
-    let parted = Parted::of(mesh, segments);
+    let graph = FaceGraph::of(mesh);
+    let parted = Parted::of(&graph, segments);
+    let bvh = Bvh::build(mesh);
     let mut gone = vec![false; segments.count];
     let mut loops = Vec::new();
     for part in cutting_order(&parted.neighbours, &parted.areas_mm2) {
         gone[part as usize] = true;
         for chain in chained(&parted.edges_left(part, &gone)) {
             let beside = chain.beside;
-            let line = parted.points_of(&chain);
+            let line = parted.points_of(&chain, &bvh);
             let handles = handles(&line, chain.closed);
             if handles.len() < 3 {
                 continue;
@@ -63,19 +67,17 @@ pub fn cut_loops(mesh: &Mesh, segments: &Segments) -> Vec<PartLoop> {
 }
 
 /// A mesh painted into parts, read for the borders between them.
-struct Parted<'m> {
-    graph: FaceGraph<'m>,
+struct Parted<'g> {
+    graph: &'g FaceGraph<'g>,
     /// The edges between two parts, keyed lower part first, wound as its faces wind them.
     borders: FastMap<[u32; 2], Vec<[u32; 2]>>,
     neighbours: Vec<Vec<u32>>,
     areas_mm2: Vec<Scalar>,
-    bvh: Bvh,
 }
 
-impl<'m> Parted<'m> {
-    fn of(mesh: &'m Mesh, segments: &'m Segments) -> Self {
-        let graph = FaceGraph::of(mesh);
-        let borders = border_edges(&graph, segments);
+impl<'g> Parted<'g> {
+    fn of(graph: &'g FaceGraph<'g>, segments: &Segments) -> Self {
+        let borders = border_edges(graph, segments);
         let mut neighbours: Vec<Vec<u32>> = vec![Vec::new(); segments.count];
         for [a, b] in borders.keys() {
             neighbours[*a as usize].push(*b);
@@ -90,7 +92,6 @@ impl<'m> Parted<'m> {
             borders,
             neighbours,
             areas_mm2,
-            bvh: Bvh::build(mesh),
         }
     }
 
@@ -109,13 +110,13 @@ impl<'m> Parted<'m> {
     }
 
     /// The line along `chain`, the teeth of the faces it runs round evened out.
-    fn points_of(&self, chain: &Chain) -> Vec<Vec3> {
+    fn points_of(&self, chain: &Chain, bvh: &Bvh) -> Vec<Vec3> {
         let vertices = &self.graph.mesh.vertices;
         let corners: Vec<Vec3> = (chain.corners.iter())
             .map(|at| vertices[*at as usize])
             .collect();
         let step_mm = loop_step_mm(&corners);
-        let even = evened(&corners, chain.closed, step_mm / 2.0, &self.bvh);
+        let even = evened(&corners, chain.closed, step_mm / 2.0, bvh);
         spaced(even, LINE_STEP_MM.min(step_mm / 2.0), chain.closed)
     }
 }

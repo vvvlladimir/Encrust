@@ -60,8 +60,8 @@ length, which the holes' clearance leaves free at both ends, is `Fit::rods_mm`.
 
 An automatic peg is 0.6 as wide as the widest circle its piece holds, rounded down to
 0.5 mm and kept within 1.5–12 mm, and twice as long as it is wide. Where fewer fit than
-asked, it is tried half a millimetre narrower, down to the least, and the widest that fits in
-as many places as any did is taken. A piece under 1 % of the largest and under 1 mm across is
+asked, it is tried half a millimetre narrower, down to the least, then once at the least as
+long as it is wide, and the widest that fits in as many places as any did is taken. A piece under 1 % of the largest and under 1 mm across is
 a scrap of the seam, not a piece left bare. A keyed set makes its
 first peg 0.7 times as wide, at least 0.75 mm, so no turn of one half maps the sockets
 onto the pins.

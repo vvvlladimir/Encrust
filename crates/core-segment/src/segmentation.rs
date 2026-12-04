@@ -4,6 +4,7 @@
 use core_geometry::Mesh;
 
 use crate::error::SegmentError;
+use crate::loops::cuttable;
 use crate::merge::{FIRST, FIRST_KEEPS, SECOND, SECOND_LEAST, Stop, merged};
 use crate::patches::patches;
 use crate::smooth::smoothed;
@@ -74,20 +75,30 @@ impl Segmentation {
         self.spectrum.totals
     }
 
-    /// The parts at `step`, 0 the fewest to 2 the most; each step only splits the parts of
-    /// the one before. Seconds on a figure of a million faces: the borders are smoothed here.
+    /// The parts at `step`, 0 the fewest to 2 the most, each coming off along one loop wide
+    /// enough for a joint. Seconds on a figure of a million faces: the borders are smoothed here.
     /// [`SegmentError::GivenUp`] where `watch` says so.
     pub fn parts(&self, step: usize, watch: Watch<'_>) -> Result<Segments, SegmentError> {
         let (of_patch, _) = self.spectrum.parts(step, self.patches);
         let raw: Vec<u32> = (self.patch_of_face.iter())
             .map(|patch| of_patch[*patch as usize])
             .collect();
-        Ok(biggest_first(&smoothed(&self.surface, &raw, watch)?))
+        let painted = biggest_first(&smoothed(&self.surface, &raw, watch)?);
+        let vertices = self
+            .surface
+            .vertices
+            .iter()
+            .map(|at| at.as_vec3())
+            .collect();
+        Ok(cuttable(
+            &Mesh::new(vertices, self.surface.faces.clone()),
+            &painted,
+        ))
     }
 }
 
 /// `label` renumbered from 0 by how many faces each part has, most first.
-fn biggest_first(label: &[u32]) -> Segments {
+pub(crate) fn biggest_first(label: &[u32]) -> Segments {
     let (label, count) = crate::merge::compact(label);
     let mut faces = vec![0usize; count];
     for part in &label {

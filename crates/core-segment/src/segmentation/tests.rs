@@ -90,14 +90,27 @@ fn a_dumbbell_is_cut_round_its_rod_between_the_balls() {
 }
 
 #[test]
-fn each_step_makes_at_least_as_many_parts_as_the_one_before() {
+fn every_part_of_every_step_comes_off_along_one_loop() {
     for body in [dumbbell(), star()] {
         let painted = segment(&body, UNWATCHED).expect("a closed body has faces");
-        let counts: Vec<usize> = (0..3).map(|step| parted(&painted, step).count).collect();
-        assert!(
-            counts.windows(2).all(|pair| pair[0] <= pair[1]),
-            "{counts:?}"
-        );
+        for step in 0..3 {
+            let parts = parted(&painted, step);
+            let mut loops_of = vec![0; parts.count];
+            for found in cut_loops(&body, &parts) {
+                loops_of[found.parts[0] as usize] += 1;
+            }
+            assert!(
+                loops_of.iter().all(|count| *count <= 1),
+                "step {step}: {loops_of:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn each_step_counts_at_least_as_many_parts_as_the_one_before() {
+    for body in [dumbbell(), star()] {
+        let painted = segment(&body, UNWATCHED).expect("a closed body has faces");
         let totals = painted.totals();
         assert!(
             totals.windows(2).all(|pair| pair[0] <= pair[1]),

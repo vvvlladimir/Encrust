@@ -139,13 +139,20 @@ impl Fixing {
         (seated && held).then_some(length)
     }
 
-    /// The same half a millimetre narrower; none where that is under the least an automatic
-    /// peg is.
+    /// The same half a millimetre narrower; at the least an automatic peg is, once as long as
+    /// it is wide, a peg that locates more than it holds; then none.
     pub fn narrower(&self) -> Option<Self> {
         let radius_mm = self.radius_mm - STEP_MM / 2.0;
-        (2.0 * radius_mm >= AUTO_DIAMETER_MM.0).then(|| Self {
-            radius_mm,
-            length_mm: auto_length(self.kind, 2.0 * radius_mm, self.lean),
+        if 2.0 * radius_mm >= AUTO_DIAMETER_MM.0 {
+            return Some(Self {
+                radius_mm,
+                length_mm: auto_length(self.kind, 2.0 * radius_mm, self.lean),
+                ..*self
+            });
+        }
+        let stubby = 2.0 * self.radius_mm;
+        (self.length_mm > stubby).then_some(Self {
+            length_mm: stubby,
             ..*self
         })
     }
@@ -236,4 +243,25 @@ pub(crate) fn fixing_for(section: &Section, cells: &[usize], joints: &Joints) ->
         ..fixing
     };
     (count as usize, fixing)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_least_automatic_peg_steps_down_once_to_as_long_as_it_is_wide() {
+        let least = Fixing {
+            radius_mm: AUTO_DIAMETER_MM.0 / 2.0,
+            length_mm: AUTO_LENGTH * AUTO_DIAMETER_MM.0,
+            ..Fixing::plain(JointKind::Pins)
+        };
+        let stubby = least.narrower().expect("a 3 mm pin may be 1.5 mm long");
+        assert_eq!(
+            stubby.size_mm(),
+            [1.5, 1.5],
+            "as wide as before, as long as wide"
+        );
+        assert!(stubby.narrower().is_none(), "nothing past the stubby peg");
+    }
 }

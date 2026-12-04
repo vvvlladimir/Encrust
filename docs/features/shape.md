@@ -83,8 +83,10 @@ Part of [what Encrust can do](../features.md).
   it is made of — head, arms, legs — by its folds, its necks and where it thins, and each is
   cut off along the border painted round its join, closed inside by a cap that bends
   with a bent knee or elbow rather than passing out through it, joined by the joint chosen. Low, middle or high
-  precision gives fewer or more parts. A loop that cannot cut its part off is named and the
-  two parts are left joined; a model that comes to one part is refused.
+  precision gives fewer or more parts. A part that would come off along more than one loop,
+  as a hand resting on a hip, or through a neck under 4 mm across, too thin for a joint, stays
+  with the part beside it, so a small figure gets fewer parts. A loop that cannot cut its part off is named and the two parts are left joined; a
+  model that comes to one part is refused.
 - In the window's Parts mode, three steps. **Parts**: choose Low, Middle or High precision and
   press *Paint into parts*; the model itself is drawn in a colour a part, and hiding it hides
   them. Another precision chosen later paints it again. Progress and Cancel stand in a card at

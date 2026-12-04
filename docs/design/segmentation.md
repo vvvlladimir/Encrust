@@ -52,7 +52,8 @@ measured against the median of the four gaps on each side; a peak stands 1.5 tim
 neighbours. Low, middle and high are the three candidate counts, the shells' count and the
 peaks above it, each at least half as many again as the one before: most peaks, then the
 highest scores, then the most even steps. Each shell takes its share of a count by dynamic
-programming, never fewer than at the count below, so a higher precision only splits. A shell
+programming, never fewer than at the count below, so a higher precision only splits, before
+parts no single loop cuts off are joined. A shell
 under 0.5% of the surface is one part. `core_engine::project::PartsPrecision` names the three;
 `Segmentation::parts` takes its `step`.
 
@@ -78,6 +79,19 @@ back onto the surface (`loops/even.rs`). The cut follows that line, a point kept
 so it stays on the paint; every 2 mm of it, closer on a loop under 16 mm, is a point to move it by.
 Walked the shortest way between those points alone, a cut would take a bend's corner by up to
 2 mm on a figure; along the line it keeps within 0.3 mm of the paint.
+
+## Cuttable parts
+
+A part comes off along one loop, and a joint needs a face at least 4 mm across. Before the
+loops are found (`loops/cuttable.rs`), the cutting order is played through: a part that would
+come off along more than one loop, as a band round a limb, a foot on a base by two soles or a
+hand on a hip does, or along a closed one under 4 mm across, joins the part beside its
+longest loop. A loop's width is four times the area it spans over its length, each corner
+first the mean of those within 1 mm along it, as the cut line is evened: a circle's diameter,
+less for a flattened ring, whose joint has less room. An arc closes over an earlier cut, so
+its width is not read.
+The order is played again until every part comes off one way, so a figure may be painted into
+fewer parts than the precision's count.
 
 ## Drawn borders
 
@@ -152,5 +166,4 @@ and all of them stay where the parts would be cut otherwise. A drawn cut has no 
 
 - A face longer than a neck touches both its folds and blurs the seam.
 - The thresholds were set on a few of the recipe bench's miniatures; see ADR 0472.
-- About a quarter of the loops on the recipe bench still cut nothing off: they go round no
-  limb, run along a surface, or cross a hole. They are named in the report.
+- A loop far out of its plane keeps its folded cap, and its seam may take no joint.

@@ -19,6 +19,7 @@ fn main() -> Result<()> {
     let mut kind = JointKind::Frustum;
     let mut per_piece = 1;
     let mut fixed = None;
+    let mut precision = PartsPrecision::Middle;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -27,6 +28,8 @@ fn main() -> Result<()> {
             "--per-piece" => {
                 per_piece = args.next().context("--per-piece N")?.parse()?;
             }
+            "--low" => precision = PartsPrecision::Low,
+            "--high" => precision = PartsPrecision::High,
             "--fixed" => {
                 let size = args.next().context("--fixed D:L")?;
                 let (diameter, length) = size.split_once(':').context("--fixed D:L")?;
@@ -36,7 +39,9 @@ fn main() -> Result<()> {
         }
     }
     if paths.is_empty() {
-        bail!("joint-lab model.stl [more] [--pins|--dowels] [--per-piece N] [--fixed D:L]");
+        bail!(
+            "joint-lab model.stl [more] [--pins|--dowels] [--per-piece N] [--fixed D:L] [--low|--high]"
+        );
     }
     let mut joints = asked(kind, per_piece);
     if let Some((diameter_mm, length_mm)) = fixed {
@@ -45,7 +50,7 @@ fn main() -> Result<()> {
         }
     }
     for path in &paths {
-        run(path, &joints)?;
+        run(path, &joints, precision)?;
     }
     Ok(())
 }
@@ -62,7 +67,7 @@ fn asked(kind: JointKind, per_piece: u32) -> Joints {
     joints
 }
 
-fn run(path: &Path, joints: &Joints) -> Result<()> {
+fn run(path: &Path, joints: &Joints, precision: PartsPrecision) -> Result<()> {
     let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("stl");
     let mesh = loader_for_extension(extension)?
         .load(path)
@@ -78,7 +83,7 @@ fn run(path: &Path, joints: &Joints) -> Result<()> {
     let id = ObjectId(1);
     let started = Instant::now();
     let printed = parts_mesh(&model, id)?;
-    let loops = found_loops(&printed, PartsPrecision::Middle, Cancel::never(), id)?;
+    let loops = found_loops(&printed, precision, Cancel::never(), id)?;
     println!(
         "painted: {} loops in {:.2} s",
         loops.len(),
@@ -126,7 +131,13 @@ fn read(seam: &Joinable, joints: &Joints) -> (String, f64, bool) {
         .map(|[diameter, length]| format!("{diameter:.1}x{length:.1}"))
         .collect();
     let size = size.join(" ");
-    let changes: Vec<String> = fit.changes.iter().map(ToString::to_string).collect();
+    let mut changes: Vec<String> = fit.changes.iter().map(ToString::to_string).collect();
+    changes.extend(
+        (fit.spots.iter())
+            .filter_map(|spot| spot.refused)
+            .map(|why| format!("refused: {why}")),
+    );
+    changes.extend(fit.most.iter().map(|most| format!("most: {most}")));
     let line = format!(
         "{:.3} s, again {again:.3} s  face {face:5.1} mm  placed {}/{} bare {}  d x L {size}  {}",
         seconds,
