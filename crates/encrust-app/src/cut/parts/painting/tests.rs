@@ -69,11 +69,11 @@ fn merged_parts_are_one_spanning_both() {
     );
     let (segments, labels) = painting.segments();
     assert_eq!(
-        (segments.count, labels.len()),
+        (segments.count(), labels.len()),
         (1, 1),
         "numbered from 0 for the loops"
     );
-    assert!(segments.part_of_face.iter().all(|part| *part == 0));
+    assert!(segments.part_of_face().iter().all(|part| *part == 0));
 }
 
 #[test]

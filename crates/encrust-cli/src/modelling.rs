@@ -132,10 +132,14 @@ pub struct ModelArgs {
     #[arg(long, value_name = "PRECISION", value_parser = precision)]
     pub parts: Option<PartsPrecision>,
 
-    /// Cut the model into parts along the loops in a JSON file, in the order to cut them: each
-    /// a list of rings cut along its first, a ring a list of [x, y, z] points, plate mm.
-    #[arg(long, value_name = "PATH")]
-    pub parts_loops: Option<PathBuf>,
+    /// Cut the model into parts along the loops in a JSON list, given or in a file, in the
+    /// order to cut them: each its rings, or {"rings", "joints"} with a joint of its own.
+    #[arg(long, value_name = "PATH|JSON")]
+    pub parts_loops: Option<String>,
+
+    /// Write the loops --parts cuts along to FILE, in the form --parts-loops takes.
+    #[arg(long, value_name = "FILE", requires = "parts")]
+    pub parts_loops_out: Option<PathBuf>,
 
     /// Which halves of the cut are kept; across a line, upper is the part it cuts off.
     #[arg(long, value_enum, default_value_t = Keep::Both, requires = "cutting",
@@ -172,11 +176,6 @@ impl ModelArgs {
     /// What joins the halves of a cut, on a resin whose offsets open a fit by `drift`.
     pub fn joints(&self, drift: Drift) -> Joints {
         self.joint_sizes.joints(self.joint, drift)
-    }
-
-    /// Whether the models are cut into pieces, which then each stand on their own.
-    pub fn makes_pieces(&self) -> bool {
-        self.splits()
     }
 
     /// Whether anything is asked of the models.

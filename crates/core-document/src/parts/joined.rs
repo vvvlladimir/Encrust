@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use core_edit::{CutLine, Joints, ObjectId};
-use core_geometry::{Aabb, Bvh, Mesh};
+use core_geometry::{Aabb, Bvh, Mesh, Scalar, Vec3};
 use core_joint::{Dowel, Fit, JointError, Planned, Reach, Workpiece, work_planned};
 use core_volume::Cancel;
 
@@ -115,7 +115,7 @@ impl Parts {
             };
         };
         let (centre, radius) = ((mins + maxs) / 2.0, (maxs - mins).length() / 2.0);
-        let off: Vec<(usize, f32)> = (made_of.into_iter())
+        let off: Vec<(usize, Scalar)> = (made_of.into_iter())
             .map(|at| (at, self.distance(at, centre)))
             .collect();
         let base = (off.iter())
@@ -129,10 +129,10 @@ impl Parts {
     }
 
     /// How far part `at`'s surface, as cut, lies from `point`.
-    fn distance(&mut self, at: usize, point: core_geometry::Vec3) -> f32 {
+    fn distance(&mut self, at: usize, point: Vec3) -> Scalar {
         let pieces = &self.pieces;
         let bvh = self.bvhs[at].get_or_insert_with(|| Bvh::build(pieces[at].plain()));
         bvh.closest(point)
-            .map_or(f32::MAX, |closest| closest.distance)
+            .map_or(Scalar::MAX, |closest| closest.distance)
     }
 }

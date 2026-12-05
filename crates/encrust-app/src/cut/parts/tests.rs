@@ -398,3 +398,13 @@ fn a_point_put_down_on_a_cut_leaves_the_paint_and_stays_once_the_loops_are_found
     assert_eq!(after.points().len(), cut.points().len() + 1);
     assert_eq!(after.points()[1], (from + to) / 2.0);
 }
+
+#[test]
+fn parts_ticked_with_nothing_painted_stay_ticked() {
+    let mut tool = PartsTool {
+        checked: vec![1, 2],
+        ..PartsTool::default()
+    };
+    assert!(!tool.merge_checked(), "there is no painting to merge in");
+    assert_eq!(tool.checked, [1, 2]);
+}

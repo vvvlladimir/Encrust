@@ -10,6 +10,7 @@ use rayon::prelude::*;
 
 use crate::count::{Score, allot, scores, totals};
 use crate::eigen::{Square, symmetric};
+use crate::segmentation::PartCount;
 use crate::surface::Surface;
 
 use kmeans::kmeans;
@@ -62,12 +63,12 @@ impl Spectrum {
         }
     }
 
-    /// The part of every patch at `step`, 0 low to 2 high, and how many parts there are.
-    pub fn parts(&self, step: usize, count: usize) -> (Vec<u32>, usize) {
-        let mut of_patch = vec![0u32; count];
+    /// The part of every one of `patch_count` patches at `count`, and how many parts there are.
+    pub fn parts(&self, count: PartCount, patch_count: usize) -> (Vec<u32>, usize) {
+        let mut of_patch = vec![0u32; patch_count];
         let mut next = 0;
         for (shell, patches) in self.members.iter().enumerate() {
-            let k = self.counts[step.min(2)][shell].min(patches.len());
+            let k = self.counts[count.index()][shell].min(patches.len());
             let rows: Vec<Vec<f64>> = (self.vectors[shell].iter())
                 .map(|row| {
                     let length = row[..k].iter().map(|x| x * x).sum::<f64>().sqrt();
@@ -162,42 +163,15 @@ fn views(surface: &Surface, patch: &[u32], count: usize) -> BTreeMap<(usize, usi
 
 fn median_positive(values: &[f64]) -> f64 {
     let mut known: Vec<f64> = values.iter().copied().filter(|d| *d > 0.0).collect();
-    known.sort_by(f64::total_cmp);
-    let n = known.len();
-    match n {
-        0 => 0.0,
-        _ if n % 2 == 1 => known[n / 2],
-        _ => f64::midpoint(known[n / 2 - 1], known[n / 2]),
-    }
+    crate::count::median(&mut known)
 }
 
 /// The patches joined through the pairs, each shell's ascending.
 fn shells(pairs: &BTreeMap<(usize, usize), Alike>, count: usize) -> Vec<Vec<usize>> {
-    let mut touch = vec![Vec::new(); count];
-    for &(a, b) in pairs.keys() {
-        touch[a].push(b);
-        touch[b].push(a);
-    }
-    let mut shell = vec![false; count];
-    let mut members = Vec::new();
-    for start in 0..count {
-        if shell[start] {
-            continue;
-        }
-        shell[start] = true;
-        let mut all = vec![start];
-        let mut i = 0;
-        while i < all.len() {
-            for &q in &touch[all[i]] {
-                if !shell[q] {
-                    shell[q] = true;
-                    all.push(q);
-                }
-            }
-            i += 1;
-        }
-        all.sort_unstable();
-        members.push(all);
+    let (shell_of, shells) = crate::merge::shells(count, pairs.keys().copied());
+    let mut members = vec![Vec::new(); shells];
+    for (patch, shell) in shell_of.into_iter().enumerate() {
+        members[shell as usize].push(patch);
     }
     members
 }

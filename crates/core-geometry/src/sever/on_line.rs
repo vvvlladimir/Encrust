@@ -12,13 +12,8 @@ use super::Line;
 use super::split::{Segment, Split};
 use placed::{At, Placed, placed};
 
-/// `mesh` split along the closed `line`, which walks over it, the faces on the line's left
-/// over it, each point on the edge it crossed where known; none where a point is off the
-/// surface, two points share no face, the line crosses itself inside a face or leaves both
-/// sides joined, the mesh is open, or another of its shells lies inside the loop, seen along
-/// `looped`, as a hollow model's inside does. A
-/// `bordered` mesh is a region cut out of a model: open at its border, and what reaches the
-/// border goes on past it.
+/// `mesh` split along the closed `line` walked over it, the faces on its left over it; none where
+/// the line cannot part it (`docs/design/cutting.md`, "Along the line"). `bordered`: a region.
 // TODO(step-2): carry the line onto such a shell along the surface's normals and split it there too.
 pub(super) fn split_along(
     mesh: &Mesh,

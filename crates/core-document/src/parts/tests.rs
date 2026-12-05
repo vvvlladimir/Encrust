@@ -318,3 +318,23 @@ fn each_seam_is_joined_as_the_joints_step_reads_it() {
         }
     }
 }
+
+#[test]
+fn the_loops_found_are_those_a_cut_into_parts_cuts_along() {
+    let document = Document::from_project(dumbbell());
+    let loops = loops_of(&document, OBJECT, PartsPrecision::Low, Cancel::never())
+        .expect("the dumbbell paints");
+    assert_eq!(
+        loops.len(),
+        1,
+        "one loop round the rod parts the two halves"
+    );
+
+    let missing = loops_of(
+        &document,
+        ObjectId(99),
+        PartsPrecision::Low,
+        Cancel::never(),
+    );
+    assert_eq!(missing.map(|_| ()), Err(ApplyError::NoObject(ObjectId(99))));
+}

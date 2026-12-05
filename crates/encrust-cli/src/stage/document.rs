@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use core_document::{Applied, ApplyError, Document, apply, standing_meshes};
-use core_edit::{Edit, ObjectId};
+use core_edit::{CutLine, Edit, ObjectId, PartsPrecision};
 use core_engine::project::{AutoSizing, Group, Manifest, ObjectState, Project, SupportState};
 use core_engine::{Model, SupportPlan};
 use core_geometry::{
@@ -357,6 +357,17 @@ impl Staging {
         }
         self.kept = next;
         Ok(applied)
+    }
+
+    /// The loops `--parts` cuts object `id` along at `precision`, stopped by `stop`.
+    pub(crate) fn loops_of(
+        &self,
+        id: ObjectId,
+        precision: PartsPrecision,
+        stop: &Stop,
+    ) -> Result<Vec<Vec<CutLine>>, ApplyError> {
+        let asked = || stop.requested();
+        core_document::loops_of(&self.document, id, precision, Cancel::when(&asked))
     }
 
     /// Object `id`'s mesh as it prints, standing on the plate.

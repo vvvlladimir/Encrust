@@ -100,8 +100,12 @@ stand where they were cut, so `--arrange` spreads them. A model that comes to on
 the run; a loop that cuts nothing is named and its parts left joined. `encrust render
 --parts middle` draws each part in a colour of its own. `--parts-loops loops.json` cuts along
 loops given instead, as the window's Parts mode does after painting by hand: a JSON list, in
-the order to cut, of loops, each a list of rings cut along its first, a ring a list of
-`[x, y, z]` points in plate millimetres.
+a file or on the line, in the order to cut, of loops, each a list of rings cut along its first,
+a ring a list of `[x, y, z]` points in plate millimetres. A loop may instead be `{"rings": [...],
+"joints": {...}}`, joined by a joint of its own as the window's selected cut is: `joints` as in
+`--edits` (`kind`, its sizes, `at` for fixings put by hand, plate mm), its fit the resin's.
+`--parts-loops-out FILE` writes the loops `--parts` cuts along in that form, to edit and give back
+(ADR 0483).
 
 ```sh
 encrust slice figure.stl --printer elegoo-mars-4-ultra --resin my-grey \

@@ -39,10 +39,8 @@ pub(super) struct Cutting<T> {
     pub failed: Vec<usize>,
 }
 
-/// `printed` cut along each of `loops` in waves: each wave cuts the first loop waiting on each
-/// piece, side by side, along its line, and `join` makes its sides of the cut. A loop that
-/// leaves nothing on one side waits for one second try at the end, as a ring's first loop does;
-/// one that fails then is told. A loop `kept` has cut its piece before takes those sides.
+/// `printed` cut along `loops` in waves, the first waiting on each piece at once, `join` making
+/// each cut's sides; see `docs/design/segmentation.md`, "Cutting".
 pub(super) fn cut_in_turn<T: Send + Sync>(
     printed: Arc<Mesh>,
     loops: &[Vec<CutLine>],

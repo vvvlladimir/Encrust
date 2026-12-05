@@ -220,6 +220,36 @@ fn apply_modelling(
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
     match *edit {
+        Edit::Cut { .. } | Edit::CutAlong { .. } | Edit::Parts { .. } => {
+            apply_cutting(document, edit, cancel)
+        }
+        Edit::Split {
+            object,
+            smallest_mm3,
+        } => apply_split(document, object, smallest_mm3, cancel),
+        Edit::PartOff { object, at_mm } => apply_part_off(document, object, at_mm, cancel),
+        Edit::Combine {
+            ref objects,
+            op,
+            toward,
+        } => apply_combine(document, objects, op, toward, cancel),
+        Edit::Label { object, .. } => {
+            let asked = LabelAsked::of(edit).ok_or(ApplyError::NoObject(object))?;
+            apply_label(document, object, &asked, cancel)
+        }
+        _ => Err(ApplyError::NoObject(
+            edit.object().unwrap_or(ObjectId::UNSET),
+        )),
+    }
+}
+
+/// Carries out a cut across a plane, along a line or into parts.
+fn apply_cutting(
+    document: &mut Document,
+    edit: &Edit,
+    cancel: Cancel<'_>,
+) -> Result<Applied, ApplyError> {
+    match *edit {
         Edit::Cut {
             object,
             axis,
@@ -264,20 +294,6 @@ fn apply_modelling(
                 own_joints,
             };
             apply_parts(document, object, &asked, cancel)
-        }
-        Edit::Split {
-            object,
-            smallest_mm3,
-        } => apply_split(document, object, smallest_mm3, cancel),
-        Edit::PartOff { object, at_mm } => apply_part_off(document, object, at_mm, cancel),
-        Edit::Combine {
-            ref objects,
-            op,
-            toward,
-        } => apply_combine(document, objects, op, toward, cancel),
-        Edit::Label { object, .. } => {
-            let asked = LabelAsked::of(edit).ok_or(ApplyError::NoObject(object))?;
-            apply_label(document, object, &asked, cancel)
         }
         _ => Err(ApplyError::NoObject(
             edit.object().unwrap_or(ObjectId::UNSET),

@@ -17,6 +17,7 @@ mod keep_solid;
 mod kept_poses;
 mod meeting;
 mod modelling;
+mod parts_loops;
 mod placing;
 mod plate_edits;
 mod plate_file;

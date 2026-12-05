@@ -10,7 +10,7 @@ use anyhow::{Context, Result, bail};
 use core_document::{CutModel, CutSeams, found_loops, joinable_parts, parts_mesh};
 use core_edit::{CutLine, ObjectId, PartsPrecision};
 use core_geometry::Transform;
-use core_joint::{Joinable, JointKind, Joints, Profile};
+use core_joint::{Joinable, JointKind, Joints};
 use core_mesh_io::loader_for_extension;
 use core_volume::Cancel;
 
@@ -57,7 +57,7 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// The window's defaults for `kind`, sized from the face, as the Joints step opens.
+/// The defaults for `kind`, sized from the face, `per_piece` pegs to a piece.
 fn asked(kind: JointKind, per_piece: u32) -> Joints {
     let mut joints = Joints {
         kind: Some(kind),
@@ -65,7 +65,6 @@ fn asked(kind: JointKind, per_piece: u32) -> Joints {
     };
     joints.pegs.per_piece = per_piece;
     joints.frustum.pegs.per_piece = per_piece;
-    joints.frustum.pegs.profile = Profile::Hexagon;
     joints
 }
 

@@ -67,7 +67,7 @@ pub struct Joining {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub joint_angle_deg: Option<f32>,
     /// Where each fixing stands, plate mm, set down on the cut, in place of spreading them.
-    /// The report's `joint.spots` says which fit and why the others do not. Not with parts.
+    /// The report's `joint.spots` says which fit and why not. With parts, on a loop's own joint.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub joint_at_mm: Vec<[f32; 3]>,
     /// A peg's diameter and length, or a cone's and its height, mm, in place of sizing it from

@@ -3,7 +3,7 @@
 
 use anyhow::{Context, Result, anyhow, bail};
 use core_document::{Applied, ApplyError, Report};
-use core_edit::{CutLine, Edit, LineShape, ObjectId, PartCuts};
+use core_edit::{CutLine, Edit, ObjectId, PartCuts};
 use core_geometry::{Scalar, Vec3};
 use core_joint::{Drift, Joints};
 use printer_profiles::PrinterProfile;
@@ -13,6 +13,7 @@ use super::joint;
 use super::placed::centre;
 use crate::exit::Stop;
 use crate::modelling::{ModelArgs, Op};
+use crate::parts_loops::{self, Drawn};
 use crate::pipeline::Watch;
 
 /// Combines, centres the one model that makes where `centred` names the printer's plate, then
@@ -49,9 +50,17 @@ pub(super) fn modelled(
             cut_along(staging, id, &line, (args, &joints), (talk, stop))?;
         }
     }
-    if let Some(cuts) = part_cuts(args)? {
-        for id in staging.every_target() {
-            into_parts(staging, id, &cuts, &joints, (talk, stop))?;
+    if let Some((cuts, own_joints)) = part_cuts(args, drift)? {
+        let targets = staging.every_target();
+        if args.parts_loops_out.is_some() && targets.len() > 1 {
+            bail!(
+                "--parts-loops-out writes the loops of one model, and there are {}",
+                targets.len()
+            );
+        }
+        for id in targets {
+            let cuts = written_out(staging, id, cuts.clone(), args, stop)?;
+            into_parts(staging, id, (&cuts, &joints, &own_joints), (talk, stop))?;
         }
     }
     for id in staging.every_target() {
@@ -208,43 +217,50 @@ fn cut_along(
     told_cut(staging, &applied, talk)
 }
 
-/// What `--parts` or `--parts-loops` cuts the models into parts along, if either is given.
-fn part_cuts(args: &ModelArgs) -> Result<Option<PartCuts>> {
+/// What `--parts` or `--parts-loops` cuts the models into parts along, if either is given,
+/// with each loop's own joint on a resin whose offsets open a fit by `drift`.
+fn part_cuts(args: &ModelArgs, drift: Drift) -> Result<Option<Drawn>> {
     if let Some(precision) = args.parts {
-        return Ok(Some(PartCuts::Found { precision }));
+        return Ok(Some((PartCuts::Found { precision }, Vec::new())));
     }
-    let Some(path) = &args.parts_loops else {
-        return Ok(None);
+    (args.parts_loops.as_deref())
+        .map(|given| parts_loops::read(given, drift))
+        .transpose()
+}
+
+/// `cuts`, the loops `--parts` finds on `object` written where `--parts-loops-out` asks and
+/// then cut along as given, so the model is painted once.
+fn written_out(
+    staging: &Staging,
+    object: ObjectId,
+    cuts: PartCuts,
+    args: &ModelArgs,
+    stop: &Stop,
+) -> Result<PartCuts> {
+    let (Some(path), PartCuts::Found { precision }) = (&args.parts_loops_out, &cuts) else {
+        return Ok(cuts);
     };
-    let text = std::fs::read_to_string(path)
-        .with_context(|| format!("reading the loops in {}", path.display()))?;
-    let loops: Vec<Vec<Vec<Vec3>>> = serde_json::from_str(&text)
-        .with_context(|| format!("reading the loops in {}", path.display()))?;
-    let ring = |points| CutLine {
-        points,
-        shape: LineShape::Loop,
-    };
-    let loops = (loops.into_iter())
-        .map(|rings| rings.into_iter().map(ring).collect())
-        .collect();
-    Ok(Some(PartCuts::Drawn { loops }))
+    let loops = (staging.loops_of(object, *precision, stop))
+        .map_err(said)
+        .context("painting the model into parts")?;
+    parts_loops::write(path, &loops)?;
+    Ok(PartCuts::Drawn { loops })
 }
 
 fn into_parts(
     staging: &mut Staging,
     object: ObjectId,
-    cuts: &PartCuts,
-    joints: &Joints,
+    (cuts, joints, own_joints): (&PartCuts, &Joints, &[Option<Joints>]),
     (talk, stop): (bool, &Stop),
 ) -> Result<()> {
     if !joints.at.is_empty() {
-        bail!("--joint-at places the fixings of one cut, and --parts makes several");
+        bail!("--joint-at places the fixings of one cut; a loop of --parts-loops takes its own");
     }
     let edit = Edit::Parts {
         object,
         cuts: cuts.clone(),
         joints: joints.clone(),
-        own_joints: Vec::new(),
+        own_joints: own_joints.to_vec(),
     };
     let applied = (staging.apply(&edit, object, stop))
         .map_err(|error| match error {

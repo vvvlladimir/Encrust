@@ -3,7 +3,7 @@
 
 use rayon::prelude::*;
 
-use crate::{Aabb, Bvh, Components, FastMap, Mesh, Scalar, Vec3, Winding};
+use crate::{Aabb, BoundingVolume, Bvh, Components, FastMap, Mesh, Scalar, Vec3, Winding, aabb_of};
 
 use super::halves::edges_by_lower_end;
 use super::{Line, SeverError, Severed, severed_with};
@@ -18,12 +18,18 @@ const MOST_SHARE: usize = 2;
 
 /// `mesh` cut along the loop `line` on the region round it; none where the region is
 /// most of the mesh, or what the region's cut leaves cannot be given a side.
-pub(super) fn on_region(mesh: &Mesh, line: Line<'_>) -> Option<Severed> {
+pub(super) fn on_region(mesh: &Mesh, bvh: &Bvh, line: Line<'_>) -> Option<Severed> {
     let reach = reach_of(line.points)?;
-    let inside: Vec<bool> = (mesh.faces.par_iter())
-        .map(|corners| meets(mesh, corners, &reach))
-        .collect();
-    let count = inside.iter().filter(|inside| **inside).count();
+    let mut near = Vec::new();
+    bvh.faces_meeting(&reach, &mut near);
+    let mut inside = vec![false; mesh.faces.len()];
+    let mut count = 0;
+    for face in near {
+        if mesh.face_aabb(face as usize).intersects(&reach) {
+            inside[face as usize] = true;
+            count += 1;
+        }
+    }
     if count == 0 || count * MOST_SHARE > mesh.faces.len() {
         return None;
     }
@@ -52,18 +58,12 @@ pub(super) fn on_region(mesh: &Mesh, line: Line<'_>) -> Option<Severed> {
 
 /// The box round `points` with the region's reach past it.
 fn reach_of(points: &[Vec3]) -> Option<Aabb> {
-    let first = *points.first()?;
-    let (low, high) = (points.iter()).fold((first, first), |(low, high), at| {
-        (low.min(*at), high.max(*at))
-    });
+    let Aabb {
+        mins: low,
+        maxs: high,
+    } = aabb_of(points)?;
     let room = Vec3::splat(REACH_SHARE * (high - low).max_element() + REACH_MM);
     Some(Aabb::new(low - room, high + room))
-}
-
-fn meets(mesh: &Mesh, corners: &[u32; 3], reach: &Aabb) -> bool {
-    let at = corners.map(|corner| mesh.vertices[corner as usize]);
-    let (low, high) = (at[0].min(at[1]).min(at[2]), at[0].max(at[1]).max(at[2]));
-    low.cmple(reach.maxs).all() && high.cmpge(reach.mins).all()
 }
 
 /// The faces `inside` says as a mesh of their own, sharing their points, with the face of

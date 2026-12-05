@@ -56,7 +56,7 @@ pub use orient::{
     Costs, OrientJob, OrientOutcome, OrientRequest, OrientTask, Pose, Proof, Turn, orient_tasks,
 };
 pub use parts::{
-    Level, LevelJob, LoopsJob, PaintJob, PaintRead, Paintable, PartsJob, PartsOutcome,
+    Level, LevelJob, LoopsJob, PaintJob, PaintRead, Paintable, PartsCut, PartsJob, PartsOutcome,
     PartsRequest, RecutJob, Walk, WalkJob, spawn_level, spawn_loops, spawn_paint, spawn_parts,
     spawn_recut, spawn_walk,
 };

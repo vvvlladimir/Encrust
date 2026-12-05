@@ -3,7 +3,7 @@
 #![expect(clippy::expect_used, reason = "a ball always has faces")]
 
 use core_geometry::{Vec3, ball};
-use core_segment::{UNWATCHED, cut_loops, segment};
+use core_segment::{PartCount, UNWATCHED, cut_loops, segment};
 use criterion::{Criterion, criterion_group, criterion_main};
 
 fn painting(criterion: &mut Criterion) {
@@ -16,11 +16,13 @@ fn painting(criterion: &mut Criterion) {
         });
         let read = segment(&body, UNWATCHED).expect("a ball has faces");
         group.bench_function(format!("parts_middle_{name}"), |bench| {
-            bench.iter(|| read.parts(1, UNWATCHED));
+            bench.iter(|| read.parts(PartCount::Middle, UNWATCHED));
         });
-        let parts = read.parts(1, UNWATCHED).expect("nothing gives it up");
+        let parts = read
+            .parts(PartCount::Middle, UNWATCHED)
+            .expect("nothing gives it up");
         group.bench_function(format!("cut_loops_{name}"), |bench| {
-            bench.iter(|| cut_loops(&body, &parts));
+            bench.iter(|| cut_loops(&body, &parts).expect("painted on the ball"));
         });
     }
     group.finish();

@@ -91,7 +91,7 @@ pub fn severed(
     crossed: &[Option<[u32; 2]>],
 ) -> Result<Severed, SeverError> {
     let line = Line { points, crossed };
-    if let Some(cut) = region::on_region(mesh, line) {
+    if let Some(cut) = region::on_region(mesh, bvh, line) {
         return Ok(cut);
     }
     severed_with(mesh, bvh, line, None, &Ok)

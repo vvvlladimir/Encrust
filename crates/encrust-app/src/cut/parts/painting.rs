@@ -1,12 +1,11 @@
 //! A model painted into parts in the window: its painting at the precision picked, then the
 //! parts merged and the faces brushed by hand. Never written to a project.
 
-use std::collections::VecDeque;
 use std::sync::Arc;
 
 use core_edit::PartsPrecision;
-use core_geometry::{FastMap, Region, Scalar, Transform, Vec3};
-use core_segment::Segments;
+use core_geometry::{Region, Scalar, Transform, Vec3};
+use core_segment::{Segments, given_away, merged};
 
 use crate::job::{Level, Paintable};
 
@@ -118,7 +117,7 @@ impl Painting {
         } = level;
         self.levels[precision.step()] = Some(segments.clone());
         self.precision = precision;
-        self.set_faces(segments.part_of_face);
+        self.set_faces(segments.into_part_of_face());
     }
 
     /// Takes `faces` for the part of every face; every part is read again.
@@ -169,10 +168,7 @@ impl Painting {
         let Some((&into, rest)) = labels.split_first() else {
             return false;
         };
-        let changes: Vec<(usize, u32)> = (self.part_of_face.iter().enumerate())
-            .filter(|(_, part)| **part != into && rest.contains(part))
-            .map(|(face, _)| (face, into))
-            .collect();
+        let changes = merged(&self.part_of_face, into, rest);
         self.relabel(&changes)
     }
 
@@ -189,36 +185,12 @@ impl Painting {
         let mut under = Region::default();
         under.brush((mesh, bvh, Transform::default()), at, radius_mm, true);
         if erase {
-            return self.given_away(&under, label);
+            return given_away(&self.paintable.adjacency, &self.part_of_face, &under, label);
         }
         (under.faces())
             .filter(|face| self.part_of_face[*face] != label)
             .map(|face| (face, label))
             .collect()
-    }
-
-    /// The faces of `label` in `under`, each with the part that reaches it first from beside.
-    fn given_away(&self, under: &Region, label: u32) -> Vec<(usize, u32)> {
-        let neighbours = |face: usize| self.paintable.adjacency.neighbours(face).iter();
-        let mine = |face: usize| under.contains(face) && self.part_of_face[face] == label;
-        let mut given: FastMap<usize, u32> = FastMap::default();
-        let mut queue = VecDeque::new();
-        for face in under.faces().filter(|face| mine(*face)) {
-            let beside = neighbours(face).map(|other| self.part_of_face[*other as usize]);
-            if let Some(to) = { beside }.find(|part| *part != label) {
-                given.insert(face, to);
-                queue.push_back((face, to));
-            }
-        }
-        while let Some((face, to)) = queue.pop_front() {
-            for other in neighbours(face).map(|other| *other as usize) {
-                if mine(other) && !given.contains_key(&other) {
-                    given.insert(other, to);
-                    queue.push_back((other, to));
-                }
-            }
-        }
-        given.into_iter().collect()
     }
 
     /// Paints the faces of `changes` as [`Painting::relabel`] does, a daub of the brush: drawn
@@ -295,12 +267,11 @@ impl Painting {
         for (at, label) in labels.iter().enumerate() {
             number[*label as usize] = at as u32;
         }
-        let segments = Segments {
-            part_of_face: (self.part_of_face.iter())
+        let segments = Segments::new(
+            (self.part_of_face.iter())
                 .map(|part| number[*part as usize])
                 .collect(),
-            count: labels.len(),
-        };
+        );
         (segments, labels)
     }
 }

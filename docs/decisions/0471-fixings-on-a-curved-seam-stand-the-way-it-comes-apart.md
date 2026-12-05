@@ -1,6 +1,6 @@
 # 0471. Stand every fixing on a curved seam the one way its halves come apart
 
-- **Status:** Proposed
+- **Status:** Proposed; its way apart amended by 0480
 - **Date:** 2026-11-29
 
 ## Context

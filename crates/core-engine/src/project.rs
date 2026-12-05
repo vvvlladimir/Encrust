@@ -3,6 +3,7 @@
 
 mod blob;
 mod cavity;
+mod cut_state;
 mod defaults;
 mod ids;
 mod link;
@@ -11,6 +12,7 @@ mod precision;
 mod restore;
 
 pub use cavity::{BuiltCavity, Cavity, inner_faces};
+pub use cut_state::{CutState, LineSettings, PARTS_BRUSH_MM};
 pub use defaults::{FIRST_GROUP, FIRST_PLATE};
 pub use ids::{ObjectId, assign as assign_ids};
 pub use link::{Link, follow_profiles, is_built_to, link_groups, link_of, own_carried, renamed};
@@ -22,13 +24,10 @@ use std::io::{Read, Seek, Write};
 use std::path::Path;
 use std::sync::Arc;
 
-use core_geometry::{
-    LineShape, Mesh, MeshDiagnostics, Orientation, Region, Scalar, Transform, Vec3,
-};
-use core_joint::Joints;
+use core_geometry::{Mesh, MeshDiagnostics, Orientation, Region, Scalar, Transform};
 use core_supports::{ProjectSettings, SupportPoint, SupportTree};
 use core_volume::{
-    Blocker, Channel, DrainHole, HoleShape, HollowMode, InfillSettings, PLUG_GAP_MM, PartSettings,
+    Blocker, Channel, DrainHole, HoleShape, HollowMode, InfillSettings, PLUG_GAP_MM,
 };
 use printer_profiles::{AutoProfile, OutputFormat, Raft, SupportProfile};
 use serde::{Deserialize, Serialize};
@@ -331,57 +330,6 @@ fn inline_spacing() -> Scalar {
 
 fn plug_gap() -> Scalar {
     PLUG_GAP_MM
-}
-
-/// Where the cut tool's plane stands, which halves it keeps and how they are joined.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct CutState {
-    pub axis: Axis,
-    /// Across Z, millimetres above the plate; across X or Y, millimetres from the model's
-    /// centre of mass. Named for the Z cut it began as.
-    pub height_mm: Scalar,
-    pub keep: Keep,
-    /// A file without them reads as a plain cut (ADR 0306).
-    #[serde(default)]
-    pub joints: Joints,
-    /// What Split into its parts goes by; a file without it reads the defaults (ADR 0307).
-    #[serde(default)]
-    pub parts: PartSettings,
-    /// How a line drawn in the Line mode cuts once closed; a file without it reads the defaults.
-    #[serde(default)]
-    pub line: LineSettings,
-    /// How finely the Parts mode paints a model; a file without it reads the middle.
-    #[serde(default)]
-    pub precision: PartsPrecision,
-    /// How far the Parts mode's brush reaches, mm; a file without it reads the default.
-    #[serde(default = "parts_brush")]
-    pub brush_radius_mm: Scalar,
-}
-
-fn parts_brush() -> Scalar {
-    PARTS_BRUSH_MM
-}
-
-/// How far the Parts mode's brush reaches at first, mm.
-pub const PARTS_BRUSH_MM: Scalar = 2.0;
-
-/// What a closed line drawn on a model cuts along.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct LineSettings {
-    /// The loop is pressed straight through the model along the view, as a cutter.
-    pub through: bool,
-}
-
-impl LineSettings {
-    /// What a line cuts: an open one along `toward` as a knife, a closed one as these say.
-    pub fn shape(&self, closed: bool, toward: Vec3) -> LineShape {
-        match (closed, self.through) {
-            (false, _) => LineShape::Knife { toward },
-            (true, true) => LineShape::Through { toward },
-            (true, false) => LineShape::Loop,
-        }
-    }
 }
 
 /// One model on a plate: where it stands, and what was done to it.

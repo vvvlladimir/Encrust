@@ -2,7 +2,7 @@
 //! into parts along them (`docs/design/segmentation.md`, "In the window").
 
 use anyhow::{Result, anyhow};
-use core_edit::{PartCuts, PartsPrecision};
+use core_edit::PartsPrecision;
 use core_geometry::{Scalar, Vec2, Vec3};
 use core_joint::Joints;
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::{DrawnLine, cut_model};
 use crate::highlight::Spot;
 use crate::i18n::tr;
-use crate::job::{Counted, LevelJob, PaintJob, PartsJob, PartsRequest, spawn_parts};
+use crate::job::{Counted, LevelJob, PaintJob, PartsCut, PartsJob, PartsRequest, spawn_parts};
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
 use crate::status::Status;
 
@@ -183,13 +183,15 @@ impl PartsTool {
 
     /// Paints the ticked parts as one, the first ticked; answers whether any changed.
     pub fn merge_checked(&mut self) -> bool {
+        if self.painting_mut().is_none() {
+            return false;
+        }
         self.before_edit();
         let mut labels = std::mem::take(&mut self.checked);
         labels.sort_unstable();
-        let Some(painting) = self.painting_mut() else {
-            return false;
-        };
-        let merged = painting.merge(&labels);
+        let merged = self
+            .painting_mut()
+            .is_some_and(|painting| painting.merge(&labels));
         self.active = labels.first().copied();
         merged
     }
@@ -271,34 +273,28 @@ impl PartsTool {
         for own in own_joints.iter_mut().flatten() {
             own.drift = joints.drift;
         }
-        self.start_on(object, (cuts, joints, own_joints));
-    }
-
-    /// Starts the cut into parts an edit over the window link asks, whatever is painted.
-    pub fn start_asked(
-        &mut self,
-        scene: &Scene,
-        id: ObjectId,
-        (cuts, joints, own_joints): (PartCuts, Joints, Vec<Option<Joints>>),
-    ) -> Result<()> {
-        let object = scene
-            .get(id)
-            .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
-        self.start_on(object, (cuts, joints, own_joints));
-        Ok(())
-    }
-
-    fn start_on(
-        &mut self,
-        object: &SceneObject,
-        (cuts, joints, own_joints): (PartCuts, Joints, Vec<Option<Joints>>),
-    ) {
-        let job = spawn_parts(PartsRequest {
-            id: object.id,
-            model: cut_model(object),
+        let cut = PartsCut {
             cuts,
             joints,
             own_joints,
+        };
+        self.start_on(object, cut);
+    }
+
+    /// Starts the cut into parts an edit over the window link asks, whatever is painted.
+    pub fn start_asked(&mut self, scene: &Scene, id: ObjectId, cut: PartsCut) -> Result<()> {
+        let object = scene
+            .get(id)
+            .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
+        self.start_on(object, cut);
+        Ok(())
+    }
+
+    fn start_on(&mut self, object: &SceneObject, cut: PartsCut) {
+        let job = spawn_parts(PartsRequest {
+            id: object.id,
+            model: cut_model(object),
+            cut,
         });
         self.cutting = Some((job, Taken::of(object)));
     }

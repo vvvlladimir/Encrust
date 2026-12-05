@@ -309,9 +309,10 @@ fn a_small_loop_is_cut_on_its_region_as_on_the_whole_ball() {
         points: &ring,
         crossed: &[],
     };
-    let on_region = region::on_region(&globe, line).expect("the loop's region is a cap of it");
-    let whole = severed_with(&globe, &Bvh::build(&globe), line, None, &Ok)
-        .expect("a loop round a ball cuts");
+    let bvh = Bvh::build(&globe);
+    let on_region =
+        region::on_region(&globe, &bvh, line).expect("the loop's region is a cap of it");
+    let whole = severed_with(&globe, &bvh, line, None, &Ok).expect("a loop round a ball cuts");
 
     assert_closed(&on_region);
     assert_eq!(on_region.part_faces, whole.part_faces);

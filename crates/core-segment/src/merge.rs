@@ -3,6 +3,8 @@
 
 use std::collections::BTreeMap;
 
+use core_geometry::Components;
+
 use crate::heap::MinHeap;
 use crate::surface::Surface;
 
@@ -114,8 +116,10 @@ impl<'s> Merging<'s> {
                     (shared.0 + edge.length, shared.1 + edge.fold() * edge.length);
             }
         }
-        let shell = shells(&border);
-        let shells = shell.iter().max().map_or(0, |s| s + 1);
+        let pairs =
+            (border.iter().enumerate()).flat_map(|(a, near)| near.keys().map(move |b| (a, *b)));
+        let (shell, shells) = shells(count, pairs);
+        let shell: Vec<usize> = shell.into_iter().map(|at| at as usize).collect();
         let mut merging = Self {
             surface,
             weights,
@@ -226,27 +230,17 @@ impl<'s> Merging<'s> {
     }
 }
 
-/// The shell each patch is in: patches joined through their borders.
-fn shells(border: &[BTreeMap<usize, Border>]) -> Vec<usize> {
-    let mut shell = vec![usize::MAX; border.len()];
-    let mut next = 0;
-    for start in 0..border.len() {
-        if shell[start] != usize::MAX {
-            continue;
-        }
-        shell[start] = next;
-        let mut stack = vec![start];
-        while let Some(p) = stack.pop() {
-            for &q in border[p].keys() {
-                if shell[q] == usize::MAX {
-                    shell[q] = next;
-                    stack.push(q);
-                }
-            }
-        }
-        next += 1;
+/// The shell each of `count` patches is in, joined through `pairs`, numbered in the order of
+/// each shell's first patch, and how many shells there are.
+pub(crate) fn shells(
+    count: usize,
+    pairs: impl Iterator<Item = (usize, usize)>,
+) -> (Vec<u32>, usize) {
+    let mut joined = Components::new(count);
+    for (a, b) in pairs {
+        joined.union(a as u32, b as u32);
     }
-    shell
+    joined.labels()
 }
 
 /// Labels renumbered from 0 in the order they first appear.

@@ -4,7 +4,10 @@
 use rayon::prelude::*;
 
 use crate::intersect::depth_through;
-use crate::{Aabb, Bvh, FastMap, Mesh, Region, Scalar, Transform, Triangle, Vec3, point_triangle};
+use crate::{
+    Aabb, BoundingVolume, Bvh, FastMap, Mesh, Region, Scalar, Transform, Triangle, Vec3,
+    point_triangle, triangle_aabb,
+};
 
 use super::Over;
 use super::even::{Inner, inner};
@@ -96,11 +99,7 @@ impl Cleared<'_> {
         let bounds = (corners.map(|at| Aabb::new(at, at)))
             .reduce(|a, b| Aabb::new(a.mins.min(b.mins), a.maxs.max(b.maxs)))?;
         let model = &self.split.mesh;
-        let in_box = |face: &usize| {
-            let at = model.faces[*face].map(|corner| model.vertices[corner as usize]);
-            let (low, high) = (at[0].min(at[1]).min(at[2]), at[0].max(at[1]).max(at[2]));
-            low.cmple(bounds.maxs).all() && high.cmpge(bounds.mins).all()
-        };
+        let in_box = |face: &usize| model.face_aabb(*face).intersects(&bounds);
         let near: Region = (0..model.faces.len()).filter(in_box).collect();
         let near = near.submesh(model, Transform::default(), 0.0)?;
         let bvh = Bvh::build(&near);
@@ -112,8 +111,7 @@ impl Cleared<'_> {
         (asked.par_iter())
             .map_init(Vec::new, |found, &face| {
                 let at = self.corners(face);
-                let bounds = Aabb::new(at[0].min(at[1]).min(at[2]), at[0].max(at[1]).max(at[2]));
-                bvh.faces_meeting(&bounds, found);
+                bvh.faces_meeting(&triangle_aabb(&at), found);
                 let mut through = Through {
                     face,
                     passed: Vec::new(),

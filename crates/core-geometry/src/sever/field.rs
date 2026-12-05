@@ -3,7 +3,7 @@
 
 use rayon::prelude::*;
 
-use crate::{Aabb, Bvh, FastMap, Mesh, Scalar, Vec3, Winding};
+use crate::{Aabb, BoundingVolume, Bvh, FastMap, Mesh, Scalar, Vec3, Winding, aabb_of};
 
 /// Cells along the longest side of the box at most.
 const CELLS: Scalar = 64.0;
@@ -274,10 +274,10 @@ impl Field {
 
 /// The origin, cell size and cells across of a grid round `points` with room past them.
 fn grid(points: &[Vec3]) -> Option<(Vec3, Scalar, [usize; 3])> {
-    let first = *points.first()?;
-    let (low, high) = (points.iter()).fold((first, first), |(low, high), at| {
-        (low.min(*at), high.max(*at))
-    });
+    let Aabb {
+        mins: low,
+        maxs: high,
+    } = aabb_of(points)?;
     let longest = (high - low).max_element();
     if longest <= Scalar::EPSILON {
         return None;
@@ -305,9 +305,7 @@ impl Near {
         let mut near = Mesh::default();
         let mut value = Vec::new();
         for (face, corners) in mesh.faces.iter().enumerate() {
-            let at = corners.map(|corner| mesh.vertices[corner as usize]);
-            let (low, high) = (at[0].min(at[1]).min(at[2]), at[0].max(at[1]).max(at[2]));
-            if low.cmpgt(bounds.maxs).any() || high.cmplt(bounds.mins).any() {
+            if !mesh.face_aabb(face).intersects(bounds) {
                 continue;
             }
             let ids = corners.map(|corner| {

@@ -49,12 +49,12 @@ impl Mesh {
 
     /// Axis-aligned bounds of all vertices, or `None` for a mesh without vertices.
     pub fn aabb(&self) -> Option<Aabb> {
-        let first = *self.vertices.first()?;
-        let (min, max) = self
-            .vertices
-            .iter()
-            .fold((first, first), |(min, max), v| (min.min(*v), max.max(*v)));
-        Some(Aabb::new(min, max))
+        aabb_of(&self.vertices)
+    }
+
+    /// Axis-aligned bounds of face `face`.
+    pub fn face_aabb(&self, face: usize) -> Aabb {
+        triangle_aabb(&self.faces[face].map(|corner| self.vertices[corner as usize]))
     }
 
     /// Adds `other`'s vertices and faces after this mesh's own, renumbered to point at them.
@@ -68,6 +68,20 @@ impl Mesh {
                 .map(|[a, b, c]| [a + offset, b + offset, c + offset]),
         );
     }
+}
+
+/// Axis-aligned bounds of the triangle with corners `at`.
+pub fn triangle_aabb(at: &[Vec3; 3]) -> Aabb {
+    Aabb::new(at[0].min(at[1]).min(at[2]), at[0].max(at[1]).max(at[2]))
+}
+
+/// Axis-aligned bounds of `points`, or `None` for none.
+pub fn aabb_of(points: &[Vec3]) -> Option<Aabb> {
+    let first = *points.first()?;
+    let (low, high) = (points.iter()).fold((first, first), |(low, high), at| {
+        (low.min(*at), high.max(*at))
+    });
+    Some(Aabb::new(low, high))
 }
 
 #[cfg(test)]

@@ -14,7 +14,7 @@ use super::drain::{start_channel, start_drain, start_plugs};
 use super::orient::start_orient;
 use super::supports::{start_merge, start_supports};
 use crate::cut::LineCutAsked;
-use crate::job::Method;
+use crate::job::{Method, PartsCut};
 use crate::panels::Window;
 use crate::repair::RepairState;
 
@@ -118,7 +118,11 @@ fn start_parts(
     else {
         return Ok(None);
     };
-    let asked = (cuts.clone(), joints.clone(), own_joints.clone());
+    let asked = PartsCut {
+        cuts: cuts.clone(),
+        joints: joints.clone(),
+        own_joints: own_joints.clone(),
+    };
     (window.tools.cut.parts)
         .start_asked(&window.doc.scene, object, asked)
         .map_err(|error| format!("{error:#}"))?;

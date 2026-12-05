@@ -7,7 +7,7 @@ use std::process::Output;
 use crate::support::*;
 
 /// Slices `models` at 1 mm into a PNG stack with whatever flags follow.
-fn shaped(name: &str, models: &[&Path], extra: &[&str]) -> (Output, PathBuf) {
+pub(crate) fn shaped(name: &str, models: &[&Path], extra: &[&str]) -> (Output, PathBuf) {
     let out = output_dir(name);
     let mut args: Vec<String> = models
         .iter()
@@ -29,7 +29,7 @@ fn shaped(name: &str, models: &[&Path], extra: &[&str]) -> (Output, PathBuf) {
     (slice(&borrowed), out)
 }
 
-fn succeeded(output: &Output) {
+pub(crate) fn succeeded(output: &Output) {
     assert!(
         output.status.success(),
         "the run failed:\n{}",
@@ -354,87 +354,6 @@ fn a_joint_built_smaller_is_in_the_report() {
     assert_eq!(joint["changes"][0]["size"], "key-width", "{joint}");
 }
 
-/// Two balls of radius 10 mm, 40 mm apart along X, on a rod of radius 3 mm in rings a
-/// millimetre apart, united so the rod meets each ball in a fold.
-fn write_dumbbell_stl(name: &str) -> PathBuf {
-    use core_geometry::{Vec2, Vec3, ball, revolve, turns};
-    let rings: Vec<(f32, f32)> = (0..=30).map(|mm| (mm as f32, 3.0)).collect();
-    // Faces about half a millimetre across, as a sculpt's are: the painting reads them.
-    let circle: Vec<Vec2> = turns(48).collect();
-    let bodies = [
-        ball(Vec3::new(10.0, 15.0, 10.0), 10.0, 64, 96),
-        ball(Vec3::new(50.0, 15.0, 10.0), 10.0, 64, 96),
-        revolve(Vec3::new(15.0, 15.0, 10.0), Vec3::X * 30.0, &rings, &circle),
-    ];
-    let united = core_volume::combine_exact(&bodies, core_volume::Boolean::Union)
-        .expect("closed primitives unite");
-    write_mesh_stl(name, &united)
-}
-
-#[test]
-fn a_dumbbell_is_cut_into_its_two_halves_at_the_fewest() {
-    let path = write_dumbbell_stl("model-parts");
-    let (output, _) = shaped("parts", &[&path], &["--parts", "low", "--arrange"]);
-    succeeded(&output);
-    assert!(
-        stdout(&output).contains("Cut into 2 parts"),
-        "{}",
-        stdout(&output)
-    );
-}
-
-#[test]
-fn a_box_with_no_part_to_cut_off_is_refused() {
-    let path = write_box_stl("model-parts-box", 16.0, 12, 0);
-    let (output, _) = shaped("parts-box", &[&path], &["--parts", "low"]);
-    assert!(!output.status.success());
-    assert!(stderr(&output).contains("one part"), "{}", stderr(&output));
-}
-
-#[test]
-fn a_number_for_a_precision_is_refused_before_the_run() {
-    let path = write_box_stl("model-parts-precision", 16.0, 12, 0);
-    let (output, _) = shaped("parts-precision", &[&path], &["--parts", "0.5"]);
-    assert!(!output.status.success());
-    assert!(
-        stderr(&output).contains("a precision is"),
-        "{}",
-        stderr(&output)
-    );
-}
-
-#[test]
-fn a_box_is_cut_into_parts_along_the_loops_in_a_file() {
-    let path = write_box_stl("model-parts-loops", 16.0, 12, 0);
-    let ring = |z: f32| format!("[[0,0,{z}],[16,0,{z}],[16,16,{z}],[0,16,{z}]]");
-    let loops = path.with_extension("json");
-    std::fs::write(&loops, format!("[[{}], [{}]]", ring(5.0), ring(11.0)))
-        .expect("the temporary folder takes a file");
-    let loops = loops.to_string_lossy().into_owned();
-    let (output, _) = shaped("parts-loops", &[&path], &["--parts-loops", &loops]);
-    succeeded(&output);
-    assert!(
-        stdout(&output).contains("Cut into 3 parts"),
-        "{}",
-        stdout(&output)
-    );
-}
-
-#[test]
-fn a_loops_file_that_is_not_loops_is_refused() {
-    let path = write_box_stl("model-parts-loops-bad", 16.0, 12, 0);
-    let loops = path.with_extension("json");
-    std::fs::write(&loops, "{\"loops\": 3}").expect("the temporary folder takes a file");
-    let loops = loops.to_string_lossy().into_owned();
-    let (output, _) = shaped("parts-loops-bad", &[&path], &["--parts-loops", &loops]);
-    assert!(!output.status.success());
-    assert!(
-        stderr(&output).contains("reading the loops"),
-        "{}",
-        stderr(&output)
-    );
-}
-
 #[test]
 fn every_joint_of_resin_is_built_and_its_rods_are_in_the_report() {
     let path = write_box_stl("model-cut-kinds", 20.0, 12, 0);
@@ -485,24 +404,4 @@ fn a_fixing_placed_by_hand_where_it_does_not_fit_says_why() {
     let told = stdout(&output);
     assert!(told.contains("1 of 2 fixings fit"), "{told}");
     assert!(told.contains("too near the edge of the cut face"), "{told}");
-}
-
-#[test]
-fn fixings_are_not_placed_by_hand_on_the_cuts_between_parts() {
-    let path = write_box_stl("model-parts-at", 20.0, 12, 0);
-    let (output, _) = shaped(
-        "parts-at",
-        &[&path],
-        &[
-            "--parts",
-            "middle",
-            "--joint",
-            "pins",
-            "--joint-at",
-            "1,1,1",
-            "--arrange",
-        ],
-    );
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("--joint-at"));
 }

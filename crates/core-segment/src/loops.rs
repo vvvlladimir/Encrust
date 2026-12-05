@@ -4,6 +4,7 @@
 use core_geometry::{Bvh, FastMap, Mesh, Scalar, Vec3};
 use rayon::prelude::*;
 
+use crate::error::SegmentError;
 use crate::faces::FaceGraph;
 use crate::order::cutting_order;
 use crate::segmentation::Segments;
@@ -38,9 +39,15 @@ pub struct PartLoop {
 }
 
 /// The loops that cut the parts of `segments` off `mesh`, the mesh they were painted on, in
-/// the order to cut them: each part's border with those not yet cut off, a part with one
-/// neighbour first.
-pub fn cut_loops(mesh: &Mesh, segments: &Segments) -> Vec<PartLoop> {
+/// the order to cut them, a part with one neighbour first; [`SegmentError::OtherMesh`] where
+/// `segments` paints another.
+pub fn cut_loops(mesh: &Mesh, segments: &Segments) -> Result<Vec<PartLoop>, SegmentError> {
+    if segments.part_of_face.len() != mesh.faces.len() {
+        return Err(SegmentError::OtherMesh {
+            faces: mesh.faces.len(),
+            labelled: segments.part_of_face.len(),
+        });
+    }
     let graph = FaceGraph::of(mesh);
     let parted = Parted::of(&graph, segments);
     let bvh = Bvh::build(mesh);
@@ -63,7 +70,7 @@ pub fn cut_loops(mesh: &Mesh, segments: &Segments) -> Vec<PartLoop> {
             });
         }
     }
-    loops
+    Ok(loops)
 }
 
 /// A mesh painted into parts, read for the borders between them.

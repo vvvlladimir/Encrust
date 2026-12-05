@@ -1,6 +1,6 @@
 # 0474. Paint a figure into parts by the spectrum of its patches, at three counts it offers
 
-- **Status:** Proposed
+- **Status:** Proposed; amended by 0481: the cutting order played through, one loop a part
 - **Date:** 2026-11-30
 
 ## Context

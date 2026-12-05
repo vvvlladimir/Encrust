@@ -129,10 +129,8 @@ pub fn cut_and_join(
     Some(joined_or_plain(halves, on, joints, open_loops))
 }
 
-/// `below` and `above` of `printed`, cut apart along `surface` and pulling apart along
-/// `toward` into `above`, joined as `joints` asks. A seam that is not one height over the
-/// plane square to `toward`, or no such way at all, leaves them plain with
-/// [`JointError::NotRelief`].
+/// `below` and `above` of `printed`, cut along `surface` and coming apart along `toward`, joined
+/// as `joints` asks; [`JointError::NotRelief`] where the seam does not come apart that way.
 pub fn join_along(
     printed: &Mesh,
     (below, above): (Mesh, Mesh),

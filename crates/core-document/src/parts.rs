@@ -7,7 +7,7 @@ use std::sync::Arc;
 use core_edit::{CutLine, Joints, LineShape, ObjectId, PartCuts, PartsPrecision};
 use core_geometry::{BoundingVolume, DEFAULT_WELD_TOLERANCE, Mesh, weld};
 use core_joint::{Dowel, Fit};
-use core_segment::{SegmentError, Segmentation, Segments};
+use core_segment::{PartCount, SegmentError, Segmentation, Segments};
 use core_volume::{Cancel, Step};
 
 use crate::apply::{Applied, Report};
@@ -127,7 +127,12 @@ pub fn painted_at(
     id: ObjectId,
 ) -> Result<Segments, ApplyError> {
     let watch = |share| told(cancel, Step::Painting, share);
-    (read.parts(precision.step(), &watch)).map_err(|error| unpainted(error, id))
+    let count = match precision {
+        PartsPrecision::Low => PartCount::Fewest,
+        PartsPrecision::Middle => PartCount::Middle,
+        PartsPrecision::High => PartCount::Most,
+    };
+    (read.parts(count, &watch)).map_err(|error| unpainted(error, id))
 }
 
 /// Counts `share` of `step` done, and breaks where the run was given up.
@@ -144,6 +149,10 @@ fn unpainted(error: SegmentError, id: ObjectId) -> ApplyError {
     match error {
         SegmentError::NoFaces => ApplyError::NoParts(id),
         SegmentError::GivenUp => ApplyError::Cancelled,
+        other @ SegmentError::OtherMesh { .. } => ApplyError::Failed {
+            object: id,
+            reason: other.to_string(),
+        },
     }
 }
 
@@ -158,8 +167,20 @@ pub fn found_loops(
 ) -> Result<Vec<Vec<CutLine>>, ApplyError> {
     let painted = read_shape(printed, cancel, id)?;
     let painted = painted_at(&painted, precision, cancel, id)?;
-    let loops = loops_between(printed, &painted);
+    let loops = loops_between(printed, &painted).map_err(|error| unpainted(error, id))?;
     Ok(loops.into_iter().map(|found| vec![found.line]).collect())
+}
+
+/// The loops object `id` of `document` is cut into parts along at `precision`, as
+/// [`PartCuts::Found`] cuts it; [`ApplyError::NoObject`] where it is not there.
+pub fn loops_of(
+    document: &Document,
+    id: ObjectId,
+    precision: PartsPrecision,
+    cancel: Cancel<'_>,
+) -> Result<Vec<Vec<CutLine>>, ApplyError> {
+    let printed = parts_mesh(&line_model(document, id)?, id)?;
+    found_loops(&printed, precision, cancel, id)
 }
 
 /// A loop between two parts to cut along.
@@ -175,10 +196,11 @@ pub struct PartsLoop {
     pub parts: [u32; 2],
 }
 
-/// The loops between the parts of `segments`, painted on `printed`, in the order to cut them.
-pub fn loops_between(printed: &Mesh, segments: &Segments) -> Vec<PartsLoop> {
-    core_segment::cut_loops(printed, segments)
-        .into_iter()
+/// The loops between the parts of `segments`, painted on `printed`, in the order to cut them;
+/// [`SegmentError::OtherMesh`] where they paint another mesh.
+pub fn loops_between(printed: &Mesh, segments: &Segments) -> Result<Vec<PartsLoop>, SegmentError> {
+    let found = core_segment::cut_loops(printed, segments)?;
+    Ok((found.into_iter())
         .map(|found| PartsLoop {
             line: CutLine {
                 points: found.line,
@@ -188,7 +210,7 @@ pub fn loops_between(printed: &Mesh, segments: &Segments) -> Vec<PartsLoop> {
             closed: found.closed,
             parts: found.parts,
         })
-        .collect()
+        .collect())
 }
 
 /// The parts where they were cut, counted from one, and the loose dowels in a row past them.

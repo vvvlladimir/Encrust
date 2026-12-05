@@ -77,6 +77,11 @@ step between surfaces no edge joins goes straight. `severed` (`core_geometry::se
 splits the model's own triangles along that line, or else along a smooth sheet through it,
 with no boolean (ADR 0473, 0478).
 
+**On the region** (`sever/region.rs`, ADR 0479). A loop is cut first on the faces its box
+reaches, widened by 0.6 of its longest side and 1 mm, found through the hierarchy; the rest of
+the model goes to the side it joins. Where that is over half the faces, or the rest cannot be
+given a side, the whole model is cut.
+
 **Along the line** (`sever/on_line.rs`). Each point of the walk lies on a corner, an edge or in
 a face: within 1 µm of a corner or of a point made before it is that one, within 0.1 µm of an
 edge on it. A point where the walk crossed an edge is put on that edge, or on a corner of it,

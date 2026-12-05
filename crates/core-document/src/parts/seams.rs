@@ -83,10 +83,8 @@ impl Made {
     }
 }
 
-/// Each of `loops` cut as [`super::cut_into_parts`] would cut it, nothing joined, to be asked
-/// what its seam takes of a joint. Where loops moved since `before` far from the cuts made after
-/// them, each is cut again alone on its old piece; else in turn, a cut `before` made on the same
-/// piece taken as it was. `id` names the model in the error.
+/// Each of `loops` cut as [`super::cut_into_parts`] would, unjoined, for what its seam takes of
+/// a joint, cutting again only what moved since `before`; `id` names the model in the error.
 pub fn joinable_parts(
     model: &CutModel,
     loops: &[Vec<CutLine>],

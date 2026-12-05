@@ -233,27 +233,35 @@ fn part_faces(mesh: &Mesh, split: &Split, is_part: &[bool]) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Mesh;
+    use crate::cuboid;
 
     #[test]
     fn a_cap_face_on_a_face_of_the_surface_goes_and_the_face_changes_side() {
-        let vertices = vec![Vec3::ZERO, Vec3::X, Vec3::Y, Vec3::ONE];
-        let split = Split {
-            mesh: Mesh::new(vertices, vec![[0, 1, 2], [1, 3, 2]]),
-            parent: vec![0, 1],
-            over: vec![true, true],
-            segments: Vec::new(),
-        };
+        let block = cuboid(Vec3::ZERO, Vec3::ONE);
+        let on_top = |face: &[u32; 3]| face.iter().all(|at| block.vertices[*at as usize].z > 0.5);
+        let faces = block.faces.len();
         let cap = Cap {
             made: Vec::new(),
-            faces: vec![[0, 2, 1], [1, 2, 3]],
+            faces: (block.faces.iter().filter(|face| on_top(face)))
+                .map(|[a, b, c]| [*a, *c, *b])
+                .collect(),
             proud_mm: 0.0,
         };
-        let mut is_part = vec![true, true];
+        let split = Split {
+            mesh: block.clone(),
+            parent: (0..faces as u32).collect(),
+            over: vec![true; faces],
+            segments: Vec::new(),
+        };
+        let mut is_part = vec![true; faces];
 
         let unfolded = cap.unfolded(&split, &mut is_part);
 
-        assert_eq!(unfolded.faces.len(), 0, "both lie on faces of the surface");
-        assert_eq!(is_part, [false, false], "which go to the other side");
+        assert_eq!(unfolded.faces.len(), 0, "both lie on the top's faces");
+        let swapped = (block.faces.iter().zip(&is_part)).all(|(face, part)| on_top(face) != *part);
+        assert!(
+            swapped,
+            "the top's faces go to the other side, the rest stay"
+        );
     }
 }

@@ -1,20 +1,20 @@
 use std::ops::ControlFlow;
 use std::sync::Mutex;
 
-use core_geometry::{Mesh, Vec3, cuboid};
+use core_geometry::{Mesh, Vec3, ball, cuboid};
 
-use super::{Segmentation, Segments};
+use super::{PartCount, Segmentation, Segments};
 use crate::fixtures::{dumbbell, star};
 use crate::{SegmentError, UNWATCHED, cut_loops, segment};
 
-fn parts_of(mesh: &Mesh, step: usize) -> Segments {
+fn parts_of(mesh: &Mesh, count: PartCount) -> Segments {
     (segment(mesh, UNWATCHED))
-        .and_then(|read| read.parts(step, UNWATCHED))
+        .and_then(|read| read.parts(count, UNWATCHED))
         .expect("a closed body has faces")
 }
 
-fn parted(read: &Segmentation, step: usize) -> Segments {
-    (read.parts(step, UNWATCHED)).expect("nothing gives it up")
+fn parted(read: &Segmentation, count: PartCount) -> Segments {
+    (read.parts(count, UNWATCHED)).expect("nothing gives it up")
 }
 
 /// Where each part's faces lie, by their mean centroid.
@@ -41,13 +41,13 @@ fn a_cube_stays_one_part_at_every_step() {
     let cube =
         segment(&cuboid(Vec3::ZERO, Vec3::splat(20.0)), UNWATCHED).expect("a cube has faces");
     assert_eq!(cube.totals(), [1, 1, 1]);
-    assert!((0..3).all(|step| parted(&cube, step).count == 1));
+    assert!((PartCount::ALL.iter()).all(|count| parted(&cube, *count).count == 1));
 }
 
 #[test]
 fn a_dumbbell_comes_apart_in_mirrored_halves_at_the_fewest() {
     let body = dumbbell();
-    let segments = parts_of(&body, 0);
+    let segments = parts_of(&body, PartCount::Fewest);
     assert_eq!(
         segments.count, 2,
         "the spectrum's first cut splits a symmetric body in two"
@@ -63,7 +63,7 @@ fn a_dumbbell_comes_apart_in_mirrored_halves_at_the_fewest() {
 #[test]
 fn a_dumbbell_is_cut_round_its_rod_between_the_balls() {
     let body = dumbbell();
-    let loops = cut_loops(&body, &parts_of(&body, 0));
+    let loops = cut_loops(&body, &parts_of(&body, PartCount::Fewest)).expect("painted on the body");
     assert_eq!(loops.len(), 1);
     // The rod has radius 3 mm; it leaves the balls at |x| = 10.46, where x² + 3² = 10².
     let found = &loops[0];
@@ -93,15 +93,15 @@ fn a_dumbbell_is_cut_round_its_rod_between_the_balls() {
 fn every_part_of_every_step_comes_off_along_one_loop() {
     for body in [dumbbell(), star()] {
         let painted = segment(&body, UNWATCHED).expect("a closed body has faces");
-        for step in 0..3 {
-            let parts = parted(&painted, step);
+        for count in PartCount::ALL {
+            let parts = parted(&painted, count);
             let mut loops_of = vec![0; parts.count];
-            for found in cut_loops(&body, &parts) {
+            for found in cut_loops(&body, &parts).expect("painted on the body") {
                 loops_of[found.parts[0] as usize] += 1;
             }
             assert!(
                 loops_of.iter().all(|count| *count <= 1),
-                "step {step}: {loops_of:?}"
+                "{count:?}: {loops_of:?}"
             );
         }
     }
@@ -122,20 +122,18 @@ fn each_step_counts_at_least_as_many_parts_as_the_one_before() {
 #[test]
 fn every_face_is_painted_the_same_way_twice_biggest_part_first() {
     let body = star();
-    let first = parts_of(&body, 1);
+    let first = parts_of(&body, PartCount::Middle);
     assert_eq!(first.part_of_face.len(), body.faces.len());
-    assert_eq!(parts_of(&body, 1), first, "the same painting twice");
+    assert_eq!(
+        parts_of(&body, PartCount::Middle),
+        first,
+        "the same painting twice"
+    );
     let mut faces = vec![0usize; first.count];
     for part in &first.part_of_face {
         faces[*part as usize] += 1;
     }
     assert!(faces.windows(2).all(|pair| pair[0] >= pair[1]), "{faces:?}");
-}
-
-#[test]
-fn a_step_past_the_most_paints_as_the_most() {
-    let painted = segment(&dumbbell(), UNWATCHED).expect("a closed body has faces");
-    assert_eq!(parted(&painted, 7), parted(&painted, 2));
 }
 
 #[test]
@@ -150,7 +148,8 @@ fn a_watched_reading_and_painting_only_moves_on() {
     assert!(shares.is_sorted() && shares.len() > 3, "{shares:?}");
     assert!(shares.iter().all(|share| (0.0..=1.0).contains(share)));
 
-    read.parts(0, &watch).expect("nothing gives it up");
+    read.parts(PartCount::Fewest, &watch)
+        .expect("nothing gives it up");
     let shares = told.lock().expect("no telling panics");
     let most = shares.iter().copied().fold(0.0, f32::max);
     assert!((most - 1.0).abs() < 1e-6, "every band is done: {most}");
@@ -163,5 +162,30 @@ fn a_reading_or_painting_given_up_stops() {
     assert_eq!(read, Err(SegmentError::GivenUp));
 
     let read = segment(&dumbbell(), UNWATCHED).expect("a closed body has faces");
-    assert_eq!(read.parts(0, &give_up), Err(SegmentError::GivenUp));
+    assert_eq!(
+        read.parts(PartCount::Fewest, &give_up),
+        Err(SegmentError::GivenUp)
+    );
+}
+
+#[test]
+fn a_painting_of_another_mesh_finds_no_loops_on_this_one() {
+    let body = ball(Vec3::ZERO, 10.0, 16, 24);
+    let painted = Segments::new(vec![0, 1]);
+    let refused = cut_loops(&body, &painted);
+    assert!(
+        matches!(refused, Err(SegmentError::OtherMesh { labelled: 2, .. })),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn a_painting_counts_its_parts_from_its_highest_number() {
+    let painted = Segments::new(vec![0, 2, 1, 2]);
+    assert_eq!(painted.count(), 3);
+    assert_eq!(
+        Segments::new(Vec::new()).count(),
+        0,
+        "nothing painted, no part"
+    );
 }

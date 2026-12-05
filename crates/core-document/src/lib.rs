@@ -42,7 +42,7 @@ pub use orient::{
 };
 pub use parts::{
     CutSeams, PartsAsked, PartsLoop, Seam, cut_into_parts, found_loops, joinable_parts,
-    loops_between, painted_at, parts_mesh, read_shape,
+    loops_between, loops_of, painted_at, parts_mesh, read_shape,
 };
 pub use piece::{Piece, Role};
 pub use placement::{

@@ -51,7 +51,7 @@ pub use hash::{FastHasher, FastMap, FastSet};
 pub use hull::{convex_hull, fitting_turn};
 pub use intersect::{Crossing, PlacedMesh, placed_crossings, self_intersections};
 pub use mend::{MendMethod, MendSettings, Mended, mend};
-pub use mesh::Mesh;
+pub use mesh::{Mesh, aabb_of, triangle_aabb};
 pub use orient::{Orientation, orient_outward};
 pub use primitives::{
     ball, cuboid, cylinder, extrude, oriented_box, prism, revolve, segments_for, turns,

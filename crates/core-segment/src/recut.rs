@@ -6,7 +6,7 @@ use std::ops::ControlFlow;
 
 use core_geometry::{
     Adjacency, Bvh, Components, FastMap, FastSet, Mat4, Mesh, Scalar, SurfacePoint, Vec3,
-    surface_path,
+    cell_of_point, cells_around, surface_path,
 };
 
 /// No side yet: a face the new line crosses, or one of a part cut off before.
@@ -15,6 +15,9 @@ const NONE: u32 = u32::MAX;
 /// The share of both sides one group holds where the line let them through: what it still
 /// closes off is a sliver.
 const LEAKED: f64 = 0.98;
+
+/// The least cell of the grid a moved cut's old points are matched to the border in, mm.
+const MIN_CELL_MM: Scalar = 1e-3;
 
 /// A cut that was moved.
 #[derive(Debug, Clone, PartialEq)]
@@ -25,10 +28,16 @@ pub struct MovedCut {
     pub gone: Vec<u32>,
     /// Points on the border it ran along until now.
     pub was: Vec<Vec3>,
-    /// The line as it runs over the surface now.
+    /// The line as it runs over the surface now, walked: a point on each edge it crosses, so
+    /// each segment's middle lies in the face it crosses.
     pub line: Vec<Vec3>,
     /// Whether the line closes; an arc ends on the parts gone.
     pub closed: bool,
+}
+
+/// The corner of the least distance among `offs`, the lower on a tie.
+fn nearest(offs: impl Iterator<Item = (Scalar, u32)>) -> Option<u32> {
+    (offs.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))).map(|(_, at)| at)
 }
 
 /// The faces of `mesh`, painted as `part_of_face` says, that change part for `cut`, each with
@@ -103,21 +112,38 @@ impl Sides<'_> {
         for [from, to] in &edges {
             chains.union(number[from], number[to]);
         }
-        let off_mm = |corner: u32| {
-            let at = self.at(corner);
-            let off = self.cut.was.iter().map(|was| was.distance_squared(at));
-            off.fold(Scalar::INFINITY, Scalar::min)
-        };
-        let nearest = (number.keys())
-            .map(|corner| (off_mm(*corner), *corner))
-            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        let Some((_, corner)) = nearest else {
+        let Some(corner) = self.nearest_corner(&edges, &number.keys().copied().collect::<Vec<_>>())
+        else {
             return FastSet::default();
         };
         let chain = chains.find(number[&corner]);
         (edges.into_iter())
             .filter(|[from, _]| chains.find(number[from]) == chain)
             .collect()
+    }
+
+    /// The corner of `corners`, ends of `edges`, nearest a point the cut ran along, through a
+    /// grid an edge long: those points lie on the border, so one is always a cell away.
+    fn nearest_corner(&self, edges: &[[u32; 2]], corners: &[u32]) -> Option<u32> {
+        let longest = edges
+            .iter()
+            .map(|[from, to]| self.at(*from).distance(self.at(*to)));
+        let cell_mm = longest.fold(MIN_CELL_MM, Scalar::max);
+        let mut grid: FastMap<[i32; 3], Vec<u32>> = FastMap::default();
+        for corner in corners {
+            let cell = cell_of_point(self.at(*corner), cell_mm);
+            grid.entry(cell).or_default().push(*corner);
+        }
+        let near = |was: &Vec3| {
+            let cells = cells_around(cell_of_point(*was, cell_mm));
+            cells.filter_map(|cell| grid.get(&cell)).flatten().copied()
+        };
+        let off = |was: &Vec3, at: u32| (was.distance_squared(self.at(at)), at);
+        let gridded = (self.cut.was.iter()).flat_map(|was| near(was).map(move |at| off(was, at)));
+        nearest(gridded).or_else(|| {
+            let every = self.cut.was.iter();
+            nearest(every.flat_map(|was| corners.iter().map(move |at| off(was, *at))))
+        })
     }
 
     /// The faces the new line crosses, an arc's carried on to the parts gone.

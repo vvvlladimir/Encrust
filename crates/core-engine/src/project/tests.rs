@@ -1,8 +1,8 @@
 use std::io::Cursor;
 
 use super::*;
-use core_geometry::{Mat3, Vec3};
-use core_volume::InfillPattern;
+use core_geometry::{LineShape, Mat3, Vec3};
+use core_volume::{InfillPattern, PartSettings};
 
 /// A plate of `objects` models, each hollowed, so every part of the format is in it:
 /// a manifest, a source mesh and a shell beside it.

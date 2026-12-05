@@ -121,14 +121,16 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0471](0471-fixings-on-a-curved-seam-stand-the-way-it-comes-apart.md) | Stand every fixing on a curved seam the one way its halves come apart | Proposed; its way apart amended by 0480 |
 | [0473](0473-a-loop-is-cut-by-splitting-the-models-own-triangles.md) | Cut along a loop by splitting the model's own triangles along a smooth sheet | Proposed; amended by 0477; its split and cap superseded by 0478 |
 | [0472](0472-a-figure-is-painted-into-parts-by-a-merge-tree-in-core-segment.md) | Paint a figure into parts by a merge tree over patches, in `core-segment`, and cut them off along loops | Proposed; its painting superseded by 0474, its rings further in by 0478 |
-| [0474](0474-a-figure-is-painted-into-parts-by-its-spectrum-at-three-counts.md) | Paint a figure into parts by the spectrum of its patches, at three counts it offers | Proposed |
-| [0475](0475-joints-for-resin-in-eight-kinds-placed-by-hand-and-gauged.md) | Join a cut by eight kinds made for resin, placed by hand, fitted to the resin and gauged | Proposed; its gauge superseded by 0476 |
+| [0474](0474-a-figure-is-painted-into-parts-by-its-spectrum-at-three-counts.md) | Paint a figure into parts by the spectrum of its patches, at three counts it offers | Proposed; amended by 0481 |
+| [0475](0475-joints-for-resin-in-eight-kinds-placed-by-hand-and-gauged.md) | Join a cut by what cured resin needs: eight kinds, placed by hand, fitted to the resin | Proposed; its gauge superseded by 0476 |
 | [0476](0476-a-joint-stays-inside-the-model.md) | Keep a joint inside the model, with no gauge and no room for glue | Proposed |
 | [0477](0477-bodies-meet-where-they-share-room.md) | Keep a cut's cap inside the model, and take bodies to meet only where they share room | Proposed; its rings further in superseded by 0478 |
 | [0478](0478-a-loop-is-cut-along-its-own-line.md) | Cut a loop along its own line, and cap it on a field between the sides | Proposed |
-| [0479](0479-a-loop-is-cut-on-the-region-round-it.md) | Cut a loop on the region round it, not the whole piece | Deprecated |
-| [0480](0480-a-joint-is-sized-and-placed-by-what-holds.md) | Size and place a joint by what holds, and pull a curved seam the way it comes apart | Proposed |
+| [0479](0479-a-loop-is-cut-on-the-region-round-it.md) | Cut a loop on the region round it, not the whole piece | Accepted |
+| [0480](0480-a-joint-is-sized-and-placed-by-what-holds.md) | Size and place a joint by what holds, and pull a curved seam the way it comes apart | Proposed; amended by 0481 |
 | [0481](0481-a-part-comes-off-along-one-loop-that-takes-a-joint.md) | Paint a part only where it comes off along one loop that takes a joint | Proposed |
+| [0482](0482-parts-are-joined-after-every-cut-on-the-seams-read.md) | Join parts after every cut, on the seams the Joints step read | Proposed |
+| [0483](0483-a-loop-given-carries-its-own-joint.md) | Give a loop to cut into parts its own joint, and write out the loops found | Proposed |
 | [0308](0308-a-relief-reads-its-grey-and-holds-level-faces.md) | Read a relief's grey and hold its level faces in the press | Accepted |
 | [0309](0309-ship-a-dozen-height-maps-in-the-window.md) | Ship a dozen height maps in the window | Accepted |
 | [0310](0310-a-field-is-moved-as-it-is-built-and-flat-faces-collapse.md) | Move a relief's field as it is built, and collapse faces with no area | Accepted |

@@ -26,11 +26,58 @@ pub struct Segmentation {
     spectrum: Spectrum,
 }
 
+/// How many parts a painting comes to: the fewest, the middle or the most it offers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PartCount {
+    Fewest,
+    Middle,
+    Most,
+}
+
+impl PartCount {
+    /// Every count, the fewest first.
+    pub const ALL: [Self; 3] = [Self::Fewest, Self::Middle, Self::Most];
+
+    /// Its place in [`Self::ALL`].
+    pub fn index(self) -> usize {
+        self as usize
+    }
+}
+
 /// The part of every face of a mesh, numbered from 0, biggest part first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Segments {
-    pub part_of_face: Vec<u32>,
-    pub count: usize,
+    pub(crate) part_of_face: Vec<u32>,
+    pub(crate) count: usize,
+}
+
+impl Segments {
+    /// The part of every face, as many parts as the highest number and one.
+    pub fn new(part_of_face: Vec<u32>) -> Self {
+        let count = part_of_face
+            .iter()
+            .max()
+            .map_or(0, |most| *most as usize + 1);
+        Self {
+            part_of_face,
+            count,
+        }
+    }
+
+    /// The part of every face, by face.
+    pub fn part_of_face(&self) -> &[u32] {
+        &self.part_of_face
+    }
+
+    /// The part of every face, taken out.
+    pub fn into_part_of_face(self) -> Vec<u32> {
+        self.part_of_face
+    }
+
+    /// How many parts, numbered from 0.
+    pub fn count(&self) -> usize {
+        self.count
+    }
 }
 
 impl std::fmt::Debug for Segmentation {
@@ -75,11 +122,10 @@ impl Segmentation {
         self.spectrum.totals
     }
 
-    /// The parts at `step`, 0 the fewest to 2 the most, each coming off along one loop wide
-    /// enough for a joint. Seconds on a figure of a million faces: the borders are smoothed here.
-    /// [`SegmentError::GivenUp`] where `watch` says so.
-    pub fn parts(&self, step: usize, watch: Watch<'_>) -> Result<Segments, SegmentError> {
-        let (of_patch, _) = self.spectrum.parts(step, self.patches);
+    /// The parts at `count`, each coming off along one loop wide enough for a joint; seconds on
+    /// a million faces. [`SegmentError::GivenUp`] where `watch` says so.
+    pub fn parts(&self, count: PartCount, watch: Watch<'_>) -> Result<Segments, SegmentError> {
+        let (of_patch, _) = self.spectrum.parts(count, self.patches);
         let raw: Vec<u32> = (self.patch_of_face.iter())
             .map(|patch| of_patch[*patch as usize])
             .collect();

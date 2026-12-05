@@ -55,7 +55,7 @@ highest scores, then the most even steps. Each shell takes its share of a count 
 programming, never fewer than at the count below, so a higher precision only splits, before
 parts no single loop cuts off are joined. A shell
 under 0.5% of the surface is one part. `core_engine::project::PartsPrecision` names the three;
-`Segmentation::parts` takes its `step`.
+`Segmentation::parts` takes them as a `PartCount`.
 
 ## Seams
 
@@ -112,7 +112,7 @@ its line alone (ADR 0478). A loop that cuts nothing waits for one second try at 
 first loop of a ring does; one that fails then is in `Report::Parts::failed`. The pieces stand where they
 were cut, mended where unsound (ADR 0211), with loose dowels in a row beside them.
 
-Every loop is cut with nothing joined, as the Joints step reads the seams (`cut_plain`); then
+Every loop is cut with nothing joined, as the Joints step reads the seams (`cut_plain`, ADR 0482); then
 each seam's joint is planned on that seam and done to the parts its halves were cut into
 (`parts/joined.rs`, `work_planned`). A half's work goes to those of its parts whose surface
 comes within the work's bounding sphere; what it puts on goes to the nearest, less what the

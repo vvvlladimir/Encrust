@@ -78,22 +78,67 @@ fn narrowest_cone(normals: &[Vec3], start: Vec3) -> Option<Vec3> {
         .collect();
     let mut way = start.try_normalize()?;
     for step in 1..=STEPS {
-        faces.sort_unstable_by(|a, b| a.0.dot(way).total_cmp(&b.0.dot(way)));
-        let mut passed = 0.0;
-        let furthest = faces.iter().find(|(_, area)| {
-            passed += area;
-            passed > sliver
-        })?;
+        let furthest = first_past(&mut faces, way, sliver)?;
         way = way
-            .lerp(furthest.0, 1.0 / (step as Scalar + 1.0))
+            .lerp(furthest, 1.0 / (step as Scalar + 1.0))
             .try_normalize()?;
     }
     Some(way)
 }
 
+/// The normal of `faces` at which their area, taken furthest from `way` first, passes
+/// `sliver`: a weighted selection, linear in the faces where a sort is not.
+fn first_past(faces: &mut [(Vec3, Scalar)], way: Vec3, mut sliver: Scalar) -> Option<Vec3> {
+    let mut faces = faces;
+    loop {
+        if faces.is_empty() {
+            return None;
+        }
+        let middle = faces.len() / 2;
+        faces.select_nth_unstable_by(middle, |a, b| a.0.dot(way).total_cmp(&b.0.dot(way)));
+        let before: Scalar = faces[..middle].iter().map(|(_, area)| area).sum();
+        if before > sliver {
+            faces = &mut faces[..middle];
+        } else if before + faces[middle].1 > sliver {
+            return Some(faces[middle].0);
+        } else {
+            sliver -= before + faces[middle].1;
+            faces = &mut faces[middle + 1..];
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_normal_past_a_sliver_is_the_one_a_sort_finds() {
+        let mut faces: Vec<(Vec3, Scalar)> = (0..40)
+            .map(|at| {
+                let turn = at as Scalar * 0.37;
+                (
+                    Vec3::new(turn.cos(), turn.sin(), 0.3).normalize(),
+                    0.5 + (at % 7) as Scalar,
+                )
+            })
+            .collect();
+        let way = Vec3::new(0.2, 0.9, 0.4).normalize();
+        for sliver in [0.0, 3.0, 40.0, 150.0] {
+            let mut sorted = faces.clone();
+            sorted.sort_by(|a, b| a.0.dot(way).total_cmp(&b.0.dot(way)));
+            let mut passed = 0.0;
+            let by_sort = sorted.iter().find(|(_, area)| {
+                passed += area;
+                passed > sliver
+            });
+            assert_eq!(
+                first_past(&mut faces, way, sliver),
+                by_sort.map(|(at, _)| *at),
+                "{sliver}"
+            );
+        }
+    }
 
     /// Two faces of a roof, one leaning 37° off up and one 53° off sideways and down a little.
     fn roof() -> [Vec3; 2] {

@@ -12,7 +12,7 @@ fn solid(mesh: &Mesh) -> Solid {
     Solid::new(mesh).expect("a ball or a bar is a solid")
 }
 
-fn benchmarks(c: &mut Criterion) {
+fn parting_off(c: &mut Criterion) {
     // Two 20 mm balls, about a quarter of a million faces, joined by a 4 mm bar.
     let left = ball(Vec3::ZERO, 20.0, 256, 256);
     let right = ball(Vec3::new(60.0, 0.0, 0.0), 20.0, 256, 256);
@@ -46,22 +46,24 @@ fn benchmarks(c: &mut Criterion) {
         });
     });
     group.finish();
+}
 
-    // A loop round a 20 mm ball 10 mm above its middle.
-    let around: Vec<Vec3> = (0..24)
-        .map(|step| {
-            let turn = std::f32::consts::TAU * step as Scalar / 24.0;
-            Vec3::new(
-                300.0_f32.sqrt() * turn.cos(),
-                300.0_f32.sqrt() * turn.sin(),
-                10.0,
-            )
-        })
-        .collect();
-    let line = CutLine {
-        points: around,
+/// A level loop of 24 points round a 20 mm ball at the origin, `height_mm` up.
+fn level_loop(height_mm: Scalar) -> CutLine {
+    let across = (400.0 - height_mm * height_mm).sqrt();
+    CutLine {
+        points: (0..24)
+            .map(|step| {
+                let turn = std::f32::consts::TAU * step as Scalar / 24.0;
+                Vec3::new(across * turn.cos(), across * turn.sin(), height_mm)
+            })
+            .collect(),
         shape: LineShape::Loop,
-    };
+    }
+}
+
+fn cutting_along(c: &mut Criterion) {
+    let line = level_loop(10.0);
     let mut group = c.benchmark_group("cut_along");
     group.sample_size(10);
     for (name, rings) in [
@@ -77,16 +79,7 @@ fn benchmarks(c: &mut Criterion) {
     }
     // A loop 5.6 mm across 19.8 mm up a 20 mm ball, as a limb's loop on a body: what of a
     // cut grows with the body and not the loop (ADR 0479).
-    let small = CutLine {
-        points: (0..24)
-            .map(|step| {
-                let turn = std::f32::consts::TAU * step as Scalar / 24.0;
-                let across = (400.0_f32 - 19.8 * 19.8).sqrt();
-                Vec3::new(across * turn.cos(), across * turn.sin(), 19.8)
-            })
-            .collect(),
-        shape: LineShape::Loop,
-    };
+    let small = level_loop(19.8);
     let globe = ball(Vec3::ZERO, 20.0, 708, 708);
     group.bench_function("a small loop near the top of a ball of 1M faces", |b| {
         b.iter(|| cut_along(&globe, &small, Cancel::never()).expect("the loop goes round the top"));
@@ -94,5 +87,5 @@ fn benchmarks(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(parts, benchmarks);
+criterion_group!(parts, parting_off, cutting_along);
 criterion_main!(parts);

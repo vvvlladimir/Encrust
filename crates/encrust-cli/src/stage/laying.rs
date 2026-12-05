@@ -49,7 +49,7 @@ pub(super) fn shaped(
         .iter()
         .any(|(_, shaping)| shaping.import.transform.center);
     let printer = chosen.printer.as_ref();
-    let pieces = job.model.makes_pieces();
+    let pieces = job.model.splits();
     let (edited, late) = if pieces {
         placed::split_at_pieces(&edited)
     } else {

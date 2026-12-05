@@ -134,7 +134,12 @@ pub type LoopsJob = Worker<Vec<PartsLoop>>;
 /// Starts finding the loops between the parts of `segments`, painted on `mesh`.
 pub fn spawn_loops(mesh: Arc<Mesh>, segments: Segments) -> LoopsJob {
     Worker::spawn(
-        move |_, _| pooled(|| loops_between(&mesh, &segments), |_| Vec::new()),
+        move |_, _| {
+            pooled(
+                || loops_between(&mesh, &segments).unwrap_or_default(),
+                |_| Vec::new(),
+            )
+        },
         Vec::new,
     )
 }
@@ -187,13 +192,20 @@ pub fn spawn_recut(paintable: &Paintable, part_of_face: Vec<u32>, cut: MovedCut)
     Worker::spawn(move |_, _| pooled(recut, |_| None), || None)
 }
 
+/// What a cut into parts cuts along, and what joins each seam: its own joint where set, else
+/// that of every seam.
+#[derive(Debug, Clone)]
+pub struct PartsCut {
+    pub cuts: PartCuts,
+    pub joints: Joints,
+    pub own_joints: Vec<Option<Joints>>,
+}
+
 /// One model to cut into parts, and how.
 pub struct PartsRequest {
     pub id: ObjectId,
     pub model: CutModel,
-    pub cuts: PartCuts,
-    pub joints: Joints,
-    pub own_joints: Vec<Option<Joints>>,
+    pub cut: PartsCut,
 }
 
 /// How a cut into parts ended.
@@ -223,9 +235,9 @@ pub fn spawn_parts(request: PartsRequest) -> PartsJob {
 fn parted(request: &PartsRequest, stop: &AtomicBool, progress: &Progress) -> PartsOutcome {
     let asked = || stop.load(Relaxed);
     let parts = PartsAsked {
-        cuts: &request.cuts,
-        joints: request.joints.clone(),
-        own_joints: &request.own_joints,
+        cuts: &request.cut.cuts,
+        joints: request.cut.joints.clone(),
+        own_joints: &request.cut.own_joints,
     };
     let cancel = Cancel::when(&asked).reporting(progress);
     match cut_into_parts(&request.model, &parts, cancel, request.id) {

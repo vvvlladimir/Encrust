@@ -13,9 +13,8 @@ pub(crate) fn fill_rings(rings: Vec<Vec<u32>>, flat: &[Vec2]) -> Vec<[u32; 3]> {
             (ring, area)
         })
         .collect();
-    // The outside of the section winds one way and its holes the other. Which way
-    // that is comes from the mesh, so it is read off the largest ring rather than
-    // assumed.
+    // The outside winds one way and its holes the other; which way comes from the mesh, so it
+    // is read off the largest ring.
     let outward = rings
         .iter()
         .max_by(|a, b| a.1.abs().total_cmp(&b.1.abs()))

@@ -1,6 +1,6 @@
 # 0479. Cut a loop on the region round it, not the whole piece
 
-- **Status:** Deprecated: built and measured, it did not pay (see Consequences); not landed
+- **Status:** Accepted: landed after all, with the cut along crossed edges (`sever/region.rs`); the measurements below stand
 - **Date:** 2026-12-02
 
 ## Context
