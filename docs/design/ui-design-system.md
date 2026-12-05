@@ -59,7 +59,7 @@ warm grey `support` and a `support_tint` per group after it, `selected`, `unsoun
 the translucent `blocker` and the red `trapped` the space resin cannot leave is painted
 with, `painted` and `blocked`, the rose `shown` a clean surface keeps supports off, the `fault` the Repair tool marks the finding in view with and the `fault_rest` the others, nearer the plate than it, the magenta `fault_picked` of an open edge picked to be bridged, the `section_cap` and the `section_wash` behind it, the
 `overhang` a leaning face is marked with, the `outside` of what stands past the build
-volume, the full red `meets` of the seam where models meet, the `gizmo` handles, the plate's `grid_minor` and `grid_major`, the translucent
+volume, the full red `meets` of the seam where models meet, the full red `refused` of a cut left plain and a fixing that cannot stand, the `gizmo` handles, the plate's `grid_minor` and `grid_major`, the translucent
 `plate_border` and `volume`, the `plate` the plate is filled with, the dashed `section_frame`, the three `plate_axis` arrows, the
 `shadow` the models cast, and the `light` they are lit by: a sky and a ground, a key and a
 fill, with the directions the two lights travel. It is separate from the `Palette` because
@@ -158,7 +158,7 @@ paints from tokens only.
 | `answered_row` | A kind already answered: a tick in `ok`, its name in `text_mid`, what was done small at the right cut to fit and read whole on hover, a small Undo where it is the latest edit |
 | `summary_button` | A card opening a view of its own: a glyph in the colour of what it found, a title, a line, a chevron |
 | `picture_square` | A square of a picture, or an empty raised one, a caret on a dark disc saying a click opens more: the relief's picture |
-| `notice` | A verdict in a block: a glyph in its colour, the verdict in plain ink, what to do under it; no stripe |
+| `notice`, `notice_go` | A verdict in a block: a glyph in its colour, the verdict in plain ink, what to do under it; no stripe; `notice_go` goes to what it is about on a click, the pointing hand over it |
 | `notice_card`, `job_notice` | A notice over the stage's foot, 40 tall and at most 440 wide: the glyph alone coloured, the words with an optional small line under them, one action washed in the accent and a close; a job's turning glyph, share done, quiet Cancel and bar |
 | `run_box`, `RunState` | A run in the place of the picker that started it, a dropdown's box and padding: washed in `accent_wash` to the share done, the turning glyph, the pause glyph in `accent_soft` or the warning glyph in `danger` with a `danger` edge, the words cut to fit and read whole on hover, the percent at the right |
 | `hint_bar` | How to work the viewport with the tool in hand: a pill over the stage under the tool row, a key in `text_high` then what it does, pairs split by a rule; short of room, the keys alone as glyphs, what each does on hover |
@@ -172,7 +172,7 @@ paints from tokens only.
 | `boxed` | A box set into a page on `raised` ringed in a hairline, 14 inside: a release found |
 | `release_hero`, `steps` | The release a sheet offers: its name, the line under it; the install's steps in a row, done ticked in `ok`, the one under way in the accent |
 | `dropdown_search_menu` | A `dropdown_menu` a click inside keeps open, headed by a field that filters its rows: the text tool's font families |
-| `picker_row` | A `dropdown` under a `field_label` of its own, for a choice too long for a field box |
+| `choice_row`, `picker_row` | A named choice on one line, a `dropdown` with no glyph at a field box's width; or under a `field_label` of its own, for a choice too long for it |
 | `primary_button` | The one action a screen is for: its words alone, in Medium, `on_accent` on `accent`, no glyph — the tool's glyph already heads the card; unusable, it is the raised button's off look, bordered in `line`. There is never a second in view |
 | `companion_button` | A second action beside the primary, raised rather than accented and as tall |
 | `inline_button` | A button as wide as what it says, in a row of several |
@@ -219,7 +219,7 @@ paints from tokens only.
 | `text_box` | The shape of every box text is typed in: `FIELD_H` tall, as a button is, the text centred in it |
 | `text_area`, `text_block` | Several lines typed into a full-width `sunken` box under its `field_label`; text shown to be read whole, in the code face on `base` in a hairline box as tall as the text, scrolling with what holds it |
 | `number_row`, `count_row` | The name on the left, a `FIELD_W` box on the right with the unit inside it after the figure, in a slot as wide as the widest short unit, so a column's figures stand on one line |
-| `carried_row` | A `number_row` the window changed for the user: its name in `warn` and a button that puts the old value back |
+| `carried_row`, `offered_row` | A `number_row` the window changed for the user: its name in `warn` and a button that puts the old value back; or whose value does not fit where it goes, a button named by what would fit taking it, the value as typed until then |
 | `limited_row`, `limit_verdict` | A `number_row` held to a machine's limit (ADR 0368): its box takes only what the machine takes, a value that strays is boxed in `danger` with the span under it |
 | `colour_field` | A `FIELD_H` swatch of a colour over a checkerboard; a click opens a picker: a saturation and value square, a hue strip, an opacity strip over the checkerboard, and the colour as `#RRGGBBAA` beside its opacity |
 | `text_row`, `address_field` | A named line of text; the box an IP address is typed in |
@@ -293,7 +293,7 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Points, planes | `LINE_SEGMENT`, `PARALLELOGRAM` |
 | Pick, place, paint, shape | `CURSOR`, `PLUS`, `PAINT_BRUSH`, `WRENCH` |
 | Texture, text, combine | `CHECKERBOARD`, `TEXT_T`, `UNITE` |
-| Split | `SPLIT_HORIZONTAL` |
+| A cut's line, its parts | `LINE_SEGMENTS`, `PUZZLE_PIECE` |
 | Preset, save | `BOOKMARK_SIMPLE`, `FLOPPY_DISK` |
 | Leads to another window | `ARROW_UP_RIGHT` |
 | Warning, error, job, armed | `WARNING`, `WARNING_OCTAGON`, `CIRCLE_NOTCH`, `QUESTION` |

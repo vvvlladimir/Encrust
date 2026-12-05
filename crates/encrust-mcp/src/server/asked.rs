@@ -1,14 +1,14 @@
 //! What a revision asks of the plate beyond the one before it, as edits of the job's model
 //! (ADR 0456): mended, repaired, pressed, sized, turned, labelled, split, cut, then finished.
 
-use core_edit::{Edit, ObjectId, OrientAim, bridge_edges};
+use core_edit::{Drift, Edit, ObjectId, OrientAim, bridge_edges};
 use serde_json::{Value, json};
 
 use crate::recipe::{Goal, Mend, Modelling, Pose, Recipe, Relief, Repair};
 
 /// What the check of a revision reports for the edits: the turn its search chose, the resin's fit
 /// drift, the printer's usable area as its low corner and size, mm, and how the model stood.
-pub type Checked = (Option<[f32; 3]>, Option<f32>, Option<Area>, Stood);
+pub type Checked = (Option<[f32; 3]>, Option<Drift>, Option<Area>, Stood);
 
 /// Whether the model stood on supports and whether it was hollowed, as a check reports them.
 pub type Stood = (bool, bool);
@@ -17,12 +17,13 @@ pub type Stood = (bool, bool);
 pub type Area = ([f32; 2], [f32; 2]);
 
 /// The edits `recipe` asks beyond `earlier` of `object`, `None` where one is no edit yet; the
-/// check's turn and resin fit drift (`slicing.fit_drift_mm`) let a pose and a plug gap be one.
+/// check's turn and resin fit drift (`slicing.fit_drift_mm`) let a pose, a plug gap
+/// and a joint be one.
 pub fn asked_after_check(
     recipe: &Recipe,
     earlier: &Recipe,
     object: ObjectId,
-    (chosen_deg, fit_drift_mm, area_mm, stood): Checked,
+    (chosen_deg, drift, area_mm, stood): Checked,
 ) -> Option<Vec<Edit>> {
     if !plate_alike(recipe, earlier) {
         return None;
@@ -50,14 +51,18 @@ pub fn asked_after_check(
     asked.extend(modelled(
         recipe.modelling.as_ref(),
         earlier.modelling.as_ref(),
-        object,
+        (object, drift),
     )?);
     // A turn and a relief go after a scale and before a label, laid where the model stands.
     let mut at = (asked.iter())
         .position(|edit| {
             matches!(
                 edit,
-                Edit::Label { .. } | Edit::Split { .. } | Edit::PartOff { .. } | Edit::Cut { .. }
+                Edit::Label { .. }
+                    | Edit::Split { .. }
+                    | Edit::PartOff { .. }
+                    | Edit::Cut { .. }
+                    | Edit::CutAlong { .. }
             )
         })
         .unwrap_or(asked.len());
@@ -83,7 +88,7 @@ pub fn asked_after_check(
         recipe,
         earlier,
         object,
-        (fit_drift_mm, turned_from),
+        (drift.map(|drift| drift.fit_mm), turned_from),
     )?);
     if arrange_asked(recipe, earlier, &asked) {
         let (low_mm, plate_mm) = area_mm?;
@@ -103,7 +108,7 @@ fn arrange_asked(recipe: &Recipe, earlier: &Recipe, asked: &[Edit]) -> bool {
     let pieces = (asked.iter()).any(|edit| {
         matches!(
             edit,
-            Edit::Cut { .. } | Edit::Split { .. } | Edit::PartOff { .. }
+            Edit::Cut { .. } | Edit::CutAlong { .. } | Edit::Split { .. } | Edit::PartOff { .. }
         )
     });
     wants(recipe) && (pieces || !wants(earlier))
@@ -195,12 +200,12 @@ fn plate_alike(recipe: &Recipe, earlier: &Recipe) -> bool {
         && joined(recipe.modelling.as_ref()) == joined(earlier.modelling.as_ref())
 }
 
-/// The modelling edits in the command line's order: scale, label, cut, then split or part-off;
+/// The modelling edits in the command line's order: scale, label, cut, parts, then split or part-off;
 /// `None` where one asked earlier is taken back, which no edit undoes.
 fn modelled(
     now: Option<&Modelling>,
     then: Option<&Modelling>,
-    object: ObjectId,
+    (object, drift): (ObjectId, Option<Drift>),
 ) -> Option<Vec<Edit>> {
     let blank = Modelling::default();
     let (now, then) = (now.unwrap_or(&blank), then.unwrap_or(&blank));
@@ -236,7 +241,13 @@ fn modelled(
         }))?);
     }
     if now.cut != then.cut {
-        asked.push(now.cut.as_ref()?.edit(object));
+        asked.push(now.cut.as_ref()?.edit(object, drift)?);
+    }
+    if now.cut_along != then.cut_along {
+        asked.push(now.cut_along.as_ref()?.edit(object, drift)?);
+    }
+    if now.parts != then.parts {
+        asked.push(now.parts.as_ref()?.edit(object, drift)?);
     }
     if now.split_smallest_mm3 != then.split_smallest_mm3 {
         asked.push(Edit::Split {

@@ -82,6 +82,36 @@ pub fn carried_row(
     carried
 }
 
+/// A named number that does not fit where it goes: while `offer` is `Some`, its label is in the
+/// warning colour and a button beside it, named by the offer, is there to take what fits.
+/// Answers whether it was pressed.
+#[allow(clippy::too_many_arguments)]
+pub fn offered_row(
+    ui: &mut Ui,
+    label: &str,
+    value: &mut Scalar,
+    unit: &str,
+    speed: f64,
+    range: RangeInclusive<Scalar>,
+    decimals: usize,
+    offer: Option<&str>,
+) -> bool {
+    let Some(offer) = offer else {
+        number_row(ui, label, value, unit, speed, range, decimals);
+        return false;
+    };
+    labelled(ui, label, theme::colors().warn, "", |ui| {
+        let field = Field {
+            name: label,
+            unit,
+            width: theme::FIELD_W,
+            flagged: false,
+        };
+        boxed_field(ui, &field, value, speed, range, Some(decimals));
+        icon_button(ui, icon::AUTO_ORIENT, offer).clicked()
+    })
+}
+
 /// A named whole number, laid out like `number_row`: pixel counts and layer counts.
 pub fn count_row(
     ui: &mut Ui,
@@ -108,6 +138,18 @@ pub fn picker_row(ui: &mut Ui, label: &str, glyph: &str, chosen: &str) -> egui::
     ui.add_space(4.0);
     let face = crate::ui::widgets::DropdownFace::plain(glyph, chosen);
     crate::ui::widgets::dropdown(ui, &face, ui.available_width())
+}
+
+/// A named choice laid out like `number_row`: a `dropdown` of a field box's width, with no
+/// glyph, which would leave a word no room.
+pub fn choice_row(ui: &mut Ui, label: &str, chosen: &str) -> egui::Response {
+    let face = crate::ui::widgets::DropdownFace {
+        lead: None,
+        ..crate::ui::widgets::DropdownFace::plain("", chosen)
+    };
+    labelled(ui, label, theme::colors().text_mid, "", |ui| {
+        crate::ui::widgets::dropdown(ui, &face, theme::FIELD_W)
+    })
 }
 
 pub(in crate::ui::widgets) fn row(

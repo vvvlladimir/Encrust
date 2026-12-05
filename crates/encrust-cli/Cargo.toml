@@ -30,6 +30,11 @@ path = "src/bin/orient_lab/main.rs"
 name = "support-lab"
 path = "src/bin/support_lab/main.rs"
 
+# A bench for joints: each seam of a model cut into parts, its time and what it takes.
+[[bin]]
+name = "joint-lab"
+path = "src/bin/joint_lab.rs"
+
 # A bench for language models: each model prepared by the autopilot and by chat clients
 # over encrust-mcp, scored alike.
 [[bin]]

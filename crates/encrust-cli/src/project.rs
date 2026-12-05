@@ -234,6 +234,7 @@ pub(crate) fn stage(
                 meets: Vec::new(),
                 prepared: None,
                 recipe: None,
+                joint: None,
                 placed: Some(object.transform),
             })
             .collect(),

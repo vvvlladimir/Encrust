@@ -265,7 +265,12 @@ fn a_drain_search_with_channels_and_plugs_is_a_drain_a_channel_each_and_plugs() 
         &recipe,
         &bare(),
         MODEL,
-        (None, Some(0.0), None, (false, false)),
+        (
+            None,
+            Some(core_edit::Drift::default()),
+            None,
+            (false, false),
+        ),
     )
     .expect("a search, a channel and plugs are edits");
     assert!(
@@ -487,7 +492,15 @@ fn a_plug_gap_is_the_typed_gap_less_the_resins_fit_drift() {
             recipe,
             &bare(),
             MODEL,
-            (None, Some(0.05), None, (false, false)),
+            (
+                None,
+                Some(core_edit::Drift {
+                    hole_mm: 0.02,
+                    fit_mm: 0.05,
+                }),
+                None,
+                (false, false),
+            ),
         )
         .expect("holes and plugs are edits");
         match asked.last() {
@@ -640,7 +653,18 @@ fn a_cut_upright_with_sized_dowels_is_that_edit() {
         ),
         ..Modelling::default()
     });
-    let asked = asked_edits(&recipe, &bare(), MODEL).expect("a cut is an edit");
+    let checked = |drift| (None, drift, None, (false, false));
+    assert_eq!(
+        asked_after_check(&recipe, &bare(), MODEL, checked(None)),
+        None,
+        "with the resin's drift not known a joint is no edit yet"
+    );
+    let drift = core_edit::Drift {
+        hole_mm: 0.02,
+        fit_mm: 0.05,
+    };
+    let asked =
+        asked_after_check(&recipe, &bare(), MODEL, checked(Some(drift))).expect("a cut is an edit");
     let [
         Edit::Cut {
             joints, lay_flat, ..
@@ -651,6 +675,7 @@ fn a_cut_upright_with_sized_dowels_is_that_edit() {
     };
     assert!(!lay_flat, "the halves stand as cut");
     assert!(!joints.pegs.auto_size, "the pegs keep the size given");
+    assert_eq!(joints.drift, drift, "and are drawn for the resin");
 }
 
 #[test]

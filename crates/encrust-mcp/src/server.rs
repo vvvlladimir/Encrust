@@ -313,7 +313,8 @@ impl Server {
     }
 
     /// Sets the model's size and the modelling done to it — combined with others, labelled,
-    /// cut with a joint, split, a part cut off — and a texture pressed in; checks the result.
+    /// cut with a joint, split, a part cut off — and a texture pressed in; checks the result. `models[].joint`
+    /// says what of a cut's joint is not as asked, and the sizes that fit.
     #[tool(annotations(
         read_only_hint = false,
         destructive_hint = false,
@@ -325,7 +326,7 @@ impl Server {
             recipe.relief = set.relief;
             None
         });
-        Ok(answer(edited.await))
+        Ok(answer(Box::pin(edited).await))
     }
 
     /// Sets the repair the model gets and the faces and shells changed by hand, by the numbers

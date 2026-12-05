@@ -1,0 +1,29 @@
+[package]
+name = "core-segment"
+description = "A model's surface painted into the parts it would be cut into for printing, and the loops to cut them apart along."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+core-geometry.workspace = true
+rayon.workspace = true
+thiserror.workspace = true
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+core-csg.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "segment"
+harness = false
+
+[lints]
+workspace = true

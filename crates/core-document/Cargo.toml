@@ -18,6 +18,7 @@ core-geometry.workspace = true
 core-joint.workspace = true
 core-mesh-io.workspace = true
 core-plate.workspace = true
+core-segment.workspace = true
 core-slicer.workspace = true
 core-supports.workspace = true
 core-text.workspace = true

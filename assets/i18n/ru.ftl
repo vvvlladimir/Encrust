@@ -28,6 +28,7 @@ unit-mm = мм
 unit-mm2 = мм²
 unit-mm3 = мм³
 unit-mm-min = мм/мин
+unit-percent = %
 unit-um = мкм
 unit-px = пикс.
 unit-s = с
@@ -91,7 +92,6 @@ general-open-folder = Открыть папку
 ## panels/inspector/cut.rs
 
 cut-plane = Плоскость
-cut-fact = { $axis } { $height } мм
 cut-select-model = Выберите модель для разреза.
 cut-height = Высота
 cut-offset = Смещение
@@ -110,9 +110,59 @@ cut-joint-dowels-note = Гнёзда в обеих половинах и дюб�
 cut-joint-pins-note = Штифты стоят на нижней половине и входят в гнёзда верхней.
 cut-joint-magnets-note = В каждой половине гнездо под каждый дисковый магнит, чтобы вклеить его.
 cut-joint-key-note = Выступ по грани разреза нижней половины входит в паз верхней — для стенок, слишком тонких для штифта.
+cut-joint-frustum = Конусы
+cut-joint-rod = Металлический стержень
+cut-joint-dovetail = Ласточкин хвост
+cut-joint-ball = Шарнир
+cut-joint-frustum-note = Штифты, сужающиеся к концу: сами центрируют половины при сборке и печатаются без нависаний.
+cut-joint-rod-note = В каждой половине отверстие под кусок латунного стержня или скрепки. Самое прочное соединение для тонкой конечности, где штифт из смолы сломался бы.
+cut-joint-dovetail-note = Рельс поперёк грани разреза, сверху шире. Половины задвигаются вдоль него со стороны открытого конца паза. Только для плоского разреза.
+cut-joint-ball-note = Шар на одной половине держится в чашке другой, поэтому часть можно поворачивать и наклонять.
+cut-profile = Профиль
+cut-profile-note = Контур крепления, если смотреть вдоль его оси. Любой, кроме круглого, не даёт половинам проворачиваться на одном креплении.
+cut-profile-round = Круг
+# A circle with one side cut flat, like the letter D.
+cut-profile-d = D-образный
+cut-profile-hexagon = 6-угольник
+cut-profile-square = Квадрат
+cut-profile-triangle = Треугольник
+cut-rotation = Поворот
+cut-rod-depth = Глубина в половине
+cut-depth = Глубина
+# How far the sides of a cone lean in.
+cut-taper = Сужение
+cut-taper-note = Насколько стенки конуса наклонены внутрь от вертикали.
+# How far the sides of a dovetail lean out.
+cut-flank = Угол боков
+cut-direction = Направление
+cut-direction-note = Насколько рельс повёрнут от длинной стороны грани разреза.
+cut-swing = Наклон
+cut-swing-note = На сколько часть наклоняется на шаре. При 0 она только вращается; при большем угле грань разреза срезается наискось, чтобы освободить место.
+cut-grip = Охват
+cut-grip-note = Какая доля высоты шара находится в чашке. Чем больше, тем крепче держит, но тем труднее вставить.
+cut-clearance-note = Зазор задаётся с каждой стороны. Если компенсация допусков смолы выключена, зазор уменьшается на собственные поправки смолы, и посадка печатается такой, как задана.
+cut-joint-flip = На верхней половине
+cut-joint-flip-note = Всё, что стоит на нижней половине, встаёт на верхнюю. При разрезе по линии верхняя половина — отрезанная часть.
+cut-place-by-hand = Расставить вручную
+cut-place-by-hand-note = Щёлкните шов, чтобы добавить крепление; перетащите крепление, чтобы передвинуть его; щёлкните его с Alt, чтобы убрать. Красное не помещается там, где стоит, и будет пропущено.
+# $lengths is one length, or several apart by a dot, each with its unit.
+cut-rod-length =
+    { $count ->
+        [one] { $count } кусок: { $lengths }
+        [few] { $count } куска: { $lengths }
+       *[many] { $count } кусков: { $lengths }
+    }
+# One line of a list; $why is one of the four below.
+cut-spot-refused = Крепление { $index }: { $why }
+cut-spot-off-face = вне грани разреза
+cut-spot-at-edge = слишком близко к краю
+cut-spot-crowded = слишком близко к другому
+cut-spot-shallow = здесь не хватает глубины
 cut-per-piece = На кусок
 cut-auto-size = Размер по сечению
 cut-auto-size-note = Каждый кусок сечения получает штифты такой толщины, какая в нём помещается.
+cut-auto-built = Итоговый размер
+cut-auto-built-size = { $diameter } × { $length } мм
 cut-diameter = Диаметр
 cut-length = Длина
 cut-thickness = Толщина
@@ -129,9 +179,30 @@ cut-parts-unmark = Убрать метку
 cut-parts-mark-note = Если часть указана, «Разделить на части» отрезает её плоским срезом там, где она сужается к остальной модели, а остальную поверхность не трогает.
 cut-parts-smallest = Наименьшая часть
 cut-parts-smallest-note = Кусок меньше этого присоединяется к части, которой касается, или отбрасывается, если не касается ни одной.
+cut-fit-none = Соединение здесь не помещается
+cut-fit-none-why = Модель будет разрезана без него.
+cut-fit-try-key = Попробуйте шпонку: ей может хватить места.
+cut-fit-unjoined = Здесь половины не соединить
+cut-fit-changed = Соединение будет не таким, как задано
+cut-fit-fewer-why = Для остальных нет места.
+
+# Подсказки кнопки рядом с размером, при котором помещается меньше креплений, чем задано.
+cut-fit-take = Задать { $value } — наибольший размер, который помещается
+cut-fit-take-all = Задать оба наибольших размера, которые помещаются
+cut-without-joint = Модель будет разрезана без соединения. Отмена вернёт исходную.
 cut-replaces = Вместо одной модели появятся две. Отмена вернёт исходную.
 cut-cut = Разрезать
 cut-split = Разделить
+# Кнопка инструмента «Разрез» в режиме «Части»: сразу разрезать модель на все её части.
+cut-parts-cut-all =
+    { $count ->
+        [one] Разрезать на { $count } часть
+        [few] Разрезать на { $count } части
+       *[many] Разрезать на { $count } частей
+    }
+cut-parts-unpainted = Модель ещё раскрашивается по частям.
+cut-parts-no-cuts = Резать нечего: части нигде не граничат друг с другом.
+cut-parts-paint = Раскрасить по частям
 
 ## cut.rs
 
@@ -139,11 +210,23 @@ cut-nothing-selected = для разреза ничего не выбрано
 cut-no-direction = у плоскости разреза нет направления
 cut-misses = плоскость не пересекает { $name }, резать нечего
 cut-undrilled = отверстия в { $name } нельзя точно перенести на половины, и они бы пропали
+cut-parts-paint-cancelled = Раскраска отменена
 cut-lower-name = { $name } (нижняя)
 cut-upper-name = { $name } (верхняя)
 cut-part-name = { $name } (часть { $index })
 cut-dowel-name = { $name } (дюбель { $index })
 cut-no-room-for-joint = На грани разреза нет места для соединения.
+# Вердикт под размерами соединения до разреза и в уведомлении после него.
+cut-fit-some = Помещается { $placed } из { $asked } креплений.
+# Изменённый размер под названием его строки: «Высота: 1,50 мм вместо 2,00 мм».
+cut-fit-smaller = { $size }: { $built } вместо { $asked }
+cut-fit-thin-wall = Вокруг соединения остаётся стенка толщиной всего { $wall }.
+cut-fit-most = { $size }: помещается до { $value }
+cut-fit-most-together = { $size }: помещается до { $value }, если уменьшить и второй размер
+cut-fit-not-relief = половины нельзя разнять, потянув в одну сторону
+cut-fit-not-flat = ласточкину хвосту нужен плоский разрез
+cut-fit-no-tip = конус сходится в точку: при таком сужении и диаметре его высота не больше { $most }
+cut-fit-no-grip = чашка не удержит шар: при таком зазоре она должна охватывать не меньше { $least }% его высоты
 cut-joint-failed = Соединение не удалось встроить в половины, они оставлены без него: { $reason }
 # Each starts with a space: it follows the cut's position directly.
 cut-with-pins =
@@ -170,6 +253,30 @@ cut-with-key =
         [few] Шпонка идёт по { $count } кускам грани разреза.
        *[many] Шпонка идёт по { $count } кускам грани разреза.
     }
+cut-with-cones =
+    { $count ->
+        [one] Половины соединяет { $count } конус.
+        [few] Половины соединяют { $count } конуса.
+       *[many] Половины соединяют { $count } конусов.
+    }
+cut-with-rods =
+    { $count ->
+        [one] В обеих половинах отверстия под { $count } металлический стержень.
+        [few] В обеих половинах отверстия под { $count } металлических стержня.
+       *[many] В обеих половинах отверстия под { $count } металлических стержней.
+    }
+cut-with-dovetail =
+    { $count ->
+        [one] Ласточкин хвост соединяет { $count } кусок грани разреза.
+        [few] Ласточкин хвост соединяет { $count } куска грани разреза.
+       *[many] Ласточкин хвост соединяет { $count } кусков грани разреза.
+    }
+cut-with-balls =
+    { $count ->
+        [one] Половины соединяет { $count } шарнир.
+        [few] Половины соединяют { $count } шарнира.
+       *[many] Половины соединяют { $count } шарниров.
+    }
 cut-bare =
     { $count ->
         [one] На { $count } куске грани разреза не нашлось места для крепежа.
@@ -184,6 +291,19 @@ cut-done-open =
        *[many] Разрезано: { $name }; { $open } контуров разреза не замкнуты и оставлены без крышки
     }
 cut-nothing-to-split = для разделения ничего не выбрано
+cut-line-unfinished = Сначала нарисуйте линию на модели: две точки или три, чтобы замкнуть её.
+cut-line-misses = линия не оставляет ничего от { $name } по одну сторону, резать нечего
+cut-line-not-solid = { $name } — не замкнутое тело, а для разреза по линии оно нужно; сначала почините модель
+cut-line-done = { $name } разрезана по линии
+cut-line-too-few =
+    { $count ->
+        [one] линии нужна хотя бы { $count } отдельная точка
+        [few] линии нужны хотя бы { $count } отдельные точки
+       *[many] линии нужно хотя бы { $count } отдельных точек
+    }
+cut-line-crosses = линия пересекает сама себя; поставьте точку иначе
+cut-line-flat = петля не охватывает площади, поперёк которой можно резать
+cut-line-no-direction = у взгляда, под которым нарисована линия, нет направления
 cut-one-piece = { $name } — цельная деталь
 cut-split-done =
     { $count ->
@@ -213,12 +333,112 @@ cut-mended =
         [few] { $count } детали пришлось залатать, чтобы замкнуть.
        *[many] { $count } деталей пришлось залатать, чтобы замкнуть.
     }
+cut-parts-done =
+    { $count ->
+        [one] { $name }: разрезано на { $count } часть
+        [few] { $name }: разрезано на { $count } части
+       *[many] { $name }: разрезано на { $count } частей
+    }
+cut-parts-one = ни один разрез не отделил часть от { $name }: модель осталась цельной
+cut-parts-failed =
+    { $count ->
+        [one] { $count } разрез ничего не отрезал: его части остались вместе.
+        [few] { $count } разреза ничего не отрезали: их части остались вместе.
+       *[many] { $count } разрезов ничего не отрезали: их части остались вместе.
+    }
+cut-parts-unjoined =
+    { $count ->
+        [one] { $count } разрез остался без соединения.
+        [few] { $count } разреза остались без соединения.
+       *[many] { $count } разрезов осталось без соединения.
+    }
+cut-parts-short =
+    { $count ->
+        [one] У { $count } разреза креплений меньше или они мельче, чем задано.
+        [few] У { $count } разрезов креплений меньше или они мельче, чем задано.
+       *[many] У { $count } разрезов креплений меньше или они мельче, чем задано.
+    }
 
 ## panels/inspector/cut.rs
 
 cut-keep-both = Оставить обе
 cut-keep-lower = Нижняя
 cut-keep-upper = Верхняя
+cut-keep-part = Часть
+cut-keep-rest = Остальное
+cut-mode-plane = Плоскость
+cut-mode-line = Линия
+cut-mode-parts = Части
+cut-line = Линия
+
+## panels/inspector/cut/line.rs
+
+cut-line-empty = Щёлкните по модели, чтобы поставить первую точку.
+cut-line-points = Точки
+cut-line-shape = Форма
+cut-line-open = Открытая
+cut-line-closed = Замкнутая
+cut-line-knife-note = Открытая линия режет как нож: насквозь через всю модель вдоль взгляда, под которым её нарисовали. Замкните её, чтобы отрезать часть по кругу.
+cut-line-take-back = Убрать последнюю точку
+cut-line-clear = Стереть линию
+cut-snap-corner = Угол
+cut-snap-edge = Ребро
+cut-snap-free = Свободно
+cut-snap-note = Куда щелчок ставит точку: на ближайший угол или ребро, где поверхность меняет направление, или точно туда, куда он пришёлся.
+cut-line-film = Поперёк
+cut-line-through = Насквозь
+cut-line-film-note = Разрез идёт по поверхности, натянутой на петлю, и отрезает только то, что петля охватывает.
+cut-line-through-note = Петля продавливается насквозь через всю модель вдоль взгляда, под которым её нарисовали.
+
+## panels/inspector/cut/parts.rs
+
+# Три шага режима «Части»: раскрасить части, пройти по разрезам между ними, соединить их.
+cut-parts-step-parts = Части
+cut-parts-step-cuts = Разрезы
+cut-parts-step-joints = Соединения
+cut-parts-reading = Раскраска модели по частям…
+cut-parts-precision = Детализация
+cut-parts-precision-low = Низкая
+cut-parts-precision-middle = Средняя
+cut-parts-precision-high = Высокая
+cut-parts-precision-note = На сколько частей раскрашивается модель — одно из трёх чисел, которые подсказывает её форма: низкая даёт несколько крупных частей, высокая — много мелких. Изменение отменяет слияние и ручную раскраску.
+cut-parts-count = Части
+cut-parts-part = Часть { $index }
+cut-parts-size = { $x } × { $y } × { $z } мм
+cut-parts-too-big =
+    { $count ->
+        [one] { $count } часть не помещается в область печати
+        [few] { $count } части не помещаются в область печати
+       *[many] { $count } частей не помещаются в область печати
+    }
+cut-parts-merge = Слить выбранные части
+cut-parts-brush = Раскрасить вручную
+cut-parts-brush-note = Мазок раскрашивает цветом части, выбранной в списке, или той, с которой он начат. С Alt он отдаёт грани этой части соседним частям.
+cut-parts-plain = Другие способы разделения
+cut-parts-finding = Поиск разрезов…
+cut-parts-cuts = Разрезы
+cut-parts-cut = Разрез { $index }
+# Между какими двумя частями идёт разрез: их номера.
+cut-parts-between = { $part } · { $other }
+# Разрез, который нарисовал пользователь, а не найденный между двумя частями.
+cut-parts-drawn = Нарисован
+cut-parts-remove-cut = Убрать разрез и слить его части
+cut-parts-draw = Нарисовать разрез
+cut-parts-cuts-note = Каждый разрез идёт по границе двух частей. Выберите разрез, чтобы перейти к нему, и перетаскивайте его точки по модели. Нарисованный разрез отрезает то, что охватывает его петля.
+cut-parts-joints = Соединения
+cut-parts-joints-all = Все разрезы
+cut-parts-joints-chosen = Выбранный
+cut-parts-joints-note = Все разрезы получают общие соединения, кроме выбранного, если ему заданы свои.
+cut-parts-joints-reading = Поиск мест для соединений…
+cut-parts-joints-joined = Соединено разрезов
+cut-parts-joints-joined-of = { $joined } из { $cuts }
+cut-parts-joints-plain =
+    { $count ->
+        [one] { $count } разрез без соединения
+        [few] { $count } разреза без соединения
+       *[many] { $count } разрезов без соединения
+    }
+cut-parts-joints-plain-go = Нажмите, чтобы перейти к следующему из них и узнать причину.
 
 ## workspace.rs
 
@@ -243,6 +463,7 @@ action-select-all = Выбрать всё
 action-deselect = Снять выбор
 action-duplicate = Дублировать
 action-remove = Убрать с платформы
+action-close-line = Замкнуть линию
 action-next-view = Следующий вид
 action-previous-view = Предыдущий вид
 action-frame-view = Показать всё
@@ -2198,6 +2419,18 @@ notice-no-resin-why = Для нарезки нужно время экспози
 notice-no-printer-why = Для нарезки нужны экран и область печати принтера.
 notice-set-up = Настроить
 notice-put-away = Скрыть
+notice-cut-plain =
+    { $count ->
+        [one] { $count } разрез останется без соединения
+        [few] { $count } разреза останутся без соединения
+       *[many] { $count } разрезов останутся без соединения
+    }
+notice-cut-plain-which =
+    { $count ->
+        [one] Разрез { $cuts }: измените или отключите соединение либо сдвиньте разрез
+       *[other] Разрезы { $cuts }: измените или отключите соединения либо сдвиньте разрезы
+    }
+notice-cut-anyway = Всё равно разрезать
 notice-recover = Прошлый сеанс прервался без сохранения
 notice-recover-when = Скопировано { $when }
 notice-recover-of = { $name }, скопировано { $when }
@@ -2378,7 +2611,7 @@ inspector-about-select = Выберите модель, затем переме�
 inspector-about-measure = Щёлкните по двум точкам или двум плоским граням модели.
 inspector-about-hollow = Вырежьте полость, чтобы сэкономить смолу и облегчить отрыв.
 inspector-about-drain = Дайте смоле вытечь из полой модели.
-inspector-about-cut = Разделите модель плоскостью.
+inspector-about-cut-tool = Разделите модель плоскостью, линией, нарисованной на ней, или на части.
 inspector-about-relief = Вдавите текстуру в поверхность модели, напишите на ней текст или объедините модели в одну.
 inspector-about-supports = Поддержите то, что нависает над пустотой.
 inspector-about-repair = Что не так с поверхностью моделей и как её починить: закрыть, развернуть или обернуть.
@@ -2637,6 +2870,9 @@ job-step-finishing = Сборка результата
 job-step-mending = Починка сетки
 job-step-crossing = Поиск самопересечений
 job-step-searching = Подбор положения модели
+job-step-parting = Сделано разрезов: { $done } из { $total }
+job-step-surveying = Анализ формы модели
+job-step-painting = Раскраска модели по частям
 job-hollow-preparing = Проверка модели
 job-hollow-seeding = Измерение поверхности
 job-hollow-carrying = Проход через стенку
@@ -2896,7 +3132,24 @@ hint-let-go = отпустить
 hint-supports-place = по модели, чтобы поставить поддержку
 hint-supports-line = поставить их линией
 hint-cut-part = по части, чтобы отметить её
+hint-cut-parts-pick = по части, чтобы выбрать её
+hint-cut-parts-choose = по линии разреза или по части, чтобы выбрать
+hint-cut-parts-paint = раскрасить цветом части
+hint-cut-parts-give = отдать грани части соседним частям
 hint-gizmo-steps = за ручку шагами по 1 мм и 15°
+hint-enter = Enter
+hint-backspace = Backspace
+hint-cut-line-first = по модели, чтобы начать линию
+hint-cut-line-next = следующая точка
+hint-cut-line-freely = точка там, куда пришёлся щелчок
+hint-cut-line-insert = по линии, чтобы добавить точку
+hint-cut-line-move = точку, чтобы передвинуть её
+hint-cut-line-remove = по точке, чтобы убрать её
+hint-cut-line-close = замкнуть линию
+hint-cut-line-take-back = убрать последнюю точку
+hint-cut-spot-add = шов, чтобы добавить крепление
+hint-cut-spot-move = крепление, чтобы передвинуть его
+hint-cut-spot-remove = крепление, чтобы убрать его
 
 ## panels/send_file.rs
 

@@ -2,16 +2,31 @@
 
 use super::*;
 use crate::camera::OrbitCamera;
-use crate::render::vertex::ModelInstance;
+use crate::render::vertex::{ModelInstance, NOT_MARKED};
 
 fn resin() -> Color32 {
     theme::resin_swatch([0xc8, 0x28, 0x28])
 }
 
+fn look() -> PrintLook {
+    PrintLook {
+        resin: resin(),
+        layer_height_mm: 0.05,
+        clarity: 0.0,
+        depth_of_field: false,
+    }
+}
+
 #[test]
 fn the_render_view_draws_every_model_in_the_resin() {
     let scene = a_closed_box();
-    let draws = Draws::of(&scene, NOT_MARKED, None, &[], None, None, Some(resin()));
+    let draws = Draws::of(
+        &scene,
+        &Shading {
+            print_look: Some(look()),
+            ..Shading::default()
+        },
+    );
     let expected = ModelInstance::new(scene.objects()[0].transform, resin(), NOT_MARKED);
     assert_eq!(draws.models.len(), 1, "one box, one model drawn");
     assert_eq!(
@@ -39,19 +54,13 @@ fn references_stand_beside_the_plate_only_in_the_render_view() {
         .markers
         .len()
     };
-    let look = PrintLook {
-        resin: resin(),
-        layer_height_mm: 0.05,
-        clarity: 0.0,
-        depth_of_field: false,
-    };
     assert_eq!(
         markers(None),
         0,
         "the working view lays nothing beside the plate"
     );
     assert_eq!(
-        markers(Some(look)),
+        markers(Some(look())),
         6,
         "a mat, a ruler, a pen, a coin, a can and a banana"
     );

@@ -2,8 +2,10 @@
 
 mod buckets;
 mod bvh;
+mod canonical;
 mod clip;
 mod closest;
+mod cut_surface;
 mod directions;
 mod faults;
 #[cfg(test)]
@@ -20,11 +22,14 @@ mod ray;
 mod region;
 mod repair;
 mod ring;
+mod section;
+mod sever;
 mod smooth;
 mod split;
 mod surface_path;
 mod topology;
 mod transform;
+mod tree;
 mod triangle;
 mod triangulate;
 mod uv;
@@ -34,15 +39,19 @@ mod winding;
 
 pub use buckets::{Buckets, cell_of_point, cells_around};
 pub use bvh::Bvh;
+pub use canonical::in_canonical_order;
 pub use clip::{Cut, Plane, axes_across, cut};
 pub use closest::{ClosestPoint, closest_point, point_aabb_squared, point_triangle};
+pub use cut_surface::{
+    CutLine, CutLineError, Cutter, LineShape, faces_on, knife_cutter, through_cutter,
+};
 pub use directions::sphere_directions;
 pub use faults::{Faults, faults};
 pub use hash::{FastHasher, FastMap, FastSet};
 pub use hull::{convex_hull, fitting_turn};
 pub use intersect::{Crossing, PlacedMesh, placed_crossings, self_intersections};
 pub use mend::{MendMethod, MendSettings, Mended, mend};
-pub use mesh::Mesh;
+pub use mesh::{Mesh, aabb_of, triangle_aabb};
 pub use orient::{Orientation, orient_outward};
 pub use primitives::{
     ball, cuboid, cylinder, extrude, oriented_box, prism, revolve, segments_for, turns,
@@ -58,6 +67,7 @@ pub use repair::{
     list_shells, remove_duplicate_faces, remove_faces, remove_shells, stitch_seams,
 };
 pub use ring::{ring_area, ring_contains};
+pub use sever::{CLEAN_MM, SeverError, Severed, severed};
 pub use smooth::{SmoothNormals, smooth_normals};
 pub use split::{split, split_at_edges};
 pub use surface_path::{SurfacePath, SurfacePathError, SurfacePoint, WalkWatch, surface_path};

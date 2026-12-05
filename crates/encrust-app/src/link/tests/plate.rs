@@ -86,6 +86,32 @@ fn a_cut_on_the_version_it_was_built_on_leaves_two_halves_which_one_undo_takes_b
     assert_eq!(names, ["cube"], "one undo puts the cube back whole");
 }
 
+#[test]
+fn a_cut_along_a_line_handed_over_leaves_the_part_and_the_rest() {
+    let file = scratch("cut-along");
+    let mut bench = Bench::new(file.clone());
+    let cube = with_cube(&mut bench, &file);
+    let version = bench.doc.history.plate_version();
+    let knife = json!({"points": [[4.0, -1.0, 10.0], [4.0, 11.0, 10.0]],
+                       "shape": {"shape": "knife", "toward": [0.0, 0.0, -1.0]}});
+    let edit = json!({"base_version": version,
+                      "apply": [{"edit": "cut-along", "object": cube.0, "line": knife}]});
+
+    let reply = bench.hand_over_running(&file, asking(&file, edit));
+    bench.run_to_end();
+
+    assert_eq!(reply["applied"], true, "{reply}");
+    let mut volumes: Vec<f32> = (bench.doc.scene.objects().iter())
+        .map(|object| signed_volume(&object.mesh))
+        .collect();
+    volumes.sort_by(f32::total_cmp);
+    assert_eq!(volumes.len(), 2, "the part and the rest");
+    assert!(
+        (volumes[0] - 400.0).abs() < 0.1 && (volumes[1] - 600.0).abs() < 0.1,
+        "400 mm³ left of x = 4 and 600 mm³ right of it, got {volumes:?}"
+    );
+}
+
 fn mend_of(object: ObjectId, base_version: u64, drop_faces: &[usize]) -> Value {
     json!({"base_version": base_version,
            "apply": [{"edit": "mend", "object": object.0, "drop_faces": drop_faces}]})

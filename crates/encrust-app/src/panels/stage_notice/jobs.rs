@@ -48,6 +48,17 @@ pub(super) fn jobs(stack: &mut Stack, window: &mut Window) {
     if job_card(stack, "drain-auto", drain_auto(window)) {
         window.tools.drain.cancel_auto(&mut window.machine.status);
     }
+    if job_card(stack, "cut-painting", painting(window)) {
+        window.tools.cut.cancel_painting(&mut window.machine.status);
+    }
+    let joints = (window.tool.card() == Tool::Cut && window.tools.cut.parts.reads_fits())
+        .then(|| (tr!("cut-parts-joints-reading"), None, false));
+    if job_card(stack, "cut-joints", joints) {
+        window.tools.cut.parts.give_up_fits();
+    }
+    if job_card(stack, "cut", cutting(window)) {
+        window.tools.cut.cancel(&mut window.machine.status);
+    }
     // The Prepare row tells the run itself wherever it stands; Preview hides it.
     let away = *window.mode == crate::workspace::Mode::Preview;
     let waiting = window.tools.prepare.waiting().is_some();
@@ -67,6 +78,23 @@ pub(super) fn jobs(stack: &mut Stack, window: &mut Window) {
     if job_card(stack, "network", shown) {
         network.inspect(|job| job.cancel());
     }
+}
+
+/// The Cut tool painting a model into parts.
+fn painting(window: &Window) -> Option<(String, Option<f32>, bool)> {
+    Some(match window.tools.cut.parts.painting_counted()? {
+        Some(counted) => (counted.label(), Some(counted.share), false),
+        None => (tr!("cut-parts-reading"), None, false),
+    })
+}
+
+/// The Cut tool's cut or split going; a cut in two counts nothing.
+fn cutting(window: &Window) -> Option<(String, Option<f32>, bool)> {
+    let cut = &window.tools.cut;
+    cut.is_busy().then(|| match cut.counted() {
+        Some(counted) => (counted.label(), Some(counted.share), false),
+        None => (tr!("cut-cutting"), None, false),
+    })
 }
 
 /// Auto-orient at its work, where the Position tool does not show it in its own panel.

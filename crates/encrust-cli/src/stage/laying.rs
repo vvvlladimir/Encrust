@@ -14,6 +14,7 @@ use super::document::{Named, Seed, Staging, said};
 use super::finished;
 use super::{Found, Laid, Shaping, asked_of, imported, modelled, placed, repaired};
 use crate::args::{JobArgs, ProfileArgs};
+
 use crate::pipeline::{Watch, read_again};
 use crate::plate_edits::{EditArgs, each_edit};
 use crate::profiles::Chosen;
@@ -48,7 +49,7 @@ pub(super) fn shaped(
         .iter()
         .any(|(_, shaping)| shaping.import.transform.center);
     let printer = chosen.printer.as_ref();
-    let pieces = job.model.makes_pieces();
+    let pieces = job.model.splits();
     let (edited, late) = if pieces {
         placed::split_at_pieces(&edited)
     } else {
@@ -61,7 +62,12 @@ pub(super) fn shaped(
         }
     }
     let centred = (combining && centred).then_some(printer);
-    modelled::modelled(&mut staging, &job.model, centred, watch)?;
+    modelled::modelled(
+        &mut staging,
+        (&job.model, core_engine::drift_of(&chosen.material)),
+        centred,
+        watch,
+    )?;
     if pieces {
         let trial = catalogue_ids(&job.profile).0;
         placed::placed(

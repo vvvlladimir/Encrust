@@ -97,6 +97,29 @@ fn every_point_of_a_walk_lies_on_the_surface() {
 }
 
 #[test]
+fn every_point_between_a_walks_ends_lies_on_the_edge_it_crossed() {
+    let mesh = ball(Vec3::ZERO, 10.0, 16, 32);
+    let path = walk(&mesh, Vec3::new(10.0, 0.0, 0.0), Vec3::new(-6.0, 6.0, 5.0));
+    let edges: Vec<[u32; 2]> = (mesh.faces.iter())
+        .flat_map(|face| (0..3).map(|side| [face[side], face[(side + 1) % 3]]))
+        .map(|[a, b]| [a.min(b), a.max(b)])
+        .collect();
+
+    assert_eq!(
+        path.crossed.len() + 2,
+        path.points.len(),
+        "one edge a crossing"
+    );
+    for (point, [a, b]) in path.points[1..].iter().zip(&path.crossed) {
+        assert!(edges.contains(&[*a, *b]), "{a}-{b} is an edge of the ball");
+        let (from, to) = (mesh.vertices[*a as usize], mesh.vertices[*b as usize]);
+        let along = ((*point - from).dot(to - from) / from.distance_squared(to)).clamp(0.0, 1.0);
+        let off_mm = from.lerp(to, along).distance(*point);
+        assert!(off_mm < 1e-4, "{point} is {off_mm} mm off edge {a}-{b}");
+    }
+}
+
+#[test]
 fn two_points_on_one_face_are_joined_straight() {
     let mesh = ten_mm_cube();
     let (from, to) = (Vec3::new(1.0, 1.0, 10.0), Vec3::new(2.0, 1.5, 10.0));

@@ -1,0 +1,146 @@
+//! What every cut of the Parts mode would take of its joint, read off the drawing thread from
+//! the Cuts step on and kept while the model is away (`kept.rs`).
+
+mod kept;
+
+pub(super) use kept::Fits;
+
+use core_document::CutModel;
+use core_geometry::CutLine;
+use core_joint::{Drift, Joints};
+
+use super::check::Settled;
+use super::{PartsStep, PartsTool};
+use crate::cut::cut_model;
+use crate::cut::fitting::is_same_model;
+use crate::job::FitRead;
+use crate::scene::{ObjectId, SceneObject};
+
+/// The cuts asked, and the joints of each.
+#[derive(Debug, Clone)]
+pub(super) struct Asked {
+    pub id: ObjectId,
+    model: CutModel,
+    loops: Vec<Vec<CutLine>>,
+    joints: Vec<Joints>,
+}
+
+impl Asked {
+    pub(super) fn same_cuts(&self, other: &Self) -> bool {
+        self.id == other.id && self.loops == other.loops && is_same_model(&self.model, &other.model)
+    }
+
+    pub(super) fn is_same(&self, other: &Self) -> bool {
+        self.same_cuts(other) && self.joints == other.joints
+    }
+}
+
+impl PartsTool {
+    /// Reads what the cuts of `object` take of their joints, `joints` where they have none of
+    /// their own, from the Cuts step on; what was read stays while another model is selected,
+    /// another step shown or nothing. Answers whether any is being read.
+    pub(in crate::cut) fn poll_fits(
+        &mut self,
+        object: Option<&SceneObject>,
+        joints: &Joints,
+    ) -> bool {
+        let painted = object.filter(|object| self.painting(object).is_some());
+        let shown = painted.filter(|_| self.step != PartsStep::Parts && !self.is_busy());
+        let Some(object) = shown.filter(|_| !self.cuts.is_empty()) else {
+            self.check = None;
+            self.fits.collect(None);
+            return self.fits.is_busy();
+        };
+        // A cut being dragged, or the loops found again, would be read only to be thrown away.
+        if self.cuts.is_settling() {
+            self.fits.collect(None);
+            return self.fits.is_busy();
+        }
+        let of =
+            |cut: &super::PartCut| with_drift(cut.joints.as_ref().unwrap_or(joints), joints.drift);
+        let joints: Vec<Joints> = self.cuts.iter().map(of).collect();
+        let wanted = Asked {
+            id: object.id,
+            model: cut_model(object),
+            loops: self.cuts.loops(),
+            joints,
+        };
+        let check = self.check.take().filter(|check| check.holds(&wanted));
+        let reading = self.fits.poll(&wanted);
+        self.check = match check {
+            Some(check) if !reading => {
+                let reads = self.fits.current(&wanted);
+                match check.settled(reads, wanted) {
+                    Settled::Cut(joints) => {
+                        self.cut_now(object, joints);
+                        None
+                    }
+                    Settled::Waits(check) => Some(check),
+                }
+            }
+            check => check,
+        };
+        reading
+    }
+
+    /// Whether what the cuts take of their joints is being read while the Joints step shows,
+    /// or before a cut asked for.
+    pub fn reads_fits(&self) -> bool {
+        let shown = self.step == PartsStep::Joints || self.check.is_some();
+        shown && self.fits.is_busy()
+    }
+
+    /// Stops the read under way, and the cut waiting on it; the same cuts and joints are not
+    /// read again.
+    pub fn give_up_fits(&mut self) {
+        self.fits.give_up();
+        self.check = None;
+    }
+
+    /// What each cut takes of its joint, in their order, as last read, while a newer read is
+    /// made; none but at the Joints step.
+    pub fn fits(&self) -> impl Iterator<Item = &FitRead> {
+        let joining = self.step == PartsStep::Joints;
+        self.last_reads().filter(move |_| joining)
+    }
+
+    /// Chooses the next cut after the chosen one that its joint leaves plain, with its own
+    /// joint shown, and brings the camera round to it; the first again after the last.
+    pub fn go_to_plain(&mut self) {
+        let plain: Vec<usize> = (self.fits().enumerate())
+            .filter_map(|(index, read)| read.is_plain().then_some(index))
+            .collect();
+        let chosen = self.cuts.chosen;
+        let next = plain
+            .iter()
+            .find(|at| Some(**at) > chosen)
+            .or(plain.first());
+        if let Some(&index) = next {
+            self.choose_cut(index);
+            self.joints_for = super::JointsFor::Chosen;
+        }
+    }
+
+    /// The last read, while it is of as many cuts as stand.
+    fn last_reads(&self) -> impl Iterator<Item = &FitRead> {
+        let read = self.fits.read.iter();
+        let read = read.filter(|(asked, _)| asked.loops.len() == self.cuts.len());
+        read.flat_map(|(_, reads)| reads).map(|(_, read)| read)
+    }
+
+    /// What cut `index` takes of the kind `joints` is set to; it may be a step behind its sizes.
+    pub fn fit_of(&self, index: usize, joints: &Joints) -> Option<&FitRead> {
+        let (read_for, read) = self.fits.read.as_ref()?.1.get(index)?;
+        (read_for.kind == joints.kind).then_some(read)
+    }
+}
+
+fn with_drift(joints: &Joints, drift: Drift) -> Joints {
+    Joints {
+        drift,
+        ..joints.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests;

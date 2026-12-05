@@ -17,6 +17,7 @@ mod measure;
 mod modelling;
 mod new_resin;
 mod only;
+mod parts;
 mod placing;
 mod plate;
 mod plate_edits;

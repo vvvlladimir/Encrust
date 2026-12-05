@@ -28,6 +28,7 @@ unit-mm = mm
 unit-mm2 = mm²
 unit-mm3 = mm³
 unit-mm-min = mm/min
+unit-percent = %
 unit-um = µm
 unit-px = px
 unit-s = s
@@ -92,7 +93,6 @@ general-open-folder = Open the folder
 ## panels/inspector/cut.rs
 
 cut-plane = Plane
-cut-fact = { $axis } { $height } mm
 cut-select-model = Select a model to cut.
 cut-height = Height
 cut-offset = Offset
@@ -111,9 +111,60 @@ cut-joint-dowels-note = Sockets in both halves and dowels printed beside them, s
 cut-joint-pins-note = Pins stand on the lower half and go into sockets in the upper.
 cut-joint-magnets-note = A socket in each half for every disc magnet, to glue them in.
 cut-joint-key-note = A tongue round the lower half's cut face into a groove in the upper, for walls too thin for a peg.
+cut-joint-frustum = Cones
+cut-joint-rod = Metal rod
+cut-joint-dovetail = Dovetail
+cut-joint-ball = Ball joint
+cut-joint-frustum-note = Pins that narrow to the tip: they bring the halves together by themselves and print without an overhang.
+cut-joint-rod-note = A hole in each half for a piece of brass rod or a paper clip. The strongest joint for a thin limb, where a resin pin would break.
+cut-joint-dovetail-note = A rail across the cut face, wider at its top. The halves slide together along it, in at the open end of the groove. Only for a flat cut.
+cut-joint-ball-note = A ball on one half is held in a cup in the other, so the part can be turned and tilted.
+cut-profile = Profile
+cut-profile-note = The outline of a fixing seen along its axis. Any but the round one keeps the halves from turning on a single fixing.
+cut-profile-round = Round
+# A circle with one side cut flat, like the letter D.
+cut-profile-d = D-shaped
+cut-profile-hexagon = Hexagon
+cut-profile-square = Square
+cut-profile-triangle = Triangle
+cut-rotation = Rotation
+cut-rod-depth = Into each half
+cut-depth = Depth
+# How far the sides of a cone lean in.
+cut-taper = Taper
+cut-taper-note = How far the sides of the cone lean in from upright.
+# How far the sides of a dovetail lean out.
+cut-flank = Side angle
+cut-direction = Direction
+cut-direction-note = How far the rail is turned from the long side of the cut face.
+cut-swing = Tilt
+cut-swing-note = How far the part can tilt on the ball. At 0 it only turns; above that the cut face is cut away at an angle to make room.
+cut-grip = Cup
+cut-grip-note = How much of the height of the ball is inside the cup. More holds better but is harder to push in.
+cut-clearance-note = Clearance is the gap on each side. When the resin's tolerance compensation is off, the clearance is reduced by the resin's own offsets, so the fit prints as set.
+cut-joint-flip = On the upper half
+cut-joint-flip-note = What stands on the lower half stands on the upper one instead. Across a line, the upper half is the part.
+cut-place-by-hand = Place by hand
+cut-place-by-hand-note = Click the seam to add a fixing, drag one to move it, click one with Alt to remove it. A red one does not fit where it is and is left out.
+# $lengths is one length, or several apart by a dot, each with its unit.
+cut-rod-length =
+    { $count ->
+        [one] { $count } piece: { $lengths }
+       *[other] { $count } pieces: { $lengths }
+    }
+# One line of a list; $why is one of the four below.
+cut-spot-refused = Fixing { $index }: { $why }
+cut-spot-off-face = off the cut face
+cut-spot-at-edge = too near the edge
+cut-spot-crowded = too near another one
+cut-spot-shallow = not deep enough here
 cut-per-piece = Per piece
 cut-auto-size = Size from the face
 cut-auto-size-note = Each piece of the cut face takes pegs as wide as it has room for.
+# A reading: the size the pegs came out at when sized from the cut face.
+cut-auto-built = Built size
+# The widest peg's diameter by its length.
+cut-auto-built-size = { $diameter } × { $length } mm
 cut-diameter = Diameter
 cut-length = Length
 cut-thickness = Thickness
@@ -130,9 +181,29 @@ cut-parts-unmark = Clear the mark
 cut-parts-mark-note = With a part marked, Split cuts it off flat where it narrows into the rest of the model, and leaves the rest of the surface as it was.
 cut-parts-smallest = Smallest part
 cut-parts-smallest-note = A smaller piece is joined to the part it touches, or dropped if it touches none.
+cut-fit-none = The joint does not fit here
+cut-fit-none-why = The model will be cut without it.
+cut-fit-try-key = Try a key: it may fit.
+cut-fit-unjoined = The halves cannot be joined here
+cut-fit-changed = The joint will differ from what is set
+cut-fit-fewer-why = There is no room for the others.
+
+# Tooltips of the button beside a size at which fewer fixings fit than asked.
+cut-fit-take = Set { $value }, the most that fits
+cut-fit-take-all = Set both sizes to the most that fits
+cut-without-joint = The model will be cut without a joint. Undo puts it back.
 cut-replaces = Two models replace one. Undo puts it back.
 cut-cut = Cut
 cut-split = Split
+# The Cut tool's button in the Parts mode, cutting the model into all its parts at once.
+cut-parts-cut-all =
+    { $count ->
+        [one] Cut into { $count } part
+       *[other] Cut into { $count } parts
+    }
+cut-parts-unpainted = The model is still being painted into parts.
+cut-parts-no-cuts = There is no cut to make: no part borders another.
+cut-parts-paint = Paint into parts
 
 ## cut.rs
 
@@ -140,11 +211,23 @@ cut-nothing-selected = nothing is selected to cut
 cut-no-direction = the cut plane has no direction
 cut-misses = the plane misses { $name }, so there is nothing to cut
 cut-undrilled = the holes in { $name } cannot be cut into it exactly, so its halves would lose them
+cut-parts-paint-cancelled = Painting cancelled
 cut-lower-name = { $name } (lower)
 cut-upper-name = { $name } (upper)
 cut-part-name = { $name } (part { $index })
 cut-dowel-name = { $name } (dowel { $index })
 cut-no-room-for-joint = The cut face has no room for a joint.
+# A verdict under the joint's sizes, before the cut is made and in the notice after it.
+cut-fit-some = { $placed } of { $asked } fixings fit.
+# A changed size, by the name of its row: "Height: 1.50 mm instead of 2.00 mm".
+cut-fit-smaller = { $size }: { $built } instead of { $asked }
+cut-fit-thin-wall = Only { $wall } of wall is left round the joint.
+cut-fit-most = { $size }: up to { $value } fits
+cut-fit-most-together = { $size }: up to { $value } fits if the other size is reduced too
+cut-fit-not-relief = the halves cannot be pulled apart in one direction
+cut-fit-not-flat = a dovetail needs a flat cut
+cut-fit-no-tip = the cone comes to a point: at this angle and diameter it can be at most { $most } tall
+cut-fit-no-grip = the cup would not hold the ball: with this clearance it has to take in at least { $least }% of it
 cut-joint-failed = The joint could not be built into the halves, which are left plain: { $reason }
 # Each starts with a space: it follows the cut's position directly.
 cut-with-pins =
@@ -167,6 +250,26 @@ cut-with-key =
         [one] A key runs round the cut face.
        *[other] A key runs round { $count } pieces of the cut face.
     }
+cut-with-cones =
+    { $count ->
+        [one] One cone joins the halves.
+       *[other] { $count } cones join the halves.
+    }
+cut-with-rods =
+    { $count ->
+        [one] Both halves have a hole for one metal rod.
+       *[other] Both halves have holes for { $count } metal rods.
+    }
+cut-with-dovetail =
+    { $count ->
+        [one] A dovetail joins the halves.
+       *[other] A dovetail joins { $count } pieces of the cut face.
+    }
+cut-with-balls =
+    { $count ->
+        [one] One ball joint holds the halves.
+       *[other] { $count } ball joints hold the halves.
+    }
 cut-bare =
     { $count ->
         [one] One piece of the cut face had no room for a fixing.
@@ -179,6 +282,18 @@ cut-done-open =
        *[other] Cut { $name }; { $open } cut loops were open and left uncapped
     }
 cut-nothing-to-split = nothing is selected to split
+cut-line-unfinished = Draw a line on the model first: two points, or three to close it.
+cut-line-misses = the line leaves nothing of { $name } on one side, so there is nothing to cut
+cut-line-not-solid = { $name } is not a closed solid, which a cut along a line needs; repair it first
+cut-line-done = Cut { $name } along the line
+cut-line-too-few =
+    { $count ->
+        [one] the line needs at least { $count } point apart from the others
+       *[other] the line needs at least { $count } points apart from each other
+    }
+cut-line-crosses = the line crosses itself; put a point elsewhere
+cut-line-flat = the loop goes round no area to cut across
+cut-line-no-direction = the view the line was drawn in has no direction
 cut-one-piece = { $name } is one piece
 cut-split-done = Split { $name } into { $count } parts
 cut-cleaned = Cleaned up { $name }, which is one piece
@@ -200,12 +315,111 @@ cut-mended =
         [one] One piece was mended to close it.
        *[other] { $count } pieces were mended to close them.
     }
+cut-parts-done =
+    { $count ->
+        [one] Cut { $name } into { $count } part
+       *[other] Cut { $name } into { $count } parts
+    }
+cut-parts-one = no cut took a part off { $name }; it is left whole
+cut-parts-failed =
+    { $count ->
+        [one] One cut took nothing off; its parts stay together.
+       *[other] { $count } cuts took nothing off; their parts stay together.
+    }
+cut-parts-unjoined =
+    { $count ->
+        [one] One cut was left without its joint.
+       *[other] { $count } cuts were left without their joints.
+    }
+cut-parts-short =
+    { $count ->
+        [one] One cut has fewer or smaller fixings than set.
+       *[other] { $count } cuts have fewer or smaller fixings than set.
+    }
 
 ## panels/inspector/cut.rs
 
 cut-keep-both = Keep both
 cut-keep-lower = Lower
 cut-keep-upper = Upper
+# The two sides of a cut along a line: the side the line cuts off, and the model left.
+cut-keep-part = Part
+cut-keep-rest = Rest
+cut-mode-plane = Plane
+cut-mode-line = Line
+cut-mode-parts = Parts
+cut-line = Line
+
+## panels/inspector/cut/line.rs
+
+cut-line-empty = Click the model to put the first point down.
+cut-line-points = Points
+cut-line-shape = Shape
+cut-line-open = Open
+cut-line-closed = Closed
+cut-line-knife-note = An open line cuts like a knife: straight through the model along the view it was drawn in. Close it to cut round a part.
+cut-line-take-back = Remove the last point
+cut-line-clear = Clear the line
+cut-snap-corner = Corner
+cut-snap-edge = Edge
+cut-snap-free = Free
+cut-snap-note = What a click puts a point on: the nearest corner or edge where the surface turns, or exactly where it lands.
+# A closed line either cuts across a surface spanned over it, or straight through the model.
+cut-line-film = Across
+cut-line-through = Through
+cut-line-film-note = The cut runs across a surface spanned over the loop, and takes off only what the loop goes round.
+cut-line-through-note = The loop is pressed straight through the whole model along the view it was drawn in.
+
+## panels/inspector/cut/parts.rs
+
+# The three steps of the Parts mode: painting the parts, going over the cuts between them, joining them.
+cut-parts-step-parts = Parts
+cut-parts-step-cuts = Cuts
+cut-parts-step-joints = Joints
+cut-parts-reading = Painting the model into parts…
+cut-parts-precision = Precision
+# The three counts of parts the model's own shape offers, fewest first.
+cut-parts-precision-low = Low
+cut-parts-precision-middle = Middle
+cut-parts-precision-high = High
+cut-parts-precision-note = How many parts the model is painted into, of three counts its shape offers: low gives a few large parts, high many small ones. Changing it undoes merging and painting by hand.
+cut-parts-count = Parts
+cut-parts-part = Part { $index }
+cut-parts-size = { $x } × { $y } × { $z } mm
+cut-parts-too-big =
+    { $count ->
+        [one] One part does not fit the printer
+       *[other] { $count } parts do not fit the printer
+    }
+cut-parts-merge = Merge the selected parts
+cut-parts-brush = Paint by hand
+cut-parts-brush-note = A stroke paints with the part selected in the list, or with the part it starts on. With Alt it gives that part's faces to the parts next to it.
+cut-parts-plain = Other ways to split
+cut-parts-finding = Finding the cuts…
+cut-parts-cuts = Cuts
+cut-parts-cut = Cut { $index }
+# Which two parts a cut runs between, as part numbers.
+cut-parts-between = { $part } · { $other }
+# A cut the user drew on the model, not one found between two parts.
+cut-parts-drawn = Drawn
+cut-parts-remove-cut = Remove the cut and merge its parts
+cut-parts-draw = Draw a cut
+cut-parts-cuts-note = Each cut runs round where two parts meet. Click one to go to it and drag its points over the model. A drawn cut takes off what its loop goes round.
+cut-parts-joints = Joints
+cut-parts-joints-all = Every cut
+cut-parts-joints-chosen = Selected cut
+cut-parts-joints-note = Every cut takes the joints set for all, unless the selected cut is given its own.
+cut-parts-joints-reading = Finding where the joints go…
+cut-parts-joints-joined = Cuts joined
+# The value beside "Cuts joined".
+cut-parts-joints-joined-of = { $joined } of { $cuts }
+cut-parts-joints-plain =
+    { $count ->
+        [one] { $count } cut gets no joint
+       *[other] { $count } cuts get no joint
+    }
+# Clicked, the notice selects the next such cut, brings the camera round to it and shows why.
+cut-parts-joints-plain-go = Click to go to the next of them and see why.
 
 ## workspace.rs
 
@@ -230,6 +444,7 @@ action-select-all = Select all
 action-deselect = Deselect
 action-duplicate = Duplicate
 action-remove = Remove from the plate
+action-close-line = Close the line
 action-next-view = Next view
 action-previous-view = Previous view
 action-frame-view = Frame the view
@@ -2165,6 +2380,18 @@ notice-no-resin-why = Slicing needs exposure times.
 notice-no-printer-why = Slicing needs the screen and the volume of a machine.
 notice-set-up = Set up
 notice-put-away = Put away
+# A cut into parts was asked for, but some of its cuts would be made with no joint.
+notice-cut-plain = { $count ->
+    [one] { $count } cut would get no joint
+   *[other] { $count } cuts would get no joint
+}
+# $cuts is the numbers of those cuts, as in the Cuts list: "2, 5".
+notice-cut-plain-which = { $count ->
+    [one] Cut { $cuts }: change or turn off its joint, or move the cut
+   *[other] Cuts { $cuts }: change or turn off their joints, or move the cuts
+}
+# Makes the cut into parts though those cuts get no joint.
+notice-cut-anyway = Cut anyway
 # Over a copy of a plate Encrust kept while it was not saved, from a run that ended without closing.
 notice-recover = The last run ended without saving
 notice-recover-when = Copied { $when }
@@ -2341,7 +2568,7 @@ inspector-about-select = Pick a model, then move, turn, size, lay down and mirro
 inspector-about-measure = Click two points or two flat faces on a model.
 inspector-about-hollow = Cut a cavity to save resin and lighten the peel.
 inspector-about-drain = Let resin out of a hollow model.
-inspector-about-cut = Split a model along a plane.
+inspector-about-cut-tool = Split a model along a plane, along a line drawn on it, or into its parts.
 inspector-about-relief = Press a texture into a model's surface, write text on it, or combine models into one.
 inspector-about-supports = Hold up what hangs over nothing.
 inspector-about-repair = What is wrong with the surface of the models, and the repair that closes, turns or wraps it.
@@ -2588,6 +2815,9 @@ job-step-finishing = Building the result
 job-step-mending = Repairing the mesh
 job-step-crossing = Finding where it crosses itself
 job-step-searching = Finding the best way to stand it
+job-step-parting = Cuts made: { $done } of { $total }
+job-step-surveying = Reading the model's shape
+job-step-painting = Painting the model into parts
 job-hollow-preparing = Checking the model
 job-hollow-seeding = Measuring the surface
 job-hollow-carrying = Reaching across the wall
@@ -2834,7 +3064,24 @@ hint-let-go = let go
 hint-supports-place = the model to place a support
 hint-supports-line = a line of them
 hint-cut-part = the part to mark
+hint-cut-parts-pick = a part to select it
+hint-cut-parts-choose = a cut line or a part to select it
+hint-cut-parts-paint = paint with a part
+hint-cut-parts-give = give a part's faces to the parts next to it
 hint-gizmo-steps = a handle in 1 mm and 15° steps
+hint-enter = Enter
+hint-backspace = Backspace
+hint-cut-line-first = the model to start a line
+hint-cut-line-next = the next point
+hint-cut-line-freely = a point where it lands
+hint-cut-line-insert = the line to add a point
+hint-cut-line-move = a point to move it
+hint-cut-line-remove = a point to remove it
+hint-cut-line-close = close the line
+hint-cut-line-take-back = remove the last point
+hint-cut-spot-add = the seam to add a fixing
+hint-cut-spot-move = a fixing to move it
+hint-cut-spot-remove = a fixing to remove it
 
 ## panels/send_file.rs
 

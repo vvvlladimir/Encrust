@@ -4,13 +4,17 @@ mod cut;
 mod drains;
 mod drill;
 mod edit;
+mod fit;
 mod format;
 mod highest;
 mod hollow;
 mod import;
+mod line_cut;
 mod measure;
 mod meeting;
 mod orient;
+mod parts;
+mod parts_fit;
 mod pipeline;
 mod place;
 mod plate;
@@ -31,6 +35,7 @@ pub use drill::{
     spawn_printed_supports,
 };
 pub use edit::{Edit, EditJob, EditOutcome};
+pub use fit::{CutBy, FitJob, FitRead, FitRequest, FitShown, spawn_fit};
 #[cfg(not(target_arch = "wasm32"))]
 pub use format::applied_to;
 #[cfg(not(target_arch = "wasm32"))]
@@ -42,10 +47,23 @@ pub use hollow::{
     lock as lock_fields, rebuild_tasks,
 };
 pub use import::{ImportJob, ImportOutcome, ImportStage, ImportWatch};
+pub use line_cut::{
+    LineCutRequest, LineRead, LineReadJob, LineShown, spawn_cut_along, spawn_line_read,
+};
 pub use measure::{MeasureJob, MeasureOutcome};
 pub use meeting::{MeetingBody, MeetingJob, spawn_meeting};
 pub use orient::{
     Costs, OrientJob, OrientOutcome, OrientRequest, OrientTask, Pose, Proof, Turn, orient_tasks,
+};
+pub use parts::{
+    Level, LevelJob, LoopsJob, PaintJob, PaintRead, Paintable, PartsCut, PartsJob, PartsOutcome,
+    PartsRequest, RecutJob, Walk, WalkJob, spawn_level, spawn_loops, spawn_paint, spawn_parts,
+    spawn_recut, spawn_walk,
+};
+#[cfg(test)]
+pub use parts::{level_of, paintable_of};
+pub use parts_fit::{
+    PartsCutJob, PartsCutRequest, SeamAsked, SeamsReadJob, spawn_parts_cut, spawn_seams_read,
 };
 #[cfg(target_arch = "wasm32")]
 pub use pipeline::run_into;
@@ -129,6 +147,13 @@ impl<T: Send + 'static> Worker<T> {
     }
 }
 
+impl<T> Worker<T> {
+    /// Asks the run to stop, its end still to be polled for.
+    pub fn give_up(&self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
 impl<T> Drop for Worker<T> {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
@@ -140,12 +165,30 @@ impl<T> Drop for Worker<T> {
 pub struct Counted {
     pub share: f32,
     pub step: Step,
+    /// The pieces of the step done, of how many: zero of zero where it counts none.
+    pub done: usize,
+    pub total: usize,
 }
 
 impl Counted {
     /// What `progress` says, or `None` before the run has begun a step.
     pub fn of(progress: &core_volume::Progress) -> Option<Self> {
-        progress.share().map(|(step, share)| Self { share, step })
+        let (step, done, total) = progress.read()?;
+        let (_, share) = progress.share()?;
+        Some(Self {
+            share,
+            step,
+            done,
+            total,
+        })
+    }
+
+    /// The same, as the share of its step alone: a run of that one step.
+    pub fn of_its_step(self) -> Self {
+        Self {
+            share: self.done as f32 / self.total.max(1) as f32,
+            ..self
+        }
     }
 
     /// The step in words a user knows.
@@ -163,6 +206,9 @@ impl Counted {
             Step::Mending => tr!("job-step-mending"),
             Step::Crossing => tr!("job-step-crossing"),
             Step::Searching => tr!("job-step-searching"),
+            Step::Surveying => tr!("job-step-surveying"),
+            Step::Painting => tr!("job-step-painting"),
+            Step::Parting => tr!("job-step-parting", done = self.done, total = self.total),
         }
     }
 }

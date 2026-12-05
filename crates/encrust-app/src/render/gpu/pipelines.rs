@@ -137,10 +137,13 @@ pub(super) struct Solid {
 }
 
 /// A translucent marker drawn far half first and near half over it; in one pass its faces
-/// would cover each other in whatever order they were meshed in.
+/// would cover each other in whatever order they were meshed in. The `through_` pair is
+/// seen through whatever stands in front of it.
 pub(super) struct Markers {
     pub(super) far: Facing,
     pub(super) near: Facing,
+    pub(super) through_far: Facing,
+    pub(super) through_near: Facing,
 }
 
 /// A pipeline that samples one texture, with the layout its bind group is built against
@@ -236,19 +239,26 @@ impl<'a> Builder<'a> {
     }
 
     fn markers(&self) -> Markers {
-        let half = |label, cull| {
+        let half = |label, cull, hidden: bool| {
             self.facing(PipelineKind {
                 label,
                 vertex_entry: "model_vertex",
                 fragment_entry: "marker_fragment",
                 buffers: &[Some(ModelVertex::layout()), Some(ModelInstance::layout())],
                 cull: Some(cull),
+                depth_write: hidden,
+                depth_compare: match hidden {
+                    true => wgpu::CompareFunction::Less,
+                    false => wgpu::CompareFunction::Always,
+                },
                 ..PipelineKind::default()
             })
         };
         Markers {
-            far: half("viewport_markers_far", wgpu::Face::Front),
-            near: half("viewport_markers_near", wgpu::Face::Back),
+            far: half("viewport_markers_far", wgpu::Face::Front, true),
+            near: half("viewport_markers_near", wgpu::Face::Back, true),
+            through_far: half("viewport_markers_through_far", wgpu::Face::Front, false),
+            through_near: half("viewport_markers_through_near", wgpu::Face::Back, false),
         }
     }
 

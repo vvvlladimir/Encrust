@@ -6,6 +6,8 @@ use std::sync::Arc;
 use core_geometry::{Mesh, Region, Transform, Vec3};
 use egui::Color32;
 
+use crate::scene::ObjectId;
+
 /// Millimetres a marked face stands off the surface it marks, so the two never fight for
 /// one depth: as far as a painted support patch stands.
 pub const LIFT_MM: f32 = 0.05;
@@ -19,11 +21,23 @@ pub struct FaceMark {
     pub colour: Color32,
 }
 
+/// A model drawn as its own faces in colours of their own, in place of its one colour.
+#[derive(Debug, Clone)]
+pub struct Painted {
+    pub id: ObjectId,
+    /// Every face it is drawn as, level with its surface.
+    pub patches: Vec<FaceMark>,
+    /// Whether its holes are taken out of the patches as they are out of what prints.
+    pub drilled: bool,
+}
+
 /// Edges marked in one colour, as their two ends in plate millimetres.
 #[derive(Debug, Clone)]
 pub struct EdgeMark {
     pub edges: Vec<[Vec3; 2]>,
     pub colour: Color32,
+    /// How wide they are drawn, points.
+    pub width: f32,
 }
 
 /// Everything marked over the models this frame, drawn in the order it is listed.

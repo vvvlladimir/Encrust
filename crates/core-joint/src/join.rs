@@ -1,17 +1,21 @@
+use std::sync::{Arc, OnceLock};
+
 use core_csg::Solid;
-use core_geometry::{Cut, Mesh, Plane, Scalar};
+use core_geometry::{Cut, Mesh, Plane, Scalar, Vec3};
 
 use crate::error::JointError;
-use crate::key::key;
-use crate::pegs::peg;
-use crate::settings::{JointKind, Joints};
+use crate::fit::{Fit, Joinable};
+use crate::probe::Probes;
+use crate::seam::Seam;
+use crate::settings::Joints;
+use crate::site::{Face, Site};
 
 /// A model cut in two, with what `join` needs to read its material on either side.
 #[derive(Debug)]
 pub struct Halves<'a> {
-    /// The halves of what prints, closed over the cut.
+    /// The halves of what prints, closed over the cut, the lower's cap faces last.
     pub cut: Cut,
-    pub plane: Plane,
+    pub seam: Seam,
     /// What prints, uncut, in the same space as the halves.
     pub printed: &'a Mesh,
     /// The model's outside alone, uncut, where what prints is a hollowed shell of it: a
@@ -19,17 +23,15 @@ pub struct Halves<'a> {
     pub solid: Option<&'a Mesh>,
 }
 
-/// The halves joined: the lower carrying the pins or tongue, both their sockets.
+/// The halves joined: one carrying what goes into the other, both their sockets.
 #[derive(Debug, Clone, Default)]
 pub struct Joined {
     pub below: Mesh,
     pub above: Mesh,
     /// Dowels to print beside the halves.
     pub loose: Vec<Dowel>,
-    /// Pins, dowels or magnets put in, or pieces of the face a key runs round.
-    pub placed: usize,
-    /// Separate pieces of the cut face too small or too thin through to take any.
-    pub bare: usize,
+    /// What of the joint asked went in.
+    pub fit: Fit,
 }
 
 /// A loose dowel standing on the plate at the origin, round the z axis.
@@ -39,51 +41,64 @@ pub struct Dowel {
     pub radius_mm: Scalar,
 }
 
-/// What one half gains and loses, in the order it is done: pillars cut to the model's
-/// outside, then pegs, then sockets.
+/// What one half gains and loses, in the order it is done: pillars and rails cut to the
+/// model's outside, then pegs, then sockets.
 #[derive(Debug, Default)]
-pub(crate) struct Work {
+pub struct Work {
     pub pillars: Mesh,
     pub pegs: Mesh,
     pub sockets: Mesh,
+    /// Taken out one after another, as two of them may cross.
+    pub cups: Vec<Mesh>,
 }
 
-/// The work on both halves, the dowels to print beside them, and how many fixings went in
-/// and how many pieces of the face took none.
+/// The work on both halves and the dowels to print beside them.
 #[derive(Debug, Default)]
-pub(crate) struct Planned {
+pub struct Planned {
     pub below: Work,
     pub above: Work,
     pub loose: Vec<Dowel>,
-    pub placed: usize,
-    pub bare: usize,
 }
 
 /// Joins the two halves of a cut as `joints` asks, so they go back together true. A plain
-/// cut, or a face with no room for any fixing, hands the halves back as they were; a size
-/// that cannot be built is [`JointError::BadSize`].
+/// cut, or a face with no room for any fixing, hands the halves back as they were; sizes that
+/// cannot be built are [`Joints::check`]'s errors, a dovetail on a curved seam
+/// [`JointError::NotFlat`].
 ///
 /// See `docs/design/joints.md` for where fixings go and how big they are.
 pub fn join(halves: Halves<'_>, joints: &Joints) -> Result<Joined, JointError> {
     joints.check()?;
-    let planned = match joints.kind {
-        None => Planned::default(),
-        Some(JointKind::Key) => key(&halves, joints.key),
-        Some(kind) => peg(&halves, kind, joints.pegs, joints.magnets),
-    };
-    let needs_solid =
-        !planned.below.pillars.faces.is_empty() || !planned.above.pillars.faces.is_empty();
-    let outside = match (needs_solid, halves.solid) {
-        (true, Some(solid)) => Some(Solid::new(solid)?),
-        _ => None,
-    };
+    let seam = halves.seam.seen(joints.is_flipped());
+    let probes = Probes::default();
+    let (planned, fit) = planned_on(Face::of(&halves, &seam, &probes), joints)?;
     Ok(Joined {
-        below: worked(halves.cut.below, &planned.below, outside.as_ref())?,
-        above: worked(halves.cut.above, &planned.above, outside.as_ref())?,
+        below: worked(halves.cut.below, &planned.below)?,
+        above: worked(halves.cut.above, &planned.above)?,
         loose: planned.loose,
-        placed: planned.placed,
-        bare: planned.bare,
+        fit,
     })
+}
+
+/// What `joints` builds into `face`'s halves, its pillars cut to the model's outside, and what
+/// fits; `joints` checked and `face` read the side it asks.
+pub(crate) fn planned_on(face: Face<'_>, joints: &Joints) -> Result<(Planned, Fit), JointError> {
+    let outside = face.solid.unwrap_or(face.printed);
+    let (mut planned, fit) = match Site::of(face, joints.kind)? {
+        None => Default::default(),
+        Some(site) => {
+            let found = site.find(joints);
+            (site.built(&found), site.fit(joints, &found))
+        }
+    };
+    if joints.is_flipped() {
+        std::mem::swap(&mut planned.below, &mut planned.above);
+    }
+    if !planned.below.pillars.faces.is_empty() || !planned.above.pillars.faces.is_empty() {
+        let outside = Solid::new(outside)?;
+        planned.below.clip_pillars(&outside)?;
+        planned.above.clip_pillars(&outside)?;
+    }
+    Ok((planned, fit))
 }
 
 /// A model cut in two and its halves joined, as [`cut_and_join`] leaves them.
@@ -110,21 +125,97 @@ pub fn cut_and_join(
         return None;
     }
     let open_loops = halves.open_loops;
-    let plain = |halves: Cut| Joined {
+    let on = (Seam::flat(plane), printed, solid);
+    Some(joined_or_plain(halves, on, joints, open_loops))
+}
+
+/// `below` and `above` of `printed`, cut along `surface` and coming apart along `toward`, joined
+/// as `joints` asks; [`JointError::NotRelief`] where the seam does not come apart that way.
+pub fn join_along(
+    printed: &Mesh,
+    (below, above): (Mesh, Mesh),
+    (toward, surface): (Option<Vec3>, &Mesh),
+    joints: Option<&Joints>,
+) -> CutJoined {
+    let seam = toward
+        .ok_or(JointError::NotRelief)
+        .and_then(|toward| Seam::curved(toward, surface));
+    match seam {
+        Ok(seam) => {
+            let halves = seam.halves(below, above);
+            joined_or_plain(halves, (seam, printed, None), joints, 0)
+        }
+        Err(error) => CutJoined {
+            joined: Joined {
+                below,
+                above,
+                ..Joined::default()
+            },
+            open_loops: 0,
+            unjoined: joints.filter(|joints| joints.kind.is_some()).map(|_| error),
+        },
+    }
+}
+
+/// `printed` cut by `plane`, whose outside is `solid`, to be asked what it takes of a joint;
+/// `None` where the plane misses it.
+pub fn joinable(printed: Mesh, solid: Option<Mesh>, plane: Plane) -> Option<Joinable> {
+    let cut = core_geometry::cut(&printed, plane);
+    let parted = !cut.below.is_empty() && !cut.above.is_empty();
+    parted.then(|| Joinable {
+        cut,
+        seam: Seam::flat(plane),
+        printed: Arc::new(printed),
+        solid,
+        face: OnceLock::new(),
+        probes: Probes::default(),
+    })
+}
+
+/// [`join_along`]'s halves, to be asked what they take of a joint; [`JointError::NotRelief`]
+/// where they would be left plain.
+pub fn joinable_along(
+    printed: Arc<Mesh>,
+    (below, above): (Mesh, Mesh),
+    (toward, surface): (Option<Vec3>, &Mesh),
+) -> Result<Joinable, JointError> {
+    let seam = Seam::curved(toward.ok_or(JointError::NotRelief)?, surface)?;
+    Ok(Joinable {
+        cut: seam.halves(below, above),
+        seam,
+        printed,
+        solid: None,
+        face: OnceLock::new(),
+        probes: Probes::default(),
+    })
+}
+
+fn plain(halves: Cut) -> Joined {
+    Joined {
         below: halves.below,
         above: halves.above,
         ..Joined::default()
-    };
+    }
+}
+
+/// `halves` cut along `seam` of `printed`, whose outside is `solid`, joined as `joints` asks,
+/// or left plain with the reason where a joint was asked and could not be built.
+fn joined_or_plain(
+    halves: Cut,
+    (seam, printed, solid): (Seam, &Mesh, Option<&Mesh>),
+    joints: Option<&Joints>,
+    open_loops: usize,
+) -> CutJoined {
     let Some(joints) = joints.filter(|joints| joints.kind.is_some()) else {
-        return Some(CutJoined {
+        return CutJoined {
             joined: plain(halves),
             open_loops,
             unjoined: None,
-        });
+        };
     };
     let joining = Halves {
         cut: halves.clone(),
-        plane,
+        seam,
         printed,
         solid,
     };
@@ -132,30 +223,18 @@ pub fn cut_and_join(
         Ok(joined) => (joined, None),
         Err(error) => (plain(halves), Some(error)),
     };
-    Some(CutJoined {
+    CutJoined {
         joined,
         open_loops,
         unjoined,
-    })
+    }
 }
 
 /// `half` with `work` done to it, left as it is where there is none.
-fn worked(half: Mesh, work: &Work, outside: Option<&Solid>) -> Result<Mesh, JointError> {
-    let idle = [&work.pillars, &work.pegs, &work.sockets]
-        .iter()
-        .all(|mesh| mesh.faces.is_empty());
-    if idle {
+fn worked(half: Mesh, work: &Work) -> Result<Mesh, JointError> {
+    if work.is_idle() {
         return Ok(half);
     }
-    let mut solid = Solid::new(&half)?;
-    if let Some(outside) = outside.filter(|_| !work.pillars.faces.is_empty()) {
-        solid = solid.union(&Solid::new(&work.pillars)?.intersection(outside)?)?;
-    }
-    if !work.pegs.faces.is_empty() {
-        solid = solid.union(&Solid::new(&work.pegs)?)?;
-    }
-    if !work.sockets.faces.is_empty() {
-        solid = solid.difference(&Solid::new(&work.sockets)?)?;
-    }
-    Ok(solid.mesh())
+    let added = work.added()?;
+    Ok(work.done_to(&Solid::new(&half)?, Some(&added))?.mesh())
 }

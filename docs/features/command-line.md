@@ -112,7 +112,7 @@ with `plugs = true` lays a plug beside the model for each hole it drills; withou
 in the window's Prepare for print too.
 
 **Modelling:** combine the models given, write a label on one, cut it with a joint — its
-count, clearance and peg, magnet or key size as the Cut tool sets them, or the halves left
+kind, sizes, profile, side and places as the Cut tool sets them, or the halves left
 standing as cut — split it into its parts or cut a part off, before it is sliced.
 
 **Placing:** mirror a model, move it by a distance, lift it off the plate, print copies of it

@@ -3,6 +3,8 @@
 
 use egui::{Align2, Id, Modifiers, Rect, pos2};
 
+use crate::cut::parts::{PartsStep, PartsTool};
+use crate::cut::{CLOSED_POINTS, CutMode};
 use crate::drain::Placing as Drain;
 use crate::i18n::tr;
 use crate::measure::{Snap, Target};
@@ -53,6 +55,8 @@ struct Keys {
     shift: String,
     click: String,
     drag: String,
+    enter: String,
+    backspace: String,
     glyphs: bool,
 }
 
@@ -64,6 +68,8 @@ impl Keys {
             shift: tr!("hint-shift"),
             click: tr!("hint-click"),
             drag: tr!("hint-drag"),
+            enter: tr!("hint-enter"),
+            backspace: tr!("hint-backspace"),
             glyphs: false,
         }
     }
@@ -79,6 +85,8 @@ impl Keys {
             shift: glyph(icon::KEY_SHIFT, words.shift),
             click: icon::KEY_CLICK.to_owned(),
             drag: icon::KEY_DRAG.to_owned(),
+            enter: glyph(icon::KEY_RETURN, words.enter),
+            backspace: glyph(icon::KEY_BACKSPACE, words.backspace),
             glyphs: true,
         }
     }
@@ -160,7 +168,16 @@ fn pairs(window: &Window, keys: &Keys) -> Option<Vec<(String, String)>> {
             ],
             Picking::Edges => vec![click(tr!("hint-repair-edge"))],
         },
-        Tool::Cut if tools.cut.picking_part => vec![click(tr!("hint-cut-part"))],
+        Tool::Cut if tools.cut.places() && window.doc.scene.selected().is_some() => cut_spots(keys),
+        Tool::Cut if tools.cut.draws_line() => cut_line(window, keys),
+        Tool::Cut if tools.cut.mode == CutMode::Parts && !tools.cut.picking_part => {
+            let object = (window.doc.scene.selected()).and_then(|id| window.doc.scene.get(id));
+            tools.cut.parts.painting(object?)?;
+            cut_parts(&tools.cut.parts, keys)?
+        }
+        Tool::Cut if tools.cut.mode == CutMode::Parts && tools.cut.picking_part => {
+            vec![click(tr!("hint-cut-part"))]
+        }
         _ => return None,
     };
     Some(pairs)
@@ -181,6 +198,65 @@ fn measure(window: &Window, keys: &Keys) -> Vec<(String, String)> {
     }
     pairs.push((tr!("hint-esc"), tr!("hint-clear")));
     pairs
+}
+
+/// The Cut tool's keys while it draws a line: the next point, putting it down off the snap,
+/// one on the line, carrying or removing one, closing, taking back and starting again.
+fn cut_line(window: &Window, keys: &Keys) -> Vec<(String, String)> {
+    let cut = &window.tools.cut;
+    let line = cut.line_in_hand();
+    let next = match line.is_empty() || line.is_closed() {
+        true => tr!("hint-cut-line-first"),
+        false => tr!("hint-cut-line-next"),
+    };
+    let mut pairs = vec![(keys.click.clone(), next)];
+    if cut.snap != Snap::Free {
+        pairs.push((keys.click_with(&keys.alt), tr!("hint-cut-line-freely")));
+    }
+    if line.is_empty() {
+        return pairs;
+    }
+    if line.len() > 1 {
+        pairs.push((keys.click.clone(), tr!("hint-cut-line-insert")));
+    }
+    pairs.push((keys.drag.clone(), tr!("hint-cut-line-move")));
+    pairs.push((keys.click_with(&keys.alt), tr!("hint-cut-line-remove")));
+    if !line.is_closed() && line.len() >= CLOSED_POINTS {
+        pairs.push((keys.enter.clone(), tr!("hint-cut-line-close")));
+    }
+    pairs.push((keys.backspace.clone(), tr!("hint-cut-line-take-back")));
+    pairs.push((tr!("hint-esc"), tr!("hint-clear")));
+    pairs
+}
+
+/// The Cut tool's keys while fixings are put down by hand: the next one, carrying one, and
+/// taking one away.
+fn cut_spots(keys: &Keys) -> Vec<(String, String)> {
+    vec![
+        (keys.click.clone(), tr!("hint-cut-spot-add")),
+        (keys.drag.clone(), tr!("hint-cut-spot-move")),
+        (keys.click_with(&keys.alt), tr!("hint-cut-spot-remove")),
+    ]
+}
+
+/// The Parts mode's keys: picking a part, its brush, or carrying a point of the chosen cut.
+fn cut_parts(parts: &PartsTool, keys: &Keys) -> Option<Vec<(String, String)>> {
+    match parts.step {
+        PartsStep::Parts if parts.brushing => Some(vec![
+            (keys.drag.clone(), tr!("hint-cut-parts-paint")),
+            (keys.drag_with(&keys.alt), tr!("hint-cut-parts-give")),
+        ]),
+        PartsStep::Parts => Some(vec![(keys.click.clone(), tr!("hint-cut-parts-pick"))]),
+        PartsStep::Cuts | PartsStep::Joints => {
+            let mut pairs = vec![(keys.click.clone(), tr!("hint-cut-parts-choose"))];
+            if parts.cuts.chosen.is_some() {
+                pairs.push((keys.click.clone(), tr!("hint-cut-line-insert")));
+                pairs.push((keys.drag.clone(), tr!("hint-cut-line-move")));
+                pairs.push((keys.click_with(&keys.alt), tr!("hint-cut-line-remove")));
+            }
+            Some(pairs)
+        }
+    }
 }
 
 /// A brush's keys: a drag lays `what` down, with Alt it takes it off.

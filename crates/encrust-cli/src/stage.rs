@@ -26,10 +26,12 @@ use crate::supports::SupportReport;
 use crate::{meeting, plate_file, project};
 
 mod document;
+mod joint;
 mod laying;
 
 pub(crate) use document::{Seed, Staging, said};
 pub(crate) use finished::{Finished, hollow_report, support_report, usable_area};
+pub use joint::JointReport;
 pub(crate) use laying::placed_by_edits;
 pub(crate) use placed::{shipped_printer, summary_of};
 mod finished;
@@ -124,6 +126,8 @@ pub struct Part {
     pub prepared: Option<Prepared>,
     /// What each step of the recipe it was prepared by decided.
     pub recipe: Option<RecipeRun>,
+    /// What became of the joint of the cut it came from.
+    pub joint: Option<JointReport>,
     /// Where it stands on the plate: what carries its own frame onto the plate's.
     pub placed: Option<Transform>,
 }
@@ -222,16 +226,20 @@ pub fn stage(
         }
         Given::Project(path) => {
             project::refuse_for_projects(job)?;
+            let mut joints = Vec::new();
             let mut opened = project::updated(project::opened(path, watch)?, job)?;
             let plate_index = match plate {
                 Some(number) => project::chosen_plate(&opened.0.manifest, number)?,
                 None => opened.0.manifest.active_plate,
             };
             if project::shaped_by_flags(job, arrange) {
-                opened = on_project::shaped(path, opened, plate_index, (job, arrange), watch)?;
+                (opened, joints) =
+                    on_project::shaped(path, opened, plate_index, (job, arrange), watch)?;
             }
             let (project, seed) = job.edits.applied(opened)?;
-            project::stage_checked(path, (&project, &seed), plate, job, watch)
+            let mut staged = project::stage_checked(path, (&project, &seed), plate, job, watch)?;
+            document::give_joints(&mut staged.parts, &joints);
+            Ok(staged)
         }
         Given::Projects(paths) => {
             project::refuse_for_projects(job)?;

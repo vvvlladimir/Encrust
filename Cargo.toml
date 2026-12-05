@@ -22,6 +22,7 @@ core-supports = { path = "crates/core-supports" }
 core-volume = { path = "crates/core-volume" }
 core-csg = { path = "crates/core-csg" }
 core-joint = { path = "crates/core-joint" }
+core-segment = { path = "crates/core-segment" }
 core-text = { path = "crates/core-text" }
 core-plate = { path = "crates/core-plate" }
 core-pipeline = { path = "crates/core-pipeline" }

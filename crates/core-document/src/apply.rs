@@ -1,6 +1,7 @@
 use core_edit::{Edit, ObjectId};
 use core_engine::project::hollow_of;
 use core_geometry::{Mesh, Scalar, Transform, Vec3};
+use core_joint::Fit;
 use core_volume::Cancel;
 
 use crate::arrange::apply_arrange;
@@ -11,7 +12,9 @@ use crate::drain::apply_drains;
 use crate::error::ApplyError;
 use crate::hollow::apply_hollow;
 use crate::label::{LabelAsked, apply_label};
+use crate::line_cut::{LineAsked, apply_cut_along};
 use crate::orient::{OrientAsked, apply_orient};
+use crate::parts::{PartsAsked, apply_parts};
 use crate::piece::Role;
 use crate::placement::{moved, sized_to, turned_to};
 use crate::plate_contents::{delete, duplicate, mirrored};
@@ -36,13 +39,25 @@ pub enum Report {
     Cut {
         /// Cut loops that did not close, and were left uncapped.
         open_loops: usize,
-        /// Pins, dowels or magnets put in, or pieces of the face a key runs round.
-        placed: usize,
-        /// Pieces of the cut face too small or thin to take a fixing.
-        bare: usize,
+        /// What of the joint asked went in.
+        fit: Fit,
         /// Why the halves were left plain when they were to be joined.
         unjoined: Option<String>,
         /// Pieces that did not come out sound and were mended.
+        mended: usize,
+    },
+    /// An object was cut into parts along loops.
+    Parts {
+        parts: usize,
+        /// Pins, dowels or magnets put in across every seam.
+        placed: usize,
+        /// Seams left plain where they were to be joined.
+        unjoined: usize,
+        /// Seams whose fixings are fewer or smaller than asked.
+        short: usize,
+        /// The loops that cut nothing, by their place among the loops.
+        failed: Vec<usize>,
+        /// Parts that did not come out sound and were mended.
         mended: usize,
     },
     /// An object was broken into its parts, or left whole where it was one.
@@ -197,30 +212,16 @@ fn apply_to_the_surface(
     }
 }
 
-/// Carries out an edit that makes new objects of others: a cut, a split, a part-off, a
-/// combination or a label.
+/// Carries out an edit that makes new objects of others: a cut, one along a line, parts, a
+/// split, a part-off, a combination or a label.
 fn apply_modelling(
     document: &mut Document,
     edit: &Edit,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
     match *edit {
-        Edit::Cut {
-            object,
-            axis,
-            at_mm,
-            keep,
-            joints,
-            lay_flat,
-        } => {
-            let asked = CutAsked {
-                axis,
-                at_mm,
-                keep,
-                joints,
-                lay_flat,
-            };
-            apply_cut(document, object, &asked)
+        Edit::Cut { .. } | Edit::CutAlong { .. } | Edit::Parts { .. } => {
+            apply_cutting(document, edit, cancel)
         }
         Edit::Split {
             object,
@@ -242,6 +243,64 @@ fn apply_modelling(
     }
 }
 
+/// Carries out a cut across a plane, along a line or into parts.
+fn apply_cutting(
+    document: &mut Document,
+    edit: &Edit,
+    cancel: Cancel<'_>,
+) -> Result<Applied, ApplyError> {
+    match *edit {
+        Edit::Cut {
+            object,
+            axis,
+            at_mm,
+            keep,
+            ref joints,
+            lay_flat,
+        } => {
+            let asked = CutAsked {
+                axis,
+                at_mm,
+                keep,
+                joints: joints.clone(),
+                lay_flat,
+            };
+            apply_cut(document, object, &asked)
+        }
+        Edit::CutAlong {
+            object,
+            ref line,
+            keep,
+            ref joints,
+            lay_flat,
+        } => {
+            let asked = LineAsked {
+                line,
+                keep,
+                joints: joints.clone(),
+                lay_flat,
+            };
+            apply_cut_along(document, object, &asked, cancel)
+        }
+        Edit::Parts {
+            object,
+            ref cuts,
+            ref joints,
+            ref own_joints,
+        } => {
+            let asked = PartsAsked {
+                cuts,
+                joints: joints.clone(),
+                own_joints,
+            };
+            apply_parts(document, object, &asked, cancel)
+        }
+        _ => Err(ApplyError::NoObject(
+            edit.object().unwrap_or(ObjectId::UNSET),
+        )),
+    }
+}
+
 /// Carries `edit` out on `document`, which an error leaves as it was; `cancel` stops one that
 /// takes long enough to be given up on.
 pub fn apply(
@@ -251,6 +310,8 @@ pub fn apply(
 ) -> Result<Applied, ApplyError> {
     match *edit {
         Edit::Cut { .. }
+        | Edit::CutAlong { .. }
+        | Edit::Parts { .. }
         | Edit::Split { .. }
         | Edit::PartOff { .. }
         | Edit::Combine { .. }
@@ -331,7 +392,7 @@ fn apply_cut(
         transform: state.transform,
     };
     let done = cut(&model, asked, id)?;
-    let (placed, bare) = (done.joined.placed, done.joined.bare);
+    let fit = done.joined.fit.clone();
     let pieces = pieces(done.joined, asked);
     let mended = pieces.iter().filter(|piece| piece.mended).count();
     let added = document.replace(id, pieces);
@@ -340,8 +401,7 @@ fn apply_cut(
         added,
         report: Report::Cut {
             open_loops: done.open_loops,
-            placed,
-            bare,
+            fit,
             unjoined: done.unjoined.map(|error| error.to_string()),
             mended,
         },

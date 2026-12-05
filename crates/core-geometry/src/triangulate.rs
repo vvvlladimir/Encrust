@@ -1,7 +1,7 @@
 //! Filling a flat ring with triangles, which both a cut's cap and a patch over a hole
 //! need; see `docs/decisions/0089`.
 
-use crate::{FastMap, FastSet, Scalar, Vec2, ring_area};
+use crate::{FastMap, FastSet, Scalar, Vec2, Vec3, ring_area};
 
 /// Fills one ring and the rings inside it, by ear clipping: a cut's cap, a patch over a hole,
 /// a letter of a label. The corners are indices into `flat`, and the triangles come back
@@ -40,7 +40,7 @@ pub fn triangulate(outer: &[u32], holes: &[&Vec<u32>], flat: &[Vec2]) -> Vec<[u3
         .collect();
     cover_repeats(&mut triangles, patches);
     cover_dropped(&mut triangles, &kept, flat);
-    flip_flat(&mut triangles, flat);
+    flip_folded(&mut triangles, |triangle| flat_corner(triangle, flat));
     wind_as(&mut triangles, &kept[0], flat);
     triangles
 }
@@ -218,15 +218,19 @@ fn without_repeats(ring: &[u32], flat: &[Vec2], patches: &mut Vec<Patch>) -> Vec
 /// neighbour it has not just moved, so the few left for the next one are soon gone.
 const PASSES: usize = 8;
 
-/// Flips zero-area triangles out of a filled ring across their longest edge. Ear clipping covers
-/// collinear corners with a zero-area triangle that breaks when a plane cuts it.
-fn flip_flat(triangles: &mut [[u32; 3]], flat: &[Vec2]) {
+/// Flips zero-area triangles out of a filled ring across their longest edge, `folded_at` giving
+/// the corner each such folds at. Ear clipping covers collinear corners with a zero-area triangle
+/// that breaks when a plane cuts it.
+pub(crate) fn flip_folded(
+    triangles: &mut [[u32; 3]],
+    folded_at: impl Fn([u32; 3]) -> Option<usize>,
+) {
     for _ in 0..PASSES {
         let across = facing_edges(triangles);
         let mut taken = vec![false; triangles.len()];
         let mut flipped = false;
         for index in 0..triangles.len() {
-            let Some(corner) = flat_corner(triangles[index], flat).filter(|_| !taken[index]) else {
+            let Some(corner) = folded_at(triangles[index]).filter(|_| !taken[index]) else {
                 continue;
             };
             let [x, y, m] = rotate(triangles[index], corner);
@@ -270,11 +274,29 @@ fn flat_corner(triangle: [u32; 3], flat: &[Vec2]) -> Option<usize> {
     if (points[1] - points[0]).perp_dot(points[2] - points[0]) != 0.0 {
         return None;
     }
-    (0..3).max_by(|a, b| {
-        let span =
-            |corner: usize| points[(corner + 1) % 3].distance_squared(points[(corner + 2) % 3]);
-        span(*a).total_cmp(&span(*b))
-    })
+    Some(facing_longest(|a, b| points[a].distance_squared(points[b])))
+}
+
+/// The corner of a triangle in space with no area that it folds at, as [`flat_corner`]; `None`
+/// when it has area.
+pub(crate) fn folded_corner(triangle: [u32; 3], at: &[Vec3]) -> Option<usize> {
+    let points = triangle.map(|corner| at[corner as usize]);
+    if (points[1] - points[0])
+        .cross(points[2] - points[0])
+        .length_squared()
+        != 0.0
+    {
+        return None;
+    }
+    Some(facing_longest(|a, b| points[a].distance_squared(points[b])))
+}
+
+/// The corner facing the longest side, `span` the squared length between two corners.
+fn facing_longest(span: impl Fn(usize, usize) -> Scalar) -> usize {
+    let facing = |corner: usize| span((corner + 1) % 3, (corner + 2) % 3);
+    (0..3)
+        .max_by(|a, b| facing(*a).total_cmp(&facing(*b)))
+        .unwrap_or(0)
 }
 
 /// The triangle read from `corner` on, as the edge facing it and then the corner itself.

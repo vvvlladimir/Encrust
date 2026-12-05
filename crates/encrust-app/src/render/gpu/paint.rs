@@ -184,9 +184,14 @@ impl ViewportResources {
 
         // After the caps, which keep no depth: a blocker inside the material shows through
         // the cut, and the model's own faces still hide it everywhere else.
+        let pipelines = &self.marker_pipelines;
+        let (through, hidden) = markers.split_at(self.frame.seen_through);
         let from = self.frame.markers_from as u32;
-        self.draw_meshes(render_pass, &self.marker_pipelines.far, markers, from);
-        self.draw_meshes(render_pass, &self.marker_pipelines.near, markers, from);
+        self.draw_meshes(render_pass, &pipelines.through_far, through, from);
+        self.draw_meshes(render_pass, &pipelines.through_near, through, from);
+        let from = from + through.len() as u32;
+        self.draw_meshes(render_pass, &pipelines.far, hidden, from);
+        self.draw_meshes(render_pass, &pipelines.near, hidden, from);
         // Last, over everything they stand in front of, and drawing no depth of their own.
         if self.frame.clear {
             self.draw_meshes(render_pass, &self.clear.inner, drawn, 0);

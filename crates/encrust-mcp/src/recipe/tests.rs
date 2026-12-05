@@ -259,16 +259,24 @@ fn the_modelling_and_a_relief_become_the_command_lines_flags_with_the_others_aft
             cut: Some(shape::Cut {
                 axis: shape::Axis::Z,
                 at_mm: 10.0,
-                keep: Some(shape::Keep::Lower),
-                joint: Some(shape::Joint::Dowels),
-                joint_count: Some(3),
-                clearance_mm: Some(0.2),
-                peg_mm: Some([5.0, 8.0]),
-                magnet_mm: None,
-                key_mm: None,
-                unkeyed: true,
+                keep: Some(shape::cut::Keep::Lower),
+                joining: Box::new(shape::joint::Joining {
+                    joint: Some(shape::joint::Joint::Dowels),
+                    joint_count: Some(3),
+                    clearance_mm: Some(0.2),
+                    peg_mm: Some([5.0, 8.0]),
+                    unkeyed: true,
+                    joint_flip: true,
+                    joint_profile: Some(shape::joint::Profile::Hexagon),
+                    joint_at_mm: vec![[1.0, 2.0, 10.0], [5.0, 2.0, 10.0]],
+                    rod_mm: Some(1.5),
+                    dovetail_mm: Some([4.0, 3.0]),
+                    ..shape::joint::Joining::default()
+                }),
                 upright: true,
             }),
+            cut_along: None,
+            parts: None,
             split_smallest_mm3: Some(5.0),
             part_off_at_mm: Some([-1.0, 0.0, 4.0]),
             arrange: true,
@@ -306,6 +314,11 @@ fn the_modelling_and_a_relief_become_the_command_lines_flags_with_the_others_aft
         "--joint-clearance=0.2",
         "--peg-size=5:8",
         "--unkeyed",
+        "--joint-flip",
+        "--joint-profile=hexagon",
+        "--joint-at=1,2,10 5,2,10",
+        "--joint-rod=1.5",
+        "--dovetail-size=4:3",
         "--cut-upright",
         "--label-font=/fonts/serif.ttf",
         "--split",
@@ -733,4 +746,51 @@ fn a_pose_over_several_models_keeps_no_turn() {
     let turned = serde_json::json!({"oriented": {"rotate_deg": [90.0, 0.0, 0.0]}});
     recipe.pin_pose(&serde_json::json!({"models": [turned.clone(), turned]}));
     assert!(recipe.flags().contains(&"--orient".to_owned()));
+}
+
+#[test]
+fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
+    let cut = shape::CutAlong {
+        line: shape::cut::LineKind::Loop,
+        points_mm: vec![[0.0, 0.0, 12.0], [16.0, 0.0, 12.0], [8.0, 16.0, 12.0]],
+        toward: Some([0.0, 0.0, -1.0]),
+        keep: Some(shape::cut::Keep::Upper),
+        joining: Box::new(shape::joint::Joining {
+            joint: Some(shape::joint::Joint::Pins),
+            ..shape::joint::Joining::default()
+        }),
+        upright: false,
+    };
+    let recipe = Recipe {
+        modelling: Some(Modelling {
+            cut_along: Some(cut.clone()),
+            arrange: true,
+            ..Modelling::default()
+        }),
+        ..plain()
+    };
+    let flags = recipe.flags();
+    for flag in ["--cut-loop=0,0,12 16,0,12 8,16,12", "--keep=upper"] {
+        assert!(
+            flags.iter().any(|given| given == flag),
+            "{flag} in {flags:?}"
+        );
+    }
+    assert!(
+        !flags.iter().any(|given| given.starts_with("--cut-toward")),
+        "a loop is walked over the surface, seen from nowhere: {flags:?}"
+    );
+    let Some(core_edit::Edit::CutAlong {
+        line,
+        keep,
+        joints,
+        lay_flat,
+        ..
+    }) = cut.edit(core_edit::ObjectId(1), Some(core_edit::Drift::default()))
+    else {
+        panic!("a cut along a line is a CutAlong edit");
+    };
+    assert_eq!(line.shape, core_edit::LineShape::Loop);
+    assert_eq!((keep, lay_flat), (core_edit::Keep::Above, true));
+    assert_eq!(joints.kind, Some(core_edit::JointKind::Pins));
 }

@@ -7,7 +7,9 @@ use super::picking::{aims_elsewhere, material_under, printed_under, surface_unde
 use super::support_ghost::cached_support_ghost;
 use super::supports::carried_ghost;
 use super::{GHOST_OPACITY, levels, picks_instead, text};
+use super::{cut_joint, cut_line, cut_parts};
 use crate::drain::Placing;
+use crate::highlight::Painted;
 use crate::panels::{Window, section};
 use crate::relief::ReliefMode;
 use crate::render::{Banding, Ghost, PrintLook, SETTLED_SAMPLES, Shading, ViewportCallback};
@@ -17,16 +19,28 @@ use crate::viewport_input::Pointer;
 use crate::workspace::Tool;
 use core_geometry::PlacedHit;
 
-/// What a click would put down under a resting cursor, drawn see-through as not placed yet.
-/// Alt shows nothing: it takes away instead.
-pub(super) fn ghost(
+/// Everything drawn over the plate that is not on it yet: the joint of the cut the tool is set
+/// to, and what a click would put down.
+pub(super) fn ghosts(
     ui: &egui::Ui,
     window: &Window,
     rect: egui::Rect,
     pointer: &Pointer,
-) -> Option<Ghost> {
+) -> Vec<Ghost> {
+    let mut ghosts = cut_joint::ghosts(window);
+    ghosts.extend(ghost(ui, window, rect, pointer));
+    ghosts
+}
+
+/// What a click would put down under a resting cursor, drawn see-through as not placed yet.
+/// Alt shows nothing: it takes away instead.
+fn ghost(ui: &egui::Ui, window: &Window, rect: egui::Rect, pointer: &Pointer) -> Option<Ghost> {
     if let Some(carried) = carried_ghost(window) {
         return Some(carried);
+    }
+    // The film stands over the model the whole time the line is drawn, wherever the cursor is.
+    if cut_line::draws_line(window) {
+        return cut_line::film_ghost(window);
     }
     let removing = ui.input(|input| input.modifiers.alt) || picks_instead(ui);
     let line = ui.input(|input| input.modifiers.shift);
@@ -84,13 +98,17 @@ pub(super) fn faded(
     Some(ghost)
 }
 
+/// The model the Cut tool draws in colours of its own: in the two sides of a line, else in its
+/// parts.
+fn painted(window: &Window) -> Option<Painted> {
+    let sides = (cut_line::draws_line(window))
+        .then(|| cut_line::painted(window))
+        .flatten();
+    sides.or_else(|| cut_parts::painted(window))
+}
+
 /// Hands the 3D pass its frame: the models, the plate, the section and the shading.
-pub(super) fn paint_plate(
-    ui: &egui::Ui,
-    window: &mut Window,
-    rect: egui::Rect,
-    ghost: Option<&Ghost>,
-) {
+pub(super) fn paint_plate(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, ghosts: &[Ghost]) {
     let textures = (*window.tool == Tool::Relief
         && window.tools.relief.mode == ReliefMode::Texture)
         .then(|| window.tools.relief.textures(&window.doc.scene));
@@ -115,6 +133,7 @@ pub(super) fn paint_plate(
         && window.tools.repair.mode == crate::repair::RepairMode::Model)
         .then(|| window.doc.repairs.shells.stand_in(&window.doc.scene))
         .flatten();
+    let painted = painted(window);
     let callback = ViewportCallback::new(
         &window.doc.scene,
         &window.doc.plate,
@@ -131,9 +150,10 @@ pub(super) fn paint_plate(
             textures: textures.as_ref(),
             cut_line: cut_line(window),
             hidden_groups: &hidden_groups,
-            ghost,
+            ghosts,
             light: Some(&levels.light),
             stand_in: stand_in.as_ref().map(|(id, mesh)| (*id, mesh)),
+            painted: painted.as_ref(),
             print_look: window.view.options.render.then(|| PrintLook {
                 resin: theme::resin_swatch(window.machine.slicing.material.details.color),
                 layer_height_mm: window.machine.slicing.layer_height_mm(),

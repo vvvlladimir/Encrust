@@ -105,4 +105,10 @@ pub enum VolumeError {
 
     #[error("there is no narrow join to cut at from this point")]
     NoNeck,
+
+    #[error(transparent)]
+    CutLine(#[from] core_geometry::CutLineError),
+
+    #[error("the line leaves nothing of the model on one side of it")]
+    CutMissed,
 }

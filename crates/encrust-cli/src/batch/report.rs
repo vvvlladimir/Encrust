@@ -15,7 +15,7 @@ use crate::pipeline::Outcome;
 use crate::recipe::{Prepared, RecipeRun};
 use crate::report::ImportReport;
 use crate::slice_report::SliceReport;
-use crate::stage::Part;
+use crate::stage::{JointReport, Part};
 
 mod drains;
 mod import;
@@ -155,6 +155,9 @@ pub struct PartReport {
     /// What each step of `--recipe` decided for it, and read to decide.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recipe: Option<RecipeRun>,
+    /// What became of the joint of the cut it came from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub joint: Option<JointReport>,
     /// What carries a point between the model's own frame and the plate's, for a client that
     /// keeps points on the model (`--points-in-object`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -222,6 +225,8 @@ pub struct Slicing {
     pub open_contours: usize,
     /// How much wider a hole-and-part fit prints with the run's resin, mm a side.
     pub fit_drift_mm: Scalar,
+    /// How much wider a hole about something not printed comes out, mm a side.
+    pub hole_drift_mm: Scalar,
 }
 
 /// What the written masks cure, and the layers that pull hardest on the film. Layers
@@ -325,6 +330,7 @@ impl PartReport {
                 .collect(),
             prepared: part.prepared.clone(),
             recipe: part.recipe.clone(),
+            joint: part.joint.clone(),
             frame: part.placed.and_then(Placed::of),
         }
     }
@@ -343,6 +349,7 @@ impl PartReport {
             meets: Vec::new(),
             prepared: None,
             recipe: None,
+            joint: None,
             frame: None,
         }
     }
@@ -363,6 +370,7 @@ impl Slicing {
             trapped: slice.trapped().iter().map(TrappedAt::from).collect(),
             open_contours: slice.open_contours(),
             fit_drift_mm: slice.fit_drift_mm,
+            hole_drift_mm: slice.hole_drift_mm,
         }
     }
 }
@@ -577,6 +585,7 @@ mod tests {
                 trapped: Vec::new(),
                 open_contours: 0,
                 fit_drift_mm: 0.0,
+                hole_drift_mm: 0.0,
             }),
             cured: Some(Cured {
                 resin_mm3,

@@ -1,4 +1,5 @@
 mod jobs;
+mod plain_joints;
 mod recovered;
 
 use egui::{Align2, Id, Rect, RichText, pos2, vec2};
@@ -38,6 +39,7 @@ pub fn ui(ui: &egui::Ui, window: &mut Window, room: Rect, middle: f32) {
     recovered::recovered(&mut stack, window);
     broken(&mut stack, window);
     unreadable(&mut stack, window);
+    plain_joints::plain_joints(&mut stack, window);
     jobs::jobs(&mut stack, window);
 }
 

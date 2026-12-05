@@ -304,6 +304,7 @@ impl SlicerApp {
         );
         self.doc.drilling.start(&self.doc.scene, frame.settled);
         self.doc.meeting.start(&self.doc.scene, frame.settled);
+        (self.doc.history).observe_parts(&mut self.tools.cut, frame);
         self.doc.history.observe(
             &self.doc.scene,
             &ToolSettings::of(&self.tools, &self.machine.slicing),
@@ -401,6 +402,7 @@ impl SlicerApp {
         working |= tools.relief.poll(scene, status);
         working |= tools.boolean.poll(scene, status);
         working |= tools.text.poll(scene, status);
+        tools.cut.drift = core_engine::drift_of(&machine.slicing.material);
         working |= tools.cut.poll(scene, status);
         working |= tools.drain.poll(scene, status);
         working |= tools
@@ -422,6 +424,7 @@ impl SlicerApp {
         if self.tool != Tool::Drain {
             self.tools.drain.forget_read_model();
         }
+        self.tools.cut.in_hand = self.tool == Tool::Cut;
         if self.tool != Tool::Cut {
             self.tools.cut.picking_part = false;
         }

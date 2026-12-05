@@ -164,6 +164,8 @@ impl Repairs {
         Some(Counted {
             share: share.min(1.0),
             step,
+            done: 0,
+            total: 0,
         })
     }
 

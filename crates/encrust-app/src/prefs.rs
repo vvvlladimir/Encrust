@@ -15,6 +15,7 @@ use net_prusalink::Link;
 use net_sdcp::Printer;
 use printer_profiles::{Kind, Renamed};
 
+use crate::cut::CutMode;
 use crate::drain;
 use crate::gizmo::Axes;
 use crate::i18n::Language;
@@ -108,6 +109,8 @@ pub struct Modes {
     axes: Axes,
     repair: RepairMode,
     picking: Picking,
+    cut: CutMode,
+    cut_snap: Snap,
 }
 
 impl Modes {
@@ -123,6 +126,8 @@ impl Modes {
             axes,
             repair: tools.repair.mode,
             picking: tools.repair.picking,
+            cut: tools.cut.mode,
+            cut_snap: tools.cut.snap,
         }
     }
 
@@ -136,6 +141,8 @@ impl Modes {
         *axes = self.axes;
         tools.repair.mode = self.repair;
         tools.repair.picking = self.picking;
+        tools.cut.mode = self.cut;
+        tools.cut.snap = self.cut_snap;
     }
 }
 

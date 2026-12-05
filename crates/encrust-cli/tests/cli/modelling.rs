@@ -7,7 +7,7 @@ use std::process::Output;
 use crate::support::*;
 
 /// Slices `models` at 1 mm into a PNG stack with whatever flags follow.
-fn shaped(name: &str, models: &[&Path], extra: &[&str]) -> (Output, PathBuf) {
+pub(crate) fn shaped(name: &str, models: &[&Path], extra: &[&str]) -> (Output, PathBuf) {
     let out = output_dir(name);
     let mut args: Vec<String> = models
         .iter()
@@ -29,7 +29,7 @@ fn shaped(name: &str, models: &[&Path], extra: &[&str]) -> (Output, PathBuf) {
     (slice(&borrowed), out)
 }
 
-fn succeeded(output: &Output) {
+pub(crate) fn succeeded(output: &Output) {
     assert!(
         output.status.success(),
         "the run failed:\n{}",
@@ -231,4 +231,177 @@ fn each_piece_of_a_cut_is_searched_and_lifted_on_its_own() {
             "each piece 5 mm up, got {lowest}"
         );
     }
+}
+
+#[test]
+fn a_box_cut_along_a_loop_round_it_is_laid_out_in_pieces() {
+    let path = write_box_stl("model-cut-loop", 16.0, 12, 0);
+    let loop_points = "0,0,12 16,0,12 16,16,12 0,16,12";
+    let (output, _) = shaped(
+        "cut-loop",
+        &[&path],
+        &["--cut-loop", loop_points, "--arrange"],
+    );
+    succeeded(&output);
+    assert!(
+        stdout(&output).contains("Cut along a line of 4 points"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
+fn a_knife_beside_the_box_is_refused() {
+    let path = write_box_stl("model-cut-knife-beside", 16.0, 12, 0);
+    let (output, _) = shaped(
+        "cut-knife-beside",
+        &[&path],
+        &[
+            "--cut-knife",
+            "40,-5,16 40,21,16",
+            "--cut-toward",
+            "0,0,-1",
+            "--arrange",
+        ],
+    );
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("nothing of the model on one side"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn a_box_cut_along_a_loop_takes_dowels_across_its_seam() {
+    let path = write_box_stl("model-cut-loop-dowels", 16.0, 12, 0);
+    let loop_points = "0,0,10 16,0,10 16,16,10 0,16,10";
+    let (output, _) = shaped(
+        "cut-loop-dowels",
+        &[&path],
+        &["--cut-loop", loop_points, "--joint", "dowels", "--arrange"],
+    );
+    succeeded(&output);
+    assert!(
+        stdout(&output).contains("Cut: 2 fixings"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
+fn a_box_cut_along_a_loop_takes_a_key_across_its_seam() {
+    let path = write_box_stl("model-cut-loop-key", 16.0, 12, 0);
+    let loop_points = "0,0,10 16,0,10 16,16,10 0,16,10";
+    let (output, _) = shaped(
+        "cut-loop-key",
+        &[&path],
+        &["--cut-loop", loop_points, "--joint", "key", "--arrange"],
+    );
+    succeeded(&output);
+    assert!(
+        stdout(&output).contains("Cut: 1 fixings"),
+        "{}",
+        stdout(&output)
+    );
+}
+
+#[test]
+fn a_joint_that_does_not_fit_says_what_would() {
+    let path = write_box_stl("model-cut-magnet", 16.0, 12, 0);
+    let (output, _) = shaped(
+        "cut-magnet-too-wide",
+        &[&path],
+        &[
+            "--cut",
+            "z:10",
+            "--joint",
+            "magnets",
+            "--magnet-size",
+            "20:2",
+            "--arrange",
+        ],
+    );
+    succeeded(&output);
+    let told = stdout(&output);
+    assert!(told.contains("the joint does not fit"), "{told}");
+    assert!(told.contains("fits here: magnet diameter up to"), "{told}");
+}
+
+#[test]
+fn a_joint_built_smaller_is_in_the_report() {
+    let path = write_box_stl("model-cut-key", 16.0, 12, 0);
+    let (output, _) = shaped(
+        "cut-key-too-wide",
+        &[&path],
+        &[
+            "--json",
+            "--cut",
+            "z:10",
+            "--joint",
+            "key",
+            "--key-size",
+            "18:2",
+            "--arrange",
+        ],
+    );
+    succeeded(&output);
+    let report: serde_json::Value =
+        serde_json::from_slice(&output.stdout).expect("the run answers in JSON");
+    let joint = &report["joint"];
+    assert_eq!(joint["placed"], 1, "{report}");
+    assert_eq!(joint["changes"][0]["change"], "smaller", "{joint}");
+    assert_eq!(joint["changes"][0]["size"], "key-width", "{joint}");
+}
+
+#[test]
+fn every_joint_of_resin_is_built_and_its_rods_are_in_the_report() {
+    let path = write_box_stl("model-cut-kinds", 20.0, 12, 0);
+    for kind in ["frustum", "rod", "dovetail", "ball", "magnets"] {
+        let (output, out) = shaped(
+            &format!("cut-{kind}"),
+            &[&path],
+            &[
+                "--cut",
+                "z:10",
+                "--joint",
+                kind,
+                "--joint-flip",
+                "--magnet",
+                "3x2",
+                "--arrange",
+            ],
+        );
+        succeeded(&output);
+        let told = stdout(&output);
+        assert!(!told.contains("does not fit"), "{kind}: {told}");
+        assert!(out.exists(), "{kind}");
+        assert_eq!(
+            told.contains("cut the rods to 10.0 mm"),
+            kind == "rod",
+            "{told}"
+        );
+    }
+}
+
+#[test]
+fn a_fixing_placed_by_hand_where_it_does_not_fit_says_why() {
+    let path = write_box_stl("model-cut-at", 20.0, 12, 0);
+    let (output, _) = shaped(
+        "cut-at",
+        &[&path],
+        &[
+            "--cut",
+            "z:10",
+            "--joint",
+            "pins",
+            "--joint-at",
+            "10,10,10 0.5,10,10",
+            "--arrange",
+        ],
+    );
+    succeeded(&output);
+    let told = stdout(&output);
+    assert!(told.contains("1 of 2 fixings fit"), "{told}");
+    assert!(told.contains("too near the edge of the cut face"), "{told}");
 }
