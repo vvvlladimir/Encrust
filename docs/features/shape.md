@@ -104,10 +104,9 @@ Part of [what Encrust can do](../features.md).
   Every stroke, merge, change of precision, removed, moved or drawn cut and joint can be undone; the
   painting comes back when a move of the model or the cut itself is undone.
   A moved cut is cut again with the cuts beside it alone; the others keep their joints, and
-  what was read stays when another model or step is selected. A fixing that does not go in stands
-  bright red where it would go, at the Cuts and Joints steps; select its cut, give it its own
-  joint and change the size or shape, or place it by hand. A seam no joint can go into at all
-  has its cut drawn bright red instead. Where some cut would get no joint, *Cut into N parts* waits and a notice names those
+  what was read stays when another model or step is selected. Where some cuts get no joint, a
+  click on that notice goes to each in turn, the camera coming round to it and the panel showing
+  its own joint and why; change its size or shape, or place it by hand. Where some cut would get no joint, *Cut into N parts* waits and a notice names those
   cuts: change or turn off their joint, move the cut, or press *Cut anyway*.
   *Cut into N parts* runs off the drawing thread, its card counting the cuts made, with Cancel; the
   parts stand where they were cut and one undo puts the model back. What was painted is not

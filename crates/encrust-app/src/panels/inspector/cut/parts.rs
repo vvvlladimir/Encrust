@@ -15,7 +15,7 @@ use crate::scene::{Scene, SceneObject};
 use crate::status::Status;
 use crate::ui::{
     ListRow, Segment, Segmented, describe, field_label, hint, icon, list, list_row, notice,
-    number_row, readings, secondary_button, section, theme, toggle_button,
+    notice_go, number_row, readings, secondary_button, section, theme, toggle_button,
 };
 
 /// The step the mode is at, then what it shows of the selected model, standing in `scene`.
@@ -266,7 +266,7 @@ fn joints(ui: &mut egui::Ui, cut: &mut CutTool) {
         Some(index) => own_joints(ui, cut, index),
         None => {
             _ = joints_of(ui, &mut cut.state.joints, true, (None, None));
-            every_read(ui, &cut.parts);
+            every_read(ui, &mut cut.parts);
         }
     }
     describe(ui, &tr!("cut-parts-joints-note"));
@@ -274,7 +274,7 @@ fn joints(ui: &mut egui::Ui, cut: &mut CutTool) {
 
 /// How many of the cuts take their joint; nothing while it is read, which the stage's
 /// notices tell.
-fn every_read(ui: &mut egui::Ui, tool: &PartsTool) {
+fn every_read(ui: &mut egui::Ui, tool: &mut PartsTool) {
     if tool.reads_fits() {
         return;
     }
@@ -293,8 +293,10 @@ fn every_read(ui: &mut egui::Ui, tool: &PartsTool) {
     readings(ui, &[(tr!("cut-parts-joints-joined"), joined)]);
     if plain > 0 {
         let title = tr!("cut-parts-joints-plain", count = plain);
-        let why = tr!("cut-parts-joints-plain-why");
-        notice(ui, icon::WARNING, theme::colors().warn, &title, &why);
+        let go = tr!("cut-parts-joints-plain-go");
+        if notice_go(ui, icon::WARNING, theme::colors().warn, &title, &go).clicked() {
+            tool.go_to_plain();
+        }
     }
 }
 

@@ -158,7 +158,7 @@ paints from tokens only.
 | `answered_row` | A kind already answered: a tick in `ok`, its name in `text_mid`, what was done small at the right cut to fit and read whole on hover, a small Undo where it is the latest edit |
 | `summary_button` | A card opening a view of its own: a glyph in the colour of what it found, a title, a line, a chevron |
 | `picture_square` | A square of a picture, or an empty raised one, a caret on a dark disc saying a click opens more: the relief's picture |
-| `notice` | A verdict in a block: a glyph in its colour, the verdict in plain ink, what to do under it; no stripe |
+| `notice`, `notice_go` | A verdict in a block: a glyph in its colour, the verdict in plain ink, what to do under it; no stripe; `notice_go` goes to what it is about on a click, the pointing hand over it |
 | `notice_card`, `job_notice` | A notice over the stage's foot, 40 tall and at most 440 wide: the glyph alone coloured, the words with an optional small line under them, one action washed in the accent and a close; a job's turning glyph, share done, quiet Cancel and bar |
 | `run_box`, `RunState` | A run in the place of the picker that started it, a dropdown's box and padding: washed in `accent_wash` to the share done, the turning glyph, the pause glyph in `accent_soft` or the warning glyph in `danger` with a `danger` edge, the words cut to fit and read whole on hover, the percent at the right |
 | `hint_bar` | How to work the viewport with the tool in hand: a pill over the stage under the tool row, a key in `text_high` then what it does, pairs split by a rule; short of room, the keys alone as glyphs, what each does on hover |

@@ -169,7 +169,7 @@ fn a_click_on_the_chosen_cut_puts_a_point_there_and_alt_takes_it_away() {
 }
 
 #[test]
-fn a_joint_that_does_not_go_in_is_shown_in_the_refused_red_at_the_cuts_step_not_its_cut() {
+fn a_cut_its_joint_leaves_plain_is_drawn_as_any_and_gone_to_from_its_notice() {
     let mut held = painted_at(PartsStep::Joints);
     let cut = &mut held.tools.cut;
     // A 2 mm neck takes no magnet.
@@ -177,25 +177,34 @@ fn a_joint_that_does_not_go_in_is_shown_in_the_refused_red_at_the_cuts_step_not_
     while cut.poll(&mut held.doc.scene, &mut Status::default()) {
         std::thread::yield_now();
     }
-    cut.parts.step = PartsStep::Cuts;
-    let window = held.window();
-    let parts = &window.tools.cut.parts;
-    assert!(
-        parts.reads_shown().any(crate::job::FitRead::is_plain),
-        "the neck's cut gets no magnet"
-    );
-
-    let highlight = marked(&window);
-    let refused = theme::scene().refused;
-    assert!(
-        (highlight.edges.iter()).all(|mark| mark.colour != refused || mark.edges.is_empty()),
-        "the cut keeps its colour"
-    );
-
-    let ghosts = super::super::cut_joint::ghosts(&window);
-    let faint = refused.gamma_multiply(super::super::GHOST_OPACITY);
-    assert!(
-        !ghosts.is_empty() && ghosts.iter().all(|ghost| ghost.colour == faint),
-        "the magnet that does not go in, and only that, at the Cuts step"
-    );
+    let plain: Vec<usize> = (cut.parts.fits().enumerate())
+        .filter_map(|(index, read)| read.is_plain().then_some(index))
+        .collect();
+    assert!(!plain.is_empty(), "the neck's cut gets no magnet");
+    {
+        let window = held.window();
+        let refused = theme::scene().refused;
+        let highlight = marked(&window);
+        assert!(highlight.edges.iter().all(|mark| mark.colour != refused));
+        let faint = refused.gamma_multiply(super::super::GHOST_OPACITY);
+        let ghosts = super::super::cut_joint::ghosts(&window);
+        assert!(
+            ghosts.iter().all(|ghost| ghost.colour != faint),
+            "no red fixing"
+        );
+    }
+    let parts = &mut held.tools.cut.parts;
+    for want in plain.iter().chain(plain.first()) {
+        parts.go_to_plain();
+        assert_eq!(
+            parts.cuts.chosen,
+            Some(*want),
+            "each in turn, then the first again"
+        );
+        assert_eq!(parts.joints_for, crate::cut::parts::JointsFor::Chosen);
+        assert!(
+            parts.take_flight().is_some(),
+            "the camera comes round to it"
+        );
+    }
 }

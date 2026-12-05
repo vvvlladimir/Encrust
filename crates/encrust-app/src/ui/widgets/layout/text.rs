@@ -38,6 +38,28 @@ const EMPTY_PAD: f32 = 16.0;
 /// A verdict that has to be seen before anything else in its block, on a wash of `tint`:
 /// a glyph in `tint`, the verdict in plain ink, and a line saying what to do about it.
 pub fn notice(ui: &mut Ui, glyph: &str, tint: egui::Color32, title: &str, why: &str) {
+    _ = notice_frame(ui, glyph, tint, (title, why));
+}
+
+/// The same verdict as a way to what it is about: a click on it goes there.
+pub fn notice_go(
+    ui: &mut Ui,
+    glyph: &str,
+    tint: egui::Color32,
+    title: &str,
+    why: &str,
+) -> egui::Response {
+    let shown = notice_frame(ui, glyph, tint, (title, why));
+    let response = ui.interact(shown.rect, shown.id, egui::Sense::click());
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+fn notice_frame(
+    ui: &mut Ui,
+    glyph: &str,
+    tint: egui::Color32,
+    (title, why): (&str, &str),
+) -> egui::Response {
     let colors = theme::colors();
     Frame::new()
         .fill(wash_of(tint))
@@ -68,7 +90,8 @@ pub fn notice(ui: &mut Ui, glyph: &str, tint: egui::Color32, title: &str, why: &
                     );
                 });
             });
-        });
+        })
+        .response
 }
 
 /// The palette's wash of a state colour, so a verdict reads in its state at a glance.

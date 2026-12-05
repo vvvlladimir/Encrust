@@ -438,7 +438,7 @@ cut-parts-joints-plain =
         [few] { $count } разреза без соединения
        *[many] { $count } разрезов без соединения
     }
-cut-parts-joints-plain-why = Их крепления показаны на модели красным. Выберите разрез, чтобы узнать причину.
+cut-parts-joints-plain-go = Нажмите, чтобы перейти к следующему из них и узнать причину.
 
 ## workspace.rs
 

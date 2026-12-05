@@ -104,11 +104,21 @@ impl PartsTool {
         self.last_reads().filter(move |_| joining)
     }
 
-    /// What each cut takes of its joint, in their order, as last read: from the Cuts step on,
-    /// where what does not go in is shown.
-    pub fn reads_shown(&self) -> impl Iterator<Item = &FitRead> {
-        let shown = self.step != PartsStep::Parts;
-        self.last_reads().filter(move |_| shown)
+    /// Chooses the next cut after the chosen one that its joint leaves plain, with its own
+    /// joint shown, and brings the camera round to it; the first again after the last.
+    pub fn go_to_plain(&mut self) {
+        let plain: Vec<usize> = (self.fits().enumerate())
+            .filter_map(|(index, read)| read.is_plain().then_some(index))
+            .collect();
+        let chosen = self.cuts.chosen;
+        let next = plain
+            .iter()
+            .find(|at| Some(**at) > chosen)
+            .or(plain.first());
+        if let Some(&index) = next {
+            self.choose_cut(index);
+            self.joints_for = super::JointsFor::Chosen;
+        }
     }
 
     /// The last read, while it is of as many cuts as stand.

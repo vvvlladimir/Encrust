@@ -418,7 +418,8 @@ cut-parts-joints-plain =
         [one] { $count } cut gets no joint
        *[other] { $count } cuts get no joint
     }
-cut-parts-joints-plain-why = Their fixings are red on the model. Select a cut to see why.
+# Clicked, the notice selects the next such cut, brings the camera round to it and shows why.
+cut-parts-joints-plain-go = Click to go to the next of them and see why.
 
 ## workspace.rs
 
