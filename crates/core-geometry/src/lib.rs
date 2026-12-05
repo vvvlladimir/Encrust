@@ -2,6 +2,7 @@
 
 mod buckets;
 mod bvh;
+mod canonical;
 mod clip;
 mod closest;
 mod cut_surface;
@@ -38,6 +39,7 @@ mod winding;
 
 pub use buckets::{Buckets, cell_of_point, cells_around};
 pub use bvh::Bvh;
+pub use canonical::in_canonical_order;
 pub use clip::{Cut, Plane, axes_across, cut};
 pub use closest::{ClosestPoint, closest_point, point_aabb_squared, point_triangle};
 pub use cut_surface::{

@@ -258,3 +258,63 @@ fn a_moved_loop_is_cut_again_and_the_others_are_kept() {
         );
     }
 }
+
+#[test]
+fn each_seam_is_joined_as_the_joints_step_reads_it() {
+    use core_joint::JointKind;
+
+    let document = Document::from_project(dumbbell());
+    let model = line_model(&document, OBJECT).expect("the dumbbell is on the plate");
+    let printed = parts_mesh(&model, OBJECT).expect("it has faces");
+    let found = found_loops(&printed, PartsPrecision::Low, Cancel::never(), OBJECT)
+        .expect("the dumbbell has faces");
+    // Two rings round the rod 1 mm apart: the second is cut through the first one's joint.
+    let ring = |x_mm: f32| {
+        let points = (found[0][0].points.iter())
+            .map(|point| *point + core_geometry::Vec3::X * x_mm)
+            .collect();
+        vec![CutLine {
+            points,
+            shape: LineShape::Loop,
+        }]
+    };
+    let loops = vec![ring(-4.0), ring(-3.0)];
+    let read = joinable_parts(
+        &model,
+        &loops,
+        &CutSeams::default(),
+        Cancel::never(),
+        OBJECT,
+    )
+    .expect("the rod is cut twice");
+    let cuts = PartCuts::Drawn {
+        loops: loops.clone(),
+    };
+    for kind in [JointKind::Frustum, JointKind::Dowels, JointKind::Pins] {
+        let joints = Joints {
+            kind: Some(kind),
+            ..Joints::default()
+        };
+        let shown: usize = (read.seams.iter().flatten().flatten())
+            .map(|seam| seam.fit(&joints).expect("the joint has sizes").0.placed)
+            .sum();
+        let asked = PartsAsked {
+            cuts: &cuts,
+            joints,
+            own_joints: &[],
+        };
+        let (pieces, report) =
+            cut_into_parts(&model, &asked, Cancel::never(), OBJECT).expect("the rod is cut");
+        let Report::Parts { placed, .. } = report else {
+            panic!("a cut into parts reports parts");
+        };
+        assert_eq!(placed, shown, "{kind:?}: the fixings shown are those cut");
+        for piece in &pieces {
+            assert!(
+                diagnose(&piece.mesh).is_closed(),
+                "{kind:?}: {:?}",
+                piece.role
+            );
+        }
+    }
+}

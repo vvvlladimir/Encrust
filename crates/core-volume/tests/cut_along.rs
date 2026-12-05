@@ -133,6 +133,30 @@ fn loops_tilted_any_way_round_a_ball_lose_nothing() {
 }
 
 #[test]
+fn a_loop_cuts_the_same_seam_whatever_order_the_faces_are_in() {
+    let globe = ball(Vec3::ZERO, 10.0, 32, 48);
+    let mut shuffled = globe.clone();
+    shuffled.faces.reverse();
+    for face in &mut shuffled.faces {
+        face.rotate_left(1);
+    }
+    let axis = Vec3::new(0.5, 0.2, 0.8).normalize();
+    let (across, up) = axis.any_orthonormal_pair();
+    let points: Vec<Vec3> = (0..24)
+        .map(|step| {
+            let turn = std::f32::consts::TAU * step as Scalar / 24.0;
+            axis * 3.0 + (across * turn.cos() + up * turn.sin()) * 91.0_f32.sqrt()
+        })
+        .collect();
+    let first = along(&globe, points.clone(), LineShape::Loop).expect("it cuts");
+    let again = along(&shuffled, points, LineShape::Loop).expect("it cuts");
+    assert_eq!(
+        first.seam, again.seam,
+        "a boolean elsewhere reorders a piece; its next cut must not move"
+    );
+}
+
+#[test]
 fn a_hollow_ball_cut_round_its_middle_gives_two_hollow_halves() {
     let mut cavity = ball(Vec3::ZERO, 6.0, 24, 32);
     for face in &mut cavity.faces {

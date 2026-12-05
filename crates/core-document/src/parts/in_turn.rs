@@ -33,6 +33,8 @@ pub(super) struct Cutting<T> {
     bvhs: Vec<Option<Bvh>>,
     /// What was made of each loop that cut something off, with its place in the loops.
     pub made: Vec<(usize, T)>,
+    /// Where each of `made` left its rest and its part among `pieces`.
+    pub sides: Vec<[usize; 2]>,
     /// The loops that cut nothing, by their place in the loops.
     pub failed: Vec<usize>,
 }
@@ -55,6 +57,7 @@ pub(super) fn cut_in_turn<T: Send + Sync>(
         pieces: vec![printed],
         bvhs: vec![None],
         made: Vec::new(),
+        sides: Vec::new(),
         failed: Vec::new(),
     };
     let mut waiting: Vec<usize> = (0..loops.len()).collect();
@@ -165,6 +168,7 @@ impl<T> Cutting<T> {
                 self.pieces.push(sides.above);
                 self.bvhs.push(None);
                 self.made.push((at, sides.made));
+                self.sides.push([piece, self.pieces.len() - 1]);
             }
             // A hole on one loop's way is no reason to leave the other parts uncut.
             Err(

@@ -24,11 +24,13 @@ mod shapes;
 mod site;
 mod size;
 mod spots;
+mod worked;
 
 pub use error::JointError;
 pub use fit::{Change, Fit, Joinable, Most, Refusal, Shown, Spot};
 pub use join::{
-    CutJoined, Dowel, Halves, Joined, cut_and_join, join, join_along, joinable, joinable_along,
+    CutJoined, Dowel, Halves, Joined, Planned, Work, cut_and_join, join, join_along, joinable,
+    joinable_along,
 };
 pub use seam::Seam;
 pub use settings::{
@@ -36,3 +38,4 @@ pub use settings::{
     Magnets, Pegs, Profile, Rod, SWING_DEG, TAPER_DEG,
 };
 pub use size::Size;
+pub use worked::{Reach, Workpiece, work_planned};

@@ -224,3 +224,7 @@ Each half is read into a `Solid` once. It is joined with its pillars (intersecte
 model's outside), then with its pins or tongue, and its sockets or groove are taken out.
 Each set goes in as one mesh of many shells. Fixings stand `gap` apart, so no two shells
 of a set cross. A half with nothing to do is handed back untouched.
+
+`Joinable::planned` hands back that work unbuilt, its pillars already cut to the outside, and
+`work_planned` does it later to the pieces a half was cut into (`worked.rs`): a model cut into
+parts is joined on the seams the Joints step read (`segmentation.md`, "Cutting").

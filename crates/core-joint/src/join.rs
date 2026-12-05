@@ -44,7 +44,7 @@ pub struct Dowel {
 /// What one half gains and loses, in the order it is done: pillars and rails cut to the
 /// model's outside, then pegs, then sockets.
 #[derive(Debug, Default)]
-pub(crate) struct Work {
+pub struct Work {
     pub pillars: Mesh,
     pub pegs: Mesh,
     pub sockets: Mesh,
@@ -54,7 +54,7 @@ pub(crate) struct Work {
 
 /// The work on both halves and the dowels to print beside them.
 #[derive(Debug, Default)]
-pub(crate) struct Planned {
+pub struct Planned {
     pub below: Work,
     pub above: Work,
     pub loose: Vec<Dowel>,
@@ -68,32 +68,37 @@ pub(crate) struct Planned {
 /// See `docs/design/joints.md` for where fixings go and how big they are.
 pub fn join(halves: Halves<'_>, joints: &Joints) -> Result<Joined, JointError> {
     joints.check()?;
-    let flipped = joints.is_flipped();
-    let seam = halves.seam.seen(flipped);
+    let seam = halves.seam.seen(joints.is_flipped());
     let probes = Probes::default();
-    let (mut planned, fit) = match Site::of(Face::of(&halves, &seam, &probes), joints.kind)? {
+    let (planned, fit) = planned_on(Face::of(&halves, &seam, &probes), joints)?;
+    Ok(Joined {
+        below: worked(halves.cut.below, &planned.below)?,
+        above: worked(halves.cut.above, &planned.above)?,
+        loose: planned.loose,
+        fit,
+    })
+}
+
+/// What `joints` builds into `face`'s halves, its pillars cut to the model's outside, and what
+/// fits; `joints` checked and `face` read the side it asks.
+pub(crate) fn planned_on(face: Face<'_>, joints: &Joints) -> Result<(Planned, Fit), JointError> {
+    let outside = face.solid.unwrap_or(face.printed);
+    let (mut planned, fit) = match Site::of(face, joints.kind)? {
         None => Default::default(),
         Some(site) => {
             let found = site.find(joints);
             (site.built(&found), site.fit(joints, &found))
         }
     };
-    if flipped {
+    if joints.is_flipped() {
         std::mem::swap(&mut planned.below, &mut planned.above);
     }
-    let needs_solid =
-        !planned.below.pillars.faces.is_empty() || !planned.above.pillars.faces.is_empty();
-    let outside = if needs_solid {
-        Some(Solid::new(halves.solid.unwrap_or(halves.printed))?)
-    } else {
-        None
-    };
-    Ok(Joined {
-        below: worked(halves.cut.below, &planned.below, outside.as_ref())?,
-        above: worked(halves.cut.above, &planned.above, outside.as_ref())?,
-        loose: planned.loose,
-        fit,
-    })
+    if !planned.below.pillars.faces.is_empty() || !planned.above.pillars.faces.is_empty() {
+        let outside = Solid::new(outside)?;
+        planned.below.clip_pillars(&outside)?;
+        planned.above.clip_pillars(&outside)?;
+    }
+    Ok((planned, fit))
 }
 
 /// A model cut in two and its halves joined, as [`cut_and_join`] leaves them.
@@ -228,25 +233,10 @@ fn joined_or_plain(
 }
 
 /// `half` with `work` done to it, left as it is where there is none.
-fn worked(half: Mesh, work: &Work, outside: Option<&Solid>) -> Result<Mesh, JointError> {
-    let idle = [&work.pillars, &work.pegs, &work.sockets]
-        .iter()
-        .all(|mesh| mesh.faces.is_empty());
-    if idle && work.cups.is_empty() {
+fn worked(half: Mesh, work: &Work) -> Result<Mesh, JointError> {
+    if work.is_idle() {
         return Ok(half);
     }
-    let mut solid = Solid::new(&half)?;
-    if let Some(outside) = outside.filter(|_| !work.pillars.faces.is_empty()) {
-        solid = solid.union(&Solid::new(&work.pillars)?.intersection(outside)?)?;
-    }
-    if !work.pegs.faces.is_empty() {
-        solid = solid.union(&Solid::new(&work.pegs)?)?;
-    }
-    if !work.sockets.faces.is_empty() {
-        solid = solid.difference(&Solid::new(&work.sockets)?)?;
-    }
-    for cup in &work.cups {
-        solid = solid.difference(&Solid::new(cup)?)?;
-    }
-    Ok(solid.mesh())
+    let added = work.added()?;
+    Ok(work.done_to(&Solid::new(&half)?, Some(&added))?.mesh())
 }

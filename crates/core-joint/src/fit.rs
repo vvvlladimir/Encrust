@@ -9,6 +9,7 @@ use core_geometry::{Bvh, Cut, Mesh, Ray, Scalar, Vec3};
 use serde::Serialize;
 
 use crate::error::JointError;
+use crate::join::{Planned, planned_on};
 use crate::probe::Probes;
 use crate::seam::Seam;
 use crate::settings::Joints;
@@ -163,17 +164,28 @@ impl Joinable {
     pub fn fit(&self, joints: &Joints) -> Result<(Fit, Shown), JointError> {
         joints.check()?;
         let seam = self.seam.seen(joints.is_flipped());
-        let face = Face {
-            cut: &self.cut,
-            seam: &seam,
-            printed: &self.printed,
-            solid: self.solid.as_ref(),
-            probes: &self.probes,
-        };
-        let Some(site) = Site::of(face, joints.kind)? else {
+        let Some(site) = Site::of(self.face_seen(&seam), joints.kind)? else {
             return Ok(Default::default());
         };
         let found = site.find(joints);
         Ok((site.fit(joints, &found), site.shown(joints, &found)))
+    }
+
+    /// What `joints` builds into the halves, as [`Joinable::fit`] reads it, to be done to the
+    /// pieces they are cut into ([`crate::work_planned`]); [`Joinable::fit`]'s errors.
+    pub fn planned(&self, joints: &Joints) -> Result<(Planned, Fit), JointError> {
+        joints.check()?;
+        let seam = self.seam.seen(joints.is_flipped());
+        planned_on(self.face_seen(&seam), joints)
+    }
+
+    fn face_seen<'a>(&'a self, seam: &'a Seam) -> Face<'a> {
+        Face {
+            cut: &self.cut,
+            seam,
+            printed: &self.printed,
+            solid: self.solid.as_ref(),
+            probes: &self.probes,
+        }
     }
 }

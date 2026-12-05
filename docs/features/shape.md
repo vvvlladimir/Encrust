@@ -108,7 +108,8 @@ Part of [what Encrust can do](../features.md).
   click on that notice goes to each in turn, the camera coming round to it and the panel showing
   its own joint and why; change its size or shape, or place it by hand. Where some cut would get no joint, *Cut into N parts* waits and a notice names those
   cuts: change or turn off their joint, move the cut, or press *Cut anyway*.
-  *Cut into N parts* runs off the drawing thread, its card counting the cuts made, with Cancel; the
+  *Cut into N parts* runs off the drawing thread, its card counting the cuts made, with Cancel; it
+  cuts every loop as the Joints step shows it, then builds the joints shown. The
   parts stand where they were cut and one undo puts the model back. What was painted is not
   saved with the project. The command line cuts along the same loops with `--parts-loops`.
 - A piece the cut leaves broken is repaired automatically. Undo puts the original back.

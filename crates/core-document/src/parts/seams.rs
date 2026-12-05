@@ -11,7 +11,7 @@ use core_geometry::{FastHasher, FastMap, Mesh};
 use core_joint::{Joinable, JointError, joinable_along};
 use core_volume::{Cancel, LineCut, PartedOff};
 
-use super::in_turn::{Sides, cut_in_turn};
+use super::in_turn::{Cutting, Sides, cut_in_turn};
 use super::parts_mesh;
 use crate::cut::CutModel;
 use crate::error::ApplyError;
@@ -50,11 +50,11 @@ struct KeptCut {
 
 /// What a cut makes: the piece it was made on, its two sides and its seam.
 #[derive(Clone)]
-struct Made {
+pub(super) struct Made {
     piece: Arc<Mesh>,
     below: Arc<Mesh>,
     above: Arc<Mesh>,
-    seam: Seam,
+    pub seam: Seam,
 }
 
 impl Made {
@@ -110,7 +110,6 @@ pub fn joinable_parts(
             .map(|cut| (Arc::clone(&cut.made.piece), cut.made.clone().sides()))
             .collect()
     };
-    let made = |_: usize, piece: &Arc<Mesh>, cut: LineCut| Made::of(piece, cut).sides();
     let done = cut_in_turn(Arc::clone(&printed), loops, (&made, &kept), cancel, id)?;
     let mut seams: Vec<Option<Seam>> = loops.iter().map(|_| None).collect();
     let mut sides: FastMap<usize, usize> = FastMap::default();
@@ -135,6 +134,21 @@ pub fn joinable_parts(
         cuts,
         missed,
     })
+}
+
+/// Each of `loops` cut off `printed` in turn as [`joinable_parts`] cuts it, nothing joined, and
+/// the pieces left.
+pub(super) fn cut_plain(
+    printed: Arc<Mesh>,
+    loops: &[Vec<CutLine>],
+    cancel: Cancel<'_>,
+    id: ObjectId,
+) -> Result<Cutting<Made>, ApplyError> {
+    cut_in_turn(printed, loops, (&made, &|_| Vec::new()), cancel, id)
+}
+
+fn made(_: usize, piece: &Arc<Mesh>, cut: LineCut) -> Sides<Made> {
+    Made::of(piece, cut).sides()
 }
 
 impl CutSeams {

@@ -8,8 +8,8 @@ use std::ops::ControlFlow;
 use core_csg::CsgError;
 use core_geometry::{
     Aabb, Adjacency, Bvh, CutLine, CutLineError, Cutter, DEFAULT_WELD_TOLERANCE, LineShape, Mat4,
-    Mesh, Scalar, SeverError, Severed, SurfacePathError, SurfacePoint, Vec3, knife_cutter, severed,
-    surface_path, through_cutter, weld,
+    Mesh, Scalar, SeverError, Severed, SurfacePathError, SurfacePoint, Vec3, in_canonical_order,
+    knife_cutter, severed, surface_path, through_cutter, weld,
 };
 
 use crate::cancel::Cancel;
@@ -39,7 +39,9 @@ pub struct LineCut {
 /// leaves nothing on one side, [`VolumeError::Csg`] where the model is open on the cut, or no
 /// solid the exact cut reads, and [`VolumeError::Cancelled`] when `cancel` gives up.
 pub fn cut_along(mesh: &Mesh, line: &CutLine, cancel: Cancel<'_>) -> Result<LineCut, VolumeError> {
-    let welded = weld(mesh, DEFAULT_WELD_TOLERANCE).mesh;
+    // A joint built on a piece reorders all of it, and the cut breaks ties by index; see
+    // docs/design/segmentation.md, "In the window".
+    let welded = weld(&in_canonical_order(mesh), DEFAULT_WELD_TOLERANCE).mesh;
     let bounds = welded.aabb().ok_or(VolumeError::EmptyMesh)?;
     if let LineShape::Loop = line.shape {
         let (cut, _) = cut_round(&welded, &line.points, cancel)?;

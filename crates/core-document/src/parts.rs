@@ -6,21 +6,22 @@ use std::sync::Arc;
 
 use core_edit::{CutLine, Joints, LineShape, ObjectId, PartCuts, PartsPrecision};
 use core_geometry::{BoundingVolume, DEFAULT_WELD_TOLERANCE, Mesh, weld};
-use core_joint::{CutJoined, Dowel, Fit};
+use core_joint::{Dowel, Fit};
 use core_segment::{SegmentError, Segmentation, Segments};
-use core_volume::{Cancel, LineCut, Step};
+use core_volume::{Cancel, Step};
 
 use crate::apply::{Applied, Report};
 use crate::cut::{CutModel, dowels_beside};
 use crate::document::Document;
 use crate::error::ApplyError;
-use crate::line_cut::{joined_cut, line_model};
+use crate::line_cut::line_model;
 use crate::piece::{Piece, Role};
 
 mod in_turn;
+mod joined;
 mod seams;
 
-use in_turn::{Sides, cut_in_turn};
+use joined::joined_parts;
 pub use seams::{CutSeams, Seam, joinable_parts};
 
 /// The pieces a share done is counted in.
@@ -66,43 +67,35 @@ pub fn cut_into_parts(
         PartCuts::Found { precision } => found_loops(&printed, *precision, cancel.unwatched(), id)?,
         PartCuts::Drawn { loops } => loops.clone(),
     };
-    let join = |at: usize, piece: &Arc<Mesh>, cut: LineCut| {
+    let joints_of = |at: usize| {
         let own = asked.own_joints.get(at).and_then(Option::as_ref);
-        let joints = own.unwrap_or(&asked.joints);
-        let CutJoined {
-            joined, unjoined, ..
-        } = joined_cut(piece, cut, Some(joints)).0;
-        Sides {
-            below: Arc::new(joined.below),
-            above: Arc::new(joined.above),
-            made: (joined.loose, joined.fit, unjoined),
-        }
+        own.unwrap_or(&asked.joints).clone()
     };
-    let done = cut_in_turn(
-        Arc::new(printed),
-        &loops,
-        (&join, &|_| Vec::new()),
-        cancel,
-        id,
-    )?;
-    let parts = done.pieces.len();
+    let joined = joined_parts(Arc::new(printed), &loops, &joints_of, cancel, id)?;
+    let parts = joined.meshes.len();
     if parts < 2 {
         return Err(ApplyError::NoParts(id));
     }
-    let made = || done.made.iter().map(|(_, made)| made);
+    let seams = &joined.seams;
     let short = |fit: &Fit| fit.placed < fit.asked || !fit.changes.is_empty();
-    let loose = made().flat_map(|(loose, ..)| loose.clone()).collect();
-    let pieces = (done.pieces.into_iter())
-        .map(Arc::unwrap_or_clone)
+    let (placed, unjoined, short) = (
+        seams.iter().map(|seam| seam.fit.placed).sum(),
+        seams.iter().filter(|seam| seam.unjoined.is_some()).count(),
+        seams.iter().filter(|seam| short(&seam.fit)).count(),
+    );
+    let loose = joined
+        .seams
+        .into_iter()
+        .flat_map(|seam| seam.loose)
         .collect();
-    let pieces = laid_out(pieces, loose);
+    let pieces = laid_out(joined.meshes, loose);
     let mended = pieces.iter().filter(|piece| piece.mended).count();
     let report = Report::Parts {
         parts,
-        placed: made().map(|(_, fit, _)| fit.placed).sum(),
-        unjoined: made().filter(|(.., unjoined)| unjoined.is_some()).count(),
-        short: made().filter(|(_, fit, _)| short(fit)).count(),
-        failed: done.failed,
+        placed,
+        unjoined,
+        short,
+        failed: joined.failed,
         mended,
     };
     Ok((pieces, report))

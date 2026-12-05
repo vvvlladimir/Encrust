@@ -112,6 +112,15 @@ its line alone (ADR 0478). A loop that cuts nothing waits for one second try at 
 first loop of a ring does; one that fails then is in `Report::Parts::failed`. The pieces stand where they
 were cut, mended where unsound (ADR 0211), with loose dowels in a row beside them.
 
+Every loop is cut with nothing joined, as the Joints step reads the seams (`cut_plain`); then
+each seam's joint is planned on that seam and done to the parts its halves were cut into
+(`parts/joined.rs`, `work_planned`). A half's work goes to those of its parts whose surface
+comes within the work's bounding sphere; what it puts on goes to the nearest, less what the
+others hold of it, and every one loses what it takes out. A joint rebuilds its whole piece, so
+a later cut made on it would leave a seam the preview never read: one near the limit of coming
+apart one way took a joint shown as none, or lost one shown. On the 1.5 million-face figure of
+11 parts the cut takes 12 s, where joining each cut as it was made took 18 s.
+
 ## In the window
 
 The Cut tool's Parts mode (`encrust-app/src/cut/parts/`) reads the model, once asked, off
@@ -147,8 +156,10 @@ radii each way, an automatic peg being 1.2 radii wide and twice as long; and the
 that such a cut would be missing near it (`parts/seams/local/`). Each is made on the side of the
 cut above it its line lies nearest; else the cuts are made in turn. Moving each of the 13
 loops of a 1.5 million-face figure took 1.3–10 s, 3.7 s on the whole, where cutting it in turn
-took 17 s. *Cut into N parts* first waits on that read, at any step: a cut left plain holds it back. A cut comes after others have taken
-their sockets out, which the preview leaves in: a fixing can come out shorter than shown.
+took 17 s. *Cut into N parts* first waits on that read, at any step: a cut left plain holds it back.
+Each cut reads its piece in an order its triangles alone set (`in_canonical_order`), as the
+walk breaks ties by index: a cut made again on its old piece does not move for the order a
+cut beside left that piece's faces in.
 
 ### Undo
 
