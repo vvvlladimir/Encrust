@@ -123,6 +123,10 @@ impl Surface {
         self.index_edges();
     }
 
+    #[expect(
+        clippy::many_single_char_names,
+        reason = "an edge's ends p, q and faces f, g"
+    )]
     fn pair(&mut self, same: &[Side], normal: &[DVec3]) {
         let key = same[0].0;
         let (low, high) = ((key >> 32) as usize, (key & 0xffff_ffff) as usize);

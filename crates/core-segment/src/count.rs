@@ -24,7 +24,7 @@ fn median(values: &mut [f64]) -> f64 {
     match values.len() {
         0 => 0.0,
         n if n % 2 == 1 => values[middle],
-        _ => (values[middle - 1] + values[middle]) / 2.0,
+        _ => f64::midpoint(values[middle - 1], values[middle]),
     }
 }
 
@@ -53,21 +53,18 @@ pub(crate) fn scores(spectrum: &[f64], most: usize) -> Vec<Score> {
             gap[i] / level.max(floor)
         })
         .collect();
-    let at = |i: isize| {
-        if i < 0 || i as usize >= usable {
-            f64::NEG_INFINITY
-        } else {
-            value[i as usize]
-        }
+    let at = |i: Option<usize>| {
+        i.filter(|i| *i < usable)
+            .map_or(f64::NEG_INFINITY, |i| value[i])
     };
     (0..most)
         .map(|i| {
-            let v = at(i as isize);
+            let v = at(Some(i));
             let peak = i < usable
                 && gap[i] > floor
                 && v >= PEAK_AT
-                && v >= at(i as isize - 1)
-                && v > at(i as isize + 1);
+                && v >= at(i.checked_sub(1))
+                && v > at(Some(i + 1));
             Score {
                 k: i + 1,
                 value: if i < usable { v } else { 0.0 },
@@ -135,7 +132,7 @@ pub(crate) fn totals(all: &[Score], shells: usize) -> [usize; 3] {
         [low, ref between @ .., high] => {
             let middle = (between.iter().copied())
                 .reduce(|m, x| {
-                    if x.value > m.value || (x.value == m.value && x.k < m.k) {
+                    if x.value.total_cmp(&m.value).then(m.k.cmp(&x.k)).is_gt() {
                         x
                     } else {
                         m
@@ -182,8 +179,10 @@ fn allot_shell(before: &[Cell], scores: &[Score], min: usize, spare: usize) -> V
             let new = (peaks + usize::from(score.peak), value + score.value, k);
             let slot = &mut now[used + k - min];
             let better = slot.is_none_or(|old| {
-                new.0 > old.0
-                    || (new.0 == old.0 && (new.1 > old.1 || (new.1 == old.1 && new.2 < old.2)))
+                (new.0.cmp(&old.0))
+                    .then(new.1.total_cmp(&old.1))
+                    .then(old.2.cmp(&new.2))
+                    .is_gt()
             });
             if better {
                 *slot = Some(new);
@@ -235,7 +234,9 @@ mod tests {
         let spectra: Vec<Vec<Score>> = (0..3)
             .map(|i| {
                 scores(
-                    &(0..6).map(|k| (k * k + i) as f64 * 0.1).collect::<Vec<_>>(),
+                    &(0..6)
+                        .map(|k| f64::from(k * k + i) * 0.1)
+                        .collect::<Vec<_>>(),
                     6,
                 )
             })

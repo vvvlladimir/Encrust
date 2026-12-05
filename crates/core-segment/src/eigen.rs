@@ -1,5 +1,10 @@
 //! Eigenvalues, ascending, and eigenvectors of a small dense symmetric matrix: Householder to
 //! tridiagonal form, then the implicit QL method (Numerical Recipes, `tred2` and `tqli`).
+#![expect(
+    clippy::many_single_char_names,
+    clippy::needless_range_loop,
+    reason = "the book's names and index loops, kept so each step reads against it"
+)]
 
 /// Sweeps one eigenvalue may take at most before it is taken as it stands.
 const MOST_SWEEPS: usize = 60;

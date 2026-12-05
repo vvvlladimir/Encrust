@@ -17,6 +17,10 @@ use super::{Over, SeverError};
 /// the line walked, faired to keep inside the model.
 const OFF_SHEET_MM: Scalar = 1e-3;
 
+/// Rings this flat, of their longest side, are capped on their plane: a walk dips between its
+/// points by tens of µm, while the field's half level sags off the plane by mm on a ball.
+const FLAT_SHARE: Scalar = 2e-3;
+
 /// The longest edge inside a cap, in the sheet's cells, and in the field's.
 const LONGEST_CELLS: Scalar = 3.0;
 const FIELD_CELLS: Scalar = 2.0;
@@ -48,7 +52,9 @@ pub(super) fn cap(
     if open > 0 {
         return Err(SeverError::Open);
     }
-    if let (Some(model), [ring]) = (model, rings.as_slice())
+    // Flat rings are capped on their plane exactly; the field's grid would bend them by a cell.
+    let level = flat_level(split, over, &rings);
+    if let (Some(model), [ring], None) = (model, rings.as_slice(), level)
         && let Some(cap) = on_field(split, (ring, &segments), (sides, over, model))
     {
         return Ok(cap);
@@ -70,7 +76,13 @@ pub(super) fn cap(
     if !crossing {
         evened(&mut flat, &mut faces, LONGEST_CELLS * over.sheet.cell_mm);
     }
-    let (made, rim_normals) = inner_points((split, over), &flat[count..], &faces);
+    let (made, rim_normals) = match level {
+        Some(height) => {
+            let on_plane = flat[count..].iter().map(|point| frame.lift(*point, height));
+            (on_plane.collect(), None)
+        }
+        None => inner_points((split, over), &flat[count..], &faces),
+    };
     let (made, faces, proud_mm) = cleared(
         (split, over),
         (made, faces),
@@ -81,6 +93,25 @@ pub(super) fn cap(
         faces,
         proud_mm,
     })
+}
+
+/// The height along the loop's normal `rings` stand at, mm, where they stand within
+/// [`FLAT_SHARE`] of their longest side of it; none otherwise.
+fn flat_level(split: &Split, over: &Over, rings: &[Vec<u32>]) -> Option<Scalar> {
+    let frame = &over.looped.frame;
+    let points = rings
+        .iter()
+        .flatten()
+        .map(|at| split.mesh.vertices[*at as usize]);
+    let (mut low, mut high) = (Vec3::splat(Scalar::MAX), Vec3::splat(Scalar::MIN));
+    for point in points {
+        let at = frame
+            .flat(point)
+            .extend((point - frame.origin).dot(frame.along));
+        (low, high) = (low.min(at), high.max(at));
+    }
+    let longest_mm = (high.x - low.x).max(high.y - low.y);
+    (high.z - low.z <= FLAT_SHARE * longest_mm).then_some(Scalar::midpoint(low.z, high.z))
 }
 
 /// The points a cap's `faces` make over `flat`, numbered after those of `split`: on the sheet,

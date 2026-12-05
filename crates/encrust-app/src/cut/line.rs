@@ -138,7 +138,7 @@ impl DrawnLine {
                 ..Self::default()
             };
         }
-        if let Some(local) = local(object, point) {
+        if let Some(local) = object.local(point) {
             self.points.push(local);
             self.drawn += 1;
         }
@@ -146,7 +146,7 @@ impl DrawnLine {
 
     /// Moves point `index` to plate point `point` on `object`, the model it is drawn on.
     pub fn move_point(&mut self, index: usize, object: &SceneObject, point: Vec3) {
-        let (true, Some(local)) = (self.is_on(object), local(object, point)) else {
+        let (true, Some(local)) = (self.is_on(object), object.local(point)) else {
             return;
         };
         if let Some(held) = self.points.get_mut(index) {
@@ -157,7 +157,7 @@ impl DrawnLine {
 
     /// Puts a point down at plate point `point` of `object`, on the line, as its `index`th.
     pub fn insert(&mut self, index: usize, object: &SceneObject, point: Vec3) {
-        if let (true, Some(local)) = (self.is_on(object), local(object, point)) {
+        if let (true, Some(local)) = (self.is_on(object), object.local(point)) {
             self.points.insert(index.min(self.points.len()), local);
             self.drawn += 1;
         }
@@ -276,11 +276,6 @@ impl DrawnLine {
         self.reading = Some((read, job));
         true
     }
-}
-
-/// `point` in `object`'s own coordinates; `None` for a model scaled flat.
-fn local(object: &SceneObject, point: Vec3) -> Option<Vec3> {
-    Some(object.transform.inverse_matrix()?.transform_point3(point))
 }
 
 fn preview_of(outcome: LineRead) -> Preview {

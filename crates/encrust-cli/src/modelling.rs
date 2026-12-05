@@ -133,7 +133,7 @@ pub struct ModelArgs {
     pub parts: Option<PartsPrecision>,
 
     /// Cut the model into parts along the loops in a JSON file, in the order to cut them: each
-    /// a list of loops to try in turn, each a list of [x, y, z] points, plate millimetres.
+    /// a list of rings cut along its first, a ring a list of [x, y, z] points, plate mm.
     #[arg(long, value_name = "PATH")]
     pub parts_loops: Option<PathBuf>,
 

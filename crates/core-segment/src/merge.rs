@@ -33,6 +33,7 @@ pub(crate) const FIRST_KEEPS: f64 = 0.05;
 pub(crate) const SECOND_LEAST: f64 = 0.002;
 
 /// When a pass stops joining.
+#[derive(Clone, Copy)]
 pub(crate) enum Stop {
     /// When this share of the patches is left.
     Share(f64),
@@ -91,10 +92,8 @@ pub(crate) fn merged(
         merging.join(a, b);
         left -= 1;
     }
-    let tops: Vec<u32> = patch
-        .iter()
-        .map(|p| merging.top(*p as usize) as u32)
-        .collect();
+    let top = merging.tops();
+    let tops: Vec<u32> = patch.iter().map(|p| top[*p as usize] as u32).collect();
     compact(&tops)
 }
 
@@ -209,11 +208,21 @@ impl<'s> Merging<'s> {
         }
     }
 
-    fn top(&self, mut patch: usize) -> usize {
-        while self.root[patch] != patch {
-            patch = self.root[patch];
+    /// The patch each patch was joined into, every chain walked once.
+    fn tops(mut self) -> Vec<usize> {
+        for patch in 0..self.root.len() {
+            let mut top = patch;
+            while self.root[top] != top {
+                top = self.root[top];
+            }
+            let mut at = patch;
+            while at != top {
+                let next = self.root[at];
+                self.root[at] = top;
+                at = next;
+            }
         }
-        patch
+        self.root
     }
 }
 

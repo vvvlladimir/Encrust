@@ -171,14 +171,6 @@ impl JointArgs {
     }
 }
 
-/// How far `resin` opens a fit drawn for it.
-pub fn drift_of(resin: &printer_profiles::MaterialProfile) -> Drift {
-    Drift {
-        hole_mm: resin.compensation.hole_drift_mm(),
-        fit_mm: resin.compensation.fit_drift_mm(),
-    }
-}
-
 /// `a:b` or `axb` as two sizes, millimetres, each above nought.
 fn pair(text: &str) -> Result<[Scalar; 2], String> {
     let (a, b) = text

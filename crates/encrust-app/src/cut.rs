@@ -32,7 +32,7 @@ use landing::land_parts;
 pub use fitting::Fitting;
 use fitting::Wanted;
 pub use line::{CLOSED_POINTS, CutMode, DrawnLine, Preview, refusal};
-pub use placing::{Placing, drift_of};
+pub use placing::Placing;
 
 /// Where the Cut tool's plane is, and what it does with the halves.
 #[derive(Debug, Default)]

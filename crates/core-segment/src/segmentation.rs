@@ -39,7 +39,7 @@ impl std::fmt::Debug for Segmentation {
             .field("faces", &self.surface.len())
             .field("patches", &self.patches)
             .field("totals", &self.spectrum.totals)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 

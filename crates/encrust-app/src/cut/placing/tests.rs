@@ -107,7 +107,7 @@ fn a_joint_is_asked_for_the_resin_in_hand() {
     assert!((tool.joints_for(object).drift.fit_mm - 0.05).abs() < 1e-6);
     assert_eq!(
         tool.state.joints.drift,
-        Drift::default(),
+        core_joint::Drift::default(),
         "and not kept with the settings"
     );
 }

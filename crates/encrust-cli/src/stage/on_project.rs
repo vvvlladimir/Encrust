@@ -10,7 +10,6 @@ use core_engine::project::Project;
 use super::document::{Joints, Seed, Staging};
 use super::{Shaping, finished, laying, modelled, placed, repaired};
 use crate::args::JobArgs;
-use crate::joint_args::drift_of;
 use crate::pipeline::{Watch, saved_model_report};
 use crate::profiles::Chosen;
 use crate::recipe;
@@ -56,7 +55,7 @@ pub(crate) fn shaped(
     repaired::pressed(&mut staging, &entries, watch)?;
     modelled::modelled(
         &mut staging,
-        (&job.model, drift_of(&machine.resin)),
+        (&job.model, core_engine::drift_of(&machine.resin)),
         None,
         watch,
     )?;

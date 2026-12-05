@@ -131,7 +131,8 @@ model that crosses itself, are filled one by one: the caps overlap, but leave no
 that does not close is `SeverError::Open`.
 
 **The cap's field** (`sever/disc.rs`, `field.rs`, `fit.rs`; ADR 0478). A cut along the line
-makes one ring, capped in space, not on the plane. The ring is filled as a disc by cutting ears,
+makes one ring, capped in space, not on the plane, unless it stands within 0.2 % of its
+longest side of one: then on that plane, as the field's half level sags off it by mm on a ball. The ring is filled as a disc by cutting ears,
 shortest new side first, ears turning against the ring's Newell normal later and those with no
 area (under 10⁻⁶ of their longest side squared) last. A field fills a grid of at most 64 cells
 along the ring's longest side, 35 % of it, and three cells at least, past it. A cell within ¾

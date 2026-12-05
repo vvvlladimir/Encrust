@@ -402,7 +402,7 @@ impl SlicerApp {
         working |= tools.relief.poll(scene, status);
         working |= tools.boolean.poll(scene, status);
         working |= tools.text.poll(scene, status);
-        tools.cut.drift = crate::cut::drift_of(&machine.slicing.material);
+        tools.cut.drift = core_engine::drift_of(&machine.slicing.material);
         working |= tools.cut.poll(scene, status);
         working |= tools.drain.poll(scene, status);
         working |= tools

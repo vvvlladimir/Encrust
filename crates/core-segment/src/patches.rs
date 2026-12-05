@@ -123,7 +123,12 @@ pub(crate) fn walk_from(
 fn step_costs(surface: &Surface, walk: &[f64]) -> Vec<f64> {
     let count = surface.edges.len().max(1) as f64;
     let mean_walk = walk.iter().sum::<f64>() / count;
-    let mean_fold = surface.edges.iter().map(|edge| edge.fold()).sum::<f64>() / count;
+    let mean_fold = surface
+        .edges
+        .iter()
+        .map(super::surface::Edge::fold)
+        .sum::<f64>()
+        / count;
     let share = |x: f64, mean: f64| if mean > 0.0 { x / mean } else { 0.0 };
     (surface.edges.iter().zip(walk))
         .map(|(edge, walk)| {
@@ -151,7 +156,8 @@ fn grown(surface: &Surface, seeds: &[usize], cost: &[f64]) -> Vec<u32> {
         for link in surface.links_of(face) {
             let other = link.face as usize;
             let next = d + cost[link.edge as usize];
-            let ties_lower = next == dist[other] && seed < owner[other] && next > 0.0;
+            let ties_lower =
+                next.total_cmp(&dist[other]).is_eq() && seed < owner[other] && next > 0.0;
             if next < dist[other] || ties_lower {
                 (dist[other], owner[other]) = (next, seed);
                 queue.push(next, other as u64, seed);

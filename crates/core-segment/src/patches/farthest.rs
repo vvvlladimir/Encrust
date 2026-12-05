@@ -15,7 +15,9 @@ fn beats(dist: &[f64], a: u32, b: u32) -> bool {
         return a != NONE;
     }
     a != NONE
-        && (dist[a as usize] > dist[b as usize] || (dist[a as usize] == dist[b as usize] && a < b))
+        && (dist[a as usize].total_cmp(&dist[b as usize]))
+            .then(b.cmp(&a))
+            .is_gt()
 }
 
 impl Farthest {
@@ -39,7 +41,8 @@ impl Farthest {
 
     /// Replays the way from `face` to the top after its distance changed.
     pub fn lowered(&mut self, dist: &[f64], face: usize) {
-        let mut node = (self.leaves + face) / 2;
+        let leaf = self.leaves + face;
+        let mut node = leaf / 2;
         while node >= 1 {
             self.play(dist, node);
             node /= 2;

@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 pub enum PartCuts {
     /// Found by painting the object into parts at `precision`.
     Found { precision: PartsPrecision },
-    /// Given, in the order to cut them, plate mm: each a loop, then the loops to try in its
-    /// place where it cuts nothing off.
+    /// Given, in the order to cut them, plate mm: each a loop cut along its first ring, any
+    /// after it kept from a project that tried them in turn (ADR 0478).
     Drawn { loops: Vec<Vec<CutLine>> },
 }

@@ -165,6 +165,11 @@ impl Taken {
 }
 
 impl SceneObject {
+    /// `point` in the model's own coordinates; `None` for a model scaled flat.
+    pub fn local(&self, point: Vec3) -> Option<Vec3> {
+        Some(self.transform.inverse_matrix()?.transform_point3(point))
+    }
+
     /// The mesh the model's cuts are taken out of: its shell once hollowed.
     pub fn uncut(&self) -> &Arc<Mesh> {
         self.hollow.shell().unwrap_or(&self.mesh)

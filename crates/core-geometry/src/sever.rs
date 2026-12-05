@@ -166,20 +166,22 @@ fn severed_with(
 }
 
 /// The cut `cut` makes leaning as [`LEANS`] says, the first cleanly, or else the cleanest;
-/// the first lean's error where it cuts nothing.
+/// the first lean's error where no lean cuts.
 fn leaned(cut: impl Fn(Scalar) -> Result<Severed, SeverError>) -> Result<Severed, SeverError> {
-    let mut best = cut(LEANS[0])?;
+    let mut best = cut(LEANS[0]);
     for lean in &LEANS[1..] {
-        if best.proud_mm <= CLEAN_MM {
+        if best.as_ref().is_ok_and(|best| best.proud_mm <= CLEAN_MM) {
             break;
         }
         if let Ok(cut) = cut(*lean)
-            && cut.proud_mm < best.proud_mm
+            && !best
+                .as_ref()
+                .is_ok_and(|best| best.proud_mm <= cut.proud_mm)
         {
-            best = cut;
+            best = Ok(cut);
         }
     }
-    Ok(best)
+    best
 }
 
 /// `line` running clockwise seen from over the sheet, as a cut round material does: its points

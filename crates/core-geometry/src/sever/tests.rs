@@ -326,3 +326,32 @@ fn a_small_loop_is_cut_on_its_region_as_on_the_whole_ball() {
         );
     }
 }
+
+#[test]
+fn a_lean_that_misses_gives_way_to_the_next() {
+    let cut = leaned(|lean| {
+        (lean < LEANS[0])
+            .then(|| Severed {
+                proud_mm: lean,
+                ..Severed::default()
+            })
+            .ok_or(SeverError::Missed)
+    });
+    let proud_mm = cut.expect("the second lean cuts").proud_mm;
+    assert_eq!(
+        proud_mm, 0.0,
+        "the cleanest lean, 0.0, is kept: got {proud_mm}"
+    );
+}
+
+#[test]
+fn no_lean_cutting_keeps_the_first_error() {
+    let cut = leaned(|lean| {
+        Err(if lean == LEANS[0] {
+            SeverError::Open
+        } else {
+            SeverError::Missed
+        })
+    });
+    assert!(matches!(cut, Err(SeverError::Open)), "got {cut:?}");
+}

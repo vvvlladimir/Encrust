@@ -2,7 +2,7 @@
 //! (`docs/design/joints.md`, "Placed by hand").
 
 use core_geometry::{Ray, Vec3};
-use core_joint::{Drift, Fit, JointKind, Joints, Spot};
+use core_joint::{Fit, JointKind, Joints, Spot};
 
 use super::{CutMode, CutTool, Keep};
 use crate::job::FitRead;
@@ -56,12 +56,12 @@ impl Placing {
                 ..Self::default()
             };
         }
-        self.at.extend(local(object, point));
+        self.at.extend(object.local(point));
     }
 
     /// Moves fixing `index` to plate point `point`.
     pub fn move_to(&mut self, index: usize, object: &SceneObject, point: Vec3) {
-        if let (true, Some(to)) = (self.is_on(object), local(object, point))
+        if let (true, Some(to)) = (self.is_on(object), object.local(point))
             && let Some(held) = self.at.get_mut(index)
         {
             *held = to;
@@ -75,11 +75,6 @@ impl Placing {
         }
         self.by_hand = !self.at.is_empty();
     }
-}
-
-/// `point` in `object`'s own coordinates; `None` for a model scaled flat.
-fn local(object: &SceneObject, point: Vec3) -> Option<Vec3> {
-    Some(object.transform.inverse_matrix()?.transform_point3(point))
 }
 
 impl CutTool {
@@ -175,14 +170,6 @@ impl CutTool {
             FitRead::Fits(shown) if shown.fit.spots.len() == count => Some(&shown.fit.spots),
             _ => None,
         }
-    }
-}
-
-/// How far `resin` opens a fit drawn for it.
-pub fn drift_of(resin: &printer_profiles::MaterialProfile) -> Drift {
-    Drift {
-        hole_mm: resin.compensation.hole_drift_mm(),
-        fit_mm: resin.compensation.fit_drift_mm(),
     }
 }
 

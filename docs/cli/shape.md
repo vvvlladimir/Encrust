@@ -85,7 +85,7 @@ encrust slice bust.stl --printer elegoo-mars-4-ultra --resin my-grey \
 
 In place of `--cut`, a model is cut along a line of plate points, each `X,Y,Z`, apart by
 spaces (ADR 0470). `--cut-loop` walks a closed loop over the surface and cuts off the side
-less of the model's surface is on, along a smooth sheet spanned over the loop (ADR 0473).
+less of the model's surface is on, along the loop itself, capped over a field (ADR 0478).
 `--cut-knife` cuts along an open line through the whole model, seen along `--cut-toward
 DX,DY,DZ`; the part is on the line's right as seen. `--cut-through` presses a closed loop
 along `--cut-toward` through the model. `--keep upper` keeps the part, `lower` the rest; each
@@ -93,15 +93,15 @@ side is laid on its seam unless `--cut-upright`, and needs `--arrange` as a cut 
 and its flags join the two sides, every fixing standing the way the part comes off; a dovetail,
 or a seam that does not come apart one way, stops the run with the reason (ADR 0471).
 
-`--parts low|middle|high`, or a precision from 0 to 1, paints the model into the parts it is
+`--parts low|middle|high` paints the model into the parts it is
 made of and cuts each off along a loop round its join, the parts with one neighbour first
-(ADR 0472, `docs/design/segmentation.md`). `--joint` and its flags join every seam; the parts
+(ADR 0474, 0481, `docs/design/segmentation.md`). `--joint` and its flags join every seam; the parts
 stand where they were cut, so `--arrange` spreads them. A model that comes to one part stops
 the run; a loop that cuts nothing is named and its parts left joined. `encrust render
 --parts middle` draws each part in a colour of its own. `--parts-loops loops.json` cuts along
 loops given instead, as the window's Parts mode does after painting by hand: a JSON list, in
-the order to cut, of loops each tried in turn until one cuts, each a list of `[x, y, z]`
-points in plate millimetres.
+the order to cut, of loops, each a list of rings cut along its first, a ring a list of
+`[x, y, z]` points in plate millimetres.
 
 ```sh
 encrust slice figure.stl --printer elegoo-mars-4-ultra --resin my-grey \

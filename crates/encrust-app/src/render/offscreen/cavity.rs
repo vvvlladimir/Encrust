@@ -209,8 +209,7 @@ pub(super) fn lit(frame: &[u8]) -> (usize, u64) {
 #[test]
 fn a_marker_inside_a_model_is_seen_through_its_wall() {
     let body = core_geometry::ball(Vec3::new(75.0, 40.0, 45.0), 15.0, 24, 24);
-    let colour = egui::Color32::from_rgb(255, 0, 0);
-    let instance = ModelInstance::new(Transform::default(), colour, NOT_MARKED);
+    let instance = ModelInstance::new(Transform::default(), theme::scene().refused, NOT_MARKED);
     let marker = [ModelDraw::whole(Arc::new(body), instance)];
     let seen_through = Marks {
         xray: true,

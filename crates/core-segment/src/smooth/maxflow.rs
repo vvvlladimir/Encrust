@@ -250,12 +250,13 @@ impl Flow {
             } else {
                 self.room[sister(arc) as usize]
             };
-            if toward > LEAST && self.sink_side[other] == sink && self.parent[other] != FREE {
-                if let Some(depth) = self.rooted_depth(other) {
-                    if best.is_none_or(|(_, least)| depth < least) {
-                        best = Some((arc, depth));
-                    }
-                }
+            if toward > LEAST
+                && self.sink_side[other] == sink
+                && self.parent[other] != FREE
+                && let Some(depth) = self.rooted_depth(other)
+                && best.is_none_or(|(_, least)| depth < least)
+            {
+                best = Some((arc, depth));
             }
             arc = self.next[arc as usize];
         }
