@@ -9,7 +9,7 @@ use core_geometry::{
     Aabb, Bvh, Mesh, Plane, Ray, Scalar, Vec2, Vec3, cuboid, diagnose, revolve, turns,
 };
 use core_joint::{
-    Ball, Dovetail, Frustum, JointKind, Joints, Key, Magnets, Pegs, cut_and_join, joinable,
+    Ball, Dovetail, Frustum, JointKind, Joints, Key, Magnets, Nearby, Pegs, cut_and_join, joinable,
 };
 
 const CUT_MM: Scalar = 10.0;
@@ -164,7 +164,9 @@ fn a_key_too_tall_for_the_model_over_it_is_built_shorter() {
         ..Key::default()
     };
     let on = joinable(mesh.clone(), None, plane()).expect("the plane crosses it");
-    let (fit, _) = on.fit(&joints).expect("it can be built");
+    let (fit, _) = on
+        .fit(&joints, &Nearby::default())
+        .expect("it can be built");
     assert_eq!(fit.placed, 1);
     assert!(
         !fit.changes.is_empty(),
@@ -199,7 +201,9 @@ fn a_dovetail_that_would_come_out_of_both_sides_is_refused() {
         ..of_kind(JointKind::Dovetail)
     };
     let on = joinable(roof(1.0), None, plane()).expect("the plane crosses it");
-    let (fit, shown) = on.fit(&joints).expect("it can be built");
+    let (fit, shown) = on
+        .fit(&joints, &Nearby::default())
+        .expect("it can be built");
     assert_eq!((fit.asked, fit.placed), (1, 0));
     assert!(
         !shown.refused.faces.is_empty(),

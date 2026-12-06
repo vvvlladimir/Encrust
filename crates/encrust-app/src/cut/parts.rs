@@ -81,7 +81,7 @@ pub struct PartsTool {
     pub line: DrawnLine,
     fits: fits::Fits,
     /// A cut asked for, waiting on its joints to be read or on the user.
-    check: Option<check::Check>,
+    check: Option<Box<check::Check>>,
     cutting: Option<(PartsJob, Taken)>,
     flight: Option<Spot>,
 }

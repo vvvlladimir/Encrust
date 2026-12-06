@@ -22,18 +22,23 @@ fn every_cuts_joint_is_read_at_the_joints_step_alone() {
 }
 
 #[test]
-fn a_cut_with_joints_of_its_own_is_read_for_them_and_the_others_are_not_read_again() {
+fn the_last_cut_with_joints_of_its_own_is_read_for_them_and_the_others_are_not_read_again() {
     let (mut tool, mut scene, _) = at_joints();
     let count = tool.parts.cuts.len();
     assert!(count > 1, "a cut at the neck and one across a ball");
     let before: Vec<FitRead> = tool.parts.fits().cloned().collect();
     let mut own = tool.state.joints.clone();
     own.kind = None;
-    tool.parts.set_joints(0, Some(own.clone()));
+    // The last cut plans its joint last, so no other is planned beside it.
+    let last = count - 1;
+    tool.parts.set_joints(last, Some(own.clone()));
     settle(&mut tool, &mut scene);
 
-    assert!(matches!(tool.parts.fit_of(0, &own), Some(FitRead::Nothing)));
-    for (before, after) in before.iter().zip(tool.parts.fits()).skip(1) {
+    assert!(matches!(
+        tool.parts.fit_of(last, &own),
+        Some(FitRead::Nothing)
+    ));
+    for (before, after) in before.iter().zip(tool.parts.fits()).take(last) {
         if let (FitRead::Fits(before), FitRead::Fits(after)) = (before, after) {
             let same = |a: &Option<_>, b: &Option<_>| match (a, b) {
                 (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
@@ -146,11 +151,20 @@ fn a_moved_cut_is_cut_again_and_the_cuts_before_it_are_kept() {
 }
 
 #[test]
-fn a_cut_asked_for_that_leaves_a_cut_plain_waits_for_cut_anyway() {
+fn a_cut_at_the_parts_step_waits_for_cut_anyway() {
+    check_plain_cut(PartsStep::Parts);
+}
+
+#[test]
+fn a_cut_at_the_cuts_step_waits_for_cut_anyway() {
+    check_plain_cut(PartsStep::Cuts);
+}
+
+fn check_plain_cut(step: PartsStep) {
     let (mut tool, mut scene, id) = at_joints();
     // A 2 mm neck takes no magnet; the check reads it though the Joints step is not shown.
     tool.state.joints.kind = Some(JointKind::Magnets);
-    tool.parts.step = PartsStep::Cuts;
+    tool.parts.step = step;
     (tool.parts.ask_start(&scene, id, tool.joints())).expect("there are cuts to make");
     settle(&mut tool, &mut scene);
     let plain = tool
@@ -199,4 +213,21 @@ fn a_cut_taken_away_leaves_no_read_to_the_cut_after_it() {
         tool.parts.fit_of(0, &joints).is_none(),
         "the read is of the cut taken away"
     );
+}
+
+#[test]
+fn editing_the_joint_while_its_cut_is_waiting_keeps_the_model_whole() {
+    let (mut tool, mut scene, id) = at_joints();
+    tool.state.joints.kind = Some(JointKind::Magnets);
+    tool.parts
+        .ask_start(&scene, id, tool.joints())
+        .expect("the figure is painted");
+    tool.state.joints.kind = None;
+    settle(&mut tool, &mut scene);
+    assert_eq!(
+        scene.objects().len(),
+        1,
+        "the previous joint was never approved for this cut"
+    );
+    assert!(tool.parts.plain_cuts().is_none());
 }

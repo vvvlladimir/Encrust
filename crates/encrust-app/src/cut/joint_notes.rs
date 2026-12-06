@@ -89,6 +89,7 @@ pub fn refusal_label(why: Refusal) -> String {
         Refusal::AtEdge => tr!("cut-spot-at-edge"),
         Refusal::Crowded => tr!("cut-spot-crowded"),
         Refusal::Shallow => tr!("cut-spot-shallow"),
+        Refusal::Taken { cut } => tr!("cut-spot-taken", cut = cut + 1),
     }
 }
 
@@ -109,6 +110,7 @@ pub fn unjoined(why: &JointError) -> String {
     match why {
         JointError::NotRelief => tr!("cut-fit-not-relief"),
         JointError::NotFlat => tr!("cut-fit-not-flat"),
+        JointError::Blocked => tr!("cut-fit-blocked"),
         JointError::NoTip { most_mm } => {
             // Rounded down, so the height read is one that fits.
             let most = (most_mm * 100.0).floor() / 100.0;

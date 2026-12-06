@@ -640,12 +640,21 @@ fn parts_asked_with_arrange_and_a_turn_are_turned_first_and_spread_last() {
     };
     let area = ([5.0, 5.0], [200.0, 120.0]);
     let drift = Some(Drift::default());
-    let asked = asked_after_check(&recipe, &bare(), MODEL, (None, drift, Some(area), (false, false)))
-        .expect("a turn, parts and an arrange are edits");
+    let asked = asked_after_check(
+        &recipe,
+        &bare(),
+        MODEL,
+        (None, drift, Some(area), (false, false)),
+    )
+    .expect("a turn, parts and an arrange are edits");
     assert!(
         matches!(
             asked.as_slice(),
-            [Edit::Rotate { .. }, Edit::Parts { .. }, Edit::Arrange { .. }]
+            [
+                Edit::Rotate { .. },
+                Edit::Parts { .. },
+                Edit::Arrange { .. }
+            ]
         ),
         "{asked:?}"
     );

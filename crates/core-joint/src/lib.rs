@@ -5,6 +5,7 @@
 //! each separate piece of it, sounded for depth either side, and built into the halves by
 //! exact booleans; see `docs/design/joints.md`.
 
+mod apart;
 mod ball;
 mod band;
 mod distance;
@@ -14,6 +15,7 @@ mod fit;
 mod fixing;
 mod join;
 mod key;
+mod nearby;
 mod outline;
 mod pegs;
 mod probe;
@@ -32,6 +34,7 @@ pub use join::{
     CutJoined, Dowel, Halves, Joined, Planned, Work, cut_and_join, join, join_along, joinable,
     joinable_along,
 };
+pub use nearby::{Claim, MOST_REACH_MM, Nearby};
 pub use seam::Seam;
 pub use settings::{
     Ball, Dovetail, Drift, FLANK_DEG, Frustum, GRIP_PCT, JointAsked, JointKind, Joints, Key,

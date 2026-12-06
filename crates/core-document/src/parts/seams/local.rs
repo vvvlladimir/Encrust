@@ -72,6 +72,7 @@ fn kept_cuts(
         };
         let old = &before.cuts[*was];
         Some(KeptCut {
+            at,
             rings: loops[at].clone(),
             made: made[*was].clone().unwrap_or_else(|| old.made.clone()),
             ..old.clone()

@@ -1,10 +1,9 @@
-use std::sync::Arc;
-
 use core_geometry::{Scalar, Vec2, Vec3};
 
 use crate::fit::{Change, Fit, Shown, Spot};
 use crate::fixing::{CLEAR_MM, Fixing, LENGTH_MM, LOWER, THIN_WALL_MM, UPPER, WALL_MM, fixing_for};
 use crate::join::Planned;
+use crate::nearby::{Claim, Nearby};
 use crate::probe::Probe;
 use crate::seam::Seam;
 use crate::section::{Frame, Section};
@@ -43,6 +42,23 @@ impl Placed {
             normal,
         }
     }
+
+    /// The room it takes across the seam, the seam's fall round it on either side, with half
+    /// its wall all round.
+    fn claim(&self, normal: Vec3) -> Claim {
+        let fixing = &self.fixing;
+        let half_wall = fixing.wall_mm / 2.0;
+        let depth = |side| {
+            fixing.socket_depth(side, fixing.length_mm, self.rise_mm) + self.rise_mm + half_wall
+        };
+        Claim {
+            axis: [
+                self.at - normal * depth(LOWER),
+                self.at + normal * depth(UPPER),
+            ],
+            radius_mm: fixing.socket_radius() + half_wall,
+        }
+    }
 }
 
 /// A face read for fixings that each stand in a spot of their own.
@@ -62,6 +78,7 @@ pub(crate) struct PegsFound {
     asked: usize,
     bare: usize,
     changes: Vec<Change>,
+    claims: Vec<Claim>,
 }
 
 impl PegsFound {
@@ -93,6 +110,7 @@ impl PegsFound {
             changes: self.changes.clone(),
             spots,
             rods_mm: rods.map(|peg| peg.fixing.length_mm).collect(),
+            claims: self.claims.clone(),
             ..Fit::default()
         }
     }
@@ -103,14 +121,13 @@ impl<'a> PegSite<'a> {
     pub fn of(face: Face<'a>) -> Option<Self> {
         let plane = face.seam.plane;
         let section = face.outside_section()?;
-        let printed = face
-            .solid
-            .and_then(|_| Section::of(face.cut, plane));
-        let shell = face.solid.map(|_| face.probes.printed(face.printed));
+        let printed = face.solid.and_then(|_| Section::of(face.cut, plane));
+        let shell = face.solid.map(|_| face.printed_probe());
         let context = Context {
             frame: section.frame,
             seam: face.seam,
-            material: face.probes.material(face.printed, face.solid),
+            material: face.material(),
+            nearby: face.nearby,
             shell: shell.zip(printed),
             corners: section.corners(),
             cell_mm: section.cell_mm,
@@ -142,6 +159,8 @@ impl<'a> PegSite<'a> {
                 peg.out_mm = self.reach_of(&pieces, peg.at);
             }
         }
+        let normal = self.context.frame.normal;
+        found.claims = found.placed.iter().map(|peg| peg.claim(normal)).collect();
         found
     }
 
@@ -179,7 +198,8 @@ impl<'a> PegSite<'a> {
         loop {
             let spots = spread(&self.section, cells, count, fixing.room(), |point| {
                 let placed = self.context.fit(point, &fixing)?;
-                Some((placed, placed.fixing.length_mm))
+                let free = self.context.taken(&placed).is_none();
+                free.then_some((placed, placed.fixing.length_mm))
             });
             if spots.len() > best.len() {
                 best = spots.into_iter().map(|(_, placed)| placed).collect();
@@ -282,14 +302,20 @@ fn shortened(placed: &[Placed], joints: &Joints) -> Option<Change> {
 struct Context<'a> {
     frame: Frame,
     seam: &'a Seam,
-    material: Arc<Probe>,
-    shell: Option<(Arc<Probe>, Section)>,
+    material: Probe,
+    shell: Option<(Probe, Section)>,
+    nearby: &'a Nearby,
     /// The corners of the box round the face, on the plane.
     corners: [Vec2; 4],
     cell_mm: Scalar,
 }
 
 impl Context<'_> {
+    /// The other cut whose joint takes the room `placed` needs.
+    fn taken(&self, placed: &Placed) -> Option<usize> {
+        self.nearby.taken(&placed.claim(self.frame.normal))
+    }
+
     /// The fixing a spot takes, sized to the material either side of it, or `None`.
     fn fit(&self, point: Vec2, fixing: &Fixing) -> Option<Placed> {
         let at = self.seam.onto(self.frame.lift(point));

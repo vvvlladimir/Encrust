@@ -17,6 +17,22 @@ fn parts_at(precision: PartsPrecision) -> Edit {
     }
 }
 
+/// What the Joints step shows each seam of `read` takes of `joints_of` its loop's place, read
+/// beside the others, by that place.
+fn fits_beside<'j>(read: &CutSeams, joints_of: impl Fn(usize) -> &'j Joints) -> Vec<Fit> {
+    let mut fits = vec![Fit::default(); read.seams.len()];
+    read.beside().plan_in_turn(&joints_of, |_, at, nearby| {
+        let seam = read.seams[at].as_ref().and_then(|seam| seam.as_ref().ok());
+        let seam = seam.expect("a loop the plan is asked of cut a seam that takes a joint");
+        let (fit, _) = seam
+            .fit(joints_of(at), nearby)
+            .expect("the joint has sizes");
+        fits[at] = fit.clone();
+        fit.claims
+    });
+    fits
+}
+
 fn placed(document: &Document, id: ObjectId) -> Mesh {
     let (state, meshes) = document.object(id).expect("an added object is there");
     transform_mesh(&meshes.source, state.transform)
@@ -148,17 +164,16 @@ fn the_seams_held_are_those_the_cut_into_parts_joins() {
         .expect("the dumbbell has faces");
     // A loop with no ring cuts nothing.
     loops.push(Vec::new());
-    let held = joinable_parts(
+    let read = joinable_parts(
         &model,
         &loops,
         &CutSeams::default(),
         Cancel::never(),
         OBJECT,
     )
-    .expect("the rod is cut")
-    .seams;
-    assert_eq!(held.len(), 2, "one a loop");
-    assert!(held[1].is_none(), "the second cuts nothing");
+    .expect("the rod is cut");
+    assert_eq!(read.seams.len(), 2, "one a loop");
+    assert!(read.seams[1].is_none(), "the second cuts nothing");
 
     let joints = Joints {
         kind: Some(JointKind::Dowels),
@@ -175,11 +190,9 @@ fn the_seams_held_are_those_the_cut_into_parts_joins() {
     let Report::Parts { placed, failed, .. } = report else {
         panic!("a cut into parts reports parts");
     };
-    let joinable = held[0].as_ref().expect("the first cuts the rod");
-    let joinable = joinable.as_ref().expect("across the rod is a flat seam");
-    let (fit, _) = joinable.fit(&joints).expect("dowels have sizes");
+    let fits = fits_beside(&read, |_| &joints);
     assert!(placed > 0, "a 6 mm rod takes a dowel");
-    assert_eq!((fit.placed, failed), (placed, vec![1]));
+    assert_eq!((fits[0].placed, failed), (placed, vec![1]));
 }
 
 #[test]
@@ -295,8 +308,9 @@ fn each_seam_is_joined_as_the_joints_step_reads_it() {
             kind: Some(kind),
             ..Joints::default()
         };
-        let shown: usize = (read.seams.iter().flatten().flatten())
-            .map(|seam| seam.fit(&joints).expect("the joint has sizes").0.placed)
+        let shown: usize = fits_beside(&read, |_| &joints)
+            .iter()
+            .map(|fit| fit.placed)
             .sum();
         let asked = PartsAsked {
             cuts: &cuts,
@@ -338,3 +352,5 @@ fn the_loops_found_are_those_a_cut_into_parts_cuts_along() {
     );
     assert_eq!(missing.map(|_| ()), Err(ApplyError::NoObject(ObjectId(99))));
 }
+
+mod nearby;

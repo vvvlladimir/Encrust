@@ -98,7 +98,7 @@ fn stood(
 
 /// How deep `face`'s model is either side of the seam at each cell of `section`, mm.
 fn depths(section: &Section, face: Face<'_>) -> Vec<[Scalar; 2]> {
-    let material = face.probes.printed(face.printed);
+    let material = face.printed_probe();
     let frame = section.frame;
     (0..section.distance.len())
         .into_par_iter()

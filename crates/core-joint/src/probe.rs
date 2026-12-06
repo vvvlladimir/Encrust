@@ -14,21 +14,26 @@ const APART_MM: Scalar = 0.8;
 /// joint after another sounds the same ones.
 #[derive(Default)]
 pub(crate) struct Probes {
-    printed: OnceLock<Arc<Probe>>,
-    solid: OnceLock<Arc<Probe>>,
+    printed: OnceLock<Arc<Bvh>>,
+    solid: OnceLock<Arc<Bvh>>,
 }
 
 impl Probes {
-    /// What prints.
-    pub fn printed(&self, printed: &Mesh) -> Arc<Probe> {
-        Arc::clone(self.printed.get_or_init(|| Arc::new(Probe::new(printed))))
+    /// What prints, stopped at `walls`.
+    pub fn printed(&self, printed: &Mesh, walls: Option<&Arc<Bvh>>) -> Probe {
+        Probe::on(&self.printed, printed, walls)
     }
 
-    /// The model's material: its outside where what prints is a shell of it.
-    pub fn material(&self, printed: &Mesh, solid: Option<&Mesh>) -> Arc<Probe> {
+    /// The model's material, its outside where what prints is a shell of it, stopped at `walls`.
+    pub fn material(
+        &self,
+        printed: &Mesh,
+        solid: Option<&Mesh>,
+        walls: Option<&Arc<Bvh>>,
+    ) -> Probe {
         match solid {
-            Some(solid) => Arc::clone(self.solid.get_or_init(|| Arc::new(Probe::new(solid)))),
-            None => self.printed(printed),
+            Some(solid) => Probe::on(&self.solid, solid, walls),
+            None => self.printed(printed, walls),
         }
     }
 }
@@ -42,23 +47,30 @@ impl fmt::Debug for Probes {
     }
 }
 
-/// A model's material along a ray from the cut, read off one of its meshes.
+/// A model's material along a ray from the cut, read off one of its meshes and ending at the
+/// seams of other cuts that part it later.
+#[derive(Clone)]
 pub(crate) struct Probe {
-    bvh: Bvh,
+    bvh: Arc<Bvh>,
+    walls: Option<Arc<Bvh>>,
 }
 
 impl Probe {
-    pub fn new(mesh: &Mesh) -> Self {
+    fn on(kept: &OnceLock<Arc<Bvh>>, mesh: &Mesh, walls: Option<&Arc<Bvh>>) -> Self {
         Self {
-            bvh: Bvh::build(mesh),
+            bvh: Arc::clone(kept.get_or_init(|| Arc::new(Bvh::build(mesh)))),
+            walls: walls.cloned(),
         }
     }
 
-    /// Distance to the surface along `direction` from `at`.
+    /// Distance to the surface along `direction` from `at`, or to a wall where one is nearer.
     pub fn depth(&self, at: Vec3, direction: Vec3) -> Scalar {
-        self.bvh
-            .raycast(&Ray::new(at, direction))
-            .map_or(0.0, |hit| hit.t)
+        let ray = Ray::new(at, direction);
+        let Some(hit) = self.bvh.raycast(&ray) else {
+            return 0.0;
+        };
+        let wall = (self.walls.as_ref()).and_then(|walls| walls.raycast_within(&ray, hit.t));
+        wall.map_or(hit.t, |wall| wall.t.min(hit.t))
     }
 
     /// How far past `at` the surface is along `direction`, from `at` and a ring at `radius_mm`

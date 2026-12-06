@@ -104,11 +104,16 @@ Part of [what Encrust can do](../features.md).
   get no joint are red on the model. A click on a cut on the model selects it to be given its own.
   Every stroke, merge, change of precision, removed, moved or drawn cut and joint can be undone; the
   painting comes back when a move of the model or the cut itself is undone.
-  A moved cut is cut again with the cuts beside it alone; the others keep their joints, and
-  what was read stays when another model or step is selected. Where some cuts get no joint, a
+  A moved cut is cut again with the cuts beside it alone, and
+  what was read stays when another model or step is selected. Joints never stand in each
+  other's way: a fixing stops short of the next cut, and moves off room another cut's joint
+  takes, fixings placed by hand claiming theirs first; one placed by hand there is shown red,
+  naming the cut in its way, before anything is cut. A cut whose parts cannot be pushed
+  together along its joint, the model being in the way, gets none and says so. Where some cuts get no joint, a
   click on that notice goes to each in turn, the camera coming round to it and the panel showing
   its own joint and why; change its size or shape, or place it by hand. Where some cut would get no joint, *Cut into N parts* waits and a notice names those
-  cuts: change or turn off their joint, move the cut, or press *Cut anyway*.
+  cuts. Press *Cut anyway* to keep them plain. Changing the model, cuts or joints while the
+  check is pending cancels the request. Press *Cut into N parts* again to use the new settings.
   *Cut into N parts* runs off the drawing thread, its card counting the cuts made, with Cancel; it
   cuts every loop as the Joints step shows it, then builds the joints shown. The
   parts stand where they were cut and one undo puts the model back. What was painted is not

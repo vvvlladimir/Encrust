@@ -142,7 +142,10 @@ impl Section {
     /// The cell of `cells` furthest from the edge, at the middle of the widest circle they hold.
     pub fn widest_cell(&self, cells: &[usize]) -> Option<usize> {
         let depth = |cell: &&usize| self.distance[**cell];
-        cells.iter().max_by(|a, b| depth(a).total_cmp(&depth(b))).copied()
+        cells
+            .iter()
+            .max_by(|a, b| depth(a).total_cmp(&depth(b)))
+            .copied()
     }
 
     /// The radius of the widest circle a piece of the face holds, mm.
@@ -325,8 +328,7 @@ mod tests {
 
     fn lower_face(min: Vec3, max: Vec3, height_mm: Scalar) -> Section {
         let plane = Plane::at(Vec3::Z, height_mm).expect("+Z is a direction");
-        Section::of(&cut(&cuboid(min, max), plane), plane)
-            .expect("the cut crosses the box")
+        Section::of(&cut(&cuboid(min, max), plane), plane).expect("the cut crosses the box")
     }
 
     #[test]
@@ -380,8 +382,7 @@ mod tests {
             Vec3::new(30.0, 10.0, 10.0),
         ));
         let plane = Plane::at(Vec3::Z, 5.0).expect("+Z is a direction");
-        let section =
-            Section::of(&cut(&both, plane), plane).expect("the cut crosses both");
+        let section = Section::of(&cut(&both, plane), plane).expect("the cut crosses both");
         assert_eq!(section.pieces, 2);
         let area: Scalar = section
             .cells_by_piece()

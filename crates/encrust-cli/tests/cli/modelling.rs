@@ -279,7 +279,13 @@ fn a_way_to_press_with_no_line_to_press_is_refused() {
     let (output, _) = shaped(
         "cut-toward-alone",
         &[&path],
-        &["--cut-loop", loop_points, "--cut-toward", "0,0,-1", "--arrange"],
+        &[
+            "--cut-loop",
+            loop_points,
+            "--cut-toward",
+            "0,0,-1",
+            "--arrange",
+        ],
     );
     assert!(!output.status.success());
     assert!(
@@ -295,7 +301,13 @@ fn an_open_model_is_not_cut_along_a_knife() {
     let (output, _) = shaped(
         "cut-knife-open",
         &[&path],
-        &["--cut-knife", "8,-5,16 8,21,16", "--cut-toward", "0,0,-1", "--arrange"],
+        &[
+            "--cut-knife",
+            "8,-5,16 8,21,16",
+            "--cut-toward",
+            "0,0,-1",
+            "--arrange",
+        ],
     );
     assert!(!output.status.success());
     assert!(

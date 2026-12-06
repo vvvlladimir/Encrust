@@ -3,7 +3,7 @@
 
 use core_geometry::{Components, Mesh, Scalar, Vec3, loop_vector_area, polyline_length_mm};
 
-use super::{Chain, Parted, chained, evened_off};
+use super::{Parted, chained, evened_off};
 use crate::faces::FaceGraph;
 use crate::order::cutting_order;
 use crate::segmentation::{Segments, biggest_first};
@@ -15,9 +15,8 @@ pub(crate) const LEAST_NECK_MM: Scalar = 4.0;
 /// How far to either side along a border its corners are evened before it is measured, mm.
 const EVEN_MM: Scalar = 1.0;
 
-/// `segments` of `mesh` with each part that would come off along more than one loop, or along
-/// a closed one under [`LEAST_NECK_MM`] across, joined to the part beside its longest loop
-/// in mm, until none is.
+/// Merges each part cut along multiple loops or a closed loop under [`LEAST_NECK_MM`]
+/// with the neighbour along its longest loop, until every part is cuttable.
 pub(crate) fn cuttable(mesh: &Mesh, segments: &Segments) -> Segments {
     let graph = FaceGraph::of(mesh);
     let mut segments = segments.clone();
@@ -51,10 +50,10 @@ fn uncuttable(parted: &Parted<'_>, count: usize) -> Vec<[u32; 2]> {
     let mut joins = Vec::new();
     for part in cutting_order(&parted.neighbours, &parted.areas_mm2) {
         gone[part as usize] = true;
-        let chains = chained(&parted.edges_left(part, &gone));
+        let chains = chained(&parted.edges_left(part, &gone), &parted.graph.mesh.vertices);
         let longest = (chains.iter())
             .map(|chain| {
-                let corners = corners_of(parted, chain);
+                let corners = parted.corners_of(chain);
                 (chain, polyline_length_mm(&corners, chain.closed), corners)
             })
             .max_by(|(_, a_mm, _), (_, b_mm, _)| a_mm.total_cmp(b_mm));
@@ -80,13 +79,6 @@ fn across_mm(corners: &[Vec3]) -> Scalar {
     } else {
         0.0
     }
-}
-
-fn corners_of(parted: &Parted<'_>, chain: &Chain) -> Vec<Vec3> {
-    let vertices = &parted.graph.mesh.vertices;
-    (chain.corners.iter())
-        .map(|at| vertices[*at as usize])
-        .collect()
 }
 
 #[cfg(test)]

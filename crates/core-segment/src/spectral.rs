@@ -94,7 +94,11 @@ impl Spectrum {
 
 /// Parts each shell takes at each precision; a small shell is one part, and each precision
 /// only adds to the one below it, shell by shell.
-fn counted(solved: &[(Vec<f64>, Square)], members: &[Vec<usize>], big: &[usize]) -> [Vec<usize>; 3] {
+fn counted(
+    solved: &[(Vec<f64>, Square)],
+    members: &[Vec<usize>],
+    big: &[usize],
+) -> [Vec<usize>; 3] {
     let mut counts = [
         vec![1; members.len()],
         vec![1; members.len()],

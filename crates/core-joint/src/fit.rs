@@ -8,11 +8,13 @@ use std::sync::{Arc, OnceLock};
 use core_geometry::{Bvh, Cut, Mesh, Ray, Scalar, Vec3};
 use serde::Serialize;
 
+use crate::apart;
 use crate::error::JointError;
 use crate::join::{Planned, planned_on};
+use crate::nearby::{Claim, Nearby};
 use crate::probe::Probes;
 use crate::seam::Seam;
-use crate::settings::Joints;
+use crate::settings::{JointKind, Joints};
 use crate::site::{Face, Site};
 use crate::size::Size;
 
@@ -36,6 +38,9 @@ pub struct Fit {
     pub spots: Vec<Spot>,
     /// How long a metal rod to cut for each pair of holes, mm, in the order of `spots`.
     pub rods_mm: Vec<Scalar>,
+    /// The room each fixing put in takes, for other cuts' joints to keep clear of.
+    #[serde(skip)]
+    pub claims: Vec<Claim>,
 }
 
 /// Where a fixing stands on the seam, or why it cannot stand where it was asked to.
@@ -59,6 +64,8 @@ pub enum Refusal {
     Crowded,
     /// A half is not deep enough for it there.
     Shallow,
+    /// The joint of another cut, by its place among the cuts, takes the room it needs.
+    Taken { cut: usize },
 }
 
 impl fmt::Display for Refusal {
@@ -68,6 +75,7 @@ impl fmt::Display for Refusal {
             Self::AtEdge => "it is too near the edge of the cut face",
             Self::Crowded => "it is too near another fixing",
             Self::Shallow => "the model is not deep enough there",
+            Self::Taken { cut } => return write!(f, "the joint of cut {} is in its way", cut + 1),
         })
     }
 }
@@ -135,6 +143,8 @@ pub struct Joinable {
     /// The cut face, read on the first ask.
     pub(crate) face: OnceLock<Bvh>,
     pub(crate) probes: Probes,
+    /// Whether the halves meet on their way apart along the seam's normal, read on the first ask.
+    pub(crate) blocked: OnceLock<bool>,
 }
 
 impl Joinable {
@@ -159,33 +169,48 @@ impl Joinable {
         Some(ray.origin + ray.direction * hit.t)
     }
 
-    /// What `joints` comes to on this cut, and what it looks like there;
-    /// [`Joints::check`]'s errors, and [`JointError::NotFlat`] for a dovetail on a curved seam.
-    pub fn fit(&self, joints: &Joints) -> Result<(Fit, Shown), JointError> {
+    /// What `joints` comes to on this cut beside the `nearby` cuts, and how it looks; errors as
+    /// [`Joints::check`], [`JointError::NotFlat`] and [`JointError::Blocked`] say.
+    pub fn fit(&self, joints: &Joints, nearby: &Nearby) -> Result<(Fit, Shown), JointError> {
         joints.check()?;
+        self.check_apart(joints)?;
         let seam = self.seam.seen(joints.is_flipped());
-        let Some(site) = Site::of(self.face_seen(&seam), joints.kind)? else {
+        let Some(site) = Site::of(self.face_seen(&seam, nearby), joints.kind)? else {
             return Ok(Default::default());
         };
         let found = site.find(joints);
         Ok((site.fit(joints, &found), site.shown(joints, &found)))
     }
 
-    /// What `joints` builds into the halves, as [`Joinable::fit`] reads it, to be done to the
-    /// pieces they are cut into ([`crate::work_planned`]); [`Joinable::fit`]'s errors.
-    pub fn planned(&self, joints: &Joints) -> Result<(Planned, Fit), JointError> {
+    /// What `joints` builds into the halves beside the `nearby` cuts, as [`Joinable::fit`] reads
+    /// it, for [`crate::work_planned`]; [`Joinable::fit`]'s errors.
+    pub fn planned(&self, joints: &Joints, nearby: &Nearby) -> Result<(Planned, Fit), JointError> {
         joints.check()?;
+        self.check_apart(joints)?;
         let seam = self.seam.seen(joints.is_flipped());
-        planned_on(self.face_seen(&seam), joints)
+        planned_on(self.face_seen(&seam, nearby), joints)
     }
 
-    fn face_seen<'a>(&'a self, seam: &'a Seam) -> Face<'a> {
+    /// [`JointError::Blocked`] where a joint going in along the seam's normal cannot, as the
+    /// halves meet on the way; a dovetail slides in across it instead.
+    fn check_apart(&self, joints: &Joints) -> Result<(), JointError> {
+        let along = joints.kind.is_some_and(|kind| kind != JointKind::Dovetail);
+        let blocked = || apart::blocked(&self.cut.below, &self.cut.above, self.seam.plane.normal);
+        if along && *self.blocked.get_or_init(blocked) {
+            Err(JointError::Blocked)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn face_seen<'a>(&'a self, seam: &'a Seam, nearby: &'a Nearby) -> Face<'a> {
         Face {
             cut: &self.cut,
             seam,
             printed: &self.printed,
             solid: self.solid.as_ref(),
             probes: &self.probes,
+            nearby,
         }
     }
 }

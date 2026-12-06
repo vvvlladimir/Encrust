@@ -4,7 +4,10 @@ use crate::{Scalar, Vec3};
 
 /// The length along `points`, the chord back to the first counted where `closed`, mm.
 pub fn polyline_length_mm(points: &[Vec3], closed: bool) -> Scalar {
-    let open: Scalar = points.windows(2).map(|pair| pair[0].distance(pair[1])).sum();
+    let open: Scalar = points
+        .windows(2)
+        .map(|pair| pair[0].distance(pair[1]))
+        .sum();
     match (closed, points.first(), points.last()) {
         (true, Some(first), Some(last)) => open + last.distance(*first),
         _ => open,
@@ -41,7 +44,10 @@ pub fn spaced_along(points: &[Vec3], step_mm: Scalar, closed: bool) -> Vec<Vec3>
     if closed && kept.last().is_some_and(near_start) {
         kept.pop();
     }
-    if let Some(end) = points.last().filter(|end| !closed && kept.last() != Some(end)) {
+    if let Some(end) = points
+        .last()
+        .filter(|end| !closed && kept.last() != Some(end))
+    {
         kept.push(*end);
     }
     kept
@@ -58,8 +64,14 @@ mod tests {
     #[test]
     fn a_unit_square_is_four_round_and_three_along() {
         let square = unit_square();
-        assert!((polyline_length_mm(&square, true) - 4.0).abs() < 1e-6, "4 mm round");
-        assert!((polyline_length_mm(&square, false) - 3.0).abs() < 1e-6, "3 mm along");
+        assert!(
+            (polyline_length_mm(&square, true) - 4.0).abs() < 1e-6,
+            "4 mm round"
+        );
+        assert!(
+            (polyline_length_mm(&square, false) - 3.0).abs() < 1e-6,
+            "3 mm along"
+        );
     }
 
     #[test]
@@ -75,6 +87,10 @@ mod tests {
         assert_eq!(kept.last(), line.last(), "the line's end");
         let mut ring: Vec<Vec3> = unit_square().to_vec();
         ring.push(Vec3::new(0.0, 0.1, 0.0));
-        assert_eq!(spaced_along(&ring, 0.5, true).len(), 4, "the point beside the first");
+        assert_eq!(
+            spaced_along(&ring, 0.5, true).len(),
+            4,
+            "the point beside the first"
+        );
     }
 }

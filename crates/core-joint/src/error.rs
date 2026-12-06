@@ -38,6 +38,13 @@ pub enum JointError {
     #[error("the seam does not come apart along one direction")]
     NotRelief,
 
+    /// Halves that meet on their way apart along the seam's normal, so a joint going in that
+    /// way could never be pushed home.
+    #[error(
+        "the halves cannot be pushed together in the joint's direction: the model is in the way"
+    )]
+    Blocked,
+
     /// A dovetail asked of a curved seam, which the halves cannot slide along.
     #[error("a dovetail joins only a flat cut")]
     NotFlat,

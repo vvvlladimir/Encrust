@@ -8,8 +8,9 @@ use crate::error::JointError;
 use crate::fit::{Change, Fit, Most, Shown};
 use crate::join::{Halves, Planned};
 use crate::key::{KeyFound, KeySite};
+use crate::nearby::Nearby;
 use crate::pegs::{PegSite, PegsFound};
-use crate::probe::Probes;
+use crate::probe::{Probe, Probes};
 use crate::seam::Seam;
 use crate::section::Section;
 use crate::settings::{JointKind, Joints};
@@ -28,17 +29,34 @@ pub(crate) struct Face<'a> {
     pub printed: &'a Mesh,
     pub solid: Option<&'a Mesh>,
     pub probes: &'a Probes,
+    pub nearby: &'a Nearby,
 }
 
 impl<'a> Face<'a> {
-    pub fn of(halves: &'a Halves<'a>, seam: &'a Seam, probes: &'a Probes) -> Self {
+    pub fn of(
+        halves: &'a Halves<'a>,
+        seam: &'a Seam,
+        (probes, nearby): (&'a Probes, &'a Nearby),
+    ) -> Self {
         Self {
             cut: &halves.cut,
             seam,
             printed: halves.printed,
             solid: halves.solid,
             probes,
+            nearby,
         }
+    }
+
+    /// What prints, as sounded from the seam.
+    pub fn printed_probe(&self) -> Probe {
+        self.probes
+            .printed(self.printed, self.nearby.walls.as_ref())
+    }
+
+    /// The model's material, as sounded from the seam.
+    pub fn material(&self) -> Probe {
+        (self.probes).material(self.printed, self.solid, self.nearby.walls.as_ref())
     }
 
     /// The face as the model's outside meets the plane, which in a hollow model takes in its

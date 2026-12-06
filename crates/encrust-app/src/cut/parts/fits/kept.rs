@@ -1,19 +1,20 @@
 //! The cuts made and what their seams take, kept across frames, selections and steps: a cut
-//! moved makes its cut again, a joint changed asks the seams again, and nothing else does.
+//! moved makes its cut again, a joint changed asks the seams again, and nothing else does; a
+//! seam asked the same beside the same claims of other cuts is not read again.
 
 use std::sync::Arc;
 
 use core_document::CutSeams;
-use core_geometry::{FastMap, FastSet};
-use core_joint::{Joinable, Joints};
+use core_joint::Joints;
 
 use super::Asked;
 use crate::job::{
-    FitRead, PartsCutJob, PartsCutRequest, SeamAsked, SeamsReadJob, spawn_parts_cut,
-    spawn_seams_read,
+    FitRead, Known, KnownRead, PartsCutJob, PartsCutRequest, SeamsAsked, SeamsReadJob,
+    spawn_parts_cut, spawn_seams_read,
 };
 
-/// How many reads of one seam, each for other joints, are kept to go back to at once.
+/// How many reads of one seam, and of all of them, each for other joints, are kept to go back
+/// to at once.
 const KEPT_A_SEAM: usize = 4;
 
 /// Each cut's joints, and what its seam takes of them, in the cuts' order.
@@ -27,8 +28,10 @@ pub(in crate::cut::parts) struct Fits {
     cutting: Option<(Asked, PartsCutJob)>,
     pub(super) read: Option<(Asked, Reads)>,
     reading: Option<(Asked, Reads, SeamsReadJob)>,
-    /// What each seam took of the joints it was last asked, by the seam.
-    known: FastMap<usize, (Arc<Joinable>, Reads)>,
+    /// What each seam of the cuts made took when last asked, by its loop's place.
+    known: Arc<Known>,
+    /// Whole reads of the cuts made, the latest last, to go back to without a job.
+    sets: Vec<(Asked, Reads)>,
     given_up: Option<Asked>,
 }
 
@@ -77,13 +80,10 @@ impl Fits {
         if let Some((asked, job)) = &mut self.cutting
             && let Some(made) = job.poll()
         {
-            let seams = Arc::new(made.unwrap_or_default());
-            let made_now: FastSet<usize> = (seams.seams.iter())
-                .filter_map(|kept| kept.as_ref()?.as_ref().ok())
-                .map(|seam| Arc::as_ptr(seam).addr())
-                .collect();
-            self.known.retain(|at, _| made_now.contains(at));
-            self.made = Some((asked.clone(), seams));
+            // A seam's walls are the other cuts' seams, so no read of other cuts stands.
+            self.known = Arc::default();
+            self.sets.clear();
+            self.made = Some((asked.clone(), Arc::new(made.unwrap_or_default())));
             self.cutting = None;
         }
         if self
@@ -96,16 +96,21 @@ impl Fits {
         if let Some((_, reads, job)) = &mut self.reading
             && let Some(done) = job.poll()
         {
-            let seams = self.made.as_ref().map(|(_, seams)| Arc::clone(seams));
+            let known = Arc::make_mut(&mut self.known);
             for (at, read) in done {
-                let seam =
-                    (seams.as_ref()).and_then(|seams| seams.seams.get(at)?.as_ref()?.as_ref().ok());
-                if let (Some((joints, slot)), Some(seam)) = (reads.get_mut(at), seam) {
-                    remember(&mut self.known, seam, (joints, &read));
-                    *slot = read;
+                if let Some((_, slot)) = reads.get_mut(at) {
+                    slot.clone_from(&read.read);
+                    remember(known.entry(at).or_default(), read);
                 }
             }
             self.read = self.reading.take().map(|(asked, reads, _)| (asked, reads));
+            if let Some(read) = &self.read {
+                self.sets.retain(|(asked, _)| !asked.is_same(&read.0));
+                self.sets.push(read.clone());
+                if self.sets.len() > KEPT_A_SEAM {
+                    self.sets.remove(0);
+                }
+            }
         }
     }
 
@@ -145,67 +150,47 @@ impl Fits {
         self.cutting = Some((wanted.clone(), job));
     }
 
-    /// Each cut's read of `wanted`: those known at once, the rest asked of a job.
-    fn start_reading(&mut self, wanted: &Asked, seams: &CutSeams) {
-        let mut asks = Vec::new();
+    /// Each cut's read of `wanted`: those that take no joint at once, the rest asked of a job
+    /// in turn, beside one another.
+    fn start_reading(&mut self, wanted: &Asked, seams: &Arc<CutSeams>) {
+        if let Some(set) = self.sets.iter().find(|(asked, _)| asked.is_same(wanted)) {
+            self.read = Some(set.clone());
+            return;
+        }
         let reads: Reads = (wanted.joints.iter().enumerate())
             .map(|(at, joints)| {
-                let seam = seams.seams.get(at).and_then(Option::as_ref);
-                let read = match seam {
-                    _ if joints.kind.is_none() => FitRead::Nothing,
-                    None => FitRead::Nothing,
-                    Some(Err(error)) => FitRead::Unjoined(error.clone()),
-                    Some(Ok(seam)) => self.known_read(seam, joints).unwrap_or_else(|face| {
-                        asks.push(SeamAsked {
-                            at,
-                            seam: Arc::clone(seam),
-                            joints: joints.clone(),
-                            face,
-                        });
-                        FitRead::Nothing
-                    }),
+                let read = match seams.seams.get(at).and_then(Option::as_ref) {
+                    Some(Err(error)) if joints.kind.is_some() => FitRead::Unjoined(error.clone()),
+                    _ => FitRead::Nothing,
                 };
                 (joints.clone(), read)
             })
             .collect();
-        match asks.is_empty() {
-            true => self.read = Some((wanted.clone(), reads)),
-            false => self.reading = Some((wanted.clone(), reads, spawn_seams_read(asks))),
-        }
-    }
-
-    /// What `seam` took of `joints` when last asked; else its face as drawn then, if ever.
-    fn known_read(
-        &self,
-        seam: &Arc<Joinable>,
-        joints: &Joints,
-    ) -> Result<FitRead, Option<Arc<core_geometry::Mesh>>> {
-        let Some((_, reads)) = self.known.get(&Arc::as_ptr(seam).addr()) else {
-            return Err(None);
+        let asked = |(at, joints): (usize, &Joints)| {
+            joints.kind.is_some()
+                && seams
+                    .seams
+                    .get(at)
+                    .is_some_and(|seam| matches!(seam, Some(Ok(_))))
         };
-        if let Some((_, read)) = reads.iter().find(|(asked, _)| asked == joints) {
-            return Ok(read.clone());
+        if !wanted.joints.iter().enumerate().any(asked) {
+            self.read = Some((wanted.clone(), reads));
+            return;
         }
-        let face = reads.iter().find_map(|(_, read)| match read {
-            FitRead::Fits(shown) => Some(Arc::clone(&shown.face)),
-            _ => None,
+        let job = spawn_seams_read(SeamsAsked {
+            seams: Arc::clone(seams),
+            joints: wanted.joints.clone(),
+            known: Arc::clone(&self.known),
         });
-        Err(face)
+        self.reading = Some((wanted.clone(), reads, job));
     }
 }
 
-/// Keeps what `seam` took of `joints` among what it took, the oldest let go past
-/// [`KEPT_A_SEAM`].
-fn remember(
-    known: &mut FastMap<usize, (Arc<Joinable>, Reads)>,
-    seam: &Arc<Joinable>,
-    (joints, read): (&Joints, &FitRead),
-) {
-    let (_, reads) =
-        (known.entry(Arc::as_ptr(seam).addr())).or_insert_with(|| (Arc::clone(seam), Vec::new()));
-    reads.retain(|(asked, _)| asked != joints);
-    reads.push((joints.clone(), read.clone()));
-    if reads.len() > KEPT_A_SEAM {
-        reads.remove(0);
+/// Keeps `read` among what its seam took, the oldest let go past [`KEPT_A_SEAM`].
+fn remember(known: &mut Vec<KnownRead>, read: KnownRead) {
+    known.retain(|was| was.joints != read.joints || was.claims != read.claims);
+    known.push(read);
+    if known.len() > KEPT_A_SEAM {
+        known.remove(0);
     }
 }

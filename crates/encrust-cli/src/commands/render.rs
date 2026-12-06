@@ -93,9 +93,7 @@ impl RenderCommand {
             .iter()
             .map(|(mesh, transform, look)| Part {
                 look: match look {
-                    Look::Model if parted => {
-                        tints.next().map_or(*look, |tint| Look::Tinted(*tint))
-                    }
+                    Look::Model if parted => tints.next().map_or(*look, |tint| Look::Tinted(*tint)),
                     _ => *look,
                 },
                 ..Part::new(mesh, *transform)

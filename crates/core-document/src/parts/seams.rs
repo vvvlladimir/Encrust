@@ -11,6 +11,7 @@ use core_geometry::{FastHasher, FastMap, Mesh};
 use core_joint::{Joinable, JointError, joinable_along};
 use core_volume::{Cancel, LineCut, PartedOff};
 
+use super::beside::{Beside, BesideCut};
 use super::in_turn::{Cutting, Sides, cut_in_turn};
 use super::parts_mesh;
 use crate::cut::CutModel;
@@ -38,22 +39,25 @@ impl std::fmt::Debug for CutSeams {
     }
 }
 
-/// One loop's cut, what it was made on, its place in the order the cuts were made, and the
-/// cut that made its piece, by that place.
+/// One loop's cut, by the loop's place, what it was made on, its place in the order the cuts
+/// were made, and the cut that made its piece, by that place.
 #[derive(Clone)]
 struct KeptCut {
+    at: usize,
     rings: Vec<CutLine>,
     made: Made,
     order: usize,
     parent: Option<usize>,
 }
 
-/// What a cut makes: the piece it was made on, its two sides and its seam.
+/// What a cut makes: the piece it was made on, its two sides, the surface it ran along and its
+/// seam.
 #[derive(Clone)]
 pub(super) struct Made {
     piece: Arc<Mesh>,
     below: Arc<Mesh>,
     above: Arc<Mesh>,
+    pub face: Arc<Mesh>,
     pub seam: Seam,
 }
 
@@ -70,6 +74,7 @@ impl Made {
             piece: Arc::clone(piece),
             below: Arc::new(rest),
             above: Arc::new(part),
+            face: Arc::new(cut.seam),
             seam: seam.map(Arc::new),
         }
     }
@@ -119,6 +124,7 @@ pub fn joinable_parts(
     for (order, (at, made)) in done.made.into_iter().enumerate() {
         seams[at] = Some(made.seam.clone());
         cuts.push(KeptCut {
+            at,
             rings: loops[at].clone(),
             parent: sides.get(&Arc::as_ptr(&made.piece).addr()).copied(),
             made,
@@ -150,6 +156,21 @@ fn made(_: usize, piece: &Arc<Mesh>, cut: LineCut) -> Sides<Made> {
 }
 
 impl CutSeams {
+    /// The cuts as their joints are planned beside one another.
+    pub fn beside(&self) -> Beside {
+        let mut cuts: Vec<&KeptCut> = self.cuts.iter().collect();
+        cuts.sort_by_key(|cut| cut.order);
+        Beside::new(
+            (cuts.into_iter())
+                .map(|cut| BesideCut {
+                    at: cut.at,
+                    face: Arc::clone(&cut.made.face),
+                    parent: cut.parent,
+                })
+                .collect(),
+        )
+    }
+
     /// The cuts by their loop's key, a few to a key.
     fn by_rings(&self) -> FastMap<u64, Vec<usize>> {
         let mut by_rings: FastMap<u64, Vec<usize>> = FastMap::default();

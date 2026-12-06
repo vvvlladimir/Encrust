@@ -120,9 +120,10 @@ fn loops_given_with_a_joint_of_their_own_are_their_flags_and_their_edit() {
 
 #[test]
 fn parts_the_command_line_refuses_are_no_edit_and_reach_it_as_asked() {
-    let looped: PartLoop =
-        serde_json::from_value(serde_json::json!({"points_mm": [[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0]]}))
-            .expect("a loop reads from JSON");
+    let looped: PartLoop = serde_json::from_value(
+        serde_json::json!({"points_mm": [[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0]]}),
+    )
+    .expect("a loop reads from JSON");
     let both = Parts {
         precision: Some(Precision::High),
         loops: vec![looped],
@@ -144,5 +145,28 @@ fn parts_the_command_line_refuses_are_no_edit_and_reach_it_as_asked() {
     let mut flags = Vec::new();
     both.push_flags(&mut flags);
     assert!(flags.iter().any(|flag| flag == "--parts=high"), "{flags:?}");
-    assert!(flags.iter().any(|flag| flag.starts_with("--parts-loops=")), "{flags:?}");
+    assert!(
+        flags.iter().any(|flag| flag.starts_with("--parts-loops=")),
+        "{flags:?}"
+    );
+}
+
+#[test]
+fn a_pressed_cut_defaults_to_straight_down_in_the_command_line_job() {
+    for line in [LineKind::Knife, LineKind::Through] {
+        let cut = CutAlong {
+            line,
+            points_mm: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+            toward: None,
+            keep: None,
+            joining: Box::default(),
+            upright: false,
+        };
+        let mut flags = Vec::new();
+        cut.push_flags(&mut flags);
+        assert!(
+            flags.iter().any(|flag| flag == "--cut-toward=0,0,-1"),
+            "{flags:?}"
+        );
+    }
 }

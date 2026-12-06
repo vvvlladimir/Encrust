@@ -9,7 +9,6 @@ use core_document::CutModel;
 use core_geometry::CutLine;
 use core_joint::{Drift, Joints};
 
-use super::check::Settled;
 use super::{PartsStep, PartsTool};
 use crate::cut::cut_model;
 use crate::cut::fitting::is_same_model;
@@ -36,6 +35,19 @@ impl Asked {
 }
 
 impl PartsTool {
+    /// The geometry and effective joints a read or a cut asks for.
+    pub(super) fn asked(&self, object: &SceneObject, joints: &Joints) -> Asked {
+        let of =
+            |cut: &super::PartCut| with_drift(cut.joints.as_ref().unwrap_or(joints), joints.drift);
+        let joints: Vec<Joints> = self.cuts.iter().map(of).collect();
+        Asked {
+            id: object.id,
+            model: cut_model(object),
+            loops: self.cuts.loops(),
+            joints,
+        }
+    }
+
     /// Reads what the cuts of `object` take of their joints, `joints` where they have none of
     /// their own, from the Cuts step on; what was read stays while another model is selected,
     /// another step shown or nothing. Answers whether any is being read.
@@ -45,7 +57,8 @@ impl PartsTool {
         joints: &Joints,
     ) -> bool {
         let painted = object.filter(|object| self.painting(object).is_some());
-        let shown = painted.filter(|_| self.step != PartsStep::Parts && !self.is_busy());
+        let needed = self.step != PartsStep::Parts || self.check.is_some();
+        let shown = painted.filter(|_| needed && !self.is_busy());
         let Some(object) = shown.filter(|_| !self.cuts.is_empty()) else {
             self.check = None;
             self.fits.collect(None);
@@ -56,30 +69,16 @@ impl PartsTool {
             self.fits.collect(None);
             return self.fits.is_busy();
         }
-        let of =
-            |cut: &super::PartCut| with_drift(cut.joints.as_ref().unwrap_or(joints), joints.drift);
-        let joints: Vec<Joints> = self.cuts.iter().map(of).collect();
-        let wanted = Asked {
-            id: object.id,
-            model: cut_model(object),
-            loops: self.cuts.loops(),
-            joints,
-        };
+        let wanted = self.asked(object, joints);
         let check = self.check.take().filter(|check| check.holds(&wanted));
         let reading = self.fits.poll(&wanted);
-        self.check = match check {
-            Some(check) if !reading => {
-                let reads = self.fits.current(&wanted);
-                match check.settled(reads, wanted) {
-                    Settled::Cut(joints) => {
-                        self.cut_now(object, joints);
-                        None
-                    }
-                    Settled::Waits(check) => Some(check),
-                }
+        if let Some(mut check) = check {
+            if !reading && check.ready(self.fits.current(&wanted)) {
+                self.cut_now(object, check.joints);
+            } else {
+                self.check = Some(check);
             }
-            check => check,
-        };
+        }
         reading
     }
 

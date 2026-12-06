@@ -65,9 +65,7 @@ pub(crate) fn line_cut(
     cut_along(printed, line, cancel).map_err(|error| match error {
         VolumeError::CutMissed => ApplyError::LineMissed(id),
         VolumeError::CutLine(why) => ApplyError::BadLine { object: id, why },
-        VolumeError::Csg(CsgError::NotSolid(_)) | VolumeError::CutOpen => {
-            ApplyError::NotSolid(id)
-        }
+        VolumeError::Csg(CsgError::NotSolid(_)) | VolumeError::CutOpen => ApplyError::NotSolid(id),
         other => ApplyError::of_volume(id, other),
     })
 }

@@ -7,7 +7,8 @@
 
 use core_geometry::{Plane, Ray, Scalar, Vec3};
 use core_joint::{
-    Ball, Dovetail, Fit, JointAsked, JointError, JointKind, Joints, Pegs, Refusal, Rod, joinable,
+    Ball, Dovetail, Fit, JointAsked, JointError, JointKind, Joints, Nearby, Pegs, Refusal, Rod,
+    joinable,
 };
 
 #[path = "shared/block.rs"]
@@ -22,7 +23,9 @@ fn by_hand(at: &[Vec3]) -> Fit {
         ..of_kind(JointKind::Pins)
     };
     let on = joinable(mesh, None, plane).expect("the plane crosses it");
-    let (fit, shown) = on.fit(&joints).expect("it can be built");
+    let (fit, shown) = on
+        .fit(&joints, &Nearby::default())
+        .expect("it can be built");
     assert_eq!(shown.refused.faces.is_empty(), fit.placed == fit.asked);
     fit
 }
@@ -71,7 +74,9 @@ fn a_place_over_too_little_is_shallow() {
         ..of_kind(JointKind::Pins)
     };
     let on = joinable(mesh, None, plane).expect("the plane crosses it");
-    let (fit, _) = on.fit(&joints).expect("it can be built");
+    let (fit, _) = on
+        .fit(&joints, &Nearby::default())
+        .expect("it can be built");
     assert_eq!(fit.spots[0].refused, Some(Refusal::Shallow));
 }
 
@@ -83,12 +88,16 @@ fn the_places_a_spread_took_asked_by_hand_are_taken_again() {
         ..of_kind(JointKind::Pins)
     };
     let on = joinable(mesh, None, plane).expect("the plane crosses it");
-    let (spread, _) = on.fit(&joints).expect("it can be built");
+    let (spread, _) = on
+        .fit(&joints, &Nearby::default())
+        .expect("it can be built");
     let joints = Joints {
         at: spread.spots.iter().map(|spot| spot.at_mm).collect(),
         ..joints
     };
-    let (again, _) = on.fit(&joints).expect("it can be built");
+    let (again, _) = on
+        .fit(&joints, &Nearby::default())
+        .expect("it can be built");
     assert_eq!((again.asked, again.placed), (2, 2));
 }
 
@@ -125,7 +134,10 @@ fn a_resin_that_prints_holes_wide_gets_a_tighter_socket() {
 fn a_size_an_angle_or_a_share_that_cannot_be_built_is_refused_by_name() {
     let (mesh, plane) = block();
     let on = joinable(mesh, None, plane).expect("the plane crosses it");
-    let error = |joints: &Joints| on.fit(joints).expect_err("it cannot be built");
+    let error = |joints: &Joints| {
+        on.fit(joints, &Nearby::default())
+            .expect_err("it cannot be built")
+    };
     for (asked, what) in [
         (
             Joints {

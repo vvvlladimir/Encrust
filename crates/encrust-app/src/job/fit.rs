@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use core_document::{CutModel, joinable_cut, joinable_line};
 use core_edit::ObjectId;
 use core_geometry::{CutLine, Mesh, Plane};
-use core_joint::{Fit, Joinable, JointError, Joints};
+use core_joint::{Fit, Joinable, JointError, Joints, Nearby};
 use core_volume::Cancel;
 
 use crate::job::{Worker, pooled};
@@ -81,14 +81,25 @@ fn read(request: &FitRequest, stop: &AtomicBool) -> FitRead {
         },
     };
     match held {
-        Ok(held) => read_on(held, request.face.clone(), &request.joints),
+        Ok(held) => read_on(
+            held,
+            request.face.clone(),
+            &request.joints,
+            &Nearby::default(),
+        ),
         Err(error) => FitRead::Unjoined(error),
     }
 }
 
-/// What the cut `held` takes of `joints`; `face` is its seam where an earlier read drew it.
-pub(super) fn read_on(held: Arc<Joinable>, face: Option<Arc<Mesh>>, joints: &Joints) -> FitRead {
-    match held.fit(joints) {
+/// What the cut `held` takes of `joints` beside the `nearby` cuts; `face` is its seam where an
+/// earlier read drew it.
+pub(super) fn read_on(
+    held: Arc<Joinable>,
+    face: Option<Arc<Mesh>>,
+    joints: &Joints,
+    nearby: &Nearby,
+) -> FitRead {
+    match held.fit(joints, nearby) {
         Ok((fit, shown)) => {
             let some = |mesh: Mesh| (!mesh.faces.is_empty()).then(|| Arc::new(mesh));
             FitRead::Fits(FitShown {

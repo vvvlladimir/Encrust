@@ -37,12 +37,18 @@ impl Joints {
         let clearance_mm = self.clearance_mm();
         if !clearance_mm.is_finite() || clearance_mm < 0.0 {
             let what = clearance_name(kind);
-            return Err(JointError::BadSize { what, value_mm: clearance_mm });
+            return Err(JointError::BadSize {
+                what,
+                value_mm: clearance_mm,
+            });
         }
         let drift_mm = self.drift.fit_mm + self.drift.hole_mm;
         if !drift_mm.is_finite() {
             let what = "fit drift";
-            return Err(JointError::BadSize { what, value_mm: drift_mm });
+            return Err(JointError::BadSize {
+                what,
+                value_mm: drift_mm,
+            });
         }
         for (what, value, range) in self.ranges(kind) {
             if !range.contains(&value) {

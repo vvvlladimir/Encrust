@@ -12,7 +12,8 @@ use core_geometry::{
     transform_mesh, turns,
 };
 use core_joint::{
-    Change, JointError, JointKind, Joints, Profile, Size, cut_and_join, join_along, joinable,
+    Change, JointError, JointKind, Joints, Nearby, Profile, Size, cut_and_join, join_along,
+    joinable,
 };
 
 #[path = "shared/block.rs"]
@@ -144,7 +145,9 @@ fn a_rod_too_deep_for_its_half_is_cut_shorter_and_says_so() {
     let (mesh, _) = block();
     let plane = Plane::at(Vec3::Z, 16.0).expect("+Z is a direction");
     let on = joinable(mesh, None, plane).expect("the plane crosses it");
-    let (fit, _) = on.fit(&of_kind(JointKind::Rod)).expect("it can be built");
+    let (fit, _) = on
+        .fit(&of_kind(JointKind::Rod), &Nearby::default())
+        .expect("it can be built");
     let Some(Change::Smaller {
         size: Size::RodDepth,
         built_mm,

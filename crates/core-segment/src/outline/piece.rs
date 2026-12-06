@@ -45,7 +45,12 @@ impl Corner {
 /// The face with `corners` and the `shares` at them, in a piece for each part that holds some
 /// of it: the place where its share, read evenly across the face, is the largest.
 pub(super) fn pieces_of(corners: [Vec3; 3], shares: &[&[(u32, Scalar)]; 3]) -> Vec<Piece> {
-    let mut parts: Vec<u32> = shares.iter().copied().flatten().map(|share| share.0).collect();
+    let mut parts: Vec<u32> = shares
+        .iter()
+        .copied()
+        .flatten()
+        .map(|share| share.0)
+        .collect();
     parts.sort_unstable();
     parts.dedup();
     (parts.iter())

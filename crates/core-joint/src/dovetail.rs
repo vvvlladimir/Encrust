@@ -1,8 +1,6 @@
 //! A rail across a flat cut face and the groove the other half slides along it by; see
 //! `docs/design/joints.md`, "The dovetail".
 
-use std::sync::Arc;
-
 use core_geometry::{Mesh, Scalar, Vec2, Vec3};
 
 use crate::fit::{Change, Fit, Shown};
@@ -60,7 +58,7 @@ struct Over {
 pub(crate) struct DovetailSite<'a> {
     section: Section,
     face: Face<'a>,
-    material: Arc<Probe>,
+    material: Probe,
     pieces: Vec<Vec<usize>>,
 }
 
@@ -106,7 +104,7 @@ impl<'a> DovetailSite<'a> {
         pieces.sort_by_key(|cells| std::cmp::Reverse(cells.len()));
         Some(Self {
             section,
-            material: face.probes.material(face.printed, face.solid),
+            material: face.material(),
             face,
             pieces,
         })

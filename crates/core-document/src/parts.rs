@@ -17,11 +17,13 @@ use crate::error::ApplyError;
 use crate::line_cut::line_model;
 use crate::piece::{Piece, Role};
 
+mod beside;
 mod in_turn;
 mod joined;
 mod seams;
 
-use joined::joined_parts;
+pub use beside::Beside;
+use joined::{SeamJoined, joined_parts};
 pub use seams::{CutSeams, Seam, joinable_parts};
 
 /// The pieces a share done is counted in.
@@ -97,11 +99,16 @@ pub fn cut_into_parts(
         return Err(ApplyError::NoParts(id));
     }
     let seams = &joined.seams;
+    let bare = |seam: &&SeamJoined| {
+        seam.unjoined.is_some() || (seam.fit.asked > 0 && seam.fit.placed == 0)
+    };
     let short = |fit: &Fit| fit.placed < fit.asked || !fit.changes.is_empty();
     let (placed, unjoined, short) = (
         seams.iter().map(|seam| seam.fit.placed).sum(),
-        seams.iter().filter(|seam| seam.unjoined.is_some()).count(),
-        seams.iter().filter(|seam| short(&seam.fit)).count(),
+        seams.iter().filter(bare).count(),
+        (seams.iter())
+            .filter(|seam| !bare(seam) && short(&seam.fit))
+            .count(),
     );
     let loose = joined
         .seams

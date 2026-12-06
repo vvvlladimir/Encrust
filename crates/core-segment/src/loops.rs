@@ -38,9 +38,8 @@ pub struct PartLoop {
     pub parts: [u32; 2],
 }
 
-/// The loops that cut the parts of `segments` off `mesh`, the mesh they were painted on, in
-/// the order to cut them, a part with one neighbour first; [`SegmentError::OtherMesh`] where
-/// `segments` paints another.
+/// The loops cutting parts off `mesh` in order, single-neighbour parts first.
+/// Returns [`SegmentError::OtherMesh`] if the face count differs.
 pub fn cut_loops(mesh: &Mesh, segments: &Segments) -> Result<Vec<PartLoop>, SegmentError> {
     if segments.part_of_face.len() != mesh.faces.len() {
         return Err(SegmentError::OtherMesh {
@@ -55,7 +54,7 @@ pub fn cut_loops(mesh: &Mesh, segments: &Segments) -> Result<Vec<PartLoop>, Segm
     let mut loops = Vec::new();
     for part in cutting_order(&parted.neighbours, &parted.areas_mm2) {
         gone[part as usize] = true;
-        for chain in chained(&parted.edges_left(part, &gone)) {
+        for chain in chained(&parted.edges_left(part, &gone), &mesh.vertices) {
             let beside = chain.beside;
             let line = parted.points_of(&chain, &bvh);
             let handles = handles(&line, chain.closed);
@@ -116,12 +115,15 @@ impl<'g> Parted<'g> {
             .collect()
     }
 
+    fn corners_of(&self, chain: &Chain) -> Vec<Vec3> {
+        (chain.corners.iter())
+            .map(|at| self.graph.mesh.vertices[*at as usize])
+            .collect()
+    }
+
     /// The line along `chain`, the teeth of the faces it runs round evened out.
     fn points_of(&self, chain: &Chain, bvh: &Bvh) -> Vec<Vec3> {
-        let vertices = &self.graph.mesh.vertices;
-        let corners: Vec<Vec3> = (chain.corners.iter())
-            .map(|at| vertices[*at as usize])
-            .collect();
+        let corners = self.corners_of(chain);
         let step_mm = loop_step_mm(&corners, chain.closed);
         let even = evened(&corners, chain.closed, step_mm / 2.0, bvh);
         spaced_along(&even, LINE_STEP_MM.min(step_mm / 2.0), chain.closed)
@@ -164,7 +166,7 @@ struct Chain {
 }
 
 /// The chains `edges` make: arcs from where one starts first, then closed loops.
-fn chained(edges: &[([u32; 2], u32)]) -> Vec<Chain> {
+fn chained(edges: &[([u32; 2], u32)], vertices: &[Vec3]) -> Vec<Chain> {
     let mut sorted = edges.to_vec();
     sorted.sort_unstable();
     let mut next: FastMap<u32, Vec<([u32; 2], u32)>> = FastMap::default();
@@ -178,14 +180,15 @@ fn chained(edges: &[([u32; 2], u32)]) -> Vec<Chain> {
     let mut chains = Vec::new();
     for start in starts {
         let mut chain = vec![start];
-        let mut beside: FastMap<u32, usize> = FastMap::default();
+        let mut beside: FastMap<u32, Scalar> = FastMap::default();
         let mut closed = false;
         // Each step takes an edge out of `next`, so the walk ends within the edges' count.
-        while let Some(([_, to], other)) = next
+        while let Some(([from, to], other)) = next
             .get_mut(chain.last().unwrap_or(&start))
             .and_then(Vec::pop)
         {
-            *beside.entry(other).or_default() += 1;
+            *beside.entry(other).or_default() +=
+                vertices[from as usize].distance(vertices[to as usize]);
             if to == start {
                 closed = true;
                 break;
@@ -194,7 +197,7 @@ fn chained(edges: &[([u32; 2], u32)]) -> Vec<Chain> {
         }
         let most = beside
             .into_iter()
-            .max_by_key(|(other, count)| (*count, std::cmp::Reverse(*other)));
+            .max_by(|(a, a_mm), (b, b_mm)| a_mm.total_cmp(b_mm).then_with(|| b.cmp(a)));
         if let (true, Some((other, _))) = (chain.len() >= 3, most) {
             chains.push(Chain {
                 corners: chain,
@@ -257,6 +260,18 @@ mod tests {
     }
 
     #[test]
+    fn a_border_uses_the_neighbour_along_the_most_millimetres() {
+        let vertices = [0.0, 0.5, 1.0, 4.0].map(|x| Vec3::X * x);
+        let edges = [([0, 1], 0), ([1, 2], 0), ([2, 3], 1)];
+        let chains = chained(&edges, &vertices);
+        assert_eq!(chains.len(), 1);
+        assert_eq!(
+            chains[0].beside, 1,
+            "3 mm beside part 1, only 1 mm beside part 0"
+        );
+    }
+
+    #[test]
     fn an_arc_is_moved_by_points_2_mm_apart_and_by_both_its_ends() {
         let line = run(8.5, 0.25);
         let handles = handles(&line, false);
@@ -274,7 +289,11 @@ mod tests {
         let at: Vec<Scalar> = (handles(&line, false).iter())
             .map(|index| line[*index].x)
             .collect();
-        assert_eq!(at, [0.0, 2.0, 4.0, 6.0], "only a loop under 16 mm is closer");
+        assert_eq!(
+            at,
+            [0.0, 2.0, 4.0, 6.0],
+            "only a loop under 16 mm is closer"
+        );
     }
 
     #[test]

@@ -52,7 +52,9 @@ pub(super) fn modelled(
     }
     if let Some((cuts, own_joints)) = part_cuts(args, drift)? {
         if !joints.at.is_empty() {
-            bail!("--joint-at places the fixings of one cut; a loop of --parts-loops takes its own");
+            bail!(
+                "--joint-at places the fixings of one cut; a loop of --parts-loops takes its own"
+            );
         }
         let targets = staging.every_target();
         if args.parts_loops_out.is_some() && targets.len() > 1 {

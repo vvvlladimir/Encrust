@@ -90,7 +90,10 @@ impl CutReports {
 
 fn last_of<T: Clone>(noted: &[(Vec<ObjectId>, T)], id: Option<ObjectId>) -> Option<T> {
     let id = id?;
-    let (_, report) = noted.iter().rev().find(|(pieces, _)| pieces.contains(&id))?;
+    let (_, report) = noted
+        .iter()
+        .rev()
+        .find(|(pieces, _)| pieces.contains(&id))?;
     Some(report.clone())
 }
 

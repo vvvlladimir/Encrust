@@ -186,10 +186,14 @@ fn kept(keep: Option<Keep>) -> core_edit::Keep {
 }
 
 impl CutAlong {
+    fn toward(&self) -> [f32; 3] {
+        self.toward.unwrap_or([0.0, 0.0, -1.0])
+    }
+
     /// The cut as an edit of `object` on a plate, as the command line's flags make it; none
     /// where a joint is asked and the resin's `drift` is not known yet.
     pub fn edit(&self, object: ObjectId, drift: Option<Drift>) -> Option<Edit> {
-        let toward = self.toward.unwrap_or([0.0, 0.0, -1.0]).into();
+        let toward = self.toward().into();
         let shape = match self.line {
             LineKind::Loop => LineShape::Loop,
             LineKind::Knife => LineShape::Knife { toward },
@@ -210,8 +214,8 @@ impl CutAlong {
     pub(in crate::recipe) fn push_flags(&self, flags: &mut Vec<String>) {
         let points: Vec<String> = self.points_mm.iter().map(|point| triple(*point)).collect();
         flags.push(format!("--cut-{}={}", kebab(&self.line), points.join(" ")));
-        if let (LineKind::Knife | LineKind::Through, Some(toward)) = (self.line, self.toward) {
-            flags.push(format!("--cut-toward={}", triple(toward)));
+        if matches!(self.line, LineKind::Knife | LineKind::Through) {
+            flags.push(format!("--cut-toward={}", triple(self.toward())));
         }
         if let Some(keep) = self.keep {
             flags.push(format!("--keep={}", kebab(&keep)));

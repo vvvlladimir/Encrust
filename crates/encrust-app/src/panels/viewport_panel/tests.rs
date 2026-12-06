@@ -88,7 +88,8 @@ fn a_press_that_stays_put_near_a_point_of_the_line_leaves_it_where_it_was() {
     line.add(&object, Vec3::new(4.0, 10.0, 20.0), -Vec3::Z);
     line.held = Some(0);
     let mut window = held.window();
-    let on_screen = overlays::projector(&window.view.camera, viewport());
+    let camera = window.view.camera;
+    let on_screen = overlays::projector(&camera, viewport());
     let cursor = on_screen(point).expect("in front of the camera") + egui::vec2(5.0, 0.0);
     let pointer = Pointer {
         position: Some(Vec2::new(cursor.x, cursor.y)),

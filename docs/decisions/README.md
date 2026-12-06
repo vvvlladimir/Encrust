@@ -131,6 +131,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0481](0481-a-part-comes-off-along-one-loop-that-takes-a-joint.md) | Paint a part only where it comes off along one loop that takes a joint | Proposed |
 | [0482](0482-parts-are-joined-after-every-cut-on-the-seams-read.md) | Join parts after every cut, on the seams the Joints step read | Proposed |
 | [0483](0483-a-loop-given-carries-its-own-joint.md) | Give a loop to cut into parts its own joint, and write out the loops found | Proposed |
+| [0484](0484-plan-each-seams-joint-beside-the-others.md) | Plan each seam's joint beside the other cuts, by hand first | Proposed |
 | [0308](0308-a-relief-reads-its-grey-and-holds-level-faces.md) | Read a relief's grey and hold its level faces in the press | Accepted |
 | [0309](0309-ship-a-dozen-height-maps-in-the-window.md) | Ship a dozen height maps in the window | Accepted |
 | [0310](0310-a-field-is-moved-as-it-is-built-and-flat-faces-collapse.md) | Move a relief's field as it is built, and collapse faces with no area | Accepted |

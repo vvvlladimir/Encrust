@@ -40,7 +40,9 @@ impl Weights {
             .filter(|face| (mesh.faces[*face].iter()).any(|corner| band[*corner as usize]))
             .collect();
         let mut weights = Self {
-            whole_share: (part_of_vertex.into_iter()).map(|part| (part, 1.0)).collect(),
+            whole_share: (part_of_vertex.into_iter())
+                .map(|part| (part, 1.0))
+                .collect(),
             slot_of_vertex,
             shares: Vec::new(),
             whole: vec![true; mesh.faces.len()],

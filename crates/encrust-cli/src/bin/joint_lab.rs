@@ -10,7 +10,7 @@ use anyhow::{Context, Result, bail};
 use core_document::{CutModel, CutSeams, found_loops, joinable_parts, parts_mesh};
 use core_edit::{CutLine, ObjectId, PartsPrecision};
 use core_geometry::Transform;
-use core_joint::{Joinable, JointKind, Joints};
+use core_joint::{Fit, Joinable, JointKind, Joints, Nearby};
 use core_mesh_io::loader_for_extension;
 use core_volume::Cancel;
 
@@ -96,40 +96,52 @@ fn run(path: &Path, joints: &Joints, precision: PartsPrecision, moved: bool) -> 
     if moved {
         cut_again_moved(&model, &loops, &cut, id)?;
     }
-    let seams = cut.seams;
+    let mut lines: Vec<Option<String>> = vec![None; cut.seams.len()];
     let mut total = 0.0;
     let mut joined = 0;
-    for (at, seam) in seams.iter().enumerate() {
-        let line = match seam {
-            None => "cuts nothing".to_owned(),
-            Some(Err(error)) => format!("plain: {error}"),
-            Some(Ok(seam)) => {
-                let (line, seconds, placed) = read(seam, joints);
-                total += seconds;
-                joined += usize::from(placed);
-                line
-            }
+    cut.beside().plan_in_turn(
+        |_| joints,
+        |_, at, nearby| {
+            let Some(Some(Ok(seam))) = cut.seams.get(at) else {
+                return Vec::new();
+            };
+            let (line, seconds, fit) = read(seam, joints, nearby);
+            total += seconds;
+            joined += usize::from(fit.as_ref().is_some_and(|fit| fit.placed > 0));
+            lines[at] = Some(line);
+            fit.map_or_else(Vec::new, |fit| fit.claims)
+        },
+    );
+    for (at, seam) in cut.seams.iter().enumerate() {
+        let line = match (seam, lines[at].take()) {
+            (None, _) => "cuts nothing".to_owned(),
+            (Some(Err(error)), _) => format!("plain: {error}"),
+            (Some(Ok(_)), line) => line.unwrap_or_else(|| "no joint asked".to_owned()),
         };
         println!("  cut {:>2}: {line}", at + 1);
     }
-    println!("joined {joined} of {}, read in {total:.2} s", seams.len());
+    println!(
+        "joined {joined} of {}, read in {total:.2} s",
+        cut.seams.len()
+    );
     Ok(())
 }
 
-/// One seam read for `joints`: what it takes, the seconds it took, and whether anything went in.
-fn read(seam: &Joinable, joints: &Joints) -> (String, f64, bool) {
+/// One seam read for `joints` beside the `nearby` cuts: what it takes, the seconds it took, and
+/// what fits.
+fn read(seam: &Joinable, joints: &Joints, nearby: &Nearby) -> (String, f64, Option<Fit>) {
     let face = seam
         .face()
         .aabb()
         .map_or(0.0, |aabb| aabb.extents().max_element());
     let started = Instant::now();
-    let fit = seam.fit(joints);
+    let fit = seam.fit(joints, nearby);
     let seconds = started.elapsed().as_secs_f64();
     let again = Instant::now();
-    _ = seam.fit(joints);
+    _ = seam.fit(joints, nearby);
     let again = again.elapsed().as_secs_f64();
     let Ok((fit, _)) = fit else {
-        return (format!("refused {fit:?}"), seconds, false);
+        return (format!("refused {fit:?}"), seconds, None);
     };
     let size: Vec<String> = (fit.spots.iter())
         .filter_map(|spot| spot.size_mm)
@@ -151,7 +163,7 @@ fn read(seam: &Joinable, joints: &Joints) -> (String, f64, bool) {
         fit.bare,
         changes.join("; ")
     );
-    (line, seconds, fit.placed > 0)
+    (line, seconds, Some(fit))
 }
 
 /// Each loop moved in turn, as a drag that ends where it began does, and cut again after `cut`.

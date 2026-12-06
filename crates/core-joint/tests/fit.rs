@@ -9,8 +9,8 @@ use core_geometry::{
     Bvh, Mesh, Plane, Scalar, Vec3, cuboid, cut, cylinder, severed, signed_volume, turns,
 };
 use core_joint::{
-    Change, Fit, Joinable, JointError, JointKind, Joints, Magnets, Pegs, Shown, Size, cut_and_join,
-    join_along, joinable, joinable_along,
+    Change, Fit, Joinable, JointError, JointKind, Joints, Magnets, Nearby, Pegs, Shown, Size,
+    cut_and_join, join_along, joinable, joinable_along,
 };
 
 /// A 40 mm bar of `radius` cut square across, 30 mm up.
@@ -24,7 +24,8 @@ fn on_plane(mesh: Mesh, plane: Plane) -> Joinable {
 }
 
 fn fit(on: &Joinable, joints: &Joints) -> (Fit, Shown) {
-    on.fit(joints).expect("the sizes can be built")
+    on.fit(joints, &Nearby::default())
+        .expect("the sizes can be built")
 }
 
 fn magnets(diameter_mm: Scalar, thickness_mm: Scalar) -> Joints {
@@ -228,7 +229,7 @@ fn a_plain_cut_is_asked_nothing_and_a_size_that_is_none_is_refused() {
     let (mesh, plane) = bar(5.0);
     let on = on_plane(mesh.clone(), plane);
     assert_eq!(fit(&on, &Joints::default()).0, Fit::default());
-    let refused = on.fit(&magnets(0.0, 2.0));
+    let refused = on.fit(&magnets(0.0, 2.0), &Nearby::default());
     assert!(matches!(refused, Err(JointError::BadSize { .. })));
     let seam = cut(&mesh, plane).below;
     let halves = (mesh.clone(), mesh.clone());

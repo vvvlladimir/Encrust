@@ -11,53 +11,33 @@ use crate::scene::{ObjectId, Scene};
 
 /// What a cut asked for waits on.
 #[derive(Debug)]
-pub(super) enum Check {
-    /// The read of model `id`'s joints, `joints` those of every cut without its own.
-    Reading { id: ObjectId, joints: Joints },
-    /// The user, for the cuts, by index, that would be left without their joint as `asked`.
-    Plain {
-        joints: Joints,
-        asked: Box<Asked>,
-        cuts: Vec<usize>,
-    },
+pub(super) struct Check {
+    pub(super) joints: Joints,
+    asked: Asked,
+    plain: Option<Vec<usize>>,
 }
 
 impl Check {
-    /// Whether it still stands for `wanted`: the read for the same model, or the cuts named
-    /// while nothing has changed.
+    /// Whether the model, cuts and joint settings still match the requested cut.
     pub(super) fn holds(&self, wanted: &Asked) -> bool {
-        match self {
-            Self::Reading { id, .. } => *id == wanted.id,
-            Self::Plain { asked, .. } => asked.is_same(wanted),
-        }
+        self.asked.is_same(wanted)
     }
 
-    /// Once `reads` of `wanted` are in, the joints to cut with where no cut is left plain;
-    /// else the check, naming those that are.
-    pub(super) fn settled(self, reads: Option<&[(Joints, FitRead)]>, wanted: Asked) -> Settled {
-        let (Self::Reading { joints, .. }, Some(reads)) = (&self, reads) else {
-            return Settled::Waits(self);
+    /// Waits for the matching reads, then for confirmation if any cut loses its joint.
+    pub(super) fn ready(&mut self, reads: Option<&[(Joints, FitRead)]>) -> bool {
+        let Some(reads) = reads.filter(|_| self.plain.is_none()) else {
+            return false;
         };
         let cuts: Vec<usize> = (reads.iter().enumerate())
             .filter(|(_, (_, read))| read.is_plain())
             .map(|(at, _)| at)
             .collect();
         if cuts.is_empty() {
-            return Settled::Cut(joints.clone());
+            return true;
         }
-        Settled::Waits(Self::Plain {
-            joints: joints.clone(),
-            asked: Box::new(wanted),
-            cuts,
-        })
+        self.plain = Some(cuts);
+        false
     }
-}
-
-/// What a check comes to once looked at: the cut to make, with the joints of every cut
-/// without its own, or still a wait.
-pub(super) enum Settled {
-    Cut(Joints),
-    Waits(Check),
 }
 
 impl PartsTool {
@@ -73,24 +53,26 @@ impl PartsTool {
             return Ok(());
         }
         self.fits.forget_given_up();
-        self.check = Some(Check::Reading { id, joints });
+        let asked = self.asked(object, &joints);
+        self.check = Some(Box::new(Check {
+            asked,
+            joints,
+            plain: None,
+        }));
         Ok(())
     }
 
     /// The cuts, by index, a cut asked for would leave without their joint, while it waits.
     pub fn plain_cuts(&self) -> Option<&[usize]> {
-        match &self.check {
-            Some(Check::Plain { cuts, .. }) => Some(cuts),
-            _ => None,
-        }
+        self.check.as_ref()?.plain.as_deref()
     }
 
     /// Makes the cut waiting on the cuts left plain.
     pub fn cut_anyway(&mut self, scene: &Scene) -> Result<()> {
-        let Some(Check::Plain { joints, asked, .. }) = self.check.take() else {
+        let Some(check) = self.check.take_if(|check| check.plain.is_some()) else {
             return Ok(());
         };
-        self.start(scene, asked.id, joints)
+        self.start(scene, check.asked.id, check.joints)
     }
 
     /// Drops the cut waiting on its joints.

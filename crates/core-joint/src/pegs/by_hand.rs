@@ -70,7 +70,10 @@ impl PegSite<'_> {
             let refusal = match self.room_at(point, &fixing, others) {
                 Some(refusal) => refusal,
                 None => match self.context.fit(point, &fixing) {
-                    Some(placed) => return Ok(placed),
+                    Some(placed) => match self.context.taken(&placed) {
+                        Some(cut) => Refusal::Taken { cut },
+                        None => return Ok(placed),
+                    },
                     None => Refusal::Shallow,
                 },
             };

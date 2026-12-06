@@ -5,8 +5,8 @@ use std::collections::VecDeque;
 use std::ops::ControlFlow;
 
 use core_geometry::{
-    Adjacency, Bvh, Components, FastMap, FastSet, Mat4, Mesh, Scalar, SurfacePoint, Triangle,
-    Vec3, cell_of_point, cells_around, surface_path,
+    Adjacency, Bvh, Components, FastMap, FastSet, Mat4, Mesh, Scalar, SurfacePoint, Triangle, Vec3,
+    cell_of_point, cells_around, surface_path,
 };
 
 /// No side yet: a face the new line crosses, or one of a part cut off before.
@@ -135,7 +135,7 @@ impl Sides<'_> {
             .map(|[from, to]| self.at(*from).distance(self.at(*to)));
         let edge_mm = longest.fold(MIN_CELL_MM, Scalar::max);
         (0..WIDENINGS).find_map(|widened| {
-            let cell_mm = edge_mm * WIDENED.powi(widened as i32);
+            let cell_mm = edge_mm * WIDENED.powi(i32::try_from(widened).unwrap_or(i32::MAX));
             self.nearest_in_grid(corners, cell_mm)
         })
     }

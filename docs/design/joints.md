@@ -193,6 +193,31 @@ A key's band stands at the seam's height over each of its points: the tongue's f
 groove's cutter carried past what the seam rises within a cell, the groove's top past what it
 rises within the clearance, so a slope does not eat the gap.
 
+## Beside other cuts
+
+A model cut into parts plans each seam's joint beside the others (`nearby.rs`, ADR 0484). The
+cuts form a tree, each made on a side of an earlier one, so the parts go together seam by seam
+from the last cut back, each step pushing two finished assemblies together along one seam's
+normal (the assembly order of Luo et al., SIGGRAPH Asia 2012). Three things keep that possible:
+
+- **Walls.** A seam's fixings are sounded against its piece and the seams cut later on either
+  of its sides, so none reaches through a part into the next. Seams further than
+  `MOST_REACH_MM`, 32 mm, from its face are left out.
+- **Claims.** Each fixing put in claims a cylinder round its axis: its sockets' depth each way,
+  its socket's radius, half a wall all round. Seams are planned in turn, those placed by hand
+  first, then in the order cut; a spot whose claim meets one already made is passed over by a
+  spread and refused by hand as `Refusal::Taken`, naming the cut. Two cylinders meet when their
+  axes come within their radii and neither lies clear along the other's axis, a separating-axis
+  test that may call a near miss at a slant a meeting, never the reverse.
+- **Coming apart.** Halves that meet on their way apart along the normal take no joint
+  (`JointError::Blocked`, `apart.rs`): each corner of either half is sounded along the way it
+  moves for the other. A plane cut through the whole piece can never be blocked; a loop can,
+  where the rest arches over the part. A dovetail slides across its seam and is not asked.
+
+The Joints step and the cut plan through the same `Beside::plan_in_turn`, so what is shown is
+what is built. The window keeps each seam's read by its joint and the claims beside it, and the
+whole set by every joint, so a joint changed back is read again by neither.
+
 ## What fits
 
 `Fit` is what a face takes of the joint asked: how many were asked and placed, what is built

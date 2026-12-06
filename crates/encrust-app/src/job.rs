@@ -64,7 +64,8 @@ pub use parts::{
 #[cfg(test)]
 pub use parts::{level_of, paintable_of};
 pub use parts_fit::{
-    PartsCutJob, PartsCutRequest, SeamAsked, SeamsReadJob, spawn_parts_cut, spawn_seams_read,
+    Known, KnownRead, PartsCutJob, PartsCutRequest, SeamsAsked, SeamsReadJob, spawn_parts_cut,
+    spawn_seams_read,
 };
 #[cfg(target_arch = "wasm32")]
 pub use pipeline::run_into;

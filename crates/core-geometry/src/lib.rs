@@ -42,7 +42,9 @@ pub use buckets::{Buckets, cell_of_point, cells_around};
 pub use bvh::Bvh;
 pub use canonical::in_canonical_order;
 pub use clip::{Cut, Plane, axes_across, cut};
-pub use closest::{ClosestPoint, closest_point, point_aabb_squared, point_triangle};
+pub use closest::{
+    ClosestPoint, closest_point, point_aabb_squared, point_triangle, segment_segment_squared,
+};
 pub use cut_surface::{
     CutLine, CutLineError, Cutter, LineShape, faces_on, knife_cutter, through_cutter,
 };
