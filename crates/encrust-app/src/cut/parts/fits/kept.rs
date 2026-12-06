@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use core_document::CutSeams;
-use core_geometry::FastMap;
+use core_geometry::{FastMap, FastSet};
 use core_joint::{Joinable, Joints};
 
 use super::Asked;
@@ -78,9 +78,11 @@ impl Fits {
             && let Some(made) = job.poll()
         {
             let seams = Arc::new(made.unwrap_or_default());
-            self.known.retain(|_, (seam, _)| {
-                (seams.seams.iter()).any(|kept| kept_is(kept.as_ref(), seam))
-            });
+            let made_now: FastSet<usize> = (seams.seams.iter())
+                .filter_map(|kept| kept.as_ref()?.as_ref().ok())
+                .map(|seam| Arc::as_ptr(seam).addr())
+                .collect();
+            self.known.retain(|at, _| made_now.contains(at));
             self.made = Some((asked.clone(), seams));
             self.cutting = None;
         }
@@ -206,10 +208,4 @@ fn remember(
     if reads.len() > KEPT_A_SEAM {
         reads.remove(0);
     }
-}
-
-/// Whether `kept`, a cut's seam, is `seam` itself.
-fn kept_is(kept: Option<&core_document::Seam>, seam: &Arc<Joinable>) -> bool {
-    kept.and_then(|kept| kept.as_ref().ok())
-        .is_some_and(|kept| Arc::ptr_eq(kept, seam))
 }

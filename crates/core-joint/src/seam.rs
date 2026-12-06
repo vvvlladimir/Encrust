@@ -65,6 +65,7 @@ impl Seam {
         if flipped { self.turned() } else { self.clone() }
     }
 
+    /// Whether the seam follows a drawn surface rather than its plane.
     pub fn is_curved(&self) -> bool {
         self.surface.is_some()
     }
@@ -121,8 +122,8 @@ impl Seam {
             .fold(0.0, Scalar::max)
     }
 
-    /// `below` and `above`, cut apart along the seam, as the halves of a cut: the faces of
-    /// `below` lying on the seam last, as its cap.
+    /// `below` and `above`, cut apart along a curved seam, as the halves of a cut: the faces
+    /// of `below` lying on it last, as its cap. A flat seam leaves the cap empty.
     pub(crate) fn halves(&self, mut below: Mesh, above: Mesh) -> Cut {
         let on = match &self.surface {
             Some(surface) => faces_on(&below, surface.as_ref()),

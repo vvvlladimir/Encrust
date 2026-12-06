@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use core_geometry::{Mesh, Vec3, ball, cuboid};
 
 use super::{PartCount, Segmentation, Segments};
-use crate::fixtures::{dumbbell, star};
+use crate::fixtures::{dumbbell, star, united};
 use crate::{SegmentError, UNWATCHED, cut_loops, segment};
 
 fn parts_of(mesh: &Mesh, count: PartCount) -> Segments {
@@ -115,6 +115,20 @@ fn each_step_counts_at_least_as_many_parts_as_the_one_before() {
         assert!(
             totals.windows(2).all(|pair| pair[0] <= pair[1]),
             "{totals:?}"
+        );
+    }
+}
+
+#[test]
+fn a_crumb_beside_the_body_is_counted_as_the_part_it_is_painted() {
+    let crumb = cuboid(Vec3::new(60.0, 0.0, 0.0), Vec3::new(60.5, 0.5, 0.5));
+    let painted = segment(&united(&[dumbbell(), crumb]), UNWATCHED).expect("both have faces");
+    for count in PartCount::ALL {
+        let (_, parts) = painted.spectrum.parts(count, painted.patches);
+        assert_eq!(
+            painted.totals()[count.index()],
+            parts,
+            "{count:?} counts the crumb, painted a part of its own"
         );
     }
 }

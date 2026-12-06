@@ -16,10 +16,7 @@ use crate::workspace::Tool;
 const SEAM_OPACITY: f32 = 0.35;
 
 fn shown<'a>(window: &'a Window) -> Option<&'a FitShown> {
-    let scene = &window.doc.scene;
-    scene
-        .get(scene.selected()?)
-        .filter(|object| object.visible)?;
+    window.doc.scene.selected_shown()?;
     match window
         .tools
         .cut

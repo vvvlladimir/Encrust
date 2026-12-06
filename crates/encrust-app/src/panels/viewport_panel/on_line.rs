@@ -4,10 +4,8 @@ use core_geometry::Vec3;
 
 use crate::panels::Window;
 
-use super::cut_line::GRAB_PX;
-use super::overlays::projector;
+use super::overlays::{GRAB_PX, projector, segment_distance, segment_share};
 use super::picking::seen_near;
-use super::repair::segment_distance;
 
 /// Where a click lands on a line.
 pub(super) struct OnLine {
@@ -32,9 +30,7 @@ pub(super) fn on_line(
         if reach > GRAB_PX {
             return None;
         }
-        let along = b - a;
-        let share = (cursor - a).dot(along) / along.length_sq().max(f32::EPSILON);
-        let point = from.lerp(to, share.clamp(0.0, 1.0));
+        let point = from.lerp(to, segment_share(cursor, a, b));
         seen(point).then_some(OnLine {
             piece,
             point,

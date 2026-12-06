@@ -12,7 +12,7 @@ use thiserror::Error;
 
 use rayon::prelude::*;
 
-use crate::{Aabb, Bvh, Mesh, Scalar, Vec2, Vec3, axes_across, extrude, triangulate};
+use crate::{Aabb, Buckets, Bvh, Mesh, Scalar, Vec2, Vec3, axes_across, extrude, triangulate};
 
 /// A line drawn on a model to cut it along, plate millimetres.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -81,6 +81,10 @@ pub fn through_cutter(
 
 /// Nearer than this, mm, a face lies on the surface a cut ran along.
 const ON_SEAM_MM: Scalar = 1e-3;
+
+/// Nearer than this, mm, two points of a cut are one: no face is left without area, and
+/// points an `f32` apart are not told apart by their order.
+pub(crate) const SAME_POINT_MM: Scalar = 1e-3;
 
 /// The face of `surface` each face of `mesh` lies on, by its centroid, or `None`: which
 /// faces a cut along `surface` made.
@@ -181,14 +185,22 @@ fn apart(points: impl IntoIterator<Item = Vec2>, apart_mm: Scalar, closed: bool)
     kept
 }
 
-/// Whether two sides of the closed `ring` that do not share a corner cross.
+/// Whether two sides of the closed `ring` that do not share a corner cross; each side is
+/// tried only against those in the buckets it passes through.
 fn crosses_itself(ring: &[Vec2]) -> bool {
     let count = ring.len();
     let side = |index: usize| (ring[index], ring[(index + 1) % count]);
+    let perimeter_mm: Scalar = (0..count).map(|at| side(at).0.distance(side(at).1)).sum();
+    let mut buckets = Buckets::new((perimeter_mm / count.max(1) as Scalar).max(SAME_POINT_MM));
+    for at in 0..count {
+        let (start, end) = side(at);
+        buckets.insert_over(start, end, &at);
+    }
     (0..count).any(|first| {
-        (first + 2..count)
-            .filter(|second| (second + 1) % count != first)
-            .any(|second| crosses(side(first), side(second)))
+        let (start, end) = side(first);
+        (buckets.within(start.min(end), start.max(end)))
+            .filter(|&&second| second >= first + 2 && (second + 1) % count != first)
+            .any(|&second| crosses(side(first), side(second)))
     })
 }
 

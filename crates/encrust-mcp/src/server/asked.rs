@@ -55,16 +55,7 @@ pub fn asked_after_check(
     )?);
     // A turn and a relief go after a scale and before a label, laid where the model stands.
     let mut at = (asked.iter())
-        .position(|edit| {
-            matches!(
-                edit,
-                Edit::Label { .. }
-                    | Edit::Split { .. }
-                    | Edit::PartOff { .. }
-                    | Edit::Cut { .. }
-                    | Edit::CutAlong { .. }
-            )
-        })
+        .position(|edit| matches!(edit, Edit::Label { .. }) || makes_pieces(edit))
         .unwrap_or(asked.len());
     let turned = !Pose::same_ask(recipe.pose.as_ref(), earlier.pose.as_ref());
     if turned {
@@ -105,13 +96,19 @@ pub fn asked_after_check(
 /// revision cuts the model into pieces, or asks it anew.
 fn arrange_asked(recipe: &Recipe, earlier: &Recipe, asked: &[Edit]) -> bool {
     let wants = |recipe: &Recipe| (recipe.modelling.as_ref()).is_some_and(|m| m.arrange);
-    let pieces = (asked.iter()).any(|edit| {
-        matches!(
-            edit,
-            Edit::Cut { .. } | Edit::CutAlong { .. } | Edit::Split { .. } | Edit::PartOff { .. }
-        )
-    });
+    let pieces = (asked.iter()).any(makes_pieces);
     wants(recipe) && (pieces || !wants(earlier))
+}
+
+fn makes_pieces(edit: &Edit) -> bool {
+    matches!(
+        edit,
+        Edit::Cut { .. }
+            | Edit::CutAlong { .. }
+            | Edit::Parts { .. }
+            | Edit::Split { .. }
+            | Edit::PartOff { .. }
+    )
 }
 
 fn rotated(object: ObjectId, degrees: [f32; 3]) -> Edit {
@@ -200,8 +197,8 @@ fn plate_alike(recipe: &Recipe, earlier: &Recipe) -> bool {
         && joined(recipe.modelling.as_ref()) == joined(earlier.modelling.as_ref())
 }
 
-/// The modelling edits in the command line's order: scale, label, cut, parts, then split or part-off;
-/// `None` where one asked earlier is taken back, which no edit undoes.
+/// The modelling edits in the command line's order: scale, label, cut, parts, then split or
+/// part-off; `None` where one asked earlier is taken back, which no edit undoes.
 fn modelled(
     now: Option<&Modelling>,
     then: Option<&Modelling>,

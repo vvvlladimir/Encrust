@@ -38,7 +38,7 @@ pub(super) fn parted(
         let other: Vec<u32> = back.into_iter().chain(inner.iter().copied()).collect();
         pieces.splice(piece..=piece, [one, other]);
     }
-    let plane = Plane::of(ids.map(|id| placed.vertices[id as usize]));
+    let plane = FacePlane::of(ids.map(|id| placed.vertices[id as usize]));
     Some(
         pieces
             .iter()
@@ -76,13 +76,13 @@ fn arc(ring: &[u32], from: usize, to: usize) -> Vec<u32> {
 }
 
 /// A face's plane, laid out so that it winds anticlockwise.
-struct Plane {
+struct FacePlane {
     origin: Vec3,
     across: Vec3,
     up: Vec3,
 }
 
-impl Plane {
+impl FacePlane {
     fn of([a, b, c]: [Vec3; 3]) -> Self {
         let across = (b - a).normalize_or_zero();
         let normal = (b - a).cross(c - a);
@@ -101,7 +101,7 @@ impl Plane {
 
 /// `piece`, a ring of points of `placed`, filled with triangles wound as the face was, none with
 /// no area: three points of one side, flat on the plane by rounding, are flipped away.
-fn filled(piece: &[u32], plane: &Plane, placed: &Placed) -> Vec<[u32; 3]> {
+fn filled(piece: &[u32], plane: &FacePlane, placed: &Placed) -> Vec<[u32; 3]> {
     let mut local: FastMap<u32, u32> = FastMap::default();
     let mut flat = Vec::with_capacity(piece.len());
     let ring: Vec<u32> = (piece.iter())

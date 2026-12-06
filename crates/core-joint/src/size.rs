@@ -30,15 +30,19 @@ impl Size {
         if joints.pegs_set().is_some_and(|pegs| pegs.auto_size) {
             return &[];
         }
-        match joints.kind {
-            None => &[],
-            Some(JointKind::Pins | JointKind::Dowels) => &[Self::PegDiameter, Self::PegLength],
-            Some(JointKind::Frustum) => &[Self::ConeDiameter, Self::ConeHeight],
-            Some(JointKind::Magnets) => &[Self::MagnetDiameter, Self::MagnetThickness],
-            Some(JointKind::Rod) => &[Self::RodDiameter, Self::RodDepth],
-            Some(JointKind::Key) => &[Self::KeyWidth, Self::KeyHeight],
-            Some(JointKind::Dovetail) => &[Self::DovetailWidth, Self::DovetailDepth],
-            Some(JointKind::Ball) => &[Self::BallDiameter],
+        joints.kind.map_or(&[], Self::of_kind)
+    }
+
+    /// Every size a joint of `kind` has.
+    pub fn of_kind(kind: JointKind) -> &'static [Self] {
+        match kind {
+            JointKind::Pins | JointKind::Dowels => &[Self::PegDiameter, Self::PegLength],
+            JointKind::Frustum => &[Self::ConeDiameter, Self::ConeHeight],
+            JointKind::Magnets => &[Self::MagnetDiameter, Self::MagnetThickness],
+            JointKind::Rod => &[Self::RodDiameter, Self::RodDepth],
+            JointKind::Key => &[Self::KeyWidth, Self::KeyHeight],
+            JointKind::Dovetail => &[Self::DovetailWidth, Self::DovetailDepth],
+            JointKind::Ball => &[Self::BallDiameter],
         }
     }
 

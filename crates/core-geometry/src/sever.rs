@@ -23,7 +23,7 @@ use crate::cut_surface::sheet::Sheet;
 use crate::{Bvh, CutLineError, Mesh, Scalar, Vec3, Winding, diagnose, ring_area};
 
 /// How far a cap may pass through the surface and still be clean, mm.
-pub const CLEAN_MM: Scalar = 2e-3;
+const CLEAN_MM: Scalar = 2e-3;
 
 /// How far the sheet goes the way the surface faces at the line, tried in turn until the cap
 /// keeps inside the model: along a surface that turns sharply one lean grazes it, another not.
@@ -136,21 +136,10 @@ fn severed_with(
         sheet: Sheet::over(&looped, &normals, lean),
         looped: looped.clone(),
     };
-    // A loop over a flat face caps onto that face itself: the sheet's cut is taken instead.
-    let sound = |cut: &Severed| diagnose(&cut.part).is_sound() && diagnose(&cut.rest).is_sound();
     let winding = (on_line.as_ref()).and_then(|_| model.is_none().then(|| Winding::build(mesh)));
-    let model = model.or_else(|| winding.as_ref().map(|winding| (mesh, winding)));
-    let along_line = |split: &split::Split, lean: Scalar| {
-        let cut = finish(severed_by(mesh, split, &over(lean), model)?)?;
-        if sound(&cut) {
-            Ok(cut)
-        } else {
-            Err(SeverError::Missed)
-        }
-    };
-    if let Some(cut) = on_line
-        .as_ref()
-        .and_then(|split| leaned(|lean| along_line(split, lean)).ok())
+    let read = model.or_else(|| winding.as_ref().map(|winding| (mesh, winding)));
+    if let Some(cut) =
+        (on_line.as_ref()).and_then(|split| on_own_line((mesh, split), &over, read, finish))
     {
         return Ok(cut);
     }
@@ -163,6 +152,27 @@ fn severed_with(
         let split = split::split(refine::refined(mesh, &over), &over);
         finish(severed_by(mesh, &split, &over, None)?)
     })
+}
+
+/// `mesh` cut where the line's own `split` parts it, at the first lean leaving both sides
+/// sound; `model` read for what is inside it.
+fn on_own_line(
+    (mesh, split): (&Mesh, &split::Split),
+    over: &dyn Fn(Scalar) -> Over,
+    model: Option<(&Mesh, &Winding)>,
+    finish: &dyn Fn(Severed) -> Result<Severed, SeverError>,
+) -> Option<Severed> {
+    // A loop over a flat face caps onto that face itself: the sheet's cut is taken instead.
+    let sound = |cut: &Severed| diagnose(&cut.part).is_sound() && diagnose(&cut.rest).is_sound();
+    leaned(|lean| {
+        let cut = finish(severed_by(mesh, split, &over(lean), model)?)?;
+        if sound(&cut) {
+            Ok(cut)
+        } else {
+            Err(SeverError::Missed)
+        }
+    })
+    .ok()
 }
 
 /// The cut `cut` makes leaning as [`LEANS`] says, the first cleanly, or else the cleanest;

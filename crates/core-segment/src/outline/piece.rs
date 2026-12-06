@@ -2,7 +2,7 @@
 
 use core_geometry::{Scalar, Vec3};
 
-use super::{Shares, share_of};
+use super::share_of;
 
 /// Shares this near count as equal: rounding parts them where a border runs along an edge.
 const EQUAL: Scalar = 1e-4;
@@ -44,8 +44,8 @@ impl Corner {
 
 /// The face with `corners` and the `shares` at them, in a piece for each part that holds some
 /// of it: the place where its share, read evenly across the face, is the largest.
-pub(super) fn pieces_of(corners: [Vec3; 3], shares: &[Shares; 3]) -> Vec<Piece> {
-    let mut parts: Vec<u32> = shares.iter().flatten().map(|share| share.0).collect();
+pub(super) fn pieces_of(corners: [Vec3; 3], shares: &[&[(u32, Scalar)]; 3]) -> Vec<Piece> {
+    let mut parts: Vec<u32> = shares.iter().copied().flatten().map(|share| share.0).collect();
     parts.sort_unstable();
     parts.dedup();
     (parts.iter())
@@ -55,7 +55,7 @@ pub(super) fn pieces_of(corners: [Vec3; 3], shares: &[Shares; 3]) -> Vec<Piece> 
 
 fn piece_of(
     corners: [Vec3; 3],
-    shares: &[Shares; 3],
+    shares: &[&[(u32, Scalar)]; 3],
     (part, parts): (u32, &[u32]),
 ) -> Option<Piece> {
     let others: Vec<u32> = parts.iter().copied().filter(|at| *at != part).collect();

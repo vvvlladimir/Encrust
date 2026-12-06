@@ -11,6 +11,7 @@ use crate::key::{KeyFound, KeySite};
 use crate::pegs::{PegSite, PegsFound};
 use crate::probe::Probes;
 use crate::seam::Seam;
+use crate::section::Section;
 use crate::settings::{JointKind, Joints};
 use crate::size::Size;
 
@@ -38,6 +39,14 @@ impl<'a> Face<'a> {
             solid: halves.solid,
             probes,
         }
+    }
+
+    /// The face as the model's outside meets the plane, which in a hollow model takes in its
+    /// shell's room too; none where the cut left no cap.
+    pub fn outside_section(&self) -> Option<Section> {
+        let plane = self.seam.plane;
+        let outside = self.solid.map(|solid| core_geometry::cut(solid, plane));
+        Section::of(outside.as_ref().unwrap_or(self.cut), plane)
     }
 }
 

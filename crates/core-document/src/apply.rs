@@ -220,8 +220,17 @@ fn apply_modelling(
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
     match *edit {
-        Edit::Cut { .. } | Edit::CutAlong { .. } | Edit::Parts { .. } => {
-            apply_cutting(document, edit, cancel)
+        Edit::Cut { object, .. } => {
+            let asked = CutAsked::of(edit).ok_or(ApplyError::NoObject(object))?;
+            apply_cut(document, object, &asked)
+        }
+        Edit::CutAlong { object, .. } => {
+            let asked = LineAsked::of(edit).ok_or(ApplyError::NoObject(object))?;
+            apply_cut_along(document, object, &asked, cancel)
+        }
+        Edit::Parts { object, .. } => {
+            let asked = PartsAsked::of(edit).ok_or(ApplyError::NoObject(object))?;
+            apply_parts(document, object, &asked, cancel)
         }
         Edit::Split {
             object,
@@ -236,64 +245,6 @@ fn apply_modelling(
         Edit::Label { object, .. } => {
             let asked = LabelAsked::of(edit).ok_or(ApplyError::NoObject(object))?;
             apply_label(document, object, &asked, cancel)
-        }
-        _ => Err(ApplyError::NoObject(
-            edit.object().unwrap_or(ObjectId::UNSET),
-        )),
-    }
-}
-
-/// Carries out a cut across a plane, along a line or into parts.
-fn apply_cutting(
-    document: &mut Document,
-    edit: &Edit,
-    cancel: Cancel<'_>,
-) -> Result<Applied, ApplyError> {
-    match *edit {
-        Edit::Cut {
-            object,
-            axis,
-            at_mm,
-            keep,
-            ref joints,
-            lay_flat,
-        } => {
-            let asked = CutAsked {
-                axis,
-                at_mm,
-                keep,
-                joints: joints.clone(),
-                lay_flat,
-            };
-            apply_cut(document, object, &asked)
-        }
-        Edit::CutAlong {
-            object,
-            ref line,
-            keep,
-            ref joints,
-            lay_flat,
-        } => {
-            let asked = LineAsked {
-                line,
-                keep,
-                joints: joints.clone(),
-                lay_flat,
-            };
-            apply_cut_along(document, object, &asked, cancel)
-        }
-        Edit::Parts {
-            object,
-            ref cuts,
-            ref joints,
-            ref own_joints,
-        } => {
-            let asked = PartsAsked {
-                cuts,
-                joints: joints.clone(),
-                own_joints,
-            };
-            apply_parts(document, object, &asked, cancel)
         }
         _ => Err(ApplyError::NoObject(
             edit.object().unwrap_or(ObjectId::UNSET),

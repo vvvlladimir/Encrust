@@ -11,6 +11,10 @@ use rayon::prelude::*;
 use crate::error::ApplyError;
 use crate::line_cut::line_cut;
 
+/// Passes over the loops: a loop that cuts nothing is tried once more after the rest, on the
+/// pieces they left.
+const TRIES: usize = 2;
+
 /// The two sides of one cut, and what was made of it.
 #[derive(Clone)]
 pub(super) struct Sides<T> {
@@ -59,7 +63,7 @@ pub(super) fn cut_in_turn<T: Send + Sync>(
         failed: Vec::new(),
     };
     let mut waiting: Vec<usize> = (0..loops.len()).collect();
-    for _try in 0..2 {
+    for _try in 0..TRIES {
         let mut missed = Vec::new();
         while !waiting.is_empty() {
             if cancel.asked() {
@@ -67,26 +71,7 @@ pub(super) fn cut_in_turn<T: Send + Sync>(
             }
             let wave = cutting.wave(&waiting, loops, kept);
             waiting.retain(|at| !wave.iter().any(|(taken, ..)| taken == at));
-            cancel.reached(Step::Parting, cutting.made.len(), loops.len());
-            let inner = cancel.unwatched();
-            let so_far = AtomicUsize::new(cutting.made.len());
-            let cut: Vec<_> = (wave.into_par_iter())
-                .map(|(at, piece, sides)| {
-                    let mesh = &cutting.pieces[piece];
-                    let result = match sides {
-                        Some(sides) => Ok(sides),
-                        None => {
-                            first_cut(mesh, &loops[at], inner, id).map(|cut| join(at, mesh, cut))
-                        }
-                    };
-                    if result.is_ok() {
-                        let done = so_far.fetch_add(1, Relaxed) + 1;
-                        cancel.reached(Step::Parting, done, loops.len());
-                    }
-                    (at, piece, result)
-                })
-                .collect();
-            for (at, piece, result) in cut {
+            for (at, piece, result) in cutting.cut_wave(wave, loops, join, cancel, id) {
                 cutting.settle((at, piece), result, &mut missed)?;
             }
         }
@@ -137,6 +122,37 @@ impl<T> Cutting<T> {
             }
         }
         wave
+    }
+
+    /// Each loop of `wave` cut on its piece side by side, or its kept sides taken.
+    fn cut_wave(
+        &self,
+        wave: Vec<Waved<T>>,
+        loops: &[Vec<CutLine>],
+        join: &(impl Fn(usize, &Arc<Mesh>, LineCut) -> Sides<T> + Sync),
+        cancel: Cancel<'_>,
+        id: ObjectId,
+    ) -> Vec<(usize, usize, Result<Sides<T>, ApplyError>)>
+    where
+        T: Send + Sync,
+    {
+        cancel.reached(Step::Parting, self.made.len(), loops.len());
+        let inner = cancel.unwatched();
+        let so_far = AtomicUsize::new(self.made.len());
+        (wave.into_par_iter())
+            .map(|(at, piece, sides)| {
+                let mesh = &self.pieces[piece];
+                let result = match sides {
+                    Some(sides) => Ok(sides),
+                    None => first_cut(mesh, &loops[at], inner, id).map(|cut| join(at, mesh, cut)),
+                };
+                if result.is_ok() {
+                    let done = so_far.fetch_add(1, Relaxed) + 1;
+                    cancel.reached(Step::Parting, done, loops.len());
+                }
+                (at, piece, result)
+            })
+            .collect()
     }
 
     /// The piece `rings`' first line lies nearest, the BVHs built on the first ask.

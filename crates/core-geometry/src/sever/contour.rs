@@ -2,6 +2,7 @@
 //! side of those is joined to.
 
 use crate::cut_surface::loop_ring::LoopRing;
+use crate::ring::BandedRing;
 use crate::section::closed_rings;
 use crate::{Components, Scalar, Vec2, ring_area, ring_contains};
 
@@ -111,11 +112,12 @@ impl Contours {
         let (main, around) = (lines.into_iter())
             .find_map(|line| Some((line, round(line)?)))
             .ok_or(none)?;
+        let around = BandedRing::of(around);
         let mut inside = vec![(0usize, 0usize); self.lengths.len()];
         for (segment, line) in split.segments.iter().zip(&self.of_segment) {
             let (asked, found) = &mut inside[*line as usize];
             *asked += 1;
-            *found += usize::from(ring_contains(around.iter().copied(), flat(segment.from)));
+            *found += usize::from(around.contains(flat(segment.from)));
         }
         let mut own: Vec<bool> = inside
             .iter()

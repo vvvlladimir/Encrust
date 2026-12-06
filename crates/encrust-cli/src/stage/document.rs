@@ -17,7 +17,7 @@ use core_volume::Cancel;
 use printer_profiles::{PrinterProfile, SupportProfile};
 
 use super::finished::Finished;
-use super::joint::JointReport;
+use super::joint::CutReports;
 use super::{Found, Laid, Part, Shaping, bounds, standing_of};
 use crate::exit::{Cancelled, Stop};
 use crate::pipeline::OrientSummary;
@@ -26,19 +26,6 @@ use crate::steps::{Edited, Fingerprint, Key, Steps, edit_bytes, plate_key};
 
 /// The printer and resin a project names by catalogue id.
 pub(super) type Named = (Option<String>, Option<String>);
-
-/// What became of each cut's joint, with the objects it joins.
-pub(crate) type Joints = Vec<(Vec<ObjectId>, JointReport)>;
-
-/// Gives each of `parts` what became of the joint of the cut it came from, the last where it
-/// was cut again.
-pub(crate) fn give_joints(parts: &mut [Part], joints: &Joints) {
-    for part in parts {
-        let of = (joints.iter().rev())
-            .find(|(pieces, _)| part.id.is_some_and(|id| pieces.contains(&id)));
-        part.joint = of.map(|(_, report)| report.clone());
-    }
-}
 
 /// The plate a run edits, and the entry of the command line each object came from.
 pub(crate) struct Staging {
@@ -50,8 +37,8 @@ pub(crate) struct Staging {
     plate: u32,
     /// What the search chose for each piece it stood, where an entry was cut into several.
     oriented: HashMap<ObjectId, OrientSummary>,
-    /// What became of the joint each cut asked for, with the objects it joins.
-    joints: Joints,
+    /// What each cut came to, with the objects it made.
+    pub(super) cuts: CutReports,
     /// What a server keeps and the key of the plate as it stands, where each edit is reused.
     kept: Option<(Arc<Steps>, Key)>,
 }
@@ -93,7 +80,7 @@ impl Staging {
             only,
             plate: 0,
             oriented: HashMap::new(),
-            joints: Vec::new(),
+            cuts: CutReports::default(),
             kept,
         }
     }
@@ -116,7 +103,7 @@ impl Staging {
             only,
             plate,
             oriented: HashMap::new(),
-            joints: Vec::new(),
+            cuts: CutReports::default(),
             kept: kept.map(|(steps, key)| (steps, key.then(asked.as_bytes()))),
         }
     }
@@ -124,16 +111,6 @@ impl Staging {
     /// Notes what the search chose for `object`, one piece of several an entry was cut into.
     pub(super) fn note_oriented(&mut self, object: ObjectId, summary: OrientSummary) {
         self.oriented.insert(object, summary);
-    }
-
-    /// Notes what became of the joint of the cut that made `pieces`.
-    pub(super) fn note_joint(&mut self, pieces: Vec<ObjectId>, report: JointReport) {
-        self.joints.push((pieces, report));
-    }
-
-    /// What became of the joints the cuts asked for, with the objects each joins.
-    pub(super) fn take_joints(&mut self) -> Joints {
-        std::mem::take(&mut self.joints)
     }
 
     /// The plate as a project, as the edits left it, with the key a server keeps it under.
@@ -413,7 +390,7 @@ impl Staging {
             (found, finished),
             &mut self.oriented,
         );
-        give_joints(&mut parts, &self.joints);
+        self.cuts.give(&mut parts);
         let owners = stood(&mut parts, &models, (&holders, &part_at), (printer, talk));
         Ok(Laid {
             parts,
@@ -469,6 +446,7 @@ fn parts_of(
             prepared: None,
             recipe: None,
             joint: None,
+            parts_cut: None,
             placed: Some(object.transform),
         });
         part_entries.push(entry);

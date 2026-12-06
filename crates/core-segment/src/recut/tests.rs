@@ -1,18 +1,5 @@
-use core_geometry::{Vec2, revolve, turns};
-
 use super::*;
-
-/// A round bar along X, 40 mm long and 10 mm across, a ring every half millimetre.
-fn bar() -> Mesh {
-    let rings: Vec<(f32, f32)> = (0..=80).map(|step| (step as f32 / 2.0, 5.0)).collect();
-    let circle: Vec<Vec2> = turns(32).collect();
-    revolve(Vec3::ZERO, Vec3::X, &rings, &circle)
-}
-
-fn middle(mesh: &Mesh, face: usize) -> Vec3 {
-    let [a, b, c] = mesh.faces[face].map(|corner| mesh.vertices[corner as usize]);
-    (a + b + c) / 3.0
-}
+use crate::fixtures::{bar, middle};
 
 /// The line round the bar `x` along it, through the faces, a point every half degree.
 fn ring(mesh: &Mesh, x: f32) -> Vec<Vec3> {

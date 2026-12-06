@@ -4,9 +4,9 @@
 
 use core_csg::Solid;
 use core_geometry::{
-    CutLine, CutLineError, LineShape, Mesh, Scalar, Vec3, ball, cuboid, ring_area,
+    CutLine, CutLineError, LineShape, Mesh, Scalar, Vec3, ball, cuboid, cylinder, ring_area,
 };
-use core_volume::{Cancel, LinePreview, VolumeError, preview_along};
+use core_volume::{Cancel, LinePreview, VolumeError, cut_along, preview_along};
 
 fn preview(mesh: &Mesh, points: Vec<Vec3>, shape: LineShape) -> Result<LinePreview, VolumeError> {
     preview_along(mesh, &CutLine { points, shape }, Cancel::never())
@@ -80,6 +80,26 @@ fn a_flat_loop_round_a_ball_shows_its_cap_and_the_film_across_it() {
 }
 
 #[test]
+fn a_loop_shows_the_seam_the_cut_makes_whatever_order_the_faces_are_in() {
+    let mut shuffled = ball(Vec3::ZERO, 10.0, 32, 48);
+    shuffled.faces.reverse();
+    for face in &mut shuffled.faces {
+        face.rotate_left(1);
+    }
+    let radius = (100.0_f32 - 9.0).sqrt();
+    let line = CutLine {
+        points: round(radius, 3.0, 24),
+        shape: LineShape::Loop,
+    };
+    let shown = preview_along(&shuffled, &line, Cancel::never()).expect("it shows");
+    let cut = cut_along(&shuffled, &line, Cancel::never()).expect("it cuts");
+    assert_eq!(
+        shown.film, cut.seam,
+        "the preview breaks ties by index as the cut does"
+    );
+}
+
+#[test]
 fn what_the_skirt_catches_beside_the_loop_is_shown_with_the_rest() {
     // Two 6 mm posts 25 mm tall on a slab; the loop goes round the left one 5 mm from its top,
     // and the skirt round it passes through the right post too.
@@ -136,6 +156,20 @@ fn an_empty_mesh_shows_nothing() {
     let error = preview(&Mesh::default(), line, LineShape::Knife { toward: Vec3::Z })
         .expect_err("nothing to show");
     assert!(matches!(error, VolumeError::EmptyMesh), "{error:?}");
+}
+
+#[test]
+fn a_loop_across_a_hole_shows_nothing() {
+    let mut bar = cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 40.0), 5.0, 64);
+    let wall = (bar.faces.iter())
+        .position(|face| {
+            let heights = face.map(|at| bar.vertices[at as usize].z);
+            heights.contains(&0.0) && heights.contains(&40.0)
+        })
+        .expect("a bar has walls");
+    bar.faces.remove(wall);
+    let error = preview(&bar, round(5.0, 30.0, 16), LineShape::Loop).expect_err("open");
+    assert!(matches!(error, VolumeError::CutOpen), "{error:?}");
 }
 
 #[test]

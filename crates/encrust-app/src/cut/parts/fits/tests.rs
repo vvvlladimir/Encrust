@@ -1,33 +1,9 @@
 use core_joint::JointKind;
 
-use crate::cut::parts::fixtures::{necked, scene_of};
+use crate::cut::parts::fixtures::{at_joints, settle};
 use crate::cut::parts::{PartsStep, PartsTool};
-use crate::cut::{CutMode, CutTool};
 use crate::job::FitRead;
-use crate::scene::{ObjectId, Scene};
 use crate::status::Status;
-
-fn settle(tool: &mut CutTool, scene: &mut Scene) {
-    while tool.poll(scene, &mut Status::default()) {
-        std::thread::yield_now();
-    }
-}
-
-/// The necked body painted into parts, at the Joints step with dowels asked.
-fn at_joints() -> (CutTool, Scene, ObjectId) {
-    let (mut scene, id) = scene_of(necked());
-    let mut tool = CutTool {
-        mode: CutMode::Parts,
-        in_hand: true,
-        ..CutTool::default()
-    };
-    let object = scene.get(id).expect("the body is on the plate");
-    tool.parts.start_painting(object, tool.state.precision);
-    tool.state.joints.kind = Some(JointKind::Dowels);
-    tool.parts.step = PartsStep::Joints;
-    settle(&mut tool, &mut scene);
-    (tool, scene, id)
-}
 
 fn standing(parts: &PartsTool) -> usize {
     let stands = |read: &&FitRead| matches!(read, FitRead::Fits(shown) if shown.stands.is_some());
@@ -208,4 +184,19 @@ fn a_cut_asked_for_whose_plain_joints_are_turned_off_is_made_at_once() {
     settle(&mut tool, &mut scene);
     assert!(tool.parts.plain_cuts().is_none(), "no cut is left plain");
     assert!(scene.objects().len() >= 2, "cut without asking");
+}
+
+#[test]
+fn a_cut_taken_away_leaves_no_read_to_the_cut_after_it() {
+    let (mut tool, _scene, _) = at_joints();
+    let joints = tool.state.joints.clone();
+    assert!(
+        tool.parts.cuts.len() > 1,
+        "a cut at the neck and one across a ball"
+    );
+    tool.parts.remove_cut(0);
+    assert!(
+        tool.parts.fit_of(0, &joints).is_none(),
+        "the read is of the cut taken away"
+    );
 }

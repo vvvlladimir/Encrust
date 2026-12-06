@@ -1,20 +1,16 @@
 //! Fixings of a cut's joint put down by hand in the view: a click on the seam puts one down, a
 //! press on one carries it along the seam, Alt and a click takes it away.
 
-use core_geometry::Vec3;
+use core_geometry::{Vec2, Vec3};
 
 use crate::cut::joint_notes::refusal_label;
 use crate::panels::Window;
 use crate::pick::ray_through;
-use crate::scene::SceneObject;
 use crate::ui::theme;
 use crate::viewport_input::Pointer;
 use crate::workspace::Tool;
 
-use super::overlays::{projector, tag};
-
-/// How near a fixing on screen a press takes hold of it, points.
-const GRAB_PX: f32 = 8.0;
+use super::overlays::{nearest_on_screen, projector, tag};
 
 /// How wide a fixing's handle and the ring round it are drawn, and how far over it stands why
 /// it does not fit, points.
@@ -24,31 +20,23 @@ const LABEL_UP: f32 = 18.0;
 
 /// Whether clicks put fixings down on the seam of the picked model's cut.
 pub(super) fn places(window: &Window) -> bool {
-    *window.tool == Tool::Cut && window.tools.cut.places() && object(window).is_some()
-}
-
-fn object<'a>(window: &'a Window<'_>) -> Option<&'a SceneObject> {
-    let scene = &window.doc.scene;
-    scene.get(scene.selected()?).filter(|object| object.visible)
+    *window.tool == Tool::Cut
+        && window.tools.cut.places()
+        && window.doc.scene.selected_shown().is_some()
 }
 
 fn at(window: &Window) -> Vec<Vec3> {
-    object(window).map_or_else(Vec::new, |object| window.tools.cut.spots_on(object))
+    window
+        .doc
+        .scene
+        .selected_shown()
+        .map_or_else(Vec::new, |object| window.tools.cut.spots_on(object))
 }
 
-/// The fixing nearest `cursor` on screen within [`GRAB_PX`], by index.
+/// The fixing nearest `cursor` on screen within the grab radius, by index.
 fn near(window: &Window, viewport: egui::Rect, cursor: egui::Pos2) -> Option<usize> {
     let on_screen = projector(&window.view.camera, viewport);
-    let found = at(window)
-        .into_iter()
-        .enumerate()
-        .filter_map(|(index, at)| {
-            let distance = on_screen(at)?.distance(cursor);
-            (distance <= GRAB_PX).then_some((index, distance))
-        });
-    found
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(index, _)| index)
+    nearest_on_screen(at(window).into_iter().enumerate(), on_screen, cursor)
 }
 
 fn seam_under(window: &Window, viewport: egui::Rect, cursor: egui::Pos2) -> Option<Vec3> {
@@ -73,8 +61,7 @@ pub(super) fn click(
     let Some(point) = seam_under(window, viewport, cursor).filter(|_| !alt) else {
         return false;
     };
-    let scene = &window.doc.scene;
-    let Some(object) = scene.selected().and_then(|id| scene.get(id)) else {
+    let Some(object) = window.doc.scene.selected_shown() else {
         return false;
     };
     window.tools.cut.put_spot(object, point);
@@ -100,9 +87,10 @@ pub(super) fn drag(window: &mut Window, viewport: egui::Rect, pointer: &Pointer)
     let Some(index) = window.tools.cut.placing.held else {
         return false;
     };
-    let scene = &window.doc.scene;
-    if let Some(point) = seam_under(window, viewport, cursor)
-        && let Some(object) = scene.selected().and_then(|id| scene.get(id))
+    // A press that stays put is a click, which leaves the fixing where it was put down.
+    if pointer.delta != Vec2::ZERO
+        && let Some(point) = seam_under(window, viewport, cursor)
+        && let Some(object) = window.doc.scene.selected_shown()
     {
         window.tools.cut.move_spot(index, object, point);
     }

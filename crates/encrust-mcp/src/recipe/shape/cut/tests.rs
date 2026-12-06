@@ -117,3 +117,32 @@ fn loops_given_with_a_joint_of_their_own_are_their_flags_and_their_edit() {
         "an own joint waits for the resin's drift as every joint does"
     );
 }
+
+#[test]
+fn parts_the_command_line_refuses_are_no_edit_and_reach_it_as_asked() {
+    let looped: PartLoop =
+        serde_json::from_value(serde_json::json!({"points_mm": [[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0]]}))
+            .expect("a loop reads from JSON");
+    let both = Parts {
+        precision: Some(Precision::High),
+        loops: vec![looped],
+        joining: Box::default(),
+    };
+    let placed = Parts {
+        precision: None,
+        loops: Vec::new(),
+        joining: Box::new(Joining {
+            joint: Some(Joint::Pins),
+            joint_at_mm: vec![[1.0, 2.0, 3.0]],
+            ..Joining::default()
+        }),
+    };
+    for parts in [&both, &placed] {
+        let edit = parts.edit(core_edit::ObjectId(1), Some(core_edit::Drift::default()));
+        assert!(edit.is_none(), "{parts:?} is the command line's to refuse");
+    }
+    let mut flags = Vec::new();
+    both.push_flags(&mut flags);
+    assert!(flags.iter().any(|flag| flag == "--parts=high"), "{flags:?}");
+    assert!(flags.iter().any(|flag| flag.starts_with("--parts-loops=")), "{flags:?}");
+}

@@ -94,7 +94,7 @@ fn whole_border(
 /// How much of a place each part holds, by label, ascending; the shares sum to one.
 type Shares = Vec<(u32, Scalar)>;
 
-fn share_of(shares: &Shares, part: u32) -> Scalar {
+fn share_of(shares: &[(u32, Scalar)], part: u32) -> Scalar {
     (shares.binary_search_by_key(&part, |share| share.0)).map_or(0.0, |at| shares[at].1)
 }
 

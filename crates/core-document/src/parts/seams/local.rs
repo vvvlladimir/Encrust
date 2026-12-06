@@ -43,22 +43,7 @@ pub(super) fn moved_alone(
         Ok(made) => made,
         Err(error) => return Some(Err(error)),
     };
-    let kept = |at: usize, step: &Step| -> Option<KeptCut> {
-        let (Step::Kept(was) | Step::Moved(was)) = step else {
-            return None;
-        };
-        let old = &before.cuts[*was];
-        Some(KeptCut {
-            rings: loops[at].clone(),
-            made: made[*was].clone().unwrap_or_else(|| old.made.clone()),
-            ..old.clone()
-        })
-    };
-    let cuts: Vec<Option<KeptCut>> = steps
-        .iter()
-        .enumerate()
-        .map(|(at, step)| kept(at, step))
-        .collect();
+    let cuts = kept_cuts(loops, &steps, before, &made);
     let seams: Vec<Option<Seam>> = (cuts.iter())
         .map(|cut| cut.as_ref().map(|cut| cut.made.seam.clone()))
         .collect();
@@ -72,6 +57,29 @@ pub(super) fn moved_alone(
         cuts: cuts.into_iter().flatten().collect(),
         missed,
     }))
+}
+
+/// Each of `loops` as the cut it was before, `made` again where it is; none where it is new.
+fn kept_cuts(
+    loops: &[Vec<CutLine>],
+    steps: &[Step],
+    before: &CutSeams,
+    made: &[Option<Made>],
+) -> Vec<Option<KeptCut>> {
+    let kept = |at: usize, step: &Step| -> Option<KeptCut> {
+        let (Step::Kept(was) | Step::Moved(was)) = step else {
+            return None;
+        };
+        let old = &before.cuts[*was];
+        Some(KeptCut {
+            rings: loops[at].clone(),
+            made: made[*was].clone().unwrap_or_else(|| old.made.clone()),
+            ..old.clone()
+        })
+    };
+    (steps.iter().enumerate())
+        .map(|(at, step)| kept(at, step))
+        .collect()
 }
 
 /// The cuts `remade` asks made again, in waves: a cut once the nearest cut above it made again
@@ -100,23 +108,42 @@ fn made_again(
                 Some(up) => Some((*at, Some(made[up].as_ref()?))),
             })
             .collect();
-        let cut: Vec<(usize, Made)> = (ready.par_iter())
-            .map(|(at, up)| {
-                let line = rings[*at].first()?;
-                let piece = match up {
-                    None => Arc::clone(&before.cuts[*at].made.piece),
-                    Some(up) => side_of(up, line),
-                };
-                let cut = line_cut(&piece, line, cancel.unwatched(), id).ok()?;
-                Some((*at, Made::of(&piece, cut)))
-            })
-            .collect::<Option<_>>()?;
+        let cut: Result<Vec<Option<(usize, Made)>>, ApplyError> = (ready.par_iter())
+            .map(|(at, up)| cut_again(before, (*at, *up), rings[*at], cancel, id))
+            .collect();
+        let cut: Vec<(usize, Made)> = match cut {
+            Ok(cut) => cut.into_iter().collect::<Option<_>>()?,
+            Err(error) => return Some(Err(error)),
+        };
         for (at, one) in cut {
             made[at] = Some(one);
         }
         waiting.retain(|at| made[*at].is_none());
     }
     waiting.is_empty().then_some(Ok(made))
+}
+
+/// Cut `at` made again by its first ring, on the piece it was made on or the side of `up`
+/// nearest; none where the ring no longer cuts it.
+fn cut_again(
+    before: &CutSeams,
+    (at, up): (usize, Option<&Made>),
+    rings: &[CutLine],
+    cancel: Cancel<'_>,
+    id: ObjectId,
+) -> Result<Option<(usize, Made)>, ApplyError> {
+    let Some(line) = rings.first() else {
+        return Ok(None);
+    };
+    let piece = match up {
+        None => Arc::clone(&before.cuts[at].made.piece),
+        Some(up) => side_of(up, line),
+    };
+    match line_cut(&piece, line, cancel.unwatched(), id) {
+        Ok(cut) => Ok(Some((at, Made::of(&piece, cut)))),
+        Err(ApplyError::Cancelled) => Err(ApplyError::Cancelled),
+        Err(_) => Ok(None),
+    }
 }
 
 /// The side of the cut `up` made that `line` lies nearest, as cutting in turn picks a piece.

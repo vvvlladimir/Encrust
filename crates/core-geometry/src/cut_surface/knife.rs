@@ -2,10 +2,10 @@
 
 use crate::{Aabb, Mesh, Scalar, Vec2, Vec3, ring_area};
 
-use super::{CutLineError, Cutter, Frame, apart, crosses_itself, margin_mm, shadow, span, stood};
-
-/// Nearer than this, mm, two points of a line seen along the view are one.
-const SAME_POINT_MM: Scalar = 1e-3;
+use super::{
+    CutLineError, Cutter, Frame, SAME_POINT_MM, apart, crosses_itself, margin_mm, shadow, span,
+    stood,
+};
 
 /// The cutter on the right of `points`, as seen along `toward` where they were drawn: their
 /// line carried out past the model at both ends, closed round that side and swept through.

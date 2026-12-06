@@ -3,9 +3,13 @@
 use std::sync::Arc;
 
 use core_geometry::{Mesh, Vec2, Vec3, cuboid, revolve, turns};
+use core_joint::JointKind;
 
+use super::PartsStep;
+use crate::cut::{CutMode, CutTool};
 use crate::job::{Paintable, paintable_of};
 use crate::scene::{ImportSummary, Imported, ObjectId, Scene};
+use crate::status::Status;
 
 /// Two balls 16 mm across, flattened 4 mm across where they end, along X from the origin and
 /// joined by a neck 4 mm across and 4 mm long: one closed shell, a ring every half millimetre.
@@ -50,4 +54,34 @@ pub fn scene_of(mesh: Mesh) -> (Scene, ObjectId) {
     ));
     scene.select(Some(id));
     (scene, id)
+}
+
+/// The Cut tool in hand in the Parts mode.
+pub fn in_parts() -> CutTool {
+    CutTool {
+        mode: CutMode::Parts,
+        in_hand: true,
+        ..CutTool::default()
+    }
+}
+
+/// Polls `tool` as the window's frames would until nothing is going.
+pub fn settle(tool: &mut CutTool, scene: &mut Scene) -> Status {
+    let mut status = Status::default();
+    while tool.poll(scene, &mut status) {
+        std::thread::yield_now();
+    }
+    status
+}
+
+/// The necked body painted into parts, at the Joints step with dowels asked.
+pub fn at_joints() -> (CutTool, Scene, ObjectId) {
+    let (mut scene, id) = scene_of(necked());
+    let mut tool = in_parts();
+    let object = scene.get(id).expect("the body is on the plate");
+    tool.parts.start_painting(object, tool.state.precision);
+    tool.state.joints.kind = Some(JointKind::Dowels);
+    tool.parts.step = PartsStep::Joints;
+    settle(&mut tool, &mut scene);
+    (tool, scene, id)
 }

@@ -33,6 +33,8 @@ pub struct PartCut {
     painted: Vec<Vec3>,
     /// Whether its points were changed by hand.
     moved: bool,
+    /// Whether its own joint's fixings are put down by hand.
+    by_hand: bool,
 }
 
 impl PartCut {
@@ -51,6 +53,7 @@ impl PartCut {
             parts,
             joints: None,
             moved: false,
+            by_hand: false,
         }
     }
 
@@ -60,13 +63,18 @@ impl PartCut {
         self.course.pieces()
     }
 
+    /// Whether its own joint's fixings are put down by hand.
+    pub fn by_hand(&self) -> bool {
+        self.by_hand
+    }
+
     /// The points it is moved by, plate mm.
     pub fn points(&self) -> &[Vec3] {
         self.course.points()
     }
 
     /// The loop, as the one ring a drawn loop is kept as.
-    fn rings(&self) -> Vec<CutLine> {
+    pub(super) fn rings(&self) -> Vec<CutLine> {
         vec![CutLine {
             points: self.course.line().to_vec(),
             shape: LineShape::Loop,
@@ -211,7 +219,9 @@ impl Cuts {
             return self.found.remove(index).parts;
         }
         let drawn = index - self.found.len();
-        (drawn < self.drawn.len()).then(|| self.drawn.remove(drawn));
+        if drawn < self.drawn.len() {
+            self.drawn.remove(drawn);
+        }
         None
     }
 
@@ -269,6 +279,12 @@ impl Cuts {
     pub(super) fn set_joints(&mut self, index: usize, joints: Option<Joints>) {
         if let Some(cut) = self.get_mut(index) {
             cut.joints = joints;
+        }
+    }
+
+    pub(super) fn set_by_hand(&mut self, index: usize, on: bool) {
+        if let Some(cut) = self.get_mut(index) {
+            cut.by_hand = on;
         }
     }
 

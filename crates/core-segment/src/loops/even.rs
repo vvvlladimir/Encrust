@@ -5,6 +5,13 @@ use core_geometry::{Bvh, Scalar, Vec3};
 /// Each of `points` moved to the middle of the border `half_mm` to either side of it, or as
 /// near an arc's end as it stands, and back onto the surface of `bvh`.
 pub(super) fn evened(points: &[Vec3], closed: bool, half_mm: Scalar, bvh: &Bvh) -> Vec<Vec3> {
+    (evened_off(points, closed, half_mm).into_iter())
+        .map(|middle| bvh.closest(middle).map_or(middle, |closest| closest.point))
+        .collect()
+}
+
+/// [`evened`] left where the middles fall, off the surface: to measure a border, not cut it.
+pub(super) fn evened_off(points: &[Vec3], closed: bool, half_mm: Scalar) -> Vec<Vec3> {
     let Some(last) = points.len().checked_sub(1) else {
         return Vec::new();
     };
@@ -17,11 +24,7 @@ pub(super) fn evened(points: &[Vec3], closed: bool, half_mm: Scalar, bvh: &Bvh) 
             } else {
                 half_mm.min(from_ends)
             };
-            let Some(middle) = along.middle(at, half_mm) else {
-                return points[at];
-            };
-            bvh.closest(middle)
-                .map_or(points[at], |closest| closest.point)
+            along.middle(at, half_mm).unwrap_or(points[at])
         })
         .collect()
 }

@@ -88,11 +88,12 @@ impl RenderCommand {
         let models = drilled(shown(&self.job, staged.models, &staged.model_ids)?, stop)?;
         let placed = core_engine::parts(&models);
         let mut tints = PART_TINTS.iter().cycle();
+        let parted = self.job.model.parts.is_some() || self.job.model.parts_loops.is_some();
         let parts: Vec<Part<'_>> = placed
             .iter()
             .map(|(mesh, transform, look)| Part {
-                look: match (look, self.job.model.parts) {
-                    (Look::Model, Some(_)) => {
+                look: match look {
+                    Look::Model if parted => {
                         tints.next().map_or(*look, |tint| Look::Tinted(*tint))
                     }
                     _ => *look,

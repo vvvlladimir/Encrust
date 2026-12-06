@@ -142,7 +142,7 @@ mod tests {
     fn a_rim_inset_from_a_square_face_is_a_closed_frame_of_its_area() {
         let plane = Plane::at(Vec3::Z, 5.0).expect("+Z is a direction");
         let halves = cut(&cuboid(Vec3::ZERO, Vec3::splat(20.0)), plane);
-        let section = Section::of(&halves, plane, 0.1).expect("the cut crosses the box");
+        let section = Section::of(&halves, plane).expect("the cut crosses the box");
         // From 1 mm to 3 mm in from the edge: 18 mm square less 14 mm square.
         let field: Vec<Scalar> = section
             .distance

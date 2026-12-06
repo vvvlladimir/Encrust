@@ -1,9 +1,11 @@
-//! What a cut's joint came to, as the run says it and as its report holds it.
+//! What a cut and its joint came to, as the run says it and as its report holds it.
 
 use core_document::{Applied, Report};
 use core_edit::ObjectId;
 use core_joint::Fit;
 use serde::Serialize;
+
+use super::Part;
 
 /// What became of the joint asked on the cut a piece came from.
 #[derive(Debug, Clone, Serialize)]
@@ -16,18 +18,80 @@ pub struct JointReport {
     pub notes: Vec<String>,
 }
 
-/// The joint of the cut `applied` made, with the objects it joins; none where none was asked.
-pub(super) fn joint_of(applied: &Applied) -> Option<(Vec<ObjectId>, JointReport)> {
-    let Report::Cut { fit, .. } = &applied.report else {
-        return None;
-    };
-    let pieces: Vec<ObjectId> = applied.added.iter().map(|(id, _)| *id).collect();
-    let report = JointReport {
-        pieces: pieces.iter().map(|id| id.0).collect(),
-        notes: notes(fit),
-        fit: fit.clone(),
-    };
-    (fit.asked > 0).then_some((pieces, report))
+/// What became of a cut into parts, held by each part it made.
+#[derive(Debug, Clone, Serialize)]
+pub struct PartsCutReport {
+    /// Every object the cut made, this one among them.
+    pub pieces: Vec<u64>,
+    /// Pins, dowels or magnets put in across every seam.
+    pub placed: usize,
+    /// Seams left plain where they were to be joined.
+    pub unjoined: usize,
+    /// Seams whose fixings are fewer or smaller than asked.
+    pub short: usize,
+    /// The loops that cut nothing, by their number among the loops, from 1.
+    pub failed_loops: Vec<usize>,
+    /// Parts that did not come out sound and were mended.
+    pub mended: usize,
+}
+
+/// What each cut of a run came to, with the objects it made, in the order they were cut.
+#[derive(Debug, Default)]
+pub(crate) struct CutReports {
+    joints: Vec<(Vec<ObjectId>, JointReport)>,
+    parts: Vec<(Vec<ObjectId>, PartsCutReport)>,
+}
+
+impl CutReports {
+    /// Notes what the cut `applied` made came to: its joint where one was asked, or the
+    /// outcome of a cut into parts.
+    pub(super) fn note(&mut self, applied: &Applied) {
+        let pieces: Vec<ObjectId> = applied.added.iter().map(|(id, _)| *id).collect();
+        let ids = pieces.iter().map(|id| id.0).collect();
+        match &applied.report {
+            Report::Cut { fit, .. } if fit.asked > 0 => {
+                let report = JointReport {
+                    pieces: ids,
+                    notes: notes(fit),
+                    fit: fit.clone(),
+                };
+                self.joints.push((pieces, report));
+            }
+            Report::Parts {
+                placed,
+                unjoined,
+                short,
+                failed,
+                mended,
+                ..
+            } => {
+                let report = PartsCutReport {
+                    pieces: ids,
+                    placed: *placed,
+                    unjoined: *unjoined,
+                    short: *short,
+                    failed_loops: failed.iter().map(|at| at + 1).collect(),
+                    mended: *mended,
+                };
+                self.parts.push((pieces, report));
+            }
+            _ => {}
+        }
+    }
+
+    /// Gives each of `parts` what became of the last cut of each kind it came from.
+    pub(crate) fn give(&self, parts: &mut [Part]) {
+        for part in parts {
+            part.joint = last_of(&self.joints, part.id);
+            part.parts_cut = last_of(&self.parts, part.id);
+        }
+    }
+}
+
+fn last_of<T: Clone>(noted: &[(Vec<ObjectId>, T)], id: Option<ObjectId>) -> Option<T> {
+    let id = id?;
+    let (_, report) = noted.iter().rev().find(|(pieces, _)| pieces.contains(&id))?;
+    Some(report.clone())
 }
 
 /// What of a joint is not as asked, a line each, and the sizes that would fit.

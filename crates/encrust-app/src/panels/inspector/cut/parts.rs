@@ -170,14 +170,20 @@ fn too_big(ui: &mut egui::Ui, found: &[(u32, PartFacts)], plate: &BuildPlate) {
             let size = sorted(facts.size_mm().to_array());
             size.iter().zip(room).any(|(side, most)| *side > most)
         })
-        .map(|(label, _)| tr!("cut-parts-part", index = label + 1))
+        .map(|(label, _)| (label + 1).to_string())
         .collect();
     if big.is_empty() {
         return;
     }
     let colour = theme::colors().warn;
-    let title = tr!("cut-parts-too-big", count = big.len());
-    notice(ui, icon::WARNING, colour, &title, &big.join(", "));
+    let count = big.len();
+    let title = tr!("cut-parts-too-big", count = count);
+    let which = tr!(
+        "cut-parts-too-big-which",
+        count = count,
+        parts = big.join(", ")
+    );
+    notice(ui, icon::WARNING, colour, &title, &which);
 }
 
 fn sorted(mut sides: [f32; 3]) -> [f32; 3] {

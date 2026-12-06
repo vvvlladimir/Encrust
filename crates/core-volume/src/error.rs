@@ -111,4 +111,7 @@ pub enum VolumeError {
 
     #[error("the line leaves nothing of the model on one side of it")]
     CutMissed,
+
+    #[error("the model is open where the loop cuts it")]
+    CutOpen,
 }

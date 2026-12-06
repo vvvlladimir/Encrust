@@ -74,6 +74,35 @@ pub(super) fn draw_axis_letters(ui: &egui::Ui, window: &Window, viewport: egui::
     }
 }
 
+/// How near a point on screen a press takes hold of it, or a click on the first point of a
+/// line closes it, points.
+pub(super) const GRAB_PX: f32 = 8.0;
+
+/// Of `points` by index, the one nearest `cursor` on screen within [`GRAB_PX`].
+pub(super) fn nearest_on_screen(
+    points: impl IntoIterator<Item = (usize, Vec3)>,
+    on_screen: impl Fn(Vec3) -> Option<egui::Pos2>,
+    cursor: egui::Pos2,
+) -> Option<usize> {
+    let near = points.into_iter().filter_map(|(index, point)| {
+        let distance = on_screen(point)?.distance(cursor);
+        (distance <= GRAB_PX).then_some((index, distance))
+    });
+    near.min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(index, _)| index)
+}
+
+/// Points from `point` to the segment from `a` to `b` on the screen.
+pub(super) fn segment_distance(point: egui::Pos2, a: egui::Pos2, b: egui::Pos2) -> f32 {
+    (a + (b - a) * segment_share(point, a, b)).distance(point)
+}
+
+/// How far along the segment from `a` to `b` on the screen `point` is nearest, 0 to 1.
+pub(super) fn segment_share(point: egui::Pos2, a: egui::Pos2, b: egui::Pos2) -> f32 {
+    let along = b - a;
+    ((point - a).dot(along) / along.length_sq().max(f32::EPSILON)).clamp(0.0, 1.0)
+}
+
 /// Where a point of the plate lands in the panel, or `None` when it is behind the camera.
 pub(super) fn projector(
     camera: &OrbitCamera,

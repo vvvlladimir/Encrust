@@ -23,9 +23,7 @@ pub(super) fn in_parts<'a>(window: &'a Window<'_>) -> Option<(&'a PartsTool, &'a
     if *window.tool != Tool::Cut || cut.mode != CutMode::Parts {
         return None;
     }
-    let object = window.doc.scene.get(window.doc.scene.selected()?)?;
-    let object = Some(object).filter(|object| object.visible)?;
-    Some((&cut.parts, object))
+    Some((&cut.parts, window.doc.scene.selected_shown()?))
 }
 
 /// Whether a click on the model picks the part under it.

@@ -1,7 +1,7 @@
 //! A mesh's faces as a graph in the mesh's own f32: each face's centroid and area, and the
 //! faces it shares an edge with, as the loops walk them.
 
-use core_geometry::{Adjacency, Mesh, Scalar, Vec3};
+use core_geometry::{Adjacency, Mesh, Scalar, Triangle, Vec3};
 use rayon::prelude::*;
 
 /// The faces of one mesh and the faces each shares an edge with.
@@ -19,8 +19,7 @@ impl<'m> FaceGraph<'m> {
             .par_iter()
             .map(|face| {
                 let [a, b, c] = face.map(|corner| mesh.vertices[corner as usize]);
-                let cross = (b - a).cross(c - a);
-                ((a + b + c) / 3.0, cross.length() / 2.0)
+                ((a + b + c) / 3.0, Triangle::new(a, b, c).area())
             })
             .unzip();
         Self {

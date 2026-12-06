@@ -49,15 +49,9 @@ pub(super) fn disc(ring: &[u32], points: &[Vec3]) -> Vec<[u32; 3]> {
     let mut after: Vec<usize> = (0..count).map(|corner| (corner + 1) % count).collect();
     let mut stamp = vec![0u32; count];
     let ear = |corner: usize, before: &[usize], after: &[usize], stamp: u32| -> Ear {
-        let (a, b, c) = (at(before[corner]), at(corner), at(after[corner]));
-        let turn = (b - a).cross(c - b);
-        let longest = a
-            .distance_squared(b)
-            .max(b.distance_squared(c))
-            .max(a.distance_squared(c));
-        let flat = turn.length() <= FLAT_SHARE * longest;
-        let against = turn.dot(normal) < 0.0;
-        Reverse((flat, against, OrderedMm(a.distance(c)), corner, stamp))
+        let corners = [at(before[corner]), at(corner), at(after[corner])];
+        let (flat, against, new_mm) = cut_off(corners, normal);
+        Reverse((flat, against, new_mm, corner, stamp))
     };
     let mut ears: BinaryHeap<Ear> = (0..count)
         .map(|corner| ear(corner, &before, &after, 0))
@@ -86,6 +80,17 @@ pub(super) fn disc(ring: &[u32], points: &[Vec3]) -> Vec<[u32; 3]> {
         faces.push([ring[before[last]], ring[last], ring[after[last]]]);
     }
     faces
+}
+
+/// Whether the ear `a`, `b`, `c` has no area, whether it turns against `normal`, and the length
+/// of the new side cutting it off makes.
+fn cut_off([a, b, c]: [Vec3; 3], normal: Vec3) -> (bool, bool, OrderedMm) {
+    let turn = (b - a).cross(c - b);
+    let longest = (a.distance_squared(b))
+        .max(b.distance_squared(c))
+        .max(a.distance_squared(c));
+    let flat = turn.length() <= FLAT_SHARE * longest;
+    (flat, turn.dot(normal) < 0.0, OrderedMm(a.distance(c)))
 }
 
 #[cfg(test)]

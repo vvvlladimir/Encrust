@@ -51,6 +51,9 @@ pub(super) fn modelled(
         }
     }
     if let Some((cuts, own_joints)) = part_cuts(args, drift)? {
+        if !joints.at.is_empty() {
+            bail!("--joint-at places the fixings of one cut; a loop of --parts-loops takes its own");
+        }
         let targets = staging.every_target();
         if args.parts_loops_out.is_some() && targets.len() > 1 {
             bail!(
@@ -182,9 +185,7 @@ fn told_cut(staging: &mut Staging, applied: &Applied, talk: bool) -> Result<()> 
         }
         println!();
     }
-    if let Some((pieces, report)) = joint::joint_of(applied) {
-        staging.note_joint(pieces, report);
-    }
+    staging.cuts.note(applied);
     Ok(())
 }
 
@@ -253,9 +254,6 @@ fn into_parts(
     (cuts, joints, own_joints): (&PartCuts, &Joints, &[Option<Joints>]),
     (talk, stop): (bool, &Stop),
 ) -> Result<()> {
-    if !joints.at.is_empty() {
-        bail!("--joint-at places the fixings of one cut; a loop of --parts-loops takes its own");
-    }
     let edit = Edit::Parts {
         object,
         cuts: cuts.clone(),
@@ -271,6 +269,14 @@ fn into_parts(
             other => said(other),
         })
         .context("cutting the model into parts")?;
+    staging.cuts.note(&applied);
+    if talk {
+        told_parts(&applied.report);
+    }
+    Ok(())
+}
+
+fn told_parts(report: &Report) {
     let Report::Parts {
         parts,
         placed,
@@ -278,27 +284,25 @@ fn into_parts(
         short,
         failed,
         ..
-    } = applied.report
+    } = report
     else {
-        return Ok(());
+        return;
     };
-    if talk {
-        println!("Cut into {parts} parts: {placed} fixings");
-        if unjoined > 0 {
-            println!("  {unjoined} seams left plain, the joint not fitting them");
-        }
-        if short > 0 {
-            println!("  {short} seams with fewer or smaller fixings than asked");
-        }
-        if !failed.is_empty() {
-            println!(
-                "  {} loops cut nothing, their parts left joined",
-                failed.len()
-            );
-        }
-        println!();
+    println!("Cut into {parts} parts: {placed} fixings");
+    if *unjoined > 0 {
+        println!("  {unjoined} seams left plain, the joint not fitting them");
     }
-    Ok(())
+    if *short > 0 {
+        println!("  {short} seams with fewer or smaller fixings than asked");
+    }
+    if !failed.is_empty() {
+        let numbers: Vec<String> = failed.iter().map(|at| (at + 1).to_string()).collect();
+        println!(
+            "  loops {} cut nothing, their parts left joined",
+            numbers.join(", ")
+        );
+    }
+    println!();
 }
 
 fn part(

@@ -71,6 +71,16 @@ pub enum Precision {
     High,
 }
 
+impl From<Precision> for core_edit::PartsPrecision {
+    fn from(precision: Precision) -> Self {
+        match precision {
+            Precision::Low => Self::Low,
+            Precision::Middle => Self::Middle,
+            Precision::High => Self::High,
+        }
+    }
+}
+
 /// A loop a model is cut into parts along, as one of `--parts-loops`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct PartLoop {
@@ -83,7 +93,7 @@ pub struct PartLoop {
 }
 
 /// A model cut into parts, as `--parts` or `--parts-loops` and the joint flags: painted at
-/// `precision`, middle where unset, or along `loops` given in the order to cut them.
+/// `precision`, middle where unset, or along `loops` given in the order to cut them, not both.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Parts {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -96,14 +106,13 @@ pub struct Parts {
 
 impl Parts {
     /// The cut as an edit of `object` on a plate, as the flags make it; none where a joint
-    /// is asked and the resin's `drift` is not known yet.
+    /// is asked and the resin's `drift` is not known yet, or the flags are refused.
     pub fn edit(&self, object: ObjectId, drift: Option<Drift>) -> Option<Edit> {
+        if self.refused() {
+            return None;
+        }
         let cuts = if self.loops.is_empty() {
-            let precision = match self.precision.unwrap_or(Precision::Middle) {
-                Precision::Low => core_edit::PartsPrecision::Low,
-                Precision::Middle => core_edit::PartsPrecision::Middle,
-                Precision::High => core_edit::PartsPrecision::High,
-            };
+            let precision = self.precision.unwrap_or(Precision::Middle).into();
             PartCuts::Found { precision }
         } else {
             let ring = |looped: &PartLoop| CutLine {
@@ -133,13 +142,20 @@ impl Parts {
     }
 
     pub(in crate::recipe) fn push_flags(&self, flags: &mut Vec<String>) {
-        if self.loops.is_empty() {
+        if self.loops.is_empty() || self.precision.is_some() {
             let precision = self.precision.unwrap_or(Precision::Middle);
             flags.push(format!("--parts={}", kebab(&precision)));
-        } else {
+        }
+        if !self.loops.is_empty() {
             flags.push(format!("--parts-loops={}", self.loops_json()));
         }
         self.joining.push_flags(flags);
+    }
+
+    /// Both a precision and loops, or fixings placed by hand for every seam: the command line
+    /// refuses either, so the edit is left to it to say why.
+    fn refused(&self) -> bool {
+        (self.precision.is_some() && !self.loops.is_empty()) || !self.joining.joint_at_mm.is_empty()
     }
 
     /// `loops` as `--parts-loops` takes them, each own joint's fit left to the resin the run

@@ -15,12 +15,14 @@ use crate::viewport_input::{Drag, Pointer};
 use crate::workspace::Tool;
 
 mod bounds;
+mod clicking;
 mod cut_joint;
 mod cut_line;
 mod cut_loops;
 mod cut_parts;
 mod cut_spots;
 use bounds::draw_bounds;
+use clicking::{answer_clicks, holds_cut_point, picks_instead, reads_shift_click};
 mod gizmo_drag;
 use gizmo_drag::draw_gizmo_drag;
 use refusal::draw_refusal;
@@ -92,10 +94,7 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> egui::Rect {
     // A support in hand has the whole gesture, shift and all: it neither turns the camera
     // nor slides it.
     let carrying = !painting && drag_support(window, rect, &pointer);
-    let holding = !painting
-        && (cut_spots::drag(window, rect, &pointer)
-            || cut_line::drag_line_point(window, rect, &pointer)
-            || cut_loops::drag_cut_point(window, rect, &pointer));
+    let holding = !painting && holds_cut_point(window, rect, &pointer);
     show_carrying(ui.ctx(), window);
     let drag = if carrying || holding {
         Drag::None
@@ -111,20 +110,7 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> egui::Rect {
         .filter(|_| pointer.zooms())
         .and_then(|at| zoom_anchor(window, rect, egui::Pos2::new(at.x, at.y)));
     steer_camera(window.view, rect, &pointer, drag, painting, invert, anchor);
-    if gesture.clicked
-        && let Some(position) = pointer.position
-    {
-        click(ui, window, rect, egui::Pos2::new(position.x, position.y));
-    }
-    if pointer.over_viewport
-        && ui.input(|i| i.pointer.button_double_clicked(PointerButton::Primary))
-    {
-        frame_view(
-            &window.doc.scene,
-            &window.doc.plate,
-            &mut window.view.camera,
-        );
-    }
+    answer_clicks(ui, window, rect, (&pointer, gesture.clicked));
 
     if rect.width() <= 0.0 || rect.height() <= 0.0 {
         return rect;
@@ -185,102 +171,6 @@ fn steer_camera(
             None => view.camera.zoom(factor),
         }
     }
-}
-
-/// What a click on the plate does, which is the tool's to say.
-fn click(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, cursor: egui::Pos2) {
-    if picks_instead(ui) {
-        select_under_cursor(window, rect, cursor, true);
-        return;
-    }
-    let picking = *window.tool == Tool::Position;
-    if !picking && takes_the_pick(window, rect, cursor) {
-        return;
-    }
-    match *window.tool {
-        // A brush stroke has already painted whatever the click landed on.
-        _ if paint::paints_shown(window) => {}
-        // Alt is the opposite of a click in modelling tools; other buttons belong to the camera.
-        Tool::Paint if window.tools.supports.placing.paints() => {}
-        Tool::Relief if window.tools.relief.paints() => {}
-        Tool::Paint if ui.input(|input| input.modifiers.alt) => {
-            remove_support_under_cursor(window, rect, cursor);
-        }
-        Tool::Paint => {
-            let line = ui.input(|input| input.modifiers.shift);
-            place_support_under_cursor(window, rect, cursor, line);
-        }
-        // The drag has already taken hold of whatever part the press landed on.
-        Tool::Supports => {}
-        Tool::Hollow if ui.input(|input| input.modifiers.alt) => {
-            remove_blocker_under_cursor(window, rect, cursor);
-        }
-        Tool::Hollow => {
-            let rod = ui.input(|input| input.modifiers.shift);
-            place_blocker_under_cursor(window, rect, cursor, rod);
-        }
-        Tool::Drain if ui.input(|input| input.modifiers.alt) => {
-            remove_drain_under_cursor(window, rect, cursor);
-        }
-        Tool::Drain if window.tools.drain.placing == Placing::Channel => {
-            add_channel_point_under_cursor(window, rect, cursor);
-        }
-        Tool::Drain => place_drain_under_cursor(window, rect, cursor),
-        Tool::Relief if window.tools.relief.mode == ReliefMode::Text => {
-            text::stamp_text_under_cursor(window, rect, cursor);
-        }
-        Tool::Measure => {
-            let alt = ui.input(|input| input.modifiers.alt);
-            measure_under_cursor(window, rect, cursor, alt);
-        }
-        // A brush stroke has already painted whatever the click landed on.
-        Tool::Position if window.tools.orient.picking_face => {
-            lay_face_under_cursor(window, rect, cursor);
-        }
-        Tool::Cut if cut_spots::places(window) => {
-            let alt = ui.input(|input| input.modifiers.alt);
-            if !cut_spots::click(window, rect, cursor, alt) {
-                select_under_cursor(window, rect, cursor, false);
-            }
-        }
-        Tool::Cut if cut_line::draws_line(window) => {
-            let alt = ui.input(|input| input.modifiers.alt);
-            cut_line::add_line_point_under_cursor(window, rect, cursor, alt);
-        }
-        Tool::Cut if cut_parts::picks_part(window) => {
-            let alt = ui.input(|input| input.modifiers.alt);
-            let taken = cut_loops::click(window, rect, cursor, alt)
-                || cut_parts::pick_part_under_cursor(window, rect, cursor);
-            if !taken && window.tools.cut.parts.step != PartsStep::Parts {
-                select_under_cursor(window, rect, cursor, false);
-            }
-        }
-        Tool::Cut if window.tools.cut.mode == CutMode::Parts && window.tools.cut.picking_part => {
-            mark_part_under_cursor(window, rect, cursor);
-        }
-        Tool::Repair if paint::picks_edges(window) => {
-            repair::pick_edge(ui.ctx(), window, rect, cursor)
-        }
-        // The brush has already picked whatever faces the click landed on.
-        Tool::Repair if paint::picks_faces(window) => {}
-        _ => select_under_cursor(window, rect, cursor, false),
-    }
-}
-
-/// Whether `tool` reads a shift press that stays put as a click — a line of supports, a rod
-/// of blockers; elsewhere shift pans.
-fn reads_shift_click(tool: Tool, tools: &Tools) -> bool {
-    match tool {
-        Tool::Paint => !tools.supports.placing.paints(),
-        Tool::Hollow => true,
-        _ => false,
-    }
-}
-
-/// Whether this click adds the model under it to the selection or takes it out, in every
-/// tool: Cmd held, or Ctrl off a Mac.
-fn picks_instead(ui: &egui::Ui) -> bool {
-    ui.input(|input| input.modifiers.command)
 }
 
 /// The chrome each tool draws over the 3D pass: bounds, gizmo, measurement, brush.

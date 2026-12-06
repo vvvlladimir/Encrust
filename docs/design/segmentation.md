@@ -118,8 +118,8 @@ each seam's joint is planned on that seam and done to the parts its halves were 
 comes within the work's bounding sphere; what it puts on goes to the nearest, less what the
 others hold of it, and every one loses what it takes out. A joint rebuilds its whole piece, so
 a later cut made on it would leave a seam the preview never read: one near the limit of coming
-apart one way took a joint shown as none, or lost one shown. On the 1.5 million-face figure of
-11 parts the cut takes 12 s, where joining each cut as it was made took 18 s.
+apart one way took a joint shown as none, or lost one shown. On a 1.5 million-face figure of
+11 parts joining after every cut takes two thirds of the time joining each as it is made does.
 
 ## In the window
 
@@ -143,8 +143,8 @@ Nothing of the painting is written to a project; precision and the brush are `Cu
 
 A stroke draws only the faces it paints, as patches of their own over the parts; once it is let
 go of, the parts it changed and those beside are read again off the thread and the patches go
-(`painting/drawn.rs`). On a ball of a million faces a frame of a stroke takes 0.4–1.8 ms, where
-building its parts' patches again took 42 ms before the upload.
+(`painting/drawn.rs`). On a ball of a million faces a frame of a stroke takes 0.4–1.8 ms, about
+a twentieth of building its parts' patches again.
 
 From the Cuts step on, once the cuts settle, every cut is made off the thread with nothing joined
 (`joinable_parts`, the cut's own turn and rings) and kept, so that at the Joints step a joint only

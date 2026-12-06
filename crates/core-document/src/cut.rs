@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use core_edit::{Axis, Keep, ObjectId};
+use core_edit::{Axis, Edit, Keep, ObjectId};
 use core_geometry::{Aabb, Mesh, Plane, Scalar, Transform, Vec3, transform_mesh};
 use core_joint::{CutJoined, Dowel, Joinable, Joined, JointKind, Joints, cut_and_join, joinable};
 use core_volume::drilled;
@@ -52,6 +52,28 @@ pub struct CutAsked {
 }
 
 impl CutAsked {
+    /// What a cut across a plane asks; `None` for any other edit.
+    pub fn of(edit: &Edit) -> Option<Self> {
+        let Edit::Cut {
+            axis,
+            at_mm,
+            keep,
+            joints,
+            lay_flat,
+            ..
+        } = edit
+        else {
+            return None;
+        };
+        Some(Self {
+            axis: *axis,
+            at_mm: *at_mm,
+            keep: *keep,
+            joints: joints.clone(),
+            lay_flat: *lay_flat,
+        })
+    }
+
     /// The plane in plate coordinates, looking up its axis.
     pub fn plane(&self) -> Plane {
         let normal = axis_normal(self.axis);

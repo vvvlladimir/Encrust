@@ -16,6 +16,7 @@ mod intersect;
 mod mend;
 mod mesh;
 mod orient;
+mod polyline;
 mod primitives;
 mod prominence;
 mod ray;
@@ -53,6 +54,7 @@ pub use intersect::{Crossing, PlacedMesh, placed_crossings, self_intersections};
 pub use mend::{MendMethod, MendSettings, Mended, mend};
 pub use mesh::{Mesh, aabb_of, triangle_aabb};
 pub use orient::{Orientation, orient_outward};
+pub use polyline::{loop_vector_area, polyline_length_mm, spaced_along};
 pub use primitives::{
     ball, cuboid, cylinder, extrude, oriented_box, prism, revolve, segments_for, turns,
 };
@@ -67,7 +69,7 @@ pub use repair::{
     list_shells, remove_duplicate_faces, remove_faces, remove_shells, stitch_seams,
 };
 pub use ring::{ring_area, ring_contains};
-pub use sever::{CLEAN_MM, SeverError, Severed, severed};
+pub use sever::{SeverError, Severed, severed};
 pub use smooth::{SmoothNormals, smooth_normals};
 pub use split::{split, split_at_edges};
 pub use surface_path::{SurfacePath, SurfacePathError, SurfacePoint, WalkWatch, surface_path};

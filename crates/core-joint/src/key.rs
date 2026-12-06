@@ -3,22 +3,13 @@ use rayon::prelude::*;
 
 use crate::band::band;
 use crate::fit::{Change, Fit, Shown};
+use crate::fixing::{CLEAR_MM, SINK_MM, THIN_WALL_MM, WALL_MM};
 use crate::join::{Planned, Work};
 use crate::seam::Seam;
 use crate::section::Section;
 use crate::settings::{Joints, Key};
 use crate::site::Face;
 use crate::size::Size;
-
-/// Least resin the groove keeps outside it, mm, and the least a thin wall is let down to
-/// before the tongue is narrowed to fit.
-const WALL_MM: Scalar = 0.8;
-const THIN_WALL_MM: Scalar = 0.4;
-
-/// How far the tongue reaches back into its half, and the groove's cutter starts outside
-/// its own, mm.
-const SINK_MM: Scalar = 0.1;
-const CLEAR_MM: Scalar = 0.5;
 
 /// The heights a tongue is tried at, as shares of the one asked, and the
 /// least width, mm, or half the one asked, a piece of the face has to keep to take one.
@@ -167,7 +158,7 @@ impl KeyFound {
 
 impl<'a> KeySite<'a> {
     pub fn of(face: Face<'a>) -> Self {
-        let section = Section::of(face.cut, face.seam.plane, Scalar::MAX);
+        let section = Section::of(face.cut, face.seam.plane);
         let depths = section
             .as_ref()
             .map_or_else(Vec::new, |section| depths(section, face));

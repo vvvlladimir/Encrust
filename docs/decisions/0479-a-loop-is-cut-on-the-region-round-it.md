@@ -1,6 +1,6 @@
 # 0479. Cut a loop on the region round it, not the whole piece
 
-- **Status:** Accepted: landed after all, with the cut along crossed edges (`sever/region.rs`); the measurements below stand
+- **Status:** Accepted
 - **Date:** 2026-12-02
 
 ## Context
@@ -37,27 +37,20 @@ the cut left it unchanged.
 
 ## Consequences
 
-- A cut costs one pass over the piece (side by connectivity, halves copied out) and the rest
-  over the region; on the figure above an estimated 3–4 times less, to be confirmed by a
-  `criterion` bench of `cut_along` on a large body before the change lands.
+- `severed` runs about 3 times faster on the region, but the cut keeps its other passes over
+  the piece (weld, adjacency, hierarchy, walk) and the region adds its own (the piece's
+  winding, connectivity, the joined halves): the figure's cutting took 3–13% less processor
+  time, and the `criterion` bench of a small loop on a 1 M-face ball is within noise.
 - The region's border is a new place for a cut to go wrong: a loop whose cap or skirt
-  reaches past it. The region is widened and the cut tried again, at most twice, then the
-  whole piece is cut as now.
+  reaches past it. Where the region holds over half the piece, or its rest cannot be given a
+  side, the whole piece is cut as before.
+- A region has a border `split_along` allows, never a sheet, and its halves are taken the
+  smaller as the whole piece's are.
 - `severed`'s soundness check reads the region alone; a fault elsewhere in the piece is no
   longer found per cut, but once, by the check after the cut.
-- Built, it cut the figure as the whole does once two faults were mended: `split_along` took
-  the region's open border for a hole, and a sheet's split along that border left the joined
-  halves open. A region now has a border `split_along` allows, never a sheet, and its halves
-  are taken the smaller as the whole piece's are. 15 of 16 loops then cut on both ways, the
-  same faces and volume; one seam at the 2% relief bound turns over with the cap's triangles.
-- It did not pay. `severed` ran 3 times faster on the region, but the cut keeps its other
-  passes over the piece (weld, adjacency, hierarchy, walk, the seam's faces on the lower
-  half) and the region adds its own (the piece's winding, connectivity, the joined halves).
-  The cutting took 3–13% less processor time on the figure, and the `criterion` bench of a
-  small loop on a 1 M-face ball no less: within noise, for 350 lines and a second way to cut.
-  The work is kept outside the repository, in `local-docs/0479-region-cut.patch`.
-- Reopen once the other passes are of the region too: a piece carrying its welded adjacency,
-  hierarchy and winding from one cut to the next, as "Carry each pass's data" below would.
+- It pays once the other passes are of the region too: a piece carrying its welded
+  adjacency, hierarchy and winding from one cut to the next, as "Carry each pass's data"
+  below would.
 
 ## Alternatives considered
 

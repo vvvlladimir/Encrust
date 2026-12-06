@@ -1,7 +1,7 @@
 //! Each part's border with the parts left as a line a cut follows, its teeth evened out, and
 //! the points about every `LOOP_STEP_MM` along it to move it by.
 
-use core_geometry::{Bvh, FastMap, Mesh, Scalar, Vec3};
+use core_geometry::{Bvh, FastMap, Mesh, Scalar, Vec3, polyline_length_mm, spaced_along};
 use rayon::prelude::*;
 
 use crate::error::SegmentError;
@@ -13,7 +13,7 @@ mod cuttable;
 mod even;
 
 pub(crate) use cuttable::cuttable;
-use even::evened;
+use even::{evened, evened_off};
 
 /// How far apart the points to move a loop by are, mm, at most.
 const LOOP_STEP_MM: Scalar = 2.0;
@@ -122,9 +122,9 @@ impl<'g> Parted<'g> {
         let corners: Vec<Vec3> = (chain.corners.iter())
             .map(|at| vertices[*at as usize])
             .collect();
-        let step_mm = loop_step_mm(&corners);
+        let step_mm = loop_step_mm(&corners, chain.closed);
         let even = evened(&corners, chain.closed, step_mm / 2.0, bvh);
-        spaced(even, LINE_STEP_MM.min(step_mm / 2.0), chain.closed)
+        spaced_along(&even, LINE_STEP_MM.min(step_mm / 2.0), chain.closed)
     }
 }
 
@@ -206,39 +206,20 @@ fn chained(edges: &[([u32; 2], u32)]) -> Vec<Chain> {
     chains
 }
 
-fn loop_step_mm(points: &[Vec3]) -> Scalar {
-    LOOP_STEP_MM.min(perimeter_mm(points) / FEWEST_POINTS)
+/// `LOOP_STEP_MM`, closer on a loop too short for `FEWEST_POINTS` of them; an arc spans no film.
+fn loop_step_mm(points: &[Vec3], closed: bool) -> Scalar {
+    if !closed {
+        return LOOP_STEP_MM;
+    }
+    LOOP_STEP_MM.min(polyline_length_mm(points, true) / FEWEST_POINTS)
 }
 
-/// `all` kept `step_mm` apart, an arc's last point kept too.
-fn spaced(all: Vec<Vec3>, step_mm: Scalar, closed: bool) -> Vec<Vec3> {
-    let end = (!closed).then(|| all.last().copied()).flatten();
-    let mut kept: Vec<Vec3> = Vec::new();
-    for point in all {
-        if kept
-            .last()
-            .is_none_or(|last| last.distance(point) >= step_mm)
-        {
-            kept.push(point);
-        }
-    }
-    let near_start = |last: &Vec3| kept.len() > 3 && kept[0].distance(*last) < step_mm;
-    if closed && kept.last().is_some_and(near_start) {
-        kept.pop();
-    }
-    if let Some(end) = end.filter(|end| kept.last() != Some(end)) {
-        kept.push(end);
-    }
-    kept
-}
-
-/// The points of `line` to move it by, about `LOOP_STEP_MM` apart along it, closer on a loop
-/// too short for `FEWEST_POINTS` of them; an arc's ends among them.
+/// The points of `line` to move it by, [`loop_step_mm`] apart along it; an arc's ends among them.
 fn handles(line: &[Vec3], closed: bool) -> Vec<usize> {
     let Some(last) = line.len().checked_sub(1) else {
         return Vec::new();
     };
-    let step_mm = loop_step_mm(line);
+    let step_mm = loop_step_mm(line, closed);
     let mut kept = vec![0];
     let mut since_mm = 0.0;
     for at in 1..line.len() {
@@ -261,13 +242,6 @@ fn handles(line: &[Vec3], closed: bool) -> Vec<usize> {
         kept.push(last);
     }
     kept
-}
-
-/// The length round `points` as a closed loop, mm.
-fn perimeter_mm(points: &[Vec3]) -> Scalar {
-    (0..points.len())
-        .map(|at| points[at].distance(points[(at + 1) % points.len()]))
-        .sum()
 }
 
 #[cfg(test)]
@@ -295,6 +269,15 @@ mod tests {
     }
 
     #[test]
+    fn a_short_arc_is_moved_by_points_2_mm_apart_with_no_chord_counted() {
+        let line = run(6.0, 0.25);
+        let at: Vec<Scalar> = (handles(&line, false).iter())
+            .map(|index| line[*index].x)
+            .collect();
+        assert_eq!(at, [0.0, 2.0, 4.0, 6.0], "only a loop under 16 mm is closer");
+    }
+
+    #[test]
     fn a_closed_loop_has_no_point_beside_its_first() {
         let corners = [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)];
         let square: Vec<Vec3> = (0..64)
@@ -314,15 +297,5 @@ mod tests {
             [0, 8, 16, 24, 32, 40, 48, 56],
             "every 2 mm of 16 mm round"
         );
-    }
-
-    #[test]
-    fn a_line_keeps_an_arcs_end_however_near_its_last_step() {
-        let mut line = run(1.0, 0.1);
-        line.push(Vec3::new(1.05, 0.0, 0.0));
-        let kept = spaced(line, 0.25, false);
-        assert_eq!(kept.first().map(|at| at.x), Some(0.0));
-        assert_eq!(kept.last().map(|at| at.x), Some(1.05), "the arc's end");
-        assert!(kept.windows(2).all(|pair| pair[0].distance(pair[1]) < 0.35));
     }
 }

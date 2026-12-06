@@ -623,6 +623,35 @@ fn a_cut_asked_with_arrange_is_spread_over_the_usable_area_last() {
 }
 
 #[test]
+fn parts_asked_with_arrange_and_a_turn_are_turned_first_and_spread_last() {
+    let recipe = Recipe {
+        pose: Some(Pose::Rotate {
+            degrees: [0.0, 0.0, 90.0],
+        }),
+        modelling: Some(Modelling {
+            parts: Some(
+                serde_json::from_value(serde_json::json!({"precision": "low"}))
+                    .expect("parts read from JSON"),
+            ),
+            arrange: true,
+            ..Modelling::default()
+        }),
+        ..bare()
+    };
+    let area = ([5.0, 5.0], [200.0, 120.0]);
+    let drift = Some(Drift::default());
+    let asked = asked_after_check(&recipe, &bare(), MODEL, (None, drift, Some(area), (false, false)))
+        .expect("a turn, parts and an arrange are edits");
+    assert!(
+        matches!(
+            asked.as_slice(),
+            [Edit::Rotate { .. }, Edit::Parts { .. }, Edit::Arrange { .. }]
+        ),
+        "{asked:?}"
+    );
+}
+
+#[test]
 fn an_arrange_kept_from_before_is_not_asked_again_without_new_pieces() {
     let cut = with_modelling(Modelling {
         cut: Some(cut_x()),

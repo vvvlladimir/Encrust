@@ -14,6 +14,7 @@ pub enum PartsPrecision {
 }
 
 impl PartsPrecision {
+    /// The three, the fewest parts first.
     pub const ALL: [Self; 3] = [Self::Low, Self::Middle, Self::High];
 
     /// The word a flag and a recipe name it by.

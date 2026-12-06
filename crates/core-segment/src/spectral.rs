@@ -54,7 +54,12 @@ impl Spectrum {
         let big: Vec<usize> = (0..members.len())
             .filter(|&shell| area[shell] / surface.total_area > SMALL_SHELL)
             .collect();
-        let (counts, totals) = counted(&solved, &members, &big);
+        let counts = counted(&solved, &members, &big);
+        let totals = counts.each_ref().map(|step| {
+            (step.iter().zip(&members))
+                .map(|(k, patches)| (*k).min(patches.len()))
+                .sum()
+        });
         Self {
             vectors: solved.into_iter().map(|(_, vectors)| vectors).collect(),
             members,
@@ -87,20 +92,16 @@ impl Spectrum {
     }
 }
 
-/// Parts each shell takes at each precision, and the totals; a small shell is one part, and
-/// each precision only adds to the one below it, shell by shell.
-fn counted(
-    solved: &[(Vec<f64>, Square)],
-    members: &[Vec<usize>],
-    big: &[usize],
-) -> ([Vec<usize>; 3], [usize; 3]) {
+/// Parts each shell takes at each precision; a small shell is one part, and each precision
+/// only adds to the one below it, shell by shell.
+fn counted(solved: &[(Vec<f64>, Square)], members: &[Vec<usize>], big: &[usize]) -> [Vec<usize>; 3] {
     let mut counts = [
         vec![1; members.len()],
         vec![1; members.len()],
         vec![1; members.len()],
     ];
     if big.is_empty() {
-        return (counts, [members.len(); 3]);
+        return counts;
     }
     let shell_scores: Vec<Vec<Score>> = (big.iter())
         .map(|&shell| scores(&solved[shell].0, members[shell].len()))
@@ -118,7 +119,7 @@ fn counted(
             counts[step][shell] = k;
         }
     }
-    (counts, total)
+    counts
 }
 
 /// Every pair of touching patches, lower first, and how alike each view finds them.

@@ -273,6 +273,39 @@ fn a_knife_beside_the_box_is_refused() {
 }
 
 #[test]
+fn a_way_to_press_with_no_line_to_press_is_refused() {
+    let path = write_box_stl("model-cut-toward-alone", 16.0, 12, 0);
+    let loop_points = "0,0,10 16,0,10 16,16,10 0,16,10";
+    let (output, _) = shaped(
+        "cut-toward-alone",
+        &[&path],
+        &["--cut-loop", loop_points, "--cut-toward", "0,0,-1", "--arrange"],
+    );
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("--cut-knife"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn an_open_model_is_not_cut_along_a_knife() {
+    let path = write_box_stl("model-cut-knife-open", 16.0, 10, 0);
+    let (output, _) = shaped(
+        "cut-knife-open",
+        &[&path],
+        &["--cut-knife", "8,-5,16 8,21,16", "--cut-toward", "0,0,-1", "--arrange"],
+    );
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("not a closed solid"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
 fn a_box_cut_along_a_loop_takes_dowels_across_its_seam() {
     let path = write_box_stl("model-cut-loop-dowels", 16.0, 12, 0);
     let loop_points = "0,0,10 16,0,10 16,16,10 0,16,10";

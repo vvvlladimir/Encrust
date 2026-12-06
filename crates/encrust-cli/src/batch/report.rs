@@ -15,7 +15,7 @@ use crate::pipeline::Outcome;
 use crate::recipe::{Prepared, RecipeRun};
 use crate::report::ImportReport;
 use crate::slice_report::SliceReport;
-use crate::stage::{JointReport, Part};
+use crate::stage::{JointReport, Part, PartsCutReport};
 
 mod drains;
 mod import;
@@ -158,6 +158,9 @@ pub struct PartReport {
     /// What became of the joint of the cut it came from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub joint: Option<JointReport>,
+    /// What became of the cut into parts it came from: seams left plain, loops that cut nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parts_cut: Option<PartsCutReport>,
     /// What carries a point between the model's own frame and the plate's, for a client that
     /// keeps points on the model (`--points-in-object`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -331,6 +334,7 @@ impl PartReport {
             prepared: part.prepared.clone(),
             recipe: part.recipe.clone(),
             joint: part.joint.clone(),
+            parts_cut: part.parts_cut.clone(),
             frame: part.placed.and_then(Placed::of),
         }
     }
@@ -350,6 +354,7 @@ impl PartReport {
             prepared: None,
             recipe: None,
             joint: None,
+            parts_cut: None,
             frame: None,
         }
     }

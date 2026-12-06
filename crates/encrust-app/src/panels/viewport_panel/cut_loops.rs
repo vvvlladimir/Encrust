@@ -10,10 +10,10 @@ use crate::pick::sight_blocked;
 use crate::ui::theme;
 use crate::viewport_input::Pointer;
 
-use super::cut_line::{GRAB_PX, POINT_R};
+use super::cut_line::POINT_R;
 use super::cut_parts::in_parts;
 use super::on_line::on_line;
-use super::overlays::projector;
+use super::overlays::{nearest_on_screen, projector};
 use super::picking::{seen_near, surface_under};
 
 /// The Parts mode's tool while it shows the cuts: past the Parts step of a painted model.
@@ -49,16 +49,15 @@ pub(super) fn marked(window: &Window) -> Highlight {
         mark(edges.copied().collect(), theme::scene().cut_line);
         return highlight;
     };
-    let cuts: Vec<(usize, &PartCut)> = parts.cuts.iter().enumerate().collect();
-    mark(edges_of(&cuts), theme::scene().cut_line);
+    mark(
+        parts.cuts.iter().flat_map(PartCut::pieces).collect(),
+        theme::scene().cut_line,
+    );
     highlight
 }
 
-fn edges_of(cuts: &[(usize, &PartCut)]) -> Vec<[Vec3; 2]> {
-    cuts.iter().flat_map(|(_, cut)| cut.pieces()).collect()
-}
-
-/// The cut nearest `cursor` on screen within [`GRAB_PX`] that the model does not hide, by index.
+/// The cut nearest `cursor` on screen within the grab radius that the model does not hide,
+/// by index.
 fn cut_near(window: &Window, viewport: egui::Rect, cursor: egui::Pos2) -> Option<usize> {
     let parts = cuts_shown(window)?;
     let near = parts.cuts.iter().enumerate().filter_map(|(index, cut)| {
@@ -102,19 +101,14 @@ pub(super) fn click(
     true
 }
 
-/// The point of the chosen cut nearest `cursor` on screen within [`GRAB_PX`], by index.
+/// The point of the chosen cut nearest `cursor` on screen within the grab radius, by index.
 fn point_near(window: &Window, viewport: egui::Rect, cursor: egui::Pos2) -> Option<usize> {
     let parts = cuts_shown(window)?;
     let cut = parts.cuts.get(parts.cuts.chosen?)?;
     let on_screen = projector(&window.view.camera, viewport);
     let seen = seen_near(window, viewport, cursor);
-    let points = cut.points().iter().enumerate();
-    let near = (points.filter(|(_, point)| seen(**point))).filter_map(|(index, point)| {
-        let distance = on_screen(*point)?.distance(cursor);
-        (distance <= GRAB_PX).then_some((index, distance))
-    });
-    near.min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(index, _)| index)
+    let points = cut.points().iter().copied().enumerate();
+    nearest_on_screen(points.filter(|(_, point)| seen(*point)), on_screen, cursor)
 }
 
 /// Carries the point of the chosen cut a press landed on over the model; answers whether it

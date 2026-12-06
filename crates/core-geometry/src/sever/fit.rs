@@ -100,7 +100,7 @@ fn mean_beside(
 }
 
 /// The points beside each inner point over `faces`, rim and inner alike.
-fn neighbours(faces: &[[u32; 3]], first_made: u32, made: usize) -> Vec<Vec<u32>> {
+pub(super) fn neighbours(faces: &[[u32; 3]], first_made: u32, made: usize) -> Vec<Vec<u32>> {
     let mut beside: Vec<Vec<u32>> = vec![Vec::new(); made];
     let mut seen: FastSet<(u32, u32)> = FastSet::default();
     for face in faces {

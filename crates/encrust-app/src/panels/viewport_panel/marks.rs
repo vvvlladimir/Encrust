@@ -9,7 +9,8 @@ use crate::panels::{Window, section};
 use crate::workspace::Tool;
 
 /// The seam where models meet, in every tool but the render view, then what the Repair tool
-/// found, the Cut tool's cuts or the issues Check went to while the plate and the cut at `section_mm` stay put.
+/// found, the Cut tool's cuts or the issues Check went to while the plate and the cut at
+/// `section_mm` stay put.
 pub(super) fn marked(
     window: &Window,
     section_mm: Option<Scalar>,

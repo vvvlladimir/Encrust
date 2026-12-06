@@ -15,8 +15,8 @@ const MIXED: u32 = u32::MAX - 1;
 
 /// The shares of the vertices of a painting's borders.
 pub(super) struct Weights {
-    /// The part all faces of a vertex are of, or [`MIXED`].
-    part_of_vertex: Vec<u32>,
+    /// The part all faces of a vertex are of, or [`MIXED`], wholly.
+    whole_share: Vec<(u32, Scalar)>,
     /// Where in `shares` a vertex of the band is, [`NONE`] off it.
     slot_of_vertex: Vec<u32>,
     shares: Vec<Shares>,
@@ -40,7 +40,7 @@ impl Weights {
             .filter(|face| (mesh.faces[*face].iter()).any(|corner| band[*corner as usize]))
             .collect();
         let mut weights = Self {
-            part_of_vertex,
+            whole_share: (part_of_vertex.into_iter()).map(|part| (part, 1.0)).collect(),
             slot_of_vertex,
             shares: Vec::new(),
             whole: vec![true; mesh.faces.len()],
@@ -55,17 +55,17 @@ impl Weights {
     }
 
     /// The shares at the corners of `face`.
-    pub fn of_face(&self, mesh: &Mesh, face: usize) -> [Shares; 3] {
+    pub fn of_face(&self, mesh: &Mesh, face: usize) -> [&[(u32, Scalar)]; 3] {
         mesh.faces[face].map(|corner| self.at(corner))
     }
 
-    fn at(&self, vertex: u32) -> Shares {
+    fn at(&self, vertex: u32) -> &[(u32, Scalar)] {
         match self
             .shares
             .get(self.slot_of_vertex[vertex as usize] as usize)
         {
-            Some(shares) => shares.clone(),
-            None => vec![(self.part_of_vertex[vertex as usize], 1.0)],
+            Some(shares) => shares,
+            None => std::slice::from_ref(&self.whole_share[vertex as usize]),
         }
     }
 
@@ -91,8 +91,8 @@ impl Weights {
             }
             self.shares = (gathered.par_iter())
                 .map(|round| {
-                    let held: Vec<Shares> =
-                        (round.iter().map(|at| of_face[*at as usize].clone())).collect();
+                    let held: Vec<&[(u32, Scalar)]> =
+                        (round.iter().map(|at| &of_face[*at as usize][..])).collect();
                     mean(&held)
                 })
                 .collect();
@@ -123,7 +123,7 @@ impl Weights {
         let holds: Vec<bool> = (faces.par_iter())
             .map(|face| {
                 let part = part_of_face[*face];
-                let most = |shares: &Shares| {
+                let most = |shares: &&[(u32, Scalar)]| {
                     let own = share_of(shares, part);
                     shares.iter().all(|(_, share)| *share <= own)
                 };
@@ -174,9 +174,9 @@ fn band_of(mesh: &Mesh, part_of_vertex: &[u32]) -> Vec<bool> {
     band
 }
 
-fn mean(of: &[Shares]) -> Shares {
+fn mean(of: &[&[(u32, Scalar)]]) -> Shares {
     let mut mean: Shares = Vec::new();
-    for (part, share) in of.iter().flatten() {
+    for (part, share) in of.iter().copied().flatten() {
         let share = *share / of.len() as Scalar;
         match mean.binary_search_by_key(part, |held| held.0) {
             Ok(at) => mean[at].1 += share,

@@ -30,47 +30,17 @@ pub(crate) fn smoothed(
     label: &[u32],
     watch: Watch<'_>,
 ) -> Result<Vec<u32>, SegmentError> {
-    let cap = BAND * surface.diagonal;
-    let from_border = distance_from_borders(surface, label, cap);
-    let depth: Vec<f64> = (surface.faces.par_iter())
-        .map(|face| {
-            face.iter()
-                .map(|&p| from_border[p as usize].min(cap))
-                .sum::<f64>()
-                / 3.0
-        })
-        .collect();
-    let in_band: Vec<bool> = (surface.faces.par_iter())
-        .map(|face| face.iter().any(|&p| from_border[p as usize] < cap))
-        .collect();
-    let banded = in_band.iter().filter(|b| **b).count().max(1) as f64;
-    let mean_depth = (0..label.len())
-        .filter(|&f| in_band[f])
-        .map(|f| depth[f])
-        .sum::<f64>()
-        / banded;
-    let whole = surface
-        .edges
-        .iter()
-        .map(|edge| edge.length)
-        .sum::<f64>()
-        .max(f64::MIN_POSITIVE);
-    let seam = |length: f64| SEAM_WEIGHT * length / whole;
-    let bands = bands(surface, &in_band);
+    let costs = Costs::of(surface, label);
+    let bands = bands(surface, &costs.in_band);
     let done = AtomicUsize::new(0);
     let redrawn: Vec<Vec<u32>> = (bands.par_iter())
         .map(|faces| {
-            let moved = |face: usize| {
-                if mean_depth <= 0.0 {
-                    0.0
-                } else {
-                    surface.area[face] / surface.total_area * depth[face] / mean_depth
-                }
-            };
-            reached(watch, done.load(Relaxed) as f32 / banded as f32)?;
+            reached(watch, done.load(Relaxed) as f32 / costs.banded as f32)?;
+            let seam = |length: f64| costs.seam(length);
+            let moved = |face: usize| costs.moved(surface, face);
             let redrawn = Band::new(surface, label, faces, seam, moved).redrawn();
             let so_far = done.fetch_add(faces.len(), Relaxed) + faces.len();
-            reached(watch, so_far as f32 / banded as f32)?;
+            reached(watch, so_far as f32 / costs.banded as f32)?;
             Ok(redrawn)
         })
         .collect::<Result<_, SegmentError>>()?;
@@ -81,6 +51,64 @@ pub(crate) fn smoothed(
         }
     }
     Ok(mend(surface, label, out))
+}
+
+/// What moving a face off its part and drawing a seam cost, read off the bands round borders.
+struct Costs {
+    /// How deep into its band each face lies, by its corners' walks from a border.
+    depth: Vec<f64>,
+    in_band: Vec<bool>,
+    /// Faces in any band, at least one.
+    banded: f64,
+    mean_depth: f64,
+    /// Every edge's length together.
+    whole: f64,
+}
+
+impl Costs {
+    fn of(surface: &Surface, label: &[u32]) -> Self {
+        let cap = BAND * surface.diagonal;
+        let from_border = distance_from_borders(surface, label, cap);
+        let depth: Vec<f64> = (surface.faces.par_iter())
+            .map(|face| {
+                face.iter()
+                    .map(|&p| from_border[p as usize].min(cap))
+                    .sum::<f64>()
+                    / 3.0
+            })
+            .collect();
+        let in_band: Vec<bool> = (surface.faces.par_iter())
+            .map(|face| face.iter().any(|&p| from_border[p as usize] < cap))
+            .collect();
+        let banded = in_band.iter().filter(|b| **b).count().max(1) as f64;
+        let mean_depth = (0..label.len())
+            .filter(|&f| in_band[f])
+            .map(|f| depth[f])
+            .sum::<f64>()
+            / banded;
+        let whole = (surface.edges.iter().map(|edge| edge.length))
+            .sum::<f64>()
+            .max(f64::MIN_POSITIVE);
+        Self {
+            depth,
+            in_band,
+            banded,
+            mean_depth,
+            whole,
+        }
+    }
+
+    fn seam(&self, length: f64) -> f64 {
+        SEAM_WEIGHT * length / self.whole
+    }
+
+    fn moved(&self, surface: &Surface, face: usize) -> f64 {
+        if self.mean_depth <= 0.0 {
+            0.0
+        } else {
+            surface.area[face] / surface.total_area * self.depth[face] / self.mean_depth
+        }
+    }
 }
 
 /// The walk along edges from the nearest corner on a border to every corner, up to `cap`.

@@ -4,7 +4,7 @@
 use std::ops::ControlFlow;
 use std::sync::Arc;
 
-use core_edit::{CutLine, Joints, LineShape, ObjectId, PartCuts, PartsPrecision};
+use core_edit::{CutLine, Edit, Joints, LineShape, ObjectId, PartCuts, PartsPrecision};
 use core_geometry::{BoundingVolume, DEFAULT_WELD_TOLERANCE, Mesh, weld};
 use core_joint::{Dowel, Fit};
 use core_segment::{PartCount, SegmentError, Segmentation, Segments};
@@ -34,6 +34,26 @@ pub struct PartsAsked<'a> {
     pub joints: Joints,
     /// A loop's own joints, by its place in the loops cut, where set.
     pub own_joints: &'a [Option<Joints>],
+}
+
+impl<'a> PartsAsked<'a> {
+    /// What a cut into parts asks; `None` for any other edit.
+    pub fn of(edit: &'a Edit) -> Option<Self> {
+        let Edit::Parts {
+            cuts,
+            joints,
+            own_joints,
+            ..
+        } = edit
+        else {
+            return None;
+        };
+        Some(Self {
+            cuts,
+            joints: joints.clone(),
+            own_joints,
+        })
+    }
 }
 
 /// Replaces `id` by the parts its loops cut it into, joined as `asked` says; one edit, so one
@@ -88,7 +108,7 @@ pub fn cut_into_parts(
         .into_iter()
         .flat_map(|seam| seam.loose)
         .collect();
-    let pieces = laid_out(joined.meshes, loose);
+    let pieces = parts_laid_out(joined.meshes, loose);
     let mended = pieces.iter().filter(|piece| piece.mended).count();
     let report = Report::Parts {
         parts,
@@ -214,7 +234,7 @@ pub fn loops_between(printed: &Mesh, segments: &Segments) -> Result<Vec<PartsLoo
 }
 
 /// The parts where they were cut, counted from one, and the loose dowels in a row past them.
-fn laid_out(meshes: Vec<Mesh>, loose: Vec<Dowel>) -> Vec<Piece> {
+fn parts_laid_out(meshes: Vec<Mesh>, loose: Vec<Dowel>) -> Vec<Piece> {
     let mut pieces: Vec<Piece> = (meshes.into_iter().enumerate())
         .map(|(index, mesh)| Piece::sound(Role::Part(index + 1), mesh))
         .collect();

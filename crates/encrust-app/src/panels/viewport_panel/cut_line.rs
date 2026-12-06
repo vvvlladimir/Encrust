@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use core_geometry::Transform;
+use core_geometry::{Transform, Vec2};
 
 use crate::cut::{CLOSED_POINTS, Preview, steps};
 use crate::highlight::{FaceMark, Painted};
@@ -16,12 +16,8 @@ use crate::workspace::Tool;
 
 use super::GHOST_OPACITY;
 use super::on_line::on_line;
-use super::overlays::projector;
+use super::overlays::{nearest_on_screen, projector};
 use super::picking::{snapped_on, surface_under};
-
-/// How near a point of the line on screen a press takes hold of it, or a click on the first
-/// one closes the line, points.
-pub(super) const GRAB_PX: f32 = 8.0;
 
 /// How wide a point of the line is drawn, and the first one once the line can be closed on
 /// it, points.
@@ -42,17 +38,12 @@ fn line_object<'a>(window: &'a Window<'_>) -> Option<&'a SceneObject> {
     (object.visible && window.tools.cut.line_in_hand().is_on(object)).then_some(object)
 }
 
-/// The point of the line nearest `cursor` on screen within [`GRAB_PX`], by index.
+/// The point of the line nearest `cursor` on screen within the grab radius, by index.
 fn point_near(window: &Window, viewport: egui::Rect, cursor: egui::Pos2) -> Option<usize> {
     let object = line_object(window)?;
-    let on_screen = projector(&window.view.camera, viewport);
     let points = window.tools.cut.line_in_hand().points_on(object);
-    let near = points.into_iter().enumerate().filter_map(|(index, point)| {
-        let distance = on_screen(point)?.distance(cursor);
-        (distance <= GRAB_PX).then_some((index, distance))
-    });
-    near.min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(index, _)| index)
+    let on_screen = projector(&window.view.camera, viewport);
+    nearest_on_screen(points.into_iter().enumerate(), on_screen, cursor)
 }
 
 /// Puts a point down on the line where a click lands on it; answers whether it did.
@@ -138,6 +129,10 @@ pub(super) fn drag_line_point(
     let Some(index) = window.tools.cut.line_in_hand().held else {
         return false;
     };
+    // A press that stays put is a click, which leaves the point where it was put down.
+    if pointer.delta == Vec2::ZERO {
+        return true;
+    }
     let Some((id, hit)) = surface_under(window, viewport, cursor) else {
         return true;
     };

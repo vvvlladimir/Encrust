@@ -36,9 +36,17 @@ pub(super) fn land(scene: &mut Scene, taken: &Taken, outcome: PartsOutcome) -> S
     else {
         return Status::Info(tr!("cut-parts-done", name = name, count = 0));
     };
-    let failed = failed.len();
+    let numbers: Vec<String> = failed.iter().map(|at| (at + 1).to_string()).collect();
+    let failed = (!numbers.is_empty()).then(|| {
+        let count = numbers.len();
+        tr!(
+            "cut-parts-failed-which",
+            count = count,
+            cuts = numbers.join(", ")
+        )
+    });
     let notes = [
-        (failed > 0).then(|| tr!("cut-parts-failed", count = failed)),
+        failed,
         (unjoined > 0).then(|| tr!("cut-parts-unjoined", count = unjoined)),
         (short > 0).then(|| tr!("cut-parts-short", count = short)),
         mending(mended),

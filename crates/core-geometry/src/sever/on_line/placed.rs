@@ -1,16 +1,13 @@
 //! The points of a line walked over a mesh, each placed on a corner, an edge or inside a face
 //! of it, and made a point of the mesh.
 
+use crate::cut_surface::SAME_POINT_MM;
 use crate::{Bvh, FastMap, FastSet, Mesh, Scalar, Vec3};
 
 use super::Line;
 
 /// Farther than this off the surface, mm, a point was not walked over it.
 const OFF_MM: Scalar = 1e-3;
-
-/// Nearer a corner or a point already made than this, mm, a point is that one: no cut face is
-/// left without area, and points an `f32` apart are not told apart by their order.
-const SAME_MM: Scalar = 1e-3;
 
 /// Nearer an edge than this, mm, a point is on it: a walk puts its crossings there to rounding.
 const EDGE_MM: Scalar = 1e-4;
@@ -70,7 +67,7 @@ impl Placed {
             At::Edge(edge) => {
                 let vertices = &mut self.vertices;
                 let points = self.on_edge.entry(edge).or_default();
-                let same = |at: &&u32| vertices[**at as usize].distance(on) < SAME_MM;
+                let same = |at: &&u32| vertices[**at as usize].distance(on) < SAME_POINT_MM;
                 if let Some(same) = points.iter().find(same) {
                     return *same;
                 }
@@ -199,7 +196,7 @@ fn on_edge(mesh: &Mesh, [a, b]: [u32; 2], point: Vec3) -> Option<(At, Vec3)> {
     if foot.distance(point) > OFF_MM {
         return None;
     }
-    let near = |at: &u32| mesh.vertices[*at as usize].distance(foot) < SAME_MM;
+    let near = |at: &u32| mesh.vertices[*at as usize].distance(foot) < SAME_POINT_MM;
     Some(match [a, b].into_iter().find(near) {
         Some(corner) => (At::Corner(corner), mesh.vertices[corner as usize]),
         None => (At::Edge([a.min(b), a.max(b)]), foot),
@@ -214,7 +211,7 @@ fn locate(mesh: &Mesh, bvh: &Bvh, point: Vec3) -> Option<(At, Vec3)> {
     let ids = mesh.faces[closest.face];
     let at = ids.map(|id| mesh.vertices[id as usize]);
     let on = closest.point;
-    if let Some(corner) = (0..3).find(|corner| at[*corner].distance(on) < SAME_MM) {
+    if let Some(corner) = (0..3).find(|corner| at[*corner].distance(on) < SAME_POINT_MM) {
         return Some((At::Corner(ids[corner]), mesh.vertices[ids[corner] as usize]));
     }
     let edge = (0..3).find_map(|side| {

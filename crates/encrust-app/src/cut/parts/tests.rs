@@ -1,26 +1,8 @@
 use core_geometry::{Vec3, cuboid};
 
-use super::fixtures::{necked, scene_of, two_cubes};
+use super::fixtures::{in_parts, necked, scene_of, settle, two_cubes};
 use super::*;
-use crate::cut::{CutMode, CutTool};
-
-/// The Cut tool in hand in the Parts mode.
-fn in_parts() -> CutTool {
-    CutTool {
-        mode: CutMode::Parts,
-        in_hand: true,
-        ..CutTool::default()
-    }
-}
-
-/// Polls `tool` as the window's frames would until nothing is going.
-fn settle(tool: &mut CutTool, scene: &mut Scene) -> Status {
-    let mut status = Status::default();
-    while tool.poll(scene, &mut status) {
-        std::thread::yield_now();
-    }
-    status
-}
+use crate::cut::CutTool;
 
 /// Asks for `id` to be painted into parts and waits for it.
 fn paint(tool: &mut CutTool, scene: &mut Scene, id: ObjectId) {

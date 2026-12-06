@@ -204,8 +204,8 @@ impl Recipe {
         }
     }
 
-    /// Whether the recipe cuts, along a plane, a line or into parts, splits, parts off, joins or copies its model, so it is no
-    /// longer one object on the plate.
+    /// Whether the recipe cuts, along a plane, a line or into parts, splits, parts off, joins
+    /// or copies its model, so it is no longer one object on the plate.
     pub fn makes_pieces(&self) -> bool {
         self.modellings().any(|m| {
             m.cut.is_some()

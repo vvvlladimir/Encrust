@@ -1,6 +1,8 @@
 //! A closed line as a ring across its own plane; see `docs/design/cutting.md`, "A loop".
 
-use crate::{Aabb, Scalar, Vec2, Vec3, ring_area};
+use crate::{
+    Aabb, Scalar, Vec2, Vec3, loop_vector_area, polyline_length_mm, ring_area, spaced_along,
+};
 
 use super::{CutLineError, Frame, crosses, span};
 
@@ -58,13 +60,11 @@ impl LoopRing {
             });
         }
         let centre = corners.iter().sum::<Vec3>() / count as Scalar;
-        let newell: Vec3 = (0..count)
-            .map(|at| (corners[at] - centre).cross(corners[(at + 1) % count] - centre))
-            .sum();
-        if newell.length() / 2.0 < FLAT_SHARE * perimeter * perimeter {
+        let area = loop_vector_area(&corners);
+        if area.length() < FLAT_SHARE * perimeter * perimeter {
             return Err(CutLineError::FlatLoop);
         }
-        let mut normal = newell.normalize();
+        let mut normal = area.normalize();
         let (behind, ahead) = span(bounds, centre, normal);
         if ahead > -behind {
             normal = -normal;
@@ -164,21 +164,9 @@ fn evened_out(corners: &[Vec3]) -> Vec<Vec3> {
 
 /// `points` as a closed loop thinned to about `LOOP_SAMPLES` points, and its perimeter, mm.
 fn thinned(points: &[Vec3]) -> (Vec<Vec3>, Scalar) {
-    let perimeter: Scalar = (0..points.len())
-        .map(|at| points[at].distance(points[(at + 1) % points.len()]))
-        .sum();
-    let step_mm = perimeter / LOOP_SAMPLES;
-    let mut kept: Vec<Vec3> = Vec::new();
-    for point in points {
-        if kept
-            .last()
-            .is_none_or(|last| last.distance(*point) >= step_mm)
-        {
-            kept.push(*point);
-        }
-    }
-    if kept.len() > 3 && kept[0].distance(kept[kept.len() - 1]) < step_mm {
-        kept.pop();
-    }
-    (kept, perimeter)
+    let perimeter = polyline_length_mm(points, true);
+    (
+        spaced_along(points, perimeter / LOOP_SAMPLES, true),
+        perimeter,
+    )
 }

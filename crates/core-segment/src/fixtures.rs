@@ -15,7 +15,19 @@ pub fn rod(from: Vec3, to: Vec3, radius: Scalar, segments: usize) -> Mesh {
     revolve(from, to - from, &rings, &circle)
 }
 
-fn united(meshes: &[Mesh]) -> Mesh {
+/// The middle of `face` of `mesh`, the mean of its corners.
+pub fn middle(mesh: &Mesh, face: usize) -> Vec3 {
+    let [a, b, c] = mesh.faces[face].map(|corner| mesh.vertices[corner as usize]);
+    (a + b + c) / 3.0
+}
+
+/// A round bar along X from the origin, 40 mm long and 10 mm across, a ring every millimetre.
+pub fn bar() -> Mesh {
+    rod(Vec3::ZERO, Vec3::X * 40.0, 5.0, 32)
+}
+
+/// `meshes` made one closed body by an exact union.
+pub fn united(meshes: &[Mesh]) -> Mesh {
     let solids: Vec<Solid> = (meshes.iter())
         .map(|mesh| Solid::new(mesh).expect("a primitive is a closed solid"))
         .collect();

@@ -186,7 +186,23 @@ fn over(split: &Split, looped: &LoopRing, bordered: bool) -> Option<Vec<bool>> {
     if left.iter().zip(&right).any(|(left, right)| *left && *right) {
         return None;
     }
-    let on_line = |label: u32| left[label as usize] || right[label as usize];
+    let apart = |label: u32| {
+        let label = label as usize;
+        !left[label] && !right[label] && !reaches_out[label]
+    };
+    if holds_a_shell(split, (&labels, apart), looped) {
+        return None;
+    }
+    Some(labels.iter().map(|label| left[*label as usize]).collect())
+}
+
+/// Whether a face of a shell `apart` says the line is not on, by its `labels`, has a corner
+/// inside `looped`, seen along the loop's normal.
+fn holds_a_shell(
+    split: &Split,
+    (labels, apart): (&[u32], impl Fn(u32) -> bool),
+    looped: &LoopRing,
+) -> bool {
     let inside = |at: u32| {
         let flat = looped.frame.flat(split.mesh.vertices[at as usize]);
         ring_contains(looped.ring.iter().copied(), flat)
@@ -196,13 +212,9 @@ fn over(split: &Split, looped: &LoopRing, bordered: bool) -> Option<Vec<bool>> {
         let flat = looped.frame.flat(split.mesh.vertices[at as usize]);
         flat.cmpge(low).all() && flat.cmple(high).all()
     };
-    let hollow = (split.mesh.faces.iter().zip(&labels))
-        .filter(|(_, label)| !on_line(**label) && !reaches_out[**label as usize])
-        .any(|(ids, _)| ids.iter().any(|at| in_box(*at) && inside(*at)));
-    if hollow {
-        return None;
-    }
-    Some(labels.iter().map(|label| left[*label as usize]).collect())
+    (split.mesh.faces.iter().zip(labels))
+        .filter(|(_, label)| apart(**label))
+        .any(|(ids, _)| ids.iter().any(|at| in_box(*at) && inside(*at)))
 }
 
 #[cfg(test)]

@@ -1,7 +1,8 @@
 //! The smooth sheet through a loop, one height over each point of its plane; see
 //! `docs/design/cutting.md`, "A loop".
 
-use crate::{Scalar, Vec2, Vec3, ring_contains};
+use crate::ring::BandedRing;
+use crate::{Scalar, Vec2, Vec3};
 
 use super::loop_ring::LoopRing;
 
@@ -17,9 +18,11 @@ const LEANT: Scalar = 0.5;
 /// The steepest the sheet leaves the loop, radians: the surface's own lean past that.
 const STEEPEST: Scalar = 0.8;
 
-/// Sweeps of the relaxation, and its step: the best one for a grid about this wide.
+/// Sweeps of the relaxation at most, its step, the best one for a grid about this wide, and
+/// the move, mm, under which a sweep has settled.
 const SWEEPS: usize = 400;
 const STEP: Scalar = 1.93;
+const SETTLED_MM: Scalar = 1e-5;
 
 /// Heights over the cells of a grid across a loop's plane.
 #[derive(Debug)]
@@ -114,10 +117,11 @@ impl Sheet {
     /// The cells outside the line drawn to the surface's lean where it is nearest.
     fn lean(&self, drawn: &mut Drawn, looped: &LoopRing, leans: &[Scalar]) {
         let count = looped.ring.len();
+        let ring = BandedRing::of(looped.ring.clone());
         for at in 0..drawn.weight.len() {
             let cell = Vec2::new((at % self.width) as Scalar, (at / self.width) as Scalar);
             let point = self.low + cell * self.cell_mm;
-            if drawn.weight[at] > 0.0 || ring_contains(looped.ring.iter().copied(), point) {
+            if drawn.weight[at] > 0.0 || ring.contains(point) {
                 continue;
             }
             let (off, from, along) = looped.nearest(point);
@@ -133,6 +137,7 @@ impl Sheet {
         let (width, height) = (self.width, self.height);
         let mut heights = vec![0.0; width * height];
         for _ in 0..SWEEPS {
+            let mut moved: Scalar = 0.0;
             for row in 0..height {
                 for column in 0..width {
                     let at = row * width + column;
@@ -148,8 +153,13 @@ impl Sheet {
                     beside(column + 1 < width, at + 1);
                     beside(row > 0, at.wrapping_sub(width));
                     beside(row + 1 < height, at + width);
-                    heights[at] += STEP * (sum / weight - heights[at]);
+                    let step = STEP * (sum / weight - heights[at]);
+                    heights[at] += step;
+                    moved = moved.max(step.abs());
                 }
+            }
+            if moved < SETTLED_MM {
+                break;
             }
         }
         self.heights = heights;

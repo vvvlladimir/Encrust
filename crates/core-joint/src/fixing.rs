@@ -18,7 +18,7 @@ pub(crate) const SINK_MM: Scalar = 0.1;
 pub(crate) const CLEAR_MM: Scalar = 0.5;
 
 /// An automatic peg's diameter as a share of the widest circle its piece of the face
-/// holds, and the bounds it is kept within, mm; its length is half as much again.
+/// holds, and the bounds it is kept within, mm; its length is twice its diameter.
 pub(crate) const AUTO_SHARE: Scalar = 0.6;
 pub(crate) const AUTO_DIAMETER_MM: (Scalar, Scalar) = (1.5, 12.0);
 pub(crate) const AUTO_LENGTH: Scalar = 2.0;

@@ -5,7 +5,6 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use core_edit::{CutLine, LineShape, PartCuts};
-Ё
 use core_geometry::Vec3;
 use core_joint::{Drift, Joints};
 use serde::{Deserialize, Serialize};

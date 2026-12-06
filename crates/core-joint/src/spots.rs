@@ -63,8 +63,7 @@ fn tried(section: &Section, cells: &[usize], reach_mm: Scalar) -> Vec<usize> {
         .filter(|cell| section.distance[*cell] >= reach_mm)
         .collect();
     let step = ((wide.len() as Scalar / MOST_TRIED as Scalar).sqrt().ceil() as usize).max(1);
-    let widest =
-        (wide.iter().copied()).max_by(|a, b| section.distance[*a].total_cmp(&section.distance[*b]));
+    let widest = section.widest_cell(&wide);
     (wide.iter().copied())
         .filter(|cell| {
             let (row, column) = (cell / section.width, cell % section.width);
@@ -123,7 +122,7 @@ mod tests {
     fn long_face() -> Section {
         let plane = Plane::at(Vec3::Z, 5.0).expect("+Z is a direction");
         let halves = cut(&cuboid(Vec3::ZERO, Vec3::new(40.0, 10.0, 10.0)), plane);
-        Section::of(&halves, plane, 0.25).expect("the cut crosses the box")
+        Section::of(&halves, plane).expect("the cut crosses the box")
     }
 
     fn room() -> Room {
@@ -187,7 +186,7 @@ mod tests {
     fn a_small_place_that_takes_a_spot_is_found_past_a_rim_that_does_not() {
         let plane = Plane::at(Vec3::Z, 5.0).expect("+Z is a direction");
         let halves = cut(&cuboid(Vec3::ZERO, Vec3::new(40.0, 40.0, 10.0)), plane);
-        let section = Section::of(&halves, plane, 0.25).expect("the cut crosses the box");
+        let section = Section::of(&halves, plane).expect("the cut crosses the box");
         let cells = &section.cells_by_piece()[0];
         let frame = section.frame;
         let middle = Vec2::splat(20.0);

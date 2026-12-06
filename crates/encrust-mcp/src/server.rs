@@ -313,8 +313,9 @@ impl Server {
     }
 
     /// Sets the model's size and the modelling done to it — combined with others, labelled,
-    /// cut with a joint, split, a part cut off — and a texture pressed in; checks the result. `models[].joint`
-    /// says what of a cut's joint is not as asked, and the sizes that fit.
+    /// cut with a joint, split, a part cut off — and a texture pressed in; checks the result.
+    /// `models[].joint` says what of a cut's joint is not as asked, and the sizes that fit;
+    /// `models[].parts_cut` which loops cut nothing and how many seams were left plain.
     #[tool(annotations(
         read_only_hint = false,
         destructive_hint = false,

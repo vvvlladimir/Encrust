@@ -57,6 +57,7 @@ impl From<Keep> for core_edit::Keep {
     clap::ArgGroup::new("cutting").multiple(false)
         .args(["cut", "cut_loop", "cut_knife", "cut_through", "parts", "parts_loops"])
 ))]
+#[command(group(clap::ArgGroup::new("pressed").args(["cut_knife", "cut_through"])))]
 pub struct ModelArgs {
     /// Combine every model on the command line into one.
     #[arg(long, value_enum, value_name = "OP")]
@@ -106,8 +107,8 @@ pub struct ModelArgs {
     #[arg(long, value_name = "AXIS:MM", value_parser = cut_at, allow_hyphen_values = true)]
     pub cut: Option<(Axis, Scalar)>,
 
-    /// Cut off what a closed loop of points on the model closes round, along the sheet
-    /// spanned over it: "X,Y,Z X,Y,Z …", plate millimetres, walked over the surface.
+    /// Cut off what a closed loop of points on the model closes round, along the loop itself
+    /// and capped: "X,Y,Z X,Y,Z …", plate millimetres, walked over the surface.
     #[arg(long, value_name = "POINTS", value_parser = points, allow_hyphen_values = true)]
     pub cut_loop: Option<Points>,
 
@@ -124,7 +125,8 @@ pub struct ModelArgs {
     pub cut_through: Option<Points>,
 
     /// The way the line of --cut-knife or --cut-through is seen and pressed through.
-    #[arg(long, value_name = "DX,DY,DZ", value_parser = point, allow_hyphen_values = true)]
+    #[arg(long, value_name = "DX,DY,DZ", value_parser = point, allow_hyphen_values = true,
+          requires = "pressed")]
     pub cut_toward: Option<Vec3>,
 
     /// Cut the model into the parts it paints into, each along a loop round where it joins the

@@ -102,12 +102,10 @@ impl<'a> PegSite<'a> {
     /// `face` read, or none where the cut left no cap.
     pub fn of(face: Face<'a>) -> Option<Self> {
         let plane = face.seam.plane;
-        let outside = face.solid.map(|solid| core_geometry::cut(solid, plane));
-        let whole = outside.as_ref().unwrap_or(face.cut);
-        let section = Section::of(whole, plane, Scalar::MAX)?;
+        let section = face.outside_section()?;
         let printed = face
             .solid
-            .and_then(|_| Section::of(face.cut, plane, Scalar::MAX));
+            .and_then(|_| Section::of(face.cut, plane));
         let shell = face.solid.map(|_| face.probes.printed(face.printed));
         let context = Context {
             frame: section.frame,
@@ -199,9 +197,8 @@ impl<'a> PegSite<'a> {
 
     /// `fixing` as asked, in the widest place of a piece that takes none.
     fn refused(&self, cells: &[usize], fixing: &Fixing) -> Option<Placed> {
-        let depth = |cell: &usize| self.section.distance[*cell];
-        let widest = cells.iter().max_by(|a, b| depth(a).total_cmp(&depth(b)))?;
-        Some(self.unfitted(self.section.point(*widest), fixing))
+        let widest = self.section.widest_cell(cells)?;
+        Some(self.unfitted(self.section.point(widest), fixing))
     }
 
     /// `fixing` set down on the seam at `point`, whether it fits there or not.
@@ -295,8 +292,7 @@ struct Context<'a> {
 impl Context<'_> {
     /// The fixing a spot takes, sized to the material either side of it, or `None`.
     fn fit(&self, point: Vec2, fixing: &Fixing) -> Option<Placed> {
-        let on_plane = self.frame.lift(point);
-        let at = on_plane + self.frame.normal * self.seam.height_at(on_plane);
+        let at = self.seam.onto(self.frame.lift(point));
         let into = [-self.frame.normal, self.frame.normal];
         let rise_mm = self.rise(point, at, fixing);
         let sounded = |direction| self.depth(&self.material, at, direction, fixing);

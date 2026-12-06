@@ -178,3 +178,44 @@ fn loops_are_written_only_of_a_cut_into_parts_found() {
     assert!(!output.status.success());
     assert!(stderr(&output).contains("--parts"), "{}", stderr(&output));
 }
+
+#[test]
+fn a_cut_into_parts_says_in_json_what_it_came_to() {
+    let path = write_box_stl("model-parts-json", 16.0, 12, 0);
+    let ring = |z: f32| format!("[[0,0,{z}],[16,0,{z}],[16,16,{z}],[0,16,{z}]]");
+    let loops = format!("[[{}], [{}]]", ring(5.0), ring(11.0));
+    let output = estimate(&[
+        "--json",
+        path.to_str().expect("a UTF-8 path"),
+        "--standard-machine",
+        "--parts-loops",
+        &loops,
+        "--arrange",
+    ]);
+    succeeded(&output);
+    let report = json(&output);
+    let models = report["models"].as_array().expect("a model a part");
+    assert_eq!(models.len(), 3, "two loops cut the box in three");
+    for model in models {
+        let cut = &model["parts_cut"];
+        assert_eq!(cut["pieces"].as_array().map(Vec::len), Some(3), "{model}");
+        assert_eq!(cut["failed_loops"], serde_json::json!([]), "{model}");
+    }
+}
+
+#[test]
+fn loops_are_written_of_one_model_only() {
+    let first = write_box_stl("model-parts-out-first", 16.0, 12, 0);
+    let second = write_box_stl("model-parts-out-second", 16.0, 12, 0);
+    let (output, _) = shaped(
+        "parts-out-two",
+        &[&first, &second],
+        &["--parts", "low", "--parts-loops-out", "loops.json"],
+    );
+    assert!(!output.status.success());
+    assert!(
+        stderr(&output).contains("the loops of one model, and there are 2"),
+        "{}",
+        stderr(&output)
+    );
+}

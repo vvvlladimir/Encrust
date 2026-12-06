@@ -63,6 +63,6 @@ way 0471 already tried.
 
 ### The option that won, and what it costs
 
-The cone walk sorts the seam's normals at each step: 96 sorts of a few thousand normals, some
-milliseconds a seam. A larger peg needs more depth, so a thin part may keep a narrower peg than
+The cone walk selects among the seam's normals at each step: 96 linear selections of a few
+thousand normals, some milliseconds a seam. A larger peg needs more depth, so a thin part may keep a narrower peg than
 before.

@@ -22,6 +22,8 @@ pub fn notice_go(
 ) -> egui::Response {
     let shown = notice_frame(ui, glyph, tint, (title, why));
     let response = ui.interact(shown.rect, shown.id, egui::Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title));
+    crate::ui::widgets::focus_ring(ui, &response, theme::R_CONTROL);
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 

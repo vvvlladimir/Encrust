@@ -1,7 +1,7 @@
 //! Where a joint on a loop's seam reads the halves, and whether a change comes there.
 
 use core_edit::CutLine;
-use core_geometry::{Scalar, Vec3};
+use core_geometry::{Scalar, Vec3, loop_vector_area};
 
 /// How far round its seam a joint on a loop reaches into the halves: an automatic peg is at most
 /// 1.2 radii wide and twice that long (`docs/design/joints.md`), and a margin for the clearance.
@@ -47,12 +47,7 @@ pub(super) fn near(rings: &[CutLine], line: &[CutLine]) -> bool {
 
 /// The middle of `points` and the way their vector area faces, unit.
 fn plane_of(points: &[Vec3]) -> Option<(Vec3, Vec3)> {
-    let middle = mean_of(points)?;
-    let next = points.iter().cycle().skip(1);
-    let area: Vec3 = (points.iter().zip(next))
-        .map(|(a, b)| (*a - middle).cross(*b - middle))
-        .sum();
-    Some((middle, area.try_normalize()?))
+    Some((mean_of(points)?, loop_vector_area(points).try_normalize()?))
 }
 
 fn mean_of(points: &[Vec3]) -> Option<Vec3> {

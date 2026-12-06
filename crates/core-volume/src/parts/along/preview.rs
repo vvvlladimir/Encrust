@@ -2,7 +2,8 @@
 //! while the line is drawn (`docs/design/cutting.md`, "Preview").
 
 use core_geometry::{
-    CutLine, DEFAULT_WELD_TOLERANCE, LineShape, Mesh, Vec3, Welded, Winding, weld,
+    CutLine, DEFAULT_WELD_TOLERANCE, LineShape, Mesh, Vec3, Welded, Winding, in_canonical_order,
+    weld,
 };
 use rayon::prelude::*;
 
@@ -26,14 +27,16 @@ pub struct LinePreview {
 /// any other line's by whether a face's centre lies inside its cutter.
 ///
 /// [`VolumeError::CutLine`] where the line cannot cut, [`VolumeError::EmptyMesh`] for no
-/// faces, [`VolumeError::CutMissed`] where a loop cuts nothing off, [`VolumeError::Csg`] where
-/// the model is open on it and [`VolumeError::Cancelled`] when `cancel` gives up.
+/// faces, [`VolumeError::CutMissed`] where a loop cuts nothing off, [`VolumeError::CutOpen`]
+/// where the model is open on it and [`VolumeError::Cancelled`] when `cancel` gives up.
 pub fn preview_along(
     mesh: &Mesh,
     line: &CutLine,
     cancel: Cancel<'_>,
 ) -> Result<LinePreview, VolumeError> {
-    let welded = weld(mesh, DEFAULT_WELD_TOLERANCE);
+    // Ordered as `cut_along` orders it, so a loop breaks ties as the cut will.
+    let (ordered, was) = in_canonical_order(mesh);
+    let welded = weld(&ordered, DEFAULT_WELD_TOLERANCE);
     if welded.mesh.faces.is_empty() {
         return Err(VolumeError::EmptyMesh);
     }
@@ -48,8 +51,13 @@ pub fn preview_along(
         let part = inside_cutter(&welded, line, cancel)?;
         (part, Mesh::default(), line.points.clone())
     };
+    let mut part_faces: Vec<usize> = (original_faces(ordered.faces.len(), &welded.dropped, &part))
+        .into_iter()
+        .map(|face| was[face] as usize)
+        .collect();
+    part_faces.sort_unstable();
     Ok(LinePreview {
-        part_faces: original_faces(mesh.faces.len(), &welded.dropped, &part),
+        part_faces,
         film,
         line,
     })

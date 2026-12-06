@@ -29,8 +29,11 @@ pub struct Segmentation {
 /// How many parts a painting comes to: the fewest, the middle or the most it offers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PartCount {
+    /// The lowest of the three counts the spectrum offers.
     Fewest,
+    /// The count between the lowest and the highest.
     Middle,
+    /// The highest of the three counts.
     Most,
 }
 

@@ -283,10 +283,7 @@ fn an_open_mesh_is_refused_by_a_loop_across_its_hole() {
         .expect("a bar has walls");
     bar.faces.remove(wall);
     let error = along(&bar, round(0.0, 0.0, 5.0, 30.0, 16), LineShape::Loop).expect_err("open");
-    assert!(
-        matches!(error, VolumeError::Csg(CsgError::NotSolid(_))),
-        "{error:?}"
-    );
+    assert!(matches!(error, VolumeError::CutOpen), "{error:?}");
 }
 
 #[test]

@@ -1,7 +1,12 @@
 //! A cap whose rim is the line walked, off the sheet: its inner points carried off the sheet
 //! with the rim, faired, and kept under the surface beside the rim.
 
+use std::iter::Sum;
+use std::ops::{AddAssign, Div, Mul, Sub};
+
 use crate::{FastMap, Scalar, Vec3};
+
+use super::fit::neighbours;
 
 /// Rounds of over-relaxed averaging at most, as many as the sheet settles in.
 const SWEEPS: usize = 400;
@@ -20,45 +25,13 @@ pub(super) fn lifts(
     (first_made, made): (u32, usize),
     rim_mm: impl Fn(u32) -> Scalar,
 ) -> Vec<Scalar> {
-    let mut rim: FastMap<u32, Scalar> = FastMap::default();
-    let mut beside: Vec<Vec<u32>> = vec![Vec::new(); made];
-    for face in faces {
-        for side in 0..3 {
-            let (at, other) = (face[side], face[(side + 1) % 3]);
-            for (from, to) in [(at, other), (other, at)] {
-                match from.checked_sub(first_made) {
-                    Some(inner) => beside[inner as usize].push(to),
-                    None => {
-                        rim.entry(from).or_insert_with(|| rim_mm(from));
-                    }
-                }
-            }
-        }
-    }
+    let beside = neighbours(faces, first_made, made);
+    let rim = rim_of(&beside, first_made, rim_mm);
     let mut lift = vec![0.0; made];
     if rim.values().all(|mm| mm.abs() < SETTLED_MM) {
         return lift;
     }
-    for _ in 0..SWEEPS {
-        let mut moved: Scalar = 0.0;
-        for inner in 0..made {
-            let around = &beside[inner];
-            if around.is_empty() {
-                continue;
-            }
-            let height = |at: u32| match at.checked_sub(first_made) {
-                Some(inner) => lift[inner as usize],
-                None => rim.get(&at).copied().unwrap_or_default(),
-            };
-            let mean = around.iter().map(|at| height(*at)).sum::<Scalar>() / around.len() as Scalar;
-            let step = OMEGA * (mean - lift[inner]);
-            lift[inner] += step;
-            moved = moved.max(step.abs());
-        }
-        if moved < SETTLED_MM {
-            break;
-        }
-    }
+    relaxed(&beside, (first_made, &mut lift), &rim, Scalar::abs);
     lift
 }
 
@@ -70,21 +43,31 @@ pub(super) fn faired(
     (first_made, made): (u32, &mut [Vec3]),
     rim: impl Fn(u32) -> Vec3,
 ) {
-    let mut beside: Vec<Vec<u32>> = vec![Vec::new(); made.len()];
-    let mut held: FastMap<u32, Vec3> = FastMap::default();
-    for face in faces {
-        for side in 0..3 {
-            let (at, other) = (face[side], face[(side + 1) % 3]);
-            for (from, to) in [(at, other), (other, at)] {
-                match from.checked_sub(first_made) {
-                    Some(inner) => beside[inner as usize].push(to),
-                    None => {
-                        held.entry(from).or_insert_with(|| rim(from));
-                    }
-                }
-            }
-        }
+    let beside = neighbours(faces, first_made, made.len());
+    let held = rim_of(&beside, first_made, rim);
+    relaxed(&beside, (first_made, made), &held, Vec3::length);
+}
+
+/// What `rim` reads at each point before `first_made` beside an inner one.
+fn rim_of<T>(beside: &[Vec<u32>], first_made: u32, rim: impl Fn(u32) -> T) -> FastMap<u32, T> {
+    let mut held = FastMap::default();
+    for at in beside.iter().flatten().filter(|at| **at < first_made) {
+        held.entry(*at).or_insert_with(|| rim(*at));
     }
+    held
+}
+
+/// `made`, numbered from `first_made`, each over-relaxed toward the mean of those `beside` it,
+/// `held` read for the rest, until no round moves one by `SETTLED_MM` as `size` measures it.
+fn relaxed<T>(
+    beside: &[Vec<u32>],
+    (first_made, made): (u32, &mut [T]),
+    held: &FastMap<u32, T>,
+    size: impl Fn(T) -> Scalar,
+) where
+    T: Copy + Default + Sum + Sub<Output = T> + Div<Scalar, Output = T>,
+    T: Mul<Scalar, Output = T> + AddAssign,
+{
     for _ in 0..SWEEPS {
         let mut moved: Scalar = 0.0;
         for inner in 0..made.len() {
@@ -92,14 +75,14 @@ pub(super) fn faired(
             if around.is_empty() {
                 continue;
             }
-            let point = |at: u32| match at.checked_sub(first_made) {
+            let value = |at: u32| match at.checked_sub(first_made) {
                 Some(other) => made[other as usize],
                 None => held.get(&at).copied().unwrap_or_default(),
             };
-            let mean = around.iter().map(|at| point(*at)).sum::<Vec3>() / around.len() as Scalar;
+            let mean = around.iter().map(|at| value(*at)).sum::<T>() / around.len() as Scalar;
             let step = (mean - made[inner]) * OMEGA;
             made[inner] += step;
-            moved = moved.max(step.length());
+            moved = moved.max(size(step));
         }
         if moved < SETTLED_MM {
             break;

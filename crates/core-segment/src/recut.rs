@@ -5,8 +5,8 @@ use std::collections::VecDeque;
 use std::ops::ControlFlow;
 
 use core_geometry::{
-    Adjacency, Bvh, Components, FastMap, FastSet, Mat4, Mesh, Scalar, SurfacePoint, Vec3,
-    cell_of_point, cells_around, surface_path,
+    Adjacency, Bvh, Components, FastMap, FastSet, Mat4, Mesh, Scalar, SurfacePoint, Triangle,
+    Vec3, cell_of_point, cells_around, surface_path,
 };
 
 /// No side yet: a face the new line crosses, or one of a part cut off before.
@@ -18,6 +18,11 @@ const LEAKED: f64 = 0.98;
 
 /// The least cell of the grid a moved cut's old points are matched to the border in, mm.
 const MIN_CELL_MM: Scalar = 1e-3;
+
+/// Times the grid is widened, by [`WIDENED`] each, where no corner lies a cell from a moved
+/// cut's old points.
+const WIDENINGS: usize = 4;
+const WIDENED: Scalar = 4.0;
 
 /// A cut that was moved.
 #[derive(Debug, Clone, PartialEq)]
@@ -123,12 +128,19 @@ impl Sides<'_> {
     }
 
     /// The corner of `corners`, ends of `edges`, nearest a point the cut ran along, through a
-    /// grid an edge long: those points lie on the border, so one is always a cell away.
+    /// grid an edge long: those points lie on the border, so one is a cell away.
     fn nearest_corner(&self, edges: &[[u32; 2]], corners: &[u32]) -> Option<u32> {
         let longest = edges
             .iter()
             .map(|[from, to]| self.at(*from).distance(self.at(*to)));
-        let cell_mm = longest.fold(MIN_CELL_MM, Scalar::max);
+        let edge_mm = longest.fold(MIN_CELL_MM, Scalar::max);
+        (0..WIDENINGS).find_map(|widened| {
+            let cell_mm = edge_mm * WIDENED.powi(widened as i32);
+            self.nearest_in_grid(corners, cell_mm)
+        })
+    }
+
+    fn nearest_in_grid(&self, corners: &[u32], cell_mm: Scalar) -> Option<u32> {
         let mut grid: FastMap<[i32; 3], Vec<u32>> = FastMap::default();
         for corner in corners {
             let cell = cell_of_point(self.at(*corner), cell_mm);
@@ -139,11 +151,7 @@ impl Sides<'_> {
             cells.filter_map(|cell| grid.get(&cell)).flatten().copied()
         };
         let off = |was: &Vec3, at: u32| (was.distance_squared(self.at(at)), at);
-        let gridded = (self.cut.was.iter()).flat_map(|was| near(was).map(move |at| off(was, at)));
-        nearest(gridded).or_else(|| {
-            let every = self.cut.was.iter();
-            nearest(every.flat_map(|was| corners.iter().map(move |at| off(was, *at))))
-        })
+        nearest((self.cut.was.iter()).flat_map(|was| near(was).map(move |at| off(was, at))))
     }
 
     /// The faces the new line crosses, an arc's carried on to the parts gone.
@@ -230,7 +238,7 @@ impl Sides<'_> {
             while let Some(face) = waiting.pop() {
                 let outside = usize::from(self.part_of_face[face] != self.cut.part);
                 let [a, b, c] = self.read.0.faces[face].map(|corner| self.at(corner));
-                area[outside] += f64::from((b - a).cross(c - a).length()) / 2.0;
+                area[outside] += f64::from(Triangle::new(a, b, c).area());
                 for other in self.neighbours(face) {
                     if self.in_play[other]
                         && !walls[other]

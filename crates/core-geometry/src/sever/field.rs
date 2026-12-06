@@ -3,7 +3,9 @@
 
 use rayon::prelude::*;
 
-use crate::{Aabb, BoundingVolume, Bvh, FastMap, Mesh, Scalar, Vec3, Winding, aabb_of};
+use crate::{Aabb, Bvh, Mesh, Scalar, Vec3, Winding, aabb_of};
+
+use super::region::{faces_in_box, taken};
 
 /// Cells along the longest side of the box at most.
 const CELLS: Scalar = 64.0;
@@ -20,6 +22,13 @@ const CARRIED: usize = 3;
 /// How far past the loop the box reaches, of the loop's own size, and in cells at least.
 const MARGIN_SHARE: Scalar = 0.35;
 const MARGIN_CELLS: Scalar = 3.0;
+
+/// Cells past the box the surface the field reads is taken from.
+const SURFACE_CELLS: Scalar = 2.0;
+
+/// How far past the loop's box, of its longest side, the field and the surface it reads reach.
+pub(super) const REACH_SHARE: Scalar =
+    MARGIN_SHARE + (MARGIN_CELLS + SURFACE_CELLS) * (1.0 + 2.0 * MARGIN_SHARE) / CELLS;
 
 /// The field on a grid of cells, their centres from `origin` a cell apart.
 pub(super) struct Field {
@@ -57,7 +66,7 @@ impl Field {
             values: Vec::new(),
             nearest: Vec::new(),
         };
-        let near = Near::of(mesh, is_part, &field.bounds(2.0 * cell_mm));
+        let near = Near::of(mesh, is_part, &field.bounds(SURFACE_CELLS * cell_mm));
         let cells: Vec<Cell> = (0..field.count())
             .into_par_iter()
             .map(|at| {
@@ -301,22 +310,11 @@ struct Near {
 
 impl Near {
     fn of(mesh: &Mesh, is_part: &[bool], bounds: &Aabb) -> Self {
-        let mut landed: FastMap<u32, u32> = FastMap::default();
-        let mut near = Mesh::default();
-        let mut value = Vec::new();
-        for (face, corners) in mesh.faces.iter().enumerate() {
-            if !mesh.face_aabb(face).intersects(bounds) {
-                continue;
-            }
-            let ids = corners.map(|corner| {
-                *landed.entry(corner).or_insert_with(|| {
-                    near.vertices.push(mesh.vertices[corner as usize]);
-                    (near.vertices.len() - 1) as u32
-                })
-            });
-            near.faces.push(ids);
-            value.push(if is_part[face] { 1.0 } else { 0.0 });
-        }
+        let faces = faces_in_box(mesh, bounds);
+        let (near, _) = taken(mesh, &faces);
+        let value = (faces.iter())
+            .map(|face| if is_part[*face] { 1.0 } else { 0.0 })
+            .collect();
         let bvh = Bvh::build(&near);
         Self {
             mesh: near,

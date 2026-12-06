@@ -3,14 +3,17 @@
 
 use rayon::prelude::*;
 
-use crate::{Aabb, BoundingVolume, Bvh, Components, FastMap, Mesh, Scalar, Vec3, Winding, aabb_of};
+use crate::{
+    Aabb, BoundingVolume, Bvh, Components, FastMap, Mesh, Scalar, Vec3, Winding, aabb_of, point_key,
+};
 
+use super::field;
 use super::halves::edges_by_lower_end;
 use super::{Line, SeverError, Severed, severed_with};
 
-/// How far the region reaches past the loop's box: of the loop's longest side, and in mm. The
-/// cap's field reaches 0.43 of it and two of its cells past that.
-const REACH_SHARE: Scalar = 0.6;
+/// How far the region reaches past the loop's box: a quarter past what the cap's field reads,
+/// of the loop's longest side, and a further mm.
+const REACH_SHARE: Scalar = 1.25 * field::REACH_SHARE;
 const REACH_MM: Scalar = 1.0;
 
 /// A region holding more of the faces than this is no saving: the whole is cut instead.
@@ -22,18 +25,18 @@ pub(super) fn on_region(mesh: &Mesh, bvh: &Bvh, line: Line<'_>) -> Option<Severe
     let reach = reach_of(line.points)?;
     let mut near = Vec::new();
     bvh.faces_meeting(&reach, &mut near);
-    let mut inside = vec![false; mesh.faces.len()];
-    let mut count = 0;
-    for face in near {
-        if mesh.face_aabb(face as usize).intersects(&reach) {
-            inside[face as usize] = true;
-            count += 1;
-        }
-    }
-    if count == 0 || count * MOST_SHARE > mesh.faces.len() {
+    let mut faces: Vec<usize> = (near.into_iter().map(|face| face as usize))
+        .filter(|face| mesh.face_aabb(*face).intersects(&reach))
+        .collect();
+    if faces.is_empty() || faces.len() * MOST_SHARE > mesh.faces.len() {
         return None;
     }
-    let (region, faces, landed) = taken(mesh, &inside);
+    faces.sort_unstable();
+    let mut inside = vec![false; mesh.faces.len()];
+    for face in &faces {
+        inside[*face] = true;
+    }
+    let (region, landed) = taken(mesh, &faces);
     let became = |corner: u32| landed.get(corner as usize).copied().unwrap_or(u32::MAX);
     let crossed: Vec<Option<[u32; 2]>> = (0..line.points.len())
         .map(|at| {
@@ -66,13 +69,20 @@ fn reach_of(points: &[Vec3]) -> Option<Aabb> {
     Some(Aabb::new(low - room, high + room))
 }
 
-/// The faces `inside` says as a mesh of their own, sharing their points, with the face of
-/// `mesh` each is and the point each of `mesh` became, `u32::MAX` for none; faces and points
-/// keep their order, so ties fall as on the whole.
-fn taken(mesh: &Mesh, inside: &[bool]) -> (Mesh, Vec<usize>, Vec<u32>) {
-    let faces: Vec<usize> = (0..mesh.faces.len()).filter(|face| inside[*face]).collect();
+/// The faces of `mesh` whose boxes meet `bounds`, ascending.
+pub(super) fn faces_in_box(mesh: &Mesh, bounds: &Aabb) -> Vec<usize> {
+    (0..mesh.faces.len())
+        .into_par_iter()
+        .filter(|face| mesh.face_aabb(*face).intersects(bounds))
+        .collect()
+}
+
+/// `faces`, ascending, as a mesh of their own sharing their points, with the point each of
+/// `mesh` became, `u32::MAX` for none; faces and points keep their order, so ties fall as on
+/// the whole.
+pub(super) fn taken(mesh: &Mesh, faces: &[usize]) -> (Mesh, Vec<u32>) {
     let mut landed = vec![u32::MAX; mesh.vertices.len()];
-    for face in &faces {
+    for face in faces {
         for corner in mesh.faces[*face] {
             landed[corner as usize] = 0;
         }
@@ -89,7 +99,7 @@ fn taken(mesh: &Mesh, inside: &[bool]) -> (Mesh, Vec<usize>, Vec<u32>) {
     region.faces = (faces.iter())
         .map(|face| mesh.faces[*face].map(|corner| landed[corner as usize]))
         .collect();
-    (region, faces, landed)
+    (region, landed)
 }
 
 /// The mesh a region was taken from, and which of its faces the region holds.
@@ -189,8 +199,7 @@ impl Whole<'_> {
         } = half;
         let mut at: FastMap<[u32; 3], u32> = FastMap::default();
         for (index, vertex) in vertices.iter().enumerate() {
-            at.entry(vertex.to_array().map(f32::to_bits))
-                .or_insert(index as u32);
+            at.entry(point_key(*vertex)).or_insert(index as u32);
         }
         let caps = faces.split_off(faces.len() - cap.min(faces.len()));
         let mut landed = vec![u32::MAX; self.mesh.vertices.len()];
@@ -199,12 +208,10 @@ impl Whole<'_> {
                 let slot = &mut landed[corner as usize];
                 if *slot == u32::MAX {
                     let point = self.mesh.vertices[corner as usize];
-                    *slot = *at
-                        .entry(point.to_array().map(f32::to_bits))
-                        .or_insert_with(|| {
-                            vertices.push(point);
-                            (vertices.len() - 1) as u32
-                        });
+                    *slot = *at.entry(point_key(point)).or_insert_with(|| {
+                        vertices.push(point);
+                        (vertices.len() - 1) as u32
+                    });
                 }
                 *slot
             });

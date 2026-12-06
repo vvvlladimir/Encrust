@@ -19,6 +19,13 @@ use crate::measure::Snap;
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
 use crate::status::Status;
 
+/// Model `id` on the plate, for a cut to be made on.
+fn cut_object(scene: &Scene, id: ObjectId) -> Result<&SceneObject> {
+    scene
+        .get(id)
+        .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))
+}
+
 mod fitting;
 pub mod joint_notes;
 mod landing;
@@ -131,9 +138,7 @@ impl CutTool {
     /// Starts cutting one model in two off the drawing thread; [`CutTool::poll`] puts the
     /// halves in its place: new geometry, its holes cut into it, with no supports.
     pub fn start(&mut self, scene: &Scene, id: ObjectId) -> Result<()> {
-        let object = scene
-            .get(id)
-            .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
+        let object = cut_object(scene, id)?;
         if self.plane(object).is_none() {
             return Err(anyhow!(tr!("cut-no-direction")));
         }
@@ -150,9 +155,7 @@ impl CutTool {
     /// Starts the cut `asked` describes on one model, as [`CutTool::start`] does, whatever the
     /// panel is set to: what an edit handed over the window link asks (ADR 0456).
     pub fn start_asked(&mut self, scene: &Scene, id: ObjectId, asked: CutAsked) -> Result<()> {
-        let object = scene
-            .get(id)
-            .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
+        let object = cut_object(scene, id)?;
         let (keep, joints) = (asked.keep, asked.joints.clone());
         let plane = Some((asked.axis, asked.at_mm));
         let job = spawn_cut(CutRequest {
@@ -173,9 +176,7 @@ impl CutTool {
     /// Starts cutting one model along the line drawn on it off the drawing thread, as
     /// [`CutTool::start`] cuts by the plane.
     pub fn start_line(&mut self, scene: &Scene, id: ObjectId) -> Result<()> {
-        let object = scene
-            .get(id)
-            .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
+        let object = cut_object(scene, id)?;
         let line = (self.line)
             .cut_line(object, &self.state.line)
             .ok_or_else(|| anyhow!(tr!("cut-line-unfinished")))?;
@@ -196,9 +197,7 @@ impl CutTool {
         id: ObjectId,
         asked: LineCutAsked,
     ) -> Result<()> {
-        let object = scene
-            .get(id)
-            .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
+        let object = cut_object(scene, id)?;
         let (keep, joints) = (asked.keep, asked.joints);
         let job = spawn_cut_along(LineCutRequest {
             id,

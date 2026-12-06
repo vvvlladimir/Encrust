@@ -6,7 +6,7 @@ use crate::panels::Window;
 use crate::repair::{Picking, RepairMode};
 use crate::ui::theme;
 
-use super::overlays::projector;
+use super::overlays::{projector, segment_distance};
 
 /// Points from the cursor an open edge may pass and still be the one a click picks.
 const EDGE_REACH_POINTS: f32 = 10.0;
@@ -174,13 +174,6 @@ fn open_edges(window: &Window) -> Highlight {
             width: theme::MARK_LINE_W,
         }],
     }
-}
-
-/// Points from `point` to the segment from `a` to `b` on the screen.
-pub(super) fn segment_distance(point: egui::Pos2, a: egui::Pos2, b: egui::Pos2) -> f32 {
-    let along = b - a;
-    let share = ((point - a).dot(along) / along.length_sq().max(f32::EPSILON)).clamp(0.0, 1.0);
-    (a + along * share).distance(point)
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use core_edit::{CutLine, Joints, Keep, ObjectId};
+use core_edit::{CutLine, Edit, Joints, Keep, ObjectId};
 use core_engine::project::hollow_of;
 use core_geometry::{Mesh, Vec3};
 use core_joint::{CutJoined, Joinable, Joined, JointError, join_along, joinable_along};
@@ -65,7 +65,9 @@ pub(crate) fn line_cut(
     cut_along(printed, line, cancel).map_err(|error| match error {
         VolumeError::CutMissed => ApplyError::LineMissed(id),
         VolumeError::CutLine(why) => ApplyError::BadLine { object: id, why },
-        VolumeError::Csg(CsgError::NotSolid(_)) => ApplyError::NotSolid(id),
+        VolumeError::Csg(CsgError::NotSolid(_)) | VolumeError::CutOpen => {
+            ApplyError::NotSolid(id)
+        }
         other => ApplyError::of_volume(id, other),
     })
 }
@@ -108,6 +110,28 @@ pub struct LineAsked<'a> {
     pub keep: Keep,
     pub joints: Joints,
     pub lay_flat: bool,
+}
+
+impl<'a> LineAsked<'a> {
+    /// What a cut along a line asks; `None` for any other edit.
+    pub fn of(edit: &'a Edit) -> Option<Self> {
+        let Edit::CutAlong {
+            line,
+            keep,
+            joints,
+            lay_flat,
+            ..
+        } = edit
+        else {
+            return None;
+        };
+        Some(Self {
+            line,
+            keep: *keep,
+            joints: joints.clone(),
+            lay_flat: *lay_flat,
+        })
+    }
 }
 
 /// Replaces `id` by the sides of its cut along a line that `asked` keeps, joined as it asks.

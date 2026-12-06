@@ -130,12 +130,16 @@ impl PartsTool {
 
     /// What cut `index` takes of the kind `joints` is set to; it may be a step behind its sizes.
     pub fn fit_of(&self, index: usize, joints: &Joints) -> Option<&FitRead> {
-        let (read_for, read) = self.fits.read.as_ref()?.1.get(index)?;
+        let (asked, reads) = self.fits.read.as_ref()?;
+        let line = self.cuts.get(index)?.rings();
+        let (read_for, read) =
+            (asked.loops.get(index) == Some(&line)).then(|| reads.get(index))??;
         (read_for.kind == joints.kind).then_some(read)
     }
 }
 
-fn with_drift(joints: &Joints, drift: Drift) -> Joints {
+/// `joints` on the resin in hand, which opens every joint alike, a cut's own among them.
+pub(super) fn with_drift(joints: &Joints, drift: Drift) -> Joints {
     Joints {
         drift,
         ..joints.clone()

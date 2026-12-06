@@ -5,6 +5,7 @@ use core_geometry::Scalar;
 use super::{JointKind, Joints};
 use crate::error::JointError;
 use crate::outline::inner_share;
+use crate::size::Size;
 
 /// How far a frustum's sides may lean in, degrees.
 pub const TAPER_DEG: RangeInclusive<Scalar> = 0.0..=45.0;
@@ -26,22 +27,22 @@ impl Joints {
         let Some(kind) = self.kind else {
             return Ok(());
         };
-        for (what, value_mm) in self.lengths(kind) {
+        for size in Size::of_kind(kind) {
+            let value_mm = size.of(self);
             if !value_mm.is_finite() || value_mm <= 0.0 {
+                let what = size.named();
                 return Err(JointError::BadSize { what, value_mm });
             }
         }
+        let clearance_mm = self.clearance_mm();
+        if !clearance_mm.is_finite() || clearance_mm < 0.0 {
+            let what = clearance_name(kind);
+            return Err(JointError::BadSize { what, value_mm: clearance_mm });
+        }
         let drift_mm = self.drift.fit_mm + self.drift.hole_mm;
-        for (what, value_mm) in [
-            (clearance_name(kind), self.clearance_mm()),
-            (
-                "fit drift",
-                if drift_mm.is_finite() { 0.0 } else { drift_mm },
-            ),
-        ] {
-            if !value_mm.is_finite() || value_mm < 0.0 {
-                return Err(JointError::BadSize { what, value_mm });
-            }
+        if !drift_mm.is_finite() {
+            let what = "fit drift";
+            return Err(JointError::BadSize { what, value_mm: drift_mm });
         }
         for (what, value, range) in self.ranges(kind) {
             if !range.contains(&value) {
@@ -50,38 +51,6 @@ impl Joints {
         }
         self.tipped(kind)?;
         self.gripped(kind)
-    }
-
-    /// Every length of `kind` that has to be above nought.
-    fn lengths(&self, kind: JointKind) -> Vec<(&'static str, Scalar)> {
-        let (pegs, cone) = (&self.pegs, &self.frustum.pegs);
-        match kind {
-            JointKind::Pins | JointKind::Dowels => vec![
-                ("peg diameter", pegs.diameter_mm),
-                ("peg length", pegs.length_mm),
-            ],
-            JointKind::Frustum => vec![
-                ("cone diameter", cone.diameter_mm),
-                ("cone height", cone.length_mm),
-            ],
-            JointKind::Magnets => vec![
-                ("magnet diameter", self.magnets.diameter_mm),
-                ("magnet thickness", self.magnets.thickness_mm),
-            ],
-            JointKind::Rod => vec![
-                ("rod diameter", self.rod.diameter_mm),
-                ("rod depth", self.rod.depth_mm),
-            ],
-            JointKind::Key => vec![
-                ("key width", self.key.width_mm),
-                ("key height", self.key.height_mm),
-            ],
-            JointKind::Dovetail => vec![
-                ("dovetail width", self.dovetail.width_mm),
-                ("dovetail depth", self.dovetail.depth_mm),
-            ],
-            JointKind::Ball => vec![("ball diameter", self.ball.diameter_mm)],
-        }
     }
 
     /// Every angle and share of `kind` with what it is held to.

@@ -46,3 +46,9 @@ A wedge thinner than that turns inside out, and crosses what it only touched.
 ### One depth under which crossing faces only touch
 
 A fold of no thickness reaches 0.35 mm: a depth that clears it hides models truly fused.
+
+### The option that won, and what it costs
+
+A cap is cleared after it is fitted, a pass over its triangles a cut, and a sheet that cannot
+be cleared costs a ring. Asking for shared room takes a depth query beside each crossing, and
+two bodies fused by less than 5 µm are taken to touch.

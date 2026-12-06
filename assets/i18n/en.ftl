@@ -321,10 +321,10 @@ cut-parts-done =
        *[other] Cut { $name } into { $count } parts
     }
 cut-parts-one = no cut took a part off { $name }; it is left whole
-cut-parts-failed =
+cut-parts-failed-which =
     { $count ->
-        [one] One cut took nothing off; its parts stay together.
-       *[other] { $count } cuts took nothing off; their parts stay together.
+        [one] Cut { $cuts } took nothing off; its parts stay together.
+       *[other] Cuts { $cuts } took nothing off; their parts stay together.
     }
 cut-parts-unjoined =
     { $count ->
@@ -390,6 +390,11 @@ cut-parts-too-big =
     { $count ->
         [one] One part does not fit the printer
        *[other] { $count } parts do not fit the printer
+    }
+cut-parts-too-big-which =
+    { $count ->
+        [one] Part { $parts }
+       *[other] Parts { $parts }
     }
 cut-parts-merge = Merge the selected parts
 cut-parts-brush = Paint by hand

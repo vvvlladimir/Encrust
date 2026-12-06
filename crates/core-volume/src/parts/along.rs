@@ -5,7 +5,6 @@ mod preview;
 
 use std::ops::ControlFlow;
 
-use core_csg::CsgError;
 use core_geometry::{
     Aabb, Adjacency, Bvh, CutLine, CutLineError, Cutter, DEFAULT_WELD_TOLERANCE, LineShape, Mat4,
     Mesh, Scalar, SeverError, Severed, SurfacePathError, SurfacePoint, Vec3, in_canonical_order,
@@ -36,12 +35,13 @@ pub struct LineCut {
 /// from point to point first.
 ///
 /// [`VolumeError::CutLine`] where the line cannot cut, [`VolumeError::CutMissed`] where it
-/// leaves nothing on one side, [`VolumeError::Csg`] where the model is open on the cut, or no
-/// solid the exact cut reads, and [`VolumeError::Cancelled`] when `cancel` gives up.
+/// leaves nothing on one side, [`VolumeError::CutOpen`] where a loop crosses a hole in the model,
+/// [`VolumeError::Csg`] where the exact cut reads no solid, and [`VolumeError::Cancelled`] when
+/// `cancel` gives up.
 pub fn cut_along(mesh: &Mesh, line: &CutLine, cancel: Cancel<'_>) -> Result<LineCut, VolumeError> {
     // A joint built on a piece reorders all of it, and the cut breaks ties by index; see
     // docs/design/segmentation.md, "In the window".
-    let welded = weld(&in_canonical_order(mesh), DEFAULT_WELD_TOLERANCE).mesh;
+    let welded = weld(&in_canonical_order(mesh).0, DEFAULT_WELD_TOLERANCE).mesh;
     let bounds = welded.aabb().ok_or(VolumeError::EmptyMesh)?;
     if let LineShape::Loop = line.shape {
         let (cut, _) = cut_round(&welded, &line.points, cancel)?;
@@ -97,7 +97,7 @@ fn cut_round(
         severed(welded, &bvh, &walked.points, &walked.crossed).map_err(|error| match error {
             SeverError::Line(why) => VolumeError::CutLine(why),
             SeverError::Missed => VolumeError::CutMissed,
-            SeverError::Open => CsgError::NotSolid(error.to_string()).into(),
+            SeverError::Open => VolumeError::CutOpen,
         })?;
     Ok((cut, walked.points))
 }

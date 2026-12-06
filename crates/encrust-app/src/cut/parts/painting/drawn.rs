@@ -67,12 +67,6 @@ impl Drawn {
         parts.chain(self.daubs.iter().map(|daub| (daub.label, &daub.patch)))
     }
 
-    /// The surface of part `label`, plate mm.
-    #[cfg(test)]
-    pub fn patch(&self, label: u32) -> Option<&Arc<Mesh>> {
-        self.parts.get(label as usize)?.patch.as_ref()
-    }
-
     /// Where part `label` meets the parts beside it, as pieces of line, plate mm.
     pub fn border(&self, label: u32) -> &[[Vec3; 2]] {
         (self.parts.get(label as usize)).map_or(&[], |part| &part.border)

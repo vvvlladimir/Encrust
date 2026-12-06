@@ -212,14 +212,6 @@ impl Painting {
         self.drawn.poll(read, self.changes, held)
     }
 
-    /// Reads what it is drawn as here and now.
-    #[cfg(test)]
-    pub fn refresh(&mut self) {
-        while self.poll_drawn(false) {
-            std::thread::yield_now();
-        }
-    }
-
     /// The part of every face, by label.
     pub fn part_of_face(&self) -> &[u32] {
         &self.part_of_face

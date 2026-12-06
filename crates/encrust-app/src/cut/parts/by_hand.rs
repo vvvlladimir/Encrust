@@ -4,7 +4,7 @@
 use core_geometry::Vec3;
 use core_joint::{JointKind, Joints};
 
-use super::{JointsFor, PartsStep, PartsTool};
+use super::{JointsFor, PartCut, PartsStep, PartsTool};
 use crate::job::FitRead;
 
 impl PartsTool {
@@ -14,7 +14,7 @@ impl PartsTool {
         let index = self.cuts.chosen?;
         let own = self.joints_for == JointsFor::Chosen && self.step == PartsStep::Joints;
         let spots = (self.own_joints(index)).is_some_and(stands_in_spots);
-        (own && spots && self.hand == Some(index)).then_some(index)
+        (own && spots && self.places_on(index)).then_some(index)
     }
 
     /// Whether cut `index`'s fixings may be put down by hand: its own joint stands in spots.
@@ -24,22 +24,21 @@ impl PartsTool {
 
     /// Whether cut `index`'s fixings are put down by hand.
     pub fn places_on(&self, index: usize) -> bool {
-        self.hand == Some(index)
+        self.cuts.get(index).is_some_and(PartCut::by_hand)
     }
 
     /// Puts cut `index`'s fixings down by hand, from where `joints` were last read to stand,
     /// or spreads them over its face again.
     pub fn place_by_hand(&mut self, index: usize, joints: &Joints, on: bool) {
         let at = match (on, self.fit_of(index, joints)) {
-            (false, _) => Vec::new(),
             (true, Some(FitRead::Fits(shown))) => (shown.fit.spots.iter())
                 .filter(|spot| spot.refused.is_none())
                 .map(|spot| spot.at_mm)
                 .collect(),
-            (true, _) => Vec::new(),
+            _ => Vec::new(),
         };
-        self.hand = on.then_some(index);
         self.set_spots(index, joints, at);
+        self.cuts.set_by_hand(index, on);
     }
 
     /// Where the fixings of the cut placed by hand stand, plate mm.
@@ -69,8 +68,10 @@ impl PartsTool {
                 spots.remove(index);
             }
         });
-        if self.spots().is_empty() {
-            self.hand = None;
+        if let Some(index) = self.placing_cut()
+            && self.spots().is_empty()
+        {
+            self.cuts.set_by_hand(index, false);
         }
     }
 
@@ -112,34 +113,17 @@ fn stands_in_spots(joints: &Joints) -> bool {
 #[cfg(test)]
 mod tests {
     use core_geometry::Vec3;
-    use core_joint::{JointKind, Refusal};
+    use core_joint::Refusal;
 
-    use crate::cut::parts::fixtures::{necked, scene_of};
-    use crate::cut::parts::{JointsFor, PartsStep};
-    use crate::cut::{CutMode, CutTool};
+    use crate::cut::CutTool;
+    use crate::cut::parts::JointsFor;
+    use crate::cut::parts::fixtures::{at_joints, settle};
     use crate::job::FitRead;
     use crate::scene::Scene;
-    use crate::status::Status;
-
-    fn settle(tool: &mut CutTool, scene: &mut Scene) {
-        while tool.poll(scene, &mut Status::default()) {
-            std::thread::yield_now();
-        }
-    }
 
     /// The necked body at the Joints step with dowels, the first cut that takes one chosen.
     fn chosen_with_dowels() -> (CutTool, Scene, usize) {
-        let (mut scene, id) = scene_of(necked());
-        let mut tool = CutTool {
-            mode: CutMode::Parts,
-            in_hand: true,
-            ..CutTool::default()
-        };
-        let object = scene.get(id).expect("the body is on the plate");
-        tool.parts.start_painting(object, tool.state.precision);
-        tool.state.joints.kind = Some(JointKind::Dowels);
-        tool.parts.step = PartsStep::Joints;
-        settle(&mut tool, &mut scene);
+        let (mut tool, scene, _) = at_joints();
         let stands = |read: &FitRead| matches!(read, FitRead::Fits(shown) if shown.fit.placed > 0);
         let index = (tool.parts.fits().position(stands)).expect("a ball's cut takes a dowel");
         tool.parts.choose_cut(index);
@@ -169,5 +153,22 @@ mod tests {
             tool.take_spot(0);
         }
         assert!(!tool.places(), "none left, they are spread again");
+    }
+
+    #[test]
+    fn placing_by_hand_stays_with_its_cut_when_another_is_taken_away() {
+        let (mut tool, _scene, index) = chosen_with_dowels();
+        let joints = tool.state.joints.clone();
+        tool.parts.place_by_hand(index, &joints, true);
+        let count = tool.parts.cuts.len();
+        let other = (0..count)
+            .find(|at| *at != index)
+            .expect("the necked body has two cuts");
+        tool.parts.remove_cut(other);
+        let now = if other < index { index - 1 } else { index };
+        let placed: Vec<usize> = (0..count - 1)
+            .filter(|at| tool.parts.places_on(*at))
+            .collect();
+        assert_eq!(placed, [now], "the cut placed by hand, where it now stands");
     }
 }

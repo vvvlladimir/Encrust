@@ -235,6 +235,7 @@ pub(crate) fn stage(
                 prepared: None,
                 recipe: None,
                 joint: None,
+                parts_cut: None,
                 placed: Some(object.transform),
             })
             .collect(),

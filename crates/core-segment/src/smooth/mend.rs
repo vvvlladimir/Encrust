@@ -48,21 +48,32 @@ pub(crate) fn mend(surface: &Surface, before: &[u32], mut after: Vec<u32>) -> Ve
         free[face] = true;
     }
     let original = after.clone();
-    while !loose.is_empty() {
-        let picks: Vec<(usize, u32)> = (loose.iter())
+    let mut waiting = loose;
+    // Each round settles a face or stops, so it ends within the loose faces' count.
+    while !waiting.is_empty() {
+        let picks: Vec<(usize, u32)> = (waiting.iter())
             .filter_map(|&face| {
                 taker(surface, face, &free, &after, original[face]).map(|label| (face, label))
             })
             .collect();
-        if picks.is_empty() {
-            break;
-        }
         for &(face, label) in &picks {
             (after[face], free[face]) = (label, false);
         }
-        loose.retain(|&face| free[face]);
+        waiting = beside_free(surface, &picks, &free);
     }
     after
+}
+
+/// The free faces beside those just `settled`: only they may find a taker they had not.
+fn beside_free(surface: &Surface, settled: &[(usize, u32)], free: &[bool]) -> Vec<usize> {
+    let mut beside: Vec<usize> = (settled.iter())
+        .flat_map(|(face, _)| surface.links_of(*face).iter())
+        .map(|link| link.face as usize)
+        .filter(|face| free[*face])
+        .collect();
+    beside.sort_unstable();
+    beside.dedup();
+    beside
 }
 
 /// The label across the longest edge of `face` to a settled face of another label than `own`.

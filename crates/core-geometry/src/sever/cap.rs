@@ -59,12 +59,22 @@ pub(super) fn cap(
     {
         return Ok(cap);
     }
+    on_sheet(split, (&rings, &segments), over, level)
+}
+
+/// The cap over `rings` filled on the sheet, or on their plane at `level` where they are flat.
+fn on_sheet(
+    split: &Split,
+    (rings, segments): (&[Vec<u32>], &[(u32, u32)]),
+    over: &Over,
+    level: Option<Scalar>,
+) -> Result<Cap, SeverError> {
     let frame = &over.looped.frame;
     let count = split.mesh.vertices.len();
     let mut flat: Vec<Vec2> = (split.mesh.vertices.iter())
         .map(|vertex| frame.flat(*vertex))
         .collect();
-    let (mut faces, crossing) = filled(&rings, &segments, &flat);
+    let (mut faces, crossing) = filled(rings, segments, &flat);
     if faces.is_empty() {
         return Err(SeverError::Missed);
     }
@@ -151,13 +161,31 @@ fn on_field(
         .map(|at| split.mesh.vertices[*at as usize])
         .collect();
     let field = Field::of((&split.mesh, &sides.is_part), model, &points)?;
-    let corners: Vec<u32> = (0..ring.len() as u32).collect();
-    let mut local = disc(&corners, &points);
-    let rim_count = ring.len();
+    let local = disc_on_field(&mut points, ring.len(), &field);
+    let first = split.mesh.vertices.len() as u32;
+    let faces = facing_down(&local, (ring, first), segments)?;
+    let mut made = points.split_off(ring.len());
+    let rim = |at: u32| split.mesh.vertices[at as usize];
+    let normals = split.normals_at(&faces, first);
+    let normal_at = |at: u32| normals.get(&at).copied().unwrap_or_default();
+    tucked(&faces, (first, &mut made), (rim, normal_at));
+    let (made, faces, proud_mm) = cleared((split, over), (made, faces), (false, Some(&normals)));
+    Some(Cap {
+        made,
+        faces,
+        proud_mm,
+    })
+}
+
+/// A disc over `points`, its first `rim_count` the rim, set on `field`'s half level: halved
+/// and set again until evening adds no point, [`REFITS`] rounds at most, then smoothed.
+fn disc_on_field(points: &mut Vec<Vec3>, rim_count: usize, field: &Field) -> Vec<[u32; 3]> {
+    let corners: Vec<u32> = (0..rim_count as u32).collect();
+    let mut local = disc(&corners, points);
     let longest_mm = FIELD_CELLS * field.cell_mm;
     for _ in 0..REFITS {
         let before = local.len();
-        evened(&mut points, &mut local, longest_mm);
+        evened(points, &mut local, longest_mm);
         if before == local.len() && points.len() > rim_count {
             break;
         }
@@ -166,14 +194,24 @@ fn on_field(
             &local,
             (rim_count as u32, made),
             |at| rim[at as usize],
-            &field,
+            field,
         );
     }
     let (rim, made) = points.split_at_mut(rim_count);
     smoothed(&local, (rim_count as u32, made), |at| rim[at as usize]);
-    let first = split.mesh.vertices.len() as u32;
+    local
+}
+
+/// The disc's `local` faces numbered on the split mesh, its rim the points of `ring` and its
+/// inner points from `first`, walking `segments` from under the cut; none where they do not.
+fn facing_down(
+    local: &[[u32; 3]],
+    (ring, first): (&[u32], u32),
+    segments: &[(u32, u32)],
+) -> Option<Vec<[u32; 3]>> {
+    let rim_count = ring.len() as u32;
     let global = |at: u32| {
-        (at.checked_sub(rim_count as u32)).map_or_else(|| ring[at as usize], |made| first + made)
+        (at.checked_sub(rim_count)).map_or_else(|| ring[at as usize], |made| first + made)
     };
     let mut faces: Vec<[u32; 3]> = local.iter().map(|face| face.map(global)).collect();
     if !covers(&faces, segments) {
@@ -188,17 +226,7 @@ fn on_field(
     for face in &mut faces {
         face.swap(1, 2);
     }
-    let mut made = points.split_off(rim_count);
-    let rim = |at: u32| split.mesh.vertices[at as usize];
-    let normals = split.normals_at(&faces, first);
-    let normal_at = |at: u32| normals.get(&at).copied().unwrap_or_default();
-    tucked(&faces, (first, &mut made), (rim, normal_at));
-    let (made, faces, proud_mm) = cleared((split, over), (made, faces), (false, Some(&normals)));
-    Some(Cap {
-        made,
-        faces,
-        proud_mm,
-    })
+    Some(faces)
 }
 
 /// `rings` filled so that a triangle walks each of `segments`. Rings that cross each other, of

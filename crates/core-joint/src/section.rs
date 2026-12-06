@@ -5,10 +5,8 @@ use rayon::prelude::*;
 
 use crate::distance;
 
-/// The finest and coarsest cell, mm. A tenth of a millimetre is past what a pixel of
-/// most panels resolves; a quarter still finds room for a 2 mm peg.
+/// The finest cell, mm: past what a pixel of most panels resolves.
 const FINEST_MM: Scalar = 0.05;
-const COARSEST_MM: Scalar = 0.25;
 
 /// Cells across the face's longest side, at most, before the cell is made coarser: a
 /// million cells, some twenty megabytes for the grid and its fields.
@@ -73,16 +71,14 @@ pub(crate) struct Section {
 }
 
 impl Section {
-    /// The cap `cut` closed its lower half with on `plane`, drawn no coarser than
-    /// `coarsest_mm`. `None` where the cut left no cap.
-    pub fn of(cut: &Cut, plane: Plane, coarsest_mm: Scalar) -> Option<Self> {
+    /// The cap `cut` closed its lower half with on `plane`, at the finest cell that keeps to
+    /// `MOST_CELLS` across it. `None` where the cut left no cap.
+    pub fn of(cut: &Cut, plane: Plane) -> Option<Self> {
         let frame = Frame::of(plane);
         let edges = edges(cut, &frame);
         let (low, high) = bounds(&edges)?;
         let extent = (high - low).max_element();
-        let cell_mm = FINEST_MM
-            .min(coarsest_mm.min(COARSEST_MM))
-            .max(extent / MOST_CELLS);
+        let cell_mm = FINEST_MM.max(extent / MOST_CELLS);
         let margin = cell_mm * MARGIN as Scalar;
         let corner = low - Vec2::splat(margin);
         let width = ((high.x - low.x + 2.0 * margin) / cell_mm).ceil() as usize + 1;
@@ -141,6 +137,12 @@ impl Section {
     pub fn piece_at(&self, point: Vec2) -> Option<usize> {
         let piece = self.piece[self.cell_at(point)?];
         (piece != OUTSIDE).then_some(piece as usize)
+    }
+
+    /// The cell of `cells` furthest from the edge, at the middle of the widest circle they hold.
+    pub fn widest_cell(&self, cells: &[usize]) -> Option<usize> {
+        let depth = |cell: &&usize| self.distance[**cell];
+        cells.iter().max_by(|a, b| depth(a).total_cmp(&depth(b))).copied()
     }
 
     /// The radius of the widest circle a piece of the face holds, mm.
@@ -323,7 +325,7 @@ mod tests {
 
     fn lower_face(min: Vec3, max: Vec3, height_mm: Scalar) -> Section {
         let plane = Plane::at(Vec3::Z, height_mm).expect("+Z is a direction");
-        Section::of(&cut(&cuboid(min, max), plane), plane, COARSEST_MM)
+        Section::of(&cut(&cuboid(min, max), plane), plane)
             .expect("the cut crosses the box")
     }
 
@@ -379,7 +381,7 @@ mod tests {
         ));
         let plane = Plane::at(Vec3::Z, 5.0).expect("+Z is a direction");
         let section =
-            Section::of(&cut(&both, plane), plane, COARSEST_MM).expect("the cut crosses both");
+            Section::of(&cut(&both, plane), plane).expect("the cut crosses both");
         assert_eq!(section.pieces, 2);
         let area: Scalar = section
             .cells_by_piece()

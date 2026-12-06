@@ -97,9 +97,7 @@ impl DovetailFound {
 impl<'a> DovetailSite<'a> {
     /// `face` read, or none where the cut left no cap.
     pub fn of(face: Face<'a>) -> Option<Self> {
-        let plane = face.seam.plane;
-        let outside = face.solid.map(|solid| core_geometry::cut(solid, plane));
-        let section = Section::of(outside.as_ref().unwrap_or(face.cut), plane, Scalar::MAX)?;
+        let section = face.outside_section()?;
         let all = section.cells_by_piece();
         let largest = all.iter().map(Vec::len).max().unwrap_or(0);
         let mut pieces: Vec<Vec<usize>> = (all.into_iter())
@@ -168,10 +166,8 @@ impl<'a> DovetailSite<'a> {
 
     /// The widest place of piece `at`, where a rail over it runs.
     fn widest(&self, at: usize) -> Option<Vec2> {
-        let depth = |cell: &usize| self.section.distance[*cell];
-        let cells = &self.pieces[at];
-        let widest = cells.iter().max_by(|a, b| depth(a).total_cmp(&depth(b)))?;
-        Some(self.section.point(*widest))
+        let widest = self.section.widest_cell(&self.pieces[at])?;
+        Some(self.section.point(widest))
     }
 
     /// A rail along `along` over piece `at`, as deep as the half over it lets it be, with

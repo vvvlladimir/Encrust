@@ -7,7 +7,7 @@ use core_geometry::{Scalar, Vec2, Vec3};
 use core_joint::Joints;
 use serde::{Deserialize, Serialize};
 
-use super::{DrawnLine, cut_model};
+use super::{DrawnLine, cut_model, cut_object};
 use crate::highlight::Spot;
 use crate::i18n::tr;
 use crate::job::{Counted, LevelJob, PaintJob, PartsCut, PartsJob, PartsRequest, spawn_parts};
@@ -82,8 +82,6 @@ pub struct PartsTool {
     fits: fits::Fits,
     /// A cut asked for, waiting on its joints to be read or on the user.
     check: Option<check::Check>,
-    /// The cut whose fixings are put down by hand, by index.
-    hand: Option<usize>,
     cutting: Option<(PartsJob, Taken)>,
     flight: Option<Spot>,
 }
@@ -137,7 +135,7 @@ impl PartsTool {
             self.cuts.add_drawn(cut);
         }
         let held = self.stroke.going;
-        let finding = match self.painting.as_mut() {
+        let cuts_busy = match self.painting.as_mut() {
             Some((_, painting)) => {
                 let finding = self.cuts.poll(painting, held);
                 let drawing = painting.poll_drawn(held);
@@ -146,7 +144,7 @@ impl PartsTool {
             }
             None => false,
         };
-        painting || finding || self.cutting.is_some()
+        painting || cuts_busy || self.cutting.is_some()
     }
 
     /// Ticks part `label` in the list, or unticks it, and makes it the one the brush paints with.
@@ -257,9 +255,7 @@ impl PartsTool {
 
     /// Model `id`, where it is painted and has cuts to make.
     fn cuttable<'s>(&self, scene: &'s Scene, id: ObjectId) -> Result<&'s SceneObject> {
-        let object = scene
-            .get(id)
-            .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
+        let object = cut_object(scene, id)?;
         if self.painting(object).is_none() || self.cuts.is_empty() {
             return Err(anyhow!(tr!("cut-parts-no-cuts")));
         }
@@ -268,11 +264,10 @@ impl PartsTool {
 
     /// Starts cutting `object` along every cut, as [`PartsTool::start`] does.
     fn cut_now(&mut self, object: &SceneObject, joints: Joints) {
-        let (cuts, mut own_joints) = self.cuts.asked();
-        // The resin in hand opens every joint alike, a cut's own among them.
-        for own in own_joints.iter_mut().flatten() {
-            own.drift = joints.drift;
-        }
+        let (cuts, own_joints) = self.cuts.asked();
+        let own_joints = (own_joints.iter())
+            .map(|own| own.as_ref().map(|own| fits::with_drift(own, joints.drift)))
+            .collect();
         let cut = PartsCut {
             cuts,
             joints,
@@ -283,9 +278,7 @@ impl PartsTool {
 
     /// Starts the cut into parts an edit over the window link asks, whatever is painted.
     pub fn start_asked(&mut self, scene: &Scene, id: ObjectId, cut: PartsCut) -> Result<()> {
-        let object = scene
-            .get(id)
-            .ok_or_else(|| anyhow!(tr!("cut-nothing-selected")))?;
+        let object = cut_object(scene, id)?;
         self.start_on(object, cut);
         Ok(())
     }

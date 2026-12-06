@@ -4,14 +4,12 @@
 use rayon::prelude::*;
 
 use crate::intersect::depth_through;
-use crate::{
-    Aabb, BoundingVolume, Bvh, FastMap, Mesh, Region, Scalar, Transform, Triangle, Vec3,
-    point_triangle, triangle_aabb,
-};
+use crate::{Aabb, Bvh, FastMap, Mesh, Scalar, Triangle, Vec3, point_triangle, triangle_aabb};
 
 use super::Over;
 use super::even::{Inner, inner};
 use super::membrane::tucked;
+use super::region::{faces_in_box, taken};
 use super::split::Split;
 
 /// A cap passing this far through the surface, mm, is rounding of the points they share.
@@ -99,9 +97,10 @@ impl Cleared<'_> {
         let bounds = (corners.map(|at| Aabb::new(at, at)))
             .reduce(|a, b| Aabb::new(a.mins.min(b.mins), a.maxs.max(b.maxs)))?;
         let model = &self.split.mesh;
-        let in_box = |face: &usize| model.face_aabb(*face).intersects(&bounds);
-        let near: Region = (0..model.faces.len()).filter(in_box).collect();
-        let near = near.submesh(model, Transform::default(), 0.0)?;
+        let (near, _) = taken(model, &faces_in_box(model, &bounds));
+        if near.faces.is_empty() {
+            return None;
+        }
         let bvh = Bvh::build(&near);
         Some((near, bvh))
     }

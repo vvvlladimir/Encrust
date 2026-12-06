@@ -168,12 +168,16 @@ fn pairs(window: &Window, keys: &Keys) -> Option<Vec<(String, String)>> {
             ],
             Picking::Edges => vec![click(tr!("hint-repair-edge"))],
         },
-        Tool::Cut if tools.cut.places() && window.doc.scene.selected().is_some() => cut_spots(keys),
+        Tool::Cut if tools.cut.places() && window.doc.scene.selected_shown().is_some() => {
+            cut_spots(keys)
+        }
         Tool::Cut if tools.cut.draws_line() => cut_line(window, keys),
         Tool::Cut if tools.cut.mode == CutMode::Parts && !tools.cut.picking_part => {
-            let object = (window.doc.scene.selected()).and_then(|id| window.doc.scene.get(id));
-            tools.cut.parts.painting(object?)?;
-            cut_parts(&tools.cut.parts, keys)?
+            tools
+                .cut
+                .parts
+                .painting(window.doc.scene.selected_shown()?)?;
+            cut_parts(&tools.cut.parts, keys)
         }
         Tool::Cut if tools.cut.mode == CutMode::Parts && tools.cut.picking_part => {
             vec![click(tr!("hint-cut-part"))]
@@ -219,8 +223,7 @@ fn cut_line(window: &Window, keys: &Keys) -> Vec<(String, String)> {
     if line.len() > 1 {
         pairs.push((keys.click.clone(), tr!("hint-cut-line-insert")));
     }
-    pairs.push((keys.drag.clone(), tr!("hint-cut-line-move")));
-    pairs.push((keys.click_with(&keys.alt), tr!("hint-cut-line-remove")));
+    pairs.extend(point_moves(keys));
     if !line.is_closed() && line.len() >= CLOSED_POINTS {
         pairs.push((keys.enter.clone(), tr!("hint-cut-line-close")));
     }
@@ -239,22 +242,29 @@ fn cut_spots(keys: &Keys) -> Vec<(String, String)> {
     ]
 }
 
+/// Carrying a point of a line and taking it away.
+fn point_moves(keys: &Keys) -> [(String, String); 2] {
+    [
+        (keys.drag.clone(), tr!("hint-cut-line-move")),
+        (keys.click_with(&keys.alt), tr!("hint-cut-line-remove")),
+    ]
+}
+
 /// The Parts mode's keys: picking a part, its brush, or carrying a point of the chosen cut.
-fn cut_parts(parts: &PartsTool, keys: &Keys) -> Option<Vec<(String, String)>> {
+fn cut_parts(parts: &PartsTool, keys: &Keys) -> Vec<(String, String)> {
     match parts.step {
-        PartsStep::Parts if parts.brushing => Some(vec![
+        PartsStep::Parts if parts.brushing => vec![
             (keys.drag.clone(), tr!("hint-cut-parts-paint")),
             (keys.drag_with(&keys.alt), tr!("hint-cut-parts-give")),
-        ]),
-        PartsStep::Parts => Some(vec![(keys.click.clone(), tr!("hint-cut-parts-pick"))]),
+        ],
+        PartsStep::Parts => vec![(keys.click.clone(), tr!("hint-cut-parts-pick"))],
         PartsStep::Cuts | PartsStep::Joints => {
             let mut pairs = vec![(keys.click.clone(), tr!("hint-cut-parts-choose"))];
             if parts.cuts.chosen.is_some() {
                 pairs.push((keys.click.clone(), tr!("hint-cut-line-insert")));
-                pairs.push((keys.drag.clone(), tr!("hint-cut-line-move")));
-                pairs.push((keys.click_with(&keys.alt), tr!("hint-cut-line-remove")));
+                pairs.extend(point_moves(keys));
             }
-            Some(pairs)
+            pairs
         }
     }
 }
