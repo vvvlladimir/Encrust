@@ -96,7 +96,7 @@ rmcp = { version = "3.9", default-features = false }
 tokio = { version = "1", default-features = false }
 base64 = "0.23"
 # The date and time a sliced file's name may carry; see docs/decisions/0387.
-jiff = "0.2"
+jiff = "1.0"
 
 # Plain HTTP and WebSocket on the local network only, so no TLS stack is pulled in.
 tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
@@ -140,7 +140,7 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager", "NSDictionary", "NSGeometry", "NSNotification", "NSString", "NSURL"] }
 raw-window-handle = "0.6"
 winresource = { version = "0.1", default-features = false }
-windows = { version = "0.62", default-features = false, features = ["std", "ApplicationModel", "Foundation_Collections", "Services_Store", "System"] }
+windows = { version = "0.101", default-features = false, features = ["std", "ApplicationModel", "Foundation_Collections", "Services_Store", "System"] }
 criterion = "0.8"
 proptest = "1.11"
 
