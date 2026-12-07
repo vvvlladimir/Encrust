@@ -130,7 +130,9 @@ precision set; another precision is painted off the thread too, the painting sta
 it comes, and kept to go back to. Merging and the brush relabel faces, and a part keeps its
 label, so its colour, through both. Each change finds the loops again off the
 thread with `loops_between`, never during a stroke. The cut sends `PartCuts::Drawn`, each
-loop as one ring, so a painting edited by hand cuts as the found one would; a ring after the
+loop as one ring, so a painting edited by hand cuts as the found one would. The ring is the
+points its line is walked through, never the walk drawn: the cut walks them again, and a
+walk's points, lying on edges, cut astray, leaving islands. A ring after the
 first, of a project saved before ADR 0478, is not cut along. `--parts-loops` reads the same.
 The painted model is drawn as its parts' faces, level with the surface, in place of the model
 (`highlight::Painted`), as the Line mode's two sides are. A ticked part takes the selection's

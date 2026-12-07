@@ -1,7 +1,7 @@
 //! A cut's line as the runs between the points it is moved by, each walked over the model on
 //! its own: a point moved walks the two runs beside it again, and the rest stay as they ran.
 
-use core_geometry::Vec3;
+use core_geometry::{Vec3, segment_segment_squared};
 
 use crate::cut::steps;
 
@@ -106,6 +106,18 @@ impl Course {
         &self.line
     }
 
+    /// The points a cut runs through, plate mm: what each run is walked through, so the cut
+    /// walks them as the line shown was. A walk's points lie on edges and would cut astray.
+    pub fn cut_through(&self) -> Vec<Vec3> {
+        let mut through: Vec<Vec3> = (self.runs.iter())
+            .flat_map(|run| run.through.iter().copied())
+            .collect();
+        if !self.closed {
+            through.extend(self.points.last());
+        }
+        through
+    }
+
     /// The pieces it is drawn as, plate mm.
     pub fn pieces(&self) -> impl Iterator<Item = [Vec3; 2]> + '_ {
         steps::pieces(&self.line, self.closed)
@@ -191,10 +203,13 @@ impl Course {
             let length = self.runs[run].shown().len();
             if piece < start + length {
                 let split = piece - start + 1;
+                let next = self.points[(run + 1) % self.points.len()];
                 let old = &mut self.runs[run];
                 let after = match &mut old.walked {
                     Some(walked) => Run {
-                        through: vec![at],
+                        through: std::iter::once(at)
+                            .chain(old.through.drain(split_near(&old.through, next, at)..))
+                            .collect(),
                         walked: Some(std::iter::once(at).chain(walked.drain(split..)).collect()),
                     },
                     None => Run {
@@ -228,6 +243,15 @@ impl Course {
         self.points.remove(point);
         self.join();
     }
+}
+
+/// Where `at` splits `through`, a run on to `next`: past the start of its piece nearest `at`.
+fn split_near(through: &[Vec3], next: Vec3, at: Vec3) -> usize {
+    let ends = through.iter().skip(1).chain([&next]);
+    (through.iter().zip(ends).enumerate())
+        .map(|(index, (from, to))| (index + 1, segment_segment_squared([at, at], [*from, *to])))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map_or(through.len(), |(split, _)| split)
 }
 
 fn run_count(points: usize, closed: bool) -> usize {

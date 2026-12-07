@@ -131,3 +131,45 @@ fn handles_out_of_order_move_it_by_every_point_and_keep_the_line() {
     assert_eq!(course.points(), line);
     assert_eq!(course.line(), line);
 }
+
+/// `course` with every run walked by a way twice as dense as it passes through.
+fn walked_densely(mut course: Course) -> Course {
+    for through in course.unwalked().collect::<Vec<_>>() {
+        let way: Vec<Vec3> = (through.windows(2))
+            .flat_map(|pair| [pair[0], pair[0].lerp(pair[1], 0.5)])
+            .chain(through.last().copied())
+            .collect();
+        course.take_walk(&through, &way);
+    }
+    course
+}
+
+#[test]
+fn a_cut_runs_through_the_found_points_not_the_walk_drawn() {
+    let found = square();
+    let course = walked_densely(found.clone());
+    assert_eq!(course.line().len(), 32, "the walk drawn is twice as dense");
+    assert_eq!(
+        course.cut_through(),
+        found.line(),
+        "the cut walks the border it was found on itself"
+    );
+
+    let mut open = walked_densely(Course::new(vec![at(0.0, 0.0), at(2.0, 0.0)], false));
+    assert_eq!(open.cut_through(), [at(0.0, 0.0), at(2.0, 0.0)]);
+    open.move_point(1, at(3.0, 0.0));
+    assert_eq!(open.cut_through(), [at(0.0, 0.0), at(3.0, 0.0)]);
+}
+
+#[test]
+fn a_point_put_down_on_a_walked_run_splits_what_the_cut_runs_through() {
+    let mut course = walked_densely(square());
+    let piece = (course.pieces())
+        .position(|[from, _]| from == at(4.0, 1.0))
+        .expect("the walk passes 1 mm along the second side");
+    course.insert_point(piece, at(4.0, 1.25));
+
+    let mut expected = square().line().to_vec();
+    expected.insert(6, at(4.0, 1.25));
+    assert_eq!(course.cut_through(), expected);
+}

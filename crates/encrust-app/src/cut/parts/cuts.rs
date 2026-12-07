@@ -73,10 +73,11 @@ impl PartCut {
         self.course.points()
     }
 
-    /// The loop, as the one ring a drawn loop is kept as.
+    /// The loop, as the one ring a drawn loop is kept as: the points its line is walked
+    /// through, which the cut walks again.
     pub(super) fn rings(&self) -> Vec<CutLine> {
         vec![CutLine {
-            points: self.course.line().to_vec(),
+            points: self.course.cut_through(),
             shape: LineShape::Loop,
         }]
     }
