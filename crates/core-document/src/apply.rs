@@ -66,6 +66,9 @@ pub enum Report {
         short: usize,
         /// The loops that cut nothing, by their place among the loops.
         failed: Vec<usize>,
+        /// The line each loop was cut along, in loop order, plate mm: the loops found where
+        /// the model was painted.
+        loops: Vec<Vec<Vec3>>,
         /// The outcome of each joint asked, in loop order.
         joints: Vec<PartJoint>,
         /// Parts that did not come out sound and were mended.

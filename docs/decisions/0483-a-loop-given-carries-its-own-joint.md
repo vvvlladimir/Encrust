@@ -21,6 +21,9 @@ kept with its job, so they cannot name a file only the run holds.
   `core_document::loops_of`, in that form, and cuts along them as written.
 - The MCP `parts` takes `loops`, each with `points_mm` and an `own_joint` of the joint fields,
   and sends them as `--parts-loops` with the JSON on the line.
+- `Report::Parts::loops` holds the line each loop was cut along; the JSON report gives them
+  as `parts_cut.loops`, `loop_number` and `points_mm`, on the cut's first part alone, so a
+  chat client sees the loops `--parts` found and gives them back with their joints.
 
 ## Consequences
 

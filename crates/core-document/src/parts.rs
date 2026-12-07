@@ -94,6 +94,13 @@ pub fn cut_into_parts(
         own.unwrap_or(&asked.joints).clone()
     };
     let joined = joined_parts(Arc::new(printed), &loops, &joints_of, cancel, id)?;
+    let lines = (loops.iter())
+        .map(|rings| {
+            rings
+                .first()
+                .map_or_else(Vec::new, |ring| ring.points.clone())
+        })
+        .collect();
     let parts = joined.meshes.len();
     if parts < 2 {
         return Err(ApplyError::NoParts(id));
@@ -130,6 +137,7 @@ pub fn cut_into_parts(
         unjoined,
         short,
         failed: joined.failed,
+        loops: lines,
         joints,
         mended,
     };

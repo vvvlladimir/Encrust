@@ -208,6 +208,24 @@ fn a_cut_into_parts_says_in_json_what_it_came_to() {
         assert_eq!(joint["loop_number"], 2, "{joint}");
         assert_eq!(joint["spots"][0]["refused"], "off-face", "{joint}");
     }
+    let holding: Vec<_> = (models.iter())
+        .filter_map(|model| model["parts_cut"]["loops"].as_array())
+        .collect();
+    assert_eq!(
+        holding.len(),
+        1,
+        "the loops are held once, by the first part"
+    );
+    let numbers: Vec<_> = holding[0]
+        .iter()
+        .map(|looped| &looped["loop_number"])
+        .collect();
+    assert_eq!(numbers, [1, 2], "each loop by its number from 1");
+    assert_eq!(
+        holding[0][1]["points_mm"][0],
+        serde_json::json!([0.0, 0.0, 11.0]),
+        "each as it was given"
+    );
 }
 
 #[test]

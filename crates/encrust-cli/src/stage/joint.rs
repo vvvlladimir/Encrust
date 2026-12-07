@@ -2,6 +2,7 @@
 
 use core_document::{Applied, Report};
 use core_edit::ObjectId;
+use core_geometry::Vec3;
 use core_joint::{Fit, Refusal};
 use serde::Serialize;
 
@@ -35,6 +36,19 @@ pub struct PartsCutReport {
     pub joints: Vec<PartJointReport>,
     /// Parts that did not come out sound and were mended.
     pub mended: usize,
+    /// The loops cut along, in order, held by the first of `pieces` alone: a figure's run to
+    /// thousands of points.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub loops: Vec<CutLoopReport>,
+}
+
+/// A loop a cut into parts ran along, to give back as one of `--parts-loops`.
+#[derive(Debug, Clone, Serialize)]
+pub struct CutLoopReport {
+    /// The loop number, starting at one.
+    pub loop_number: usize,
+    /// The line it was cut along, plate mm.
+    pub points_mm: Vec<Vec3>,
 }
 
 /// What fit on one loop and why the remaining fixings were left out.
@@ -92,6 +106,7 @@ impl CutReports {
                 unjoined,
                 short,
                 failed,
+                loops,
                 joints,
                 mended,
                 ..
@@ -104,6 +119,12 @@ impl CutReports {
                     failed_loops: failed.iter().map(|at| at + 1).collect(),
                     joints: joints.iter().map(PartJointReport::from).collect(),
                     mended: *mended,
+                    loops: (loops.iter().enumerate())
+                        .map(|(at, points)| CutLoopReport {
+                            loop_number: at + 1,
+                            points_mm: points.clone(),
+                        })
+                        .collect(),
                 };
                 self.parts.push((pieces, report));
             }
@@ -115,7 +136,12 @@ impl CutReports {
     pub(crate) fn give(&self, parts: &mut [Part]) {
         for part in parts {
             part.joint = last_of(&self.joints, part.id);
-            part.parts_cut = last_of(&self.parts, part.id);
+            part.parts_cut = last_of(&self.parts, part.id).map(|mut report| {
+                if report.pieces.first().copied() != part.id.map(|id| id.0) {
+                    report.loops.clear();
+                }
+                report
+            });
         }
     }
 }

@@ -81,7 +81,8 @@ impl From<Precision> for core_edit::PartsPrecision {
     }
 }
 
-/// A loop a model is cut into parts along, as one of `--parts-loops`.
+/// A loop a model is cut into parts along, as one of `--parts-loops`; one of the check's
+/// `models[].parts_cut.loops` is taken as it stands.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct PartLoop {
     /// The loop's points on the model, plate mm, walked over its surface.

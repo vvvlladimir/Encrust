@@ -170,3 +170,19 @@ fn a_pressed_cut_defaults_to_straight_down_in_the_command_line_job() {
         );
     }
 }
+
+#[test]
+fn a_loop_the_check_reports_is_taken_back_as_given() {
+    let reported = serde_json::json!({
+        "loop_number": 2,
+        "points_mm": [[0.0, 0.0, 5.0], [16.0, 0.0, 5.0], [16.0, 16.0, 5.0]],
+    });
+    let looped: PartLoop =
+        serde_json::from_value(reported).expect("a reported loop is a loop to give");
+    assert_eq!(
+        looped.points_mm[1],
+        [16.0, 0.0, 5.0],
+        "its points as reported"
+    );
+    assert!(looped.own_joint.is_none(), "joined as every seam is");
+}

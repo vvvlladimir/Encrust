@@ -122,7 +122,8 @@ Part of [what Encrust can do](../features.md).
   parts stand where they were cut and one undo puts the model back. What was painted is not
   saved with the project. The command line and an agent cut along the same loops with
   `--parts-loops`, each with its own joint and fixings placed by hand where given, and
-  `--parts-loops-out` writes the loops `--parts` found, to change and cut along.
+  `--parts-loops-out` writes the loops `--parts` found, to change and cut along; the report's
+  `parts_cut.loops` gives them to an agent.
 - A piece the cut leaves broken is repaired automatically. Undo puts the original back.
 
 ## Relief (texture, text and combining models)

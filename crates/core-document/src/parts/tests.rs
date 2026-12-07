@@ -1,6 +1,6 @@
 use core_edit::PartsPrecision;
 use core_edit::{Edit, PartCuts};
-use core_geometry::{Mesh, diagnose, signed_volume, transform_mesh};
+use core_geometry::{Mesh, Vec3, diagnose, signed_volume, transform_mesh};
 
 use super::*;
 use crate::apply::apply;
@@ -74,6 +74,29 @@ fn a_dumbbell_comes_apart_in_two_halves_holding_all_it_held() {
         (sum - whole).abs() < 1e-3 * whole,
         "the parts hold {sum} mm³, the dumbbell {whole}"
     );
+}
+
+#[test]
+fn a_cut_into_parts_found_reports_the_loops_it_cut_along() {
+    let mut document = Document::from_project(dumbbell());
+    let found = loops_of(&document, OBJECT, PartsPrecision::Low, Cancel::never())
+        .expect("the dumbbell is on the plate");
+
+    let applied = apply(
+        &mut document,
+        &parts_at(PartsPrecision::Low),
+        Cancel::never(),
+    )
+    .expect("the dumbbell's rod is cut across");
+
+    let Report::Parts { loops, .. } = &applied.report else {
+        panic!("a cut into parts reports parts, not {:?}", applied.report);
+    };
+    let found: Vec<Vec<Vec3>> = (found.iter())
+        .map(|rings| rings[0].points.clone())
+        .collect();
+    assert!(!found.is_empty(), "the dumbbell's rod is a loop");
+    assert_eq!(loops, &found, "each loop as painting found it, in order");
 }
 
 #[test]
