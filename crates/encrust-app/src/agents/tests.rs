@@ -153,7 +153,7 @@ fn holding(id: &str) -> Agent {
 
 #[test]
 fn a_hidden_job_stays_off_the_list_until_its_agent_takes_another() {
-    let (send, read) = mpsc::channel();
+    let (send, read) = std::sync::mpsc::channel();
     let mut agents = Agents {
         read: Some(read),
         ..Agents::default()

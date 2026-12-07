@@ -75,9 +75,9 @@ A **cut through** is the same sweep of the closed loop, turned anticlockwise.
 A **loop** is first walked over the welded model from point to point by `surface_path`; a
 step between surfaces no edge joins goes straight. `severed` (`core_geometry::sever`) then
 splits the model's own triangles along that line, or else along a smooth sheet through it,
-with no boolean (ADR 0473, 0478).
+with no boolean (ADR 0470).
 
-**On the region** (`sever/region.rs`, ADR 0479). A loop is cut first on the faces its box
+**On the region** (`sever/region.rs`, ADR 0471). A loop is cut first on the faces its box
 reaches, widened by 0.6 of its longest side and 1 mm, found through the hierarchy; the rest of
 the model goes to the side it joins. Where that is over half the faces, or the rest cannot be
 given a side, the whole model is cut.
@@ -135,7 +135,7 @@ a face of the surface gives that face to the other side. Rings that cross each o
 model that crosses itself, are filled one by one: the caps overlap, but leave no hole. A line
 that does not close is `SeverError::Open`.
 
-**The cap's field** (`sever/disc.rs`, `field.rs`, `fit.rs`; ADR 0478). A cut along the line
+**The cap's field** (`sever/disc.rs`, `field.rs`, `fit.rs`; ADR 0470). A cut along the line
 makes one ring, capped in space, not on the plane, unless it stands within 0.2 % of its
 longest side of one: then on that plane, as the field's half level sags off it by mm on a ball. The ring is filled as a disc by cutting ears,
 shortest new side first, ears turning against the ring's Newell normal later and those with no

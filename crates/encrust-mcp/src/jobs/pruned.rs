@@ -114,6 +114,20 @@ mod tests {
         dir
     }
 
+    /// `path`, a folder, opened so its times can be set.
+    fn folder(path: &Path) -> std::io::Result<fs::File> {
+        let mut options = fs::File::options();
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            // FILE_WRITE_ATTRIBUTES; FILE_FLAG_BACKUP_SEMANTICS, without which Windows opens no folder.
+            options.access_mode(0x0100).custom_flags(0x0200_0000);
+        }
+        #[cfg(not(windows))]
+        options.read(true);
+        options.open(path)
+    }
+
     #[test]
     fn a_job_left_alone_past_a_month_goes_and_a_recent_one_stays() {
         let dir = root("idle");
@@ -144,7 +158,7 @@ mod tests {
             .write(true)
             .open(dir.join("old-1/1.toml"));
         (file.expect("just written").set_modified(old)).expect("the time can be set");
-        fs::File::open(dir.join("old-1"))
+        folder(&dir.join("old-1"))
             .and_then(|folder| folder.set_modified(old))
             .expect("the folder's time can be set");
         let later = SystemTime::now() + Duration::from_hours(25);

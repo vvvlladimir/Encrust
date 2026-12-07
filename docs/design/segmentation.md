@@ -2,7 +2,7 @@
 
 `core-segment` paints every face of a mesh with the part it belongs to, so a figure can be
 cut into pieces that print and glue well; `core-document` cuts them off along loops
-(`Edit::Parts`). Why this method: ADR 0472. The cut itself: `cutting.md`, "Cut along a line".
+(`Edit::Parts`). Why this method: ADR 0473. The cut itself: `cutting.md`, "Cut along a line".
 
 ## Patches
 
@@ -108,13 +108,13 @@ is painted as, and so what the cut reads, is untouched.
 
 `Edit::Parts` cuts the drilled model in plate mm along each loop in turn, each on the piece
 its points lie nearest. A wave cuts the first waiting loop of every piece side by side, along
-its line alone (ADR 0478). A loop that cuts nothing waits for one second try at the end, as the
+its line alone (ADR 0470). A loop that cuts nothing waits for one second try at the end, as the
 first loop of a ring does; one that fails then is in `Report::Parts::failed`. The pieces stand where they
 were cut, mended where unsound (ADR 0211), with loose dowels in a row beside them.
 
-Every loop is cut with nothing joined, as the Joints step reads the seams (`cut_plain`, ADR 0482); then
+Every loop is cut with nothing joined, as the Joints step reads the seams (`cut_plain`, ADR 0477); then
 each seam's joint is planned beside the other cuts, those placed by hand first (`joints.md`,
-"Beside other cuts", ADR 0484), and done to the parts its halves were cut into
+"Beside other cuts", ADR 0477), and done to the parts its halves were cut into
 (`parts/joined.rs`, `work_planned`). A half's work goes to those of its parts whose surface
 comes within the work's bounding sphere. Each connected addition goes to a part it joins,
 clipped to leave the other parts clear, and every reached part loses what the work takes out.
@@ -134,7 +134,7 @@ thread with `loops_between`, never during a stroke. The cut sends `PartCuts::Dra
 loop as one ring, so a painting edited by hand cuts as the found one would. The ring is the
 points its line is walked through, never the walk drawn: the cut walks them again, and a
 walk's points, lying on edges, cut astray, leaving islands. A ring after the
-first, of a project saved before ADR 0478, is not cut along. `--parts-loops` reads the same.
+first, of a project saved with rings moved into the part, is not cut along. `--parts-loops` reads the same.
 The painted model is drawn as its parts' faces, level with the surface, in place of the model
 (`highlight::Painted`), as the Line mode's two sides are. A ticked part takes the selection's
 colour, and at the Parts step its border as drawn, kept with its patch, is marked as wide lines; past it
@@ -188,5 +188,5 @@ and all of them stay where the parts would be cut otherwise. A drawn cut has no 
 ## Limits
 
 - A face longer than a neck touches both its folds and blurs the seam.
-- The thresholds were set on a few of the recipe bench's miniatures; see ADR 0472.
+- The constants are the reference's, not tuned on figures a person has divided; see ADR 0473.
 - A loop far out of its plane keeps its folded cap, and its seam may take no joint.

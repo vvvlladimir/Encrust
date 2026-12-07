@@ -1,8 +1,8 @@
 # Joints
 
 How `core_joint::join` finds room on a cut face, sizes what goes there and builds it into
-the two halves. Why it is done this way is in ADR 0306; the kinds made for resin are in ADR 0475,
-how they stay inside the model in ADR 0476, and how they are sized and placed in ADR 0480.
+the two halves. Why it is done this way is in ADR 0306; the kinds made for resin, how they are
+sized, placed and kept inside the model in ADR 0476, a curved seam in 0475, parts in 0477.
 
 ## The face on a grid
 
@@ -176,7 +176,7 @@ at the band's foot and its top, and walled round every directed edge that has no
 ## A curved seam
 
 A cut along a line (`cutting.md`) joins across its seam as a plane cut does, with every
-fixing standing the one way the halves come apart: the plane's normal in `Seam` (ADR 0471).
+fixing standing the one way the halves come apart: the plane's normal in `Seam` (ADR 0475).
 The seam is accepted only where its faces face along that way or lie square to it, but for
 5 % of its area: slivers at its rim, a fold being caught by the parts going together (below).
 Where they do not, the way is the middle of the narrowest
@@ -197,7 +197,7 @@ rises within the clearance, so a slope does not eat the gap.
 
 ## Beside other cuts
 
-A model cut into parts plans each seam's joint beside the others (`nearby.rs`, ADR 0484). The
+A model cut into parts plans each seam's joint beside the others (`nearby.rs`, ADR 0477). The
 cuts form a tree, each made on a side of an earlier one, so the parts go together seam by seam
 from the last cut back, each step pushing two finished assemblies together along one seam's
 normal (the assembly order of Luo et al., SIGGRAPH Asia 2012). Three things keep that possible:

@@ -1,4 +1,4 @@
-# 0483. Give a loop to cut into parts its own joint, and write out the loops found
+# 0474. Give a loop to cut into parts its own joint, and write out the loops found
 
 - **Status:** Proposed
 - **Date:** 2026-12-05

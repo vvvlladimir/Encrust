@@ -57,7 +57,7 @@ fn broken(root: &Path) -> Result<Vec<String>> {
                         .is_none_or(|extension| extension != "md")
                     || headings(&mut anchors, &resolved)?.contains(anchor));
             if !ok {
-                let shown = file.strip_prefix(root).unwrap_or(&file).display();
+                let shown = crate::slashed(file.strip_prefix(root).unwrap_or(&file));
                 found.push(format!("{shown}:{line}: {target}"));
             }
         }

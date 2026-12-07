@@ -1,4 +1,4 @@
-//! The flags that set a joint (ADR 0459, 0475).
+//! The flags that set a joint (ADR 0459, 0476).
 
 use core_geometry::Scalar;
 use core_joint::{Drift, JointAsked, JointKind, Joints};

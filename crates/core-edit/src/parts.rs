@@ -11,6 +11,6 @@ pub enum PartCuts {
     /// Found by painting the object into parts at `precision`.
     Found { precision: PartsPrecision },
     /// Given, in the order to cut them, plate mm: each a loop cut along its first ring, any
-    /// after it kept from a project that tried them in turn (ADR 0478).
+    /// after it kept from a project that tried them in turn (ADR 0470).
     Drawn { loops: Vec<Vec<CutLine>> },
 }

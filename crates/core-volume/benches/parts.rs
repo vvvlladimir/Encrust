@@ -78,7 +78,7 @@ fn cutting_along(c: &mut Criterion) {
         });
     }
     // A loop 5.6 mm across 19.8 mm up a 20 mm ball, as a limb's loop on a body: what of a
-    // cut grows with the body and not the loop (ADR 0479).
+    // cut grows with the body and not the loop (ADR 0471).
     let small = level_loop(19.8);
     let globe = ball(Vec3::ZERO, 20.0, 708, 708);
     group.bench_function("a small loop near the top of a ball of 1M faces", |b| {

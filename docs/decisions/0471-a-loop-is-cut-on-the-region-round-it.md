@@ -1,11 +1,11 @@
-# 0479. Cut a loop on the region round it, not the whole piece
+# 0471. Cut a loop on the region round it, not the whole piece
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
 
 ## Context
 
-A cut into parts (ADR 0472, 0478) takes the parts off a leaf first, so nearly every cut is
+A cut into parts (ADR 0470, 0473) takes the parts off a leaf first, so nearly every cut is
 of the one large piece left: on a 1.49 M-face figure, 15 of 16 cuts are of 1.2–1.4 M faces,
 one after another. Each cut makes about ten passes over that whole piece, though a loop and
 its cap touch a few per cent of it. Measured on that figure, the sum of its 15 cuts:

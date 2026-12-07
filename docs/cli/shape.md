@@ -64,7 +64,7 @@ encrust slice bust.stl --printer elegoo-mars-4-ultra --resin my-grey \
   --cut z:60 --joint dowels --arrange -o bust.goo
 ```
 
-More of the joint (ADR 0475): `--joint-profile round|d|hex|square|triangle` gives pins, dowels and
+More of the joint (ADR 0476): `--joint-profile round|d|hex|square|triangle` gives pins, dowels and
 cones their outline, `--joint-rotation DEG` turns it, or a dovetail from the long way of the face,
 and `--joint-angle DEG` is a cone's taper, a dovetail's flank or a ball's tilt. `--joint-flip`
 stands on the upper half what stands on the lower,
@@ -85,17 +85,17 @@ encrust slice bust.stl --printer elegoo-mars-4-ultra --resin my-grey \
 
 In place of `--cut`, a model is cut along a line of plate points, each `X,Y,Z`, apart by
 spaces (ADR 0470). `--cut-loop` walks a closed loop over the surface and cuts off the side
-less of the model's surface is on, along the loop itself, capped over a field (ADR 0478).
+less of the model's surface is on, along the loop itself, capped over a field (ADR 0470).
 `--cut-knife` cuts along an open line through the whole model, seen along `--cut-toward
 DX,DY,DZ`; the part is on the line's right as seen. `--cut-through` presses a closed loop
 along `--cut-toward` through the model. `--cut-toward` alone, or with `--cut-loop`, is refused. `--keep upper` keeps the part, `lower` the rest; each
 side is laid on its seam unless `--cut-upright`, and needs `--arrange` as a cut does. `--joint`
 and its flags join the two sides, every fixing standing the way the part comes off; a dovetail,
-or a seam that does not come apart one way, stops the run with the reason (ADR 0471).
+or a seam that does not come apart one way, stops the run with the reason (ADR 0475).
 
 `--parts low|middle|high` paints the model into the parts it is
 made of and cuts each off along a loop round its join, the parts with one neighbour first
-(ADR 0474, 0481, `docs/design/segmentation.md`). `--joint` and its flags join every seam; the parts
+(ADR 0473, `docs/design/segmentation.md`). `--joint` and its flags join every seam; the parts
 stand where they were cut, so `--arrange` spreads them. A model that comes to one part stops
 the run; a loop that cuts nothing is named by its number from 1 and its parts left joined.
 With `--json` each part's `parts_cut` holds the pieces, the fixings placed, the seams left plain
@@ -110,7 +110,7 @@ a ring a list of `[x, y, z]` points in plate millimetres. A loop may instead be 
 "joints": {...}}`, joined by a joint of its own as the window's selected cut is: `joints` as in
 `--edits` (`kind`, its sizes, `at` for fixings put by hand, plate mm), its fit the resin's; `--joint-at` is refused, as each seam is its own.
 Given several models, every one is cut along the same loops. `--parts-loops-out FILE` writes the
-loops `--parts` cuts along in that form, to edit and give back, of one model only (ADR 0483).
+loops `--parts` cuts along in that form, to edit and give back, of one model only (ADR 0474).
 
 ```sh
 encrust slice figure.stl --printer elegoo-mars-4-ultra --resin my-grey \

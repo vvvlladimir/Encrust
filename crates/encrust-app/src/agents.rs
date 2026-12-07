@@ -2,16 +2,17 @@
 //! has a model in hand, read from `mcp-jobs/` (ADR 0462, `docs/design/window-link.md`).
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{self, Receiver};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::sync::mpsc::Receiver;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use agent_link::{AGENTS, AgentFile, JOBS, RevisionFile, is_job_name, latest_revision};
+use agent_link::{AgentFile, RevisionFile, is_job_name, latest_revision};
 
 #[cfg(test)]
 mod tests;
 
 /// How often the folders are read again.
-const EVERY: Duration = Duration::from_secs(2);
+#[cfg(not(target_arch = "wasm32"))]
+const EVERY: std::time::Duration = std::time::Duration::from_secs(2);
 /// How long an agent may say nothing before it is taken as ended: three of its beats.
 const SILENT_S: u64 = 60;
 
@@ -104,20 +105,25 @@ impl Agent {
 impl Agents {
     /// Reads the folders under the user's cache every `EVERY` on a thread of its own, a frame
     /// asked of `ctx` whenever what it read changed.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn start(ctx: &egui::Context) -> Self {
         let Some(cache) = agent_link::cache_dir() else {
             return Self::default();
         };
-        let (send, read) = mpsc::channel();
+        let (send, read) = std::sync::mpsc::channel();
         let ctx = ctx.clone();
-        let jobs = cache.join(JOBS);
+        let jobs = cache.join(agent_link::JOBS);
         let spawned = std::thread::Builder::new()
             .name("agents".into())
             .spawn(move || {
                 let mut last = None;
                 loop {
                     let now = now_s();
-                    let listed = scan(&cache.join(AGENTS), &cache.join(JOBS), now);
+                    let listed = scan(
+                        &cache.join(agent_link::AGENTS),
+                        &cache.join(agent_link::JOBS),
+                        now,
+                    );
                     if last.as_ref() != Some(&listed) {
                         if send.send(listed.clone()).is_err() {
                             return;
@@ -189,6 +195,10 @@ impl Agents {
 
 /// The live agents in `agents` with a model in hand or opening one, those at work first,
 /// each the latest seen first.
+#[cfg_attr(
+    target_arch = "wasm32",
+    expect(dead_code, reason = "only the native window reads the folders")
+)]
 pub fn scan(agents: &Path, jobs: &Path, now_s: u64) -> Vec<Agent> {
     let mut read: Vec<(u64, Agent)> = std::fs::read_dir(agents)
         .into_iter()

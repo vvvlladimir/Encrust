@@ -1,5 +1,5 @@
 //! A loop cut on the faces round it alone, the rest of the model given to the side it is
-//! joined to (ADR 0479).
+//! joined to (ADR 0471).
 
 use rayon::prelude::*;
 
