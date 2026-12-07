@@ -108,8 +108,8 @@ Part of [what Encrust can do](../features.md).
   what was read stays when another model or step is selected. Joints never stand in each
   other's way: a fixing stops short of the next cut, and moves off room another cut's joint
   takes, fixings placed by hand claiming theirs first; one placed by hand there is shown red,
-  naming the cut in its way, before anything is cut. A cut whose parts cannot be pushed
-  together along its joint, the model being in the way, gets none and says so. Where some cuts get no joint, a
+  naming the cut in its way, before anything is cut. Where the model would be in the way of a part going
+  on, its fixings lean to the way it goes on furthest, and are no longer than that. Where some cuts get no joint, a
   click on that notice goes to each in turn, the camera coming round to it and the panel showing
   its own joint and why; change its size or shape, or place it by hand. Where some cut would get no joint, *Cut into N parts* waits and a notice names those
   cuts. Press *Cut anyway* to keep them plain. Changing the model, cuts or joints while the

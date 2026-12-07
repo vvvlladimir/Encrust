@@ -30,6 +30,8 @@ pub(crate) struct Face<'a> {
     pub solid: Option<&'a Mesh>,
     pub probes: &'a Probes,
     pub nearby: &'a Nearby,
+    /// How far the halves go together before they meet, mm: as far as a fixing may stand out.
+    pub free_mm: Scalar,
 }
 
 impl<'a> Face<'a> {
@@ -45,6 +47,7 @@ impl<'a> Face<'a> {
             solid: halves.solid,
             probes,
             nearby,
+            free_mm: crate::nearby::MOST_REACH_MM,
         }
     }
 
@@ -71,7 +74,7 @@ impl<'a> Face<'a> {
 /// A face read for one kind of joint, to find room for it at one size after another.
 pub(crate) enum Site<'a> {
     Pegs(Box<PegSite<'a>>),
-    Key(KeySite<'a>),
+    Key(Box<KeySite<'a>>),
     Dovetail(Box<DovetailSite<'a>>),
 }
 
@@ -88,7 +91,7 @@ impl<'a> Site<'a> {
     pub fn of(face: Face<'a>, kind: Option<JointKind>) -> Result<Option<Self>, JointError> {
         Ok(match kind {
             None => None,
-            Some(JointKind::Key) => Some(Self::Key(KeySite::of(face))),
+            Some(JointKind::Key) => Some(Self::Key(Box::new(KeySite::of(face)))),
             Some(JointKind::Dovetail) if face.seam.is_curved() => {
                 return Err(JointError::NotFlat);
             }

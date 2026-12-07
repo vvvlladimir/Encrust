@@ -19,8 +19,10 @@ together, and a pin placed by hand told at once when another cut's joint is in i
 - Each fixing claims a cylinder (`core_joint::Claim`); a later spot meeting one is passed over
   by a spread, or refused by hand as `Refusal::Taken { cut }`. Claims meet by a separating-axis
   test in closed form; claims and walls past `MOST_REACH_MM` of a seam are dropped.
-- Halves that meet on their way apart along the seam's normal take no joint
-  (`JointError::Blocked`), read once per seam from the halves' corners.
+- What stands out of a curved seam is no longer than the halves go together before a corner
+  sinks 0.2 mm into the other, the seam's rim aside; where its own way gives under 10 mm, the
+  way round it that gives most is taken. A key taller than that is `JointError::Blocked`.
+- A seam may face against its way over 5 % of its area, not 2 %: the stroke catches folds.
 - The build-time overlap check and its `ApplyError::JointConflict` go.
 
 ## Consequences

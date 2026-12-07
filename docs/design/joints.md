@@ -177,8 +177,9 @@ at the band's foot and its top, and walled round every directed edge that has no
 A cut along a line (`cutting.md`) joins across its seam as a plane cut does, with every
 fixing standing the one way the halves come apart: the plane's normal in `Seam` (ADR 0471).
 The seam is accepted only where its faces face along that way or lie square to it, but for
-2 % of its area: slivers at its rim. Where they do not, the way is the middle of the narrowest
-cone round the seam's normals, all but 1 % of its area (Bădoiu–Clarkson, 96 steps), turned
+5 % of its area: slivers at its rim, a fold being caught by the parts going together (below).
+Where they do not, the way is the middle of the narrowest
+cone round the seam's normals, all but 2.5 % of its area (Bădoiu–Clarkson, 96 steps), turned
 1.5° a step toward the faces still against it, at most 16 steps; it is turned onto the given
 way's side, and refused nearer square to it than a cosine of 0.1. A loop's seam is its cap, a knife's the sheet it sweeps.
 The lower half's faces lying within 1 µm of it are its cap, drawn flat on the plane. A spot's
@@ -209,10 +210,13 @@ normal (the assembly order of Luo et al., SIGGRAPH Asia 2012). Three things keep
   spread and refused by hand as `Refusal::Taken`, naming the cut. Two cylinders meet when their
   axes come within their radii and neither lies clear along the other's axis, a separating-axis
   test that may call a near miss at a slant a meeting, never the reverse.
-- **Coming apart.** Halves that meet on their way apart along the normal take no joint
-  (`JointError::Blocked`, `apart.rs`): each corner of either half is sounded along the way it
-  moves for the other. A plane cut through the whole piece can never be blocked; a loop can,
-  where the rest arches over the part. A dovetail slides across its seam and is not asked.
+- **Going together.** What stands out of a curved seam is no longer than the halves go
+  together along its way before they meet (`apart.rs`): each corner of either half, but those
+  within 1 mm of the seam, whose lean the way allows for, is sounded along it until it sinks
+  0.2 mm into the other, found by halving; a graze or a corner inside a proud cap passes. Where
+  the seam's own way goes under 10 mm, ways 8°, 16° and 24° round it that the seam still comes
+  apart along are tried, and the one going furthest taken (`Seam::ways`). A key taller than
+  that is `JointError::Blocked`; a plane through the whole piece parts it into half-spaces.
 
 The Joints step and the cut plan through the same `Beside::plan_in_turn`, so what is shown is
 what is built. The window keeps each seam's read by its joint and the claims beside it, and the

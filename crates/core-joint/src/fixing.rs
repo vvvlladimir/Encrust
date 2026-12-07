@@ -94,6 +94,15 @@ impl Fixing {
         [2.0 * self.radius_mm, self.length_mm]
     }
 
+    /// The halves it stands out of the seam into as the parts are pushed together over it.
+    pub fn stands_into(&self) -> &'static [usize] {
+        match self.kind {
+            JointKind::Pins | JointKind::Frustum | JointKind::Ball => &[UPPER],
+            JointKind::Dowels | JointKind::Rod => &[LOWER, UPPER],
+            _ => &[],
+        }
+    }
+
     /// Whether it is let down to a thinner wall, as it cannot be made smaller.
     pub fn is_bought(&self) -> bool {
         matches!(self.kind, JointKind::Magnets | JointKind::Rod)

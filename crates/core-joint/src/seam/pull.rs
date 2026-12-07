@@ -8,7 +8,7 @@ const SQUARE_COS: Scalar = 1e-3;
 
 /// The most of a seam that may face the other way and still come apart: slivers at its rim,
 /// where the line it was cut along doubles back on itself, not a fold.
-const TURNED_SHARE: Scalar = 0.02;
+const TURNED_SHARE: Scalar = 0.05;
 
 /// Steps of the search for the narrowest cone round the seam's normals, at most; the cone
 /// found is within a few degrees of the narrowest by then.
@@ -55,7 +55,7 @@ fn settled(normals: &[Vec3], mut way: Vec3) -> Vec3 {
 }
 
 /// Whether, but for slivers, the seam's faces all face along `way` or lie square to it.
-fn comes_apart(normals: &[Vec3], way: Vec3) -> bool {
+pub(super) fn comes_apart(normals: &[Vec3], way: Vec3) -> bool {
     let (mut along, mut against) = (0.0, 0.0);
     for normal in normals {
         let cos = normal.normalize_or_zero().dot(way);

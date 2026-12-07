@@ -9,6 +9,11 @@ use crate::error::JointError;
 
 mod pull;
 
+/// How far out from a seam's own way, degrees, and how many round, other ways it comes apart
+/// along are tried at, for the one the model leaves the parts most room on.
+const RINGS_DEG: [Scalar; 3] = [8.0, 16.0, 24.0];
+const AROUND: usize = 8;
+
 /// Points round a fixing's rim the seam's rise under it is read at.
 const RIM_POINTS: usize = 8;
 
@@ -63,6 +68,44 @@ impl Seam {
     /// that is the upper.
     pub(crate) fn seen(&self, flipped: bool) -> Self {
         if flipped { self.turned() } else { self.clone() }
+    }
+
+    /// Its own way apart first, then those round it in rings that the faces of `face`, the
+    /// surface as cut, come apart along as well.
+    pub(crate) fn ways(&self, face: &Mesh) -> Vec<Vec3> {
+        let own = self.plane.normal;
+        let normals: Vec<Vec3> = (face.triangles())
+            .map(|triangle| triangle.normal_unnormalized())
+            .collect();
+        let (u, v) = self.plane.basis();
+        let mut ways = vec![own];
+        for ring in RINGS_DEG {
+            let (sin, cos) = ring.to_radians().sin_cos();
+            for step in 0..AROUND {
+                let turn = std::f32::consts::TAU * step as Scalar / AROUND as Scalar;
+                let way = (own * cos + (u * turn.cos() + v * turn.sin()) * sin).normalize();
+                if pull::comes_apart(&normals, way) {
+                    ways.push(way);
+                }
+            }
+        }
+        ways
+    }
+
+    /// The same seam with its halves pulled apart along `normal`.
+    pub(crate) fn along(&self, normal: Vec3) -> Self {
+        Self {
+            plane: Plane {
+                point: self.plane.point,
+                normal,
+            },
+            surface: self.surface.clone(),
+        }
+    }
+
+    /// The drawn surface it follows, where it is not its plane.
+    pub(crate) fn surface(&self) -> Option<&Bvh> {
+        self.surface.as_deref()
     }
 
     /// Whether the seam follows a drawn surface rather than its plane.

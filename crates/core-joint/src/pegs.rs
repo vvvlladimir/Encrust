@@ -128,6 +128,7 @@ impl<'a> PegSite<'a> {
             seam: face.seam,
             material: face.material(),
             nearby: face.nearby,
+            free_mm: face.free_mm,
             shell: shell.zip(printed),
             corners: section.corners(),
             cell_mm: section.cell_mm,
@@ -305,6 +306,8 @@ struct Context<'a> {
     material: Probe,
     shell: Option<(Probe, Section)>,
     nearby: &'a Nearby,
+    /// How far the halves go together before they meet, mm.
+    free_mm: Scalar,
     /// The corners of the box round the face, on the plane.
     corners: [Vec2; 4],
     cell_mm: Scalar,
@@ -322,7 +325,13 @@ impl Context<'_> {
         let into = [-self.frame.normal, self.frame.normal];
         let rise_mm = self.rise(point, at, fixing);
         let sounded = |direction| self.depth(&self.material, at, direction, fixing);
-        let length_mm = fixing.length_for(into.map(sounded), rise_mm)?;
+        let mut depth = into.map(sounded);
+        // What stands out of the seam goes no further than the halves go together.
+        let stroke = self.free_mm + fixing.wall_mm + fixing.clearance_mm.max(0.0);
+        for side in fixing.stands_into() {
+            depth[*side] = depth[*side].min(stroke);
+        }
+        let length_mm = fixing.length_for(depth, rise_mm)?;
         let pillars = [LOWER, UPPER].map(|side| {
             let need = fixing.socket_depth(side, length_mm, rise_mm) + WALL_MM;
             self.pillar((point, at), into[side], fixing, need)

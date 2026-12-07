@@ -170,7 +170,7 @@ pub fn joinable(printed: Mesh, solid: Option<Mesh>, plane: Plane) -> Option<Join
         solid,
         face: OnceLock::new(),
         probes: Probes::default(),
-        blocked: OnceLock::new(),
+        assembled: OnceLock::new(),
     })
 }
 
@@ -189,7 +189,7 @@ pub fn joinable_along(
         solid: None,
         face: OnceLock::new(),
         probes: Probes::default(),
-        blocked: OnceLock::new(),
+        assembled: OnceLock::new(),
     })
 }
 

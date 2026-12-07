@@ -9,7 +9,9 @@
 use std::sync::Arc;
 
 use core_geometry::{Mesh, Vec3, cuboid};
-use core_joint::{Claim, JointError, JointKind, Joints, Nearby, Refusal, joinable, joinable_along};
+use core_joint::{
+    Change, Claim, Fit, JointError, JointKind, Joints, Nearby, Refusal, joinable, joinable_along,
+};
 
 #[path = "shared/block.rs"]
 #[expect(dead_code, reason = "the joined halves it shares are other tests'")]
@@ -84,31 +86,65 @@ fn a_pin_asked_in_room_another_cut_takes_is_refused_naming_it() {
     assert_eq!(fit.spots[0].refused, Some(Refusal::Taken { cut: 4 }));
 }
 
-#[test]
-fn a_part_under_a_roof_of_the_rest_takes_no_joint() {
-    // The rest stands a post up one side and a roof 2 mm over the part cut off it.
-    let mut rest = cuboid(Vec3::ZERO, Vec3::new(10.0, 10.0, 5.0));
+/// A part 10 mm tall cut off a rest whose roof stands `over_mm` above it: the rest, the part,
+/// their seam and the column through the cut, one closed solid the pin is sounded in.
+fn roofed(over_mm: f32) -> (Mesh, Mesh, Mesh, Mesh) {
+    let roof = 15.0 + over_mm;
+    let mut rest = cuboid(Vec3::ZERO, Vec3::new(12.0, 10.0, 5.0));
     rest.append(&cuboid(
         Vec3::new(0.0, 0.0, 5.0),
-        Vec3::new(2.0, 10.0, 12.0),
+        Vec3::new(2.0, 10.0, roof + 2.0),
     ));
     rest.append(&cuboid(
-        Vec3::new(0.0, 0.0, 10.0),
-        Vec3::new(10.0, 10.0, 12.0),
+        Vec3::new(0.0, 0.0, roof),
+        Vec3::new(12.0, 10.0, roof + 2.0),
     ));
-    let part = cuboid(Vec3::new(4.0, 0.0, 5.0), Vec3::new(8.0, 10.0, 8.0));
-    let mut seam = cuboid(Vec3::new(4.0, 0.0, 4.0), Vec3::new(8.0, 10.0, 5.0));
+    let part = cuboid(Vec3::new(3.0, 1.0, 5.0), Vec3::new(11.0, 9.0, 15.0));
+    let mut seam = cuboid(Vec3::new(3.0, 1.0, 4.0), Vec3::new(11.0, 9.0, 5.0));
     let up: Vec<bool> = seam
         .triangles()
         .map(|face| face.normal_unnormalized().z > 0.0)
         .collect();
     let mut kept = up.into_iter();
     seam.faces.retain(|_| kept.next().unwrap_or(false));
-    let printed = Arc::new(Mesh::default());
-    let on =
-        joinable_along(printed, (rest, part), (Some(Vec3::Z), &seam)).expect("the seam is flat");
-    let error = on
-        .fit(&of_kind(JointKind::Pins), &Nearby::default())
-        .map(|_| ());
-    assert_eq!(error, Err(JointError::Blocked));
+    let printed = cuboid(Vec3::new(3.0, 1.0, 0.0), Vec3::new(11.0, 9.0, 15.0));
+    (rest, part, seam, printed)
+}
+
+/// What `joints` comes to on [`roofed`]'s seam.
+fn under_a_roof(over_mm: f32, joints: &Joints) -> Result<Fit, JointError> {
+    let (rest, part, seam, printed) = roofed(over_mm);
+    let on = joinable_along(Arc::new(printed), (rest, part), (Some(Vec3::Z), &seam))
+        .expect("the seam is flat");
+    Ok(on.fit(joints, &Nearby::default())?.0)
+}
+
+#[test]
+fn a_pin_under_a_roof_of_the_rest_is_no_longer_than_the_part_goes_on_by() {
+    let pins = of_kind(JointKind::Pins);
+    let room = under_a_roof(12.0, &pins).expect("pins have sizes");
+    assert_eq!(
+        room.placed, 1,
+        "12 mm under the roof takes the whole 6 mm pin"
+    );
+    assert!(room.changes.is_empty(), "{:?}", room.changes);
+    let short = under_a_roof(4.0, &pins).expect("pins have sizes");
+    let built = short.spots[0].size_mm.expect("a shorter pin stands")[1];
+    // Straight up the part goes 4.2 mm: the roof and what may sink; leant, a little further.
+    assert!(
+        (4.1..6.0).contains(&built),
+        "expected 4.2 mm up to under the 6 mm asked, got {built} mm"
+    );
+    let smaller = |change: &Change| matches!(change, Change::Smaller { .. });
+    assert!(short.changes.iter().any(smaller), "{:?}", short.changes);
+}
+
+#[test]
+fn a_key_taller_than_the_part_goes_on_by_is_blocked() {
+    let mut key = of_kind(JointKind::Key);
+    key.key.height_mm = 3.0;
+    assert_eq!(
+        under_a_roof(2.0, &key).map(|_| ()),
+        Err(JointError::Blocked)
+    );
 }
