@@ -64,14 +64,23 @@ pub struct Planned {
 /// Joins the two halves of a cut as `joints` asks, so they go back together true. A plain
 /// cut, or a face with no room for any fixing, hands the halves back as they were; sizes that
 /// cannot be built are [`Joints::check`]'s errors, a dovetail on a curved seam
-/// [`JointError::NotFlat`].
+/// [`JointError::NotFlat`], a key taller than the assembly travel [`JointError::Blocked`].
 ///
 /// See `docs/design/joints.md` for where fixings go and how big they are.
 pub fn join(halves: Halves<'_>, joints: &Joints) -> Result<Joined, JointError> {
     joints.check()?;
-    let seam = halves.seam.seen(joints.is_flipped());
+    let (seam, free_mm) = halves.seam.for_joint(&halves.cut, joints, &OnceLock::new());
     let (probes, nearby) = (Probes::default(), Nearby::default());
-    let (planned, fit) = planned_on(Face::of(&halves, &seam, (&probes, &nearby)), joints)?;
+    let face = Face {
+        cut: &halves.cut,
+        seam: &seam,
+        printed: halves.printed,
+        solid: halves.solid,
+        probes: &probes,
+        nearby: &nearby,
+        free_mm,
+    };
+    let (planned, fit) = planned_on(face, joints)?;
     Ok(Joined {
         below: worked(halves.cut.below, &planned.below)?,
         above: worked(halves.cut.above, &planned.above)?,
@@ -84,7 +93,7 @@ pub fn join(halves: Halves<'_>, joints: &Joints) -> Result<Joined, JointError> {
 /// fits; `joints` checked and `face` read the side it asks.
 pub(crate) fn planned_on(face: Face<'_>, joints: &Joints) -> Result<(Planned, Fit), JointError> {
     let outside = face.solid.unwrap_or(face.printed);
-    let (mut planned, fit) = match Site::of(face, joints.kind)? {
+    let (mut planned, fit) = match Site::of(face, joints)? {
         None => Default::default(),
         Some(site) => {
             let found = site.find(joints);

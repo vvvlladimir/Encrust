@@ -15,6 +15,7 @@ use crate::error::ApplyError;
 
 /// What joining one seam came to.
 pub(super) struct SeamJoined {
+    pub at: usize,
     pub loose: Vec<Dowel>,
     pub fit: Fit,
     /// Why it was left plain where it was to be joined.
@@ -50,11 +51,11 @@ pub(super) fn joined_parts(
     };
     parts.bvhs.resize_with(parts.pieces.len(), || None);
     let mut seams = Vec::with_capacity(planned.len());
-    for (order, plan) in planned.into_iter().enumerate() {
+    for (order, ((at, _), plan)) in cut.made.iter().zip(planned).enumerate() {
         if cancel.asked() {
             return Err(ApplyError::Cancelled);
         }
-        seams.push(parts.joined(order, plan));
+        seams.push(parts.joined(order, *at, plan));
     }
     Ok(JoinedParts {
         meshes: parts.pieces.into_iter().map(Workpiece::into_mesh).collect(),
@@ -114,8 +115,9 @@ struct Parts {
 impl Parts {
     /// The seam cut `order`th joined as `plan` says, or left plain with the reason; plain
     /// without one where no joint was asked.
-    fn joined(&mut self, order: usize, plan: Option<Plan>) -> SeamJoined {
+    fn joined(&mut self, order: usize, at: usize, plan: Option<Plan>) -> SeamJoined {
         let plain = |unjoined| SeamJoined {
+            at,
             loose: Vec::new(),
             fit: Fit::default(),
             unjoined,
@@ -128,6 +130,7 @@ impl Parts {
         let reach = [0, 1].map(|side| self.reach(order, side, &planned));
         match work_planned(&mut self.pieces, &planned, &reach) {
             Ok(()) => SeamJoined {
+                at,
                 loose: planned.loose,
                 fit,
                 unjoined: None,

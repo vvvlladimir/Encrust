@@ -8,13 +8,12 @@ use std::sync::{Arc, OnceLock};
 use core_geometry::{Bvh, Cut, Mesh, Ray, Scalar, Vec3};
 use serde::Serialize;
 
-use crate::apart::Apart;
 use crate::error::JointError;
 use crate::join::{Planned, planned_on};
-use crate::nearby::{Claim, MOST_REACH_MM, Nearby};
+use crate::nearby::{Claim, Nearby};
 use crate::probe::Probes;
 use crate::seam::Seam;
-use crate::settings::{JointKind, Joints};
+use crate::settings::Joints;
 use crate::site::{Face, Site};
 use crate::size::Size;
 
@@ -62,6 +61,8 @@ pub enum Refusal {
     AtEdge,
     /// Too near another fixing.
     Crowded,
+    /// A ball already stands on this piece of the face.
+    AnotherBall,
     /// A half is not deep enough for it there.
     Shallow,
     /// The joint of another cut, by its place among the cuts, takes the room it needs.
@@ -74,6 +75,7 @@ impl fmt::Display for Refusal {
             Self::OffFace => "it is off the cut face",
             Self::AtEdge => "it is too near the edge of the cut face",
             Self::Crowded => "it is too near another fixing",
+            Self::AnotherBall => "this piece of the cut face already has a ball",
             Self::Shallow => "the model is not deep enough there",
             Self::Taken { cut } => return write!(f, "the joint of cut {} is in its way", cut + 1),
         })
@@ -174,10 +176,9 @@ impl Joinable {
     /// [`Joints::check`], [`JointError::NotFlat`] and [`JointError::Blocked`] say.
     pub fn fit(&self, joints: &Joints, nearby: &Nearby) -> Result<(Fit, Shown), JointError> {
         joints.check()?;
-        let (seam, free_mm) = self.seam_for(joints);
-        let seam = seam.seen(joints.is_flipped());
-        let face = self.face_seen(&seam, nearby, (joints, free_mm))?;
-        let Some(site) = Site::of(face, joints.kind)? else {
+        let (seam, free_mm) = self.seam.for_joint(&self.cut, joints, &self.assembled);
+        let face = self.face_seen(&seam, nearby, free_mm);
+        let Some(site) = Site::of(face, joints)? else {
             return Ok(Default::default());
         };
         let found = site.find(joints);
@@ -188,43 +189,12 @@ impl Joinable {
     /// it, for [`crate::work_planned`]; [`Joinable::fit`]'s errors.
     pub fn planned(&self, joints: &Joints, nearby: &Nearby) -> Result<(Planned, Fit), JointError> {
         joints.check()?;
-        let (seam, free_mm) = self.seam_for(joints);
-        let seam = seam.seen(joints.is_flipped());
-        planned_on(self.face_seen(&seam, nearby, (joints, free_mm))?, joints)
+        let (seam, free_mm) = self.seam.for_joint(&self.cut, joints, &self.assembled);
+        planned_on(self.face_seen(&seam, nearby, free_mm), joints)
     }
 
-    /// The seam `joints` goes in along, and how far the halves go together along it before
-    /// they meet, mm: what stands out of a curved seam goes in the way the model leaves it
-    /// most room, a plane through the whole piece parting it into half-spaces.
-    fn seam_for(&self, joints: &Joints) -> (&Seam, Scalar) {
-        let stands_out = !matches!(
-            joints.kind,
-            None | Some(JointKind::Dovetail | JointKind::Magnets)
-        );
-        let Some(surface) = self.seam.surface().filter(|_| stands_out) else {
-            return (&self.seam, MOST_REACH_MM);
-        };
-        let (seam, free_mm) = self.assembled.get_or_init(|| {
-            let ways = self.seam.ways(&self.face());
-            let apart = Apart::of((&self.cut.below, &self.cut.above));
-            let (at, free_mm) = apart.roomiest(surface, &ways, MOST_REACH_MM);
-            (self.seam.along(ways[at]), free_mm)
-        });
-        (seam, *free_mm)
-    }
-
-    /// The face as `joints` reads it, seen from `seam`'s side; [`JointError::Blocked`] where
-    /// a key would stand out further than the halves go together.
-    fn face_seen<'a>(
-        &'a self,
-        seam: &'a Seam,
-        nearby: &'a Nearby,
-        (joints, free_mm): (&Joints, Scalar),
-    ) -> Result<Face<'a>, JointError> {
-        if joints.kind == Some(JointKind::Key) && joints.key.height_mm > free_mm {
-            return Err(JointError::Blocked);
-        }
-        Ok(Face {
+    fn face_seen<'a>(&'a self, seam: &'a Seam, nearby: &'a Nearby, free_mm: Scalar) -> Face<'a> {
+        Face {
             cut: &self.cut,
             seam,
             printed: &self.printed,
@@ -232,6 +202,6 @@ impl Joinable {
             probes: &self.probes,
             nearby,
             free_mm,
-        })
+        }
     }
 }

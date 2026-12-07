@@ -236,6 +236,9 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
             let why = match painted.filter(|_| !levelling) {
                 None => Some(tr!("cut-parts-unpainted")),
                 Some(_) if cut.parts.cuts.is_empty() => Some(tr!("cut-parts-no-cuts")),
+                Some(painting) if cut.parts.cuts.is_settling(painting.painted()) => {
+                    Some(tr!("cut-parts-settling"))
+                }
                 Some(_) => None,
             };
             (tr!("cut-parts-cut-all", count = count), why)

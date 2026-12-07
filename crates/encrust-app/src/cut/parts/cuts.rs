@@ -298,9 +298,14 @@ impl Cuts {
         self.iter().map(PartCut::rings).collect()
     }
 
-    /// Whether a cut is being dragged, or painted along, or the loops found again.
-    pub(super) fn is_settling(&self) -> bool {
-        self.held.is_some() || self.is_finding() || self.repainting.is_some()
+    /// Whether a cut is still changing or waiting for its surface path.
+    pub fn is_settling(&self, painted: u64) -> bool {
+        self.found_for != Some(painted)
+            || self.held.is_some()
+            || self.is_finding()
+            || self.repainting.is_some()
+            || self.walking.is_some()
+            || self.iter().any(|cut| !cut.course.is_walked())
     }
 
     /// What the cuts ask of a cut into parts: their loops, and each one's own joints.

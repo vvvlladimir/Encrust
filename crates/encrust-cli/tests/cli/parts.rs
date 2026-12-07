@@ -183,7 +183,11 @@ fn loops_are_written_only_of_a_cut_into_parts_found() {
 fn a_cut_into_parts_says_in_json_what_it_came_to() {
     let path = write_box_stl("model-parts-json", 16.0, 12, 0);
     let ring = |z: f32| format!("[[0,0,{z}],[16,0,{z}],[16,16,{z}],[0,16,{z}]]");
-    let loops = format!("[[{}], [{}]]", ring(5.0), ring(11.0));
+    let loops = format!(
+        r#"[[{}], {{"rings": [{}], "joints": {{"kind": "pins", "at": [[30, 30, 11]]}}}}]"#,
+        ring(5.0),
+        ring(11.0)
+    );
     let output = estimate(&[
         "--json",
         path.to_str().expect("a UTF-8 path"),
@@ -200,6 +204,9 @@ fn a_cut_into_parts_says_in_json_what_it_came_to() {
         let cut = &model["parts_cut"];
         assert_eq!(cut["pieces"].as_array().map(Vec::len), Some(3), "{model}");
         assert_eq!(cut["failed_loops"], serde_json::json!([]), "{model}");
+        let joint = &cut["joints"][0];
+        assert_eq!(joint["loop_number"], 2, "{joint}");
+        assert_eq!(joint["spots"][0]["refused"], "off-face", "{joint}");
     }
 }
 

@@ -157,6 +157,7 @@ cut-spot-refused = Fixing { $index }: { $why }
 cut-spot-off-face = off the cut face
 cut-spot-at-edge = too near the edge
 cut-spot-crowded = too near another one
+cut-spot-another-ball = this piece of the cut face already has a ball joint
 cut-spot-shallow = not deep enough here
 cut-spot-taken = the joint of cut { $cut } is in the way
 cut-per-piece = Per piece
@@ -204,6 +205,7 @@ cut-parts-cut-all =
     }
 cut-parts-unpainted = The model is still being painted into parts.
 cut-parts-no-cuts = There is no cut to make: no part borders another.
+cut-parts-settling = The cut lines are still being updated.
 cut-parts-paint = Paint into parts
 
 ## cut.rs

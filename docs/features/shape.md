@@ -24,7 +24,8 @@ Part of [what Encrust can do](../features.md).
   - **dovetail**: a rail across a flat cut, wider at its top, that the halves slide along from
     one end, which is flush with the model; it runs the long way of the face, or turned as you set;
   - **ball joint**: a ball on one half held in a cup in the other, for a part that turns and
-    leans over by an angle you set. It needs a tough resin.
+    leans over by an angle you set. Each connected piece of the cut face takes one ball.
+    It needs a tough resin.
 - Pins, dowels and cones are **round, D-shaped, hexagonal, square or triangular**, turned as you
   set; all but the round one keep the halves from turning on a single one. What stands on the
   lower half can be put **on the upper half** instead.
@@ -76,7 +77,8 @@ Part of [what Encrust can do](../features.md).
   joint but a dovetail joins the two sides, a key following the seam, all standing the one way
   the part comes off; a key gets shorter, down to half, where there is no
   depth for it, and runs only where its groove stays inside. A
-  seam that does not come apart one way, such as a knife drawn as an S, is cut and left
+  seam that does not come apart along one direction, such as a knife that doubles back on
+  both axes, is cut and left
   unjoined, with the reason. A pillar over a hollow model's cavity is for a flat cut
   only.
 - **Cut into parts**, from the command line and an agent: the model is painted into the parts
@@ -86,8 +88,8 @@ Part of [what Encrust can do](../features.md).
   precision gives fewer or more parts. A part that would come off along more than one loop,
   as a hand resting on a hip, or through a neck under 4 mm across, too thin for a joint, stays
   with the part beside it, so a small figure gets fewer parts. A loop that cannot cut its part off is named by its number and the two parts are left
-  joined; a model that comes to one part is refused. The report says which loops cut nothing and
-  how many seams were left plain or short.
+  joined; a model that comes to one part is refused. The report names failed loops and gives
+  each joint's fixing sizes, refusals and rod lengths.
 - In the window's Parts mode, three steps. **Parts**: choose Low, Middle or High precision and
   press *Paint into parts*; the model itself is drawn in a colour a part, and hiding it hides
   them. Another precision chosen later paints it again. Progress and Cancel stand in a card at
@@ -105,15 +107,16 @@ Part of [what Encrust can do](../features.md).
   Every stroke, merge, change of precision, removed, moved or drawn cut and joint can be undone; the
   painting comes back when a move of the model or the cut itself is undone.
   A moved cut is cut again with the cuts beside it alone, and
-  what was read stays when another model or step is selected. Joints never stand in each
-  other's way: a fixing stops short of the next cut, and moves off room another cut's joint
-  takes, fixings placed by hand claiming theirs first; one placed by hand there is shown red,
-  naming the cut in its way, before anything is cut. Where the model would be in the way of a part going
+  what was read stays when another model or step is selected. A fixing stops short of the next
+  cut and keeps clear of space claimed by another fixing. Fixings placed by hand claim space
+  first, and a conflicting spot appears red with the number of the cut in its way. Keys and
+  dovetails can cross each other on a thin part. Where the model would be in the way of a part going
   on, its fixings lean to the way it goes on furthest, and are no longer than that. Where some cuts get no joint, a
   click on that notice goes to each in turn, the camera coming round to it and the panel showing
   its own joint and why; change its size or shape, or place it by hand. Where some cut would get no joint, *Cut into N parts* waits and a notice names those
   cuts. Press *Cut anyway* to keep them plain. Changing the model, cuts or joints while the
-  check is pending cancels the request. Press *Cut into N parts* again to use the new settings.
+  check is pending cancels the request. The cut is available once the contours finish updating.
+  Press *Cut into N parts* again to use the new settings.
   *Cut into N parts* runs off the drawing thread, its card counting the cuts made, with Cancel; it
   cuts every loop as the Joints step shows it, then builds the joints shown. The
   parts stand where they were cut and one undo puts the model back. What was painted is not

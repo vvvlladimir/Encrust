@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use core_csg::Solid;
-use core_geometry::{Aabb, BoundingVolume, Mesh};
+use core_geometry::{Aabb, BoundingVolume, Mesh, split};
 
 use crate::error::JointError;
 use crate::join::{Planned, Work};
@@ -92,8 +92,8 @@ impl Workpiece {
     }
 }
 
-/// Where one half's work goes among the pieces that half was cut into: `base` takes what it
-/// puts on, less what the others of `reached` hold of it, and every one loses what it takes out.
+/// Where one half's work goes among its pieces. `base` has priority where several pieces
+/// can carry an addition. Every reached piece loses what the work takes out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reach {
     pub base: usize,
@@ -113,19 +113,17 @@ pub fn work_planned(
             continue;
         }
         let mut touched = reach.reached.clone();
-        if !touched.contains(&reach.base) {
-            touched.push(reach.base);
-        }
+        touched.retain(|at| *at != reach.base);
+        touched.insert(0, reach.base);
         for at in &touched {
             pieces[*at].read()?;
         }
-        let added = held_back(work, pieces, reach)?;
-        for at in touched {
+        let additions = assigned(work, pieces, &touched)?;
+        for (at, added) in touched.into_iter().zip(additions) {
             let Some(solid) = pieces[at].solid.as_ref() else {
                 continue;
             };
-            let added = added.as_ref().filter(|_| at == reach.base);
-            done.push((at, work.done_to(solid, added)?));
+            done.push((at, work.done_to(solid, added.as_ref())?));
         }
     }
     for (at, solid) in done {
@@ -134,20 +132,114 @@ pub fn work_planned(
     Ok(())
 }
 
-/// What `work` puts on, less what the pieces it reaches besides its base hold of it; none
-/// where it puts nothing on.
-fn held_back(
+/// The connected additions of `work`, each assigned to a part it joins.
+fn assigned(
     work: &Work,
     pieces: &[Workpiece],
-    reach: &Reach,
-) -> Result<Option<Solid>, JointError> {
-    if work.pillars.faces.is_empty() && work.pegs.faces.is_empty() {
-        return Ok(None);
+    touched: &[usize],
+) -> Result<Vec<Option<Solid>>, JointError> {
+    let mut additions = vec![None; touched.len()];
+    let added = work.added()?;
+    if added.is_empty() {
+        return Ok(additions);
     }
-    let mut added = work.added()?;
-    let others = (reach.reached.iter()).filter(|at| **at != reach.base);
-    for solid in others.filter_map(|at| pieces[*at].solid.as_ref()) {
-        added = added.difference(solid)?;
+    if let [only] = additions.as_mut_slice() {
+        *only = Some(added);
+        return Ok(additions);
     }
-    Ok(Some(added))
+    for shell in split(&added.mesh()) {
+        let mut adding = Solid::new(&shell)?;
+        let bounds = adding.aabb();
+        let nearby = touched.iter().enumerate().filter_map(|(index, at)| {
+            let solid = pieces[*at].solid.as_ref()?;
+            bounds
+                .zip(solid.aabb())
+                .is_some_and(|(bounds, part)| bounds.intersects(&part))
+                .then_some((index, solid))
+        });
+        let mut owner = None;
+        for (index, solid) in nearby {
+            if owner.is_none() && !adding.intersection(solid)?.is_empty() {
+                owner = Some(index);
+            } else {
+                adding = adding.difference(solid)?;
+            }
+        }
+        let index = owner.ok_or(JointError::Detached)?;
+        additions[index] = Some(match &additions[index] {
+            Some(existing) => adding.union(existing)?,
+            None => adding,
+        });
+    }
+    Ok(additions)
+}
+
+#[cfg(test)]
+mod tests {
+    use core_geometry::{Vec3, cuboid, signed_volume, split};
+
+    use super::*;
+
+    #[test]
+    fn two_pins_on_different_parts_stay_attached_to_their_own_parts() {
+        let body = |x: f32| {
+            Workpiece::new(Arc::new(cuboid(
+                Vec3::new(x, 0.0, 0.0),
+                Vec3::new(x + 10.0, 10.0, 5.0),
+            )))
+        };
+        let pin = |x: f32| cuboid(Vec3::new(x, 4.0, 4.0), Vec3::new(x + 2.0, 6.0, 8.0));
+        let mut pieces = [body(0.0), body(10.0)];
+        let mut pegs = pin(4.0);
+        pegs.append(&pin(14.0));
+        let planned = Planned {
+            below: Work {
+                pegs,
+                ..Work::default()
+            },
+            ..Planned::default()
+        };
+        let reach = Reach {
+            base: 0,
+            reached: vec![0, 1],
+        };
+        work_planned(&mut pieces, &planned, &[reach.clone(), reach])
+            .expect("the pins and half blocks are solids");
+        for mesh in pieces.map(Workpiece::into_mesh) {
+            assert_eq!(split(&mesh).len(), 1, "both pins have an attached foot");
+            let volume = signed_volume(&mesh);
+            assert!(
+                (volume - 512.0).abs() < 0.01,
+                "500 mm³ of body and 12 mm³ of pin, got {volume}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_detached_fixing_leaves_the_parts_unchanged() {
+        let body = |x: f32| cuboid(Vec3::new(x, 0.0, 0.0), Vec3::new(x + 2.0, 2.0, 2.0));
+        let mut pieces = [0.0, 8.0].map(|x| Workpiece::new(Arc::new(body(x))));
+        let planned = Planned {
+            below: Work {
+                pegs: body(4.0),
+                ..Work::default()
+            },
+            ..Planned::default()
+        };
+        let reach = Reach {
+            base: 0,
+            reached: vec![0, 1],
+        };
+        assert_eq!(
+            work_planned(&mut pieces, &planned, &[reach.clone(), reach]),
+            Err(JointError::Detached),
+            "a 2 mm block in the gap attaches to neither part"
+        );
+        for mesh in pieces.map(Workpiece::into_mesh) {
+            assert!(
+                (signed_volume(&mesh) - 8.0).abs() < 0.01,
+                "the 2 mm cubes keep their volume"
+            );
+        }
+    }
 }

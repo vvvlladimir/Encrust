@@ -3,14 +3,12 @@
 
 use std::sync::Arc;
 
-use core_geometry::{Mesh, Scalar, Transform, Vec3};
-use core_volume::{CUT_WEIGHT, Channel, DrainHole, Drilled, MOUTH_LIFT_MM, drill};
+use core_geometry::{Mesh, Transform};
+use core_volume::{CUT_WEIGHT, Drilled, drill};
 use egui::Color32;
 
 use crate::highlight::Painted;
-use crate::render::gpu::{
-    CutDraw, DrainCut, MAX_CUTS, MAX_POCKETS, ModelDraw, ReliefDraw, TrapBox,
-};
+use crate::render::gpu::{CutDraw, DrainCut, MAX_POCKETS, ModelDraw, ReliefDraw, TrapBox};
 use crate::render::lod::Light;
 use crate::render::vertex::{ModelInstance, NOT_MARKED};
 use crate::scene::{Mapped, Scene, SceneObject};

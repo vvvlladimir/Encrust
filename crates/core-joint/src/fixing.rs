@@ -90,8 +90,13 @@ impl Fixing {
     }
 
     /// Its diameter and length, mm.
-    pub fn size_mm(&self) -> [Scalar; 2] {
-        [2.0 * self.radius_mm, self.length_mm]
+    pub fn size_mm(&self, rise_mm: Scalar) -> [Scalar; 2] {
+        let length = if self.kind == JointKind::Ball {
+            self.ball.top_mm(rise_mm)
+        } else {
+            self.length_mm
+        };
+        [2.0 * self.radius_mm, length]
     }
 
     /// The halves it stands out of the seam into as the parts are pushed together over it.
@@ -132,7 +137,8 @@ impl Fixing {
             }
             JointKind::Ball => {
                 let seated = room(UPPER) >= 0.0 && depth[LOWER] >= SINK_MM + rise_mm + self.wall_mm;
-                return (seated && rise_mm < self.ball.top_mm(rise_mm)).then_some(self.length_mm);
+                let top = self.ball.top_mm(rise_mm);
+                return (seated && rise_mm < top).then_some(self.length_mm);
             }
             _ => {
                 return (holds(self.length_mm) && rise_mm < self.length_mm)
@@ -267,7 +273,7 @@ mod tests {
         };
         let stubby = least.narrower().expect("a 3 mm pin may be 1.5 mm long");
         assert_eq!(
-            stubby.size_mm(),
+            stubby.size_mm(0.0),
             [1.5, 1.5],
             "as wide as before, as long as wide"
         );

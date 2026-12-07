@@ -40,12 +40,19 @@ pub(super) fn steps(loops: &[Vec<CutLine>], before: &CutSeams) -> Option<Vec<Ste
     for (at, was) in moved.iter().zip(&gone) {
         steps[*at] = Some(Step::Moved(*was));
     }
-    steps.into_iter().collect()
+    let steps: Vec<Step> = steps.into_iter().collect::<Option<_>>()?;
+    let same_order = steps.iter().enumerate().all(|(at, step)| match step {
+        Step::Kept(was) | Step::Moved(was) => before.cuts[*was].at == at,
+        Step::Missed => true,
+    });
+    let retry_missed =
+        !before.missed.is_empty() && steps.iter().any(|step| matches!(step, Step::Moved(_)));
+    (same_order && !retry_missed).then_some(steps)
 }
 
-/// The last read's cuts as a tree: each cut's ancestors, nearest first.
+/// The last read's cuts as a tree.
 pub(super) struct Tree {
-    pub paths: Vec<Vec<usize>>,
+    parents: Vec<Option<usize>>,
 }
 
 impl Tree {
@@ -54,19 +61,14 @@ impl Tree {
             .map(|(at, cut)| (cut.order, at))
             .collect();
         let parent = |at: usize| by_order.get(&before.cuts[at].parent?).copied();
-        let paths = (0..before.cuts.len())
-            .map(|at| {
-                let mut path = Vec::new();
-                // Each step goes to a cut made earlier, so the walk ends within the cuts.
-                let mut on = parent(at);
-                while let Some(up) = on.filter(|_| path.len() < before.cuts.len()) {
-                    path.push(up);
-                    on = parent(up);
-                }
-                path
-            })
-            .collect();
-        Self { paths }
+        Self {
+            parents: (0..before.cuts.len()).map(parent).collect(),
+        }
+    }
+
+    pub(super) fn ancestors(&self, at: usize) -> impl Iterator<Item = usize> + '_ {
+        std::iter::successors(self.parents[at], |&parent| self.parents[parent])
+            .take(self.parents.len())
     }
 }
 
@@ -88,10 +90,8 @@ pub(super) fn remade(
         .collect();
     let mut remade: Vec<bool> = (0..moved.len())
         .map(|at| {
-            let changed_above = tree.paths[at]
-                .iter()
-                .filter_map(|up| moved_lines[*up].as_ref());
-            moved[at] || changed_above.into_iter().any(|line| near(rings[at], line))
+            let mut changed_above = tree.ancestors(at).filter_map(|up| moved_lines[up].as_ref());
+            moved[at] || changed_above.any(|line| near(rings[at], line))
         })
         .collect();
     // Each pass that adds a cut adds one of a bounded few, so it ends within their count.
@@ -99,7 +99,7 @@ pub(super) fn remade(
         let mut added = false;
         let made_again: Vec<usize> = (0..remade.len()).filter(|at| remade[*at]).collect();
         for at in made_again {
-            let path = &tree.paths[at];
+            let path: Vec<usize> = tree.ancestors(at).collect();
             let Some(top) = path.iter().rposition(|up| remade[*up]) else {
                 continue;
             };

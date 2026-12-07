@@ -19,7 +19,7 @@ pub enum Joint {
     /// A socket in each half for every disc magnet.
     Magnets,
     /// A hole in each half for a metal rod: the strongest for a thin limb. The report's
-    /// `joint.rods_mm` says how long to cut each rod.
+    /// `joint.rods_mm` (or `parts_cut.joints[].rods_mm` for parts) gives the lengths to cut.
     Rod,
     /// A tongue round the cut face into a groove, for hollow walls too thin for a peg.
     Key,
@@ -66,8 +66,8 @@ pub struct Joining {
     /// its ball, degrees.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub joint_angle_deg: Option<f32>,
-    /// Where each fixing stands, plate mm, set down on the cut, in place of spreading them.
-    /// The report's `joint.spots` says which fit and why not. With parts, on a loop's own joint.
+    /// Hand-placed fixing positions in plate mm. The report gives outcomes in
+    /// `joint.spots` or, for parts, `parts_cut.joints[].spots`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub joint_at_mm: Vec<[f32; 3]>,
     /// A peg's diameter and length, or a cone's and its height, mm, in place of sizing it from

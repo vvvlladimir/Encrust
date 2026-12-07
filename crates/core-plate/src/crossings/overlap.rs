@@ -1,6 +1,6 @@
 //! Whether two bodies whose faces cross share room there, or only lie against each other.
 
-use core_geometry::{Bvh, Crossing, Mesh, Scalar, Transform, Vec3, Winding, smallest_scale};
+use core_geometry::{Bvh, Crossing, Mat4, Mesh, Scalar, Transform, Vec3, Winding, smallest_scale};
 
 /// How deep in both bodies a point is for them to share room, mm: past what rounding leaves
 /// of a surface they share, and far under a pixel.
@@ -8,6 +8,7 @@ pub(super) const CONTACT_MM: Scalar = 5e-3;
 
 /// How deep a point is looked for, so one that is deep enough is not lost to rounding.
 const LOOKED_MM: Scalar = 1.5 * CONTACT_MM;
+const NEAR_CONTACT_MM: Scalar = 1.01 * CONTACT_MM;
 
 /// How far from where faces cross it is looked for at most, mm: faces lying nearer against
 /// each other than this allows part too slowly to tell.
@@ -15,32 +16,52 @@ const REACH_MM: Scalar = 1.0;
 
 /// A body as it is asked for what lies in it.
 pub(super) struct Solid<'a> {
-    pub mesh: &'a Mesh,
-    pub bvh: &'a Bvh,
-    pub winding: &'a Winding,
-    pub transform: Transform,
+    mesh: &'a Mesh,
+    bvh: &'a Bvh,
+    winding: &'a Winding,
+    matrix: Mat4,
+    inverse: Mat4,
+    reach: Scalar,
+    mirrored: bool,
 }
 
-impl Solid<'_> {
+impl<'a> Solid<'a> {
+    pub fn new(
+        mesh: &'a Mesh,
+        bvh: &'a Bvh,
+        winding: &'a Winding,
+        transform: Transform,
+    ) -> Option<Self> {
+        Some(Self {
+            mesh,
+            bvh,
+            winding,
+            matrix: transform.to_matrix(),
+            inverse: transform.inverse_matrix()?,
+            reach: CONTACT_MM / smallest_scale(transform.linear()),
+            mirrored: transform.is_mirrored(),
+        })
+    }
+
     /// Whether plate point `at` lies in it, [`CONTACT_MM`] or more from its surface.
     pub fn holds(&self, at: Vec3) -> bool {
-        let Some(inverse) = self.transform.inverse_matrix() else {
-            return false;
-        };
-        let own = inverse.transform_point3(at);
+        let own = self.inverse.transform_point3(at);
         // Near in the body's own space wherever it is near on the plate.
-        let reach = CONTACT_MM / smallest_scale(self.transform.linear());
-        let matrix = self.transform.to_matrix();
-        let near = self.bvh.closest_within(own, reach);
-        let clear =
-            near.is_none_or(|near| matrix.transform_point3(near.point).distance(at) >= CONTACT_MM);
+        let near = self.bvh.closest_within(own, self.reach);
+        let clear = near
+            .is_none_or(|near| self.matrix.transform_point3(near.point).distance(at) >= CONTACT_MM);
         clear && self.winding.is_inside(self.mesh, own)
     }
 
     fn corners(&self, face: u32) -> [Vec3; 3] {
-        let matrix = self.transform.to_matrix();
-        self.mesh.faces[face as usize]
-            .map(|corner| matrix.transform_point3(self.mesh.vertices[corner as usize]))
+        let mut corners = self.mesh.faces[face as usize].map(|corner| {
+            self.matrix
+                .transform_point3(self.mesh.vertices[corner as usize])
+        });
+        if self.mirrored {
+            corners.swap(1, 2);
+        }
+        corners
     }
 }
 
@@ -58,8 +79,13 @@ pub(super) fn overlap(one: &Solid<'_>, other: &Solid<'_>, crossing: &Crossing) -
     if slope * REACH_MM <= LOOKED_MM {
         return false;
     }
-    let into = inward * (LOOKED_MM / (slope * slope));
-    let holds = |at: Vec3| one.holds(at + into) && other.holds(at + into);
+    let along = inward / (slope * slope);
+    let holds = |at: Vec3| {
+        [LOOKED_MM, NEAR_CONTACT_MM].into_iter().any(|depth| {
+            let point = at + along * depth;
+            one.holds(point) && other.holds(point)
+        })
+    };
     match crossing.seam_mm {
         Some([from, to]) => holds(from.midpoint(to)) || holds(from) || holds(to),
         None => {

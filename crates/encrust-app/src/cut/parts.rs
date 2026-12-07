@@ -256,8 +256,11 @@ impl PartsTool {
     /// Model `id`, where it is painted and has cuts to make.
     fn cuttable<'s>(&self, scene: &'s Scene, id: ObjectId) -> Result<&'s SceneObject> {
         let object = cut_object(scene, id)?;
-        if self.painting(object).is_none() || self.cuts.is_empty() {
+        let Some(painting) = self.painting(object).filter(|_| !self.cuts.is_empty()) else {
             return Err(anyhow!(tr!("cut-parts-no-cuts")));
+        };
+        if self.is_painting(object) || self.cuts.is_settling(painting.painted()) {
+            return Err(anyhow!(tr!("cut-parts-settling")));
         }
         Ok(object)
     }

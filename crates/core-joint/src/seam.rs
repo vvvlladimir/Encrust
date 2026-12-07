@@ -1,11 +1,14 @@
 //! The surface a cut runs along, over the plane its halves pull apart square to; see
 //! `docs/design/joints.md`, "A curved seam".
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use core_geometry::{Bvh, Cut, Mesh, Plane, Ray, Scalar, Vec3, faces_on};
 
+use crate::apart::Apart;
 use crate::error::JointError;
+use crate::nearby::MOST_REACH_MM;
+use crate::settings::{JointKind, Joints};
 
 mod pull;
 
@@ -70,11 +73,34 @@ impl Seam {
         if flipped { self.turned() } else { self.clone() }
     }
 
-    /// Its own way apart first, then those round it in rings that the faces of `face`, the
-    /// surface as cut, come apart along as well.
-    pub(crate) fn ways(&self, face: &Mesh) -> Vec<Vec3> {
+    /// The direction and free travel used by both preview and construction.
+    pub(crate) fn for_joint(
+        &self,
+        cut: &Cut,
+        joints: &Joints,
+        assembled: &OnceLock<(Self, Scalar)>,
+    ) -> (Self, Scalar) {
+        let stands_out = !matches!(
+            joints.kind,
+            None | Some(JointKind::Dovetail | JointKind::Magnets)
+        );
+        let Some(surface) = self.surface.as_deref().filter(|_| stands_out) else {
+            return (self.seen(joints.is_flipped()), Scalar::INFINITY);
+        };
+        let (seam, free_mm) = assembled.get_or_init(|| {
+            let ways = self.ways(cut);
+            let apart = Apart::of((&cut.below, &cut.above));
+            let (at, free_mm) = apart.roomiest(surface, &ways, MOST_REACH_MM);
+            (self.along(ways[at]), free_mm)
+        });
+        (seam.seen(joints.is_flipped()), *free_mm)
+    }
+
+    fn ways(&self, cut: &Cut) -> Vec<Vec3> {
         let own = self.plane.normal;
-        let normals: Vec<Vec3> = (face.triangles())
+        let first = cut.below.faces.len().saturating_sub(cut.cap_faces);
+        let normals: Vec<Vec3> = (first..cut.below.faces.len())
+            .filter_map(|index| cut.below.triangle(index))
             .map(|triangle| triangle.normal_unnormalized())
             .collect();
         let (u, v) = self.plane.basis();
@@ -93,7 +119,7 @@ impl Seam {
     }
 
     /// The same seam with its halves pulled apart along `normal`.
-    pub(crate) fn along(&self, normal: Vec3) -> Self {
+    fn along(&self, normal: Vec3) -> Self {
         Self {
             plane: Plane {
                 point: self.plane.point,
@@ -101,11 +127,6 @@ impl Seam {
             },
             surface: self.surface.clone(),
         }
-    }
-
-    /// The drawn surface it follows, where it is not its plane.
-    pub(crate) fn surface(&self) -> Option<&Bvh> {
-        self.surface.as_deref()
     }
 
     /// Whether the seam follows a drawn surface rather than its plane.

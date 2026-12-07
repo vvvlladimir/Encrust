@@ -88,6 +88,7 @@ pub fn refusal_label(why: Refusal) -> String {
         Refusal::OffFace => tr!("cut-spot-off-face"),
         Refusal::AtEdge => tr!("cut-spot-at-edge"),
         Refusal::Crowded => tr!("cut-spot-crowded"),
+        Refusal::AnotherBall => tr!("cut-spot-another-ball"),
         Refusal::Shallow => tr!("cut-spot-shallow"),
         Refusal::Taken { cut } => tr!("cut-spot-taken", cut = cut + 1),
     }

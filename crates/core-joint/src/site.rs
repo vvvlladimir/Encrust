@@ -6,7 +6,7 @@ use core_geometry::{Cut, Mesh, Scalar};
 use crate::dovetail::{DovetailFound, DovetailSite};
 use crate::error::JointError;
 use crate::fit::{Change, Fit, Most, Shown};
-use crate::join::{Halves, Planned};
+use crate::join::Planned;
 use crate::key::{KeyFound, KeySite};
 use crate::nearby::Nearby;
 use crate::pegs::{PegSite, PegsFound};
@@ -34,23 +34,7 @@ pub(crate) struct Face<'a> {
     pub free_mm: Scalar,
 }
 
-impl<'a> Face<'a> {
-    pub fn of(
-        halves: &'a Halves<'a>,
-        seam: &'a Seam,
-        (probes, nearby): (&'a Probes, &'a Nearby),
-    ) -> Self {
-        Self {
-            cut: &halves.cut,
-            seam,
-            printed: halves.printed,
-            solid: halves.solid,
-            probes,
-            nearby,
-            free_mm: crate::nearby::MOST_REACH_MM,
-        }
-    }
-
+impl Face<'_> {
     /// What prints, as sounded from the seam.
     pub fn printed_probe(&self) -> Probe {
         self.probes
@@ -86,11 +70,14 @@ pub(crate) enum Found {
 }
 
 impl<'a> Site<'a> {
-    /// `face` read for `kind`; none for a plain cut, or a face there is nothing of.
-    /// [`JointError::NotFlat`] for a dovetail on a curved seam.
-    pub fn of(face: Face<'a>, kind: Option<JointKind>) -> Result<Option<Self>, JointError> {
-        Ok(match kind {
+    /// The face for the requested joint, with dovetails limited to planes and keys to
+    /// the assembly travel.
+    pub fn of(face: Face<'a>, joints: &Joints) -> Result<Option<Self>, JointError> {
+        Ok(match joints.kind {
             None => None,
+            Some(JointKind::Key) if joints.key.height_mm > face.free_mm => {
+                return Err(JointError::Blocked);
+            }
             Some(JointKind::Key) => Some(Self::Key(Box::new(KeySite::of(face)))),
             Some(JointKind::Dovetail) if face.seam.is_curved() => {
                 return Err(JointError::NotFlat);
@@ -173,6 +160,7 @@ impl<'a> Site<'a> {
 
     /// How many of `joints` go in, where all go in at its own sizes.
     fn placed_as_asked(&self, joints: &Joints) -> Option<usize> {
+        joints.check().ok()?;
         let fit = self.find(joints).tally();
         let smaller = |change: &Change| matches!(change, Change::Smaller { .. });
         (!fit.changes.iter().any(smaller)).then_some(fit.placed)
@@ -187,7 +175,8 @@ impl<'a> Site<'a> {
             joints
         };
         let least = (size.range_mm().start() * STEPS_PER_MM).round() as u32;
-        let asked = (size.of(joints) * STEPS_PER_MM).floor() as u32;
+        let asked = (size.of(joints).min(*size.range_mm().end()) * STEPS_PER_MM).floor() as u32;
+        let least = first_valid(least, asked, |step| sized(step).check().is_ok())?;
         let placed = |step| self.placed_as_asked(&sized(step));
         let (step, count) = last_placing((least, asked), already, placed)?;
         let mm = step as Scalar / STEPS_PER_MM;
@@ -214,14 +203,16 @@ impl<'a> Site<'a> {
             };
             sizes.iter().map(most).collect::<Vec<Most>>()
         };
-        let placed = |share: u32| {
+        let sized = |share| {
             let mut joints = joints.clone();
             for most in scaled(share) {
                 *most.size.held(&mut joints) = most.mm;
             }
-            self.placed_as_asked(&joints)
+            joints
         };
-        let (share, count) = last_placing((1, SHARES), already, placed)?;
+        let least = first_valid(1, SHARES, |share| sized(share).check().is_ok())?;
+        let placed = |share| self.placed_as_asked(&sized(share));
+        let (share, count) = last_placing((least, SHARES), already, placed)?;
         Some((scaled(share), count))
     }
 }
@@ -256,19 +247,28 @@ fn last_placing(
     Some((step, target))
 }
 
+/// Sizes can need a minimum diameter to hold a ball or leave a cone's tip intact.
+fn first_valid(least: u32, most: u32, valid: impl Fn(u32) -> bool) -> Option<u32> {
+    let span = most.checked_sub(least)?;
+    if valid(least) {
+        return Some(least);
+    }
+    last_taken(0, span, |back| valid(most - back)).map(|back| most - back)
+}
+
 /// The last of `least..=most` that `takes` by bisection, `takes` turning false once; none
 /// where not even the least does.
 fn last_taken(least: u32, most: u32, takes: impl Fn(u32) -> bool) -> Option<u32> {
     if least > most || !takes(least) {
         return None;
     }
-    let (mut taken, mut refused) = (least, most + 1);
-    while refused - taken > 1 {
-        let middle = taken + (refused - taken) / 2;
+    let (mut taken, mut upper) = (least, most);
+    while upper > taken {
+        let middle = taken + (upper - taken).div_ceil(2);
         if takes(middle) {
             taken = middle;
         } else {
-            refused = middle;
+            upper = middle - 1;
         }
     }
     Some(taken)

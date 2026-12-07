@@ -194,12 +194,12 @@ impl<'a> Asked<'a> {
     }
 
     fn solid<'b>(&'b self, bodies: &'b [Body<'_>], index: usize) -> Option<Solid<'b>> {
-        Some(Solid {
-            mesh: bodies[index].mesh,
-            bvh: self.bvhs[index].as_deref()?,
-            winding: self.windings[index].as_ref()?,
-            transform: bodies[index].transform,
-        })
+        Solid::new(
+            bodies[index].mesh,
+            self.bvhs[index].as_deref()?,
+            self.windings[index].as_ref()?,
+            bodies[index].transform,
+        )
     }
 }
 

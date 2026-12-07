@@ -50,6 +50,43 @@ fn two_cubes_overlapping_meet_and_two_apart_do_not() {
 }
 
 #[test]
+fn mirroring_both_cubes_preserves_their_overlap() {
+    let cube = cuboid(Vec3::ZERO, Vec3::splat(10.0));
+    let body = |owner, offset| Body {
+        owner,
+        kind: Model,
+        mesh: &cube,
+        bvh: None,
+        transform: Transform {
+            scale: Vec3::new(-1.0, 1.0, 1.0),
+            translation: offset,
+            ..Transform::default()
+        },
+    };
+    let met = crossings(&[body(0, Vec3::ZERO), body(1, Vec3::splat(5.0))]);
+    assert_eq!(met.len(), 1, "the mirrored cubes share a 5 mm cube");
+    assert_eq!(met[0].owners, [0, 1]);
+}
+
+#[test]
+fn shallow_overlap_meets_when_a_point_is_deep_enough_in_both_bodies() {
+    let met = met(&[
+        (0, Model, Vec3::ZERO, Vec3::splat(10.0)),
+        (
+            1,
+            Model,
+            Vec3::new(9.988, 1.0, 2.0),
+            Vec3::new(19.988, 11.0, 12.0),
+        ),
+    ]);
+    assert_eq!(
+        met,
+        [[0, 1]],
+        "the overlap has 0.006 mm on each side of its middle"
+    );
+}
+
+#[test]
 fn two_cubes_meet_in_one_place_within_both() {
     let met = meetings(&[
         (0, Model, Vec3::ZERO, Vec3::splat(10.0)),

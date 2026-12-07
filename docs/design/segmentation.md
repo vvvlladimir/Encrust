@@ -115,9 +115,10 @@ were cut, mended where unsound (ADR 0211), with loose dowels in a row beside the
 Every loop is cut with nothing joined, as the Joints step reads the seams (`cut_plain`, ADR 0482); then
 each seam's joint is planned on that seam and done to the parts its halves were cut into
 (`parts/joined.rs`, `work_planned`). A half's work goes to those of its parts whose surface
-comes within the work's bounding sphere; what it puts on goes to the nearest, less what the
-others hold of it, and every one loses what it takes out. A joint rebuilds its whole piece, so
-a later cut made on it would leave a seam the preview never read: one near the limit of coming
+comes within the work's bounding sphere. Each connected addition goes to a part it joins,
+clipped to leave the other parts clear, and every reached part loses what the work takes out.
+A joint rebuilds its whole piece, so a later cut made on it would leave a seam the preview
+never read: one near the limit of coming
 apart one way took a joint shown as none, or lost one shown. On a 1.5 million-face figure of
 11 parts joining after every cut takes two thirds of the time joining each as it is made does.
 

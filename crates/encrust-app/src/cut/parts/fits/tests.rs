@@ -1,4 +1,4 @@
-use core_joint::JointKind;
+use core_joint::{JointKind, Joints};
 
 use crate::cut::parts::fixtures::{at_joints, settle};
 use crate::cut::parts::{PartsStep, PartsTool};
@@ -174,7 +174,10 @@ fn check_plain_cut(step: PartsStep) {
     assert!(!plain.is_empty());
     assert_eq!(scene.objects().len(), 1, "nothing is cut while it waits");
 
-    tool.parts.cut_anyway(&scene).expect("the model is there");
+    let joints = tool.joints();
+    tool.parts
+        .cut_anyway(&scene, &joints)
+        .expect("the model is there");
     settle(&mut tool, &mut scene);
     assert!(scene.objects().len() >= 2, "cut anyway");
 }
@@ -229,5 +232,23 @@ fn editing_the_joint_while_its_cut_is_waiting_keeps_the_model_whole() {
         1,
         "the previous joint was never approved for this cut"
     );
+    assert!(tool.parts.plain_cuts().is_none());
+}
+
+#[test]
+fn confirmation_rechecks_the_joint_even_before_the_next_poll() {
+    let (mut tool, mut scene, id) = at_joints();
+    tool.state.joints.kind = Some(JointKind::Magnets);
+    tool.parts
+        .ask_start(&scene, id, tool.joints())
+        .expect("the figure is painted");
+    settle(&mut tool, &mut scene);
+    let first = tool.parts.plain_cuts().expect("a joint is missing")[0];
+    tool.parts.set_joints(first, Some(Joints::default()));
+    let joints = tool.joints();
+    tool.parts
+        .cut_anyway(&scene, &joints)
+        .expect("a stale confirmation is discarded");
+    assert!(!tool.parts.is_busy());
     assert!(tool.parts.plain_cuts().is_none());
 }

@@ -205,3 +205,26 @@ fn a_pin_spread_keeps_clear_of_one_asked_by_hand_on_a_later_cut() {
         );
     }
 }
+
+#[test]
+fn reordering_loops_reorders_the_preview_planning() {
+    let model = cylinder();
+    let mut loops = [ring(10.0), ring(20.0)];
+    let read = |loops: &[Vec<CutLine>], before: &CutSeams| {
+        joinable_parts(&model, loops, before, Cancel::never(), OBJECT)
+            .expect("both loops cut the cylinder")
+    };
+    let before = read(&loops, &CutSeams::default());
+    loops.swap(0, 1);
+    let after = read(&loops, &before);
+    let joints = pins(false, &[]);
+    let mut order = Vec::new();
+    after.beside().plan_in_turn(
+        |_| &joints,
+        |_, at, _| {
+            order.push(at);
+            Vec::new()
+        },
+    );
+    assert_eq!(order, [0, 1], "the preview starts with the new first loop");
+}

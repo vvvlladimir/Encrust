@@ -131,7 +131,8 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   model, are found once the plate stops moving, and the seam they cut is traced in a thin
   red line in every tool, only where the section leaves the models drawn, and never in the
   render view.
-  Their rows in the models card are tagged **Meets**, naming the others on hover.
+  Their rows in the models card are tagged **Meets**, naming the others on hover. Mirrored
+  models use the same overlap test.
   Touching does not count, as the parts of a cut model left in place do, though models that
   touch print as one; a model's own supports, and supports or
   rafts meeting each other, never do. They would slice as one piece.

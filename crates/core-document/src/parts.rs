@@ -10,7 +10,7 @@ use core_joint::{Dowel, Fit};
 use core_segment::{PartCount, SegmentError, Segmentation, Segments};
 use core_volume::{Cancel, Step};
 
-use crate::apply::{Applied, Report};
+use crate::apply::{Applied, PartJoint, Report};
 use crate::cut::{CutModel, dowels_beside};
 use crate::document::Document;
 use crate::error::ApplyError;
@@ -110,11 +110,18 @@ pub fn cut_into_parts(
             .filter(|seam| !bare(seam) && short(&seam.fit))
             .count(),
     );
-    let loose = joined
-        .seams
-        .into_iter()
-        .flat_map(|seam| seam.loose)
-        .collect();
+    let (mut loose, mut joints) = (Vec::new(), Vec::new());
+    for seam in joined.seams {
+        loose.extend(seam.loose);
+        if seam.fit.asked > 0 || seam.unjoined.is_some() {
+            joints.push(PartJoint {
+                loop_index: seam.at,
+                fit: seam.fit,
+                unjoined: seam.unjoined,
+            });
+        }
+    }
+    joints.sort_unstable_by_key(|joint| joint.loop_index);
     let pieces = parts_laid_out(joined.meshes, loose);
     let mended = pieces.iter().filter(|piece| piece.mended).count();
     let report = Report::Parts {
@@ -123,6 +130,7 @@ pub fn cut_into_parts(
         unjoined,
         short,
         failed: joined.failed,
+        joints,
         mended,
     };
     Ok((pieces, report))

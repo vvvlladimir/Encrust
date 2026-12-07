@@ -9,8 +9,8 @@ use core_geometry::{
     Bvh, Mesh, Plane, Scalar, Vec3, cuboid, cut, cylinder, severed, signed_volume, turns,
 };
 use core_joint::{
-    Change, Fit, Joinable, JointError, JointKind, Joints, Magnets, Nearby, Pegs, Shown, Size,
-    cut_and_join, join_along, joinable, joinable_along,
+    Change, Fit, Joinable, JointError, JointKind, Joints, Magnets, Nearby, Pegs, Refusal, Shown,
+    Size, cut_and_join, join_along, joinable, joinable_along,
 };
 
 /// A 40 mm bar of `radius` cut square across, 30 mm up.
@@ -26,6 +26,70 @@ fn on_plane(mesh: Mesh, plane: Plane) -> Joinable {
 fn fit(on: &Joinable, joints: &Joints) -> (Fit, Shown) {
     on.fit(joints, &Nearby::default())
         .expect("the sizes can be built")
+}
+
+#[test]
+fn a_ball_recommendation_keeps_the_cup_able_to_grip() {
+    let mesh = cuboid(Vec3::ZERO, Vec3::new(12.0, 12.0, 40.0));
+    let on = on_plane(mesh, Plane::at(Vec3::Z, 20.0).expect("a horizontal plane"));
+    let mut joints = Joints {
+        kind: Some(JointKind::Ball),
+        ..Joints::default()
+    };
+    joints.ball.diameter_mm = 12.0;
+    joints.ball.clearance_mm = 0.4;
+    joints.ball.grip_pct = 70.0;
+    let (found, _) = fit(&on, &joints);
+    assert_eq!(
+        found.placed, 0,
+        "a 12 mm ball leaves no wall in a 12 mm face"
+    );
+    let offered = taken(joints, &found);
+    assert!(offered.check().is_ok(), "an offered cup must grip the ball");
+}
+
+#[test]
+fn a_plane_cut_does_not_shorten_a_long_pin_for_assembly_travel() {
+    let mesh = cuboid(Vec3::ZERO, Vec3::new(20.0, 20.0, 100.0));
+    let plane = Plane::at(Vec3::Z, 50.0).expect("a horizontal plane");
+    let mut joints = Joints {
+        kind: Some(JointKind::Pins),
+        ..Joints::default()
+    };
+    joints.pegs.auto_size = false;
+    joints.pegs.per_piece = 1;
+    joints.pegs.length_mm = 40.0;
+    let (found, _) = fit(&on_plane(mesh.clone(), plane), &joints);
+    let built = cut_and_join(&mesh, None, plane, Some(&joints)).expect("the plane cuts the block");
+    let [_, length] = found.spots[0].size_mm.expect("the pin fits");
+    assert!(
+        (length - 40.0).abs() < 0.01,
+        "the upper half has 50 mm for a 40 mm pin"
+    );
+    assert_eq!(found, built.joined.fit);
+}
+
+#[test]
+fn only_one_manually_placed_ball_can_pivot_on_a_face() {
+    let mesh = cuboid(Vec3::ZERO, Vec3::new(40.0, 20.0, 40.0));
+    let on = on_plane(mesh, Plane::at(Vec3::Z, 20.0).expect("a horizontal plane"));
+    let joints = Joints {
+        kind: Some(JointKind::Ball),
+        at: vec![Vec3::new(10.0, 10.0, 20.0), Vec3::new(30.0, 10.0, 20.0)],
+        ..Joints::default()
+    };
+    let (found, _) = fit(&on, &joints);
+    assert_eq!(found.placed, 1, "the 40 by 20 mm face takes one pivot");
+    assert_eq!(found.spots[1].refused, Some(Refusal::AnotherBall));
+    let [diameter, height] = found.spots[0].size_mm.expect("built dimensions");
+    let radius = joints.ball.diameter_mm / 2.0;
+    let under = (2.0 * joints.ball.grip_pct / 100.0 - 1.0) * radius;
+    let swing = (radius * radius - under * under).sqrt() * joints.ball.swing_deg.to_radians().tan();
+    assert!((diameter - 2.0 * radius).abs() < 0.01, "the ball diameter");
+    assert!(
+        (height - (radius + under + swing)).abs() < 0.01,
+        "the ball's height above the face"
+    );
 }
 
 fn magnets(diameter_mm: Scalar, thickness_mm: Scalar) -> Joints {

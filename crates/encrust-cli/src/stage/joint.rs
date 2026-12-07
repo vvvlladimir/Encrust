@@ -2,7 +2,7 @@
 
 use core_document::{Applied, Report};
 use core_edit::ObjectId;
-use core_joint::Fit;
+use core_joint::{Fit, Refusal};
 use serde::Serialize;
 
 use super::Part;
@@ -31,8 +31,38 @@ pub struct PartsCutReport {
     pub short: usize,
     /// The loops that cut nothing, by their number among the loops, from 1.
     pub failed_loops: Vec<usize>,
+    /// Each joint asked, in loop order.
+    pub joints: Vec<PartJointReport>,
     /// Parts that did not come out sound and were mended.
     pub mended: usize,
+}
+
+/// What fit on one loop and why the remaining fixings were left out.
+#[derive(Debug, Clone, Serialize)]
+pub struct PartJointReport {
+    /// The loop number, starting at one.
+    pub loop_number: usize,
+    #[serde(flatten)]
+    pub fit: Fit,
+    pub notes: Vec<String>,
+}
+
+impl From<&core_document::PartJoint> for PartJointReport {
+    fn from(joint: &core_document::PartJoint) -> Self {
+        let mut fit = joint.fit.clone();
+        let mut notes = notes(&fit);
+        notes.extend(joint.unjoined.iter().map(ToString::to_string));
+        for spot in &mut fit.spots {
+            if let Some(Refusal::Taken { cut }) = &mut spot.refused {
+                *cut += 1;
+            }
+        }
+        Self {
+            loop_number: joint.loop_index + 1,
+            fit,
+            notes,
+        }
+    }
 }
 
 /// What each cut of a run came to, with the objects it made, in the order they were cut.
@@ -62,6 +92,7 @@ impl CutReports {
                 unjoined,
                 short,
                 failed,
+                joints,
                 mended,
                 ..
             } => {
@@ -71,6 +102,7 @@ impl CutReports {
                     unjoined: *unjoined,
                     short: *short,
                     failed_loops: failed.iter().map(|at| at + 1).collect(),
+                    joints: joints.iter().map(PartJointReport::from).collect(),
                     mended: *mended,
                 };
                 self.parts.push((pieces, report));

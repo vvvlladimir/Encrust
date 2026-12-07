@@ -1,7 +1,7 @@
 use core_edit::{Edit, ObjectId};
 use core_engine::project::hollow_of;
 use core_geometry::{Mesh, Scalar, Transform, Vec3};
-use core_joint::Fit;
+use core_joint::{Fit, JointError};
 use core_volume::Cancel;
 
 use crate::arrange::apply_arrange;
@@ -32,6 +32,15 @@ pub struct Applied {
     pub report: Report,
 }
 
+/// What became of the joint on one loop of a cut into parts.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PartJoint {
+    /// Index among the loops supplied to the cut.
+    pub loop_index: usize,
+    pub fit: Fit,
+    pub unjoined: Option<JointError>,
+}
+
 /// What an edit has to say beyond the objects it changed.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Report {
@@ -57,6 +66,8 @@ pub enum Report {
         short: usize,
         /// The loops that cut nothing, by their place among the loops.
         failed: Vec<usize>,
+        /// The outcome of each joint asked, in loop order.
+        joints: Vec<PartJoint>,
         /// Parts that did not come out sound and were mended.
         mended: usize,
     },

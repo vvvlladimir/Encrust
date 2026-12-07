@@ -39,12 +39,13 @@ pub(super) fn plain_joints(stack: &mut Stack, window: &mut Window) {
         )
     });
     let NoticeReply { acted, closed } = shown.inner;
-    let parts = &mut window.tools.cut.parts;
+    let cut = &mut window.tools.cut;
     if acted {
-        if let Err(error) = parts.cut_anyway(&window.doc.scene) {
+        let joints = cut.joints();
+        if let Err(error) = cut.parts.cut_anyway(&window.doc.scene, &joints) {
             window.machine.status = Status::failed(&error);
         }
     } else if closed {
-        parts.keep_whole();
+        cut.parts.keep_whole();
     }
 }

@@ -22,23 +22,31 @@ pub(super) struct BesideCut {
 #[derive(Debug, Clone, Default)]
 pub struct Beside {
     cuts: Vec<BesideCut>,
-    /// The cuts made later on either side of each, whose seams its fixings stop short of.
-    later: Vec<Vec<usize>>,
+    children: Vec<Vec<usize>>,
 }
 
 impl Beside {
     /// `cuts`, in the order made.
     pub(super) fn new(cuts: Vec<BesideCut>) -> Self {
-        let mut later = vec![Vec::new(); cuts.len()];
+        let mut children = vec![Vec::new(); cuts.len()];
         for (order, cut) in cuts.iter().enumerate() {
-            let mut up = cut.parent;
-            // A parent is made before its child, so the walk ends within the cuts' count.
-            while let Some(above) = up.filter(|above| *above < order) {
-                later[above].push(order);
-                up = cuts[above].parent;
+            if let Some(parent) = cut.parent.filter(|parent| *parent < order) {
+                children[parent].push(order);
             }
         }
-        Self { cuts, later }
+        Self { cuts, children }
+    }
+
+    fn descendants(&self, order: usize) -> Vec<usize> {
+        let mut later = self.children[order].clone();
+        let mut next = 0;
+        // Every cut has one parent, so at most one entry per cut is visited.
+        while let Some(&cut) = later.get(next) {
+            later.extend(&self.children[cut]);
+            next += 1;
+        }
+        later.sort_unstable();
+        later
     }
 
     /// Calls `plan(order, loop's place, nearby)` for each cut asking a joint, by hand first then
@@ -56,8 +64,10 @@ impl Beside {
         let mut claims: Vec<(usize, Claim)> = Vec::new();
         for order in first.into_iter().chain(then) {
             let cut = &self.cuts[order];
-            let walls: Vec<&Mesh> = (self.later[order].iter())
-                .map(|later| &*self.cuts[*later].face)
+            let walls: Vec<&Mesh> = self
+                .descendants(order)
+                .into_iter()
+                .map(|later| &*self.cuts[later].face)
                 .collect();
             let nearby = Nearby::new(&cut.face, &walls, &claims);
             let planned = plan(order, cut.at, &nearby);
@@ -98,6 +108,7 @@ mod tests {
             parent,
         };
         let beside = Beside::new(vec![cut(None), cut(Some(0)), cut(Some(1)), cut(None)]);
-        assert_eq!(beside.later, [vec![1, 2], vec![2], vec![], vec![]]);
+        let later: Vec<_> = (0..4).map(|order| beside.descendants(order)).collect();
+        assert_eq!(later, [vec![1, 2], vec![2], vec![], vec![]]);
     }
 }

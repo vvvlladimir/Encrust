@@ -5,7 +5,7 @@ use core_geometry::{Scalar, Vec2, Vec3};
 use super::{PegSite, PegsFound, Placed};
 use crate::fit::{Refusal, Spot};
 use crate::fixing::{CLEAR_MM, Fixing, THIN_WALL_MM, fixing_for};
-use crate::settings::Joints;
+use crate::settings::{JointKind, Joints};
 
 impl PegSite<'_> {
     /// Each point of `joints.at` in turn, set down on the seam and taken where it fits beside
@@ -16,18 +16,24 @@ impl PegSite<'_> {
             ..PegsFound::default()
         };
         let shrinks = joints.pegs_set().is_some_and(|pegs| pegs.auto_size);
+        let ball = joints.kind == Some(JointKind::Ball);
+        let mut placed_in = vec![false; pieces.len()];
         for asked in &joints.at {
             let point = self.context.frame.flat(*asked);
             let piece = self.section.piece_at(point);
             let cells = piece.map_or(&[][..], |piece| &pieces[piece]);
             let (_, fixing) = fixing_for(&self.section, cells, joints);
             let taken = match piece {
+                Some(piece) if ball && placed_in[piece] => Err(Refusal::AnotherBall),
                 Some(_) => self.taken_at(point, (fixing, shrinks), &found.placed),
                 None => Err(Refusal::OffFace),
             };
             let at_mm = self.at(*asked, point);
             let refused = match taken {
                 Ok(placed) => {
+                    if let Some(piece) = piece {
+                        placed_in[piece] = true;
+                    }
                     found.placed.push(placed);
                     None
                 }

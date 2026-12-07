@@ -99,7 +99,9 @@ made of and cuts each off along a loop round its join, the parts with one neighb
 stand where they were cut, so `--arrange` spreads them. A model that comes to one part stops
 the run; a loop that cuts nothing is named by its number from 1 and its parts left joined.
 With `--json` each part's `parts_cut` holds the pieces, the fixings placed, the seams left plain
-or short and the `failed_loops`. `encrust render` with `--parts` or `--parts-loops` draws each
+or short and the `failed_loops`. Its `joints` list gives each joint's `loop_number` from 1, the
+fixings that fit, their sizes and rod lengths, and the reasons for any refusals. A refusal
+that names another cut gives its number from 1. `encrust render` with `--parts` or `--parts-loops` draws each
 part in a colour of its own. `--parts-loops loops.json` cuts along
 loops given instead, as the window's Parts mode does after painting by hand: a JSON list, in
 a file or on the line, in the order to cut, of loops, each a list of rings cut along its first,

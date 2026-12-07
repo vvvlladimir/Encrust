@@ -11,7 +11,11 @@ use core_geometry::{
     Bvh, LineShape, Mesh, Ray, Scalar, Vec2, Vec3, cuboid, cylinder, knife_cutter, revolve,
     severed, through_cutter,
 };
-use core_joint::{CutJoined, JointAsked, JointError, JointKind, Joints, join_along};
+use std::sync::Arc;
+
+use core_joint::{
+    CutJoined, JointAsked, JointError, JointKind, Joints, Nearby, join_along, joinable_along,
+};
 
 /// A pin's size, mm, and the gap a side round it.
 const PIN_MM: [Scalar; 2] = [3.0, 4.0];
@@ -110,6 +114,37 @@ fn a_pin_on_a_waved_seam_stands_along_the_bar_on_the_seam() {
     assert!(
         centre.truncate().length() < 0.25,
         "the pin's tip is over the bar's axis, as straight up from the middle, got {centre}"
+    );
+}
+
+#[test]
+fn a_line_cut_refuses_the_same_blocked_key_as_its_preview() {
+    let (mut bar, round) = bar_and_loop();
+    let mut cut = cut_by(&bar, &round, LineShape::Loop);
+    let roof = cuboid(Vec3::new(-20.0, -20.0, 40.5), Vec3::new(20.0, 20.0, 44.0));
+    bar.append(&roof);
+    cut.rest.append(&roof);
+    let joints = Joints::asked(Some(JointKind::Key), &JointAsked::default());
+    let preview = joinable_along(
+        Arc::new(bar.clone()),
+        (cut.rest.clone(), cut.part.clone()),
+        (cut.toward_part, &cut.seam),
+    )
+    .expect("the waved seam is a relief");
+    assert!(matches!(
+        preview.fit(&joints, &Nearby::default()),
+        Err(JointError::Blocked)
+    ));
+    let built = join_along(
+        &bar,
+        (cut.rest, cut.part),
+        (cut.toward_part, &cut.seam),
+        Some(&joints),
+    );
+    assert_eq!(
+        built.unjoined,
+        Some(JointError::Blocked),
+        "the roof is 0.5 mm above the bar, less than the key's height"
     );
 }
 

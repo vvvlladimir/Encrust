@@ -157,6 +157,7 @@ cut-spot-refused = Крепление { $index }: { $why }
 cut-spot-off-face = вне грани разреза
 cut-spot-at-edge = слишком близко к краю
 cut-spot-crowded = слишком близко к другому
+cut-spot-another-ball = на этом участке шва уже есть шарнир
 cut-spot-shallow = здесь не хватает глубины
 cut-spot-taken = мешает соединение разреза { $cut }
 cut-per-piece = На кусок
@@ -203,6 +204,7 @@ cut-parts-cut-all =
     }
 cut-parts-unpainted = Модель ещё раскрашивается по частям.
 cut-parts-no-cuts = Резать нечего: части нигде не граничат друг с другом.
+cut-parts-settling = Линии разреза ещё обновляются.
 cut-parts-paint = Раскрасить по частям
 
 ## cut.rs

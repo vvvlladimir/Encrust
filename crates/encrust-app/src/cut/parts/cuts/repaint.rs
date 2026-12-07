@@ -91,8 +91,42 @@ impl Cuts {
         for (old, new) in self.found.iter_mut().zip(found) {
             if !old.moved && old.course != new.course {
                 let joints = old.joints.take();
-                *old = PartCut { joints, ..new };
+                *old = PartCut {
+                    joints,
+                    by_hand: old.by_hand,
+                    ..new
+                };
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use core_geometry::Vec3;
+    use core_joint::Joints;
+
+    use super::*;
+    use crate::cut::parts::cuts::Course;
+
+    #[test]
+    fn repaint_keeps_manual_placement_on_a_neighbouring_cut() {
+        let cut = |offset| {
+            let points = [Vec3::ZERO, Vec3::X, Vec3::Y]
+                .map(|point| point + offset)
+                .to_vec();
+            PartCut::of(Course::new(points, true), Some([1, 2]))
+        };
+        let mut cuts = Cuts::default();
+        cuts.found.push(cut(Vec3::ZERO));
+        cuts.set_by_hand(0, true);
+        let joints = Joints {
+            at: vec![Vec3::new(0.25, 0.25, 0.0)],
+            ..Joints::default()
+        };
+        cuts.set_joints(0, Some(joints.clone()));
+        cuts.take_beside(vec![cut(Vec3::Z)]);
+        assert!(cuts.found[0].by_hand());
+        assert_eq!(cuts.found[0].joints, Some(joints));
     }
 }

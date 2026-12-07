@@ -84,7 +84,10 @@ pub(crate) struct PegsFound {
 impl PegsFound {
     pub fn tally(&self) -> Fit {
         let rods = (self.placed.iter()).filter(|peg| peg.fixing.kind == JointKind::Rod);
-        let mut sizes = self.placed.iter().map(|peg| peg.fixing.size_mm());
+        let mut sizes = self
+            .placed
+            .iter()
+            .map(|peg| peg.fixing.size_mm(peg.rise_mm));
         let spots = if self.asked_at.is_empty() {
             (self.placed.iter())
                 .zip(sizes)

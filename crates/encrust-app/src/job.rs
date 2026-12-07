@@ -89,8 +89,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
-use core_volume::Step;
-
 /// Runs `work` with its parallel loops on a pool of the worker threads, or answers
 /// `failed` with why the pool could not start.
 pub fn pooled<T: Send>(work: impl FnOnce() -> T + Send, failed: impl FnOnce(String) -> T) -> T {

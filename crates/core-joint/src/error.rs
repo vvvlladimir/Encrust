@@ -49,6 +49,10 @@ pub enum JointError {
     #[error("a dovetail joins only a flat cut")]
     NotFlat,
 
+    /// An addition on a seam has no material to attach to on its side of the cut.
+    #[error("a fixing could not be attached to a part")]
+    Detached,
+
     /// A half, or the model it was cut from, is not a solid the boolean can read, or the
     /// boolean failed on it.
     #[error("the joint could not be built into the halves: {0}")]

@@ -68,11 +68,17 @@ impl PartsTool {
     }
 
     /// Makes the cut waiting on the cuts left plain.
-    pub fn cut_anyway(&mut self, scene: &Scene) -> Result<()> {
+    pub fn cut_anyway(&mut self, scene: &Scene, joints: &Joints) -> Result<()> {
         let Some(check) = self.check.take_if(|check| check.plain.is_some()) else {
             return Ok(());
         };
-        self.start(scene, check.asked.id, check.joints)
+        if scene.selected() == Some(check.asked.id)
+            && let Ok(object) = self.cuttable(scene, check.asked.id)
+            && check.holds(&self.asked(object, joints))
+        {
+            return self.start(scene, object.id, check.joints);
+        }
+        Ok(())
     }
 
     /// Drops the cut waiting on its joints.

@@ -70,7 +70,8 @@ pub(super) fn cut_in_turn<T: Send + Sync>(
                 return Err(ApplyError::Cancelled);
             }
             let wave = cutting.wave(&waiting, loops, kept);
-            waiting.retain(|at| !wave.iter().any(|(taken, ..)| taken == at));
+            let mut selected = wave.iter().map(|(at, ..)| *at).peekable();
+            waiting.retain(|at| selected.next_if_eq(at).is_none());
             for (at, piece, result) in cutting.cut_wave(wave, loops, join, cancel, id) {
                 cutting.settle((at, piece), result, &mut missed)?;
             }
@@ -110,6 +111,7 @@ impl<T> Cutting<T> {
             .map(|(at, piece)| (Arc::as_ptr(piece), at))
             .collect();
         let mut wave: Vec<Waved<T>> = Vec::new();
+        let mut selected = vec![false; self.pieces.len()];
         for &at in waiting {
             let reused = (kept(&loops[at]).into_iter())
                 .find_map(|(from, sides)| Some((*index.get(&Arc::as_ptr(&from))?, sides)));
@@ -117,7 +119,7 @@ impl<T> Cutting<T> {
                 Some((piece, sides)) => (piece, Some(sides)),
                 None => (self.nearest(&loops[at]), None),
             };
-            if !wave.iter().any(|(_, taken, _)| *taken == piece) {
+            if !std::mem::replace(&mut selected[piece], true) {
                 wave.push((at, piece, sides));
             }
         }

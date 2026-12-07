@@ -56,16 +56,17 @@ impl PartsTool {
         object: Option<&SceneObject>,
         joints: &Joints,
     ) -> bool {
-        let painted = object.filter(|object| self.painting(object).is_some());
+        let painted =
+            object.and_then(|object| self.painting(object).map(|painting| (object, painting)));
         let needed = self.step != PartsStep::Parts || self.check.is_some();
         let shown = painted.filter(|_| needed && !self.is_busy());
-        let Some(object) = shown.filter(|_| !self.cuts.is_empty()) else {
+        let Some((object, painting)) = shown.filter(|_| !self.cuts.is_empty()) else {
             self.check = None;
             self.fits.collect(None);
             return self.fits.is_busy();
         };
-        // A cut being dragged, or the loops found again, would be read only to be thrown away.
-        if self.cuts.is_settling() {
+        if self.is_painting(object) || self.cuts.is_settling(painting.painted()) {
+            self.check = None;
             self.fits.collect(None);
             return self.fits.is_busy();
         }

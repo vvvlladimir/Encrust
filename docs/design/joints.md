@@ -129,7 +129,8 @@ of the ball. On a curved seam the ball stands higher by the seam's rise all over
 
 The cup is R + clearance about the same middle, its lip still `u` under it. It holds only where
 its lip is narrower than the ball: `grip > ½ + √((R + clearance)² − R²) / 2R`, else `NoGrip`. Cups
-are taken out one after another, as two faces' cones may cross.
+are taken out one after another, as two faces' cones may cross. A connected piece of the face
+gets one pivot, also when placed by hand. The spot reports the ball's height above the seam.
 
 ## The dovetail
 
@@ -215,8 +216,9 @@ normal (the assembly order of Luo et al., SIGGRAPH Asia 2012). Three things keep
   within 1 mm of the seam, whose lean the way allows for, is sounded along it until it sinks
   0.2 mm into the other, found by halving; a graze or a corner inside a proud cap passes. Where
   the seam's own way goes under 10 mm, ways 8°, 16° and 24° round it that the seam still comes
-  apart along are tried, and the one going furthest taken (`Seam::ways`). A key taller than
-  that is `JointError::Blocked`; a plane through the whole piece parts it into half-spaces.
+  apart along are tried, and the one going furthest taken. A key taller than that is
+  `JointError::Blocked`. Both Line and Parts use this same calculation before building. A
+  plane through the whole piece parts it into half-spaces and has no assembly travel limit.
 
 The Joints step and the cut plan through the same `Beside::plan_in_turn`, so what is shown is
 what is built. The window keeps each seam's read by its joint and the claims beside it, and the

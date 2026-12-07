@@ -94,7 +94,7 @@ fn made_again(
 ) -> Option<Result<Vec<Option<Made>>, ApplyError>> {
     let mut made: Vec<Option<Made>> = vec![None; before.cuts.len()];
     let mut waiting: Vec<usize> = (0..remade.len()).filter(|at| remade[*at]).collect();
-    let above = |at: usize| tree.paths[at].iter().find(|up| remade[**up]).copied();
+    let above = |at: usize| tree.ancestors(at).find(|up| remade[*up]);
     // Each wave makes at least the waiting cut nearest the root, so it ends within their count.
     for _ in 0..=remade.len() {
         if waiting.is_empty() {
