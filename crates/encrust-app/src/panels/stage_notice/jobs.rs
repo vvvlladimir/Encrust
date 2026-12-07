@@ -48,17 +48,7 @@ pub(super) fn jobs(stack: &mut Stack, window: &mut Window) {
     if job_card(stack, "drain-auto", drain_auto(window)) {
         window.tools.drain.cancel_auto(&mut window.machine.status);
     }
-    if job_card(stack, "cut-painting", painting(window)) {
-        window.tools.cut.cancel_painting(&mut window.machine.status);
-    }
-    let joints = (window.tool.card() == Tool::Cut && window.tools.cut.parts.reads_fits())
-        .then(|| (tr!("cut-parts-joints-reading"), None, false));
-    if job_card(stack, "cut-joints", joints) {
-        window.tools.cut.parts.give_up_fits();
-    }
-    if job_card(stack, "cut", cutting(window)) {
-        window.tools.cut.cancel(&mut window.machine.status);
-    }
+    cut_jobs(stack, window);
     // The Prepare row tells the run itself wherever it stands; Preview hides it.
     let away = *window.mode == crate::workspace::Mode::Preview;
     let waiting = window.tools.prepare.waiting().is_some();
@@ -77,6 +67,21 @@ pub(super) fn jobs(stack: &mut Stack, window: &mut Window) {
     let shown = network.map(|job| (job.label(), job.fraction(), job.is_cancelling()));
     if job_card(stack, "network", shown) {
         network.inspect(|job| job.cancel());
+    }
+}
+
+/// The Cut tool's cards: painting a model into parts, reading its joints and cutting.
+fn cut_jobs(stack: &mut Stack, window: &mut Window) {
+    if job_card(stack, "cut-painting", painting(window)) {
+        window.tools.cut.cancel_painting(&mut window.machine.status);
+    }
+    let joints = (window.tool.card() == Tool::Cut && window.tools.cut.parts.reads_fits())
+        .then(|| (tr!("cut-parts-joints-reading"), None, false));
+    if job_card(stack, "cut-joints", joints) {
+        window.tools.cut.parts.give_up_fits();
+    }
+    if job_card(stack, "cut", cutting(window)) {
+        window.tools.cut.cancel(&mut window.machine.status);
     }
 }
 

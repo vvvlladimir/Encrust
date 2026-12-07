@@ -220,32 +220,16 @@ fn keep_label(keep: Keep, along_line: bool) -> String {
 /// Cutting the selected model along the plane or the line, or splitting it into its parts.
 pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     let picked = window.doc.scene.selected();
+    let object = picked.and_then(|id| window.doc.scene.get(id));
     let cut = &mut window.tools.cut;
     let (label, why_not) = match cut.mode {
-        CutMode::Parts if paints(cut, picked.and_then(|id| window.doc.scene.get(id))) => {
+        CutMode::Parts if paints(cut, object) => {
             paint(ui, window);
             return;
         }
-        CutMode::Parts => {
-            let object = picked.and_then(|id| window.doc.scene.get(id));
-            let levelling = object.is_some_and(|object| cut.parts.is_painting(object));
-            let painted = object.and_then(|object| cut.parts.painting(object));
-            let count = painted.map_or(0, |painting| {
-                painting.count() + cut.parts.cuts.drawn_count()
-            });
-            let why = match painted.filter(|_| !levelling) {
-                None => Some(tr!("cut-parts-unpainted")),
-                Some(_) if cut.parts.cuts.is_empty() => Some(tr!("cut-parts-no-cuts")),
-                Some(painting) if cut.parts.cuts.is_settling(painting.painted()) => {
-                    Some(tr!("cut-parts-settling"))
-                }
-                Some(_) => None,
-            };
-            (tr!("cut-parts-cut-all", count = count), why)
-        }
+        CutMode::Parts => parts_label(cut, object),
         CutMode::Plane => (tr!("cut-cut"), None),
         CutMode::Line => {
-            let object = picked.and_then(|id| window.doc.scene.get(id));
             let ready = object.and_then(|object| cut.line.cut_line(object, &cut.state.line));
             (
                 tr!("cut-cut"),
@@ -268,17 +252,38 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     let Some(id) = picked.filter(|_| pressed.clicked()) else {
         return;
     };
-    let scene = &window.doc.scene;
-    let started = match cut.mode {
+    if let Err(error) = start(cut, &window.doc.scene, id) {
+        window.machine.status = Status::Error(error.to_string());
+    }
+}
+
+/// The Parts mode's button: how many parts it cuts into, and why it cannot yet.
+fn parts_label(cut: &CutTool, object: Option<&SceneObject>) -> (String, Option<String>) {
+    let levelling = object.is_some_and(|object| cut.parts.is_painting(object));
+    let painted = object.and_then(|object| cut.parts.painting(object));
+    let count = painted.map_or(0, |painting| {
+        painting.count() + cut.parts.cuts.drawn_count()
+    });
+    let why = match painted.filter(|_| !levelling) {
+        None => Some(tr!("cut-parts-unpainted")),
+        Some(_) if cut.parts.cuts.is_empty() => Some(tr!("cut-parts-no-cuts")),
+        Some(painting) if cut.parts.cuts.is_settling(painting.painted()) => {
+            Some(tr!("cut-parts-settling"))
+        }
+        Some(_) => None,
+    };
+    (tr!("cut-parts-cut-all", count = count), why)
+}
+
+/// Starts the cut of the mode set on `id`.
+fn start(cut: &mut CutTool, scene: &Scene, id: ObjectId) -> anyhow::Result<()> {
+    match cut.mode {
         CutMode::Plane => cut.start(scene, id),
         CutMode::Line => cut.start_line(scene, id),
         CutMode::Parts => {
             let joints = cut.joints();
             cut.parts.ask_start(scene, id, joints)
         }
-    };
-    if let Err(error) = started {
-        window.machine.status = Status::Error(error.to_string());
     }
 }
 

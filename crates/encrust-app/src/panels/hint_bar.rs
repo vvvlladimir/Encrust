@@ -168,19 +168,24 @@ fn pairs(window: &Window, keys: &Keys) -> Option<Vec<(String, String)>> {
             ],
             Picking::Edges => vec![click(tr!("hint-repair-edge"))],
         },
-        Tool::Cut if tools.cut.places() && window.doc.scene.selected_shown().is_some() => {
-            cut_spots(keys)
+        Tool::Cut => return cut(window, keys),
+        _ => return None,
+    };
+    Some(pairs)
+}
+
+/// The Cut tool's keys for its mode and what is in hand.
+fn cut(window: &Window, keys: &Keys) -> Option<Vec<(String, String)>> {
+    let cut = &window.tools.cut;
+    let pairs = match cut.mode {
+        _ if cut.places() && window.doc.scene.selected_shown().is_some() => cut_spots(keys),
+        _ if cut.draws_line() => cut_line(window, keys),
+        CutMode::Parts if cut.picking_part => {
+            vec![(keys.click.clone(), tr!("hint-cut-part"))]
         }
-        Tool::Cut if tools.cut.draws_line() => cut_line(window, keys),
-        Tool::Cut if tools.cut.mode == CutMode::Parts && !tools.cut.picking_part => {
-            tools
-                .cut
-                .parts
-                .painting(window.doc.scene.selected_shown()?)?;
-            cut_parts(&tools.cut.parts, keys)
-        }
-        Tool::Cut if tools.cut.mode == CutMode::Parts && tools.cut.picking_part => {
-            vec![click(tr!("hint-cut-part"))]
+        CutMode::Parts => {
+            cut.parts.painting(window.doc.scene.selected_shown()?)?;
+            cut_parts(&cut.parts, keys)
         }
         _ => return None,
     };

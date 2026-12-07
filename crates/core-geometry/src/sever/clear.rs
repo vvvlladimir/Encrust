@@ -4,7 +4,7 @@
 use rayon::prelude::*;
 
 use crate::intersect::depth_through;
-use crate::{Aabb, Bvh, FastMap, Mesh, Scalar, Triangle, Vec3, point_triangle, triangle_aabb};
+use crate::{Bvh, FastMap, Mesh, Scalar, Triangle, Vec3, aabb_of, point_triangle, triangle_aabb};
 
 use super::Over;
 use super::even::{Inner, inner};
@@ -93,9 +93,10 @@ impl Cleared<'_> {
 
     /// What of the model's surface lies in the cap's box, and its hierarchy.
     fn surface(&self) -> Option<(Mesh, Bvh)> {
-        let corners = (0..self.faces.len()).flat_map(|face| self.corners(face));
-        let bounds = (corners.map(|at| Aabb::new(at, at)))
-            .reduce(|a, b| Aabb::new(a.mins.min(b.mins), a.maxs.max(b.maxs)))?;
+        let corners: Vec<Vec3> = (0..self.faces.len())
+            .flat_map(|face| self.corners(face))
+            .collect();
+        let bounds = aabb_of(&corners)?;
         let model = &self.split.mesh;
         let (near, _) = taken(model, &faces_in_box(model, &bounds));
         if near.faces.is_empty() {

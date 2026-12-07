@@ -7,6 +7,8 @@ pub(crate) mod sheet;
 #[cfg(test)]
 mod tests;
 
+pub use knife::{knife_cutter, through_cutter};
+
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -56,27 +58,6 @@ pub struct Cutter {
     pub seam: Mesh,
     /// Unit, the way the part comes off the rest; none for a cut through.
     pub toward_part: Option<Vec3>,
-}
-
-/// The cutter of a knife drawn through `points`, seen along `toward`, over a model inside
-/// `bounds`; see `docs/design/cutting.md`.
-///
-/// [`CutLineError::TooFewPoints`] where the line has too few points apart,
-/// [`CutLineError::SelfCrossing`] where it crosses itself and [`CutLineError::NoDirection`]
-/// where `toward` is zero.
-pub fn knife_cutter(points: &[Vec3], toward: Vec3, bounds: &Aabb) -> Result<Cutter, CutLineError> {
-    knife::knife(points, toward, bounds)
-}
-
-/// The cutter of the closed loop of `points` pressed along `toward` through a model inside
-/// `bounds`; its errors are [`knife_cutter`]'s, and [`CutLineError::FlatLoop`] where the loop
-/// encloses nothing.
-pub fn through_cutter(
-    points: &[Vec3],
-    toward: Vec3,
-    bounds: &Aabb,
-) -> Result<Cutter, CutLineError> {
-    knife::through(points, toward, bounds)
 }
 
 /// Nearer than this, mm, a face lies on the surface a cut ran along.

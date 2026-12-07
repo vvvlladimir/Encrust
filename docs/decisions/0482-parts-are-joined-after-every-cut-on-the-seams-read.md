@@ -1,6 +1,6 @@
 # 0482. Join parts after every cut, on the seams the Joints step read
 
-- **Status:** Proposed
+- **Status:** Proposed; amended by 0484: each seam's joint planned beside the others, by hand first
 - **Date:** 2026-12-05
 
 ## Context

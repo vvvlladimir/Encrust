@@ -113,7 +113,8 @@ first loop of a ring does; one that fails then is in `Report::Parts::failed`. Th
 were cut, mended where unsound (ADR 0211), with loose dowels in a row beside them.
 
 Every loop is cut with nothing joined, as the Joints step reads the seams (`cut_plain`, ADR 0482); then
-each seam's joint is planned on that seam and done to the parts its halves were cut into
+each seam's joint is planned beside the other cuts, those placed by hand first (`joints.md`,
+"Beside other cuts", ADR 0484), and done to the parts its halves were cut into
 (`parts/joined.rs`, `work_planned`). A half's work goes to those of its parts whose surface
 comes within the work's bounding sphere. Each connected addition goes to a part it joins,
 clipped to leave the other parts clear, and every reached part loses what the work takes out.

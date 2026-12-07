@@ -25,6 +25,9 @@ pub enum Size {
 }
 
 impl Size {
+    /// The most any size is set to, mm.
+    pub const LONGEST_MM: Scalar = 30.0;
+
     /// The sizes `joints` is set by; none where its pegs are sized from the face.
     pub fn set_by(joints: &Joints) -> &'static [Self] {
         if joints.pegs_set().is_some_and(|pegs| pegs.auto_size) {
@@ -51,13 +54,13 @@ impl Size {
         match self {
             Self::PegDiameter | Self::ConeDiameter | Self::DovetailWidth => 1.0..=20.0,
             Self::PegLength | Self::ConeHeight | Self::MagnetDiameter | Self::RodDepth => {
-                1.0..=30.0
+                1.0..=Self::LONGEST_MM
             }
             Self::MagnetThickness => 0.5..=20.0,
             Self::RodDiameter => 0.5..=5.0,
             Self::KeyWidth => 0.4..=10.0,
             Self::KeyHeight | Self::DovetailDepth => 0.5..=10.0,
-            Self::BallDiameter => 2.0..=30.0,
+            Self::BallDiameter => 2.0..=Self::LONGEST_MM,
         }
     }
 

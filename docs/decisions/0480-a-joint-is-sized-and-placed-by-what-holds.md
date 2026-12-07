@@ -1,6 +1,6 @@
 # 0480. Size and place a joint by what holds, and pull a curved seam the way it comes apart
 
-- **Status:** Proposed; amended by 0481: a short peg tried last
+- **Status:** Proposed; amended by 0481: a short peg tried last; by 0484: 5 % may face against the way, not 2 %
 - **Date:** 2026-12-03
 
 ## Context

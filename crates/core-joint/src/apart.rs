@@ -43,7 +43,8 @@ impl<'a> Apart<'a> {
     pub fn roomiest(&self, seam: &Bvh, ways: &[Vec3], most_mm: Scalar) -> (usize, Scalar) {
         let mut best = (0, 0.0);
         for (at, way) in ways.iter().enumerate() {
-            if best.1 >= most_mm || (at > 0 && best == (0, best.1) && best.1 >= ENOUGH_MM) {
+            let own_way_enough = at > 0 && best.0 == 0 && best.1 >= ENOUGH_MM;
+            if best.1 >= most_mm || own_way_enough {
                 break;
             }
             let past = best.1 + ROOMIER_MM;

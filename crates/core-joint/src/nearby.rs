@@ -5,9 +5,11 @@ use std::sync::Arc;
 
 use core_geometry::{Aabb, BoundingVolume, Bvh, Mesh, Scalar, Vec3, segment_segment_squared};
 
+use crate::Size;
+
 /// Deepest a fixing reaches into one half from its seam, mm: the longest size a joint is set
-/// to, 30 mm, with its clearance and floor. A seam or a claim further off cannot be met.
-pub const MOST_REACH_MM: Scalar = 32.0;
+/// to with its clearance and floor. A seam or a claim further off cannot be met.
+pub const MOST_REACH_MM: Scalar = Size::LONGEST_MM + 2.0;
 
 /// The room one fixing takes across its seam, its wall shared with a neighbour's: a cylinder
 /// round its axis, its ends where its socket's floors are, mm.

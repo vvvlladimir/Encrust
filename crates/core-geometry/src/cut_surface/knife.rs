@@ -7,9 +7,13 @@ use super::{
     stood,
 };
 
-/// The cutter on the right of `points`, as seen along `toward` where they were drawn: their
-/// line carried out past the model at both ends, closed round that side and swept through.
-pub(super) fn knife(points: &[Vec3], toward: Vec3, bounds: &Aabb) -> Result<Cutter, CutLineError> {
+/// The cutter of a knife drawn through `points`, seen along `toward`, over a model inside
+/// `bounds`: the side on its right; see `docs/design/cutting.md`.
+///
+/// [`CutLineError::TooFewPoints`] where the line has too few points apart,
+/// [`CutLineError::SelfCrossing`] where it crosses itself and [`CutLineError::NoDirection`]
+/// where `toward` is zero.
+pub fn knife_cutter(points: &[Vec3], toward: Vec3, bounds: &Aabb) -> Result<Cutter, CutLineError> {
     let frame = Frame::new(
         Vec3::ZERO,
         toward.try_normalize().ok_or(CutLineError::NoDirection)?,
@@ -46,8 +50,10 @@ pub(super) fn knife(points: &[Vec3], toward: Vec3, bounds: &Aabb) -> Result<Cutt
     })
 }
 
-/// The cutter that is the closed loop of `points` pressed along `toward` through the model.
-pub(super) fn through(
+/// The cutter of the closed loop of `points` pressed along `toward` through a model inside
+/// `bounds`; its errors are [`knife_cutter`]'s, and [`CutLineError::FlatLoop`] where the loop
+/// encloses nothing.
+pub fn through_cutter(
     points: &[Vec3],
     toward: Vec3,
     bounds: &Aabb,

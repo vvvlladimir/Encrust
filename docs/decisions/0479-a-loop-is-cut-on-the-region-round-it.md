@@ -32,8 +32,8 @@ field, taken out of the piece with a map back to it. `severed` runs on the regio
 on a piece now. The rest of the piece is given to a side by one pass of connectivity over
 the faces the cut did not touch, a region face's side carried across the region's border.
 The two halves are then the region's halves joined to those faces. The winding of the whole
-piece stays the field's inside test, built once a piece and carried over to its rest where
-the cut left it unchanged.
+piece stays the field's inside test, built for each cut; carrying it from a piece to its rest
+is left with the other passes (see "Carry each pass's data").
 
 ## Consequences
 
