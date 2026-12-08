@@ -194,6 +194,15 @@ fn a_dlp_projector_gets_the_plate_as_it_stands() {
 }
 
 #[test]
+fn a_dlp_projector_in_a_zip_gets_rows_from_the_far_edge() {
+    let found = lit_box(printer("dlp-normal"), SlicedFormat::GcodeZip, "dlp.zip");
+    assert_eq!(
+        found, ROWS_FROM_FAR_EDGE,
+        "the maker's Shuffle and Shuffle XL files lay a projector out as a Normal panel"
+    );
+}
+
+#[test]
 fn photons_starts_at_the_far_edge_whatever_the_mirror() {
     let found = lit_box(
         printer("lcd-mirror"),

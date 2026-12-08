@@ -91,7 +91,8 @@ pub fn file_layout(extension: &str, mirror: Mirror, machine_name: &str) -> FileL
             mirror_x: false,
             mirror_y: true,
         },
-        _ if mirror == Mirror::DlpNormal => FileLayout {
+        // The maker's `.zip` lays a projector out as a Normal panel (ADR 0478).
+        _ if mirror == Mirror::DlpNormal && extension != "zip" => FileLayout {
             mirror_x: false,
             mirror_y: false,
         },

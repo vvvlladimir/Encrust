@@ -13,13 +13,15 @@ mirrored by hand prints right.
 An asymmetric body sliced for that machine by its maker's slicer holds the plate unmirrored,
 row 0 at the near edge, with both mirror flags of the header at zero: ours flipped in Y. The
 maker's slicer branches on `DLP_normal` apart from `Normal` in its own code, so the guess of
-0366 was ours, not the maker's.
+0366 was ours, not the maker's. Its `.zip` files for the Phrozen Shuffle and Shuffle XL, both
+`DLP_normal`, are laid out as a Normal panel's, rows from the far edge.
 
 ## Decision
 
 A `dlp-normal` panel is written with the plate as it stands, near edge first, columns
 unmirrored, and no mirror flag in the header, in every container `core_pipeline::file_layout`
-lays out by the mirror; `.photons` and `.cxline` keep their own layouts. A file read back is
+lays out by the mirror but `.zip`, which keeps a Normal panel's layout as the maker's does;
+`.photons` and `.cxline` keep their own layouts. A file read back is
 laid out by the same rule. This amends the `dlp-normal` clause of ADR 0366; its other rules
 stand.
 
@@ -29,8 +31,8 @@ projector, and tells under each what it does to a layer and what the maker's sli
 ## Consequences
 
 A Mars 4 DLP file matches the maker's to an edge pixel, and the header states no mirror, as
-the maker's does. The Phrozen Shuffle, Shuffle XL and LYNcase LY-01 follow the same rule
-without a file of their own; reopen on a known file from one of them that this rule does not
+the maker's does; so do the Shuffle's and Shuffle XL's `.zip`. The LYNcase LY-01 follows the
+rule in `.ctb` without a file of its own; reopen on a known file that this rule does not
 reproduce. A `.goo` written for a Mars 4 DLP before this change opens mirrored.
 ## Alternatives considered
 

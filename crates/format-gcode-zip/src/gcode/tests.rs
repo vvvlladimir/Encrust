@@ -38,6 +38,16 @@ fn a_mirrored_panel_says_so_in_both_places_a_reader_looks() {
 }
 
 #[test]
+fn a_projector_is_named_as_the_maker_names_it() {
+    let mut job = sample_job(1);
+    job.printer.mirror = Mirror::DlpNormal;
+    let text = preamble(&job);
+
+    assert_eq!(value_of(&text, "mirror"), Some("0"));
+    assert_eq!(value_of(&text, "projectType"), Some("DLP_normal"));
+}
+
+#[test]
 fn a_layer_shows_its_image_then_peels_and_cures_at_its_own_z() {
     let mut job = sample_job(3);
     job.material.bottom_layers = 0;
