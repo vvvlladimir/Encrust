@@ -176,6 +176,32 @@ pub fn ball(centre: Vec3, radius: Scalar, rings: usize, segments: usize) -> Mesh
     Mesh::new(vertices, faces)
 }
 
+/// How far a sculpt's vertices stray from a smooth surface, mm: what [`roughened`] gives a
+/// test body so that no ulp decides between its repeated faces.
+pub const SCULPTED_MM: Scalar = 0.02;
+
+/// `mesh` with every vertex moved up to `by_mm` along each axis, by a hash of its index and
+/// `seed`: no two faces alike, as a sculpt's are, and the same bits on every platform.
+pub fn roughened(mut mesh: Mesh, by_mm: Scalar, seed: u32) -> Mesh {
+    for (index, vertex) in mesh.vertices.iter_mut().enumerate() {
+        let offset = [0u32, 1, 2].map(|axis| {
+            let share = mixed(index as u32 ^ seed.rotate_left(11) ^ axis.rotate_left(22));
+            (share as Scalar / u32::MAX as Scalar * 2.0 - 1.0) * by_mm
+        });
+        *vertex += Vec3::from_array(offset);
+    }
+    mesh
+}
+
+/// A 32-bit integer finaliser: every input bit flips each output bit about half the time.
+fn mixed(mut x: u32) -> u32 {
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7FEB_352D);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x846C_A68B);
+    x ^ (x >> 16)
+}
+
 /// The most flats a circle is given, however fine the tolerance asked: a tolerance under
 /// f32's precision against the radius would otherwise ask for infinitely many.
 const MOST_SEGMENTS: Scalar = 4096.0;
@@ -207,6 +233,7 @@ mod tests {
         }
         assert_eq!(turns.len(), 4);
     }
+
     use crate::{diagnose, signed_volume};
 
     fn closed_with_volume(mesh: &Mesh, expected: Scalar, what: &str) {
@@ -272,5 +299,20 @@ mod tests {
         let step = std::f32::consts::TAU / coarse as Scalar;
         let sag = 10.0 * (1.0 - (step / 2.0).cos());
         assert!(sag <= 0.5, "{coarse} flats sag {sag} mm off a 10 mm circle");
+    }
+
+    #[test]
+    fn a_roughened_ball_keeps_its_faces_and_moves_no_vertex_past_the_bound() {
+        let smooth = ball(Vec3::ZERO, 10.0, 16, 24);
+        let rough = roughened(smooth.clone(), 0.05, 7);
+        assert_eq!(rough.faces, smooth.faces);
+        let moved = (smooth.vertices.iter().zip(&rough.vertices))
+            .map(|(before, after)| (*after - *before).abs().max_element());
+        let (most, least) = moved.fold((0.0, Scalar::MAX), |(most, least), by| {
+            (by.max(most), by.min(least))
+        });
+        assert!(most <= 0.05 + 1e-6, "a vertex moved {most} mm, past 0.05");
+        assert!(least > 0.0, "every vertex moves");
+        assert_ne!(roughened(smooth, 0.05, 8).vertices, rough.vertices);
     }
 }

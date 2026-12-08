@@ -58,7 +58,8 @@ pub use mesh::{Mesh, aabb_of, triangle_aabb};
 pub use orient::{Orientation, orient_outward};
 pub use polyline::{loop_vector_area, polyline_length_mm, spaced_along};
 pub use primitives::{
-    ball, cuboid, cylinder, extrude, oriented_box, prism, revolve, segments_for, turns,
+    SCULPTED_MM, ball, cuboid, cylinder, extrude, oriented_box, prism, revolve, roughened,
+    segments_for, turns,
 };
 pub use prominence::Prominence;
 pub use ray::{

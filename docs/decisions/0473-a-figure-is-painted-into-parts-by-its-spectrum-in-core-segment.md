@@ -21,7 +21,8 @@ parts; the cut stays in `core-volume` and `core-document`. How: `docs/design/seg
 - **Patches.** Seeds 1% of the diagonal apart by farthest-point sampling from the most central
   face; every face to the seed cheapest to reach, a step costing 0.1 of its length and 0.9 of
   its fold, a fold in twenty times a fold out; seeds moved to their middles up to three times.
-  Two passes of the cheapest border first then join them.
+  Two passes of the cheapest border first then join them, a ragged joined patch costing more
+  so that smooth regions grow evenly, not one swallowing the rest.
 - **Spectrum.** Each shell's patches clustered at once: four views of how alike two touching
   patches are, the sum of their normalised Laplacians, its eigenvectors, k-means.
 - **Counts.** Low, middle and high (`PartsPrecision`) are three peaks of the spectrum's locally
@@ -47,9 +48,10 @@ The work is f64 inside the crate. `segment(mesh)` does once all a count does not
 - The counts come from the model, three words rather than a number, and no slider.
 - Every loop cuts, and the painter gives fewer parts than its count: 39 became 4 on a 32 mm
   figure. A part too small for a joint is not offered; reopen if a user loses one they wanted.
-- A smooth body with few folds is still divided as its spectrum asks: a dumbbell at its rod's
-  middle, a long limb in slices at high. The next thing to try is a seam with no fold under it.
-- Constants are the reference's, so a painting can be checked face by face against it.
+- A smooth body with few folds is still divided as its spectrum asks: a long limb in slices
+  at high. A dumbbell loses a ball at its fold, as the shape term lets its rod stay whole.
+- Constants are the reference's, the shape term the reference leaves off switched on at 0.05:
+  without it 0.02 mm of noise changed a dumbbell's parts 11 times in 12.
 
 ## Alternatives considered
 

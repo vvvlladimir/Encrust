@@ -8,22 +8,25 @@ use crate::panels::fixtures::Parts;
 use crate::state::Doc;
 use crate::status::Status;
 use crate::workspace::Tool;
+use core_engine::project::PartsPrecision;
 
 const VIEWPORT: egui::Rect = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(800.0, 600.0));
 
-/// The necked body painted into parts and its cuts found, at `step`, the camera on its neck.
+/// The necked body painted into its two parts and the neck's cut found, at `step`, the camera
+/// on its neck.
 fn painted_at(step: PartsStep) -> Parts {
     let mut doc = Doc::default();
     let (scene, id) = scene_of(necked());
     doc.scene = scene;
     let mut held = Parts::of(doc, Tool::Cut);
     held.view.camera = OrbitCamera {
-        target: Vec3::new(18.0, 0.0, 8.0),
-        distance_mm: 100.0,
+        target: Vec3::new(15.5, 0.0, 8.0),
+        distance_mm: 50.0,
         ..OrbitCamera::default()
     };
     let cut = &mut held.tools.cut;
     (cut.mode, cut.in_hand, cut.parts.step) = (CutMode::Parts, true, step);
+    cut.state.precision = PartsPrecision::Low;
     let object = held.doc.scene.get(id).expect("the body is on the plate");
     cut.parts.start_painting(object, cut.state.precision);
     while cut.poll(&mut held.doc.scene, &mut Status::default()) {

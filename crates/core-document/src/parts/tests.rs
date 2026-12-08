@@ -39,7 +39,7 @@ fn placed(document: &Document, id: ObjectId) -> Mesh {
 }
 
 #[test]
-fn a_dumbbell_comes_apart_in_two_halves_holding_all_it_held() {
+fn a_dumbbell_comes_apart_in_two_parts_holding_all_it_held() {
     let mut document = Document::from_project(dumbbell());
     let whole = signed_volume(&placed(&document, OBJECT));
 
@@ -56,7 +56,7 @@ fn a_dumbbell_comes_apart_in_two_halves_holding_all_it_held() {
     assert_eq!(
         (*parts, failed.as_slice()),
         (2, &[][..]),
-        "the fewest parts of a symmetric body are its halves"
+        "the fewest parts of a dumbbell are a ball and the rest"
     );
     assert_eq!(applied.removed, [OBJECT]);
     let mut sum = 0.0;
@@ -364,7 +364,7 @@ fn the_loops_found_are_those_a_cut_into_parts_cuts_along() {
     assert_eq!(
         loops.len(),
         1,
-        "one loop round the rod parts the two halves"
+        "one loop round the rod parts a ball from the rest"
     );
 
     let missing = loops_of(

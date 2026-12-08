@@ -1,6 +1,6 @@
-use core_geometry::{Vec3, cuboid};
+use core_geometry::{SCULPTED_MM, Vec3, cuboid};
 
-use super::fixtures::{in_parts, necked, scene_of, settle, two_cubes};
+use super::fixtures::{NECK_RADIUS_MM, in_parts, necked, scene_of, settle, two_cubes};
 use super::*;
 use crate::cut::CutTool;
 
@@ -314,22 +314,21 @@ fn parts_where(tool: &CutTool, scene: &Scene, is: impl Fn(Vec3) -> bool) -> Vec<
 fn the_paint_follows_a_cut_moved_and_the_cut_stays_where_it_was_put() {
     let (mut scene, id) = scene_of(necked());
     let mut tool = in_parts();
+    tool.state.precision = PartsPrecision::Low;
     paint(&mut tool, &mut scene, id);
-    // Each ball is found in two halves: one part a ball leaves the cut at the neck alone.
-    for _ in 0..2 {
-        tool.parts.remove_cut(0);
-        settle(&mut tool, &mut scene);
-    }
     assert_eq!(tool.parts.cuts.len(), 1, "the neck's");
     let [ball, other] =
         [4.0, 32.0].map(|x| parts_where(&tool, &scene, |at| (at.x - x).abs() < 1.0));
     let ring = tool.parts.cuts.get(0).expect("a cut").clone();
+    // The ring of vertices where the first ball meets the neck, roughened.
     assert!(
-        ring.points().iter().all(|at| (at.x - 16.0).abs() < 1e-3),
+        ring.points()
+            .iter()
+            .all(|at| (at.x - 15.5).abs() < 2.5 * SCULPTED_MM),
         "at the neck's end"
     );
     for (point, was) in ring.points().iter().enumerate() {
-        let round = Vec3::new(0.0, was.y, was.z - 8.0).normalize() * 2.0;
+        let round = Vec3::new(0.0, was.y, was.z - 8.0).normalize() * NECK_RADIUS_MM;
         let at = Vec3::new(18.25, round.y, 8.0 + round.z);
         tool.parts.cuts.move_point((0, point), at);
     }
