@@ -62,7 +62,7 @@ profile.
 | 195320 | X, Y, Z size, `f32` each | illuminated area and the machine's Z travel, mm |
 | 195332 | layer thickness, `f32` | the height actually sliced at, not the profile's |
 | 195340 | exposure delay mode, `bool` | always `true`, as in every known file; see below |
-| 195341 | turn off time, then six static waits, `f32` each | the light-off delay or zero; before lift, after lift, after retract, for the bottom layers and then the rest |
+| 195341 | turn off time, then six static waits, `f32` each | the light-off delay or zero; before lift, after lift, after retract, for the bottom layers and then the rest, each block its own (ADR 0479) |
 | 195445 | advance mode, `bool` | see below |
 | 195458 | total price, `f32`, then its unit as 8 bytes | what the job costs in the resin's own currency, `€/L` or `$/kg`; zero for a resin with no price |
 | 195470 | offset of layer content, `u32` | `0x2FB95` |

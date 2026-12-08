@@ -29,7 +29,8 @@ panel `printerinfo.resolutionx` and `resolutiony`.
 | `exposure_s`, `bottom_exposure_s` | `print.normalexposuretime`, `bottomlayerexposuretime` | s; the first is required |
 | `transition_layers` | `print.transitionlayercount` | `transitionlayertype` 0 is linear, the only ramp we have |
 | `waits.mode` | `print.printwaitmode` | 0 rests, 1 holds the light off |
-| `waits.*` | `print.normalresttimebeforelift`, `…afterlift`, `…afterretract` | s; the `bottom…` twins are dropped, as in ADR 0293 |
+| `waits.*` | `print.normalresttimebeforelift`, `…afterlift`, `…afterretract` | s |
+| `waits.bottom.*` | `print.bottomresttimebeforelift`, `…afterlift`, `…afterretract` | s; kept only where they differ from the others (ADR 0479) |
 | `light_off_delay_s` | `print.lightofftime` | s |
 | `lift_distance_mm`, bottom | `print.normallayerliftheight`, `bottomlayerliftheight` | mm; also our retract distance |
 | `lift_speed_mm_min`, bottom | `print.normallayerliftspeed`, `bottomlayerliftspeed` | mm/min |

@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::{ForeignResin, named};
 use crate::{
     Buffer, Compensation, MaterialProfile, PriceUnit, PrinterTuning, ProfileError, ResinDetails,
-    SecondStage, WaitMode, Waits, stated_distance_mm, stated_pwm, stated_speed_mm_min,
+    Rests, SecondStage, WaitMode, Waits, stated_distance_mm, stated_pwm, stated_speed_mm_min,
     stated_wait_s,
 };
 
@@ -144,23 +144,30 @@ fn pwm_of(value: u32) -> Option<u8> {
     stated_pwm(u16::try_from(value).ok()?)
 }
 
-/// The common rests, the only set a resin holds; the bottom block's are left behind.
+/// The rests of every layer, and the bottom block's where they differ (ADR 0479).
 fn waits(slice: &Slice) -> Waits {
-    let rest = |key| {
+    let rest = |key: &str| {
         slice
             .number("print", key)
             .and_then(stated_wait_s)
             .unwrap_or(0.0)
     };
-    Waits {
+    let block = |prefix: &str| {
+        ["beforelift", "afterlift", "afterretract"]
+            .map(|point| rest(format!("{prefix}resttime{point}").as_str()))
+    };
+    let [before_lift_s, after_lift_s, after_retract_s] = block("normal");
+    let waits = Waits {
         mode: match slice.count("print", "printwaitmode") {
             Some(0) => WaitMode::Rest,
             _ => WaitMode::LightOff,
         },
-        before_lift_s: rest("normalresttimebeforelift"),
-        after_lift_s: rest("normalresttimeafterlift"),
-        after_retract_s: rest("normalresttimeafterretract"),
-    }
+        before_lift_s,
+        after_lift_s,
+        after_retract_s,
+        bottom: None,
+    };
+    waits.with_bottom(Rests::from_s(block("bottom")))
 }
 
 fn compensation(slice: &Slice) -> Compensation {

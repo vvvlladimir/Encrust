@@ -29,7 +29,9 @@ The resin's print settings can be typed for one run over its own numbers, as the
 Print settings change the plate in hand (ADR 0459): `--exposure` and `--bottom-exposure`
 seconds, `--bottom-layers` and `--transition-layers`, `--light-off-delay`, `--lift-distance`,
 `--lift-speed` and `--retract-speed`, `--wait-before-lift`, `--wait-after-lift` and
-`--wait-after-retract` (any wait makes the printer rest rather than hold the light off), and
+`--wait-after-retract` (any wait makes the printer rest rather than hold the light off), the
+bottom layers' own `--bottom-wait-before-lift`, `--bottom-wait-after-lift` and
+`--bottom-wait-after-retract` (ADR 0479), and
 `--light-power` and `--bottom-light-power`, 0 to 255. A resin must still be named.
 
 An `.sl1` states one exposure and one layer height for the whole stack, so `--exposure-at`

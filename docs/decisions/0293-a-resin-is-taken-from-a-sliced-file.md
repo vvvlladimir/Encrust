@@ -1,6 +1,6 @@
 # 0293. Take a resin from a sliced file, keeping only what a printer could use
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0479
 - **Date:** 2026-10-16
 
 ## Context

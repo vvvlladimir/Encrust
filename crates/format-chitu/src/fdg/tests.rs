@@ -17,6 +17,7 @@ fn written(layers: u32) -> Vec<u8> {
         before_lift_s: 1.5,
         after_lift_s: 0.5,
         after_retract_s: 2.0,
+        bottom: None,
     };
     written_by(&FdgWriter, &job)
 }

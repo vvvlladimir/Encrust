@@ -1140,6 +1140,7 @@ print-light-off = Пауза без света
 print-before-lift = До подъёма
 print-after-lift = После подъёма
 print-after-retract = После возврата
+print-bottom-rests = Нижние слои
 print-lift = Подъём
 print-lift-speed = Скорость подъёма
 print-retract-speed = Скорость возврата

@@ -89,7 +89,7 @@ impl ChituTotals {
     /// Takes layer `index` of `job`, whose data is `data_bytes` long, into the totals.
     pub fn add(&mut self, job: &PrintJob, index: u32, data_bytes: u32) {
         let material = &job.material;
-        let rests_s: f32 = material.waits.rests_s().iter().sum();
+        let rests_s: f32 = material.rests_of_layer_s(index).iter().sum();
         self.layer_time_s +=
             job.exposure_of_layer_s(index) + material.light_off_of_layer_s(index) + rests_s;
         self.largest_layer_bytes = self.largest_layer_bytes.max(data_bytes);

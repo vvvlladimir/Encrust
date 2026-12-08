@@ -45,7 +45,7 @@ pub(crate) fn write_definition(
     order.put_f32(fields, job.layer_z_mm(index))?;
     order.put_f32(fields, job.exposure_of_layer_s(index))?;
     order.put_f32(fields, material.light_off_of_layer_s(index))?;
-    for rest_s in material.waits.rests_s() {
+    for rest_s in material.rests_of_layer_s(index) {
         order.put_f32(fields, rest_s)?;
     }
 

@@ -243,7 +243,7 @@ pub(crate) fn write_layer_block(
     } else {
         material.light_pwm
     };
-    let [before_lift_s, after_lift_s, after_retract_s] = material.waits.rests_s();
+    let [before_lift_s, after_lift_s, after_retract_s] = material.rests_of_layer_s(index);
 
     for value in motion {
         fields.f32_le(value)?;

@@ -45,7 +45,9 @@ profiles' values again; a button at its foot takes them back at once. To change 
   print time counts no lift; the Saturn 4 Ultra and the Mars 5 Ultra wait by resting only.
   Older Chitu machines have no light power or transition layers, Anycubic and Halot machines
   wait with the light off, and a Halot Mage's bottom lift is fixed.
-- Wait before lift, after lift and after retract, light-off delay.
+- Wait before lift, after lift and after retract, light-off delay. A resin that rests can
+  rest the bottom layers apart; until changed they rest as the others. A `.goo` states
+  both to any machine, a `.ctb` only to one that reads per-layer settings (ADR 0479).
 - Light power, and bottom light power where the printer supports it.
 
 ## Shrinkage compensation

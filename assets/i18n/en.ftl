@@ -1117,6 +1117,8 @@ print-light-off = Light off
 print-before-lift = Before lift
 print-after-lift = After lift
 print-after-retract = After retract
+# Heading over the bottom layers' own rests, beneath every layer's.
+print-bottom-rests = Bottom layers
 print-lift = Lift
 print-lift-speed = Lift speed
 print-retract-speed = Retract speed

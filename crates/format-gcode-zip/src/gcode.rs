@@ -111,7 +111,7 @@ pub(crate) fn layer_block(job: &PrintJob, index: u32) -> String {
     let material = &job.material;
     let bottom = material.is_bottom_layer(index);
     let z_mm = job.layer_z_mm(index);
-    let [before_lift_s, after_lift_s, after_retract_s] = material.waits.rests_s();
+    let [before_lift_s, after_lift_s, after_retract_s] = material.rests_of_layer_s(index);
     let (lift_mm, lift_speed, retract_mm, retract_speed) = travel(job, bottom);
     let pwm = if bottom {
         material.bottom_light_pwm

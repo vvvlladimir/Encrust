@@ -232,7 +232,7 @@ fn write_definition(
     for value in chitu_layer_motion(job, index) {
         fields.f32_le(value)?;
     }
-    for rest_s in resin.waits.rests_s() {
+    for rest_s in resin.rests_of_layer_s(index) {
         fields.f32_le(rest_s)?;
     }
     fields.f32_le(f32::from(pwm))?;

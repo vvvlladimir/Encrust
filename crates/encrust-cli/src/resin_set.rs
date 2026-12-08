@@ -1,7 +1,7 @@
 //! The window's Print settings for one run: exposure, motion and waits typed over the resin's
 //! own numbers, which the resin file keeps.
 
-use printer_profiles::{MaterialProfile, WaitMode};
+use printer_profiles::{MaterialProfile, Rests, WaitMode};
 
 /// Print settings typed for this run, each absent one the resin's.
 #[derive(Debug, Clone, Default, clap::Args)]
@@ -52,6 +52,19 @@ pub struct ResinSet {
     #[arg(long, value_name = "S", value_parser = not_negative)]
     pub wait_after_retract: Option<f32>,
 
+    /// Seconds the printer rests before each bottom layer's lift, where it differs from the
+    /// others'; any bottom wait makes it rest.
+    #[arg(long, value_name = "S", value_parser = not_negative)]
+    pub bottom_wait_before_lift: Option<f32>,
+
+    /// Seconds it rests after each bottom layer's lift.
+    #[arg(long, value_name = "S", value_parser = not_negative)]
+    pub bottom_wait_after_lift: Option<f32>,
+
+    /// Seconds it rests after each bottom layer's retract.
+    #[arg(long, value_name = "S", value_parser = not_negative)]
+    pub bottom_wait_after_retract: Option<f32>,
+
     /// The light's power over the layers, 0 to 255, where the printer takes it.
     #[arg(long, value_name = "0-255")]
     pub light_power: Option<u8>,
@@ -87,6 +100,20 @@ impl ResinSet {
             set(&mut rests.after_lift_s, waits[1]);
             set(&mut rests.after_retract_s, waits[2]);
         }
+        let bottom = [
+            self.bottom_wait_before_lift,
+            self.bottom_wait_after_lift,
+            self.bottom_wait_after_retract,
+        ];
+        if bottom.iter().any(Option::is_some) {
+            let waits = &mut material.waits;
+            waits.mode = WaitMode::Rest;
+            let mut rests = waits.rests_of_block_s(true);
+            for (rest, typed) in rests.iter_mut().zip(bottom) {
+                set(rest, typed);
+            }
+            *waits = waits.with_bottom(Rests::from_s(rests));
+        }
     }
 }
 
@@ -119,6 +146,19 @@ mod tests {
         assert_eq!(material.waits.after_lift_s, 1.0);
         assert_eq!(material.bottom_exposure_s, before.bottom_exposure_s);
         assert_eq!(material.lift_speed_mm_min, before.lift_speed_mm_min);
+    }
+
+    #[test]
+    fn a_bottom_wait_rests_the_bottom_block_alone() {
+        let mut material = MaterialProfile::default();
+        let set = ResinSet {
+            wait_after_retract: Some(1.0),
+            bottom_wait_after_retract: Some(3.0),
+            ..ResinSet::default()
+        };
+        set.apply(&mut material);
+        assert_eq!(material.waits.rests_of_block_s(true), [0.0, 0.0, 3.0]);
+        assert_eq!(material.waits.rests_s(), [0.0, 0.0, 1.0]);
     }
 
     #[test]

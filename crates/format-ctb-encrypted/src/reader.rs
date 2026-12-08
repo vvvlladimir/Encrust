@@ -1,7 +1,8 @@
 use core_format::{
     ChituPeel, FormatError, LayerEntry, OpenFile, PrinterTuning, ReadSeek, Reads, SlicedFile,
     SlicedFileReader, Thumbnail, chitu_layer_crypt, decode_rle7, layer_in_range, panel_in_range,
-    read_rgb15_preview, stated_pwm, stated_rests, stated_speed_mm_min, stated_wait_s,
+    read_rgb15_preview, stated_pwm, stated_rests, stated_rests_by_block, stated_speed_mm_min,
+    stated_wait_s,
 };
 use core_raster::Run;
 
@@ -36,7 +37,7 @@ impl SlicedFileReader for CtbEncryptedReader {
         let height_px = settings.u32(at::RESOLUTION_PX + 4);
         panel_in_range(width_px, height_px)?;
 
-        let (layers, ciphered) = read_layers(&mut reads, &settings)?;
+        let (layers, ciphered, first_rests_s) = read_layers(&mut reads, &settings)?;
         let machine = read_text(
             &mut reads,
             settings.u32(at::MACHINE_NAME),
@@ -53,7 +54,10 @@ impl SlicedFileReader for CtbEncryptedReader {
             reads,
             key: settings.u32(at::LAYER_KEY),
             ciphered,
-            facts: facts(&settings, version, machine, resin, layers, preview),
+            facts: with_bottom_rests(
+                facts(&settings, version, machine, resin, layers, preview),
+                first_rests_s,
+            ),
         })
     }
 }
@@ -92,17 +96,22 @@ fn read_settings<S: ReadSeek>(reads: &mut Reads<S>) -> Result<(u32, Settings), F
     Ok((version, settings))
 }
 
-/// Every layer's entry, and where in its data the part enciphered with AES lies.
+/// Every layer's entry, where in its data the part enciphered with AES lies, and the
+/// first layer's rests, which are where the file keeps the bottom block's own.
+type ReadLayers = (Vec<LayerEntry>, Vec<CipheredSpan>, Option<[f32; 3]>);
+
+/// Reads the layer pointers and each layer's record; see `ReadLayers`.
 fn read_layers<S: ReadSeek>(
     reads: &mut Reads<S>,
     settings: &Settings,
-) -> Result<(Vec<LayerEntry>, Vec<CipheredSpan>), FormatError> {
+) -> Result<ReadLayers, FormatError> {
     let count = settings.u32(at::LAYER_COUNT);
     let table = u64::from(settings.u32(at::LAYER_POINTERS));
     reads.seek_to(table)?;
     let claimed = reads.claim("layer pointers", u64::from(count), POINTER_BYTES)?;
     let mut layers = Vec::with_capacity(claimed);
     let mut ciphered = Vec::with_capacity(claimed);
+    let mut first_rests_s = None;
     for index in 0..u64::from(count) {
         reads.seek_to(table + index * POINTER_BYTES)?;
         let low = reads.u32_le()?;
@@ -117,6 +126,11 @@ fn read_layers<S: ReadSeek>(
         let size = reads.u32_le()?;
         reads.skip(4)?;
         ciphered.push((reads.u32_le()?, reads.u32_le()?));
+        if index == 0 {
+            // Past the seven words of the layer's peel.
+            reads.skip(7 * 4)?;
+            first_rests_s = Some([reads.f32_le()?, reads.f32_le()?, reads.f32_le()?]);
+        }
         layers.push(LayerEntry {
             z_mm,
             exposure_s,
@@ -124,7 +138,17 @@ fn read_layers<S: ReadSeek>(
             size,
         });
     }
-    Ok((layers, ciphered))
+    Ok((layers, ciphered, first_rests_s))
+}
+
+/// `facts` with the bottom block's rests, where its first layer states its own.
+fn with_bottom_rests(mut facts: SlicedFile, first_rests_s: Option<[f32; 3]>) -> SlicedFile {
+    if facts.bottom_layers > 0
+        && let (Some(waits), Some(bottom_s)) = (facts.stated.waits, first_rests_s)
+    {
+        facts.stated.waits = stated_rests_by_block(bottom_s, waits.rests_s()).or(Some(waits));
+    }
+    facts
 }
 
 /// The resin's name from the version 5 resin block, which addresses its three strings.

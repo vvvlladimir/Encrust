@@ -13,6 +13,7 @@ use printer_profiles::{
 use crate::i18n::tr;
 use crate::panels::Window;
 use crate::panels::edge_fields;
+use crate::panels::rest_fields;
 use crate::panels::settings::{compensation, form_card, name_row, report, settled};
 use crate::settings::{Node, ResinDraft, rename_resin};
 use crate::state::Machine;
@@ -325,18 +326,11 @@ fn waits(
         }
         WaitMode::Rest => {
             if locked.waits.is_none() {
-                let waits = &mut values.waits;
-                seconds_row(ui, &tr!("print-before-lift"), &mut waits.before_lift_s);
-                seconds_row(ui, &tr!("print-after-lift"), &mut waits.after_lift_s);
-                seconds_row(ui, &tr!("print-after-retract"), &mut waits.after_retract_s);
+                rest_fields::rows(ui, &mut values.waits, FINE_STEP);
             }
         }
     }
     hint(ui, &tr!("resin-waits-note"));
-}
-
-fn seconds_row(ui: &mut egui::Ui, label: &str, value: &mut f32) {
-    number_row(ui, label, value, &tr!("unit-s"), FINE_STEP, 0.0..=60.0, 2);
 }
 
 fn held_seconds_row(ui: &mut egui::Ui, label: &str, value: &mut f32, held: Held<'_>) {

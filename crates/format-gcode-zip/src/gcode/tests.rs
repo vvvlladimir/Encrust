@@ -189,6 +189,7 @@ fn a_resting_resin_gets_its_three_rests_around_the_peel() {
         before_lift_s: 1.0,
         after_lift_s: 0.5,
         after_retract_s: 2.0,
+        bottom: None,
     };
     let block = layer_block(&job, 0);
 
