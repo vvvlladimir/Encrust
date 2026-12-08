@@ -383,7 +383,7 @@ up and move down, each off at its end. A press on the heading unfolds it,
   foot) and gives the picked one tabs: Resins (filter chips, Import, Add a resin, a table,
   *Take off this machine* as a `confirm_button`, *Use this resin*; a resin's form names its
   colour and opacity in one `colour_field`), Machine (blocks:
-  Machine, Display with the pixel size right-aligned under its fields, Build volume) and
+  Machine, Display with the pixel size right-aligned under its fields and Mirror (Normal (LCD), Mirrored (LCD), DLP projector; what it does behind the question mark), Build volume) and
   Network (protocol, printers as rows with their live state, add by address, the ones found
   nearby as dashed rows with Add).
 - With no machine yet the page is the library: a search over every machine, Import a

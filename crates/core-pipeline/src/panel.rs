@@ -76,8 +76,8 @@ const ROWS_INSTEAD_OF_X: [&str; 4] = [
 ];
 
 /// How a file of the container `extension` names lays the plate out for the machine called
-/// `machine_name` whose panel takes it as `mirror` (ADR 0366); a file read back is named by its
-/// reader the same way.
+/// `machine_name` whose panel takes it as `mirror` (ADR 0366, 0478); a file read back is named
+/// by its reader the same way.
 pub fn file_layout(extension: &str, mirror: Mirror, machine_name: &str) -> FileLayout {
     let by_rows = ROWS_INSTEAD_OF_X
         .iter()
@@ -90,6 +90,10 @@ pub fn file_layout(extension: &str, mirror: Mirror, machine_name: &str) -> FileL
         "photons" => FileLayout {
             mirror_x: false,
             mirror_y: true,
+        },
+        _ if mirror == Mirror::DlpNormal => FileLayout {
+            mirror_x: false,
+            mirror_y: false,
         },
         _ if mirror.mirrors_x() && by_rows => FileLayout {
             mirror_x: false,

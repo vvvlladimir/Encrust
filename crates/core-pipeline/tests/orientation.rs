@@ -12,7 +12,8 @@ use core_analysis::Measured;
 use core_format::{ExposurePlan, OpenFile, PrintJob};
 use core_geometry::{Mesh, Vec3};
 use core_pipeline::{
-    Converting, PanelOverrides, SlicedFormat, Writing, convert_to, open, raster_settings, write_to,
+    Converting, CtbVersion, PanelOverrides, SlicedFormat, Writing, convert_to, open,
+    raster_settings, write_to,
 };
 use core_slicer::{ONE_SAMPLE, SliceSettings, Windows};
 use printer_profiles::{MaterialProfile, PrinterProfile};
@@ -179,9 +180,17 @@ fn a_machine_the_maker_flips_by_rows_gets_the_plate_as_it_stands() {
 }
 
 #[test]
-fn a_dlp_panel_is_laid_out_as_a_normal_one() {
-    let found = lit_box(printer("dlp-normal"), SlicedFormat::Goo, "dlp.goo");
-    assert_eq!(found, ROWS_FROM_FAR_EDGE, "no known file says otherwise");
+fn a_dlp_projector_gets_the_plate_as_it_stands() {
+    for (format, name) in [
+        (SlicedFormat::Goo, "dlp.goo"),
+        (SlicedFormat::Ctb(CtbVersion::V5), "dlp.ctb"),
+    ] {
+        let found = lit_box(printer("dlp-normal"), format, name);
+        assert_eq!(
+            found, AS_IT_STANDS,
+            "{name}: the maker's Mars 4 DLP file holds the plate unmirrored, near edge first"
+        );
+    }
 }
 
 #[test]

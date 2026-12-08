@@ -91,7 +91,8 @@ above zero is resting, else the light-off delay — never from the byte.
 
 Row zero of a layer is the far edge of the plate, and an `lcd-mirror` panel's layer is
 mirrored along X: a half turn, as known files have it. The Saturn 3 Ultra, Jupiter SE,
-Saturn 4 Ultra and Mars 5 Ultra keep the plate as it stands instead (ADR 0366).
+Saturn 4 Ultra and Mars 5 Ultra keep the plate as it stands instead (ADR 0366), and so does a
+`dlp-normal` projector, the Mars 4 DLP, from row zero at the near edge (ADR 0478).
 
 The X flag is set on an `lcd-mirror` panel and the Y flag never; the mask carries the
 mirroring as well.
