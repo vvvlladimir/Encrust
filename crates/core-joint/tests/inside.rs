@@ -94,8 +94,8 @@ fn rays(bounds: &Aabb, toward: Vec3) -> Vec<Ray> {
         .collect()
 }
 
-/// How many of the rays along `toward` that meet `whole` over the cut first meet `joined`
-/// elsewhere.
+/// How many of the rays along `toward` that meet `whole` over the cut first meet `joined` off
+/// its surface: by distance to it, as a ray grazing the side scales an ulp's step along itself.
 fn changed(whole: &Mesh, joined: &Mesh, toward: Vec3) -> usize {
     let bounds = whole.aabb().expect("it has bounds");
     let (before, after) = (Bvh::build(whole), Bvh::build(joined));
@@ -105,7 +105,11 @@ fn changed(whole: &Mesh, joined: &Mesh, toward: Vec3) -> usize {
                 return false;
             };
             let over = (ray.origin + ray.direction * hit.t).z > CUT_MM + 0.02;
-            over && (after.raycast(ray)).is_none_or(|joined| (joined.t - hit.t).abs() > 0.01)
+            let off_mm = |t: Scalar| {
+                let at = ray.origin + ray.direction * t;
+                (before.closest(at)).map_or(Scalar::INFINITY, |near| near.point.distance(at))
+            };
+            over && (after.raycast(ray)).is_none_or(|joined| off_mm(joined.t) > 0.01)
         })
         .count()
 }

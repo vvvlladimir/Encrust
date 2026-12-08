@@ -9,14 +9,19 @@ use crate::support::*;
 /// Two balls of radius 10 mm, 40 mm apart along X, on a rod of radius 3 mm in rings a
 /// millimetre apart, united so the rod meets each ball in a fold.
 fn write_dumbbell_stl(name: &str) -> PathBuf {
-    use core_geometry::{Vec2, Vec3, ball, revolve, turns};
+    use core_geometry::{Vec2, Vec3, ball, revolve, roughened, turns};
     let rings: Vec<(f32, f32)> = (0..=30).map(|mm| (mm as f32, 3.0)).collect();
-    // Faces about half a millimetre across, as a sculpt's are: the painting reads them.
+    // Faces about half a millimetre across and up to 0.05 mm astray, as a sculpt's are: the
+    // painting reads them, and a turned body's repeated faces would leave its ties to an ulp.
     let circle: Vec<Vec2> = turns(48).collect();
+    let rough = |mesh, seed: u32| roughened(mesh, 0.05, 3 + seed);
     let bodies = [
-        ball(Vec3::new(10.0, 15.0, 10.0), 10.0, 64, 96),
-        ball(Vec3::new(50.0, 15.0, 10.0), 10.0, 64, 96),
-        revolve(Vec3::new(15.0, 15.0, 10.0), Vec3::X * 30.0, &rings, &circle),
+        rough(ball(Vec3::new(10.0, 15.0, 10.0), 10.0, 64, 96), 0),
+        rough(ball(Vec3::new(50.0, 15.0, 10.0), 10.0, 64, 96), 1),
+        rough(
+            revolve(Vec3::new(15.0, 15.0, 10.0), Vec3::X * 30.0, &rings, &circle),
+            2,
+        ),
     ];
     let united = core_volume::combine_exact(&bodies, core_volume::Boolean::Union)
         .expect("closed primitives unite");
