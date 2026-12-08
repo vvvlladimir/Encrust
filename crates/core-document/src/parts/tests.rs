@@ -39,7 +39,7 @@ fn placed(document: &Document, id: ObjectId) -> Mesh {
 }
 
 #[test]
-fn a_dumbbell_comes_apart_in_two_parts_holding_all_it_held() {
+fn a_dumbbell_comes_apart_in_two_halves_holding_all_it_held() {
     let mut document = Document::from_project(dumbbell());
     let whole = signed_volume(&placed(&document, OBJECT));
 
@@ -56,7 +56,7 @@ fn a_dumbbell_comes_apart_in_two_parts_holding_all_it_held() {
     assert_eq!(
         (*parts, failed.as_slice()),
         (2, &[][..]),
-        "the fewest parts of a dumbbell are a ball and the rest"
+        "the fewest parts of a symmetric body are its halves"
     );
     assert_eq!(applied.removed, [OBJECT]);
     let mut sum = 0.0;
@@ -238,14 +238,12 @@ fn seams_given_up_on_are_a_cancelled_edit() {
 fn a_moved_loop_is_cut_again_and_the_others_are_kept() {
     let document = Document::from_project(dumbbell());
     let model = line_model(&document, OBJECT).expect("the dumbbell is on the plate");
-    let printed = parts_mesh(&model, OBJECT).expect("it has faces");
-    let found = found_loops(&printed, PartsPrecision::Low, Cancel::never(), OBJECT)
-        .expect("the dumbbell has faces");
-    let across = found[0][0].clone();
-    // The rod runs 30 mm along X; its found loop goes round its middle.
+    // The rod runs along X from 15 to 45 mm, its axis at y = 15, z = 10, its radius 3 mm.
     let ring = |x_mm: f32| {
-        let points = (across.points.iter())
-            .map(|point| *point + core_geometry::Vec3::X * x_mm)
+        let points = (core_geometry::turns(24))
+            .map(|turn| {
+                core_geometry::Vec3::new(30.0 + x_mm, 15.0 + 3.0 * turn.x, 10.0 + 3.0 * turn.y)
+            })
             .collect();
         vec![CutLine {
             points,
@@ -364,7 +362,7 @@ fn the_loops_found_are_those_a_cut_into_parts_cuts_along() {
     assert_eq!(
         loops.len(),
         1,
-        "one loop round the rod parts a ball from the rest"
+        "one loop round the rod parts the two halves"
     );
 
     let missing = loops_of(

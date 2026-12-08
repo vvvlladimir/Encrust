@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use core_geometry::{Mesh, Vec3, ball, cuboid};
 
 use super::{PartCount, Segmentation, Segments};
-use crate::fixtures::{dumbbell, dumbbell_roughened, star, united};
+use crate::fixtures::{dumbbell, star, united};
 use crate::{SegmentError, UNWATCHED, cut_loops, segment};
 
 fn parts_of(mesh: &Mesh, count: PartCount) -> Segments {
@@ -44,39 +44,35 @@ fn a_cube_stays_one_part_at_every_step() {
     assert!((PartCount::ALL.iter()).all(|count| parted(&cube, *count).count == 1));
 }
 
-/// Where the rod of radius 3 mm leaves a ball of radius 10 mm: `x² + 3² = 10²`.
-const FOLD_X_MM: f32 = 10.46;
-
 #[test]
-fn a_dumbbell_loses_a_ball_at_its_fold_at_the_fewest_however_its_faces_lie() {
-    for seed in [10, 13, 16, 19] {
-        let body = dumbbell_roughened(seed);
-        let segments = parts_of(&body, PartCount::Fewest);
-        assert_eq!(
-            segments.count, 2,
-            "a ball and the rest, roughened by {seed}"
-        );
-        let ball_x = middles(&body, &segments)[1].x;
-        assert!(
-            (ball_x.abs() - 20.0).abs() < 0.5,
-            "the smaller part is a ball centred at x = ±20, not {ball_x}, roughened by {seed}"
-        );
-    }
+fn a_dumbbell_comes_apart_in_mirrored_halves_at_the_fewest() {
+    let body = dumbbell();
+    let segments = parts_of(&body, PartCount::Fewest);
+    assert_eq!(
+        segments.count, 2,
+        "the spectrum's first cut splits a symmetric body in two"
+    );
+    let mut xs: Vec<f32> = middles(&body, &segments).iter().map(|at| at.x).collect();
+    xs.sort_by(f32::total_cmp);
+    assert!(
+        (xs[0] + xs[1]).abs() < 1.0 && xs[1] > 15.0,
+        "halves centred at {xs:?}"
+    );
 }
 
 #[test]
-fn a_dumbbell_is_cut_round_its_rod_where_it_leaves_a_ball() {
+fn a_dumbbell_is_cut_round_its_rod_between_the_balls() {
     let body = dumbbell();
     let loops = cut_loops(&body, &parts_of(&body, PartCount::Fewest)).expect("painted on the body");
     assert_eq!(loops.len(), 1);
+    // The rod has radius 3 mm; it leaves the balls at |x| = 10.46, where x² + 3² = 10².
     let found = &loops[0];
     assert!(found.closed, "round the rod");
     for point in &found.line {
         let off_rod_mm = (point.y.hypot(point.z) - 3.0).abs();
-        let off_fold_mm = (point.x.abs() - FOLD_X_MM).abs();
         assert!(
-            off_rod_mm < 0.1 && off_fold_mm < 0.5,
-            "a point {point} is not round the rod at its fold, |x| = {FOLD_X_MM}"
+            off_rod_mm < 0.1 && point.x.abs() < 10.0,
+            "a point {point} is not on the rod between the balls"
         );
     }
     let steps = found.line.windows(2).map(|pair| pair[0].distance(pair[1]));

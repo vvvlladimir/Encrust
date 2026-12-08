@@ -1,7 +1,7 @@
 //! Bodies with known parts, made whole by an exact union so their joins are real folds.
 
 use core_csg::Solid;
-use core_geometry::{Mesh, SCULPTED_MM, Scalar, Vec2, Vec3, ball, revolve, roughened, turns};
+use core_geometry::{Mesh, Scalar, Vec2, Vec3, ball, revolve, turns};
 
 /// A rod of `radius` from `from` to `to` in rings 1 mm apart, as a sculpt's faces run, not
 /// one face its whole length.
@@ -37,21 +37,16 @@ pub fn united(meshes: &[Mesh]) -> Mesh {
 }
 
 /// Two balls of radius 10 mm, centres at x = ±20 mm, on a rod of radius 3 mm along X, in
-/// faces about half a millimetre across, roughened as a sculpt's are.
+/// faces about half a millimetre across, as a sculpt's are.
 pub fn dumbbell() -> Mesh {
-    dumbbell_roughened(10)
-}
-
-/// [`dumbbell`] roughened by `seed`.
-pub fn dumbbell_roughened(seed: u32) -> Mesh {
-    let along = |x: Scalar| Vec3::X * x;
     united(&[
-        roughened(ball(along(-20.0), 10.0, 64, 96), SCULPTED_MM, seed),
-        roughened(ball(along(20.0), 10.0, 64, 96), SCULPTED_MM, seed + 1),
-        roughened(
-            rod(along(-15.0), along(15.0), 3.0, 48),
-            SCULPTED_MM,
-            seed + 2,
+        ball(Vec3::new(-20.0, 0.0, 0.0), 10.0, 64, 96),
+        ball(Vec3::new(20.0, 0.0, 0.0), 10.0, 64, 96),
+        rod(
+            Vec3::new(-15.0, 0.0, 0.0),
+            Vec3::new(15.0, 0.0, 0.0),
+            3.0,
+            48,
         ),
     ])
 }

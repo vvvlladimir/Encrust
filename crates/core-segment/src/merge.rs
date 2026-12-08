@@ -1,6 +1,5 @@
 //! Patches joined two at a time, the cheapest border first: a fold in costs most, a short
-//! border against the smaller side's girth more, a ragged result more, a join to a small patch
-//! less.
+//! border against the smaller side's girth more, a join to a small patch less.
 
 use std::collections::BTreeMap;
 
@@ -16,7 +15,6 @@ pub(crate) struct Weights {
     pub small: f64,
     /// Share of the surface under which a patch is cheaper to join.
     pub small_below: f64,
-    pub compact: f64,
 }
 
 /// The first pass: down to a share of the patches, folds deciding.
@@ -24,18 +22,13 @@ pub(crate) const FIRST: Weights = Weights {
     neck: 0.1,
     small: 0.1,
     small_below: 0.02,
-    compact: COMPACT,
 };
 /// The second pass: while a shell has a patch too small, small patches going first.
 pub(crate) const SECOND: Weights = Weights {
     neck: 0.5,
     small: 2.0,
     small_below: 0.005,
-    compact: COMPACT,
 };
-/// What a joined patch's girth squared over `4π` its area costs, so smooth regions grow evenly
-/// rather than one swallowing the rest (docs/design/segmentation.md, "Joining").
-const COMPACT: f64 = 0.05;
 /// Share of the patches the first pass keeps.
 pub(crate) const FIRST_KEEPS: f64 = 0.05;
 /// Share of the surface the second pass joins every patch of a shell up to.
@@ -176,10 +169,7 @@ impl<'s> Merging<'s> {
         let neck = 1.0 - (length / self.girth[a].min(self.girth[b])).clamp(0.0, 1.0);
         let small =
             (self.area[a].min(self.area[b]) / (self.surface.total_area * w.small_below)).min(1.0);
-        let girth = (self.girth[a] + self.girth[b] - 2.0 * length).max(0.0);
-        let area = (self.area[a] + self.area[b]).max(f64::MIN_POSITIVE);
-        let ragged = girth * girth / (4.0 * std::f64::consts::PI * area);
-        fold / length + w.neck * neck + w.small * small + w.compact * ragged
+        fold / length + w.neck * neck + w.small * small
     }
 
     /// Whether the shell of `patch` has two patches or more and its smallest is within `least`.

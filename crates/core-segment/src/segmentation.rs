@@ -95,8 +95,8 @@ impl std::fmt::Debug for Segmentation {
 
 /// `mesh`, a welded mesh in any frame, read to be painted into parts;
 /// [`SegmentError::NoFaces`] where it has none, [`SegmentError::GivenUp`] where `watch` says so.
-// TODO(step-2): hold a figure's parts under 0.02 mm of noise, a fifth of its area moving now:
-// seeds that do not move with it, a steadier count (docs/design/segmentation.md, "Limits").
+// TODO(step-2): hold a figure's parts under 0.02 mm of noise, a quarter of its area moving now
+// (docs/design/segmentation.md, "Limits"); judged by eye on figures, not by stability alone.
 pub fn segment(mesh: &Mesh, watch: Watch<'_>) -> Result<Segmentation, SegmentError> {
     if mesh.faces.is_empty() {
         return Err(SegmentError::NoFaces);

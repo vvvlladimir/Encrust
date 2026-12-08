@@ -1,4 +1,4 @@
-use core_geometry::{SCULPTED_MM, Vec3, cuboid};
+use core_geometry::{Vec3, cuboid};
 
 use super::fixtures::{NECK_RADIUS_MM, in_parts, necked, scene_of, settle, two_cubes};
 use super::*;
@@ -320,12 +320,9 @@ fn the_paint_follows_a_cut_moved_and_the_cut_stays_where_it_was_put() {
     let [ball, other] =
         [4.0, 32.0].map(|x| parts_where(&tool, &scene, |at| (at.x - x).abs() < 1.0));
     let ring = tool.parts.cuts.get(0).expect("a cut").clone();
-    // The ring of vertices where the first ball meets the neck, roughened.
     assert!(
-        ring.points()
-            .iter()
-            .all(|at| (at.x - 15.5).abs() < 2.5 * SCULPTED_MM),
-        "at the neck's end"
+        ring.points().iter().all(|at| (15.4..=20.6).contains(&at.x)),
+        "on the neck"
     );
     for (point, was) in ring.points().iter().enumerate() {
         let round = Vec3::new(0.0, was.y, was.z - 8.0).normalize() * NECK_RADIUS_MM;

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use core_geometry::{Mesh, SCULPTED_MM, Vec2, Vec3, cuboid, revolve, roughened, turns};
+use core_geometry::{Mesh, Vec2, Vec3, cuboid, revolve, roughened, turns};
 use core_joint::JointKind;
 
 use super::PartsStep;
@@ -11,8 +11,8 @@ use crate::job::{Paintable, paintable_of};
 use crate::scene::{ImportSummary, Imported, ObjectId, Scene};
 use crate::status::Status;
 
-/// Two balls 16 mm across along X from the origin, joined by a neck 5 mm across: one closed
-/// shell, a ring every half millimetre, roughened as a sculpt's so no ulp decides its paint.
+/// Two balls 16 mm across along X from the origin, joined by a neck 6 mm across from x = 15.5
+/// to 20.5: a ring every half millimetre, roughened as a sculpt's so no ulp decides its paint.
 pub fn necked() -> Mesh {
     let radius = |x: f32| match x {
         _ if x <= 16.0 => (64.0 - (x - 8.0).powi(2))
@@ -30,12 +30,15 @@ pub fn necked() -> Mesh {
         .map(|x| (x, radius(x)))
         .collect();
     let circle: Vec<Vec2> = turns(48).collect();
-    let smooth = revolve(Vec3::new(0.0, 0.0, 8.0), Vec3::X, &rings, &circle);
-    roughened(smooth, SCULPTED_MM, 1)
+    roughened(
+        revolve(Vec3::new(0.0, 0.0, 8.0), Vec3::X, &rings, &circle),
+        0.05,
+        1,
+    )
 }
 
-/// The neck's radius, past the 4 mm across a joint needs.
-pub const NECK_RADIUS_MM: f32 = 2.5;
+/// The neck's radius: wide enough that its painted border is a loop a joint fits.
+pub const NECK_RADIUS_MM: f32 = 3.0;
 
 /// Two 10 mm cubes 10 mm apart along X, as one mesh.
 pub fn two_cubes() -> Mesh {

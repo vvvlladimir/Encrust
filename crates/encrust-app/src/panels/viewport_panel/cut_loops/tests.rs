@@ -20,7 +20,7 @@ fn painted_at(step: PartsStep) -> Parts {
     doc.scene = scene;
     let mut held = Parts::of(doc, Tool::Cut);
     held.view.camera = OrbitCamera {
-        target: Vec3::new(15.5, 0.0, 8.0),
+        target: Vec3::new(18.0, 0.0, 8.0),
         distance_mm: 50.0,
         ..OrbitCamera::default()
     };

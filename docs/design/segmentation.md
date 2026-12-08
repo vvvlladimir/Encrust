@@ -28,21 +28,12 @@ patch's centre of area and the faces go again, up to three times.
 
 ```
 cost = E / L + neck · (1 − clamp(L / min(P_a, P_b), 0, 1)) + small · min(1, min(S_a, S_b) / (A · below))
-     + 0.05 · P² / (4π S)
 ```
 
-`L` is the border's length, `E` its length times fold, `P_a`, `P_b` a patch's girth (open
-edges counted), `S_a`, `S_b` its area, `P` and `S` those of the joined patch, and `A` the
-surface's. The first pass (neck 0.1, small 0.1, below 2%) stops at 5% of the patches; the
-second (neck 0.5, small 2, below 0.5%) joins the cheapest border of a shell while its
-smallest patch holds 0.2% of the surface or less.
-
-The last term, 1 for a disc, is the reference's shape term, which it leaves off. Without it a
-smooth region joins as a race: whichever patch grows first swallows its crumbs, so
-0.02 mm of noise changed which regions were whole, then the parts. With it, a dumbbell
-roughened that much at 24 seeds lost a ball at its fold each time (1 in 12 before); eight
-corpus figures, each roughened four ways, kept 0.82 of their area in the same part at every
-precision (0.75–0.80 before).
+`L` is the border's length, `E` its length times fold, `P` a patch's girth (open edges
+counted), `S` its area and `A` the surface's. The first pass (neck 0.1, small 0.1, below 2%)
+stops at 5% of the patches; the second (neck 0.5, small 2, below 0.5%) joins the cheapest
+border of a shell while its smallest patch holds 0.2% of the surface or less.
 
 ## Spectrum
 
@@ -197,8 +188,8 @@ and all of them stay where the parts would be cut otherwise. A drawn cut has no 
 ## Limits
 
 - A face longer than a neck touches both its folds and blurs the seam.
-- The constants are the reference's but the shape term's, not tuned on figures a person has
-  divided; see ADR 0473.
-- A figure still moves about a fifth of its area between parts under 0.02 mm of noise: the
-  patches differ from the seeds on, and a count read off relative eigengap peaks jumps with them.
+- The constants are the reference's, not tuned on figures a person has divided; see ADR 0473.
 - A loop far out of its plane keeps its folded cap, and its seam may take no joint.
+- The painting is the same on every computer, but not under noise: 0.02 mm moves about a
+  quarter of a figure's area between parts. Seeds by farthest point move with any change, a
+  smooth region is joined as a race, and the count jumps between relative eigengap peaks.

@@ -89,8 +89,17 @@ pub fn extrude(
 
 /// `count` unit directions evenly round a circle, anticlockwise from +x.
 pub fn turns(count: usize) -> impl Iterator<Item = Vec2> {
-    (0..count)
-        .map(move |step| Vec2::from_angle(std::f32::consts::TAU * step as Scalar / count as Scalar))
+    (0..count).map(move |step| {
+        let (sin, cos) = sin_cos_of_turn(step as f64 / count as f64);
+        Vec2::new(cos, sin)
+    })
+}
+
+/// Sine and cosine of `share` of a full turn, worked in f64 so every platform's libm rounds
+/// them to the same f32 bits; a single-precision `sin_cos` differs by an ulp between them.
+fn sin_cos_of_turn(share: f64) -> (Scalar, Scalar) {
+    let (sin, cos) = (std::f64::consts::TAU * share).sin_cos();
+    (sin as Scalar, cos as Scalar)
 }
 
 /// A round bar of `radius` from `from` to `to`, its round side cut into `segments` flats.
@@ -146,11 +155,9 @@ pub fn revolve(base: Vec3, axis: Vec3, rings: &[(Scalar, Scalar)], outline: &[Ve
 pub fn ball(centre: Vec3, radius: Scalar, rings: usize, segments: usize) -> Mesh {
     let mut vertices = vec![centre + Vec3::Z * radius];
     for ring in 1..rings {
-        let theta = std::f32::consts::PI * ring as Scalar / rings as Scalar;
-        let (sin_theta, cos_theta) = theta.sin_cos();
+        let (sin_theta, cos_theta) = sin_cos_of_turn(ring as f64 / (2 * rings) as f64);
         for segment in 0..segments {
-            let phi = std::f32::consts::TAU * segment as Scalar / segments as Scalar;
-            let (sin_phi, cos_phi) = phi.sin_cos();
+            let (sin_phi, cos_phi) = sin_cos_of_turn(segment as f64 / segments as f64);
             vertices.push(
                 centre + radius * Vec3::new(sin_theta * cos_phi, sin_theta * sin_phi, cos_theta),
             );
@@ -175,10 +182,6 @@ pub fn ball(centre: Vec3, radius: Scalar, rings: usize, segments: usize) -> Mesh
     }
     Mesh::new(vertices, faces)
 }
-
-/// How far a sculpt's vertices stray from a smooth surface, mm: what [`roughened`] gives a
-/// test body so that no ulp decides between its repeated faces.
-pub const SCULPTED_MM: Scalar = 0.02;
 
 /// `mesh` with every vertex moved up to `by_mm` along each axis, by a hash of its index and
 /// `seed`: no two faces alike, as a sculpt's are, and the same bits on every platform.
@@ -233,7 +236,6 @@ mod tests {
         }
         assert_eq!(turns.len(), 4);
     }
-
     use crate::{diagnose, signed_volume};
 
     fn closed_with_volume(mesh: &Mesh, expected: Scalar, what: &str) {
