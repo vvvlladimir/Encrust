@@ -10,7 +10,7 @@ pub enum Mirror {
     Normal,
     /// An LCD panel that takes its masks mirrored along X.
     LcdMirror,
-    /// A DLP projector, which takes the plate as it stands, near edge first (ADR 0478).
+    /// A DLP projector; its `.goo` holds the plate as it stands, near edge first (ADR 0478).
     DlpNormal,
 }
 

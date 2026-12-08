@@ -84,8 +84,7 @@ and `bottomLayerCount`. Two generations of this header spell them differently an
 takes whichever it knows, so both are written.
 
 `mirror` and `projectType` state the panel's mirror, which the masks carry as well, laid out
-as in every other container we write (ADR 0366), but a projector's as a Normal panel's, as
-the maker's files have it (ADR 0478).
+as in every other container we write (ADR 0366); a projector's as a Normal panel's (ADR 0478).
 
 ## The program
 

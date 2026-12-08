@@ -180,26 +180,26 @@ fn a_machine_the_maker_flips_by_rows_gets_the_plate_as_it_stands() {
 }
 
 #[test]
-fn a_dlp_projector_gets_the_plate_as_it_stands() {
+fn a_dlp_projector_in_a_goo_gets_the_plate_as_it_stands() {
+    let found = lit_box(printer("dlp-normal"), SlicedFormat::Goo, "dlp.goo");
+    assert_eq!(
+        found, AS_IT_STANDS,
+        "the maker's Mars 4 DLP file holds the plate unmirrored, near edge first"
+    );
+}
+
+#[test]
+fn a_dlp_projector_elsewhere_gets_rows_from_the_far_edge() {
     for (format, name) in [
-        (SlicedFormat::Goo, "dlp.goo"),
+        (SlicedFormat::GcodeZip, "dlp.zip"),
         (SlicedFormat::Ctb(CtbVersion::V5), "dlp.ctb"),
     ] {
         let found = lit_box(printer("dlp-normal"), format, name);
         assert_eq!(
-            found, AS_IT_STANDS,
-            "{name}: the maker's Mars 4 DLP file holds the plate unmirrored, near edge first"
+            found, ROWS_FROM_FAR_EDGE,
+            "{name}: the maker's Shuffle and LY-01 files lay a projector out as a Normal panel"
         );
     }
-}
-
-#[test]
-fn a_dlp_projector_in_a_zip_gets_rows_from_the_far_edge() {
-    let found = lit_box(printer("dlp-normal"), SlicedFormat::GcodeZip, "dlp.zip");
-    assert_eq!(
-        found, ROWS_FROM_FAR_EDGE,
-        "the maker's Shuffle and Shuffle XL files lay a projector out as a Normal panel"
-    );
 }
 
 #[test]
