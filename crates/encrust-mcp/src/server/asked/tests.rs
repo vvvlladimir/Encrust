@@ -265,7 +265,12 @@ fn a_drain_search_with_channels_and_plugs_is_a_drain_a_channel_each_and_plugs() 
         &recipe,
         &bare(),
         MODEL,
-        (None, Some(0.0), None, (false, false)),
+        (
+            None,
+            Some(core_edit::Drift::default()),
+            None,
+            (false, false),
+        ),
     )
     .expect("a search, a channel and plugs are edits");
     assert!(
@@ -487,7 +492,15 @@ fn a_plug_gap_is_the_typed_gap_less_the_resins_fit_drift() {
             recipe,
             &bare(),
             MODEL,
-            (None, Some(0.05), None, (false, false)),
+            (
+                None,
+                Some(core_edit::Drift {
+                    hole_mm: 0.02,
+                    fit_mm: 0.05,
+                }),
+                None,
+                (false, false),
+            ),
         )
         .expect("holes and plugs are edits");
         match asked.last() {
@@ -610,6 +623,44 @@ fn a_cut_asked_with_arrange_is_spread_over_the_usable_area_last() {
 }
 
 #[test]
+fn parts_asked_with_arrange_and_a_turn_are_turned_first_and_spread_last() {
+    let recipe = Recipe {
+        pose: Some(Pose::Rotate {
+            degrees: [0.0, 0.0, 90.0],
+        }),
+        modelling: Some(Modelling {
+            parts: Some(
+                serde_json::from_value(serde_json::json!({"precision": "low"}))
+                    .expect("parts read from JSON"),
+            ),
+            arrange: true,
+            ..Modelling::default()
+        }),
+        ..bare()
+    };
+    let area = ([5.0, 5.0], [200.0, 120.0]);
+    let drift = Some(Drift::default());
+    let asked = asked_after_check(
+        &recipe,
+        &bare(),
+        MODEL,
+        (None, drift, Some(area), (false, false)),
+    )
+    .expect("a turn, parts and an arrange are edits");
+    assert!(
+        matches!(
+            asked.as_slice(),
+            [
+                Edit::Rotate { .. },
+                Edit::Parts { .. },
+                Edit::Arrange { .. }
+            ]
+        ),
+        "{asked:?}"
+    );
+}
+
+#[test]
 fn an_arrange_kept_from_before_is_not_asked_again_without_new_pieces() {
     let cut = with_modelling(Modelling {
         cut: Some(cut_x()),
@@ -640,7 +691,18 @@ fn a_cut_upright_with_sized_dowels_is_that_edit() {
         ),
         ..Modelling::default()
     });
-    let asked = asked_edits(&recipe, &bare(), MODEL).expect("a cut is an edit");
+    let checked = |drift| (None, drift, None, (false, false));
+    assert_eq!(
+        asked_after_check(&recipe, &bare(), MODEL, checked(None)),
+        None,
+        "with the resin's drift not known a joint is no edit yet"
+    );
+    let drift = core_edit::Drift {
+        hole_mm: 0.02,
+        fit_mm: 0.05,
+    };
+    let asked =
+        asked_after_check(&recipe, &bare(), MODEL, checked(Some(drift))).expect("a cut is an edit");
     let [
         Edit::Cut {
             joints, lay_flat, ..
@@ -651,6 +713,7 @@ fn a_cut_upright_with_sized_dowels_is_that_edit() {
     };
     assert!(!lay_flat, "the halves stand as cut");
     assert!(!joints.pegs.auto_size, "the pegs keep the size given");
+    assert_eq!(joints.drift, drift, "and are drawn for the resin");
 }
 
 #[test]

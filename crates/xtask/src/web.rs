@@ -199,8 +199,7 @@ fn listed(root: &Path, dir: &Path, files: &mut Vec<String>) -> Result<()> {
         if path.is_dir() {
             listed(root, &path, files)?;
         } else if let Ok(relative) = path.strip_prefix(root) {
-            let parts: Vec<_> = relative.iter().map(|part| part.to_string_lossy()).collect();
-            files.push(parts.join("/"));
+            files.push(crate::slashed(relative));
         }
     }
     Ok(())

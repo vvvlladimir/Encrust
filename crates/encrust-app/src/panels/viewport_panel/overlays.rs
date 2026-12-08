@@ -74,6 +74,35 @@ pub(super) fn draw_axis_letters(ui: &egui::Ui, window: &Window, viewport: egui::
     }
 }
 
+/// How near a point on screen a press takes hold of it, or a click on the first point of a
+/// line closes it, points.
+pub(super) const GRAB_PX: f32 = 8.0;
+
+/// Of `points` by index, the one nearest `cursor` on screen within [`GRAB_PX`].
+pub(super) fn nearest_on_screen(
+    points: impl IntoIterator<Item = (usize, Vec3)>,
+    on_screen: impl Fn(Vec3) -> Option<egui::Pos2>,
+    cursor: egui::Pos2,
+) -> Option<usize> {
+    let near = points.into_iter().filter_map(|(index, point)| {
+        let distance = on_screen(point)?.distance(cursor);
+        (distance <= GRAB_PX).then_some((index, distance))
+    });
+    near.min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(index, _)| index)
+}
+
+/// Points from `point` to the segment from `a` to `b` on the screen.
+pub(super) fn segment_distance(point: egui::Pos2, a: egui::Pos2, b: egui::Pos2) -> f32 {
+    (a + (b - a) * segment_share(point, a, b)).distance(point)
+}
+
+/// How far along the segment from `a` to `b` on the screen `point` is nearest, 0 to 1.
+pub(super) fn segment_share(point: egui::Pos2, a: egui::Pos2, b: egui::Pos2) -> f32 {
+    let along = b - a;
+    ((point - a).dot(along) / along.length_sq().max(f32::EPSILON)).clamp(0.0, 1.0)
+}
+
 /// Where a point of the plate lands in the panel, or `None` when it is behind the camera.
 pub(super) fn projector(
     camera: &OrbitCamera,
@@ -95,11 +124,11 @@ pub(super) fn projector(
 /// Where the Cut tool's plane crosses the selected model, for the 3D pass to trace on its
 /// surface.
 pub(super) fn cut_line(window: &Window) -> Option<CutLine> {
-    if *window.tool != Tool::Cut {
+    if *window.tool != Tool::Cut || window.tools.cut.mode != crate::cut::CutMode::Plane {
         return None;
     }
     let object = window.doc.scene.get(window.doc.scene.selected()?)?;
-    let plane = window.tools.cut.plane(object)?;
+    let plane = window.tools.cut.plane(object).filter(|_| object.visible)?;
     Some(CutLine {
         normal: plane.normal,
         offset_mm: plane.normal.dot(plane.point),
@@ -223,7 +252,7 @@ fn draw_planes(ui: &egui::Ui, window: &Window, viewport: egui::Rect) {
 }
 
 /// A figure on a small plate of the panel colour, so it reads over any model.
-fn tag(painter: &egui::Painter, at: egui::Pos2, text: String, colour: egui::Color32) {
+pub(super) fn tag(painter: &egui::Painter, at: egui::Pos2, text: String, colour: egui::Color32) {
     let galley = painter.layout_no_wrap(text, theme::figures(11.5), colour);
     let plate = egui::Rect::from_center_size(at, galley.size() + egui::vec2(10.0, 6.0));
     painter.rect_filled(plate, theme::R_CONTROL, theme::colors().panel);
@@ -268,6 +297,7 @@ pub(super) fn draw_part_mark(ui: &egui::Ui, window: &Window, viewport: egui::Rec
         .doc
         .scene
         .get(id)
+        .filter(|object| object.visible)
         .and_then(|object| window.tools.cut.marked_on(object));
     let Some(at) = marked.and_then(projector(&window.view.camera, viewport)) else {
         return;
@@ -290,6 +320,7 @@ pub(super) fn draw_cut_plane(ui: &egui::Ui, window: &Window, viewport: egui::Rec
         .scene
         .selected()
         .and_then(|id| window.doc.scene.get(id))
+        .filter(|object| object.visible)
     else {
         return;
     };

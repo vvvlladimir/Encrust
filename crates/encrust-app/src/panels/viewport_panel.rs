@@ -1,9 +1,11 @@
 use crate::relief::ReliefMode;
 use core_geometry::{Vec2, Vec3};
-use drawing::{ghost, paint_plate};
+use drawing::{ghosts, paint_plate};
 use egui::{PointerButton, Sense};
 
 use crate::camera::OrbitCamera;
+use crate::cut::CutMode;
+use crate::cut::parts::PartsStep;
 use crate::drain::Placing;
 use crate::panels::Window;
 use crate::plate::BuildPlate;
@@ -13,13 +15,21 @@ use crate::viewport_input::{Drag, Pointer};
 use crate::workspace::Tool;
 
 mod bounds;
+mod clicking;
+mod cut_joint;
+mod cut_line;
+mod cut_loops;
+mod cut_parts;
+mod cut_spots;
 use bounds::draw_bounds;
+use clicking::{answer_clicks, holds_cut_point, picks_instead, reads_shift_click};
 mod gizmo_drag;
 use gizmo_drag::draw_gizmo_drag;
 use refusal::draw_refusal;
 mod hollow;
 mod levels;
 mod marks;
+mod on_line;
 use marks::fly_to_marked;
 mod drawing;
 mod overlays;
@@ -84,8 +94,13 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> egui::Rect {
     // A support in hand has the whole gesture, shift and all: it neither turns the camera
     // nor slides it.
     let carrying = !painting && drag_support(window, rect, &pointer);
+    let holding = !painting && holds_cut_point(window, rect, &pointer);
     show_carrying(ui.ctx(), window);
-    let drag = if carrying { Drag::None } else { gesture.drag };
+    let drag = if carrying || holding {
+        Drag::None
+    } else {
+        gesture.drag
+    };
 
     fly_to_marked(ui, window, rect);
     follow_turn(ui, window.view);
@@ -95,26 +110,13 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> egui::Rect {
         .filter(|_| pointer.zooms())
         .and_then(|at| zoom_anchor(window, rect, egui::Pos2::new(at.x, at.y)));
     steer_camera(window.view, rect, &pointer, drag, painting, invert, anchor);
-    if gesture.clicked
-        && let Some(position) = pointer.position
-    {
-        click(ui, window, rect, egui::Pos2::new(position.x, position.y));
-    }
-    if pointer.over_viewport
-        && ui.input(|i| i.pointer.button_double_clicked(PointerButton::Primary))
-    {
-        frame_view(
-            &window.doc.scene,
-            &window.doc.plate,
-            &mut window.view.camera,
-        );
-    }
+    answer_clicks(ui, window, rect, (&pointer, gesture.clicked));
 
     if rect.width() <= 0.0 || rect.height() <= 0.0 {
         return rect;
     }
-    let ghost = ghost(ui, window, rect, &pointer);
-    paint_plate(ui, window, rect, ghost.as_ref());
+    let ghosts = ghosts(ui, window, rect, &pointer);
+    paint_plate(ui, window, rect, &ghosts);
     draw_tool_overlays(ui, window, rect, &pointer);
     rect
 }
@@ -171,82 +173,6 @@ fn steer_camera(
     }
 }
 
-/// What a click on the plate does, which is the tool's to say.
-fn click(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, cursor: egui::Pos2) {
-    if picks_instead(ui) {
-        select_under_cursor(window, rect, cursor, true);
-        return;
-    }
-    let picking = *window.tool == Tool::Position;
-    if !picking && takes_the_pick(window, rect, cursor) {
-        return;
-    }
-    match *window.tool {
-        // A brush stroke has already painted whatever the click landed on.
-        _ if paint::paints_shown(window) => {}
-        // Alt is the opposite of a click in modelling tools; other buttons belong to the camera.
-        Tool::Paint if window.tools.supports.placing.paints() => {}
-        Tool::Relief if window.tools.relief.paints() => {}
-        Tool::Paint if ui.input(|input| input.modifiers.alt) => {
-            remove_support_under_cursor(window, rect, cursor);
-        }
-        Tool::Paint => {
-            let line = ui.input(|input| input.modifiers.shift);
-            place_support_under_cursor(window, rect, cursor, line);
-        }
-        // The drag has already taken hold of whatever part the press landed on.
-        Tool::Supports => {}
-        Tool::Hollow if ui.input(|input| input.modifiers.alt) => {
-            remove_blocker_under_cursor(window, rect, cursor);
-        }
-        Tool::Hollow => {
-            let rod = ui.input(|input| input.modifiers.shift);
-            place_blocker_under_cursor(window, rect, cursor, rod);
-        }
-        Tool::Drain if ui.input(|input| input.modifiers.alt) => {
-            remove_drain_under_cursor(window, rect, cursor);
-        }
-        Tool::Drain if window.tools.drain.placing == Placing::Channel => {
-            add_channel_point_under_cursor(window, rect, cursor);
-        }
-        Tool::Drain => place_drain_under_cursor(window, rect, cursor),
-        Tool::Relief if window.tools.relief.mode == ReliefMode::Text => {
-            text::stamp_text_under_cursor(window, rect, cursor);
-        }
-        Tool::Measure => {
-            let alt = ui.input(|input| input.modifiers.alt);
-            measure_under_cursor(window, rect, cursor, alt);
-        }
-        // A brush stroke has already painted whatever the click landed on.
-        Tool::Position if window.tools.orient.picking_face => {
-            lay_face_under_cursor(window, rect, cursor);
-        }
-        Tool::Cut if window.tools.cut.picking_part => mark_part_under_cursor(window, rect, cursor),
-        Tool::Repair if paint::picks_edges(window) => {
-            repair::pick_edge(ui.ctx(), window, rect, cursor)
-        }
-        // The brush has already picked whatever faces the click landed on.
-        Tool::Repair if paint::picks_faces(window) => {}
-        _ => select_under_cursor(window, rect, cursor, false),
-    }
-}
-
-/// Whether `tool` reads a shift press that stays put as a click — a line of supports, a rod
-/// of blockers; elsewhere shift pans.
-fn reads_shift_click(tool: Tool, tools: &Tools) -> bool {
-    match tool {
-        Tool::Paint => !tools.supports.placing.paints(),
-        Tool::Hollow => true,
-        _ => false,
-    }
-}
-
-/// Whether this click adds the model under it to the selection or takes it out, in every
-/// tool: Cmd held, or Ctrl off a Mac.
-fn picks_instead(ui: &egui::Ui) -> bool {
-    ui.input(|input| input.modifiers.command)
-}
-
 /// The chrome each tool draws over the 3D pass: bounds, gizmo, measurement, brush.
 fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, pointer: &Pointer) {
     if *window.tool == Tool::Position {
@@ -264,13 +190,22 @@ fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, poin
         draw_measure(ui, window, rect);
     }
     if *window.tool == Tool::Cut {
-        draw_cut_plane(ui, window, rect);
-        draw_part_mark(ui, window, rect);
+        match window.tools.cut.mode {
+            CutMode::Plane => draw_cut_plane(ui, window, rect),
+            CutMode::Line => cut_line::draw_line(ui, window, rect),
+            CutMode::Parts => {
+                draw_part_mark(ui, window, rect);
+                cut_loops::draw_points(ui, window, rect);
+                cut_line::draw_line(ui, window, rect);
+            }
+        }
+        cut_spots::draw(ui, window, rect);
     }
     if (*window.tool == Tool::Paint && window.tools.supports.placing.paints())
         || (*window.tool == Tool::Relief && window.tools.relief.paints())
         || paint::picks_faces(window)
         || paint::paints_shown(window)
+        || cut_parts::brushes(window)
     {
         draw_brush(ui, window, rect);
     }
@@ -406,60 +341,4 @@ fn show_gizmo(ui: &egui::Ui, window: &mut Window, viewport: egui::Rect) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_shift_click_is_a_click_where_it_lays_a_line_or_a_rod() {
-        let tools = Tools::default();
-        assert!(reads_shift_click(Tool::Paint, &tools), "a line of supports");
-        assert!(reads_shift_click(Tool::Hollow, &tools), "a rod of blockers");
-        assert!(!reads_shift_click(Tool::Position, &tools), "shift pans");
-    }
-
-    #[test]
-    fn the_handles_are_put_away_while_the_brush_paints_what_shows() {
-        let mut orient = crate::orient::OrientTool::default();
-        assert!(handles_out(&orient));
-        orient.settings.clean_surface = true;
-        orient.shown_brush.brushing = true;
-        assert!(
-            !handles_out(&orient),
-            "a press on the handles paints instead"
-        );
-    }
-
-    #[test]
-    fn framing_an_empty_scene_falls_back_to_the_plate() {
-        let plate = BuildPlate::default();
-        let mut camera = OrbitCamera::default();
-        frame_view(&Scene::default(), &plate, &mut camera);
-        assert_eq!(camera.target, plate.center());
-    }
-
-    fn viewport() -> egui::Rect {
-        egui::Rect::from_min_size(egui::pos2(100.0, 50.0), egui::vec2(400.0, 300.0))
-    }
-
-    #[test]
-    fn the_plate_is_under_the_pointer_only_where_nothing_is_drawn_over_it() {
-        let stage = egui::LayerId::background();
-        let card = egui::LayerId::new(egui::Order::Middle, egui::Id::new("a card"));
-        let inside = Some(egui::pos2(200.0, 100.0));
-
-        assert!(over_the_model(viewport(), inside, Some(stage), stage));
-        assert!(
-            over_the_model(viewport(), inside, None, stage),
-            "a point with no layer at all is the plate"
-        );
-        assert!(
-            !over_the_model(viewport(), inside, Some(card), stage),
-            "a card over the plate owns the pointer"
-        );
-        assert!(
-            !over_the_model(viewport(), Some(egui::pos2(10.0, 10.0)), Some(stage), stage),
-            "a panel beside the viewport is not the viewport"
-        );
-        assert!(!over_the_model(viewport(), None, None, stage));
-    }
-}
+mod tests;

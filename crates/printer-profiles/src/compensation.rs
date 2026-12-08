@@ -125,6 +125,15 @@ impl Compensation {
         self.hole_offset_mm + self.outer_offset_mm
     }
 
+    /// How much wider, mm a side, a hole alone prints than drawn, as [`Self::fit_drift_mm`]
+    /// says of a fit: what goes into it was not printed.
+    pub fn hole_drift_mm(&self) -> f32 {
+        if self.tolerance_on {
+            return 0.0;
+        }
+        self.hole_offset_mm
+    }
+
     /// Whether any layer's walls move at all.
     pub fn offsets_nothing(&self) -> bool {
         let still = |offsets: &[f32]| offsets.iter().all(|offset| offset.abs() < f32::EPSILON);

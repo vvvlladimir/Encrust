@@ -6,7 +6,7 @@ use crate::panels::Window;
 use crate::repair::{Picking, RepairMode};
 use crate::ui::theme;
 
-use super::overlays::projector;
+use super::overlays::{projector, segment_distance};
 
 /// Points from the cursor an open edge may pass and still be the one a click picks.
 const EDGE_REACH_POINTS: f32 = 10.0;
@@ -14,10 +14,6 @@ const EDGE_REACH_POINTS: f32 = 10.0;
 /// Open edges past which the one under the pointer is not looked for: an unwelded model's
 /// every edge is open, and looking over a million of them a frame would stall the window.
 const HOVER_EDGES: usize = 200_000;
-
-/// How far behind the surface under the cursor an edge may lie and still be taken, as a
-/// share of the camera's distance: the rim of a hole is that surface's own edge.
-const BEHIND_SHARE: f32 = 0.02;
 
 /// The Model mode's findings and picked shells, or the Faces mode's picks over the open
 /// edges they are picked among.
@@ -95,14 +91,10 @@ pub(super) fn edge_under(
         }
     }
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let camera = &window.view.camera;
-    let forward = (camera.target - camera.eye()).normalize_or_zero();
-    let depth = |point: core_geometry::Vec3| (point - camera.eye()).dot(forward);
-    let surface = super::picking::surface_under(window, viewport, cursor)
-        .map(|(_, hit)| depth(hit.point) + camera.distance_mm * BEHIND_SHARE);
+    let seen = super::picking::seen_near(window, viewport, cursor);
     let in_front = |(_, under): &(f32, EdgeUnder)| {
         let middle = (under.ends[0] + under.ends[1]) / 2.0;
-        surface.is_none_or(|limit| depth(middle) <= limit)
+        seen(middle)
     };
     let first = near.iter().position(in_front).unwrap_or(0);
     (!near.is_empty()).then(|| near.swap_remove(first).1)
@@ -154,6 +146,7 @@ pub(super) fn hovered(
             .map(|under| EdgeMark {
                 edges: vec![under.ends],
                 colour: theme::scene().fault,
+                width: theme::MARK_LINE_W,
             })
             .into_iter()
             .collect(),
@@ -178,15 +171,9 @@ fn open_edges(window: &Window) -> Highlight {
         edges: vec![EdgeMark {
             edges,
             colour: theme::scene().fault_rest,
+            width: theme::MARK_LINE_W,
         }],
     }
-}
-
-/// Points from `point` to the segment from `a` to `b` on the screen.
-fn segment_distance(point: egui::Pos2, a: egui::Pos2, b: egui::Pos2) -> f32 {
-    let along = b - a;
-    let share = ((point - a).dot(along) / along.length_sq().max(f32::EPSILON)).clamp(0.0, 1.0);
-    (a + along * share).distance(point)
 }
 
 #[cfg(test)]

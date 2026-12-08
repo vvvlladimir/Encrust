@@ -323,7 +323,7 @@ round in yaw. Any drag or scroll of the camera ends it where it stands.
 
 What a tool points at on a model is a `highlight::Highlight`: faces as patches of their own
 stood `LIFT_MM` off the surface, edges as wide lines — a quad per edge the shader lays
-across the screen `theme::MARK_LINE_W` points wide, its depth pulled toward the eye so the
+across the screen its mark's width in points, its depth pulled toward the eye so the
 faces beside the edge never cover it — each mark in its own colour and drawn in
 the order listed, so a mark over another stands further off or comes later. The Repair
 tool's findings are the first (ADR 0355). A Check row cuts the view at its layer, in
@@ -366,11 +366,11 @@ perspective and a point far back along the view axis without it.
 ## Seeing through the models
 
 The x-ray is a view of its own, not a tool: the view card and the View menu toggle it and
-nothing else ever does (ADR 0198). The models are drawn by the same shader through a
-second pipeline with no depth at all — `depth_write` off and `depth_compare`
-`Always` — so nothing hides anything and the wall, the cavity behind it, the lattice
-standing in it and the drain holes all paint, each adding its own wash. The more material
-a ray crosses, the brighter it reads.
+nothing else ever does (ADR 0198); a joint before its cut is drawn faint by markers with no
+depth instead. The models are drawn by the same shader through a second pipeline with no
+depth at all — `depth_write` off and `depth_compare` `Always` — so nothing hides anything and
+the wall, the cavity behind it, the lattice standing in it and the drain holes all paint,
+each adding its own wash. The more material a ray crosses, the brighter it reads.
 
 How much of itself a surface keeps is `theme::SEEN_THROUGH` on an edge turned away from
 the camera and the shader's `XRAY_FLOOR` of that where it faces the camera, so a wall in

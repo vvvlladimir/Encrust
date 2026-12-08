@@ -102,6 +102,44 @@ pub fn closest_point(mesh: &Mesh, point: Vec3) -> Option<ClosestPoint> {
         })
 }
 
+/// Below this, squared mm, a segment is taken as its first point.
+const POINT_MM2: Scalar = 1e-12;
+
+/// Squared distance between segments `a` and `b`, by Ericson's clamped closest points
+/// (*Real-Time Collision Detection* §5.1.9); a segment may be a point.
+pub fn segment_segment_squared(a: [Vec3; 2], b: [Vec3; 2]) -> Scalar {
+    let (along_a, along_b, apart) = (a[1] - a[0], b[1] - b[0], a[0] - b[0]);
+    let (len_a, len_b) = (along_a.length_squared(), along_b.length_squared());
+    let on_b = along_b.dot(apart);
+    let (s, t) = if len_a <= POINT_MM2 && len_b <= POINT_MM2 {
+        (0.0, 0.0)
+    } else if len_a <= POINT_MM2 {
+        (0.0, (on_b / len_b).clamp(0.0, 1.0))
+    } else {
+        let on_a = along_a.dot(apart);
+        if len_b <= POINT_MM2 {
+            ((-on_a / len_a).clamp(0.0, 1.0), 0.0)
+        } else {
+            let cross = along_a.dot(along_b);
+            let denominator = len_a * len_b - cross * cross;
+            let s = if denominator > POINT_MM2 {
+                ((cross * on_b - on_a * len_b) / denominator).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let t = (cross * s + on_b) / len_b;
+            if t < 0.0 {
+                ((-on_a / len_a).clamp(0.0, 1.0), 0.0)
+            } else if t > 1.0 {
+                (((cross - on_a) / len_a).clamp(0.0, 1.0), 1.0)
+            } else {
+                (s, t)
+            }
+        }
+    };
+    ((a[0] + along_a * s) - (b[0] + along_b * t)).length_squared()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,6 +180,50 @@ mod tests {
         assert!(point_aabb_squared(Vec3::ONE, &bounds) < 1e-9);
         // Three millimetres past the far corner along X alone.
         assert!((point_aabb_squared(Vec3::new(5.0, 1.0, 1.0), &bounds) - 9.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn segments_measure_apart_skew_parallel_crossing_and_as_points() {
+        let x = [Vec3::ZERO, Vec3::X * 4.0];
+        let cases = [
+            (
+                "skew, 3 mm over the middle",
+                [Vec3::new(2.0, -1.0, 3.0), Vec3::new(2.0, 1.0, 3.0)],
+                9.0,
+            ),
+            (
+                "parallel, 2 mm beside",
+                [Vec3::new(1.0, 2.0, 0.0), Vec3::new(3.0, 2.0, 0.0)],
+                4.0,
+            ),
+            (
+                "crossing",
+                [Vec3::new(1.0, -1.0, 0.0), Vec3::new(1.0, 1.0, 0.0)],
+                0.0,
+            ),
+            (
+                "in line, 1 mm past the end",
+                [Vec3::X * 5.0, Vec3::X * 7.0],
+                1.0,
+            ),
+            (
+                "a point 2 mm off the end",
+                [Vec3::new(-2.0, 0.0, 0.0); 2],
+                4.0,
+            ),
+        ];
+        for (case, other, expected) in cases {
+            let squared = segment_segment_squared(x, other);
+            assert!(
+                (squared - expected).abs() < 1e-5,
+                "{case}: expected {expected} mm², got {squared}"
+            );
+            let back = segment_segment_squared(other, x);
+            assert!(
+                (back - expected).abs() < 1e-5,
+                "{case}, either way round: got {back}"
+            );
+        }
     }
 
     #[test]

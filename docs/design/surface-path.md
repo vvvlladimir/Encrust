@@ -46,7 +46,8 @@ restarts than portals.
 
 Where the taut line crosses each portal is found in the flat strip as a share of the edge,
 then taken back to the placed edge: the walk is a polyline with one point on every edge it
-crosses, lying on the surface.
+crosses, lying on the surface, and names each edge, so that a cut along it need not find the
+edge again by distance.
 
 ## Limits
 

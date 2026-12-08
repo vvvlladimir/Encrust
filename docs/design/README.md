@@ -28,6 +28,7 @@ another**, that is an ADR and belongs in `docs/decisions/`.
 | [recipes.md](recipes.md) | A recipe's file, its steps and their order, the variables and the condition language |
 | [cli-on-document.md](cli-on-document.md) | Each command-line flag as an edit of the document |
 | [parts.md](parts.md) | How a model is split into parts: shells by edges, nesting, scraps, narrow joins |
+| [segmentation.md](segmentation.md) | How a figure is painted into parts by its spectrum, and the loops that cut them off |
 | [joints.md](joints.md) | Where a cut's pins, dowels, magnets and key go, how big they are, and the pillars under them |
 | [supports.md](supports.md) | Where a column can stand, the shape it is meshed as, placing one by hand |
 | [support-springs.md](support-springs.md) | How a grown support gives at each tip, and how placement is firmed on it |

@@ -115,8 +115,15 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0374](0374-write-prz-as-goo-and-crmaslice-as-zip.md) | Write `.prz` as `.goo` and `.crmaslice` as the gcode archive | Accepted |
 | [0376](0376-write-goo-revision-5-1-for-the-machines-that-read-it.md) | Write `.goo` revision 5.1 for the machines that read it | Accepted |
 | [0271](0271-import-geometry-runs-on-rayon.md) | Weld, index and sort a mesh's edges on rayon, with the same result one thread gives | Accepted |
-| [0306](0306-a-cut-is-joined-in-core-joint-by-exact-booleans.md) | Join a cut in `core-joint`, by pins, dowels, magnets or a key | Accepted |
+| [0306](0306-a-cut-is-joined-in-core-joint-by-exact-booleans.md) | Join a cut in `core-joint`, by pins, dowels, magnets or a key | Accepted; amended by 0475, 0476 |
 | [0307](0307-a-model-is-split-by-edges-and-parted-at-narrow-joins.md) | Split a model by shared edges, with its scraps, and cut a marked part off at its narrowest join | Accepted |
+| [0470](0470-a-cut-along-a-line-follows-the-line.md) | Cut along a drawn line: a knife or a press by a cutter, a loop along its own line | Proposed |
+| [0471](0471-a-loop-is-cut-on-the-region-round-it.md) | Cut a loop on the region round it, not the whole piece | Accepted |
+| [0473](0473-a-figure-is-painted-into-parts-by-its-spectrum-in-core-segment.md) | Paint a figure into parts by the spectrum of its patches, in `core-segment`, each off along one loop | Proposed |
+| [0474](0474-a-loop-given-carries-its-own-joint.md) | Give a loop to cut into parts its own joint, and write out the loops found | Proposed |
+| [0475](0475-fixings-on-a-curved-seam-stand-the-way-it-comes-apart.md) | Stand every fixing on a curved seam the one way its halves come apart | Proposed |
+| [0476](0476-joints-for-resin-in-eight-kinds-kept-inside-the-model.md) | Join a cut as cured resin needs: eight kinds, placed by hand, sized by what holds, kept inside | Proposed |
+| [0477](0477-parts-are-joined-after-every-cut-each-seam-beside-the-others.md) | Join parts after every cut, each seam's joint planned beside the others, by hand first | Proposed |
 | [0308](0308-a-relief-reads-its-grey-and-holds-level-faces.md) | Read a relief's grey and hold its level faces in the press | Accepted |
 | [0309](0309-ship-a-dozen-height-maps-in-the-window.md) | Ship a dozen height maps in the window | Accepted |
 | [0310](0310-a-field-is-moved-as-it-is-built-and-flat-faces-collapse.md) | Move a relief's field as it is built, and collapse faces with no area | Accepted |
@@ -380,7 +387,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0343](0343-a-proof-stands-supports-to-the-plan-the-window-builds-them-to.md) | A proof stands supports to the plan the window builds them to, automatic sizing included | Accepted |
 | [0088](0088-the-plate-is-packed-as-a-bitmap.md) | The plate is packed as a bitmap into the corner, and the block centred | Accepted; amended by 0256 |
 | [0256](0256-a-footprint-carries-the-supports-and-the-raft.md) | Pack a model with its supports and its raft | Accepted |
-| [0392](0392-models-meeting-on-the-plate.md) | Warn of models that meet on the plate, by their faces and by winding, and of supports past it | Proposed |
+| [0392](0392-models-meeting-on-the-plate.md) | Warn of models that meet on the plate, by their faces and by winding, and of supports past it | Proposed; amended by 0472 |
+| [0472](0472-bodies-meet-where-they-share-room.md) | Take two bodies to meet only where they share room | Proposed |
 | [0393](0393-check-warns-of-a-sealed-cavity-and-a-solid-model-worth-hollowing.md) | Warn of a cavity with no drain hole and of a solid model worth hollowing | Proposed; amended by 0414 |
 | [0098](0098-a-plate-is-a-number-on-the-object.md) | A plate is a number on the object, not a scene of its own | Accepted |
 | [0101](0101-a-tool-works-on-the-selection-or-the-plate.md) | A tool works on what is picked, and on the whole plate only when nothing is | Accepted |

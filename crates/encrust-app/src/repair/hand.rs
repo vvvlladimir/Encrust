@@ -238,6 +238,7 @@ impl Hand {
                     .map(|edge| edge.map(at))
                     .collect(),
                 colour: theme::scene().fault_picked,
+                width: theme::MARK_LINE_W,
             });
         }
         highlight

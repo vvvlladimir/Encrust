@@ -1,5 +1,6 @@
 use rayon::iter::{IntoParallelIterator, IntoParallelRefIterator, ParallelIterator};
 
+use crate::tree::{FlatNode, joined};
 use crate::{
     Aabb, ClosestPoint, Mesh, Ray, RayHit, Scalar, Triangle, Vec3, point_aabb_squared,
     point_triangle, ray_aabb, ray_triangle,
@@ -293,7 +294,7 @@ fn subtree(items: &mut [Item], offset: usize, depth: usize) -> Vec<Node> {
         split(&mut nodes, items, offset, depth);
         return nodes;
     }
-    let mut root = leaf(items, offset);
+    let root = leaf(items, offset);
     let Some(mid) = halve(items, depth) else {
         return vec![root];
     };
@@ -302,26 +303,19 @@ fn subtree(items: &mut [Item], offset: usize, depth: usize) -> Vec<Node> {
         || subtree(left, offset, depth + 1),
         || subtree(right, offset + mid, depth + 1),
     );
-
-    let far = 1 + left.len();
-    root.count = 0;
-    root.at = far as u32;
-    let mut nodes = Vec::with_capacity(far + right.len());
-    nodes.push(root);
-    nodes.extend(shifted(left, 1));
-    nodes.extend(shifted(right, far));
-    nodes
+    joined(root, left, right)
 }
 
-/// A subtree's nodes moved `by` places along the array: an inner node's right child moves
-/// with it, a leaf's faces do not.
-fn shifted(nodes: Vec<Node>, by: usize) -> impl Iterator<Item = Node> {
-    nodes.into_iter().map(move |mut node| {
-        if node.count == 0 {
-            node.at += by as u32;
+impl FlatNode for Node {
+    fn make_inner(&mut self, right: u32) {
+        (self.count, self.at) = (0, right);
+    }
+
+    fn shift(&mut self, by: u32) {
+        if self.count == 0 {
+            self.at += by;
         }
-        node
-    })
+    }
 }
 
 /// Builds the subtree covering `items`, which start at `offset` in the final face order,

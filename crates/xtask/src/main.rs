@@ -56,3 +56,9 @@ fn main() -> Result<()> {
         Command::Mcpb(args) => mcpb::run(&args),
     }
 }
+
+/// `path` with `/` between its parts, as the repository names it on every system.
+fn slashed(path: &std::path::Path) -> String {
+    let parts: Vec<_> = path.iter().map(|part| part.to_string_lossy()).collect();
+    parts.join("/")
+}

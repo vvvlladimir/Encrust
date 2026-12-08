@@ -1,22 +1,19 @@
-use core_joint::{JointKind, Joints, Key, Magnets, Pegs};
-
 use core_volume::PartSettings;
 
-use crate::cut::{CutTool, Keep};
+use crate::cut::{CutMode, CutTool, Keep};
 use crate::i18n::tr;
+use crate::job::FitRead;
 use crate::panels::Window;
-use crate::scene::{Axis, ObjectId, SceneObject};
+use crate::scene::{Axis, ObjectId, Scene, SceneObject};
 use crate::status::Status;
 use crate::ui::{
-    Segment, Segmented, busy, count_row, describe, hint, icon, nested, number_row,
-    primary_with_companion, secondary_button, section, switch,
+    FlowButton, Segment, Segmented, describe, flow_buttons, hint, icon, icon_toggle, number_row,
+    primary_button, section, switch,
 };
 
-/// The most fixings one piece of a cut face takes.
-const MAX_PER_PIECE: u32 = 6;
-
-/// Millimetres per point of drag on a clearance.
-const CLEARANCE_STEP: f64 = 0.01;
+mod joint;
+mod line;
+mod parts;
 
 /// Millimetres per point of drag on the position field.
 const OFFSET_STEP: f64 = 0.1;
@@ -24,39 +21,61 @@ const OFFSET_STEP: f64 = 0.1;
 /// Cubic millimetres per point of drag on the smallest part.
 const VOLUME_STEP: f64 = 0.1;
 
-/// The plane's axis and where it crosses it, for the card's heading.
-pub fn fact(window: &Window) -> String {
-    let state = &window.tools.cut.state;
-    let axis = match state.axis {
-        Axis::X => "X",
-        Axis::Y => "Y",
-        Axis::Z => "Z",
-    };
-    let height = format!("{:.2}", state.height_mm);
-    tr!("cut-fact", axis = axis, height = height)
+/// A plane, a line or the parts, as icons in the card's heading, laid right to left.
+pub fn modes(ui: &mut egui::Ui, window: &mut Window) {
+    let mode = &mut window.tools.cut.mode;
+    for (value, glyph, name) in [
+        (CutMode::Parts, icon::PARTS, tr!("cut-mode-parts")),
+        (CutMode::Line, icon::CUT_LINE, tr!("cut-mode-line")),
+        (CutMode::Plane, icon::PLANES, tr!("cut-mode-plane")),
+    ] {
+        if icon_toggle(ui, glyph, &name, *mode == value).clicked() {
+            *mode = value;
+        }
+    }
 }
 
-/// Where the plane cuts the selected model, and what to do with the halves.
-/// The section slider is a view of its own, neither moved by the plane nor moving it.
+/// Where the plane or the line cuts the selected model and what to do with the halves, or how
+/// it splits into its parts. The section slider is a view of its own, neither moved by the
+/// plane nor moving it.
 pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
-    let Some(id) = window.doc.scene.selected() else {
-        section(ui, &tr!("cut-plane"), None, |ui| {
-            hint(ui, &tr!("cut-select-model"));
-        });
+    let mode = window.tools.cut.mode;
+    let selected = window.doc.scene.selected();
+    let Some((id, object)) = selected.and_then(|id| Some((id, window.doc.scene.get(id)?))) else {
+        let title = match mode {
+            CutMode::Plane => tr!("cut-plane"),
+            CutMode::Line => tr!("cut-line"),
+            CutMode::Parts => tr!("cut-parts"),
+        };
+        section(ui, &title, None, |ui| hint(ui, &tr!("cut-select-model")));
         return;
     };
-
-    if let Some(object) = window.doc.scene.get(id) {
-        window.tools.cut.centre_on(id, object);
+    match mode {
+        CutMode::Plane => {
+            window.tools.cut.centre_on(id, object);
+            section(ui, &tr!("cut-plane"), None, |ui| plane(ui, window, id));
+        }
+        CutMode::Line => {
+            let cut = &mut window.tools.cut;
+            section(ui, &tr!("cut-line"), None, |ui| {
+                line::drawing(ui, cut, object)
+            });
+            if cut.line.is_on(object) && cut.line.is_closed() {
+                let settings = &mut cut.state.line;
+                section(ui, &tr!("cut-line-shape"), None, |ui| {
+                    line::shape(ui, settings)
+                });
+            }
+        }
+        CutMode::Parts => {
+            let place = (&window.doc.scene, &window.doc.plate);
+            let status = &mut window.machine.status;
+            parts::ui(ui, &mut window.tools.cut, place, object, status);
+            return;
+        }
     }
-
-    section(ui, &tr!("cut-plane"), None, |ui| plane(ui, window, id));
     section(ui, &tr!("cut-afterwards"), None, |ui| {
         afterwards(ui, window)
-    });
-    section(ui, &tr!("cut-parts"), None, |ui| {
-        mark(ui, &mut window.tools.cut, window.doc.scene.get(id));
-        smallest(ui, &mut window.tools.cut.state.parts);
     });
 }
 
@@ -99,9 +118,10 @@ fn plane(ui: &mut egui::Ui, window: &mut Window, id: ObjectId) {
 
 /// What is kept of the halves, whether they lie flat, and the joints between them.
 fn afterwards(ui: &mut egui::Ui, window: &mut Window) {
+    let along_line = window.tools.cut.mode == CutMode::Line;
     let keeps: Vec<Segment<'_, Keep>> = Keep::ALL
         .iter()
-        .map(|keep| Segment::new(*keep, keep_label(*keep)))
+        .map(|keep| Segment::new(*keep, keep_label(*keep, along_line)))
         .collect();
     let width = ui.available_width();
     Segmented::new(&keeps)
@@ -109,8 +129,9 @@ fn afterwards(ui: &mut egui::Ui, window: &mut Window) {
         .show(ui, &mut window.tools.cut.state.keep);
     switch(ui, &mut window.tools.cut.lay_flat, &tr!("cut-lay-flat"));
     describe(ui, &tr!("cut-lay-flat-note"));
-    let both = window.tools.cut.state.keep == Keep::Both;
-    joints(ui, &mut window.tools.cut.state.joints, both);
+    let scene = &window.doc.scene;
+    let object = scene.selected().and_then(|id| scene.get(id));
+    joint::joints(ui, &mut window.tools.cut, object);
 }
 
 /// Where marking a part stands on the selected model.
@@ -121,13 +142,15 @@ enum Marking {
     Unmarked,
 }
 
-/// Mark a part, which waits for a click on the model; once one is marked, the same button
-/// takes the mark away.
-fn mark(ui: &mut egui::Ui, cut: &mut CutTool, object: Option<&SceneObject>) {
-    let marking = match (
-        cut.picking_part,
-        object.and_then(|object| cut.marked_on(object)),
-    ) {
+/// Mark a part and Split side by side. Marking waits for a click on the model; once a part
+/// is marked, the same button takes the mark away.
+fn mark_and_split(
+    ui: &mut egui::Ui,
+    cut: &mut CutTool,
+    (scene, object): (&Scene, &SceneObject),
+    status: &mut Status,
+) {
+    let marking = match (cut.picking_part, cut.marked_on(object)) {
         (true, _) => Marking::Waiting,
         (false, Some(_)) => Marking::Marked,
         (false, None) => Marking::Unmarked,
@@ -137,12 +160,33 @@ fn mark(ui: &mut egui::Ui, cut: &mut CutTool, object: Option<&SceneObject>) {
         Marking::Marked => tr!("cut-parts-unmark"),
         Marking::Unmarked => tr!("cut-parts-mark"),
     };
-    if secondary_button(ui, icon::SELECT, &label).clicked() {
-        match marking {
+    let split = tr!("cut-split");
+    let buttons = [
+        FlowButton {
+            glyph: icon::SELECT,
+            text: &label,
+            tip: &label,
+            lead: false,
+        },
+        FlowButton {
+            glyph: icon::PARTS,
+            text: &split,
+            tip: &split,
+            lead: false,
+        },
+    ];
+    match flow_buttons(ui, true, &buttons) {
+        Some(0) => match marking {
             Marking::Waiting => cut.picking_part = false,
             Marking::Marked => cut.unmark_part(),
             Marking::Unmarked => cut.picking_part = true,
+        },
+        Some(_) => {
+            if let Err(error) = cut.start_split(scene, object.id) {
+                *status = Status::Error(error.to_string());
+            }
         }
+        None => {}
     }
     describe(ui, &tr!("cut-parts-mark-note"));
 }
@@ -161,161 +205,110 @@ fn smallest(ui: &mut egui::Ui, parts: &mut PartSettings) {
     describe(ui, &tr!("cut-parts-smallest-note"));
 }
 
-/// Which halves stay, as the segmented choice names it.
-fn keep_label(keep: Keep) -> String {
-    match keep {
-        Keep::Both => tr!("cut-keep-both"),
-        Keep::Below => tr!("cut-keep-lower"),
-        Keep::Above => tr!("cut-keep-upper"),
+/// Which halves stay, as the segmented choice names it: a line's are the part it cuts off and
+/// the rest.
+fn keep_label(keep: Keep, along_line: bool) -> String {
+    match (keep, along_line) {
+        (Keep::Both, _) => tr!("cut-keep-both"),
+        (Keep::Below, false) => tr!("cut-keep-lower"),
+        (Keep::Above, false) => tr!("cut-keep-upper"),
+        (Keep::Below, true) => tr!("cut-keep-rest"),
+        (Keep::Above, true) => tr!("cut-keep-part"),
     }
 }
 
-/// How the halves are joined, and the numbers of the kind chosen. A half kept alone has
-/// nothing to be joined to.
-fn joints(ui: &mut egui::Ui, joints: &mut Joints, both: bool) {
-    let mut on = joints.kind.is_some();
-    let flipped = ui
-        .add_enabled_ui(both, |ui| switch(ui, &mut on, &tr!("cut-joints")).changed())
-        .inner;
-    if flipped {
-        joints.kind = on.then_some(JointKind::Dowels);
-    }
-    let Some(mut kind) = joints.kind.filter(|_| both) else {
-        describe(ui, &tr!("cut-joints-note"));
+/// Cutting the selected model along the plane or the line, or splitting it into its parts.
+pub fn action(ui: &mut egui::Ui, window: &mut Window) {
+    let picked = window.doc.scene.selected();
+    let object = picked.and_then(|id| window.doc.scene.get(id));
+    let cut = &mut window.tools.cut;
+    let (label, why_not) = match cut.mode {
+        CutMode::Parts if paints(cut, object) => {
+            paint(ui, window);
+            return;
+        }
+        CutMode::Parts => parts_label(cut, object),
+        CutMode::Plane => (tr!("cut-cut"), None),
+        CutMode::Line => {
+            let ready = object.and_then(|object| cut.line.cut_line(object, &cut.state.line));
+            (
+                tr!("cut-cut"),
+                ready.is_none().then(|| tr!("cut-line-unfinished")),
+            )
+        }
+    };
+    let why_not = match cut.is_busy() {
+        true => Some(tr!("cut-cutting")),
+        false => why_not,
+    };
+    let enabled = picked.is_some() && why_not.is_none();
+    let plain = cut.fit().is_some_and(FitRead::is_plain);
+    let pressed = primary_button(ui, &label, enabled);
+    let pressed = match why_not {
+        Some(why) => pressed.on_disabled_hover_text(why),
+        None if plain => pressed.on_hover_text(tr!("cut-without-joint")),
+        None => pressed.on_hover_text(tr!("cut-replaces")),
+    };
+    let Some(id) = picked.filter(|_| pressed.clicked()) else {
         return;
     };
-    nested(ui, |ui| {
-        let kinds: Vec<Segment<'_, JointKind>> = JointKind::ALL
-            .iter()
-            .map(|kind| Segment::new(*kind, kind_label(*kind)))
-            .collect();
-        let width = ui.available_width();
-        Segmented::new(&kinds).width(width).show(ui, &mut kind);
-        joints.kind = Some(kind);
-        describe(ui, &kind_note(kind));
-        match kind {
-            JointKind::Pins | JointKind::Dowels => pegs(ui, &mut joints.pegs),
-            JointKind::Magnets => magnets(ui, &mut joints.magnets),
-            JointKind::Key => key(ui, &mut joints.key),
-        }
+    if let Err(error) = start(cut, &window.doc.scene, id) {
+        window.machine.status = Status::Error(error.to_string());
+    }
+}
+
+/// The Parts mode's button: how many parts it cuts into, and why it cannot yet.
+fn parts_label(cut: &CutTool, object: Option<&SceneObject>) -> (String, Option<String>) {
+    let levelling = object.is_some_and(|object| cut.parts.is_painting(object));
+    let painted = object.and_then(|object| cut.parts.painting(object));
+    let count = painted.map_or(0, |painting| {
+        painting.count() + cut.parts.cuts.drawn_count()
     });
-}
-
-fn kind_label(kind: JointKind) -> String {
-    match kind {
-        JointKind::Pins => tr!("cut-joint-pins"),
-        JointKind::Dowels => tr!("cut-joint-dowels"),
-        JointKind::Magnets => tr!("cut-joint-magnets"),
-        JointKind::Key => tr!("cut-joint-key"),
-    }
-}
-
-fn kind_note(kind: JointKind) -> String {
-    match kind {
-        JointKind::Pins => tr!("cut-joint-pins-note"),
-        JointKind::Dowels => tr!("cut-joint-dowels-note"),
-        JointKind::Magnets => tr!("cut-joint-magnets-note"),
-        JointKind::Key => tr!("cut-joint-key-note"),
-    }
-}
-
-fn per_piece(ui: &mut egui::Ui, count: &mut u32) {
-    count_row(ui, &tr!("cut-per-piece"), count, "", 0.1, 1..=MAX_PER_PIECE);
-}
-
-fn millimetres(
-    ui: &mut egui::Ui,
-    label: &str,
-    value: &mut f32,
-    range: std::ops::RangeInclusive<f32>,
-) {
-    number_row(ui, label, value, &tr!("unit-mm"), OFFSET_STEP, range, 1);
-}
-
-fn clearance(ui: &mut egui::Ui, value: &mut f32) {
-    number_row(
-        ui,
-        &tr!("cut-clearance"),
-        value,
-        &tr!("unit-mm"),
-        CLEARANCE_STEP,
-        0.0..=1.0,
-        2,
-    );
-}
-
-fn pegs(ui: &mut egui::Ui, pegs: &mut Pegs) {
-    per_piece(ui, &mut pegs.per_piece);
-    switch(ui, &mut pegs.auto_size, &tr!("cut-auto-size"));
-    if pegs.auto_size {
-        describe(ui, &tr!("cut-auto-size-note"));
-    } else {
-        millimetres(ui, &tr!("cut-diameter"), &mut pegs.diameter_mm, 1.0..=20.0);
-        millimetres(ui, &tr!("cut-length"), &mut pegs.length_mm, 1.0..=30.0);
-    }
-    clearance(ui, &mut pegs.clearance_mm);
-    switch(ui, &mut pegs.keyed, &tr!("cut-keyed"));
-    describe(ui, &tr!("cut-keyed-note"));
-}
-
-fn magnets(ui: &mut egui::Ui, magnets: &mut Magnets) {
-    per_piece(ui, &mut magnets.per_piece);
-    millimetres(
-        ui,
-        &tr!("cut-diameter"),
-        &mut magnets.diameter_mm,
-        1.0..=30.0,
-    );
-    millimetres(
-        ui,
-        &tr!("cut-thickness"),
-        &mut magnets.thickness_mm,
-        0.5..=20.0,
-    );
-    clearance(ui, &mut magnets.clearance_mm);
-}
-
-fn key(ui: &mut egui::Ui, key: &mut Key) {
-    millimetres(ui, &tr!("cut-width"), &mut key.width_mm, 0.4..=10.0);
-    millimetres(ui, &tr!("cut-height"), &mut key.height_mm, 0.5..=10.0);
-    clearance(ui, &mut key.clearance_mm);
-}
-
-/// Cutting the selected model along the plane, or splitting it into the parts it is
-/// already made of.
-pub fn action(ui: &mut egui::Ui, window: &mut Window) {
-    if window.tools.cut.is_busy() {
-        let step = window
-            .tools
-            .cut
-            .counted()
-            .map(|counted| (counted.label(), counted.share));
-        let step = step.as_ref().map(|(label, share)| (label.as_str(), *share));
-        if busy(ui, &tr!("cut-cutting"), step, true) {
-            window.tools.cut.cancel(&mut window.machine.status);
+    let why = match painted.filter(|_| !levelling) {
+        None => Some(tr!("cut-parts-unpainted")),
+        Some(_) if cut.parts.cuts.is_empty() => Some(tr!("cut-parts-no-cuts")),
+        Some(painting) if cut.parts.cuts.is_settling(painting.painted()) => {
+            Some(tr!("cut-parts-settling"))
         }
+        Some(_) => None,
+    };
+    (tr!("cut-parts-cut-all", count = count), why)
+}
+
+/// Starts the cut of the mode set on `id`.
+fn start(cut: &mut CutTool, scene: &Scene, id: ObjectId) -> anyhow::Result<()> {
+    match cut.mode {
+        CutMode::Plane => cut.start(scene, id),
+        CutMode::Line => cut.start_line(scene, id),
+        CutMode::Parts => {
+            let joints = cut.joints();
+            cut.parts.ask_start(scene, id, joints)
+        }
+    }
+}
+
+/// Whether the foot paints the model rather than cuts it: no painting of it stands.
+fn paints(cut: &CutTool, object: Option<&SceneObject>) -> bool {
+    object.is_some_and(|object| cut.parts.painting(object).is_none())
+}
+
+/// Painting the selected model into parts at the precision set.
+fn paint(ui: &mut egui::Ui, window: &mut Window) {
+    let scene = &window.doc.scene;
+    let Some(object) = scene.selected().and_then(|id| scene.get(id)) else {
         return;
+    };
+    let cut = &mut window.tools.cut;
+    let why_not = match cut.parts.refused(object) {
+        _ if cut.is_busy() => Some(tr!("cut-cutting")),
+        Some(why) => Some(why.to_owned()),
+        None => (cut.parts.is_painting(object)).then(|| tr!("cut-parts-unpainted")),
+    };
+    let pressed = primary_button(ui, &tr!("cut-parts-paint"), why_not.is_none());
+    if pressed.clicked() {
+        cut.parts.start_painting(object, cut.state.precision);
     }
-    let picked = window.doc.scene.selected();
-    let what = tr!("cut-replaces");
-    let split_text = tr!("cut-split");
-    let enabled = picked.is_some();
-    let (cut, split) = primary_with_companion(
-        ui,
-        (&tr!("cut-cut"), enabled),
-        (icon::SPLIT, &split_text, enabled),
-    );
-    let split = split.on_hover_text(&what);
-    if cut.on_hover_text(&what).clicked()
-        && let Some(id) = picked
-        && let Err(error) = window.tools.cut.start(&window.doc.scene, id)
-    {
-        window.machine.status = Status::Error(error.to_string());
-    }
-    if split.clicked()
-        && let Some(id) = picked
-        && let Err(error) = window.tools.cut.start_split(&window.doc.scene, id)
-    {
-        window.machine.status = Status::Error(error.to_string());
+    if let Some(why) = why_not {
+        pressed.on_disabled_hover_text(why);
     }
 }

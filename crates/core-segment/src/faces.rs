@@ -1,0 +1,43 @@
+//! A mesh's faces as a graph in the mesh's own f32: each face's centroid and area, and the
+//! faces it shares an edge with, as the loops walk them.
+
+use core_geometry::{Adjacency, Mesh, Scalar, Triangle, Vec3};
+use rayon::prelude::*;
+
+/// The faces of one mesh and the faces each shares an edge with.
+pub(crate) struct FaceGraph<'m> {
+    pub mesh: &'m Mesh,
+    pub centroids: Vec<Vec3>,
+    pub areas_mm2: Vec<Scalar>,
+    pub adjacency: Adjacency,
+}
+
+impl<'m> FaceGraph<'m> {
+    pub fn of(mesh: &'m Mesh) -> Self {
+        let (centroids, areas_mm2) = mesh
+            .faces
+            .par_iter()
+            .map(|face| {
+                let [a, b, c] = face.map(|corner| mesh.vertices[corner as usize]);
+                ((a + b + c) / 3.0, Triangle::new(a, b, c).area())
+            })
+            .unzip();
+        Self {
+            mesh,
+            centroids,
+            areas_mm2,
+            adjacency: Adjacency::of(mesh),
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.centroids.len()
+    }
+
+    pub fn neighbours(&self, face: usize) -> impl Iterator<Item = usize> + '_ {
+        self.adjacency
+            .neighbours(face)
+            .iter()
+            .map(|&other| other as usize)
+    }
+}

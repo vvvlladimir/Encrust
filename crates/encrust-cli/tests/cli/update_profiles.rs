@@ -13,7 +13,10 @@ use crate::support::*;
 fn save_light_as_a_ball(profiles: &Path) {
     let shipped =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/profiles/supports/light.toml");
-    let toml = fs::read_to_string(shipped).expect("Light ships");
+    // A Windows checkout may hold the file with CRLF endings.
+    let toml = fs::read_to_string(shipped)
+        .expect("Light ships")
+        .replace("\r\n", "\n");
     let ball = toml.replace(
         "shape = \"plane\"\ncontact_diameter_mm = 0.3",
         "shape = \"sphere\"\ncontact_diameter_mm = 2.0",

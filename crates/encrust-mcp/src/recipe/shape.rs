@@ -3,11 +3,15 @@
 
 use std::path::PathBuf;
 
-use core_edit::{Edit, JointAsked, JointKind, Joints, ObjectId};
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, Serialize};
 
 use super::{kebab, triple};
+
+pub mod cut;
+pub mod joint;
+
+pub use cut::{Cut, CutAlong, Parts};
 
 /// Repair's finer settings, and the faces and shells to change by hand by the numbers
 /// `inspect_model` gives.
@@ -44,25 +48,6 @@ pub enum Op {
     Intersection,
 }
 
-/// Which halves of a cut stay, as `--keep`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub enum Keep {
-    Both,
-    Lower,
-    Upper,
-}
-
-/// What joins the halves of a cut, as `--joint`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub enum Joint {
-    Dowels,
-    Pins,
-    Magnets,
-    Key,
-}
-
 /// An axis a cut is square to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
@@ -80,6 +65,14 @@ pub struct Modelling {
     pub combine: Option<Combine>,
     pub label: Option<Label>,
     pub cut: Option<Cut>,
+    /// A cut along a line of points on the model in place of a plane, as `--cut-loop`,
+    /// `--cut-knife` or `--cut-through`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut_along: Option<CutAlong>,
+    /// Cuts the model into the parts it paints into, each along a loop round its join, as
+    /// `--parts`: what to ask for a figure to print in pieces.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parts: Option<Parts>,
     /// Breaks the model into the bodies it is made of, as `--split`; a piece holding less
     /// than this many mm³ is a scrap, joined back.
     pub split_smallest_mm3: Option<f32>,
@@ -135,113 +128,12 @@ pub struct Label {
     pub font: Option<PathBuf>,
 }
 
-/// A plane cut square to an axis, as `--cut`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-pub struct Cut {
-    pub axis: Axis,
-    /// The plate coordinate along the axis, mm.
-    pub at_mm: f32,
-    pub keep: Option<Keep>,
-    pub joint: Option<Joint>,
-    /// Pegs or magnets on each separate piece of the cut face.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub joint_count: Option<u32>,
-    /// Gap a side between a peg, magnet or tongue and its socket, mm.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub clearance_mm: Option<f32>,
-    /// A peg's diameter and length, mm, in place of sizing it from the face.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub peg_mm: Option<[f32; 2]>,
-    /// A magnet's diameter and thickness, mm.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub magnet_mm: Option<[f32; 2]>,
-    /// The tongue's width and height, mm.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub key_mm: Option<[f32; 2]>,
-    /// Every peg the same width, so the halves go together either way.
-    #[serde(default)]
-    pub unkeyed: bool,
-    /// Leaves the halves standing as cut rather than each laid on its cut face.
-    #[serde(default)]
-    pub upright: bool,
-}
-
 impl From<Axis> for core_edit::Axis {
     fn from(axis: Axis) -> Self {
         match axis {
             Axis::X => Self::X,
             Axis::Y => Self::Y,
             Axis::Z => Self::Z,
-        }
-    }
-}
-
-impl Cut {
-    /// The cut as an edit of `object` on a plate, its halves laid on their cut faces unless
-    /// left upright, as `--cut` does (ADR 0456).
-    pub fn edit(&self, object: ObjectId) -> Edit {
-        Edit::Cut {
-            object,
-            axis: self.axis.into(),
-            at_mm: self.at_mm,
-            keep: match self.keep {
-                None | Some(Keep::Both) => core_edit::Keep::Both,
-                Some(Keep::Lower) => core_edit::Keep::Below,
-                Some(Keep::Upper) => core_edit::Keep::Above,
-            },
-            joints: Joints::asked(
-                self.joint.map(|joint| match joint {
-                    Joint::Dowels => JointKind::Dowels,
-                    Joint::Pins => JointKind::Pins,
-                    Joint::Magnets => JointKind::Magnets,
-                    Joint::Key => JointKind::Key,
-                }),
-                &self.joint_asked(),
-            ),
-            lay_flat: !self.upright,
-        }
-    }
-
-    fn joint_asked(&self) -> JointAsked {
-        JointAsked {
-            per_piece: self.joint_count,
-            clearance_mm: self.clearance_mm,
-            peg_mm: self.peg_mm,
-            magnet_mm: self.magnet_mm,
-            key_mm: self.key_mm,
-            unkeyed: self.unkeyed,
-        }
-    }
-
-    fn push_flags(&self, flags: &mut Vec<String>) {
-        flags.push(format!("--cut={}:{}", kebab(&self.axis), self.at_mm));
-        if let Some(keep) = self.keep {
-            flags.push(format!("--keep={}", kebab(&keep)));
-        }
-        if self.upright {
-            flags.push("--cut-upright".into());
-        }
-        let Some(joint) = self.joint else {
-            return;
-        };
-        flags.push(format!("--joint={}", kebab(&joint)));
-        if let Some(count) = self.joint_count {
-            flags.push(format!("--joint-count={count}"));
-        }
-        if let Some(mm) = self.clearance_mm {
-            flags.push(format!("--joint-clearance={mm}"));
-        }
-        for (flag, sizes) in [
-            ("--peg-size", self.peg_mm),
-            ("--magnet-size", self.magnet_mm),
-            ("--key-size", self.key_mm),
-        ] {
-            if let Some([a, b]) = sizes {
-                flags.push(format!("{flag}={a}:{b}"));
-            }
-        }
-        if self.unkeyed {
-            flags.push("--unkeyed".into());
         }
     }
 }
@@ -314,6 +206,12 @@ impl Modelling {
         }
         if let Some(cut) = &self.cut {
             cut.push_flags(flags);
+        }
+        if let Some(cut) = &self.cut_along {
+            cut.push_flags(flags);
+        }
+        if let Some(parts) = &self.parts {
+            parts.push_flags(flags);
         }
         if let Some(smallest) = self.split_smallest_mm3 {
             flags.extend(["--split".into(), format!("--split-smallest={smallest}")]);

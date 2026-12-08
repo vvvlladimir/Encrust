@@ -23,6 +23,8 @@ pub struct SurfacePoint {
 pub struct SurfacePath {
     /// From the first point to the second, through every edge crossed, placed coordinates.
     pub points: Vec<Vec3>,
+    /// The edge each point between the first and the last crosses, lower corner first.
+    pub crossed: Vec<[u32; 2]>,
 }
 
 impl SurfacePath {
@@ -85,11 +87,13 @@ pub fn surface_path(
     }
     let corridor = corridor::find((mesh, placement), adjacency, (from, to), watch)?;
     let strip = unfold::unfold(&corridor, from.point, to.point).ok_or(unreachable)?;
+    let (crossings, crossed): (Vec<Vec3>, Vec<[u32; 2]>) =
+        funnel::crossings(&strip).into_iter().unzip();
     let points = std::iter::once(from.point)
-        .chain(funnel::crossings(&strip))
+        .chain(crossings)
         .chain(std::iter::once(to.point))
         .collect();
-    Ok(SurfacePath { points })
+    Ok(SurfacePath { points, crossed })
 }
 
 /// One face of a corridor: its corners' indices and where they stand.

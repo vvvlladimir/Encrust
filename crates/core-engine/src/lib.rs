@@ -5,6 +5,7 @@ mod analysis;
 mod bake;
 mod cut;
 mod drains;
+mod drift;
 mod error;
 mod file_name;
 mod firm;
@@ -32,6 +33,7 @@ pub use drains::{
     DrainSearch, Drained, HoleRole, MOST_TRIES, Scanning, SuggestedHole, suggest_drains,
     suggest_drains_heard,
 };
+pub use drift::drift_of;
 pub use error::EngineError;
 pub use file_name::{DEFAULT_TEMPLATE, NameFields, file_stem, unknown_tags};
 pub use firm::{Firmed, Held, firm_up, held_by};

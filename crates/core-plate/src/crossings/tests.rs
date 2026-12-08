@@ -50,6 +50,43 @@ fn two_cubes_overlapping_meet_and_two_apart_do_not() {
 }
 
 #[test]
+fn mirroring_both_cubes_preserves_their_overlap() {
+    let cube = cuboid(Vec3::ZERO, Vec3::splat(10.0));
+    let body = |owner, offset| Body {
+        owner,
+        kind: Model,
+        mesh: &cube,
+        bvh: None,
+        transform: Transform {
+            scale: Vec3::new(-1.0, 1.0, 1.0),
+            translation: offset,
+            ..Transform::default()
+        },
+    };
+    let met = crossings(&[body(0, Vec3::ZERO), body(1, Vec3::splat(5.0))]);
+    assert_eq!(met.len(), 1, "the mirrored cubes share a 5 mm cube");
+    assert_eq!(met[0].owners, [0, 1]);
+}
+
+#[test]
+fn shallow_overlap_meets_when_a_point_is_deep_enough_in_both_bodies() {
+    let met = met(&[
+        (0, Model, Vec3::ZERO, Vec3::splat(10.0)),
+        (
+            1,
+            Model,
+            Vec3::new(9.988, 1.0, 2.0),
+            Vec3::new(19.988, 11.0, 12.0),
+        ),
+    ]);
+    assert_eq!(
+        met,
+        [[0, 1]],
+        "the overlap has 0.006 mm on each side of its middle"
+    );
+}
+
+#[test]
 fn two_cubes_meet_in_one_place_within_both() {
     let met = meetings(&[
         (0, Model, Vec3::ZERO, Vec3::splat(10.0)),
@@ -176,22 +213,47 @@ fn supports_reaching_into_another_model_meet_it() {
 }
 
 #[test]
-fn two_cubes_standing_face_to_face_meet_where_they_touch() {
-    let met = meetings(&[
-        (0, Model, Vec3::ZERO, Vec3::splat(10.0)),
-        (
-            1,
-            Model,
-            Vec3::new(10.0, 0.0, 0.0),
-            Vec3::new(20.0, 10.0, 10.0),
-        ),
-    ]);
-    assert_eq!(met.len(), 1, "touching counts");
-    let place = met[0].places_mm[0];
+fn bodies_lying_against_each_other_meet_only_once_they_share_room() {
+    let beside = |x: f32, y: f32| {
+        met(&[
+            (0, Model, Vec3::ZERO, Vec3::splat(10.0)),
+            (
+                1,
+                Model,
+                Vec3::new(x, y, 0.0),
+                Vec3::new(x + 10.0, y + 10.0, 10.0),
+            ),
+        ])
+    };
     assert!(
-        (place.mins.x - 10.0).abs() < 1e-4 && (place.maxs.x - 10.0).abs() < 1e-4,
-        "the faces lying on each other at x = 10 mm, got {place:?}"
+        beside(10.0, 0.0).is_empty(),
+        "the same face, as a cut leaves"
     );
+    assert!(
+        beside(10.0, 3.0).is_empty(),
+        "face to face, past each other"
+    );
+    assert!(beside(9.999, 0.0).is_empty(), "1 µm in is rounding");
+    assert_eq!(beside(9.95, 0.0), vec![[0, 1]], "0.05 mm in");
+    assert_eq!(
+        beside(9.95, 3.0),
+        vec![[0, 1]],
+        "0.05 mm in, past each other"
+    );
+    assert_eq!(
+        beside(0.0, 0.0),
+        vec![[0, 1]],
+        "one in the place of the other"
+    );
+}
+
+#[test]
+fn a_cube_against_the_inside_of_anothers_wall_meets_it() {
+    let met = met(&[
+        (0, Model, Vec3::ZERO, Vec3::splat(20.0)),
+        (1, Model, Vec3::ZERO, Vec3::splat(5.0)),
+    ]);
+    assert_eq!(met, vec![[0, 1]], "in one corner of it, three faces flush");
 }
 
 #[test]

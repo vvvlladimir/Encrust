@@ -73,7 +73,7 @@ impl Server {
         &self,
         latest: &Revision,
         recipe: &Recipe,
-    ) -> (Option<f32>, Option<Area>, Stood) {
+    ) -> (Option<core_edit::Drift>, Option<Area>, Stood) {
         let same = latest.recipe.printer == recipe.printer && latest.recipe.resin == recipe.resin;
         let report = self.jobs.report(latest).ok();
         let stood = stood_of(report.as_ref());

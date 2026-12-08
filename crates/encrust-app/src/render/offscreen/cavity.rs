@@ -203,3 +203,26 @@ pub(super) fn lit(frame: &[u8]) -> (usize, u64) {
             )
         })
 }
+
+/// The joint of a cut stands inside the model it is drawn in, so what a tool puts there has to
+/// keep its own colour behind the wall, head-on as well as at its rim.
+#[test]
+fn a_marker_inside_a_model_is_seen_through_its_wall() {
+    let body = core_geometry::ball(Vec3::new(75.0, 40.0, 45.0), 15.0, 24, 24);
+    let instance = ModelInstance::new(Transform::default(), theme::scene().refused, NOT_MARKED);
+    let marker = [ModelDraw::whole(Arc::new(body), instance)];
+    let seen_through = Marks {
+        xray: true,
+        ..Marks::default()
+    };
+    let Some(plain) = paint_marked_ball(seen_through) else {
+        return;
+    };
+    let marked = paint_marked_ball(Marks {
+        markers: &marker,
+        ..seen_through
+    })
+    .expect("the later frame draws on the adapter the first one drew on");
+    let red = redder_than(&marked, &plain);
+    assert!(red > 200, "the marker reads red as a whole: {red} pixels");
+}

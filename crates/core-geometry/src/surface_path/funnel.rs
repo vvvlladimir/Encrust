@@ -3,8 +3,9 @@ use std::iter::once;
 use super::unfold::Strip;
 use crate::{Scalar, Vec2, Vec3};
 
-/// Where the taut walk through `strip` crosses each of its portals, placed, in order.
-pub(super) fn crossings(strip: &Strip) -> Vec<Vec3> {
+/// Where the taut walk through `strip` crosses each of its portals, placed, in order, with the
+/// portal's edge.
+pub(super) fn crossings(strip: &Strip) -> Vec<(Vec3, [u32; 2])> {
     let corners = corners(strip);
     strip
         .portals
@@ -15,7 +16,7 @@ pub(super) fn crossings(strip: &Strip) -> Vec<Vec3> {
             let after = corners.partition_point(|(_, at)| *at <= gate);
             let (from, to) = (corners.get(after.checked_sub(1)?)?.0, corners.get(after)?.0);
             let t = across(portal.left, portal.right, from, to);
-            Some(portal.left_at.lerp(portal.right_at, t))
+            Some((portal.left_at.lerp(portal.right_at, t), portal.edge))
         })
         .collect()
 }

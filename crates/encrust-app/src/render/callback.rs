@@ -9,6 +9,7 @@ use egui::epaint::ViewportInPixels;
 use egui_wgpu::{CallbackResources, CallbackTrait, ScreenDescriptor};
 
 use crate::camera::OrbitCamera;
+use crate::highlight::Painted;
 use crate::plate::BuildPlate;
 use crate::relief::Textures;
 use crate::render::frame_time::CardTime;
@@ -21,7 +22,7 @@ use crate::render::label;
 use crate::render::lod::Light;
 use crate::render::print_look::PrintLook;
 use crate::render::references;
-use crate::render::vertex::{LabelVertex, LineVertex, NOT_MARKED, WideLine};
+use crate::render::vertex::{LabelVertex, LineVertex, WideLine};
 use crate::scene::{ObjectId, Scene};
 use crate::ui::theme;
 use crate::workspace::ViewOptions;
@@ -53,6 +54,8 @@ pub struct ViewportCallback {
     lines: Lines,
     models: Vec<ModelDraw>,
     markers: Vec<ModelDraw>,
+    /// How many of the first `markers` are seen through the models.
+    seen_through: usize,
     /// What the cut is capped against: the same solids that are drawn, counted into the
     /// stencil plane so that the cap covers the material the plane runs through.
     solids: Vec<ModelDraw>,
@@ -146,12 +149,14 @@ pub struct Shading<'a> {
     pub cut_line: Option<CutLine>,
     /// The support groups left out of the view, by group number.
     pub hidden_groups: &'a [bool],
-    /// What a click under the resting cursor would put down, or `None`.
-    pub ghost: Option<&'a Ghost>,
+    /// What a click under the resting cursor would put down, and what else is not there yet.
+    pub ghosts: &'a [Ghost],
     /// The lighter levels drawn in place of heavy meshes.
     pub light: Option<&'a Light>,
     /// One model drawn as another mesh: the Repair tool's, with some shells hidden.
     pub stand_in: Option<(ObjectId, &'a Arc<Mesh>)>,
+    /// One model drawn in the colours of its faces: the Cut tool's.
+    pub painted: Option<&'a Painted>,
     /// The render view's look of the print, or `None` for the working view.
     pub print_look: Option<PrintLook>,
 }
@@ -180,17 +185,16 @@ impl ViewportCallback {
         let bottom_cut_mm = bottom_cut_mm.map(|height| height + SECTION_INSET_MM);
         let Draws {
             models,
-            markers,
+            mut markers,
+            seen_through,
             solids,
             cuts,
             cut_surfaces,
             pockets,
             reliefs,
         } = draws;
-
         let cuts_mm = section_mm.into_iter().chain(bottom_cut_mm);
         let stage = Stage::of(scene, plate, print_look.is_some(), cuts_mm);
-        let mut markers = markers;
         markers.extend(stage.props);
         Self {
             rect,
@@ -201,6 +205,7 @@ impl ViewportCallback {
             lines: stage.lines,
             models,
             markers,
+            seen_through,
             solids,
             cap: section_mm
                 .map(|height| cap_quad(scene, plate, height))
@@ -296,16 +301,8 @@ impl Stage {
 
 /// What the objects on the plate come to this frame, the ghost of a click included.
 fn drawn(scene: &Scene, shading: &Shading<'_>) -> Draws {
-    let mut draws = Draws::of(
-        scene,
-        shading.overhang_deg.map_or(NOT_MARKED, marking),
-        shading.textures,
-        shading.hidden_groups,
-        shading.light,
-        shading.stand_in,
-        shading.print_look.map(|look| look.resin),
-    );
-    if let Some(ghost) = shading.ghost {
+    let mut draws = Draws::of(scene, shading);
+    for ghost in shading.ghosts {
         draws.ghost(scene, shading.light, ghost);
     }
     draws
@@ -336,6 +333,8 @@ pub enum GhostShape {
         hole: DrainHole,
         into: Option<Arc<Mesh>>,
     },
+    /// A body inside a model, in plate coordinates, seen through the model.
+    Inside { mesh: Arc<Mesh> },
 }
 
 /// The bands the shader washes the models with, each in the tint its own fields carry.
@@ -412,6 +411,7 @@ impl CallbackTrait for ViewportCallback {
                     wide_lines: &self.lines.wide,
                     models: &self.models,
                     markers: &self.markers,
+                    seen_through: self.seen_through,
                     solids: &self.solids,
                     cap: &self.cap,
                     bottom_cut_mm: self.bottom_cut_mm,

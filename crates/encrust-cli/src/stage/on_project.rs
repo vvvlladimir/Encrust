@@ -8,6 +8,7 @@ use core_edit::ObjectId;
 use core_engine::project::Project;
 
 use super::document::{Seed, Staging};
+use super::joint::CutReports;
 use super::{Shaping, finished, laying, modelled, placed, repaired};
 use crate::args::JobArgs;
 use crate::pipeline::{Watch, saved_model_report};
@@ -22,7 +23,7 @@ pub(crate) fn shaped(
     plate: u32,
     (job, arrange): (&JobArgs, bool),
     watch: &Watch,
-) -> Result<(Project, Seed)> {
+) -> Result<((Project, Seed), CutReports)> {
     let machine = crate::project::machine(&project.manifest, job)?;
     let printer = Some(&machine.printer);
     let drift_mm = machine.resin.compensation.fit_drift_mm();
@@ -53,14 +54,20 @@ pub(crate) fn shaped(
         watch,
     )?;
     repaired::pressed(&mut staging, &entries, watch)?;
-    modelled::modelled(&mut staging, &job.model, None, watch)?;
+    modelled::modelled(
+        &mut staging,
+        (&job.model, core_engine::drift_of(&machine.resin)),
+        None,
+        watch,
+    )?;
+    let cuts = std::mem::take(&mut staging.cuts);
     finished::finished(&mut staging, &entries, (printer, drift_mm), watch)?;
     staging = answered(staging, path, &machine, job, watch)?;
     placed::copied(&mut staging, &entries, watch)?;
     if arrange {
         laying::arranged(&mut staging, &entries, printer, watch)?;
     }
-    Ok(staging.into_project())
+    Ok((staging.into_project(), cuts))
 }
 
 /// `staging` with Check's answers the flags ask for, on the machine the run slices for.
