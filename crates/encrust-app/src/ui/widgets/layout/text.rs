@@ -348,16 +348,6 @@ pub fn paragraph(ui: &mut Ui, text: impl Into<egui::WidgetText>) -> Response {
     ui.with_layout(layout, |ui| ui.label(text)).inner
 }
 
-/// A glyph saying how a message stands, in `tint`, before its words.
-pub fn status_glyph(ui: &mut Ui, glyph: &str, tint: egui::Color32) {
-    paragraph(
-        ui,
-        RichText::new(glyph)
-            .font(theme::icon(theme::glyph::BUTTON))
-            .color(tint),
-    );
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

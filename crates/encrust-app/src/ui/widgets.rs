@@ -29,7 +29,6 @@ mod over_stage;
 mod picker_line;
 mod print_chip;
 mod release;
-mod run_box;
 mod search;
 mod section;
 mod start_page;
@@ -75,13 +74,12 @@ pub use layer_track::{
     paint_layer_track, span_fraction, up,
 };
 pub use layout::{
-    HELP_D, address_label, block_title_in, body_and_foot, boxed, busy, card, card_foot, card_title,
+    HELP_D, address_label, block_title_in, body_and_foot, boxed, card, card_foot, card_title,
     describe, described, describing, dialog, dialog_head, empty_state, field_note, figure_line,
     file_line, hairline, heading, help_mark, hint, inset, meta, mode_column, mode_group, name_line,
     nested, notice, notice_go, page_heading, page_title, page_trail, palette_dialog, paragraph,
-    progress_bar, progress_bar_of, readings, share_figure, state_word, status_dot, status_glyph,
-    step_bar, subheading, subheading_with_switch, title_line, tool_title, verdict_card,
-    vertical_hairline,
+    progress_bar, progress_bar_of, readings, share_figure, state_word, status_dot, subheading,
+    subheading_with_switch, title_line, tool_title, verdict_card, vertical_hairline,
 };
 pub use limited::{Held, limit_verdict, limited_row};
 pub use list::{
@@ -94,11 +92,13 @@ pub use menu::{
     popup_menu,
 };
 pub use nav::{NAV_ROW_H, NavAside, nav_row};
-pub use over_stage::{NoticeReply, ZoomPress, job_notice, notice_card, spinner, zoom_bar};
+pub use over_stage::{
+    JobLine, NoticeReply, Stoppable, ZoomPress, job_notice, message_notice, notice_card, spinner,
+    zoom_bar,
+};
 pub use picker_line::{PICKER_ICON_SQUARE, PickerLine, eye_square, picker_foot, picker_line};
 pub use print_chip::{ChipPart, chip_text_w, paint_chip};
 pub use release::{StepState, release_hero, steps};
-pub use run_box::{RunState, run_box};
 pub use search::{find_line, palette_field, palette_row, search_button};
 pub use section::{section, section_with_action, section_with_actions, section_with_switch};
 pub use start_page::ZONE_INSET;

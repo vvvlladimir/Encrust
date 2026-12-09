@@ -1,6 +1,6 @@
 # 0406. Stand Prepare for print over the plate card as a recipe and a run
 
-- **Status:** Proposed
+- **Status:** Proposed; the run told in the picker's box superseded by 0482
 - **Date:** 2026-11-06
 
 ## Context

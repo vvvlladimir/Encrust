@@ -196,10 +196,7 @@ fn gravest(one: Color32, other: Color32) -> Color32 {
 /// Before there is anything to read: the stack being read, or the way to have it cut.
 fn waiting(ui: &mut egui::Ui, window: &mut Window) {
     if window.machine.preview.is_measuring() || window.machine.preview.is_building() {
-        ui.horizontal(|ui| {
-            crate::ui::spinner(ui);
-            hint(ui, &tr!("check-reading"));
-        });
+        hint(ui, &tr!("check-reading"));
         return;
     }
     hint(ui, &tr!("check-reads-layers"));
@@ -207,10 +204,7 @@ fn waiting(ui: &mut egui::Ui, window: &mut Window) {
 
 /// What the quick check found while the full one reads every pixel.
 fn refining(ui: &mut egui::Ui) {
-    ui.horizontal(|ui| {
-        crate::ui::spinner(ui);
-        hint(ui, &tr!("check-quick-found"));
-    });
+    hint(ui, &tr!("check-quick-found"));
 }
 
 /// Which layers pull hardest on the film as the plate lifts, above the bottom block, where

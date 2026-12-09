@@ -146,7 +146,6 @@ paints from tokens only.
 | `rename_box` | A table row's name being typed, on `sunken`, after `start_rename` on a double click |
 | `card` | The frame of anything floating over the viewport |
 | `card_foot` | The foot of a side card, on `base` and rounded to fit inside the card |
-| `step_bar` | A run that tells its step: the step above `progress_bar`, and Cancel where it can be stopped; Auto-orient, Repair and Drain |
 | `progress_bar`, `progress_bar_of` | A running job: filled to its fraction, or running on its own when the job cannot count its work; the second as tall as asked, the printer sheet's 6 |
 | `spinner` | A running job's glyph, turning: every wait in the window, never egui's own |
 | `hover_mix` | A fill easing to its hover by `FAST`, for every control painted by hand |
@@ -159,8 +158,7 @@ paints from tokens only.
 | `summary_button` | A card opening a view of its own: a glyph in the colour of what it found, a title, a line, a chevron |
 | `picture_square` | A square of a picture, or an empty raised one, a caret on a dark disc saying a click opens more: the relief's picture |
 | `notice`, `notice_go` | A verdict in a block: a glyph in its colour, the verdict in plain ink, what to do under it; no stripe; `notice_go` goes to what it is about on a click, the pointing hand over it |
-| `notice_card`, `job_notice` | A notice over the stage's foot, 40 tall and at most 440 wide: the glyph alone coloured, the words with an optional small line under them, one action washed in the accent and a close; a job's turning glyph, share done, quiet Cancel and bar |
-| `run_box`, `RunState` | A run in the place of the picker that started it, a dropdown's box and padding: washed in `accent_wash` to the share done, the turning glyph, the pause glyph in `accent_soft` or the warning glyph in `danger` with a `danger` edge, the words cut to fit and read whole on hover, the percent at the right |
+| `notice_card`, `message_notice`, `job_notice`, `JobLine` | A notice over the stage's foot, 40 tall and at most 440 wide: the glyph alone coloured, the words with an optional small line under them, one action washed in the accent and a close; a message's words wrapping from the top, its first line level with the glyph; a job's turning glyph, share done, a quiet Cancel unless it cannot stop, and bar. The only place a job's progress shows (ADR 0482); every kind in `notice_kinds.png` |
 | `hint_bar` | How to work the viewport with the tool in hand: a pill over the stage under the tool row, a key in `text_high` then what it does, pairs split by a rule; short of room, the keys alone as glyphs, what each does on hover |
 | `figure_grid` | Two by two figures in one bordered box: each name over its figure, the name cut with an ellipsis, the figure never wrapped but shrunk, down to 60 %, to fit its cell, the letters in it (`m`, `s`) set small as its units |
 | `details_fold` | A *Details* row under a `figure_grid`, caret turning; what it opens stands between the grid and the row, so a card standing on the stage's foot grows upward |
@@ -228,7 +226,7 @@ paints from tokens only.
 | `page_heading` | A page's title and, smaller and quieter after it, the name it belongs under: a machine and its maker |
 | `page_trail` | A form's title after the page it was opened from, which takes the way back, and a caret |
 | `verdict_card` | A verdict on a card of its own in a wash: a glyph in its tint, the verdict, a line on what it means |
-| `figure_line`, `name_line`, `title_line`, `state_word`, `address_label`, `status_glyph`, `share_figure` | One line that may be cut short: a figure in its tint, a name low or plain, a state in its colour, an address in the code face; a message's glyph; a job's share, large |
+| `figure_line`, `name_line`, `title_line`, `state_word`, `address_label`, `share_figure` | One line that may be cut short: a figure in its tint, a name low or plain, a state in its colour, an address in the code face; a job's share, large |
 | `TABLE.mark_row` | A table row's swatch before its name and a glyph at its end: a resin and the one in hand |
 | `status_dot`, `file_line` | A dot in a state's tint, a listed printer's; a file's name in the code face, cut short |
 | `picker_line`, `eye_square`, `picker_foot` | A line of a picker's open list (a group's dot, its name, its count, room for an eye and a bin); the eye on it; the list's foot that leads elsewhere |
@@ -296,7 +294,7 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | A cut's line, its parts | `LINE_SEGMENTS`, `PUZZLE_PIECE` |
 | Preset, save | `BOOKMARK_SIMPLE`, `FLOPPY_DISK` |
 | Leads to another window | `ARROW_UP_RIGHT` |
-| Warning, error, job, armed | `WARNING`, `WARNING_OCTAGON`, `CIRCLE_NOTCH`, `QUESTION` |
+| Warning, error, information, job, armed | `WARNING`, `WARNING_OCTAGON`, `INFO`, `CIRCLE_NOTCH`, `QUESTION` |
 | Find, keys, settings, help | `MAGNIFYING_GLASS`, `KEYBOARD`, `GEAR_SIX`, `QUESTION_MARK` |
 | The key sheet's tools, window, pointer | `TOOLBOX`, `APP_WINDOW`, `MOUSE` |
 | Zoom | `MAGNIFYING_GLASS_MINUS`, `MAGNIFYING_GLASS_PLUS`, `ARROWS_OUT` |
@@ -361,8 +359,8 @@ models — and keeps its foot in view (`ui::body_and_foot`). Both side cards are
 their inner edge, between a floor and a ceiling; neither folds away. Under the models, standing on the stage's foot, a card of
 its own states time, resin, weight and price in a `figure_grid`, the rest under its
 `details_fold` — or in Preview the layer's exposure, block, cured area and volume — then the
-printer the file goes to, then Slice and send while that printer can take the file, its bar
-over it while it runs, Start print once the file landed; Slice to a file is the square
+printer the file goes to, then Slice and send while that printer can take the file, held
+while it runs, Start print once the file landed; Slice to a file is the square
 beside it, or the primary when nothing can be sent. Every plate at once is in the File menu
 (ADR 0348, 0382).
 
@@ -379,7 +377,7 @@ Everything over the stage is an `egui::Area` anchored to a rectangle by its corn
 the side cards stand the view cube and the home view at the top right
 (`panels/view_cube.rs`), the view tools at the bottom right beside this plate's card
 (`panels/view_column.rs`), and at the bottom centre, clear of the view tools, every notice
-in one stack (`panels/stage_notice.rs`, ADR 0263): the running jobs with their Cancel, and
+in one stack (`panels/stage_notice.rs`, ADR 0263, 0482): every running job with its Cancel, and
 nearest the edge the last message. A failure stays
 there until it is put away; any other message stands for four seconds. There is no status
 line.

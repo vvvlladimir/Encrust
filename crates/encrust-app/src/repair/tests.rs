@@ -76,7 +76,7 @@ fn a_repair_that_could_not_mend_a_model_is_not_offered_again() {
     // A lone triangle would be closed by its own reverse and cancel away, so it is kept.
     let id = object(&mut scene, 3);
     let mut repairs = Repairs::default();
-    repairs.start(&scene, id, RepairState::default(), &mut Status::default());
+    repairs.start(&scene, id, RepairState::default());
     while repairs.poll(&mut scene, &mut Status::default()) {
         std::thread::yield_now();
     }
@@ -90,7 +90,7 @@ fn a_model_under_repair_is_no_longer_offered() {
     let mut scene = Scene::default();
     let id = open_box(&mut scene);
     let mut repairs = Repairs::default();
-    repairs.start(&scene, id, RepairState::default(), &mut Status::default());
+    repairs.start(&scene, id, RepairState::default());
 
     assert_eq!(repairs.offered(&scene).count(), 0);
 }
@@ -346,7 +346,7 @@ fn close_small_holes_leaves_a_hole_of_two_faces_open() {
         method: RepairMethod::Mend(MendMethod::CloseSmallHoles),
         ..RepairState::default()
     };
-    repairs.start(&scene, id, state, &mut Status::default());
+    repairs.start(&scene, id, state);
     settle(&mut repairs, &mut scene);
 
     let object = scene.get(id).expect("the box is still there");
@@ -362,7 +362,7 @@ fn a_cancelled_repair_leaves_the_model_as_it_was() {
     let id = open_box(&mut scene);
     let before = Arc::clone(&scene.get(id).expect("the box is there").mesh);
     let mut repairs = Repairs::default();
-    repairs.start(&scene, id, RepairState::default(), &mut Status::default());
+    repairs.start(&scene, id, RepairState::default());
 
     let mut status = Status::default();
     repairs.cancel(&mut status);
@@ -382,17 +382,12 @@ fn repairs_started_together_are_one_run_and_the_next_starts_afresh() {
     let mut scene = Scene::default();
     let (one, other) = (open_box(&mut scene), open_box(&mut scene));
     let mut repairs = Repairs::default();
-    repairs.start(&scene, one, RepairState::default(), &mut Status::default());
-    repairs.start(
-        &scene,
-        other,
-        RepairState::default(),
-        &mut Status::default(),
-    );
+    repairs.start(&scene, one, RepairState::default());
+    repairs.start(&scene, other, RepairState::default());
     assert_eq!(repairs.started, 2);
     settle(&mut repairs, &mut scene);
 
-    repairs.start(&scene, one, RepairState::default(), &mut Status::default());
+    repairs.start(&scene, one, RepairState::default());
     assert_eq!(
         repairs.started, 1,
         "a run begun with none going counts from one"

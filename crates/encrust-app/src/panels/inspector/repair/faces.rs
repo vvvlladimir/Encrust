@@ -5,7 +5,7 @@ use crate::panels::Window;
 use crate::repair::{HandEdit, Picking};
 use crate::scene::ObjectId;
 use crate::ui::{
-    Segment, Segmented, blocked_hover, busy, companion_button, describe, icon, number_row,
+    Segment, Segmented, blocked_hover, companion_button, describe, hint, icon, number_row,
     primary_button, quiet_button, readings, section, theme, tone,
 };
 
@@ -83,7 +83,7 @@ fn picked(ui: &mut egui::Ui, window: &mut Window) {
     let mut clear = false;
     section(ui, &tr!("repair-picked"), None, |ui| {
         if finding {
-            busy(ui, &tr!("repair-finding-edges"), None, false);
+            hint(ui, &tr!("repair-finding-edges"));
             return;
         }
         let rows = match picking {
@@ -117,21 +117,18 @@ fn picked(ui: &mut egui::Ui, window: &mut Window) {
     }
 }
 
-/// Turning or dropping the picked faces, or bridging the two picked edges; the bar while
-/// a change runs.
+/// Turning or dropping the picked faces, or bridging the two picked edges; held while a
+/// change runs.
 pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     let (scene, hand) = (&window.doc.scene, &mut window.doc.repairs.hand);
-    let status = &mut window.machine.status;
-    if hand.is_busy() {
-        busy(ui, &tr!("repair-editing"), None, false);
-        return;
-    }
+    let running = hand.is_busy().then(|| tr!("repair-editing"));
     let asked = match window.tools.repair.picking {
         Picking::Faces => {
-            let none = hand.picked_faces(scene).is_none();
-            let blocked = none.then(|| tr!("repair-pick-faces-first"));
-            let drop = companion_button(ui, icon::REMOVE, &tr!("repair-delete-faces"), !none);
-            let flip = primary_button(ui, &tr!("repair-flip-faces"), !none);
+            let unpicked = hand.picked_faces(scene).is_none();
+            let blocked = running.or_else(|| unpicked.then(|| tr!("repair-pick-faces-first")));
+            let free = blocked.is_none();
+            let drop = companion_button(ui, icon::REMOVE, &tr!("repair-delete-faces"), free);
+            let flip = primary_button(ui, &tr!("repair-flip-faces"), free);
             match (blocked_hover(flip, blocked).clicked(), drop.clicked()) {
                 (true, _) => Some(HandEdit::Flip),
                 (_, true) => Some(HandEdit::Remove),
@@ -140,14 +137,14 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
         }
         Picking::Edges => {
             let two = hand.picked_edges(scene).len() == 2;
-            let blocked = (!two).then(|| tr!("repair-pick-two-edges"));
-            let bridge = primary_button(ui, &tr!("repair-bridge"), two);
+            let blocked = running.or_else(|| (!two).then(|| tr!("repair-pick-two-edges")));
+            let bridge = primary_button(ui, &tr!("repair-bridge"), blocked.is_none());
             blocked_hover(bridge, blocked)
                 .clicked()
                 .then_some(HandEdit::Bridge)
         }
     };
     if let Some(edit) = asked {
-        hand.start(scene, edit, status);
+        hand.start(scene, edit);
     }
 }

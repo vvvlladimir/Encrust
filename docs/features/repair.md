@@ -15,7 +15,7 @@ Part of [what Encrust can do](../features.md).
 - Open the **Repair** tool: what was found in the picked models (or every model on the
   plate) — holes, open edges, faces without area, faces drawn twice, shells — and, on a
   press, how many pairs of faces cross. Pick the method, set the seam tolerance and the
-  smallest speck, and repair with Cancel and the step named over its bar — mending,
+  smallest speck, and repair, the step and Cancel at the foot of the view — mending,
   finding crossings, joining the shells. The tool row's
   Repair button carries a dot while a model on the plate is broken.
 - Click a finding to mark it on the models while the Repair tool is open: the rims of the

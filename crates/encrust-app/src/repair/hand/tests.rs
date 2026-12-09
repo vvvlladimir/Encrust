@@ -57,7 +57,7 @@ fn a_whole_side_is_picked_from_one_face_and_flipped_by_hand() {
         "one square side"
     );
 
-    assert!(hand.start(&scene, HandEdit::Flip, &mut Status::default()));
+    assert!(hand.start(&scene, HandEdit::Flip));
     let status = settle(&mut hand, &mut scene);
     assert_eq!(
         status,
@@ -87,7 +87,7 @@ fn two_picked_edges_across_a_hole_are_bridged_shut() {
     hand.pick_edge(object, across);
     assert_eq!(hand.picked_edges(&scene).len(), 2);
 
-    assert!(hand.start(&scene, HandEdit::Bridge, &mut Status::default()));
+    assert!(hand.start(&scene, HandEdit::Bridge));
     settle(&mut hand, &mut scene);
     assert!(
         scene.get(id).expect("there").summary.is_sound(),
@@ -121,7 +121,7 @@ fn a_change_whose_model_was_replaced_meanwhile_is_dropped_and_said() {
     let id = insert(&mut scene, cuboid(Vec3::ZERO, Vec3::ONE));
     let mut hand = Hand::default();
     hand.flood(scene.get(id).expect("inserted"), 0, 10.0, true);
-    hand.start(&scene, HandEdit::Remove, &mut Status::default());
+    hand.start(&scene, HandEdit::Remove);
     let other = crate::scene::Shaped::of(Arc::new(cuboid(Vec3::ZERO, Vec3::splat(2.0))));
     scene.get_mut(id).expect("there").reshape(other);
 

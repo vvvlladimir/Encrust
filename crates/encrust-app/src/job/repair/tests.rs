@@ -41,18 +41,6 @@ fn a_repaired_model_comes_back_closed() {
 }
 
 #[test]
-fn a_running_repair_says_which_model_it_is_on() {
-    let job = RepairJob::spawn(RepairRequest {
-        id: ObjectId(1),
-        name: "dragon.stl".to_owned(),
-        mesh: Arc::new(open_box()),
-        method: RepairMethod::default(),
-        settings: RepairSettings::default(),
-    });
-    assert_eq!(job.label(), "Repairing dragon.stl");
-}
-
-#[test]
 fn turn_faces_turns_a_face_wound_the_wrong_way_and_adds_none() {
     let mut mesh = cuboid(Vec3::ZERO, Vec3::ONE);
     mesh.faces[0].swap(1, 2);

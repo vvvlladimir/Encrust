@@ -3,7 +3,7 @@ use crate::panels::Window;
 use crate::text::{TextState, TextTool, reason};
 use crate::ui::theme::layout::inspector_text::LIST_H;
 use crate::ui::{
-    DropdownFace, DropdownRow, Segment, Segmented, busy, describe, dropdown, dropdown_row,
+    DropdownFace, DropdownRow, Segment, Segmented, describe, dropdown, dropdown_row,
     dropdown_search_menu, hint, icon, number_row, section, theme, tone,
 };
 
@@ -42,12 +42,10 @@ pub fn sections(ui: &mut egui::Ui, window: &mut Window) {
     });
 }
 
-/// Where the next click goes, why it cannot, or the stamp that is running.
+/// Where the next click goes, why it cannot, or that a stamp is under way.
 pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     if window.tools.text.is_busy() {
-        if busy(ui, &tr!("text-stamping"), None, true) {
-            window.tools.text.cancel(&mut window.machine.status);
-        }
+        hint(ui, &tr!("text-stamping"));
         return;
     }
     let tool = &window.tools.text;

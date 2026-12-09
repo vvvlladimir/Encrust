@@ -32,6 +32,9 @@ pub use egui_phosphor::regular::{
     PUZZLE_PIECE as PARTS, SLIDERS as PROFILES, TEXT_AA as FONT, WARNING_OCTAGON as ERROR,
 };
 
+/// A stage message that is neither a failure nor a warning.
+pub use egui_phosphor::regular::INFO;
+
 /// The key sheet's groups.
 pub use egui_phosphor::regular::{APP_WINDOW as WINDOW, MOUSE as POINTER, TOOLBOX as TOOLS};
 
@@ -166,6 +169,7 @@ mod tests {
         ("PARTS", PARTS),
         ("FONT", FONT),
         ("ERROR", ERROR),
+        ("INFO", INFO),
         ("APPEARANCE", APPEARANCE),
         ("STEP_LATER", STEP_LATER),
         ("MOVE_UP", MOVE_UP),

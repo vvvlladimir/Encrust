@@ -1,6 +1,6 @@
 # 0407. Wait at a recipe's pause or failed step with the plate given back to the user
 
-- **Status:** Proposed
+- **Status:** Proposed; the wait told in the row superseded by 0482
 - **Date:** 2026-11-06
 
 ## Context

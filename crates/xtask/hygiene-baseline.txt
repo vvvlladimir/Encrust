@@ -8,8 +8,8 @@ page docs/architecture.md - 361
 page docs/design/hollowing.md - 462
 page docs/design/orientation.md - 313
 page docs/design/supports.md - 801
-page docs/design/ui-design-system.md - 451
-page docs/design/ui-screens.md - 450
+page docs/design/ui-design-system.md - 449
+page docs/design/ui-screens.md - 449
 page docs/design/viewport.md - 692
 page docs/design/volume.md - 324
 page docs/formats/chitu.md - 372

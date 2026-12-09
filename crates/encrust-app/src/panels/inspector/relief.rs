@@ -9,7 +9,7 @@ use crate::panels::Window;
 use crate::relief::ReliefMode;
 use crate::state::Doc;
 use crate::ui::{
-    blocked_hover, busy, describe, icon, icon_toggle, meta, number_row, primary_button, readings,
+    blocked_hover, describe, icon, icon_toggle, meta, number_row, primary_button, readings,
     secondary_button, section, switch, theme, toggle_button, tone,
 };
 
@@ -267,28 +267,14 @@ fn truncated(name: &str) -> String {
     format!("{head}…{tail}")
 }
 
-/// Pressing the texture in, or the progress of the run that is going.
+/// Pressing the texture in, held while a run is under way.
 fn press(ui: &mut egui::Ui, window: &mut Window) {
-    if window.tools.relief.is_busy() {
-        let step = window
-            .tools
-            .relief
-            .counted()
-            .map(|counted| (counted.label(), counted.share));
-        let step = step.as_ref().map(|(label, share)| (label.as_str(), *share));
-        if busy(ui, &tr!("relief-pressing"), step, true) {
-            window.tools.relief.cancel(&mut window.machine.status);
-        }
-        return;
-    }
-
-    let blocked = window.tools.relief.blocker(&window.doc.scene);
+    let relief = &window.tools.relief;
+    let blocked = (relief.is_busy().then(|| tr!("relief-pressing-status")))
+        .or_else(|| relief.blocker(&window.doc.scene));
     let button = primary_button(ui, &tr!("relief-press"), blocked.is_none());
     if blocked_hover(button, blocked).clicked() {
         let started = window.tools.relief.start(&window.doc.scene);
-        window
-            .machine
-            .status
-            .report(&tr!("relief-pressing-status"), started);
+        window.machine.status.started(started);
     }
 }

@@ -12,6 +12,7 @@ use super::states::{SETTLE_FRAMES, app, drawn, with_machines, with_nothing};
 use crate::workspace::Tool;
 
 mod network;
+mod notices;
 mod tools;
 
 use network::{board, listed, on_the_network};

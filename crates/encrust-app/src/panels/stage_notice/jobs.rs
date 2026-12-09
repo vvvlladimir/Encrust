@@ -1,34 +1,72 @@
-//! The cards of the jobs that report their progress at the stage's foot (ADR 0263).
+//! The cards of the jobs that report their progress at the stage's foot, the only place a
+//! job shows its progress and Cancel (ADR 0263, 0482).
 
 use core_volume::Step;
 
 use super::{Stack, remembered};
 use crate::i18n::tr;
+use crate::job::Counted;
 use crate::panels::Window;
 use crate::status::Status;
-use crate::ui::{NoticeReply, icon, job_notice, notice_card, theme};
+use crate::ui::{JobLine, NoticeReply, Stoppable, icon, job_notice, notice_card, theme};
 use crate::workspace::Tool;
 
-/// One card per job that reports progress here, the latest to start nearest the foot; a
-/// job that ended fades out by `CLOSE` as it last stood.
+/// A job as its card tells it, kept to fade out as it last stood.
+#[derive(Clone)]
+pub(super) struct Running {
+    label: String,
+    fraction: Option<f32>,
+    cancel: Option<Stoppable>,
+}
+
+impl Running {
+    /// A job doing `label`, `fraction` of it done where it counts, that Cancel stops.
+    pub(super) fn of(label: String, fraction: Option<f32>) -> Self {
+        Self {
+            label,
+            fraction,
+            cancel: Some(Stoppable::Yes),
+        }
+    }
+
+    /// The same, its Cancel greyed out once `stopping`.
+    pub(super) fn stopping(self, stopping: bool) -> Self {
+        let cancel = self.cancel.map(|free| match stopping {
+            true => Stoppable::Stopping,
+            false => free,
+        });
+        Self { cancel, ..self }
+    }
+
+    /// The same with no Cancel: a job that cannot be stopped.
+    pub(super) fn fixed(self) -> Self {
+        Self {
+            cancel: None,
+            ..self
+        }
+    }
+}
+
+/// One card per job, the window's own first and the printer's nearest the foot; a job that
+/// ended fades out by `CLOSE` as it last stood.
 pub(super) fn jobs(stack: &mut Stack, window: &mut Window) {
-    let preview = window
-        .machine
-        .preview
-        .is_cutting_in_view()
-        .then(|| (tr!("notice-cutting-preview"), None, false));
+    // Prepare's check and save steps cut and slice through these jobs; its own card tells them.
+    let own = !window.tools.prepare.is_holding();
+    let preview = (own && window.machine.preview.is_cutting_in_view())
+        .then(|| Running::of(tr!("notice-cutting-preview"), None));
     if job_card(stack, "preview", preview) {
         window.machine.preview.cancel();
     }
     let imports = &window.doc.imports;
     let shown = imports
         .label()
-        .map(|label| (label, imports.fraction(), false));
+        .map(|label| Running::of(label, imports.fraction()));
     if job_card(stack, "import", shown) {
         window.doc.imports.cancel(&mut window.machine.status);
     }
-    let slicing = window.machine.slicing.job.as_ref();
-    let shown = slicing.map(|job| (job.label(), job.fraction(), job.is_cancelling()));
+    let slicing = window.machine.slicing.job.as_ref().filter(|_| own);
+    let shown =
+        slicing.map(|job| Running::of(job.label(), job.fraction()).stopping(job.is_cancelling()));
     if job_card(stack, "slicing", shown) {
         slicing.inspect(|job| job.cancel());
     }
@@ -38,36 +76,32 @@ pub(super) fn jobs(stack: &mut Stack, window: &mut Window) {
         window.machine.status = Status::Info(tr!("notice-drain-stopped"));
     }
     let walk = window.tools.measure_walk.notice();
-    let shown = walk.map(|share| (tr!("notice-finding-walk"), Some(share), false));
+    let shown = walk.map(|share| Running::of(tr!("notice-finding-walk"), Some(share)));
     if job_card(stack, "measure-walk", shown) {
         window.tools.measure_walk.cancel(&mut window.tools.measure);
     }
-    if job_card(stack, "orient", orient(window)) {
-        window.tools.orient.cancel(&mut window.machine.status);
-    }
-    if job_card(stack, "drain-auto", drain_auto(window)) {
-        window.tools.drain.cancel_auto(&mut window.machine.status);
-    }
     cut_jobs(stack, window);
-    // The Prepare row tells the run itself wherever it stands; Preview hides it.
-    let away = *window.mode == crate::workspace::Mode::Preview;
-    let waiting = window.tools.prepare.waiting().is_some();
-    let prepare = window.tools.prepare.progress().filter(|_| away && !waiting);
-    let prepare = prepare.map(|(step, share)| {
-        let label = tr!("notice-preparing", step = step.label());
-        (label, Some(share), false)
-    });
-    if job_card(stack, "prepare", prepare) {
-        crate::prepare::cancel(window.doc, window.tools, window.machine);
-    }
-    if away {
-        waiting_card(stack, window);
-    }
+    super::tool_jobs::tool_jobs(stack, window);
+    prepare(stack, window);
     let network = window.machine.network.job.as_ref();
-    let shown = network.map(|job| (job.label(), job.fraction(), job.is_cancelling()));
+    let shown =
+        network.map(|job| Running::of(job.label(), job.fraction()).stopping(job.is_cancelling()));
     if job_card(stack, "network", shown) {
         network.inspect(|job| job.cancel());
     }
+}
+
+/// Prepare for print going, or waiting for Continue.
+fn prepare(stack: &mut Stack, window: &mut Window) {
+    let waiting = window.tools.prepare.waiting().is_some();
+    let going = window.tools.prepare.progress().filter(|_| !waiting);
+    let going = going.map(|(step, share)| {
+        Running::of(tr!("notice-preparing", step = step.label()), Some(share))
+    });
+    if job_card(stack, "prepare", going) {
+        crate::prepare::cancel(window.doc, window.tools, window.machine);
+    }
+    waiting_card(stack, window);
 }
 
 /// The Cut tool's cards: painting a model into parts, reading its joints and cutting.
@@ -76,7 +110,7 @@ fn cut_jobs(stack: &mut Stack, window: &mut Window) {
         window.tools.cut.cancel_painting(&mut window.machine.status);
     }
     let joints = (window.tool.card() == Tool::Cut && window.tools.cut.parts.reads_fits())
-        .then(|| (tr!("cut-parts-joints-reading"), None, false));
+        .then(|| Running::of(tr!("cut-parts-joints-reading"), None));
     if job_card(stack, "cut-joints", joints) {
         window.tools.cut.parts.give_up_fits();
     }
@@ -86,43 +120,28 @@ fn cut_jobs(stack: &mut Stack, window: &mut Window) {
 }
 
 /// The Cut tool painting a model into parts.
-fn painting(window: &Window) -> Option<(String, Option<f32>, bool)> {
-    Some(match window.tools.cut.parts.painting_counted()? {
-        Some(counted) => (counted.label(), Some(counted.share), false),
-        None => (tr!("cut-parts-reading"), None, false),
-    })
+fn painting(window: &Window) -> Option<Running> {
+    let counted = window.tools.cut.parts.painting_counted()?;
+    Some(counted_job(counted, tr!("cut-parts-reading")))
 }
 
 /// The Cut tool's cut or split going; a cut in two counts nothing.
-fn cutting(window: &Window) -> Option<(String, Option<f32>, bool)> {
+fn cutting(window: &Window) -> Option<Running> {
     let cut = &window.tools.cut;
-    cut.is_busy().then(|| match cut.counted() {
-        Some(counted) => (counted.label(), Some(counted.share), false),
-        None => (tr!("cut-cutting"), None, false),
-    })
+    cut.is_busy()
+        .then(|| counted_job(cut.counted(), tr!("cut-cutting")))
 }
 
-/// Auto-orient at its work, where the Position tool does not show it in its own panel.
-fn orient(window: &Window) -> Option<(String, Option<f32>, bool)> {
-    let job = window.tools.orient.job.as_ref()?;
-    if window.tool.card() == Tool::Position {
-        return None;
+/// A job's counted step and share, or `what` it does while it has counted nothing.
+pub(super) fn counted_job(counted: Option<Counted>, what: String) -> Running {
+    match counted {
+        Some(counted) => Running::of(counted.label(), Some(counted.share)),
+        None => Running::of(what, None),
     }
-    Some(match job.counted() {
-        Some((what, share)) => (what, Some(share), false),
-        None => (tr!("orient-looking"), None, false),
-    })
-}
-
-/// Drain's search for holes, where the Drain tool does not show it in its own panel.
-fn drain_auto(window: &Window) -> Option<(String, Option<f32>, bool)> {
-    let job = window.tools.drain.auto.as_ref()?;
-    let shown = window.tool.card() != Tool::Drain;
-    shown.then(|| (tr!("drain-auto-looking"), Some(job.fraction()), false))
 }
 
 /// The holes being taken out and the plugs being cut, as the one least far along stands.
-fn drain_cuts(window: &Window) -> Option<(String, Option<f32>, bool)> {
+fn drain_cuts(window: &Window) -> Option<Running> {
     let drill = window.doc.drilling.progress();
     let plugs = window.tools.drain.plugs_progress();
     let share = [
@@ -139,11 +158,10 @@ fn drain_cuts(window: &Window) -> Option<(String, Option<f32>, bool)> {
         Some((count, _, _)) => tr!("notice-drain-plugs", count = count),
         None => tr!("notice-drain-drilling"),
     };
-    Some((label, Some(share), false))
+    Some(Running::of(label, Some(share)))
 }
 
-/// A run waiting for Continue, in Preview where the Prepare row is not: why, Continue, and
-/// End as its close.
+/// A run waiting for Continue: why, Continue or Retry, and End as its close.
 fn waiting_card(stack: &mut Stack, window: &mut Window) {
     let Some(wait) = window.tools.prepare.waiting().cloned() else {
         return;
@@ -153,10 +171,14 @@ fn waiting_card(stack: &mut Stack, window: &mut Window) {
         true => (icon::WARNING, colors.danger),
         false => (icon::PAUSE, colors.accent_soft),
     };
-    let (go_on, end) = (tr!("notice-prepare-continue"), tr!("prepare-row-end"));
+    let go_on = match wait.failed {
+        true => tr!("notice-prepare-retry"),
+        false => tr!("notice-prepare-continue"),
+    };
+    let end = tr!("notice-prepare-end");
     let shown = stack.card("prepare-waiting", |ui| {
         let what = tr!(
-            "prepare-row-waits-at",
+            "notice-prepare-waits-at",
             number = wait.step,
             why = wait.why.as_str()
         );
@@ -174,17 +196,22 @@ fn waiting_card(stack: &mut Stack, window: &mut Window) {
     }
 }
 
-/// What a job is doing — its words, how far along, whether it is stopping — and a way out,
-/// or the card it last stood as while that fades. Answers whether to stop.
-fn job_card(stack: &mut Stack, name: &str, job: Option<(String, Option<f32>, bool)>) -> bool {
-    let Some(((label, fraction, cancelling), left)) = remembered(&stack.ctx, name, job) else {
+/// A job's card, or the card it last stood as while that fades. Answers whether to stop.
+pub(super) fn job_card(stack: &mut Stack, name: &str, job: Option<Running>) -> bool {
+    let Some((job, left)) = remembered(&stack.ctx, name, job) else {
         return false;
     };
     let going = left < 1.0;
+    // A card fading out holds no message back: the one saying how its job ended is news.
+    stack.jobs += usize::from(!going);
+    let job = job.stopping(going);
+    let line = JobLine {
+        label: &job.label,
+        fraction: job.fraction,
+        cancel: job.cancel,
+    };
     let stop = stack
-        .fading_card(name, left, |ui| {
-            job_notice(ui, &label, fraction, cancelling || going)
-        })
+        .fading_card(name, left, |ui| job_notice(ui, &line))
         .inner;
     stop && !going
 }

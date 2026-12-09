@@ -188,14 +188,14 @@ fn a_worker_that_dies_without_an_outcome_is_a_failure() {
 }
 
 #[test]
-fn a_cancelling_job_says_so_instead_of_a_percentage() {
+fn a_cancelling_job_says_so_instead_of_what_it_does() {
     let (_sender, reports) = mpsc::channel();
     let job = SupportJob {
         reports,
         cancel: Arc::new(AtomicBool::new(false)),
         fraction: Some(0.5),
     };
-    assert_eq!(job.label(), "Placing supports, 50 %");
+    assert_eq!(job.label(), "Placing supports");
 
     job.cancel();
     assert!(job.is_cancelling());

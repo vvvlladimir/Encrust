@@ -13,7 +13,7 @@ use crate::scene::Scene;
 use crate::slicing::Slicing;
 use crate::state::Machine;
 use crate::status::Status;
-use crate::ui::{busy, companion_square, icon, primary_button, theme};
+use crate::ui::{companion_square, icon, primary_button, theme};
 
 /// What the keyboard shortcut and the File menu do: this plate into a file, refused for the
 /// same reasons the press is greyed out.
@@ -46,7 +46,7 @@ pub fn can_slice(window: &Window) -> bool {
     slicing.job.is_none() && slicing.blocker(&window.doc.scene).is_none()
 }
 
-/// The plate card's primary action and its square: Slice and send, its bar and Cancel, then
+/// The plate card's primary action and its square: Slice and send, held while it runs, then
 /// Start print; Slice to a file alone without a machine to take it (ADR 0348, 0382).
 pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     let blocker = window.machine.slicing.blocker(&window.doc.scene);
@@ -70,15 +70,6 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
         .or(saved_instead.as_deref())
         .unwrap_or(&tooltip);
     let press = match &slot {
-        Some(SendSlot {
-            step: SendStep::Running(fraction),
-            name,
-        }) => {
-            if running(ui, window.machine, name, *fraction) {
-                cancel_send(window.machine);
-            }
-            None
-        }
         Some(slot) => paired(ui, slot, (free, blocker.as_deref()), (&label, file_tip)),
         None => primary_button(ui, &label, free)
             .on_hover_text(file_tip)
@@ -125,30 +116,6 @@ fn paired(
     .inner
 }
 
-/// The errand running for the bound machine: the slice, then the upload, its share and the
-/// way to stop it. Answers whether Cancel was pressed.
-fn running(ui: &mut egui::Ui, machine: &Machine, name: &str, fraction: Option<f32>) -> bool {
-    let label = if machine.slicing.is_sending() {
-        tr!("slice-slicing")
-    } else {
-        tr!("network-sending", name = name.to_owned())
-    };
-    let share = fraction.map(|share| (format!("{:.0}%", share * 100.0), share));
-    let step = share
-        .as_ref()
-        .map(|(percent, share)| (percent.as_str(), *share));
-    busy(ui, &label, step, true)
-}
-
-/// Stops whichever half of the errand is running: the slice, or the upload after it.
-fn cancel_send(machine: &Machine) {
-    match (&machine.slicing.job, &machine.network.job) {
-        (Some(job), _) if machine.slicing.is_sending() => job.cancel(),
-        (_, Some(job)) => job.cancel(),
-        _ => {}
-    }
-}
-
 /// Slice and send, or Start print once the file has landed.
 fn send_button(
     ui: &mut egui::Ui,
@@ -163,7 +130,7 @@ fn send_button(
             true,
             Press::StartPrint,
         ),
-        SendStep::Offer | SendStep::Running(_) => (
+        SendStep::Offer | SendStep::Running => (
             tr!("slice-send"),
             tr!("slice-send-tooltip"),
             free && slot.step == SendStep::Offer,
@@ -172,7 +139,8 @@ fn send_button(
     };
     let hover = match slot.step {
         SendStep::Offer => blocker.unwrap_or(&tooltip),
-        _ => &tooltip,
+        SendStep::Running => slot.running.as_deref().unwrap_or(&tooltip),
+        SendStep::Start => &tooltip,
     };
     primary_button(ui, &label, enabled)
         .on_hover_text(hover)
@@ -184,14 +152,16 @@ fn send_button(
 struct SendSlot {
     name: String,
     step: SendStep,
+    /// What runs for it while it does: the slice, then the upload.
+    running: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum SendStep {
     /// Slice and send: the machine answered and is free.
     Offer,
-    /// Slicing for it, uploading, or starting; the share done when the job counts.
-    Running(Option<f32>),
+    /// Slicing for it, uploading, or starting; its card at the stage's foot tells how far.
+    Running,
     /// The file landed and waits for a deliberate press to print.
     Start,
 }
@@ -204,24 +174,24 @@ enum Press {
 
 fn send_slot(machine: &Machine, bound: &Bound) -> Option<SendSlot> {
     let network = &machine.network;
-    let running = match (&machine.slicing.job, &network.job) {
-        (Some(job), _) if machine.slicing.is_sending() => Some(job.fraction()),
-        (_, Some(job)) => Some(job.fraction()),
-        _ => None,
+    let running = match machine.slicing.is_sending() {
+        true => Some(tr!("slice-slicing")),
+        false => (network.job.as_ref()).map(|_| tr!("network-sending", name = bound.name.clone())),
     };
     Some(SendSlot {
-        step: step(bound, running, network.sent.is_some())?,
+        step: step(bound, running.is_some(), network.sent.is_some())?,
         name: bound.name.clone(),
+        running,
     })
 }
 
 /// The send slot's step: an errand running wins, then a file waiting to print, then an
 /// offer to a machine that answered and is free, for one not asked yet may be switched off.
-fn step(bound: &Bound, running: Option<Option<f32>>, sent: bool) -> Option<SendStep> {
+fn step(bound: &Bound, running: bool, sent: bool) -> Option<SendStep> {
     match running {
-        Some(fraction) => Some(SendStep::Running(fraction)),
-        None if sent => Some(SendStep::Start),
-        None => {
+        true => Some(SendStep::Running),
+        false if sent => Some(SendStep::Start),
+        false => {
             (bound.reach == Reach::Answered && bound.blocker.is_none()).then_some(SendStep::Offer)
         }
     }
@@ -294,7 +264,7 @@ fn start(
         let started = slicing
             .start(scene, scene.active_plate(), path)
             .context(tr!("slice-cannot-send"));
-        let _ = status.report(&tr!("slice-slicing"), started);
+        let _ = status.started(started);
         return;
     }
     let folder = general.sliced_dir.as_deref();
@@ -313,24 +283,14 @@ fn start(
                 .map(|plate| plate_stem(scene, slicing, template, plate))
                 .collect()
         });
-        let queued = slicing.start_all(scene, &path, stems.as_deref(), status);
-        if queued > 0 && !status.is_error() {
-            *status = Status::Info(tr!(
-                "slice-all-started",
-                count = queued,
-                path = path.display().to_string()
-            ));
-        }
+        slicing.start_all(scene, &path, stems.as_deref(), status);
         return;
     }
 
     let started = slicing
         .start(scene, scene.active_plate(), path.clone())
         .with_context(|| tr!("slice-cannot-slice-into", path = path.display().to_string()));
-    let _ = status.report(
-        &tr!("slice-slicing-into", path = path.display().to_string()),
-        started,
-    );
+    let _ = status.started(started);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -381,24 +341,24 @@ mod tests {
 
     #[test]
     fn only_a_free_machine_that_answered_offers_sending() {
-        let offer = |bound: &Bound| step(bound, None, false) == Some(SendStep::Offer);
+        let offer = |bound: &Bound| step(bound, false, false) == Some(SendStep::Offer);
         assert!(offer(&bound(Reach::Answered, None)));
         assert!(
             !offer(&bound(Reach::Unasked, None)),
             "a machine not asked yet may be switched off"
         );
         assert!(!offer(&bound(Reach::Silent, None)));
-        assert!(step(&bound(Reach::Answered, Some("printing")), None, false).is_none());
+        assert!(step(&bound(Reach::Answered, Some("printing")), false, false).is_none());
     }
 
     #[test]
-    fn a_running_errand_shows_its_bar_and_a_landed_file_offers_start() {
+    fn a_running_errand_holds_the_press_and_a_landed_file_offers_start() {
         let busy = bound(Reach::Answered, Some("sending"));
-        assert!(step(&busy, Some(Some(0.5)), false) == Some(SendStep::Running(Some(0.5))));
+        assert!(step(&busy, true, false) == Some(SendStep::Running));
         assert!(
-            step(&busy, Some(None), true) == Some(SendStep::Running(None)),
+            step(&busy, true, true) == Some(SendStep::Running),
             "starting the print runs too"
         );
-        assert!(step(&bound(Reach::Answered, None), None, true) == Some(SendStep::Start));
+        assert!(step(&bound(Reach::Answered, None), false, true) == Some(SendStep::Start));
     }
 }

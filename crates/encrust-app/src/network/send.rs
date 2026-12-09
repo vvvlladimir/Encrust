@@ -19,12 +19,11 @@ pub fn is_temporary(path: &Path) -> bool {
 impl Network {
     /// Sends a file to the bound printer, and deletes it after when `temporary`: when the
     /// window wrote it only to be sent.
-    pub fn send(&mut self, path: PathBuf, temporary: bool, status: &mut Status) {
+    pub fn send(&mut self, path: PathBuf, temporary: bool) {
         let Some(target) = self.target() else {
             return;
         };
         let (name, wire) = (self.label(&target), target.wire());
-        *status = Status::Info(tr!("network-sending", name = name.clone()));
         self.sent = None;
         self.job = Some(SendJob::spawn(SendRequest {
             name,

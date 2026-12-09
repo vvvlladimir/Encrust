@@ -45,18 +45,17 @@ pub enum RepairOutcome {
 pub struct RepairJob {
     worker: Worker<RepairOutcome>,
     id: ObjectId,
-    name: String,
 }
 
 impl RepairJob {
     /// Starts the repair. The thread is detached: it ends on its own.
     pub fn spawn(request: RepairRequest) -> Self {
-        let (id, name) = (request.id, request.name.clone());
+        let id = request.id;
         let worker = Worker::spawn(
             move |stop, progress| pooled(|| run(request, (stop, progress)), RepairOutcome::Failed),
             || RepairOutcome::Failed(tr!("job-thread-stopped-repair")),
         );
-        Self { worker, id, name }
+        Self { worker, id }
     }
 
     /// Returns the outcome on the frame the repair ends, and `None` while it is going.
@@ -67,10 +66,6 @@ impl RepairJob {
     /// The step the repair is on; none of them counts its pieces.
     pub fn counted(&self) -> Option<Counted> {
         self.worker.counted()
-    }
-
-    pub fn label(&self) -> String {
-        tr!("job-repairing", name = self.name.clone())
     }
 
     /// The model being repaired.

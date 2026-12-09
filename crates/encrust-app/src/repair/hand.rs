@@ -118,7 +118,7 @@ impl Hand {
     }
 
     /// Starts `edit` on what is picked, and answers whether there was anything to start it on.
-    pub fn start(&mut self, scene: &Scene, edit: HandEdit, status: &mut Status) -> bool {
+    pub fn start(&mut self, scene: &Scene, edit: HandEdit) -> bool {
         let asked = match edit {
             HandEdit::Flip | HandEdit::Remove => self.picked_faces(scene).map(|(object, _)| {
                 let region = self
@@ -145,41 +145,28 @@ impl Hand {
         if matches!(edit, Edit::Bridge(..)) {
             self.edges = None;
         }
-        self.run(object, edit, status);
+        self.run(object, edit);
         true
     }
 
     /// Drops the shells of `id` numbered `which` in `list_shells` order.
-    pub fn drop_shells(
-        &mut self,
-        scene: &Scene,
-        id: ObjectId,
-        which: Vec<usize>,
-        status: &mut Status,
-    ) {
+    pub fn drop_shells(&mut self, scene: &Scene, id: ObjectId, which: Vec<usize>) {
         if let Some(object) = scene.get(id).filter(|_| !which.is_empty()) {
-            self.run(object, Edit::DropShells(which), status);
+            self.run(object, Edit::DropShells(which));
         }
     }
 
     /// Starts mending `id` by `asked` as one change, answering whether the model is there.
-    pub fn mend(
-        &mut self,
-        scene: &Scene,
-        id: ObjectId,
-        asked: MendAsked,
-        status: &mut Status,
-    ) -> bool {
+    pub fn mend(&mut self, scene: &Scene, id: ObjectId, asked: MendAsked) -> bool {
         let Some(object) = scene.get(id) else {
             return false;
         };
-        self.run(object, Edit::Mend(id, asked), status);
+        self.run(object, Edit::Mend(id, asked));
         true
     }
 
-    fn run(&mut self, object: &SceneObject, edit: Edit, status: &mut Status) {
+    fn run(&mut self, object: &SceneObject, edit: Edit) {
         let job = EditJob::spawn(Arc::clone(&object.mesh), object.name.clone(), edit);
-        *status = Status::Info(tr!("edit-editing", name = object.name.clone()));
         self.jobs.push((job, Taken::of(object)));
     }
 

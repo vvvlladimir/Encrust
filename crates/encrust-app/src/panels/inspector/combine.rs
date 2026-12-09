@@ -3,8 +3,7 @@ use core_volume::Boolean;
 use crate::i18n::tr;
 use crate::panels::Window;
 use crate::ui::{
-    Segment, Segmented, blocked_hover, busy, describe, primary_button, readings, section, theme,
-    tone,
+    Segment, Segmented, blocked_hover, describe, primary_button, readings, section, theme, tone,
 };
 
 /// What the picked models are to become, and which of them they are.
@@ -55,20 +54,11 @@ fn role(op: Boolean, index: usize) -> String {
     }
 }
 
-/// Combining the picked models, or the progress of the run that is.
+/// Combining the picked models, held while a run is under way.
 pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     let tool = &mut window.tools.boolean;
-    if tool.is_busy() {
-        let step = tool
-            .counted()
-            .map(|counted| (counted.label(), counted.share));
-        let step = step.as_ref().map(|(label, share)| (label.as_str(), *share));
-        if busy(ui, &tr!("boolean-combining"), step, true) {
-            tool.cancel(&mut window.machine.status);
-        }
-        return;
-    }
-    let blocked = tool.blocker(&window.doc.scene);
+    let blocked = (tool.is_busy().then(|| tr!("boolean-combining")))
+        .or_else(|| tool.blocker(&window.doc.scene));
     let count = crate::boolean::picked_names(&window.doc.scene).len();
     let label = match count {
         0 | 1 => tr!("boolean-combine-none"),
@@ -77,9 +67,6 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     let button = primary_button(ui, &label, blocked.is_none());
     if blocked_hover(button, blocked).clicked() {
         let started = tool.start(&window.doc.scene);
-        window
-            .machine
-            .status
-            .report(&tr!("boolean-combining"), started);
+        window.machine.status.started(started);
     }
 }

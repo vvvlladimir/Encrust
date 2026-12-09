@@ -174,10 +174,10 @@ Part of [what Encrust can do](../features.md).
   texture are not kept, and Undo puts the original back. The result stands on the plate the
   models were taken from. Cmd click picks a model in Text mode without writing.
 - A press, a stamp, a combination, a cut or a split runs off the drawing thread and can be
-  cancelled from the panel; a cancelled press stops inside the model it is on rather than
-  finishing unseen. If the model is moved, resized, replaced or undone meanwhile, the
-  result is dropped and the stage notice says so.
-- While a press of one model, a combination or a split runs, the panel shows how much of
+  cancelled from its notice at the foot of the view; a cancelled press stops inside the
+  model it is on rather than finishing unseen. If the model is moved, resized, replaced or
+  undone meanwhile, the result is dropped and the stage notice says so.
+- While a press of one model, a combination or a split runs, its notice shows how much of
   it is done and the step it is on: a combination reads the models one by one, combines
   them and builds the result. A cut, a press into painted faces and a press of several
   models at once show a running bar only.
@@ -222,8 +222,8 @@ Part of [what Encrust can do](../features.md).
   when you come back to it; with none picked they are the plate's, which every other model
   uses. Fixed size or Fit to thickness, and the size, are the window's: whichever model is
   picked, and the same after a restart. You can save settings as named presets.
-- While it runs, the panel names the step the model is on and shows how much of the run is
-  done.
+- While it runs, its notice at the foot of the view names the step the model is on and
+  shows how much of the run is done.
 - **Cancel** stops a run inside the model it is on, not only between models.
 - Undo with **Make solid again**.
 
@@ -271,13 +271,13 @@ Part of [what Encrust can do](../features.md).
 - The hole's size, depth, taper and outline are the window's, kept after a restart, for
   whichever model you click; one picked model keeps its own plug gap, as in **Hollow**.
 - **Check drainage:** Encrust follows the air through every layer and finds every pocket
-  of resin with no way out, with a bar and Cancel, behind a wall as thin as a few hundredths
+  of resin with no way out, its progress and Cancel at the foot of the view, behind a wall as thin as a few hundredths
   of a millimetre. Pockets are painted in the view, and
   you can see through the model to find them.
 - **Drill a hole into each** pocket automatically, at its lowest point.
 - **Auto**, beside Check drainage, finds the holes itself in the picked models as they stand,
   hollowed, turned and lifted: a drain low on each pocket of trapped resin and a vent high on
   it, each kept only once a fresh scan shows the pocket empty, as `--drain-at auto` does. It
-  runs with a bar and Cancel; the holes are drilled as clicks drill them, with their plugs,
+  runs with its progress and Cancel at the foot of the view; the holes are drilled as clicks drill them, with their plugs,
   one undo takes them all back, and a pocket no hole can drain stays painted red.
 - Drain settings can be saved as presets too.

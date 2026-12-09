@@ -198,9 +198,7 @@ impl SlicerApp {
         };
         if written.to_send {
             let temporary = crate::network::is_temporary(&written.path);
-            self.machine
-                .network
-                .send(written.path, temporary, &mut self.machine.status);
+            self.machine.network.send(written.path, temporary);
         }
     }
 
@@ -354,13 +352,10 @@ pub fn open_by_what_it_is(window: &mut Window, file: Handed) {
                 });
         let status = &mut window.machine.status;
         if let Some(placement) = status.report("", placement) {
-            window.doc.imports.open_sliced(file, placement, status);
+            window.doc.imports.open_sliced(file, placement);
         }
     } else {
-        window
-            .doc
-            .imports
-            .open(file, &window.doc.plate, &mut window.machine.status);
+        window.doc.imports.open(file, &window.doc.plate);
     }
 }
 

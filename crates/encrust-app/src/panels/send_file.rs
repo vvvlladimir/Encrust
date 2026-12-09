@@ -43,7 +43,7 @@ pub fn send_file(machine: &mut Machine) {
     };
     match refused {
         Some(why) => machine.status = Status::Error(why),
-        None => machine.network.send(path, false, &mut machine.status),
+        None => machine.network.send(path, false),
     }
 }
 

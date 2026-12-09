@@ -1,9 +1,7 @@
 use egui::{Rect, Ui};
 
-use crate::i18n::tr;
 use crate::ui::theme;
 use crate::ui::theme::motion;
-use crate::ui::widgets::{secondary_button, tone};
 
 /// The bar of a running job: filled to `fraction` where it is known, and running on its
 /// own where it is not, which is a job that cannot honestly count its work.
@@ -49,27 +47,3 @@ pub fn progress_bar_of(ui: &mut Ui, fraction: Option<f32>, height: f32) {
 /// the sheen keeps.
 const RUNNING_SHARE: f32 = 0.3;
 const SHEEN_ALPHA: f32 = 0.25;
-
-/// What a tool is busy with and the bar of its run, and where the run can be stopped a way
-/// to stop it. `step` is the step in words and the share done, for a run that counts; the
-/// bar runs without a share for one that does not. Answers whether it was asked to stop.
-pub fn busy(ui: &mut Ui, label: &str, step: Option<(&str, f32)>, stoppable: bool) -> bool {
-    let share = step.map(|(_, share)| share);
-    run(ui, label, share, step.map(|(words, _)| words), stoppable)
-}
-
-/// A run that tells its step: `what` above the bar, in words, then the bar filled to `share`
-/// or running on its own for a run that does not count, and where the run can be stopped a
-/// way to stop it. Answers whether it was asked to stop.
-pub fn step_bar(ui: &mut Ui, what: &str, share: Option<f32>, stoppable: bool) -> bool {
-    run(ui, what, share, None, stoppable)
-}
-
-fn run(ui: &mut Ui, what: &str, share: Option<f32>, step: Option<&str>, stoppable: bool) -> bool {
-    tone(ui, what, theme::colors().text_mid);
-    progress_bar(ui, share);
-    if let Some(step) = step {
-        tone(ui, step, theme::colors().text_low);
-    }
-    stoppable && secondary_button(ui, crate::ui::icon::CANCEL, &tr!("common-cancel")).clicked()
-}

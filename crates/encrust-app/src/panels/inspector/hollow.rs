@@ -5,13 +5,12 @@ use printer_profiles::Kind;
 use super::presets;
 use super::scope::{self, Scoped};
 use crate::i18n::tr;
-use crate::job::HollowJob;
 use crate::panels::Window;
 use crate::state::{Doc, Tools};
 use crate::ui::{
     Segment, Segmented, blocked_hover, describe, hint, icon, inset, nested, notice, number_row,
-    primary_button, progress_bar, readings, secondary_button, section, section_with_switch,
-    step_bar, subheading, switch, theme, tone,
+    primary_button, readings, secondary_button, section, section_with_switch, subheading, switch,
+    theme, tone,
 };
 use crate::workspace::Tool;
 
@@ -123,9 +122,9 @@ fn thin(ui: &mut egui::Ui, tools: &mut Tools) {
 /// What the last drainage check found, where the cavity it was found in is. The check
 /// itself and the holes are the Drain tool's; see ADR 0190, 0198.
 fn drainage(ui: &mut egui::Ui, window: &mut Window) {
-    if let Some(job) = &window.tools.drain.job {
+    if window.tools.drain.job.is_some() {
         subheading(ui, &tr!("hollow-drainage"));
-        step_bar(ui, &tr!("hollow-looking"), job.fraction(), false);
+        hint(ui, &tr!("hollow-looking"));
         return;
     }
 
@@ -360,42 +359,17 @@ fn blockers(ui: &mut egui::Ui, window: &mut Window) {
     }
 }
 
-/// The Hollow button, or the progress of the run that is going.
+/// The Hollow button, held while a run is under way.
 pub fn action(ui: &mut egui::Ui, window: &mut Window) {
-    match window.tools.hollow.job.as_ref() {
-        Some(job) => running(ui, job),
-        None => start(ui, window),
-    }
-}
-
-fn start(ui: &mut egui::Ui, window: &mut Window) {
-    let blocked = (window.tools.hollow.blocker(&window.doc.scene))
+    let hollow = &window.tools.hollow;
+    let blocked = (hollow.job.as_ref().map(|_| tr!("hollow-hollowing")))
+        .or_else(|| hollow.blocker(&window.doc.scene))
         .or_else(|| crate::prepare::holding(window.tools));
     let button = primary_button(ui, &tr!("hollow-hollow"), blocked.is_none());
     if blocked_hover(button, blocked).clicked() {
         let started = window.tools.hollow.start(&window.doc.scene);
-        window
-            .machine
-            .status
-            .report(&tr!("hollow-hollowing"), started);
+        window.machine.status.started(started);
     }
-}
-
-/// The progress bar and the cancel button of the run that is going. The Drain tool shows
-/// it too, since a channel dug into a hollow model runs the shell again.
-pub(super) fn running(ui: &mut egui::Ui, job: &HollowJob) {
-    tone(ui, &job.label(), theme::colors().text_mid);
-    progress_bar(ui, job.fraction());
-    if let Some(models) = job.models() {
-        tone(ui, &models, theme::colors().text_low);
-    }
-
-    ui.add_space(theme::NOTE_GAP);
-    ui.add_enabled_ui(!job.is_cancelling(), |ui| {
-        if secondary_button(ui, icon::CANCEL, &tr!("common-cancel")).clicked() {
-            job.cancel();
-        }
-    });
 }
 
 /// What the plate is carrying now, and the one way back to a solid model.

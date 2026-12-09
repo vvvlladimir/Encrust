@@ -6,13 +6,12 @@ use super::scope::{self, Scoped};
 use crate::drain::Placing;
 use crate::i18n::tr;
 use crate::panels::Window;
-use crate::panels::inspector::hollow;
 use crate::scene::ObjectId;
 use crate::state::Tools;
 use crate::ui::{
     Inline, Segment, Segmented, count_row, describe, figure_line, hint, icon, inline_button, inset,
     notice, number_row, primary_button, primary_with_companion, secondary_button, section,
-    status_dot, step_bar, theme, tone,
+    status_dot, theme, tone,
 };
 
 /// Per point of drag, in millimetres for the sizes and hundredths for the taper.
@@ -71,9 +70,6 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
             outline(ui, window.tools);
         });
         placed(ui, window);
-        if let Some(job) = window.tools.hollow.job.as_ref() {
-            hollow::running(ui, job);
-        }
     });
     section(ui, &tr!("drain-plugs"), None, |ui| {
         describe(ui, &tr!("drain-plugs-note"));
@@ -109,31 +105,11 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
         }
         return;
     }
-    if !running(ui, window) {
-        check_and_auto(ui, window);
-    }
+    check_and_auto(ui, window);
 }
 
-/// The bar and Cancel of the check or the search going; answers whether one is.
-fn running(ui: &mut egui::Ui, window: &mut Window) -> bool {
-    let drain = &mut window.tools.drain;
-    let status = &mut window.machine.status;
-    if let Some(job) = &drain.job {
-        if step_bar(ui, &tr!("hollow-looking"), job.fraction(), true) {
-            drain.cancel(status);
-        }
-        return true;
-    }
-    if let Some(job) = &drain.auto {
-        if step_bar(ui, &tr!("drain-auto-looking"), Some(job.fraction()), true) {
-            drain.cancel_auto(status);
-        }
-        return true;
-    }
-    false
-}
-
-/// Check drainage, and Auto beside it; off with nothing on the plate or while Prepare runs.
+/// Check drainage, and Auto beside it; off with nothing on the plate, while either runs or
+/// while Prepare does.
 fn check_and_auto(ui: &mut egui::Ui, window: &mut Window) {
     let layer_height_mm = core_engine::ANALYSIS_LAYER_MM;
     let label = if window.tools.drain.checked {
@@ -141,7 +117,10 @@ fn check_and_auto(ui: &mut egui::Ui, window: &mut Window) {
     } else {
         tr!("drain-check")
     };
-    let held = crate::prepare::holding(window.tools);
+    let drain = &window.tools.drain;
+    let running = (drain.job.as_ref().map(|_| tr!("hollow-looking")))
+        .or_else(|| drain.auto.as_ref().map(|_| tr!("drain-auto-looking")));
+    let held = running.or_else(|| crate::prepare::holding(window.tools));
     let enabled = !window.doc.scene.is_empty() && held.is_none();
     let (check, auto) = primary_with_companion(
         ui,
@@ -152,10 +131,7 @@ fn check_and_auto(ui: &mut egui::Ui, window: &mut Window) {
     let check = check.on_hover_text(tr!("drain-check-tooltip"));
     if check.on_disabled_hover_text(why.clone()).clicked() {
         let started = window.tools.drain.start(&window.doc.scene, layer_height_mm);
-        window
-            .machine
-            .status
-            .report(&tr!("drain-checking"), started);
+        window.machine.status.started(started);
     }
     let auto = auto.on_hover_text(tr!("drain-auto-tooltip"));
     if auto.on_disabled_hover_text(why).clicked() {
@@ -163,10 +139,7 @@ fn check_and_auto(ui: &mut egui::Ui, window: &mut Window) {
             .tools
             .drain
             .start_auto(&window.doc.scene, layer_height_mm);
-        window
-            .machine
-            .status
-            .report(&tr!("drain-auto-looking"), started);
+        window.machine.status.started(started);
     }
 }
 
@@ -331,9 +304,7 @@ fn placed(ui: &mut egui::Ui, window: &mut Window) {
 /// A channel or walled hole dug or cleared on a hollow model moves the sleeve its cavity keeps
 /// off it, so the shell is built again on the spot rather than left open into the pipe.
 pub(in crate::panels) fn rebuild_around_cuts(window: &mut Window) {
-    if window.tools.hollow.rebuild(&window.doc.scene) {
-        window.machine.status = crate::status::Status::Info(tr!("drain-rehollowing"));
-    }
+    window.tools.hollow.rebuild(&window.doc.scene);
 }
 
 /// What the last check found: every pocket of resin with no way out, and the holes that

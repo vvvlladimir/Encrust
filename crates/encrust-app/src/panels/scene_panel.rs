@@ -256,10 +256,7 @@ fn rows(ui: &mut egui::Ui, window: &mut Window) {
         }
         Some((id, Clicked::Repair)) => {
             let state = window.tools.repair.state.plain();
-            window
-                .doc
-                .repairs
-                .start(scene, id, state, &mut window.machine.status);
+            window.doc.repairs.start(scene, id, state);
         }
         Some((id, Clicked::FlyToMeeting)) => {
             window.doc.meeting.fly_to(scene, |ids| ids.contains(&id))

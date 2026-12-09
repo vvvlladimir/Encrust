@@ -301,10 +301,7 @@ fn keeps_resin(ui: &mut egui::Ui, window: &mut Window, issues: &[PlateIssue]) {
             .tools
             .drain
             .start_auto_on(scene, &sealed, layer_height_mm);
-        window
-            .machine
-            .status
-            .report(&tr!("drain-auto-looking"), started);
+        window.machine.status.started(started);
     }
 }
 

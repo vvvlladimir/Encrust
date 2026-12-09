@@ -929,16 +929,12 @@ check-removed =
 
 prepare-row-tooltip = Prepares { $scope } for print.
 prepare-row-recipe = The recipe that Prepare for print uses
+# Over the held run square while a run waits; Continue and End are in its notice.
+prepare-row-waiting = Prepare for print waits: continue or end it in its notice.
 # Group names in the list of recipes.
 prepare-row-built-in = Built-in
 prepare-row-yours = Yours
 prepare-row-edit-recipes = Edit recipes
-# Tooltips of the row's buttons while a run waits.
-prepare-row-continue = Continue to the next step
-prepare-row-retry = Retry the failed step and continue
-prepare-row-end = Stop here and keep the plate as it is now
-# What a waiting run's box says: the recipe's step it waits at, and why.
-prepare-row-waits-at = Step { $number }: { $why }
 
 ## panels/plate_summary.rs
 
@@ -1183,7 +1179,6 @@ relief-textures =
         [1] Texture
        *[other] { $count } textures
     }
-relief-pressing = Pressing...
 relief-cancelled = Pressing cancelled
 relief-press = Press it in
 relief-pressing-status = Pressing the relief
@@ -1992,9 +1987,7 @@ slice-start-print = Start print
 slice-saved-instead = { $why }; the file will be saved instead.
 slice-cannot-send = cannot slice the stack to send
 slice-slicing = Slicing
-slice-all-started = Slicing { $count } plates beside { $path }
 slice-cannot-slice-into = cannot slice into { $path }
-slice-slicing-into = Slicing into { $path }
 
 ## slicing.rs
 
@@ -2228,7 +2221,6 @@ drain-dug =
 drain-check-again = Check again
 drain-check = Check drainage
 drain-check-tooltip = Cuts the plate and follows the air through it, looking for resin with no way out.
-drain-checking = Checking drainage
 drain-cancelled = Drainage check cancelled
 # A word in the tight companion button beside Check drainage: drills the holes found for you.
 drain-auto = Auto
@@ -2268,7 +2260,6 @@ drain-clear-cuts =
         [one] Clear { $count } cut
        *[other] Clear { $count } cuts
     }
-drain-rehollowing = Hollowing again around the channels and walled holes
 drain-nothing-trapped = Nothing is trapped: the resin can get out of every model on the plate.
 drain-not-checked = Not checked yet
 drain-not-checked-why = Check finds the cavities resin cannot leave.
@@ -2383,6 +2374,12 @@ notice-drain-stopped = Stopped: the holes stay, cut approximately, and the new o
 notice-preparing = Preparing for print: { $step }
 # Moves a paused Prepare for print on to its next step.
 notice-prepare-continue = Continue
+# Tries the failed step of a waiting Prepare for print again and goes on.
+notice-prepare-retry = Retry
+# Tooltip of the close square on a waiting Prepare for print's notice.
+notice-prepare-end = Stop here and keep the plate as it is now
+# A waiting run's notice. $number is the recipe's step it waits at, $why the reason it waits.
+notice-prepare-waits-at = Step { $number }: { $why }
 notice-broken-one = { $name } is broken
 notice-broken-several = { $count } models on this plate are broken
 notice-repair = Repair
@@ -2616,7 +2613,6 @@ controls-camera = Camera stream
 
 ## import.rs
 
-import-opening = Opening { $path }
 import-and-more = { $first }, and { $count } more
 import-cancelled = Opening cancelled
 import-no-extension = { $name } has no file extension
@@ -2713,7 +2709,6 @@ repair-bridge = Bridge
 repair-pick-faces-first = Pick faces with the brush first.
 repair-pick-two-edges = Pick two open edges first.
 repair-editing = Changing the faces
-edit-editing = Changing the faces of { $name }
 edit-flipped =
     { $count ->
         [one] Turned { $count } face of { $name }
@@ -2817,7 +2812,8 @@ app-cannot-build-preview = cannot build the layer preview
 job-thread-stopped-hollowing = the hollowing thread stopped without finishing
 hollow-no-room = the wall is too thick to leave room for a cavity inside the model
 job-hollow-stopping = Stopping...
-job-hollow-progress = Hollowing model { $index } of { $total }
+# The model of a plate being hollowed, then the step it is in.
+job-hollow-model-step = Model { $index } of { $total }: { $step }
 job-step-preparing = Checking the model
 job-step-seeding = Measuring the surface
 job-step-carrying = Building the field
@@ -2861,7 +2857,6 @@ job-orient-none = the search found no orientation
 ## job/place.rs
 
 job-thread-stopped-support = the support thread stopped without finishing
-job-placing = Placing supports, { $percent } %
 printer-printing-file = { $state }, { $file }, { $percent }%
 job-cutting-plate = Cutting the plate...
 
@@ -2891,7 +2886,6 @@ job-thread-stopped-drainage = the drainage thread stopped without finishing
 ## job/repair.rs
 
 job-thread-stopped-repair = the repair thread stopped without finishing
-job-repairing = Repairing { $name }
 
 ## arrange.rs
 

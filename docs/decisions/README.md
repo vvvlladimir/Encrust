@@ -345,8 +345,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0403](0403-a-recipe-orders-and-conditions-the-steps-prepare-runs.md) | A recipe orders and conditions the steps Prepare runs | Proposed |
 | [0404](0404-keep-thin-parts-solid-by-opening-the-model.md) | Keep thin parts solid by opening the model with a ball | Proposed |
 | [0405](0405-a-users-recipe-is-kept-in-the-profile-store.md) | Keep a user's recipe in the profile store, and look recipes up in core-recipe | Proposed |
-| [0406](0406-prepare-for-print-stands-over-the-plate-card.md) | Stand Prepare for print over the plate card as a recipe and a run | Proposed |
-| [0407](0407-a-failed-or-paused-recipe-waits-with-the-plate-free.md) | Wait at a recipe's pause or failed step with the plate given back to the user | Proposed |
+| [0406](0406-prepare-for-print-stands-over-the-plate-card.md) | Stand Prepare for print over the plate card as a recipe and a run | Proposed; amended by 0482 |
+| [0407](0407-a-failed-or-paused-recipe-waits-with-the-plate-free.md) | Wait at a recipe's pause or failed step with the plate given back to the user | Proposed; amended by 0482 |
 | [0408](0408-ship-two-built-in-recipes-prepare-and-miniatures.md) | Ship two built-in recipes: prepare and miniatures | Proposed; amended by 0410 |
 | [0303](0303-exact-booleans-live-in-core-csg-over-boolmesh.md) | Do exact mesh booleans in `core-csg`, over `boolmesh` | Accepted; amended by 0315 |
 | [0314](0314-a-solid-is-readied-on-every-core.md) | Ready a solid for the engine on every core | Accepted |
@@ -490,7 +490,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0155](0155-the-broker-and-the-file-server-are-written-here.md) | The broker and the file server are written here | Accepted |
 | [0182](0182-sending-is-a-crate-both-front-ends-share-and-a-browser-downloads.md) | Sending is a crate both front ends share, and a browser downloads | Accepted |
 | [0262](0262-discovery-asks-every-interface-and-the-window-watches-each-printer.md) | Ask every interface for printers, and watch each printer the window lists | Accepted |
-| [0263](0263-the-window-drives-the-printer-and-its-notices-stand-at-the-foot.md) | Let the window drive a printer, and stack its notices at the foot of the stage | Accepted; amended by 0264 |
+| [0263](0263-the-window-drives-the-printer-and-its-notices-stand-at-the-foot.md) | Let the window drive a printer, and stack its notices at the foot of the stage | Accepted; amended by 0264, 0482 |
 | [0264](0264-a-ring-in-the-top-bar-and-one-row-in-export.md) | Put a ring for the current printer in the top bar, and leave Export one row | Accepted; amended by 0265 |
 | [0265](0265-a-printer-profile-lists-its-printers-on-the-network.md) | A printer profile lists the printers of its model on the network | Accepted |
 
@@ -567,6 +567,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0462](0462-the-window-lists-agents-and-shows-each-job-on-its-own-plate.md) | The window lists its agents and shows each job on a plate of its own | Accepted |
 | [0464](0464-an-orientation-search-is-kept-on-disk-by-what-it-was-asked.md) | Keep an orientation search on disk by the hash of what it was asked | Accepted |
 | [0465](0465-a-chat-client-is-answered-short-by-one-encrust-serve-that-keeps-each-step.md) | Answer a chat client short, from one `encrust serve` that keeps each step by its hash | Accepted |
+| [0482](0482-a-job-shows-its-progress-only-at-the-stages-foot.md) | Show a job's progress and Cancel only in the notice stack at the stage's foot | Proposed |
 
 ### Replaced outright
 

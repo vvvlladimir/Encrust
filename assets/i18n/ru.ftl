@@ -951,13 +951,10 @@ check-removed =
 
 prepare-row-tooltip = Готовит к печати { $scope }.
 prepare-row-recipe = Рецепт, по которому идёт подготовка к печати
+prepare-row-waiting = Подготовка к печати ждёт: продолжите или завершите её в уведомлении.
 prepare-row-built-in = Стандартные
 prepare-row-yours = Ваши
 prepare-row-edit-recipes = Изменить рецепты
-prepare-row-continue = Перейти к следующему шагу
-prepare-row-retry = Повторить шаг с ошибкой и продолжить
-prepare-row-end = Остановиться и оставить платформу как сейчас
-prepare-row-waits-at = Шаг { $number }: { $why }
 
 ## panels/plate_summary.rs
 
@@ -1207,7 +1204,6 @@ relief-textures =
         [few] { $count } текстуры
        *[many] { $count } текстур
     }
-relief-pressing = Вдавливание…
 relief-cancelled = Вдавливание отменено
 relief-press = Вдавить
 relief-pressing-status = Вдавливание рельефа
@@ -2010,9 +2006,7 @@ slice-start-print = Начать печать
 slice-saved-instead = { $why }; вместо отправки файл будет сохранён на диск.
 slice-cannot-send = не удалось нарезать набор слоёв для отправки
 slice-slicing = Нарезка
-slice-all-started = Нарезка платформ ({ $count }) рядом с { $path }
 slice-cannot-slice-into = не удалось нарезать в { $path }
-slice-slicing-into = Нарезка в { $path }
 
 ## slicing.rs
 
@@ -2258,7 +2252,6 @@ drain-dug =
 drain-check-again = Проверить снова
 drain-check = Проверить дренаж
 drain-check-tooltip = Нарезает платформу на слои и прослеживает путь воздуха, чтобы найти смолу без выхода.
-drain-checking = Проверка дренажа
 drain-cancelled = Проверка дренажа отменена
 drain-auto = Авто
 drain-auto-tooltip = Ищет дренажное и вентиляционное отверстия для каждого кармана запертой смолы в выбранных моделях и сверлит те, через которые, по повторной проверке, смола действительно вытекает.
@@ -2301,7 +2294,6 @@ drain-clear-cuts =
         [few] Убрать { $count } выреза
        *[many] Убрать { $count } вырезов
     }
-drain-rehollowing = Повторное создание полости вокруг каналов и отверстий со стенкой
 drain-nothing-trapped = Ничего не заперто: смола может вытечь из каждой модели на платформе.
 drain-not-checked = Ещё не проверялось
 drain-not-checked-why = Проверка находит полости, из которых смола не вытечет.
@@ -2414,6 +2406,9 @@ notice-drain-plugs = { $count ->
 notice-drain-stopped = Остановлено: отверстия остаются, вырезанные приближённо, а новые остаются без пробок.
 notice-preparing = Подготовка к печати: { $step }
 notice-prepare-continue = Продолжить
+notice-prepare-retry = Повторить
+notice-prepare-end = Остановиться и оставить платформу как сейчас
+notice-prepare-waits-at = Шаг { $number }: { $why }
 notice-broken-one = { $name } повреждена
 notice-broken-several =
     { $count ->
@@ -2656,7 +2651,6 @@ controls-camera = Поток с камеры
 
 ## import.rs
 
-import-opening = Открытие { $path }
 import-and-more = { $first } и ещё { $count }
 import-cancelled = Открытие отменено
 import-no-extension = у { $name } нет расширения файла
@@ -2761,7 +2755,6 @@ repair-bridge = Соединить
 repair-pick-faces-first = Сначала выберите грани кистью.
 repair-pick-two-edges = Сначала выберите два открытых ребра.
 repair-editing = Изменение граней
-edit-editing = Изменение граней: { $name }
 edit-flipped =
     { $count ->
         [one] Развёрнута { $count } грань { $name }
@@ -2869,7 +2862,7 @@ app-cannot-build-preview = не удалось построить предпро
 job-thread-stopped-hollowing = поток создания полости остановился, не закончив
 hollow-no-room = стенка слишком толстая, и полости внутри модели не остаётся места
 job-hollow-stopping = Остановка…
-job-hollow-progress = Создание полости: модель { $index } из { $total }
+job-hollow-model-step = Модель { $index } из { $total }: { $step }
 job-step-preparing = Проверка модели
 job-step-seeding = Измерение поверхности
 job-step-carrying = Построение поля
@@ -2913,7 +2906,6 @@ job-orient-none = поиск не нашёл ни одной ориентаци�
 ## job/place.rs
 
 job-thread-stopped-support = поток поддержек остановился, не закончив
-job-placing = Расстановка поддержек, { $percent } %
 printer-printing-file = { $state }, { $file }, { $percent }%
 job-cutting-plate = Нарезка платформы…
 
@@ -2943,7 +2935,6 @@ job-thread-stopped-drainage = поток проверки дренажа ост�
 ## job/repair.rs
 
 job-thread-stopped-repair = поток починки остановился, не закончив
-job-repairing = Починка { $name }
 
 ## arrange.rs
 

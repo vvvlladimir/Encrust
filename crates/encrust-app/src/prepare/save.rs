@@ -75,7 +75,6 @@ impl Saving {
             slicing.send_when_written();
         }
         self.started = true;
-        machine.status = Status::Info(tr!("slice-slicing-into", path = path));
         None
     }
 }

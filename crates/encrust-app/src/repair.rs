@@ -130,14 +130,13 @@ impl Repairs {
     ///
     /// The mesh is replaced by the repaired one, so supports, a cavity and a texture
     /// placed on the model before this go with the mesh they were made for.
-    pub fn start(&mut self, scene: &Scene, id: ObjectId, state: RepairState, status: &mut Status) {
+    pub fn start(&mut self, scene: &Scene, id: ObjectId, state: RepairState) {
         if self.jobs.iter().any(|(job, _)| job.id() == id) {
             return;
         }
         let Some((job, taken)) = spawn(scene, id, state) else {
             return;
         };
-        *status = Status::Info(job.label());
         if self.jobs.is_empty() {
             self.started = 0;
         }

@@ -32,25 +32,12 @@ pub struct Imports {
 
 impl Imports {
     /// Starts opening a mesh. The one way a model reaches the plate.
-    pub fn open(&mut self, file: Handed, plate: &BuildPlate, status: &mut Status) {
-        *status = Status::Info(tr!(
-            "import-opening",
-            path = file.path().display().to_string()
-        ));
+    pub fn open(&mut self, file: Handed, plate: &BuildPlate) {
         self.jobs.push(ImportJob::spawn(file, plate.clone()));
     }
 
     /// Starts building a sliced file back into a model, its panel lying as `placement` says.
-    pub fn open_sliced(
-        &mut self,
-        file: Handed,
-        placement: crate::sliced::Placement,
-        status: &mut Status,
-    ) {
-        *status = Status::Info(tr!(
-            "import-opening",
-            path = file.path().display().to_string()
-        ));
+    pub fn open_sliced(&mut self, file: Handed, placement: crate::sliced::Placement) {
         self.jobs.push(ImportJob::spawn_sliced(file, placement));
     }
 
@@ -110,7 +97,6 @@ impl Imports {
             }
         });
 
-        let reported = !opened.is_empty();
         for (path, on_disk, outcome) in opened {
             match outcome {
                 ImportOutcome::Opened(imported) => {
@@ -126,10 +112,6 @@ impl Imports {
             }
         }
 
-        // What just finished is the news; the ones still reading say so on a later frame.
-        if !reported && let Some(label) = self.label() {
-            *status = Status::Info(label);
-        }
         self.is_busy()
     }
 }

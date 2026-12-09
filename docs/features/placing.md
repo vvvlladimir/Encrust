@@ -38,12 +38,12 @@ last run turned them, it stands each the next good way that search found instead
 searching again, as Auto-orient pressed again does. A recipe's other steps run as their tools do: `check` measures the
 layers as Check does and, by its `retry`, supports the islands again; `arrange` is Arrange
 plate; `save` writes the file as Slice to does, and sends it on to the printer when asked;
-`pause` waits the same way, the plate yours to change, for **Continue** or **End**, even when every
-step before it was skipped; the row names the step it waits at. The
-recipe's box in the row names the step under way and the share done, filling as it goes,
-or why the run waits; in Preview, where the row is not shown, a notice does. **Cancel**
-beside it stops a step under way and puts the plate back as the run, or its last
-**Continue**, found it, and one undo takes a finished run back. While a step runs the
+`pause` waits the same way, the plate yours to change, for **Continue** or **End**, even
+when every step before it was skipped. A notice at the foot of the view names the step
+under way and the share done, or why the run waits, with **Continue**, or **Retry** after a
+failed step, and **End**; the row is held until the run ends. **Cancel** on the notice stops
+a step under way and puts the plate back as the run, or its last **Continue**, found it,
+and one undo takes a finished run back. While a step runs the
 tools' own Auto-orient, Repair, Hollow, Check drainage, Auto and Grow wait. A recipe of yours that no longer reads or passes its check cannot be started, and
 its run button says why. **Settings → Recipes** lists every recipe, the built-in ones
 first: a built-in one opens to read and **Duplicate** makes a copy of your own, and **New
@@ -67,7 +67,7 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   plate-wide **Auto-orient plate** uses the same preset. The preset resets to auto when
   the window reopens; **Clean surface** and the brush size are remembered and undone with
   the other tool settings.
-- The search shows its step over a bar and **Cancel**: first it scores the ways to stand,
+- The search shows its step at the foot of the view, with **Cancel**: first it scores the ways to stand,
   then prints the best of them to compare, on the printer chosen or, with none, on the standard
   Elegoo Saturn 4 Ultra. Cancel leaves the models as they stand.
 - **Clean surface**, a switch under the presets, works with any of them: of the poses that

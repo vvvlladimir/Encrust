@@ -150,11 +150,23 @@ impl HollowJob {
         })
     }
 
-    /// What the model in hand is going through.
+    /// What the model in hand is going through, and which of a plate's models it is.
     pub fn label(&self) -> String {
         if self.is_cancelling() {
             return tr!("job-hollow-stopping");
         }
+        match self.total > 1 {
+            true => tr!(
+                "job-hollow-model-step",
+                index = (self.done + 1).min(self.total),
+                total = self.total,
+                step = self.step()
+            ),
+            false => self.step(),
+        }
+    }
+
+    fn step(&self) -> String {
         match self
             .progress
             .read()
@@ -178,17 +190,6 @@ impl HollowJob {
                 tr!("job-hollow-shaping")
             }
         }
-    }
-
-    /// Which model of a plate is in hand, when there is more than one.
-    pub fn models(&self) -> Option<String> {
-        (self.total > 1).then(|| {
-            tr!(
-                "job-hollow-progress",
-                index = (self.done + 1).min(self.total),
-                total = self.total
-            )
-        })
     }
 }
 
@@ -485,14 +486,13 @@ mod tests {
         let job = job(0, 1);
         assert_eq!(job.fraction(), Some(0.0));
         assert_eq!(job.label(), "Checking the model");
-        assert_eq!(job.models(), None);
     }
 
     #[test]
     fn a_plate_of_models_counts_the_one_in_hand() {
         let job = job(1, 4);
         assert_eq!(job.fraction(), Some(0.25));
-        assert_eq!(job.models().as_deref(), Some("Hollowing model 2 of 4"));
+        assert_eq!(job.label(), "Model 2 of 4: Checking the model");
     }
 
     #[test]

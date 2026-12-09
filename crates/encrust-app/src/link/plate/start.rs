@@ -224,7 +224,7 @@ fn start_repair(
         ..RepairState::default()
     };
     let (repairs, scene) = (&mut window.doc.repairs, &window.doc.scene);
-    repairs.start(scene, object, state, &mut window.machine.status);
+    repairs.start(scene, object, state);
     Ok(Some(object))
 }
 
@@ -236,7 +236,7 @@ fn start_mend(
 ) -> Result<Option<ObjectId>, String> {
     let asked = MendAsked::of(edit).ok_or_else(|| no_object(object))?;
     let (hand, scene) = (&mut window.doc.repairs.hand, &window.doc.scene);
-    if !hand.mend(scene, object, asked, &mut window.machine.status) {
+    if !hand.mend(scene, object, asked) {
         return Err(no_object(object));
     }
     Ok(Some(object))
