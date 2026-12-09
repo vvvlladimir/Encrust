@@ -25,6 +25,7 @@ pub struct Waits {
 
 /// The three rests of one block of layers, seconds each.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Rests {
     pub before_lift_s: f32,
     pub after_lift_s: f32,
@@ -164,5 +165,12 @@ mod tests {
         .expect("valid waits");
         assert_eq!(waits.rests_of_block_s(true), [1.0, 2.0, 3.0]);
         assert_eq!(waits.rests_s(), [4.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn a_bottom_table_stating_one_rest_leaves_the_others_zero() {
+        let waits: Waits = toml::from_str("mode = \"rest\"\n[bottom]\nbefore_lift_s = 2.0")
+            .expect("a partial bottom table loads as a partial [waits] does");
+        assert_eq!(waits.rests_of_block_s(true), [2.0, 0.0, 0.0]);
     }
 }

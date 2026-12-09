@@ -1,7 +1,7 @@
 use core_format::{
     ChituPeel, FormatError, LayerEntry, OpenFile, PrinterTuning, ReadSeek, Reads, SlicedFile,
-    SlicedFileReader, layer_in_range, panel_in_range, read_rgb15_preview, stated_pwm, stated_rests,
-    stated_rests_by_block, stated_speed_mm_min, stated_wait_s,
+    SlicedFileReader, layer_in_range, panel_in_range, read_rgb15_preview, stated_bottom_rests,
+    stated_pwm, stated_rests, stated_speed_mm_min, stated_wait_s,
 };
 use core_raster::Run;
 
@@ -339,7 +339,7 @@ fn with_bottom_rests<S: ReadSeek>(
         && let (Some(waits), Some(first)) = (stated.waits, rows.first())
         && let Some(bottom_s) = read_layer_rests(reads, table, first.offset)?
     {
-        stated.waits = stated_rests_by_block(bottom_s, waits.rests_s()).or(Some(waits));
+        stated.waits = Some(stated_bottom_rests(waits, bottom_s));
     }
     Ok(stated)
 }
@@ -359,7 +359,7 @@ fn read_layer_rests<S: ReadSeek>(
         return Ok(None);
     };
     reads.seek_to(block_at + 0x44)?;
-    Ok(Some([reads.f32_le()?, reads.f32_le()?, reads.f32_le()?]))
+    Ok(Some(reads.f32s_le()?))
 }
 
 /// A Chitu file with its table read and its masks still in it.

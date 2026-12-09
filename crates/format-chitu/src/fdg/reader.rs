@@ -208,9 +208,9 @@ fn read_motion<S: ReadSeek>(
         lift,
         lift_speed,
         retract_speed,
-    ] = f32s(reads)?;
+    ] = reads.f32s_le()?;
     reads.seek_to(at.second_stage)?;
-    let second_stage = f32s(reads)?;
+    let second_stage = reads.f32s_le()?;
 
     reads.seek_to(TRANSITION)?;
     let transition_layers = Some(reads.u16_le()?);
@@ -253,14 +253,6 @@ pub(crate) fn expect_magic<S: ReadSeek>(
     Ok(())
 }
 
-fn f32s<S: ReadSeek, const N: usize>(reads: &mut Reads<S>) -> Result<[f32; N], FormatError> {
-    let mut values = [0.0; N];
-    for value in &mut values {
-        *value = reads.f32_le()?;
-    }
-    Ok(values)
-}
-
 /// The rests the first layer past the bottom block states, and the bottom block's from its
 /// first layer where they differ; the last layer's where every layer is a bottom one.
 fn read_waits<S: ReadSeek>(
@@ -293,7 +285,7 @@ fn read_rests<S: ReadSeek>(
         return Ok(None);
     };
     reads.seek_to(entry.offset - RESTS_BEFORE_DATA)?;
-    Ok(Some([reads.f32_le()?, reads.f32_le()?, reads.f32_le()?]))
+    Ok(Some(reads.f32s_le()?))
 }
 
 fn read_table<S: ReadSeek>(

@@ -54,15 +54,30 @@ pub fn stated_rests(before_lift_s: f32, after_lift_s: f32, after_retract_s: f32)
 /// before lift, after lift, after retract; resting where any is a wait at all.
 pub fn stated_rests_by_block(bottom_s: [f32; 3], normal_s: [f32; 3]) -> Option<Waits> {
     let [before, after_lift, after_retract] = normal_s;
-    let waits = stated_rests(before, after_lift, after_retract)?;
-    let bottom = bottom_s.map(stated_wait_s);
-    let bottom = Rests::from_s([bottom[0]?, bottom[1]?, bottom[2]?]);
-    let mode = if bottom.as_s().iter().sum::<f32>() > 0.0 {
+    stated_rests(before, after_lift, after_retract)
+        .map(|waits| stated_bottom_rests(waits, bottom_s))
+}
+
+/// `waits` with the bottom block's rests a container states apart; as they were where any
+/// of those is no wait at all.
+pub fn stated_bottom_rests(waits: Waits, bottom_s: [f32; 3]) -> Waits {
+    let [Some(before), Some(after_lift), Some(after_retract)] = bottom_s.map(stated_wait_s) else {
+        return waits;
+    };
+    let [normal_before, normal_after_lift, normal_after_retract] = waits.rests_s();
+    let mode = if before + after_lift + after_retract > 0.0 {
         WaitMode::Rest
     } else {
         waits.mode
     };
-    Some(Waits { mode, ..waits }.with_bottom(bottom))
+    Waits {
+        mode,
+        before_lift_s: normal_before,
+        after_lift_s: normal_after_lift,
+        after_retract_s: normal_after_retract,
+        bottom: None,
+    }
+    .with_bottom(Rests::from_s([before, after_lift, after_retract]))
 }
 
 #[cfg(test)]
@@ -107,7 +122,13 @@ mod tests {
         assert_eq!(waits.rests_s(), [0.0; 3]);
         let same = stated_rests_by_block([4.0, 5.0, 6.0], [4.0, 5.0, 6.0]).expect("waits");
         assert_eq!(same.bottom, None);
-        assert_eq!(stated_rests_by_block([-1.0, 0.0, 0.0], [0.0; 3]), None);
+        let bad_bottom = stated_rests_by_block([-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+        assert_eq!(
+            bad_bottom,
+            stated_rests(1.0, 0.0, 0.0),
+            "a bad bottom rest drops only the bottom's"
+        );
+        assert_eq!(stated_rests_by_block([0.0; 3], [-1.0, 0.0, 0.0]), None);
     }
 
     #[test]

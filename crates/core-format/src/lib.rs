@@ -60,8 +60,8 @@ pub use printer_profiles::exposure_for_mm;
 // crate states it in those types, through the bounds every importer of a resin shares.
 pub use printer_profiles::{
     Buffer, LayerPeel, Mirror, PrinterTuning, Rests, SecondStage, WaitMode, Waits,
-    stated_distance_mm, stated_pwm, stated_rests, stated_rests_by_block, stated_speed_mm_min,
-    stated_wait_s,
+    stated_bottom_rests, stated_distance_mm, stated_pwm, stated_rests, stated_rests_by_block,
+    stated_speed_mm_min, stated_wait_s,
 };
 
 // Runs are the format-neutral currency of a rasterised layer; they live in `core-raster`

@@ -1,7 +1,7 @@
 use core_format::{
     ChituPeel, FormatError, LayerEntry, OpenFile, PrinterTuning, ReadSeek, Reads, SlicedFile,
     SlicedFileReader, Thumbnail, chitu_layer_crypt, decode_rle7, layer_in_range, panel_in_range,
-    read_rgb15_preview, stated_pwm, stated_rests, stated_rests_by_block, stated_speed_mm_min,
+    read_rgb15_preview, stated_bottom_rests, stated_pwm, stated_rests, stated_speed_mm_min,
     stated_wait_s,
 };
 use core_raster::Run;
@@ -129,7 +129,7 @@ fn read_layers<S: ReadSeek>(
         if index == 0 {
             // Past the seven words of the layer's peel.
             reads.skip(7 * 4)?;
-            first_rests_s = Some([reads.f32_le()?, reads.f32_le()?, reads.f32_le()?]);
+            first_rests_s = Some(reads.f32s_le()?);
         }
         layers.push(LayerEntry {
             z_mm,
@@ -146,7 +146,7 @@ fn with_bottom_rests(mut facts: SlicedFile, first_rests_s: Option<[f32; 3]>) -> 
     if facts.bottom_layers > 0
         && let (Some(waits), Some(bottom_s)) = (facts.stated.waits, first_rests_s)
     {
-        facts.stated.waits = stated_rests_by_block(bottom_s, waits.rests_s()).or(Some(waits));
+        facts.stated.waits = Some(stated_bottom_rests(waits, bottom_s));
     }
     facts
 }

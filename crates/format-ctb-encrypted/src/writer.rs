@@ -335,8 +335,8 @@ fn put_slicer_info(set: &mut Settings, job: &PrintJob) {
 /// In the high byte whether the machine is to obey each definition, left clear for a
 /// stack the settings describe, transition ramp included.
 fn flags(job: &PrintJob) -> u32 {
-    let per_layer =
-        job.printer.firmware.per_layer_settings && (!job.exposure.is_empty() || !job.is_uniform());
+    let per_layer = job.printer.firmware.per_layer_settings
+        && (!job.exposure.is_empty() || job.material.waits.bottom_differs() || !job.is_uniform());
     CHITU_SLICER_FLAGS | u32::from(if per_layer { PER_LAYER_SETTINGS } else { 0 }) << 24
 }
 

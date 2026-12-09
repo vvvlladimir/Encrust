@@ -160,6 +160,15 @@ impl<S: ReadSeek> Reads<S> {
         Ok(f32::from_le_bytes(self.array()?))
     }
 
+    /// `N` little-endian floats in a row.
+    pub fn f32s_le<const N: usize>(&mut self) -> Result<[f32; N], FormatError> {
+        let mut values = [0.0; N];
+        for value in &mut values {
+            *value = self.f32_le()?;
+        }
+        Ok(values)
+    }
+
     /// A fixed-width field holding text, with its nul padding and any trailing blanks cut.
     ///
     /// Invalid bytes become the replacement character rather than an error: a name shown to

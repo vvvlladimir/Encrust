@@ -48,8 +48,8 @@ pub use printer::{
 pub use rebase::rebase;
 pub use standard::{STANDARD_PRINTER, machine_named};
 pub use stated::{
-    stated_distance_mm, stated_pwm, stated_rests, stated_rests_by_block, stated_speed_mm_min,
-    stated_wait_s,
+    stated_bottom_rests, stated_distance_mm, stated_pwm, stated_rests, stated_rests_by_block,
+    stated_speed_mm_min, stated_wait_s,
 };
 pub use store::{DirStore, ProfileStore};
 pub use support::{
