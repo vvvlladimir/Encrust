@@ -20,6 +20,7 @@ use core_plate::{
     Asked, LOOKS_UP, Noise, OrientGoal, OrientPreset, OrientSettings, Oriented, Phase, Pieces,
     Printed, Readings, Ruling, Watch, finalists, rank, rulings,
 };
+use core_volume::drilled;
 use printer_profiles::{BuildVolume, MaterialProfile, PrinterProfile};
 use rayon::prelude::*;
 
@@ -244,12 +245,13 @@ pub fn prove(
     );
     let steps = Pieces::start(watch, Phase::Proving, poses.len() * PRINT_STEPS)?;
     let shows = settings.clean_surface.then(|| Shows::of(printed));
+    let drilled = drilled_once(printed);
     let tried = poses
         .into_par_iter()
         .map(|pose| {
             let steps = Some(&steps);
             print_held(
-                printed,
+                (printed, drilled.as_ref()),
                 pose.rotation,
                 pose.on_plate,
                 trial,
@@ -354,7 +356,19 @@ pub fn print_out(
     trial: &Trial,
     shows: Option<&Shows>,
 ) -> Result<Printout, EngineError> {
-    print_held(printed, rotation, on_plate, trial, (None, None, shows))
+    print_held(
+        (printed, None),
+        rotation,
+        on_plate,
+        trial,
+        (None, None, shows),
+    )
+}
+
+/// What `printed` prints as with its cuts taken out exactly, once for every pose: a turn and a
+/// move do not change what a hole takes out, and the engine costs seconds on a large model.
+fn drilled_once(printed: &Printed) -> Option<Mesh> {
+    drilled(printed.shell.unwrap_or(printed.outer), printed.cuts?).ok()
 }
 
 /// `mesh` turned by `rotation`, and how far it then moves to stand centred on a plate `plate_mm`
@@ -371,9 +385,10 @@ fn turned_mid_plate(mesh: &Mesh, rotation: Quat, plate_mm: Vec2) -> Option<(Mesh
 }
 
 /// The same cured as coarse as `trial`, supports placed and islands counted as `print` prints;
-/// `steps` is told as each of the [`PRINT_STEPS`] ends, `shows` reads where contacts land.
+/// `steps` is told as each of the [`PRINT_STEPS`] ends, `shows` reads where contacts land, and
+/// `drilled` is the model already drilled, unturned, where it is.
 fn print_held(
-    printed: &Printed,
+    (printed, drilled): (&Printed, Option<&Mesh>),
     rotation: Quat,
     on_plate: bool,
     trial: &Trial,
@@ -423,7 +438,15 @@ fn print_held(
                 kept.touched(&stood.contacts, rotation, *now - *then)
             }),
     };
-    let model = on_its_supports(placed, cuts, stood);
+    let drilled = drilled.zip(moved).map(|(body, (now, then))| {
+        let stood_at = Transform {
+            translation: *now - *then,
+            rotation,
+            ..Transform::default()
+        };
+        Arc::new(transform_mesh(body, stood_at))
+    });
+    let model = on_its_supports(placed, (cuts, drilled), stood);
 
     let overflows = overflows(&model, &trial.printer.build_volume);
     let measured = Run::measuring(&plate_of(model.clone(), trial))?
@@ -441,15 +464,19 @@ fn print_held(
     })
 }
 
-/// `placed` with its `cuts` on what `stood` put under it, the raft apart so the cuts reach
-/// it and never a tree (ADR 0441).
-fn on_its_supports(placed: Mesh, cuts: Option<Mesh>, stood: Stood) -> Model {
+/// `placed` with its `cuts`, and itself `drilled` where it is, on what `stood` put under it,
+/// the raft apart so the cuts reach it and never a tree (ADR 0441).
+fn on_its_supports(
+    placed: Mesh,
+    (cuts, drilled): (Option<Mesh>, Option<Arc<Mesh>>),
+    stood: Stood,
+) -> Model {
     let solid = |mesh: Mesh| (!mesh.faces.is_empty()).then(|| Arc::new(mesh));
     Model {
         mesh: Arc::new(placed),
         transform: Transform::default(),
         cuts: cuts.map(Arc::new),
-        drilled: None,
+        drilled,
         supports: solid(stood.supports).into_iter().collect(),
         raft: stood.raft.and_then(solid),
     }
