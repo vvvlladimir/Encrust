@@ -69,6 +69,13 @@ fn placement_helpers_move_the_bounds_where_asked() {
 }
 
 #[test]
+fn centring_over_an_area_stands_the_bounds_in_its_middle() {
+    let bounds = Aabb::new(Vec3::new(2.0, 2.0, 5.0), Vec3::new(4.0, 6.0, 9.0));
+    let by = center_over_area(&bounds, Vec2::new(1.0, 2.0), Vec2::new(9.0, 6.0));
+    assert_eq!(by, Vec3::new(2.0, 0.0, 0.0), "middle (5, 4) less (3, 4)");
+}
+
+#[test]
 fn scale_then_rotate_then_translate() {
     let t = Transform::from_scale_rotation_translation(
         Vec3::splat(2.0),

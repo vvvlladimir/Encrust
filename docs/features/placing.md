@@ -15,10 +15,12 @@ whole-surface fill is Cmd-Shift-click.
   back to the imported size.
 - **Mirror** the model, or mirror a copy beside it.
 - **Lay on face:** click a face and the model lies on it.
-- Put a model back in the middle of the plate, back on the plate, or lift it off by a set
+- Put a model back in the middle of the plate — inside the plate inset where the printer keeps
+  one, as the Mars 2, Mars 2 Pro and Mars Pro do — back on the plate, or lift it off by a set
   height, typed or a millimetre a press of − or +. Auto-orient keeps that height for a pose
   on supports; nought, or **On the plate**, hands it back to the support profile's lift. On
-  the command line, `--lift`.
+  the command line, `--lift`; `--center` stands it in the same middle. A model opened from a
+  file starts there too.
 
 **Prepare for print:** from its row over the plate card — the recipe and the run — and in
 the Edit menu, for the picked models or the whole plate, it runs the steps of the recipe

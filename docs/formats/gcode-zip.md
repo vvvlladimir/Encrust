@@ -134,6 +134,8 @@ container: one `G1` to the top of the travel at 25 mm/min.
 
 A reader takes a layer's Z from either `;PositionZ:0.05mm`, which we write, or the
 bare `;currPos:0.05` of known files, and the light's power as an integer or a decimal, `M106 S255.000000`.
+The maker's `.crmaslice` leaves both PWM keys out; a reader then takes them from the power the
+first layer and the first past the bottom block light at.
 
 ## What the container cannot carry
 

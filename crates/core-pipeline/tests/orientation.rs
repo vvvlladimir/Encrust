@@ -251,3 +251,17 @@ fn a_conversion_lays_the_plate_out_as_the_new_container_does() {
         "the X mirror comes out, as a .photons cut for this machine has it"
     );
 }
+
+#[test]
+fn the_mars_4_max_and_explorer_max_get_the_plate_as_it_stands() {
+    for (name, format, file) in [
+        ("ELEGOO Mars 4 Max", SlicedFormat::Goo, "max.goo"),
+        ("Flashforge Explorer Max", SlicedFormat::Svgx, "max.svgx"),
+    ] {
+        let found = lit_box(named_printer("lcd-mirror", name), format, file);
+        assert_eq!(
+            found, AS_IT_STANDS,
+            "{name}: the maker's slicer's file is ours turned half round"
+        );
+    }
+}

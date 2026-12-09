@@ -326,3 +326,20 @@ fn a_two_stage_peel_reads_back_as_its_two_stages() {
         Some(job.material.bottom_light_off_s())
     );
 }
+
+#[test]
+fn the_bottom_blocks_own_rests_read_back_apart_from_the_others() {
+    let mut job = sample_job(3);
+    job.material.bottom_layers = 1;
+    job.material.waits = printer_profiles::Waits {
+        mode: printer_profiles::WaitMode::Rest,
+        before_lift_s: 4.0,
+        after_lift_s: 5.0,
+        after_retract_s: 6.0,
+        bottom: Some(printer_profiles::Rests::from_s([1.0, 2.0, 3.0])),
+    };
+    let open = FdgReader
+        .open(Cursor::new(written_by(&FdgWriter, &job)))
+        .expect("an .fdg we wrote");
+    assert_eq!(open.facts().stated.waits, Some(job.material.waits));
+}

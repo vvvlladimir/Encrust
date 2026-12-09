@@ -26,8 +26,10 @@ Every writer takes a layer's rests from its block: the `.goo` header and layers,
 block of a `.ctb`, `.cxdlpv4` and the gcode containers, and the bottom rests of a P1 Max's
 `.pwsz` settings. A bottom block resting otherwise sets the per-layer flag, as a varying
 exposure does. A reader takes the bottom rests from the `.goo` header, from the first layer's
-block of a `.ctb`, and from a `.cfgx` profile's `bottomresttime*`, and keeps them only where
-they differ. This amends the rest clause of ADR 0293.
+block of a `.ctb` or `.fdg`, and keeps them only where they differ. A `.cfgx` profile's
+`bottomresttime*` are not read: its maker's writer, sliced on 61 machines, puts the common rests
+into the bottom block whatever they say, so an imported resin rests as it printed there. This
+amends the rest clause of ADR 0293.
 
 ## Consequences
 
