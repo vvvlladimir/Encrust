@@ -62,7 +62,7 @@ profile.
 | 195320 | X, Y, Z size, `f32` each | illuminated area and the machine's Z travel, mm |
 | 195332 | layer thickness, `f32` | the height actually sliced at, not the profile's |
 | 195340 | exposure delay mode, `bool` | always `true`, as in every known file; see below |
-| 195341 | turn off time, then six static waits, `f32` each | the light-off delay or zero; before lift, after lift, after retract, for the bottom layers and then the rest |
+| 195341 | turn off time, then six static waits, `f32` each | the light-off delay or zero; before lift, after lift, after retract, for the bottom layers and then the rest, each block its own (ADR 0479) |
 | 195445 | advance mode, `bool` | see below |
 | 195458 | total price, `f32`, then its unit as 8 bytes | what the job costs in the resin's own currency, `€/L` or `$/kg`; zero for a resin with no price |
 | 195470 | offset of layer content, `u32` | `0x2FB95` |
@@ -91,7 +91,9 @@ above zero is resting, else the light-off delay — never from the byte.
 
 Row zero of a layer is the far edge of the plate, and an `lcd-mirror` panel's layer is
 mirrored along X: a half turn, as known files have it. The Saturn 3 Ultra, Jupiter SE,
-Saturn 4 Ultra and Mars 5 Ultra keep the plate as it stands instead (ADR 0366).
+Saturn 4 Ultra, Mars 5 Ultra and Mars 4 Max keep the plate as it stands instead (ADR 0366,
+0480), and so does a
+`dlp-normal` projector, the Mars 4 DLP, from row zero at the near edge (ADR 0478).
 
 The X flag is set on an `lcd-mirror` panel and the Y flag never; the mask carries the
 mirroring as well.

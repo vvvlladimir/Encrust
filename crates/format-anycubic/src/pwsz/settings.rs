@@ -223,12 +223,13 @@ fn slice_parameters(job: &PrintJob, flavour: PwszFlavour, zdown_speed: &Value) -
     // The P1 Max's settings carry a second bottom exposure and the rests around a lift.
     if flavour == PwszFlavour::Pp1m {
         let [before_s, after_s, _] = material.waits.rests_s();
+        let [bottom_before_s, bottom_after_s, _] = material.waits.rests_of_block_s(true);
         for (key, value) in [
             ("bott_time_dual", material.bottom_exposure_s),
             ("wait_before_lift", before_s),
             ("wait_after_lift", after_s),
-            ("bott_wait_before_lift", before_s),
-            ("bott_wait_after_lift", after_s),
+            ("bott_wait_before_lift", bottom_before_s),
+            ("bott_wait_after_lift", bottom_after_s),
         ] {
             parameters[key] = json!(value);
         }

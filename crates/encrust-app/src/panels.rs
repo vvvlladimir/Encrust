@@ -13,6 +13,7 @@ mod plate_summary;
 mod prepare_row;
 mod printer_card;
 mod report;
+mod rest_fields;
 mod scene_panel;
 pub(crate) mod section;
 #[cfg(not(target_arch = "wasm32"))]

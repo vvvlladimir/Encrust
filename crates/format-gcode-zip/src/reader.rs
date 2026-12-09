@@ -42,6 +42,7 @@ impl SlicedFileReader for GcodeZipReader {
         let either = |first: &str, second: &str| number(first).or_else(|| number(second));
 
         let layer_height_mm = number("layerHeight").unwrap_or_default();
+        let bottom_layers = either("bottomLayerCount", "bottomLayCount").unwrap_or_default() as u32;
         let exposure_s = number("normalExposureTime").unwrap_or_default();
 
         // The program is what states the panel, where it states it at all; a file whose
@@ -88,12 +89,11 @@ impl SlicedFileReader for GcodeZipReader {
                 exposure_s,
                 bottom_exposure_s: either("bottomLayerExposureTime", "bottomLayExposureTime")
                     .unwrap_or_default(),
-                bottom_layers: either("bottomLayerCount", "bottomLayCount").unwrap_or_default()
-                    as u32,
+                bottom_layers,
                 print_time_s: number("estimatedPrintTime").map(|seconds| seconds as u32),
                 volume_mm3: number("volume").map(|ml| ml * 1000.0),
                 grey_steps: 256,
-                stated: stated(number),
+                stated: with_lit_power(&stated(number), &blocks, bottom_layers),
                 layers: entries,
                 preview,
             },
@@ -122,6 +122,21 @@ fn stated(number: impl Fn(&str) -> Option<f32>) -> PrinterTuning {
     }
 }
 
+/// `stated` with the power the bottom block's first layer and the next lit at, where the
+/// header leaves it out as the maker's `.crmaslice` does.
+fn with_lit_power(stated: &PrinterTuning, blocks: &[Block], bottom_layers: u32) -> PrinterTuning {
+    let lit = |at: usize| {
+        let power = blocks.get(at)?.power?;
+        stated_pwm(power as u16)
+    };
+    let past_bottom = (bottom_layers as usize).min(blocks.len().saturating_sub(1));
+    PrinterTuning {
+        light_pwm: stated.light_pwm.or_else(|| lit(past_bottom)),
+        bottom_light_pwm: stated.bottom_light_pwm.or_else(|| lit(0)),
+        ..*stated
+    }
+}
+
 /// Whether an archive is one of these, which is the presence of the program it runs.
 ///
 /// Both archive containers we read start `PK`, so a file renamed on the way out of another
@@ -134,6 +149,8 @@ pub fn claims<S: ReadSeek>(source: &mut S) -> bool {
 struct Block {
     z_mm: f32,
     exposure_s: f32,
+    /// The power the light comes on at, 0–255.
+    power: Option<f32>,
 }
 
 /// The program split into its header keys, what wrote it, and one record per layer block.
@@ -151,6 +168,7 @@ fn parse(program: &str) -> (BTreeMap<String, String>, Option<String>, Vec<Block>
             blocks.push(Block {
                 z_mm: 0.0,
                 exposure_s: 0.0,
+                power: None,
             });
         } else if let Some(z) = line
             .strip_prefix(";PositionZ:")
@@ -168,7 +186,11 @@ fn parse(program: &str) -> (BTreeMap<String, String>, Option<String>, Vec<Block>
         } else if let Some(pwm) = command(line, "M106 S") {
             // One `M106` lights, the next puts out; the dwell between is the exposure. A
             // program may state the power as a decimal, `S255.000000`.
-            lit = pwm.parse::<f32>().is_ok_and(|pwm| pwm > 0.0);
+            let power = pwm.parse::<f32>().ok().filter(|pwm| *pwm > 0.0);
+            lit = power.is_some();
+            if let Some(block) = blocks.last_mut().filter(|block| block.power.is_none()) {
+                block.power = power;
+            }
         } else if let Some(ms) = lit
             .then(|| command(line, "G4 P").and_then(|ms| ms.parse::<f32>().ok()))
             .flatten()
@@ -340,6 +362,21 @@ mod tests {
         assert!(
             (blocks[0].exposure_s - 2.0).abs() < 1e-6,
             "only the dwell between the light going on and off is the exposure"
+        );
+    }
+
+    #[test]
+    fn a_header_without_the_power_takes_it_from_where_the_light_comes_on() {
+        let program = ";bottomLayerCount:1\n\
+             ;LAYER_START:0\nM106 S233.000000;light on\nG4 P30000;\nM106 S0; light off\n\
+             ;LAYER_START:1\nM106 S211.000000;light on\nG4 P2000;\nM106 S0; light off\n";
+        let (settings, _, blocks) = parse(program);
+        let number = |key: &str| settings.get(key).and_then(|value| value.parse().ok());
+        let stated = with_lit_power(&stated(number), &blocks, 1);
+        assert_eq!(
+            (stated.bottom_light_pwm, stated.light_pwm),
+            (Some(233), Some(211)),
+            "bottom then every other layer's power"
         );
     }
 }

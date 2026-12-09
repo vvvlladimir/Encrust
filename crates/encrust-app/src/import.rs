@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use core_geometry::{
-    DEFAULT_WELD_TOLERANCE, Heightmap, Transform, Welded, center_over_plate, diagnose,
-    drop_to_plate, orient_outward, remove_duplicate_faces, weld,
+    DEFAULT_WELD_TOLERANCE, Heightmap, Transform, Welded, diagnose, drop_to_plate, orient_outward,
+    remove_duplicate_faces, weld,
 };
 use core_mesh_io::{Loaded, ModelFile, loader_for_extension};
 
@@ -192,7 +192,7 @@ pub fn prepare(
     let bounds = mesh
         .aabb()
         .with_context(|| tr!("import-no-vertices", name = name.clone()))?;
-    let placement = drop_to_plate(&bounds) + center_over_plate(&bounds, plate.x_mm, plate.y_mm);
+    let placement = drop_to_plate(&bounds) + plate.centring(&bounds);
 
     stage(ImportStage::Indexing);
     Ok(Imported {
@@ -259,8 +259,7 @@ fn mapped(
 pub fn recenter(scene: &mut Scene, plate: &BuildPlate, index: usize) -> Option<()> {
     let object = scene.objects_mut().get_mut(index)?;
     let bounds = object.world_bounds()?;
-    object.transform.translation +=
-        drop_to_plate(&bounds) + center_over_plate(&bounds, plate.x_mm, plate.y_mm);
+    object.transform.translation += drop_to_plate(&bounds) + plate.centring(&bounds);
     Some(())
 }
 

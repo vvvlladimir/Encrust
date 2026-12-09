@@ -67,17 +67,19 @@ pub struct FileLayout {
 }
 
 /// Machines whose maker's writer reverses the rows of an LCD mirror's mask instead of each
-/// row, compared without case: their files hold the plate as it stands (ADR 0366).
-const ROWS_INSTEAD_OF_X: [&str; 4] = [
+/// row, compared without case: their files hold the plate as it stands (ADR 0366, 0480).
+const ROWS_INSTEAD_OF_X: [&str; 6] = [
     "elegoo saturn 3 ultra",
     "elegoo jupiter se",
     "elegoo saturn 4 ultra",
     "elegoo mars 5 ultra",
+    "elegoo mars 4 max",
+    "flashforge explorer max",
 ];
 
 /// How a file of the container `extension` names lays the plate out for the machine called
-/// `machine_name` whose panel takes it as `mirror` (ADR 0366); a file read back is named by its
-/// reader the same way.
+/// `machine_name` whose panel takes it as `mirror` (ADR 0366, 0478); a file read back is named
+/// by its reader the same way.
 pub fn file_layout(extension: &str, mirror: Mirror, machine_name: &str) -> FileLayout {
     let by_rows = ROWS_INSTEAD_OF_X
         .iter()
@@ -90,6 +92,11 @@ pub fn file_layout(extension: &str, mirror: Mirror, machine_name: &str) -> FileL
         "photons" => FileLayout {
             mirror_x: false,
             mirror_y: true,
+        },
+        // Only the maker's `.goo` keeps a projector's plate as it stands (ADR 0478).
+        "goo" if mirror == Mirror::DlpNormal => FileLayout {
+            mirror_x: false,
+            mirror_y: false,
         },
         _ if mirror.mirrors_x() && by_rows => FileLayout {
             mirror_x: false,

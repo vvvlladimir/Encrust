@@ -1,7 +1,8 @@
 use core_format::{
     FormatError, LayerEntry, OpenFile, PrinterTuning, ReadSeek, Reads, SecondStage, SlicedFile,
-    SlicedFileReader, Thumbnail, WaitMode, Waits, layer_in_range, panel_in_range, read_raw_preview,
-    rgb_of_565, stated_distance_mm, stated_pwm, stated_speed_mm_min, stated_wait_s,
+    SlicedFileReader, Thumbnail, Waits, layer_in_range, panel_in_range, read_raw_preview,
+    rgb_of_565, stated_distance_mm, stated_pwm, stated_rests_by_block, stated_speed_mm_min,
+    stated_wait_s,
 };
 use core_raster::Run;
 
@@ -170,26 +171,15 @@ fn read_exposure<S: ReadSeek>(
     // The delay mode byte is 1 in every printed file; which wait is unused is told by its zeros.
     reads.skip(1)?;
     let light_off_delay_s = stated_wait_s(order.f32(reads)?);
-    // Six rests, the bottom layers' three first; a resin holds one set, the common one.
-    reads.skip(12)?;
-    let rests = [order.f32(reads)?, order.f32(reads)?, order.f32(reads)?].map(stated_wait_s);
-    let waits = match rests {
-        [
-            Some(before_lift_s),
-            Some(after_lift_s),
-            Some(after_retract_s),
-        ] => Some(Waits {
-            mode: if before_lift_s + after_lift_s + after_retract_s > 0.0 {
-                WaitMode::Rest
-            } else {
-                WaitMode::LightOff
-            },
-            before_lift_s,
-            after_lift_s,
-            after_retract_s,
-        }),
-        _ => None,
-    };
+    // Six rests, the bottom layers' three first.
+    let mut rests = [0.0; 6];
+    for rest in &mut rests {
+        *rest = order.f32(reads)?;
+    }
+    let waits = stated_rests_by_block(
+        [rests[0], rests[1], rests[2]],
+        [rests[3], rests[4], rests[5]],
+    );
     Ok(ExposureBlock {
         layer_height_mm,
         exposure_s,
@@ -338,6 +328,7 @@ mod tests {
     use std::io::Cursor;
 
     use super::*;
+    use core_format::WaitMode;
 
     #[test]
     fn a_file_that_is_not_a_goo_is_refused_by_its_tag() {
@@ -357,9 +348,14 @@ mod tests {
 
     /// An exposure block from the layer height on: delay mode 1, then the seven waits.
     fn exposure_block(light_off_s: f32, rests_s: [f32; 3]) -> Cursor<Vec<u8>> {
+        blocks_resting(light_off_s, rests_s, rests_s)
+    }
+
+    /// The same, the bottom block resting `bottom_s` and every other layer `normal_s`.
+    fn blocks_resting(light_off_s: f32, bottom_s: [f32; 3], normal_s: [f32; 3]) -> Cursor<Vec<u8>> {
         let mut bytes = [0.05_f32, 2.5].map(f32::to_be_bytes).concat();
         bytes.push(1);
-        for value in [light_off_s].into_iter().chain(rests_s).chain(rests_s) {
+        for value in [light_off_s].into_iter().chain(bottom_s).chain(normal_s) {
             bytes.extend(value.to_be_bytes());
         }
         bytes.extend(30.0_f32.to_be_bytes());
@@ -396,6 +392,18 @@ mod tests {
             ],
             [2.0, 3.0, 4.0]
         );
+    }
+
+    #[test]
+    fn the_bottom_blocks_own_rests_are_read() {
+        let block = read_exposure(
+            &mut Reads::new(blocks_resting(0.0, [1.0, 2.0, 3.0], [4.0, 5.0, 6.0])),
+            ByteOrder::Big,
+        )
+        .expect("a whole block");
+        let waits = block.waits.expect("six rests stated");
+        assert_eq!(waits.rests_of_block_s(true), [1.0, 2.0, 3.0]);
+        assert_eq!(waits.rests_s(), [4.0, 5.0, 6.0]);
     }
 
     #[test]

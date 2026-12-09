@@ -1117,6 +1117,8 @@ print-light-off = Light off
 print-before-lift = Before lift
 print-after-lift = After lift
 print-after-retract = After retract
+# Heading over the bottom layers' own rests, beneath every layer's.
+print-bottom-rests = Bottom layers
 print-lift = Lift
 print-lift-speed = Lift speed
 print-retract-speed = Retract speed
@@ -1893,10 +1895,14 @@ printer-grey-range-full = Every edge grey is written as it is.
 printer-grey-range-spread = An edge grey is raised to the dimmest, then spread up to the brightest; black and full white stay as they are.
 printer-pitch = { $x } × { $y } µm a pixel
 printer-mirror = Mirror
-printer-mirror-normal = Normal
-printer-mirror-lcd = LCD mirror
-printer-mirror-dlp = DLP normal
-printer-mirror-note = Most LCD machines take their masks mirrored along X; the maker's settings say which.
+printer-mirror-normal = Normal (LCD)
+printer-mirror-lcd = Mirrored (LCD)
+printer-mirror-dlp = DLP projector
+# "Normal", "LCD mirror" and "DLP normal" are the names a maker's slicer shows; keep them in English.
+printer-mirror-normal-note = For an LCD screen that takes each layer unmirrored, which the maker's slicer calls Normal.
+printer-mirror-lcd-note = For an LCD screen that takes each layer mirrored left to right, as most LCD printers do, which the maker's slicer calls LCD mirror.
+printer-mirror-dlp-note = For a DLP projector, which the maker's slicer calls DLP normal.
+printer-mirror-wrong = The wrong choice prints the model mirrored.
 printer-inset = Plate inset
 printer-inset-min-x = Inset at the −X edge
 printer-inset-max-x = Inset at the +X edge

@@ -155,7 +155,9 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0091](0091-a-stack-is-planned-not-counted.md) | A stack is a plan of boundaries, not a count times a height | Accepted |
 | [0114](0114-unite-a-layers-planes-by-brightness.md) | A layer is sampled at several planes, united by brightness on the runs | Accepted |
 | [0134](0134-a-layer-starts-at-the-near-edge-of-the-plate.md) | Write the plate as it stands, and leave mirroring to the header | Accepted; amended by 0366 |
-| [0366](0366-a-file-lays-the-plate-out-as-known-files-do.md) | Lay a file's plate out as known files do, and name the panel by the maker's mirror | Accepted |
+| [0366](0366-a-file-lays-the-plate-out-as-known-files-do.md) | Lay a file's plate out as known files do, and name the panel by the maker's mirror | Accepted; amended by 0478, 0480 |
+| [0478](0478-a-dlp-projector-takes-the-plate-as-it-stands.md) | Lay a DLP projector's `.goo` plate out as it stands | Accepted |
+| [0480](0480-the-mars-4-max-and-explorer-max-lay-the-plate-out-as-it-stands.md) | Lay the Mars 4 Max's and Explorer Max's plate out as it stands | Accepted |
 | [0187](0187-nothing-under-the-plate-is-cut.md) | Nothing under the plate is cut | Accepted; amended by 0199 |
 | [0199](0199-a-bake-says-how-high-the-material-stands.md) | A bake says how high the material stands, and the stack stops there | Accepted; amended by 0203 |
 | [0203](0203-a-bake-says-how-low-the-material-stands.md) | A bake says how low the material stands, and the plate is warned about that | Accepted |
@@ -444,7 +446,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0051](0051-a-printer-profile-names-its-file-format.md) | A printer profile names the sliced-file format its firmware reads | Accepted |
 | [0052](0052-profiles-are-edited-in-the-window.md) | Profiles are edited in a Settings screen and saved into the user's directory | Accepted; amended by 0220, 0233 |
 | [0235](0235-a-profile-is-imported-by-the-catalogue.md) | Import and export a profile through the catalogue | Accepted |
-| [0293](0293-a-resin-is-taken-from-a-sliced-file.md) | Take a resin from a sliced file, keeping only what a printer could use | Accepted |
+| [0293](0293-a-resin-is-taken-from-a-sliced-file.md) | Take a resin from a sliced file, keeping only what a printer could use | Accepted; amended by 0479 |
+| [0479](0479-the-bottom-block-rests-on-its-own.md) | Let the bottom block rest on its own | Accepted |
 | [0294](0294-a-sliced-file-opens-as-a-model.md) | Open a sliced file as a model, built back from its layers | Accepted |
 | [0295](0295-a-resin-is-taken-from-another-programs-profile.md) | Take a resin from another program's exported profile | Accepted |
 | [0296](0296-the-sl1-fade-is-the-bottom-block-and-the-ramp.md) | State the `.sl1` fade as the bottom block and the ramp together | Accepted |
@@ -462,7 +465,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0368](0368-a-printer-states-the-limits-of-a-resin.md) | A printer states the limits of a resin's settings | Accepted |
 | [0369](0369-a-printer-names-the-plate-edge-that-is-its-front.md) | A printer names the plate edge that is its front | Accepted |
 | [0370](0370-a-halot-buffer-is-a-resin-setting-from-the-machines-default.md) | A HALOT buffer is a resin setting that starts from the machine's default | Accepted |
-| [0371](0371-a-plate-inset-warns-and-never-clips.md) | A plate inset warns and never clips | Accepted |
+| [0371](0371-a-plate-inset-warns-and-never-clips.md) | A plate inset warns and never clips | Accepted; amended by 0481 |
+| [0481](0481-centring-stands-a-model-in-the-middle-of-the-inset.md) | Centre a model in the middle of the plate inset | Accepted |
 | [0372](0372-an-installed-printer-is-kept-as-its-edits.md) | An installed printer is kept as its edits over the shipped one | Accepted |
 | [0156](0156-a-printer-profile-names-its-format-and-its-machine.md) | A printer profile names its format, and is bound to its machine | Accepted; amended by 0265 |
 | [0158](0158-the-shipped-catalogue-is-a-library-not-a-list-of-machines-you-own.md) | The shipped catalogue is a library, not the machines you own | Accepted; amended by 0372 |

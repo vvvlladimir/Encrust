@@ -128,6 +128,7 @@ impl PrintJob {
         self.printer.firmware.per_layer_settings
             && (self.material.transition_layers > 0
                 || !self.exposure.is_empty()
+                || self.material.waits.bottom_differs()
                 || !self.is_uniform())
     }
 
@@ -212,8 +213,8 @@ impl PrintJob {
 
         // What the machine spends per layer beyond any of this, measured on a real print.
         let unaccounted = layer_count as f32 * material.compensation.layer_time_s;
-        let delays = layer_count as f32 * material.wait_per_layer_s()
-            + bottom as f32 * (material.bottom_light_off_s() - material.light_off_s());
+        let delays = bottom as f32 * material.wait_of_block_s(true)
+            + normal as f32 * material.wait_of_block_s(false);
         let total = exposure
             + delays
             + unaccounted

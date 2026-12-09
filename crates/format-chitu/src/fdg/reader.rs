@@ -1,7 +1,7 @@
 use core_format::{
     ChituPeel, FormatError, LayerEntry, OpenFile, PrinterTuning, ReadSeek, Reads, SlicedFile,
     SlicedFileReader, Waits, layer_in_range, panel_in_range, read_rgb15_preview, stated_pwm,
-    stated_rests, stated_speed_mm_min, stated_wait_s,
+    stated_rests, stated_rests_by_block, stated_speed_mm_min, stated_wait_s,
 };
 use core_raster::Run;
 
@@ -145,7 +145,7 @@ pub(crate) fn open_layout<S: ReadSeek>(
     let stated = PrinterTuning {
         light_pwm: head.light_pwm,
         bottom_light_pwm: head.bottom_light_pwm,
-        ..read_motion(&mut reads, layers.first(), motion)?
+        ..read_motion(&mut reads, &layers, head.bottom_layers, motion)?
     };
     let preview = read_rgb15_preview(&mut reads, head.large_preview).ok();
     let bed = head.bed;
@@ -194,7 +194,8 @@ fn read_machine_name<S: ReadSeek>(
 
 fn read_motion<S: ReadSeek>(
     reads: &mut Reads<S>,
-    first: Option<&LayerEntry>,
+    layers: &[LayerEntry],
+    bottom_layers: u32,
     at: MotionAt,
 ) -> Result<PrinterTuning, FormatError> {
     reads.seek_to(at.light_off)?;
@@ -207,9 +208,9 @@ fn read_motion<S: ReadSeek>(
         lift,
         lift_speed,
         retract_speed,
-    ] = f32s(reads)?;
+    ] = reads.f32s_le()?;
     reads.seek_to(at.second_stage)?;
-    let second_stage = f32s(reads)?;
+    let second_stage = reads.f32s_le()?;
 
     reads.seek_to(TRANSITION)?;
     let transition_layers = Some(reads.u16_le()?);
@@ -218,7 +219,7 @@ fn read_motion<S: ReadSeek>(
     let stage_bottom_retract_speed = reads.f32_le()?;
     reads.seek_to(V4_MOTION + 0x24)?;
     let stage_bottom_retract = reads.f32_le()?;
-    let waits = read_rests(reads, first)?;
+    let waits = read_waits(reads, layers, bottom_layers)?;
 
     let peel = ChituPeel {
         bottom_lift_total_mm: bottom_lift,
@@ -252,26 +253,39 @@ pub(crate) fn expect_magic<S: ReadSeek>(
     Ok(())
 }
 
-fn f32s<S: ReadSeek, const N: usize>(reads: &mut Reads<S>) -> Result<[f32; N], FormatError> {
-    let mut values = [0.0; N];
-    for value in &mut values {
-        *value = reads.f32_le()?;
-    }
-    Ok(values)
+/// The rests the first layer past the bottom block states, and the bottom block's from its
+/// first layer where they differ; the last layer's where every layer is a bottom one.
+fn read_waits<S: ReadSeek>(
+    reads: &mut Reads<S>,
+    layers: &[LayerEntry],
+    bottom_layers: u32,
+) -> Result<Option<Waits>, FormatError> {
+    let past_bottom =
+        usize::try_from(bottom_layers).map_or(layers.last(), |at| layers.get(at).or(layers.last()));
+    let Some(normal_s) = read_rests(reads, past_bottom)? else {
+        return Ok(None);
+    };
+    let bottom_s = match bottom_layers {
+        0 => None,
+        _ => read_rests(reads, layers.first())?,
+    };
+    let [before_lift_s, after_lift_s, after_retract_s] = normal_s;
+    Ok(match bottom_s {
+        Some(bottom_s) => stated_rests_by_block(bottom_s, normal_s),
+        None => stated_rests(before_lift_s, after_lift_s, after_retract_s),
+    })
 }
 
-/// The rests the first layer's definition states before its data, if it has room for them.
+/// The rests `entry`'s definition states before its data, if it has room for them.
 fn read_rests<S: ReadSeek>(
     reads: &mut Reads<S>,
-    first: Option<&LayerEntry>,
-) -> Result<Option<Waits>, FormatError> {
-    let Some(entry) = first.filter(|entry| entry.offset >= RESTS_BEFORE_DATA) else {
+    entry: Option<&LayerEntry>,
+) -> Result<Option<[f32; 3]>, FormatError> {
+    let Some(entry) = entry.filter(|entry| entry.offset >= RESTS_BEFORE_DATA) else {
         return Ok(None);
     };
     reads.seek_to(entry.offset - RESTS_BEFORE_DATA)?;
-    let before_lift_s = reads.f32_le()?;
-    let after_lift_s = reads.f32_le()?;
-    Ok(stated_rests(before_lift_s, after_lift_s, reads.f32_le()?))
+    Ok(Some(reads.f32s_le()?))
 }
 
 fn read_table<S: ReadSeek>(

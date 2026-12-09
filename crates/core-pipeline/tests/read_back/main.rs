@@ -226,6 +226,7 @@ fn told() -> MaterialProfile {
             before_lift_s: 1.25,
             after_lift_s: 0.75,
             after_retract_s: 2.0,
+            bottom: None,
         },
         ..job().material
     }

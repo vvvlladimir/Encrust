@@ -1,7 +1,7 @@
 //! The Select card's Place and Auto-orient sections: where the picked model stands and
 //! which way up, short of typing it.
 
-use core_geometry::{Vec3, center_over_plate};
+use core_geometry::Vec3;
 use core_plate::{OrientGoal, OrientPreset};
 
 use super::{MAX_LIFT_MM, POSITION_DRAG};
@@ -81,7 +81,7 @@ fn centre(scene: &mut Scene, plate: &BuildPlate, id: ObjectId) {
         return;
     };
     if let Some(bounds) = object.world_bounds() {
-        object.transform.translation += center_over_plate(&bounds, plate.x_mm, plate.y_mm);
+        object.transform.translation += plate.centring(&bounds);
     }
 }
 

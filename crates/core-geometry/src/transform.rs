@@ -1,7 +1,7 @@
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::{Aabb, Mat3, Mat4, Mesh, Quat, Scalar, Vec3};
+use crate::{Aabb, Mat3, Mat4, Mesh, Quat, Scalar, Vec2, Vec3};
 
 /// Under this a matrix's determinant is taken for nought: the placement is scaled flat.
 const SINGULAR: Scalar = 1e-12;
@@ -286,8 +286,15 @@ pub fn lift_over_plate(bounds: &Aabb, lift_mm: Scalar) -> Vec3 {
 
 /// Translation that centres `bounds` over a plate of the given size. Z is untouched.
 pub fn center_over_plate(bounds: &Aabb, plate_x: Scalar, plate_y: Scalar) -> Vec3 {
+    center_over_area(bounds, Vec2::ZERO, Vec2::new(plate_x, plate_y))
+}
+
+/// Translation that centres `bounds` over the rectangle from `low` to `high`, plate mm. Z is
+/// untouched.
+pub fn center_over_area(bounds: &Aabb, low: Vec2, high: Vec2) -> Vec3 {
     let middle = (bounds.mins + bounds.maxs) / 2.0;
-    Vec3::new(plate_x / 2.0 - middle.x, plate_y / 2.0 - middle.y, 0.0)
+    let target = (low + high) / 2.0;
+    Vec3::new(target.x - middle.x, target.y - middle.y, 0.0)
 }
 
 #[cfg(test)]

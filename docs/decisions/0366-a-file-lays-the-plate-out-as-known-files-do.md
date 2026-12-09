@@ -1,6 +1,6 @@
 # 0366. Lay a file's plate out as known files do, and name the panel by the maker's mirror
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0478, 0480
 - **Date:** 2026-10-27
 
 ## Context

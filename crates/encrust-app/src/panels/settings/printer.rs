@@ -317,7 +317,8 @@ fn mirror(ui: &mut egui::Ui, mirror: &mut Mirror) {
             }
         }
     });
-    describe(ui, &tr!("printer-mirror-note"));
+    describe(ui, &mirror_note(*mirror));
+    describe(ui, &tr!("printer-mirror-wrong"));
 }
 
 fn mirror_label(mirror: Mirror) -> String {
@@ -325,6 +326,15 @@ fn mirror_label(mirror: Mirror) -> String {
         Mirror::Normal => tr!("printer-mirror-normal"),
         Mirror::LcdMirror => tr!("printer-mirror-lcd"),
         Mirror::DlpNormal => tr!("printer-mirror-dlp"),
+    }
+}
+
+/// What the chosen mirror does to each layer, and the maker's own name for it.
+fn mirror_note(mirror: Mirror) -> String {
+    match mirror {
+        Mirror::Normal => tr!("printer-mirror-normal-note"),
+        Mirror::LcdMirror => tr!("printer-mirror-lcd-note"),
+        Mirror::DlpNormal => tr!("printer-mirror-dlp-note"),
     }
 }
 

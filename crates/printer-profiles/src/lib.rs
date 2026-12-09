@@ -35,7 +35,7 @@ pub use front_edge::FrontEdge;
 pub use limits::{Limit, LimitBreach, PrinterLimits, SecondStageLimits, Stray};
 pub use material::{
     Buffer, EdgeSmoothing, LayerPeel, MaterialProfile, PriceUnit, PrinterTuning, ResinDetails,
-    SecondStage, WaitMode, Waits,
+    Rests, SecondStage, WaitMode, Waits,
 };
 pub use mirror::Mirror;
 pub use own_ids::{Renamed, own_id};
@@ -48,7 +48,8 @@ pub use printer::{
 pub use rebase::rebase;
 pub use standard::{STANDARD_PRINTER, machine_named};
 pub use stated::{
-    stated_distance_mm, stated_pwm, stated_rests, stated_speed_mm_min, stated_wait_s,
+    stated_bottom_rests, stated_distance_mm, stated_pwm, stated_rests, stated_rests_by_block,
+    stated_speed_mm_min, stated_wait_s,
 };
 pub use store::{DirStore, ProfileStore};
 pub use support::{

@@ -218,3 +218,25 @@ fn a_cfgx_gives_its_buffer_with_the_switch_as_it_stands() {
         "3.7 mm at 97 mm/min, then 4.3 s, got {buffer:?}"
     );
 }
+
+#[test]
+fn a_cfgx_rests_its_bottom_layers_as_every_other_as_the_maker_writes_them() {
+    let path = fixture("saturn-4-ultra.cfgx");
+    let text = std::fs::read_to_string(&path).expect("the fixture is checked in");
+    let mut root: serde_json::Value = serde_json::from_str(&text).expect("the fixture is JSON");
+    let print = &mut root["material"][0]["slice"][0]["print"];
+    for key in [
+        "bottomresttimebeforelift",
+        "bottomresttimeafterlift",
+        "bottomresttimeafterretract",
+    ] {
+        print[key]["currentvalue"] = serde_json::json!(9.0);
+    }
+    let foreign = ForeignResin::from_str(&root.to_string(), &path).expect("still a resin");
+    let waits = foreign.resin.waits;
+    assert_eq!(
+        waits.bottom, None,
+        "the bottom block takes the common rests"
+    );
+    assert_eq!(waits.rests_of_block_s(true), waits.rests_s());
+}

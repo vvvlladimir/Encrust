@@ -1,12 +1,13 @@
-use printer_profiles::{Limit, MaterialProfile, PrinterLimits, PrinterTuning, WaitMode, Waits};
+use printer_profiles::{Limit, MaterialProfile, PrinterLimits, PrinterTuning, WaitMode};
 
 use super::layers;
 use crate::i18n::tr;
+use crate::panels::rest_fields;
 use crate::slicing::Slicing;
 use crate::state::Machine;
 use crate::ui::{
     Carried, Held, Segment, Segmented, carried_row, describe, hint, icon, limit_verdict,
-    limited_row, number_row, readings, secondary_button, section, subheading,
+    limited_row, readings, secondary_button, section, subheading,
 };
 
 /// How this plate is cut and exposed: a form opened from the top bar. Its edits change the
@@ -225,7 +226,9 @@ fn waiting(
                 Held::unexplained(&limits.light_off_delay_s),
             );
         }
-        WaitMode::Rest if locked.waits.is_none() => rests(ui, &mut material.waits),
+        WaitMode::Rest if locked.waits.is_none() => {
+            rest_fields::rows(ui, &mut material.waits, 0.05);
+        }
         _ => {}
     }
 }
@@ -242,18 +245,6 @@ fn wait_mode(ui: &mut egui::Ui, material: &mut MaterialProfile) {
         .show(ui, &mut mode)
     {
         material.waits.mode = mode;
-    }
-}
-
-/// The rest at each stop of the peel, s.
-fn rests(ui: &mut egui::Ui, waits: &mut Waits) {
-    let rows = [
-        (tr!("print-before-lift"), &mut waits.before_lift_s),
-        (tr!("print-after-lift"), &mut waits.after_lift_s),
-        (tr!("print-after-retract"), &mut waits.after_retract_s),
-    ];
-    for (label, value) in rows {
-        number_row(ui, &label, value, &tr!("unit-s"), 0.05, 0.0..=60.0, 2);
     }
 }
 

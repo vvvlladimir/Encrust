@@ -155,7 +155,10 @@ fn write_print_parameters(fields: &mut Fields<'_>, job: &PrintJob) -> io::Result
     fields.u32_le(material.bottom_layers)?;
     fields.f32_le(job.header_exposure_s())?;
     fields.f32_le(material.bottom_exposure_s)?;
-    let buffer = material.buffer_on(&job.printer).unwrap_or_default();
+    // The maker's slicer zeroes the whole buffer while it is off.
+    let buffer = (material.buffer_on(&job.printer))
+        .filter(|buffer| buffer.enabled)
+        .unwrap_or_default();
     fields.f32_le(buffer.height_mm)?;
     fields.f32_le(buffer.speed_mm_min)?;
     fields.f32_le(buffer.light_off_delay_s)?;
@@ -243,7 +246,7 @@ pub(crate) fn write_layer_block(
     } else {
         material.light_pwm
     };
-    let [before_lift_s, after_lift_s, after_retract_s] = material.waits.rests_s();
+    let [before_lift_s, after_lift_s, after_retract_s] = material.rests_of_layer_s(index);
 
     for value in motion {
         fields.f32_le(value)?;

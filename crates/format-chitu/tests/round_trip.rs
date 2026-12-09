@@ -15,7 +15,7 @@ use format_chitu::{
     CbddlpSink, CbddlpWriter, ChituReader, CtbSink, CtbVersion, CtbWriter, GREY_PASSES,
     decode_passes,
 };
-use printer_profiles::{MaterialProfile, PrinterProfile};
+use printer_profiles::{MaterialProfile, PrinterProfile, Rests, WaitMode, Waits};
 
 const WIDTH_PX: u32 = 16;
 const HEIGHT_PX: u32 = 8;
@@ -584,5 +584,35 @@ fn a_two_stage_peel_reads_back_as_its_two_stages() {
     assert_eq!(
         stated.bottom_light_off_delay_s,
         Some(job.material.bottom_light_off_s())
+    );
+}
+
+#[test]
+fn the_bottom_blocks_own_rests_read_back_from_its_layers() {
+    let mut job = job(3);
+    job.material.bottom_layers = 1;
+    job.material.waits = Waits {
+        mode: WaitMode::Rest,
+        before_lift_s: 4.0,
+        after_lift_s: 5.0,
+        after_retract_s: 6.0,
+        bottom: Some(Rests::from_s([1.0, 2.0, 3.0])),
+    };
+    let layer = layer_from(&[0; 128]);
+    let file = write_job(CtbVersion::V5, &job, &[layer.clone(), layer.clone(), layer]);
+
+    let open = ChituReader::default()
+        .open(std::io::Cursor::new(file.clone()))
+        .expect("a .ctb we wrote");
+    assert_eq!(open.facts().stated.waits, Some(job.material.waits));
+    let slicer_info = u32_at(&file, 0x68) as usize;
+    let first_rest = f32::from_le_bytes(
+        file[slicer_info + 0x18..slicer_info + 0x1C]
+            .try_into()
+            .expect("four bytes"),
+    );
+    assert_eq!(
+        first_rest, 4.0,
+        "the rest before lift, as the maker's file holds it"
     );
 }

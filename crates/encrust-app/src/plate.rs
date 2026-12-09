@@ -5,7 +5,7 @@ pub use resin::{KeptResin, kept_resin};
 pub use standing::{Astray, astray, astray_now, bounds};
 
 use crate::i18n::tr;
-use core_geometry::{Aabb, Quat, Vec2, Vec3};
+use core_geometry::{Aabb, Quat, Vec2, Vec3, center_over_area};
 use core_plate::PlateFit;
 use printer_profiles::{FrontEdge, PlateInset, PrinterProfile};
 
@@ -78,6 +78,13 @@ impl BuildPlate {
     pub fn usable_area(&self) -> (Vec2, Vec2) {
         let [low, high] = self.inset.area_mm(self.x_mm, self.y_mm);
         (Vec2::from_array(low), Vec2::from_array(high))
+    }
+
+    /// How far `bounds` move to stand over the middle of the usable area, as the maker's
+    /// slicer centres a part (ADR 0481).
+    pub fn centring(&self, bounds: &Aabb) -> Vec3 {
+        let (low, high) = self.usable_area();
+        center_over_area(bounds, low, high)
     }
 
     /// The same corners as what packing a plate works in.

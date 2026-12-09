@@ -1,7 +1,7 @@
 //! The `run.gcode` program: the settings header a slicer reads back and the per-layer
 //! block the board executes. Every key and every line is in `docs/formats/gcode-zip.md`.
 
-use core_format::PrintJob;
+use core_format::{Mirror, PrintJob};
 use core_raster::Shading;
 
 /// What names us in the header, which a reader shows and a machine ignores.
@@ -30,11 +30,14 @@ pub(crate) fn preamble(job: &PrintJob) -> String {
 /// The settings header, `;key:value` a line, in the order a printed file carries them.
 fn header(job: &PrintJob) -> String {
     let (printer, material) = (&job.printer, &job.material);
-    let mirrored = printer.mirror.mirrors_x();
     let mut head = job_keys(job);
     head.text(
         "projectType",
-        if mirrored { "LCD_mirror" } else { "Normal" },
+        match printer.mirror {
+            Mirror::Normal => "Normal",
+            Mirror::LcdMirror => "LCD_mirror",
+            Mirror::DlpNormal => "DLP_normal",
+        },
     );
     head.int(
         "transitionLayerCount",
@@ -61,7 +64,7 @@ fn header(job: &PrintJob) -> String {
 
     // How the panel is mounted, not what the masks were drawn as, as in every other
     // container we write (ADR 0134).
-    head.int("mirror", u32::from(mirrored));
+    head.int("mirror", u32::from(printer.mirror.mirrors_x()));
 
     head.int("totalLayer", job.layer_count());
     head.number("bottomLayerLiftHeight", material.bottom_lift_distance_mm);
@@ -111,7 +114,7 @@ pub(crate) fn layer_block(job: &PrintJob, index: u32) -> String {
     let material = &job.material;
     let bottom = material.is_bottom_layer(index);
     let z_mm = job.layer_z_mm(index);
-    let [before_lift_s, after_lift_s, after_retract_s] = material.waits.rests_s();
+    let [before_lift_s, after_lift_s, after_retract_s] = material.rests_of_layer_s(index);
     let (lift_mm, lift_speed, retract_mm, retract_speed) = travel(job, bottom);
     let pwm = if bottom {
         material.bottom_light_pwm

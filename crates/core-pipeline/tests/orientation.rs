@@ -12,7 +12,8 @@ use core_analysis::Measured;
 use core_format::{ExposurePlan, OpenFile, PrintJob};
 use core_geometry::{Mesh, Vec3};
 use core_pipeline::{
-    Converting, PanelOverrides, SlicedFormat, Writing, convert_to, open, raster_settings, write_to,
+    Converting, CtbVersion, PanelOverrides, SlicedFormat, Writing, convert_to, open,
+    raster_settings, write_to,
 };
 use core_slicer::{ONE_SAMPLE, SliceSettings, Windows};
 use printer_profiles::{MaterialProfile, PrinterProfile};
@@ -179,9 +180,26 @@ fn a_machine_the_maker_flips_by_rows_gets_the_plate_as_it_stands() {
 }
 
 #[test]
-fn a_dlp_panel_is_laid_out_as_a_normal_one() {
+fn a_dlp_projector_in_a_goo_gets_the_plate_as_it_stands() {
     let found = lit_box(printer("dlp-normal"), SlicedFormat::Goo, "dlp.goo");
-    assert_eq!(found, ROWS_FROM_FAR_EDGE, "no known file says otherwise");
+    assert_eq!(
+        found, AS_IT_STANDS,
+        "the maker's Mars 4 DLP file holds the plate unmirrored, near edge first"
+    );
+}
+
+#[test]
+fn a_dlp_projector_elsewhere_gets_rows_from_the_far_edge() {
+    for (format, name) in [
+        (SlicedFormat::GcodeZip, "dlp.zip"),
+        (SlicedFormat::Ctb(CtbVersion::V5), "dlp.ctb"),
+    ] {
+        let found = lit_box(printer("dlp-normal"), format, name);
+        assert_eq!(
+            found, ROWS_FROM_FAR_EDGE,
+            "{name}: the maker's Shuffle and LY-01 files lay a projector out as a Normal panel"
+        );
+    }
 }
 
 #[test]
@@ -232,4 +250,18 @@ fn a_conversion_lays_the_plate_out_as_the_new_container_does() {
         ROWS_FROM_FAR_EDGE,
         "the X mirror comes out, as a .photons cut for this machine has it"
     );
+}
+
+#[test]
+fn the_mars_4_max_and_explorer_max_get_the_plate_as_it_stands() {
+    for (name, format, file) in [
+        ("ELEGOO Mars 4 Max", SlicedFormat::Goo, "max.goo"),
+        ("Flashforge Explorer Max", SlicedFormat::Svgx, "max.svgx"),
+    ] {
+        let found = lit_box(named_printer("lcd-mirror", name), format, file);
+        assert_eq!(
+            found, AS_IT_STANDS,
+            "{name}: the maker's slicer's file is ours turned half round"
+        );
+    }
 }

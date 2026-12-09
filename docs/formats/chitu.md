@@ -184,7 +184,7 @@ without a price.
 | Offset | Field | What we write |
 |---|---|---|
 | 0x00 | second-stage bottom lift, lift, retract: distance and speed each, `f32` | the resin's second stage |
-| 0x18 | rest after lift, `f32` | |
+| 0x18 | rest before lift, `f32` | where the maker's v5 file holds it |
 | 0x1C | machine name address, `u32` | the end of this block |
 | 0x20 | machine name length, `u32` | |
 | 0x24 | flags, `u8` | `0x07`, with grey or without, as known files carry it |
@@ -286,7 +286,7 @@ verbatim, then the motion for this layer alone.
 | 0x28 | lift distance, lift speed, `f32` each |
 | 0x30 | second-stage lift distance and speed, `f32` each |
 | 0x38 | retract speed, second-stage retract height and speed, `f32` each |
-| 0x44 | rest time before lift, after lift, after retract, `f32` each |
+| 0x44 | rest time before lift, after lift, after retract, `f32` each: the bottom block's own on its layers (ADR 0479) |
 | 0x50 | light PWM, `f32` |
 
 Behind the data, eight bytes: the area the layer lights, `f32` mm², then a zero word. The

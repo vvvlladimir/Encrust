@@ -20,7 +20,7 @@ among them.
 Search the library by name or brand, or add a **custom printer**.
 
 **What a printer profile holds:** name and maker, screen size in pixels, lit area in mm,
-build volume, the panel's mirror (normal, LCD mirror or DLP normal), the range of edge greys, output format and version, firmware
+build volume, the panel's mirror (Normal (LCD), Mirrored (LCD) or DLP projector, the maker's Normal, LCD mirror and DLP normal; the wrong one prints the model mirrored), the range of edge greys, output format and version, firmware
 abilities (per-layer settings, variable layer height), the printers on your network it
 sends to, and the limits its maker puts on each resin setting: a field takes nothing past
 what the machine takes, and a value past what its maker advises is framed in red with the

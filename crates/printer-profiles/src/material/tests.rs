@@ -170,14 +170,15 @@ fn a_printer_not_yet_set_up_starts_from_the_last_one_tuned() {
 #[test]
 fn resting_replaces_the_light_off_delay() {
     let mut resin = MaterialProfile::default();
-    assert!((resin.wait_per_layer_s() - resin.light_off_delay_s).abs() < 1e-6);
+    assert!((resin.wait_of_block_s(false) - resin.light_off_delay_s).abs() < 1e-6);
     resin.waits = Waits {
         mode: WaitMode::Rest,
         before_lift_s: 1.0,
         after_lift_s: 0.5,
         after_retract_s: 2.0,
+        bottom: None,
     };
-    assert!((resin.wait_per_layer_s() - 3.5).abs() < 1e-6);
+    assert!((resin.wait_of_block_s(false) - 3.5).abs() < 1e-6);
     assert!(resin.light_off_s().abs() < 1e-6);
 }
 

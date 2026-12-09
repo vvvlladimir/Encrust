@@ -1,7 +1,7 @@
 //! A resin setting as a file another program wrote states it, kept only where a printer
 //! could take it: a tilting vat's file carries placeholders, and some programs write zeros.
 
-use crate::{WaitMode, Waits};
+use crate::{Rests, WaitMode, Waits};
 
 /// A lift or retract distance in millimetres, or `None` for a placeholder.
 pub fn stated_distance_mm(value: f32) -> Option<f32> {
@@ -37,6 +37,7 @@ pub fn stated_rests(before_lift_s: f32, after_lift_s: f32, after_retract_s: f32)
         before_lift_s: before_lift_s?,
         after_lift_s: after_lift_s?,
         after_retract_s: after_retract_s?,
+        bottom: None,
     };
     let resting = waits.before_lift_s + waits.after_lift_s + waits.after_retract_s > 0.0;
     Some(Waits {
@@ -47,6 +48,36 @@ pub fn stated_rests(before_lift_s: f32, after_lift_s: f32, after_retract_s: f32)
         },
         ..waits
     })
+}
+
+/// The rests a container states for the bottom block and for every other layer, each
+/// before lift, after lift, after retract; resting where any is a wait at all.
+pub fn stated_rests_by_block(bottom_s: [f32; 3], normal_s: [f32; 3]) -> Option<Waits> {
+    let [before, after_lift, after_retract] = normal_s;
+    stated_rests(before, after_lift, after_retract)
+        .map(|waits| stated_bottom_rests(waits, bottom_s))
+}
+
+/// `waits` with the bottom block's rests a container states apart; as they were where any
+/// of those is no wait at all.
+pub fn stated_bottom_rests(waits: Waits, bottom_s: [f32; 3]) -> Waits {
+    let [Some(before), Some(after_lift), Some(after_retract)] = bottom_s.map(stated_wait_s) else {
+        return waits;
+    };
+    let [normal_before, normal_after_lift, normal_after_retract] = waits.rests_s();
+    let mode = if before + after_lift + after_retract > 0.0 {
+        WaitMode::Rest
+    } else {
+        waits.mode
+    };
+    Waits {
+        mode,
+        before_lift_s: normal_before,
+        after_lift_s: normal_after_lift,
+        after_retract_s: normal_after_retract,
+        bottom: None,
+    }
+    .with_bottom(Rests::from_s([before, after_lift, after_retract]))
 }
 
 #[cfg(test)]
@@ -81,6 +112,23 @@ mod tests {
         assert_eq!(waits(stated_rests(0.0, 0.0, 0.0)), Some(WaitMode::LightOff));
         assert_eq!(waits(stated_rests(0.0, 1.5, 0.0)), Some(WaitMode::Rest));
         assert_eq!(waits(stated_rests(1.0, -1.0, 1.0)), None);
+    }
+
+    #[test]
+    fn a_bottom_block_resting_apart_keeps_its_own_rests() {
+        let waits = stated_rests_by_block([1.0, 2.0, 3.0], [0.0; 3]).expect("waits");
+        assert_eq!(waits.mode, WaitMode::Rest);
+        assert_eq!(waits.rests_of_block_s(true), [1.0, 2.0, 3.0]);
+        assert_eq!(waits.rests_s(), [0.0; 3]);
+        let same = stated_rests_by_block([4.0, 5.0, 6.0], [4.0, 5.0, 6.0]).expect("waits");
+        assert_eq!(same.bottom, None);
+        let bad_bottom = stated_rests_by_block([-1.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+        assert_eq!(
+            bad_bottom,
+            stated_rests(1.0, 0.0, 0.0),
+            "a bad bottom rest drops only the bottom's"
+        );
+        assert_eq!(stated_rests_by_block([0.0; 3], [-1.0, 0.0, 0.0]), None);
     }
 
     #[test]

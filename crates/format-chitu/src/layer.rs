@@ -64,7 +64,7 @@ pub(crate) fn write_extended(
     for value in chitu_layer_motion(job, index) {
         fields.f32_le(value)?;
     }
-    for rest_s in material.waits.rests_s() {
+    for rest_s in material.rests_of_layer_s(index) {
         fields.f32_le(rest_s)?;
     }
     fields.f32_le(f32::from(light_pwm))
@@ -85,6 +85,7 @@ mod tests {
             before_lift_s: 1.5,
             after_lift_s: 0.5,
             after_retract_s: 2.0,
+            bottom: None,
         };
         let def = LayerDef {
             z_mm: 0.05,
