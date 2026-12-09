@@ -299,7 +299,7 @@ on the stage's foot, the view tools 8 left of it over the mask as in Prepare. Be
 
 ## Windows over the plate
 
-A window is on `panel` with a 10 radius and a `line` ring, over a scrim of the stage at
+A window is on `panel` with a 12 radius and a `line` ring, over a scrim of the stage at
 62 %, at most 1080 by 720 and 24 from the window's edge; its title row is 48 — glyph, name,
 close.
 

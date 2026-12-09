@@ -599,8 +599,12 @@ fn every_notice_at_the_stages_foot_is_centred_on_one_line() {
         .rect();
     let set_up = harness.get_by_label("Set up").rect();
     let unready_middle = (unready.left() + set_up.right()) / 2.0;
+    // Contents stand off a card's middle by half its margins' difference, tight on the right.
+    let lopsided =
+        f32::from(crate::ui::theme::NOTICE_MARGIN.left - crate::ui::theme::NOTICE_MARGIN.right)
+            / 2.0;
     assert!(
-        (unready_middle - message.center().x).abs() < 16.0,
+        (unready_middle - message.center().x).abs() < 13.0 + lopsided,
         "the notice centred at {unready_middle}, the message at {}",
         message.center().x
     );

@@ -6,9 +6,6 @@ use crate::shortcuts::{self, Action};
 use crate::ui::theme;
 use crate::ui::{card, icon, icon_button, icon_toggle};
 
-/// The margin inside the card.
-const CARD_PAD: i8 = 3;
-
 /// The bottom right of the viewport, beside this plate's card: how the viewport is looked
 /// at. Answers where the card stands.
 pub fn ui(ui: &egui::Ui, window: &mut Window, viewport: Rect) -> Rect {
@@ -19,7 +16,7 @@ pub fn ui(ui: &egui::Ui, window: &mut Window, viewport: Rect) -> Rect {
         .constrain_to(viewport)
         .show(ui.ctx(), |ui| {
             card()
-                .inner_margin(CARD_PAD)
+                .inner_margin(theme::TOOLBAR_PAD)
                 .show(ui, |ui| view_tools(ui, window));
         })
         .response

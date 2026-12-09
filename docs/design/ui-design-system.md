@@ -101,11 +101,11 @@ The two side columns are the widths a drag on their edge leaves them at; everyth
 fixed. A size one screen alone uses is a constant of `theme::layout`, a module per panel, so
 no panel writes a number of points. A card over the stage stands 8 from its edge and from the next card. A form block's title column is 180 wide beside at most 460 of fields; a window over
 the plate is at most 1080 by 720, its title row 48 and its list 260; a table row is 36 and a
-two-line row 48. Controls are rounded by 6 points (`R_CONTROL`), cards by 8 (`R_SURFACE`),
-windows by 10 (`R_PANEL`), a keycap, a tag or a thumb inside a control by 4 (`R_KEY`), a
-mark or swatch by 2 (`R_MARK`), and pills are fully round (`R_PILL`); a bordered group of
-controls is rounded by theirs plus the room and stroke around them, so the corners nest.
-Nothing else is rounded.
+two-line row 48. Rounding is one scale: controls 6 (`R_CONTROL`); what holds them is theirs plus
+its room and 1-point stroke, so corners nest — a sunken group 9, `GROUP_PAD` 2 in (`R_GROUP`), every
+surface (card, rail, strip, menu, chooser, notice) 11, `TOOLBAR_PAD` 4 in (`R_SURFACE`); windows 12
+(`R_PANEL`); a keycap, tag or thumb 4 (`R_KEY`), a mark or swatch 2 (`R_MARK`), pills round
+(`R_PILL`). Nothing else is rounded.
 
 ### Motion
 
@@ -154,7 +154,7 @@ paints from tokens only.
 | `meta` | Lines of numbers under a picker: the build volume, the exposure the resin asks for |
 | `issue_row`, `issue_list` | One finding: a dot in its colour, what it is, a quieter aside (its layer), a count or figure at the right; the row goes there. The list shows seven and scrolls the rest inside itself |
 | `issue_card`, `IssueHead` | A kind of issue on `raised`, `BUTTON_H` heading: a glyph in its colour, the name cut to fit, an aside small at the right cut first and gone while open, the count, a caret; a press folds it, its body unfolds under it 6 in |
-| `issue_lines`, `issue_line` | A card's rows on `sunken`, 30 tall, one apart, five shown and the rest scrolling: where it is, and a reading at the right in the ink given; hovered in `hover`, in hand washed and ringed in the accent |
+| `issue_lines`, `issue_line` | A card's rows in a sunken group, 30 tall, one apart, five shown and the rest scrolling: where it is, and a reading at the right in the ink given; hovered in `hover`, in hand washed and ringed in the accent |
 | `answered_row` | A kind already answered: a tick in `ok`, its name in `text_mid`, what was done small at the right cut to fit and read whole on hover, a small Undo where it is the latest edit |
 | `summary_button` | A card opening a view of its own: a glyph in the colour of what it found, a title, a line, a chevron |
 | `picture_square` | A square of a picture, or an empty raised one, a caret on a dark disc saying a click opens more: the relief's picture |

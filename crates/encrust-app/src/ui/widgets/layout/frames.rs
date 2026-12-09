@@ -39,18 +39,13 @@ pub fn inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
 
 /// A tool's modes in its heading: icon toggles sunk together in one bordered group.
 pub fn mode_group<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let colors = theme::colors();
     // Held to the group's own height: a heading's row is taller, and a frame laid in it
     // unbounded would reach from its top.
-    let height = theme::ICON_SIZE + 2.0 * MODE_GROUP_PAD;
+    let height = theme::ICON_SIZE + 2.0 * theme::GROUP_PAD;
     let size = vec2(ui.available_width(), height);
     let layout = egui::Layout::right_to_left(egui::Align::Center);
     ui.allocate_ui_with_layout(size, layout, |ui| {
-        Frame::new()
-            .fill(colors.sunken)
-            .stroke(egui::Stroke::new(1.0, colors.hairline))
-            .corner_radius(around_controls(MODE_GROUP_PAD))
-            .inner_margin(MODE_GROUP_PAD)
+        sunken_group()
             .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.x = theme::ICON_GAP;
                 add(ui)
@@ -60,18 +55,10 @@ pub fn mode_group<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
     .inner
 }
 
-/// Room inside a mode group around its toggles.
-const MODE_GROUP_PAD: f32 = 2.0;
-
 /// A [`mode_group`] standing as a column, as narrow as its toggles, placed by its parent's
 /// layout: the toggles `add` puts in stacked.
 pub fn mode_column<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let colors = theme::colors();
-    Frame::new()
-        .fill(colors.sunken)
-        .stroke(egui::Stroke::new(1.0, colors.hairline))
-        .corner_radius(around_controls(MODE_GROUP_PAD))
-        .inner_margin(MODE_GROUP_PAD)
+    sunken_group()
         .show(ui, |ui| {
             ui.set_width(theme::ICON_SIZE);
             ui.vertical(|ui| {
@@ -83,10 +70,14 @@ pub fn mode_column<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
         .inner
 }
 
-/// The rounding of a bordered group whose controls sit `pad` inside its 1-point stroke,
-/// concentric with theirs.
-fn around_controls(pad: f32) -> egui::CornerRadius {
-    egui::CornerRadius::same(theme::R_CONTROL.nw + (pad + 1.0) as u8)
+/// The frame of controls sunk together: a tool's modes, a card's list.
+pub(in crate::ui::widgets) fn sunken_group() -> Frame {
+    let colors = theme::colors();
+    Frame::new()
+        .fill(colors.sunken)
+        .stroke(egui::Stroke::new(1.0, colors.hairline))
+        .corner_radius(theme::R_GROUP)
+        .inner_margin(theme::GROUP_PAD)
 }
 
 /// A body that scrolls once it outgrows the card, and a foot under it that stays in

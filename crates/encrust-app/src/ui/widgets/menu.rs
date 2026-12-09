@@ -89,13 +89,12 @@ pub fn menu_rule(ui: &mut Ui) {
     );
 }
 
-/// What every menu of the bar is dressed in: `raised` ringed in `line`, rows a point apart.
+/// What every menu is dressed in: `raised` ringed in `line`, rows a point apart.
 pub fn menu_style(style: &mut egui::Style) {
     let colors = theme::colors();
     style.visuals.window_fill = colors.raised;
     style.visuals.window_stroke = egui::Stroke::new(1.0, colors.line);
-    style.visuals.menu_corner_radius = theme::R_SURFACE;
-    style.spacing.menu_margin = egui::Margin::same(MARGIN);
+    style.spacing.menu_margin = egui::Margin::same(theme::TOOLBAR_PAD as i8);
     style.spacing.item_spacing.y = 0.0;
 }
 
@@ -190,7 +189,6 @@ const GLYPH_W: f32 = 18.0;
 const NAME_X: f32 = PAD + GLYPH_W + 8.0;
 const RULE_H: f32 = 9.0;
 const WHY_GAP: f32 = 4.0;
-const MARGIN: i8 = 4;
 const GLYPH_PT: f32 = theme::glyph::SQUARE;
 const KEYS_PT: f32 = theme::glyph::MARK;
 /// What a glyph and keys keep of their ink on a row that is off.
@@ -207,12 +205,10 @@ pub fn popup_menu(response: &egui::Response) -> egui::Popup<'_> {
 }
 
 /// The menu a right click on `response` opens, its contents laid out as [`popup_menu`]'s.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the one place a context menu is opened"
-)]
 pub fn context_menu(response: &egui::Response, add: impl FnOnce(&mut Ui)) {
-    response.context_menu(|ui| unjustified(ui, add));
+    egui::Popup::context_menu(response)
+        .style(menu_style)
+        .show(|ui| unjustified(ui, add));
 }
 
 /// A button opening the submenu `add` draws, laid out as [`popup_menu`]'s.

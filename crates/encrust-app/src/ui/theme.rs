@@ -168,7 +168,7 @@ pub const LAYER_STRIP_W: f32 = 64.0;
 /// A rail button holds a glyph over its name, or stands a square of the glyph alone.
 pub const RAIL_BUTTON_H: f32 = 50.0;
 pub const RAIL_ICON_H: f32 = 36.0;
-/// Between a card of buttons, the rail or the layer strip, and its buttons.
+/// Between a surface and the controls at its edge: a card, a menu, a chooser, a notice.
 pub const TOOLBAR_PAD: f32 = 4.0;
 /// The chips and buttons standing in the top bar and the layer strip.
 pub const CHIP_H: f32 = 32.0;
@@ -217,23 +217,32 @@ pub const CARD_MARGIN: Margin = Margin::symmetric(10, 8);
 /// buttons stand.
 pub const NOTICE_MARGIN: Margin = Margin {
     left: 12,
-    right: 6,
-    top: 6,
-    bottom: 6,
+    right: TOOLBAR_PAD as i8,
+    top: TOOLBAR_PAD as i8,
+    bottom: TOOLBAR_PAD as i8,
 };
 /// Side padding of the top bar and the layer strip.
 pub const STRIP_MARGIN: Margin = Margin::symmetric(8, 0);
 
-/// Controls are rounded by 6 points, cards by 8 and windows by 10; a group of controls
-/// nests around theirs.
+/// Between a sunken group, a tool's modes or a card's list, and its controls.
+pub const GROUP_PAD: f32 = 2.0;
+
+/// One scale: what holds controls is rounded by theirs plus the room and stroke between, so
+/// corners nest (see docs/design/ui-design-system.md).
 pub const R_CONTROL: CornerRadius = CornerRadius::same(6);
-pub const R_SURFACE: CornerRadius = CornerRadius::same(8);
-pub const R_PANEL: CornerRadius = CornerRadius::same(10);
+pub const R_GROUP: CornerRadius = around(R_CONTROL, GROUP_PAD);
+pub const R_SURFACE: CornerRadius = around(R_CONTROL, TOOLBAR_PAD);
+pub const R_PANEL: CornerRadius = CornerRadius::same(12);
 /// A keycap, a tag and a track's thumb, inside a control; a mark or swatch smaller still;
 /// a pill, fully round.
 pub const R_KEY: CornerRadius = CornerRadius::same(4);
 pub const R_MARK: CornerRadius = CornerRadius::same(2);
 pub const R_PILL: CornerRadius = CornerRadius::same(u8::MAX);
+
+/// `inner` grown by `pad` and a 1-point stroke, so both corners share a centre.
+const fn around(inner: CornerRadius, pad: f32) -> CornerRadius {
+    CornerRadius::same(inner.nw + pad as u8 + 1)
+}
 
 /// Body text.
 pub fn body() -> FontId {
@@ -413,6 +422,7 @@ fn style(style: &mut egui::Style, theme: Theme, colors: &Palette) {
     spacing.indent = 18.0;
     spacing.slider_width = 120.0;
     spacing.slider_rail_height = 4.0;
+    // Round a tooltip's text; a menu's rows stand `TOOLBAR_PAD` in, set by `menu_style`.
     spacing.menu_margin = Margin::same(6);
     spacing.window_margin = Margin::same(PANEL_PAD as i8);
     spacing.scroll.bar_width = 9.0;

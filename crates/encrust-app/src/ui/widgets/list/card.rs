@@ -7,6 +7,7 @@ use crate::ui::theme::motion;
 use crate::ui::widgets::button::small_icon_button;
 use crate::ui::widgets::dropdown::cut_to;
 use crate::ui::widgets::figures::{Grows, unfold};
+use crate::ui::widgets::layout::sunken_group;
 use crate::ui::widgets::{focus_ring, hover_mix};
 use crate::ui::{icon, theme};
 
@@ -15,8 +16,7 @@ const LINE_H: f32 = 30.0;
 /// Rows a card's list shows before the rest scroll inside it.
 const LINES_SHOWN: f32 = 5.0;
 const LINE_GAP: f32 = 1.0;
-/// Inner padding of a card's list and of its open body, points.
-const LIST_PAD: i8 = 2;
+/// Inner padding of a card's open body, points.
 const BODY_PAD: i8 = 6;
 /// Room at a heading's ends and between its parts, points.
 const END: f32 = 10.0;
@@ -148,10 +148,7 @@ fn right_words(
 /// A card's rows on `sunken`, past [`LINES_SHOWN`] scrolling inside it.
 pub fn issue_lines<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     let height = LINES_SHOWN * LINE_H + (LINES_SHOWN - 1.0) * LINE_GAP;
-    Frame::new()
-        .fill(theme::colors().sunken)
-        .corner_radius(theme::R_CONTROL)
-        .inner_margin(LIST_PAD)
+    sunken_group()
         .show(ui, |ui| {
             egui::ScrollArea::vertical()
                 .id_salt(("issue-lines", name))
