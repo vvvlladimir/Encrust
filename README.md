@@ -87,6 +87,16 @@ Wanhao, Prusa, Kelant, UniFormation and Voxelab — the full list is at
 [encrust.app/printers](https://encrust.app/printers/). Encrust ships no resin: an exposure is
 measured on your machine, so start with a calibration piece.
 
+## With an AI chat client
+
+Encrust ships an MCP server, `encrust-mcp`, that gives a desktop chat app, a coding agent or any
+other MCP client the slicer as tools. Say what the print is for, and the assistant orients,
+hollows, drains and supports the model on your computer, checks every layer and writes the file
+your printer reads. Each release carries it as a `.mcpb` extension for every Mac and each Windows
+and Linux processor, and it is listed in the MCP Registry as `app.encrust/encrust`.
+
+[Set it up](https://encrust.app/ai/) · [every tool and flag](docs/cli/serve-and-mcp.md#encrust-mcp)
+
 ## From the command line
 
 ```sh

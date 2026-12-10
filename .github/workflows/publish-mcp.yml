@@ -1,0 +1,79 @@
+name: Publish the MCP server
+
+# Lists each published release in the official MCP Registry as app.encrust/encrust, so chat
+# clients and the directories that read the registry find the `.mcpb` bundles. The registry takes
+# encrust.app's word through https://encrust.app/.well-known/mcp-registry-auth, the public half of
+# the key in MCP_REGISTRY_PRIVATE_KEY (hex, as `openssl pkey -noout -text` prints it).
+#
+# A release is published by hand (see release.yml), so this event fires; a trial prerelease is never
+# listed. server.json holds what does not change; the version, each bundle's URL and its SHA-256
+# are taken from the release here. The manual trigger lists a tag again.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The published release to list, for example v0.10.0.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  # Moved by hand, never `latest`: the registry is in preview and its client changes with it.
+  MCP_PUBLISHER_VERSION: v1.8.23
+
+jobs:
+  publish:
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fill server.json from the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          mkdir bundles
+          gh release download "$TAG" --pattern 'encrust-*.mcpb' --dir bundles --repo "$GITHUB_REPOSITORY"
+          packages='[]'
+          for name in $(jq -r '.packages[].identifier | split("/") | last' server.json); do
+            test -f "bundles/$name" || { echo "the release $TAG has no $name" >&2; exit 1; }
+            packages=$(jq --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$name" \
+              --arg sha "$(sha256sum "bundles/$name" | cut -d' ' -f1)" \
+              '. + [{registryType: "mcpb", identifier: $url, fileSha256: $sha, transport: {type: "stdio"}}]' \
+              <<<"$packages")
+          done
+          jq --arg version "${TAG#v}" --argjson packages "$packages" \
+            '.version = $version | .packages = $packages' server.json > server.tmp
+          mv server.tmp server.json
+          cat server.json
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Install mcp-publisher
+        run: |
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base="https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION"
+          curl --fail --location --silent --show-error --output "$archive" "$base/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base/$archive.sigstore.json"
+          cosign verify-blob --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$MCP_PUBLISHER_VERSION" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$archive"
+          tar xzf "$archive" mcp-publisher
+
+      - name: Publish
+        env:
+          # Read by mcp-publisher from the environment, so the key never shows in a command line.
+          MCP_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
+        run: |
+          test -n "$MCP_PRIVATE_KEY" || {
+            echo "the MCP_REGISTRY_PRIVATE_KEY secret is not set" >&2
+            exit 1
+          }
+          ./mcp-publisher login http --domain encrust.app
+          ./mcp-publisher publish
