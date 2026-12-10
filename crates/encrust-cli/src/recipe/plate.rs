@@ -324,7 +324,7 @@ impl Run<'_> {
         let folder = folder_of(text(settings, "folder"))?;
         let template = text(settings, "name").unwrap_or(DEFAULT_TEMPLATE);
         let named = self.pieces.first().map(|piece| piece.input.clone());
-        let when = jiff::Zoned::now().datetime();
+        let when = jiff::ZonedDateTime::now().datetime();
         let machine = (ctx.chosen, ctx.layer_height_mm);
         let (_, file) = sliced_name(template, &named.unwrap_or_default(), machine, when);
         std::fs::create_dir_all(&folder)

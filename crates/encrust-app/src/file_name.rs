@@ -38,7 +38,7 @@ fn stem(slicing: &Slicing, template: &str, name: &str, plate: u32) -> String {
         resin: &slicing.material.name,
         layer_height_mm: slicing.layer_height_mm(),
         plate: plate + 1,
-        when: jiff::Zoned::now().datetime(),
+        when: jiff::ZonedDateTime::now().datetime(),
     };
     file_stem(template, &fields)
 }

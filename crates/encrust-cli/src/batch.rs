@@ -136,7 +136,7 @@ fn outputs_for(models: &[PathBuf], batch: &Batch, chosen: &Chosen) -> Result<Vec
     for tag in core_engine::unknown_tags(batch.name) {
         tracing::warn!("--name: {{{tag}}} stands for nothing and is kept as written");
     }
-    let when = jiff::Zoned::now().datetime();
+    let when = jiff::ZonedDateTime::now().datetime();
     let outputs: Vec<Named> = models
         .iter()
         .map(|model| output_for(model, batch, chosen, when))
