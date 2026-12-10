@@ -222,6 +222,21 @@ jobs:
         with:
           tool: cargo-packager
 
+      # cargo packager saves AppRun at 0764 and the latest appimagetool refuses an AppRun others
+      # cannot run; one already in its cache is kept, so it is put there at 0755 first.
+      - name: Fetch an AppRun everyone may run
+        if: matrix.installers && matrix.platform == 'linux'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          arch="${TARGET%%-*}"
+          dir="$HOME/.cache/.cargo-packager/AppImage"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/AppRun-$arch" \
+            "https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-$arch"
+          chmod 755 "$dir/AppRun-$arch"
+
       # linuxdeploy is itself an AppImage, and a runner has no FUSE to mount it with.
       - name: Package the installers
         if: matrix.installers
