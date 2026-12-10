@@ -9,5 +9,4 @@ mod solid;
 mod surface;
 mod test_print;
 
-pub use solid::stl;
 pub use test_print::TestPrint;

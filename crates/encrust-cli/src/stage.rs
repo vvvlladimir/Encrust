@@ -112,6 +112,8 @@ pub struct Part {
     pub id: Option<ObjectId>,
     /// The file it came from, or its name in the project it was saved in.
     pub input: PathBuf,
+    /// What it is called: its object's name, with the steps that made it of its model.
+    pub name: String,
     /// Absent for a model out of a project, which was repaired when it was imported.
     pub import: Option<ImportReport>,
     pub oriented: Option<OrientSummary>,

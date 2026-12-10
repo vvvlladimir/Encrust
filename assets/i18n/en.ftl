@@ -1330,6 +1330,11 @@ menu-open-project = Open project...
 menu-open-recent = Open recent
 menu-save-project = Save
 menu-save-project-as = Save as...
+menu-export-models = Export models...
+menu-export-without-supports = Export without supports...
+# Why Export models cannot run.
+menu-exporting-already = Models are already being exported
+menu-export-supports-growing = The supports are still being built
 menu-open-model = Add model...
 menu-open-test-print = Test prints
 menu-import-machine = Machine profile...
@@ -2365,6 +2370,7 @@ notice-delete-profiles = Delete them
 
 notice-cutting-preview = Cutting the layers to preview
 notice-finding-walk = Finding the shortest way along the surface
+notice-exporting = Exporting the models
 notice-drain-reading = Reading the model for its holes and plugs
 notice-drain-drilling = Drilling the holes
 notice-drain-plugs = { $count ->
@@ -2567,6 +2573,8 @@ sample-fit = Fit gauge
 sample-fit-about = Pins 0.3 mm under to 0.1 mm over a 6 mm hole, shortest smallest: which go in.
 sample-crustling = Crustling
 sample-crustling-about = The project's mascot: a small stone tortoise with crystals growing out of its shell, 30 mm across. Its claws, sharp crystal faces and pitted plates show how fine a detail your resin and supports can hold. Fetched from the project's repository on the first click, about 9 MB.
+# A test print that could not be made into a file to open; the reason follows in English.
+sample-cannot-open = cannot open { $name }: { $reason }
 
 ## job.rs
 
@@ -2952,6 +2960,18 @@ exchange-cannot-import = cannot import { $path }
 exchange-imported = Imported { $path }
 exchange-choose-printer-file = choose the printer this file was cut for first
 exchange-choose-printer-resin = choose the printer this resin was set up for first
+
+## export.rs
+
+export-undrilled = The drain holes of { $model } could not be cut, so it was exported without them.
+# The reason follows in English.
+export-failed = cannot export the models: { $reason }
+export-lost = the thread writing the models stopped without finishing
+export-stopped = Export stopped: nothing was written.
+# The name, without extension, a file of several models is offered under.
+export-plate-name = plate
+filter-3mf = 3MF model
+filter-stl = STL model
 
 ## panels/find.rs
 

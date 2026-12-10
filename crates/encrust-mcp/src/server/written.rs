@@ -15,25 +15,42 @@ const UNNAMED_MACHINE: &str = "the job runs on the standard printer and stock re
     user which printer they print on and which resin is in the vat, and pass both to \
     write_file";
 
+/// Whether `path` names a model file, which `encrust export` writes, rather than a printer
+/// file; the extensions are `core_mesh_io::MeshFormat`'s.
+fn is_model_file(path: &std::path::Path) -> bool {
+    let extension = path.extension().and_then(|text| text.to_str());
+    extension
+        .is_some_and(|text| text.eq_ignore_ascii_case("stl") || text.eq_ignore_ascii_case("3mf"))
+}
+
 impl Server {
     pub(super) async fn write(&self, write: WriteFile, ctx: &Context) -> Result<Reply> {
         absolute(&write.output, "the output")?;
         let mut revision = self.jobs.open(&write.job, write.revision)?;
+        let models = is_model_file(&write.output);
+        if write.without_supports && !models {
+            bail!(
+                "without_supports is for a .3mf or .stl output; a printer file prints its supports"
+            );
+        }
         let (printer, resin) = machine_of(write.printer, write.resin)?;
         if !printer.is_empty() {
             (revision.recipe.printer, revision.recipe.resin) = (printer, resin);
-        } else if !revision.recipe.names_a_machine() {
+        } else if !models && !revision.recipe.names_a_machine() {
             bail!("{UNNAMED_MACHINE}");
         }
-        let mut args = vec!["slice".to_owned()];
+        let mut args = vec![if models { "export" } else { "slice" }.to_owned()];
         args.extend(self.staged(&revision)?);
         args.push(format!("--output={}", write.output.display()));
+        if models && write.without_supports {
+            args.push("--without-supports".into());
+        }
         if !write.accept_defects {
             args.push("--strict".into());
         }
         let outcome = self.watched(&args, ctx).await?;
         let written = outcome.exit_code == 0;
-        if written {
+        if written && !models {
             self.jobs.mark_written(&revision.job, revision.number)?;
         }
         let body = json!({

@@ -402,8 +402,8 @@ impl Server {
         Ok(answer(reverted.await))
     }
 
-    /// Writes a revision's printer file once the user named their printer and resin; refused
-    /// while its check names defects, unless the user accepted them.
+    /// Writes a revision's printer file once the user named their printer and resin, or its
+    /// models as a `.3mf` or `.stl`; refused while its check names defects, unless accepted.
     #[tool(annotations(
         read_only_hint = false,
         destructive_hint = true,

@@ -226,6 +226,7 @@ pub(crate) fn stage(
             .map(|((object, meshes), model)| Part {
                 id: Some(object.id),
                 input: PathBuf::from(english_title(&object.name, &object.roles)),
+                name: english_title(&object.name, &object.roles),
                 import: None,
                 oriented: None,
                 hollow: saved_hollow(manifest, object, meshes),

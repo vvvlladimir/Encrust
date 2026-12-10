@@ -1,6 +1,6 @@
 [package]
 name = "core-mesh-io"
-description = "Mesh importers: the triangles, the UVs beside them and the texture they address."
+description = "Mesh importers and exporters: the triangles, the UVs beside them and the texture they address."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

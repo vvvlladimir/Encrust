@@ -52,10 +52,10 @@ on `hover`. Rows 28, glyph column 18, keys right in `text_low`; a hairline betwe
 row that cannot run is `text_low`, the first of its group with why under it. File: New plate,
 New project · Open project, Add model, Open recent ▸ (files with their age, Clear the list),
 Test prints ▸ (Crustling with Download, its percentage or STL as keys, then the four drawn
-in code; a browser, the four alone) · Save, Save as · Slice to .ext (why when off), Slice
-all N plates, Send a sliced file (where the printer in hand sends over a network; its name
-in the tooltip, why when off) · Import ▸
-(Machine profile, Resin profile), Machine and resin, Use with an AI chat client (not in a browser;
+in code; a browser, the four alone) · Save, Save as, Export models (why when off: nothing on
+the plate, supports still being built, an export running), Export without supports (where one has supports; ADR 0484) · Slice to .ext (why when off), Slice all N
+plates, Send a sliced file (where the printer in hand sends over a network; its name in the
+tooltip, why when off) · Import ▸ (Machine profile, Resin profile), Machine and resin, Use with an AI chat client (not in a browser;
 downloads this version's extension for the system, checks its signature and opens it, the status
 line saying so, ADR 0455), Settings · Quit (not in a browser).
 Edit: Undo, Redo · Select all, Deselect, Duplicate (why when off), Remove, Move to plate ▸
@@ -267,8 +267,8 @@ track. With no stack it reads *No layers*.
   stage (*Reading*, *Repairing*, *Surfacing*, *Indexing*) and the file's name, with *and N
   more* for several; a sliced file's rebuild counts its layers then its surface, a mesh's
   read runs its bar, and Cancel drops every import under way. Prepare for print's is
-  *Preparing for print:* and its step. A job shows here alone, its panel holding the action, the
-  tooltip what runs (ADR 0482); a change to faces by hand has no Cancel.
+  *Preparing for print:* and its step; *Exporting the models*, no bar. A job shows here alone,
+  its panel holding the action, the tooltip what runs (ADR 0482); faces by hand have no Cancel.
   A chat client's revision run on the plate (ADR 0462) is the same run, after *Showing
   revision N of the chat client's job J* in the status line.
   Drain holes taken out and plugs cut are one card: *Reading the model for its holes and

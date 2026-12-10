@@ -1,4 +1,5 @@
 mod edit;
+mod export;
 
 use super::{PAD, open_machines, toggle_settings};
 use crate::i18n::tr;
@@ -13,6 +14,7 @@ use crate::ui::{MENU_W, MenuRow, icon, menu_row, menu_rule, menu_style, menu_sub
 use edit::edit_menu;
 use egui::containers::menu::MenuConfig;
 use egui::{Align, Layout, vec2};
+use export::export_items;
 
 /// The menu titles, File, Edit and View, in the window's language.
 pub(super) fn menus() -> [String; 3] {
@@ -95,6 +97,7 @@ pub(super) fn file_menu(ui: &mut egui::Ui, window: &mut Window) {
     open_subs(ui, window);
     menu_rule(ui);
     save_items(ui, window);
+    export_items(ui, window);
     menu_rule(ui);
     slice_items(ui, window);
     menu_rule(ui);
@@ -338,7 +341,7 @@ pub(super) fn test_print_menu(ui: &mut egui::Ui, window: &mut Window) {
             .clicked()
         {
             ui.close();
-            crate::app::open_by_what_it_is(window, sample.handed());
+            sample.open(window);
         }
     }
 }

@@ -1357,6 +1357,11 @@ menu-open-project = Открыть проект…
 menu-open-recent = Открыть недавние
 menu-save-project = Сохранить
 menu-save-project-as = Сохранить как…
+menu-export-models = Экспортировать модели…
+menu-export-without-supports = Экспортировать без поддержек…
+# Why Export models cannot run.
+menu-exporting-already = Модели уже экспортируются
+menu-export-supports-growing = Поддержки ещё строятся
 menu-open-model = Добавить модель…
 menu-open-test-print = Пробные печати
 menu-import-machine = Профиль принтера…
@@ -2398,6 +2403,7 @@ notice-delete-profiles = Удалить их
 
 notice-cutting-preview = Нарезка слоёв для предпросмотра
 notice-finding-walk = Поиск кратчайшего пути по поверхности
+notice-exporting = Экспорт моделей
 notice-drain-reading = Чтение модели для отверстий и пробок
 notice-drain-drilling = Сверление отверстий
 notice-drain-plugs = { $count ->
@@ -2604,6 +2610,8 @@ sample-fit = Калибр посадки
 sample-fit-about = Штифты под отверстие 6 мм — от −0,3 до +0,1 мм к его размеру, самый короткий — самый тонкий: проверьте, какие войдут.
 sample-crustling = Crustling
 sample-crustling-about = Маскот проекта — маленькая каменная черепаха шириной 30 мм, из панциря которой растут кристаллы. Коготки, острые грани кристаллов и щербатые пластины панциря покажут, какие мелкие детали удержат ваша смола и поддержки. Скачивается из репозитория проекта при первом нажатии, около 9 МБ.
+# A test print that could not be made into a file to open; the reason follows in English.
+sample-cannot-open = не удалось открыть «{ $name }»: { $reason }
 
 ## job.rs
 
@@ -3011,6 +3019,18 @@ exchange-cannot-import = не удалось импортировать { $path 
 exchange-imported = Импортировано: { $path }
 exchange-choose-printer-file = сначала выберите принтер, для которого нарезан этот файл
 exchange-choose-printer-resin = сначала выберите принтер, для которого настроена эта смола
+
+## export.rs
+
+export-undrilled = Дренажные отверстия модели { $model } не удалось вырезать, поэтому она экспортирована без них.
+# The reason follows in English.
+export-failed = не удалось экспортировать модели: { $reason }
+export-lost = поток записи моделей остановился, не закончив
+export-stopped = Экспорт остановлен: ничего не записано.
+# The name, without extension, a file of several models is offered under.
+export-plate-name = платформа
+filter-3mf = Модель 3MF
+filter-stl = Модель STL
 
 ## panels/find.rs
 

@@ -7,6 +7,7 @@ mod cut;
 mod drains;
 mod drift;
 mod error;
+mod export;
 mod file_name;
 mod firm;
 #[cfg(test)]
@@ -35,6 +36,7 @@ pub use drains::{
 };
 pub use drift::drift_of;
 pub use error::EngineError;
+pub use export::{ExportedModel, export_models};
 pub use file_name::{DEFAULT_TEMPLATE, NameFields, file_stem, unknown_tags};
 pub use firm::{Firmed, Held, firm_up, held_by};
 pub use held::{

@@ -1175,6 +1175,47 @@ async fn a_job_on_the_standard_machine_is_written_only_on_the_machine_the_user_n
 }
 
 #[tokio::test]
+async fn a_model_file_is_written_with_no_machine_named() {
+    let dir = scratch("model-file");
+    let model = dir.join("cube.stl");
+    write_stl(&cuboid(Vec3::ZERO, Vec3::splat(20.0)), &model);
+    let client = serve(&encrust(), &dir.join("jobs")).await;
+    let started = call(
+        &client,
+        "start_job",
+        json!({"model": model, "prepare": false}),
+    )
+    .await;
+    assert!(!failed(&started), "{}", answer(&started));
+    let job = answer(&started)["job"].as_str().expect("a job").to_owned();
+    let output = dir.join("cube.3mf");
+    let written = call(&client, "write_file", json!({"job": job, "output": output})).await;
+    assert!(!failed(&written), "{}", answer(&written));
+    assert!(
+        output.is_file(),
+        "the models are written for another program"
+    );
+    call(
+        &client,
+        "set_supports",
+        json!({"job": job, "supports": {"profile": "light"}}),
+    )
+    .await;
+    let reported = call(
+        &client,
+        "report_print",
+        json!({"job": job, "symptoms": ["resin-crack"]}),
+    )
+    .await;
+    assert_eq!(
+        answer(&reported)["revision"],
+        2,
+        "a model file is no printed revision, so the latest is taken"
+    );
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
 async fn with_no_window_a_revision_is_staged_by_its_flags_and_keeps_its_plate() {
     let dir = scratch("kept-base");
     let model = dir.join("cube.stl");

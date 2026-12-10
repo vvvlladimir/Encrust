@@ -299,8 +299,13 @@ pub struct WriteFile {
     /// Counted from one; absent for the latest.
     #[schemars(range(min = 1))]
     pub revision: Option<u32>,
-    /// Absolute path of the file to write; its extension picks the format (`.goo`, `.ctb`, …).
+    /// Absolute path of the file to write; its extension picks the format (`.goo`, `.ctb`, …),
+    /// or `.3mf` and `.stl` for the models as they print, holes and supports in, for another
+    /// program.
     pub output: PathBuf,
+    /// With a `.3mf` or `.stl`, leaves the supports and raft out.
+    #[serde(default)]
+    pub without_supports: bool,
     /// Writes even when the check names defects. Only when the user accepted them.
     #[serde(default)]
     pub accept_defects: bool,

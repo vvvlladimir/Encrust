@@ -86,6 +86,7 @@ One page a topic; read the one the task names.
 | [Plates](cli/plates.md) | several models, a plate file, a project, `--edits`, `--update-profiles` |
 | [Estimate, info, convert and diagnose](cli/estimate-info-convert.md) | `estimate`, `info`, `convert`, `diagnose` after a failed print |
 | [Render](cli/render.md) | `render` |
+| [Export](cli/export.md) | `export`: the models as a `.3mf` or `.stl` for another program |
 | [Profiles, a config file, completions](cli/profiles.md) | `profiles`, the config file, shell completions, man pages |
 | [Printers on the network](cli/network.md) | `printer` |
 | [Batch](cli/batch.md) | `batch` |

@@ -71,7 +71,7 @@ pub use parts_fit::{
 pub use pipeline::run_into;
 pub use pipeline::{SliceRequest, worker_threads};
 pub use place::{Placement, SupportJob, SupportOutcome, SupportRequest, SupportTask, tasks_of};
-pub use plate::models_of;
+pub use plate::{model_of, models_of};
 pub use plugs::{PlugsJob, PlugsRequest, spawn_plugs};
 pub use preview::{PreviewJob, PreviewOutcome};
 pub use relief::{

@@ -7,10 +7,13 @@ pub mod remote;
 use std::sync::Arc;
 
 use core_geometry::Mesh;
+use core_mesh_io::{ExportPart, MeshFormat, MeshIoError, mesh_bytes};
 use core_samples::TestPrint;
 
 use crate::files::Handed;
 use crate::i18n::tr;
+use crate::panels::Window;
+use crate::status::Status;
 
 /// One test print, opened as if its file had been dropped on the window.
 pub struct Sample {
@@ -59,9 +62,26 @@ impl Sample {
     }
 
     /// The model as an STL handed to the window.
-    pub fn handed(&self) -> Handed {
-        let bytes = core_samples::stl(&self.print.build());
-        Handed::bytes(self.print.file(), Arc::from(bytes))
+    pub fn handed(&self) -> Result<Handed, MeshIoError> {
+        let mesh = self.print.build();
+        let part = ExportPart::bare(self.print.file(), &mesh);
+        let bytes = mesh_bytes(MeshFormat::Stl, &[part])?;
+        Ok(Handed::bytes(self.print.file(), Arc::from(bytes)))
+    }
+
+    /// Opens it as if its file had been dropped, or says why it could not be made.
+    pub fn open(&self, window: &mut Window) {
+        match self.handed() {
+            Ok(handed) => crate::app::open_by_what_it_is(window, handed),
+            Err(error) => {
+                let reason = error.to_string();
+                window.machine.status = Status::Error(tr!(
+                    "sample-cannot-open",
+                    name = self.name(),
+                    reason = reason
+                ));
+            }
+        }
     }
 }
 
@@ -73,8 +93,12 @@ mod tests {
     fn every_test_print_opens_sound() {
         for sample in &SAMPLES {
             let plate = crate::plate::BuildPlate::default();
-            let imported = crate::import::prepare(&sample.handed(), &plate, &mut |_| {})
-                .expect("a generated STL reads");
+            let imported = crate::import::prepare(
+                &sample.handed().expect("a test print fits an STL"),
+                &plate,
+                &mut |_| {},
+            )
+            .expect("a generated STL reads");
             let summary = &imported.summary;
             assert!(summary.is_sound(), "{}: {summary:?}", sample.name());
         }

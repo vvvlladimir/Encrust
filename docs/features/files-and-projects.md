@@ -38,6 +38,21 @@ Part of [what Encrust can do](../features.md).
   as malformed.
 - Open a project saved by version 3 or older of the project format.
 
+## Exporting models
+
+- **File › Export models** writes the picked models, or the whole plate when none is
+  picked, as a 3MF or an STL for another program, a print service or a model site: each
+  where it stands on the plate, repaired, cut, hollowed, with its drain holes cut out and
+  its supports and raft. **Export without supports** leaves those out.
+- A 3MF keeps each model, and its supports, as an object under its name; an STL is one
+  list of triangles. Both are in millimetres, at the size the model was modelled: the
+  printer's shrinkage correction is not applied.
+- The command line does the same with `encrust export`; a browser downloads the file as a
+  3MF.
+
+**You cannot:** export OBJ or any other format; join a model and its supports into one
+body (they are separate bodies that touch); keep in an STL which triangles were supports.
+
 ## Projects
 
 - Save the whole job as an `.encrust` project: every plate, model, support tree, cavity and

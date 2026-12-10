@@ -119,6 +119,7 @@ pub fn append(mesh: &mut Mesh, other: &Mesh) {
 
 /// Binary STL, which every tool reads.
 pub fn stl(path: &Path, mesh: &Mesh) -> Result<()> {
-    std::fs::write(path, core_samples::stl(mesh))
-        .with_context(|| format!("cannot write {}", path.display()))
+    let part = core_mesh_io::ExportPart::bare("", mesh);
+    let bytes = core_mesh_io::mesh_bytes(core_mesh_io::MeshFormat::Stl, &[part])?;
+    std::fs::write(path, bytes).with_context(|| format!("cannot write {}", path.display()))
 }

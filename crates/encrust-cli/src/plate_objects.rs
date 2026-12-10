@@ -3,6 +3,8 @@
 
 use std::fmt;
 
+use anyhow::{Result, bail};
+use core_edit::ObjectId;
 use core_engine::project::{Project, english_title};
 use core_geometry::transform_mesh;
 use serde::Serialize;
@@ -23,6 +25,21 @@ pub struct PlateObject {
     /// The id of the model it is a plug for.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub plug_of: Option<u64>,
+}
+
+/// `models` but those `--only` leaves out, plugs going with their model; `ids` names each.
+pub fn only<T>(only: &[u64], models: Vec<T>, ids: &[ObjectId]) -> Result<Vec<T>> {
+    if only.is_empty() {
+        return Ok(models);
+    }
+    if ids.len() != models.len() {
+        bail!("--only picks objects of a plate whose ids this run does not know");
+    }
+    let kept = (models.into_iter().zip(ids))
+        .filter(|(_, id)| only.contains(&id.0))
+        .map(|(model, _)| model)
+        .collect();
+    Ok(kept)
 }
 
 /// Every object of `project`, in plate order.

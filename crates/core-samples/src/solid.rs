@@ -181,24 +181,6 @@ pub fn rod(radius: f32, bottom: f32, top: f32) -> [Vec2; 4] {
     ]
 }
 
-/// The mesh as a binary STL, the form a dropped file arrives in.
-pub fn stl(mesh: &Mesh) -> Vec<u8> {
-    let mut bytes = vec![0; 80];
-    bytes.extend_from_slice(&(mesh.faces.len() as u32).to_le_bytes());
-    for face in &mesh.faces {
-        // Readers take the winding, not the normal, so the normal is left zero.
-        bytes.extend_from_slice(&[0; 12]);
-        for index in face {
-            let vertex = mesh.vertices[*index as usize];
-            for coordinate in vertex.to_array() {
-                bytes.extend_from_slice(&coordinate.to_le_bytes());
-            }
-        }
-        bytes.extend_from_slice(&[0; 2]);
-    }
-    bytes
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

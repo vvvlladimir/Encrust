@@ -62,7 +62,7 @@ a crate of its own when the window's panel or the connector needs it too.
 | `set_supports` | a profile or auto, the cavity too | `--supports` | edits |
 | `check` | a revision as it would print | `estimate --check-drainage` | read |
 | `revert` | an earlier revision made the latest again | — | edits |
-| `write_file` | the printer file, on the printer and resin the user names; refused while the check names defects | `slice --strict` | writes a file |
+| `write_file` | the printer file, on the printer and resin the user names, or the models as a `.3mf` or `.stl` with no printer named, `without_supports` leaving theirs out; refused while the check names defects | `slice --strict`, `export --strict` | writes a file |
 | `render` | pictures from each side, the check's findings marked | `render --mark` | read |
 | `find_printers` | the printers on the user's network that answer, each with its address | `printer discover` | read |
 | `send_to_printer` | the file to a printer on the user's network | `printer send` | outward |

@@ -83,11 +83,22 @@ pub(super) fn jobs(stack: &mut Stack, window: &mut Window) {
     cut_jobs(stack, window);
     super::tool_jobs::tool_jobs(stack, window);
     prepare(stack, window);
+    export(stack, window);
     let network = window.machine.network.job.as_ref();
     let shown =
         network.map(|job| Running::of(job.label(), job.fraction()).stopping(job.is_cancelling()));
     if job_card(stack, "network", shown) {
         network.inspect(|job| job.cancel());
+    }
+}
+
+/// The models being written as a 3MF or STL.
+fn export(stack: &mut Stack, window: &mut Window) {
+    let exporting = &window.machine.exporting;
+    let shown = (exporting.is_running())
+        .then(|| Running::of(tr!("notice-exporting"), None).stopping(exporting.is_stopping()));
+    if job_card(stack, "export", shown) {
+        window.machine.exporting.give_up();
     }
 }
 

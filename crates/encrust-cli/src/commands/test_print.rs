@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
+use core_mesh_io::{ExportPart, MeshFormat, mesh_bytes};
 use core_samples::TestPrint;
 
 use crate::commands::GlobalArgs;
@@ -50,7 +51,10 @@ impl TestPrintCommand {
             Some(path) => path.clone(),
             None => PathBuf::from(print.file()),
         };
-        let bytes = core_samples::stl(&print.build());
+        let mesh = print.build();
+        let part = ExportPart::bare(print.file(), &mesh);
+        // The file is an STL whatever its name says.
+        let bytes = mesh_bytes(MeshFormat::Stl, &[part])?;
         std::fs::write(&path, bytes).with_context(|| format!("cannot write {}", path.display()))?;
         if global.json {
             json::print(&serde_json::json!({ "print": print.name(), "path": path }))?;

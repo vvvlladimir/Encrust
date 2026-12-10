@@ -8,7 +8,9 @@ use std::sync::Arc;
 use anyhow::Result;
 use core_document::{Applied, ApplyError, Document, apply, standing_meshes};
 use core_edit::{CutLine, Edit, ObjectId, PartsPrecision};
-use core_engine::project::{AutoSizing, Group, Manifest, ObjectState, Project, SupportState};
+use core_engine::project::{
+    AutoSizing, Group, Manifest, ObjectState, Project, SupportState, english_title,
+};
 use core_engine::{Model, SupportPlan};
 use core_geometry::{
     Aabb, BoundingVolume, Mesh, Scalar, Transform, Vec3, signed_volume, transform_mesh,
@@ -436,6 +438,7 @@ fn parts_of(
         parts.push(Part {
             id: Some(object.id),
             input,
+            name: english_title(&object.name, &object.roles),
             import,
             oriented: oriented.remove(&object.id).or(kept),
             standing: None,

@@ -126,7 +126,8 @@ the turn that revision stood in as `keep_clear_seen_deg` and takes its supports'
 proven drain and vent per pocket; a new pose clears drain and support points given by hand and stands
 the supports anew for it (ADR 0460). `check` reads any
 revision again and `revert` copies one forward. `write_file` slices a revision under
-`--strict` unless `accept_defects`, and answers `written: false` as a tool error when nothing
+`--strict` unless `accept_defects`, or runs `export` for a `.3mf` or `.stl` output, which
+is not taken as the revision printed; it answers `written: false` as a tool error when nothing
 was written; `send_to_printer` is `printer send`. `render` draws a revision with `encrust render` —
 `iso` and `bottom` unless `views` says otherwise — marks the first 48 findings of its check
 with `--mark`, and answers with the PNGs and a list saying which finding each mark is. Paths

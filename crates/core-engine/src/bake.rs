@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use core_geometry::{Aabb, Mat4, Mesh, Scalar, Transform, Vec3, transform_mesh};
@@ -181,11 +182,8 @@ fn add_supports(
         .cuts
         .as_ref()
         .filter(|_| drill)
-        .map(|cuts| transform_mesh(cuts, model.transform));
-    let raft = model.raft.as_ref().map(|raft| match &cuts {
-        Some(cuts) => drilled_pieces(raft, cuts),
-        None => raft.as_ref().clone(),
-    });
+        .map(|cuts| in_plate(cuts, model.transform));
+    let raft = (model.raft.as_ref()).map(|raft| raft_drilled(raft, cuts.as_ref()).into_owned());
     let trees = model
         .supports
         .iter()
@@ -222,23 +220,16 @@ struct Placed {
 fn placed(model: &Model) -> Placed {
     let drilled = drilled_body(model);
     let body = drilled.as_ref().unwrap_or(&model.mesh);
-    let mut material = if model.transform == Transform::default() {
-        body.as_ref().clone()
-    } else {
-        transform_mesh(body, model.transform)
-    };
+    let mut material = in_plate(body, model.transform);
     let cuts = match &model.cuts {
-        Some(cuts) => transform_mesh(cuts, model.transform),
+        Some(cuts) => in_plate(cuts, model.transform),
         None => Mesh::default(),
     };
     for supports in &model.supports {
         material.append(supports);
     }
     if let Some(raft) = &model.raft {
-        match drilled {
-            Some(_) => material.append(&drilled_pieces(raft, &cuts)),
-            None => material.append(raft),
-        }
+        material.append(&raft_drilled(raft, drilled.is_some().then_some(&cuts)));
     }
     Placed {
         material,
@@ -251,10 +242,27 @@ fn placed(model: &Model) -> Placed {
     }
 }
 
+/// `mesh` carried onto the plate by `transform`.
+pub(crate) fn in_plate(mesh: &Mesh, transform: Transform) -> Mesh {
+    if transform == Transform::default() {
+        mesh.clone()
+    } else {
+        transform_mesh(mesh, transform)
+    }
+}
+
+/// `raft` with `cuts`, in plate coordinates, taken out of it where there are any.
+pub(crate) fn raft_drilled<'a>(raft: &'a Mesh, cuts: Option<&Mesh>) -> Cow<'a, Mesh> {
+    match cuts {
+        Some(cuts) => Cow::Owned(drilled_pieces(raft, cuts)),
+        None => Cow::Borrowed(raft),
+    }
+}
+
 /// `model` with its cuts taken out exactly, as the front end handed it or cut here, so they
 /// reach nothing beside it; `None` without cuts, or where the engine cannot read the model
 /// and the winding rule takes them out instead (ADR 0322).
-fn drilled_body(model: &Model) -> Option<Arc<Mesh>> {
+pub(crate) fn drilled_body(model: &Model) -> Option<Arc<Mesh>> {
     let cuts = model.cuts.as_ref()?;
     model
         .drilled

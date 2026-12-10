@@ -5,6 +5,7 @@ mod completions;
 mod convert;
 mod diagnose;
 mod estimate;
+mod export;
 mod info;
 mod inspect;
 mod measure;
@@ -32,6 +33,7 @@ pub use completions::CompletionsCommand;
 pub use convert::ConvertCommand;
 pub use diagnose::DiagnoseCommand;
 pub use estimate::EstimateCommand;
+pub use export::ExportCommand;
 pub use info::InfoCommand;
 pub use inspect::InspectCommand;
 pub use measure::MeasureCommand;
@@ -132,6 +134,9 @@ pub enum Command {
     /// Draw the plate as `slice` would build it, from the sides asked for, as PNG pictures
     /// with points marked.
     Render(RenderCommand),
+    /// Write the plate's models as they print — holes drilled, supports under them — as a
+    /// `.3mf` or `.stl` another program opens.
+    Export(ExportCommand),
     /// Open a sliced file, print what it states and decode every layer, or take one out.
     Info(InfoCommand),
     /// Write a sliced file again in another container, for a machine with the same panel.
@@ -165,6 +170,7 @@ impl Command {
             Self::Slice(_)
             | Self::Estimate(_)
             | Self::Render(_)
+            | Self::Export(_)
             | Self::Batch(_)
             | Self::Convert(_) => true,
             Self::Printer(command) => matches!(command, PrinterCommand::Send(_)),
@@ -204,6 +210,7 @@ pub fn run(cli: &Cli, stop: &Stop) -> Result<Exit> {
         Command::Inspect(command) => command.run(global),
         Command::Measure(command) => command.run(global),
         Command::Render(command) => command.run(global, stop),
+        Command::Export(command) => command.run(global, stop),
         Command::Info(command) => command.run(global),
         Command::Convert(command) => command.run(global, stop),
         Command::Profiles(command) => command.run(global),

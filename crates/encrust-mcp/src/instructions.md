@@ -28,7 +28,8 @@ Each tool's description holds its own rules; these hold across them.
    lever is held by `hold_necks`, not by a support at its point.
 7. `write_file` when the check is clean. Otherwise tell the user the defects, and pass
    `accept_defects` only when they accept them. Several models on one plate: a job each,
-   then `plate_jobs`.
+   then `plate_jobs`. A `.3mf` or `.stl` output writes the models as they print, for another
+   program; it needs no printer named.
 8. `send_to_printer` only when the user asks; `start` only when they ask to start and say the
    vat is filled and the plate and film are clear.
 9. After a print, ask how it came out, and take a failure to `report_print`. A change to the
