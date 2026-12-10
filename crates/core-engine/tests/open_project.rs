@@ -49,6 +49,7 @@ fn object(name: &str, mesh: &Mesh, transform: Transform) -> ObjectState {
     ObjectState {
         id: ObjectId::UNSET,
         name: name.to_owned(),
+        roles: Vec::new(),
         plate: 0,
         transform,
         visible: true,

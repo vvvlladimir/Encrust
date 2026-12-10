@@ -1,3 +1,4 @@
+use super::ModelName;
 use crate::i18n::tr;
 use core_geometry::{
     Bvh, Heightmap, Mesh, MeshDiagnostics, Orientation, Transform, UvMap, Vec3, Welded,
@@ -125,7 +126,7 @@ pub struct Mapped {
 /// the expensive half of an import, and it happens on the worker thread that made it.
 #[derive(Debug, Clone)]
 pub struct Imported {
-    pub name: String,
+    pub name: ModelName,
     pub mesh: Arc<Mesh>,
     pub bvh: Arc<Bvh>,
     pub transform: Transform,
@@ -138,7 +139,7 @@ pub struct Imported {
 
 impl Imported {
     pub fn new(
-        name: String,
+        name: impl Into<ModelName>,
         mesh: Arc<Mesh>,
         transform: Transform,
         summary: ImportSummary,
@@ -146,7 +147,7 @@ impl Imported {
         Self {
             bvh: Arc::new(Bvh::build(&mesh)),
             center_of_mass: center_of_mass(&mesh).unwrap_or(Vec3::ZERO),
-            name,
+            name: name.into(),
             mesh,
             transform,
             summary,

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use core_edit::{CutLine, Edit, Joints, Keep, ObjectId};
-use core_engine::project::hollow_of;
+use core_engine::project::{PieceRole, hollow_of};
 use core_geometry::{Mesh, Vec3};
 use core_joint::{CutJoined, Joinable, Joined, JointError, join_along, joinable_along};
 use core_volume::{Cancel, CsgError, LineCut, VolumeError, cut_along};
@@ -162,7 +162,10 @@ pub(crate) fn apply_cut_along(
 pub fn line_pieces(joined: Joined, up: Option<Vec3>, asked: &LineAsked<'_>) -> Vec<Piece> {
     let layout = Layout {
         up,
-        roles: [Role::Part(2), Role::Part(1)],
+        roles: [
+            Role::Made(PieceRole::Part(2)),
+            Role::Made(PieceRole::Part(1)),
+        ],
         keep: asked.keep,
         lay_flat: asked.lay_flat,
         joints: &asked.joints,

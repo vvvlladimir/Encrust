@@ -72,7 +72,7 @@ fn entries(window: &Window) -> Vec<Entry> {
     let models = window.doc.scene.here().map(|object| Entry {
         found: Found::Pick(object.id),
         glyph: icon::MODEL,
-        name: object.name.clone(),
+        name: object.name.title(),
         keys: String::new(),
     });
     tools.chain(actions).chain(models).collect()

@@ -5,6 +5,7 @@ use std::ops::ControlFlow;
 use std::sync::Arc;
 
 use core_edit::{CutLine, Edit, Joints, LineShape, ObjectId, PartCuts, PartsPrecision};
+use core_engine::project::PieceRole;
 use core_geometry::{BoundingVolume, DEFAULT_WELD_TOLERANCE, Mesh, weld};
 use core_joint::{Dowel, Fit};
 use core_segment::{PartCount, SegmentError, Segmentation, Segments};
@@ -259,7 +260,7 @@ pub fn loops_between(printed: &Mesh, segments: &Segments) -> Result<Vec<PartsLoo
 /// The parts where they were cut, counted from one, and the loose dowels in a row past them.
 fn parts_laid_out(meshes: Vec<Mesh>, loose: Vec<Dowel>) -> Vec<Piece> {
     let mut pieces: Vec<Piece> = (meshes.into_iter().enumerate())
-        .map(|(index, mesh)| Piece::sound(Role::Part(index + 1), mesh))
+        .map(|(index, mesh)| Piece::sound(Role::Made(PieceRole::Part(index + 1)), mesh))
         .collect();
     let bounds = (pieces.iter())
         .filter_map(|piece| piece.mesh.aabb())

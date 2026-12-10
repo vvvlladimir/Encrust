@@ -246,7 +246,7 @@ fn a_sliced_file_opens_as_a_model_where_its_pixels_stood() {
 
     assert!(!app.machine.status.is_error(), "{:?}", app.machine.status);
     let object = &app.doc.scene.objects()[0];
-    assert_eq!(object.name, "encrust-preview-app-startup.goo");
+    assert_eq!(object.name.source, "encrust-preview-app-startup.goo");
     let bounds = object.world_bounds().expect("a block has bounds");
     assert!(
         (bounds.mins.x - 0.4).abs() < 0.11 && (bounds.maxs.z - 0.15).abs() < 0.11,

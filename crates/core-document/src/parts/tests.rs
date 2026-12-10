@@ -62,7 +62,7 @@ fn a_dumbbell_comes_apart_in_two_halves_holding_all_it_held() {
     let mut sum = 0.0;
     for (id, role) in &applied.added {
         assert!(
-            matches!(role, Role::Part(_)),
+            matches!(role, Role::Made(PieceRole::Part(_))),
             "only parts come of plain seams, not {role:?}"
         );
         let mesh = placed(&document, *id);

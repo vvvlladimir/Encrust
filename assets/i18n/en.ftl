@@ -2545,6 +2545,12 @@ models-columns = Columns
 models-rows = Rows
 models-lay-out = Lay out
 models-show = Show { $name }
+# The edit that made a model, one or two words after the file name in the model's row; keep it short.
+models-step-lower = Lower
+models-step-upper = Upper
+models-step-dowel = Dowel { $index }
+models-step-part = Part { $index }
+models-step-plug = Plug { $index }
 models-import-found = What the import found
 
 ## samples.rs

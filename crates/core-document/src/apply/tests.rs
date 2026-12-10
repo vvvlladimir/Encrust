@@ -1,4 +1,5 @@
 use core_edit::{Axis, JointKind, Joints, Keep};
+use core_engine::project::PieceRole;
 use core_geometry::{Mesh, Scalar, Vec3, signed_volume, transform_mesh};
 use core_volume::{Cancel, DrainHole, HoleShape};
 
@@ -54,7 +55,10 @@ fn a_cube_cut_through_its_middle_leaves_two_halves_of_half_its_volume() {
         );
     }
     let roles: Vec<Role> = applied.added.iter().map(|(_, role)| *role).collect();
-    assert_eq!(roles, [Role::Lower, Role::Upper]);
+    assert_eq!(
+        roles,
+        [Role::Made(PieceRole::Lower), Role::Made(PieceRole::Upper)]
+    );
 }
 
 #[test]
@@ -75,7 +79,27 @@ fn the_cut_cube_is_gone_and_its_halves_take_new_ids_and_its_name() {
     let (lower, _) = document
         .object(ObjectId(2))
         .expect("the lower half is there");
-    assert_eq!(lower.name, "cube (lower)");
+    assert_eq!(lower.name, "cube");
+    assert_eq!(lower.roles, [PieceRole::Lower]);
+}
+
+#[test]
+fn a_half_cut_again_keeps_the_step_that_made_it() {
+    let mut document = Document::from_project(cube());
+    apply(
+        &mut document,
+        &cut_z(5.0, Keep::Both, false),
+        Cancel::never(),
+    )
+    .expect("it cuts");
+    let again = cut_of(ObjectId(2), 2.5, Keep::Both, false);
+
+    apply(&mut document, &again, Cancel::never()).expect("the lower half cuts");
+
+    let (upper, _) = document
+        .object(ObjectId(5))
+        .expect("its upper half is there");
+    assert_eq!(upper.roles, [PieceRole::Lower, PieceRole::Upper]);
 }
 
 #[test]
@@ -174,7 +198,7 @@ fn the_dowels_a_dowel_joint_prints_stand_in_a_row_beside_the_lower_half() {
     let meshes = placed(&document, &applied.added);
     let lower_maxs_x = meshes[0].aabb().expect("the lower half has faces").maxs.x;
     let dowels: Vec<&Mesh> = (applied.added.iter().zip(&meshes))
-        .filter(|((_, role), _)| matches!(role, Role::Dowel(_)))
+        .filter(|((_, role), _)| matches!(role, Role::Made(PieceRole::Dowel(_))))
         .map(|(_, mesh)| mesh)
         .collect();
     assert!(

@@ -94,7 +94,7 @@ impl Bench {
             let old = scene
                 .objects()
                 .iter()
-                .find(|o| o.name == "plug")
+                .find(|o| o.name.source == "plug")
                 .map(|o| o.id);
             if let Some(old) = old {
                 scene.remove(old);
@@ -109,7 +109,7 @@ impl Bench {
     }
 
     fn has_plug(&self) -> bool {
-        self.scene.objects().iter().any(|o| o.name == "plug")
+        self.scene.objects().iter().any(|o| o.name.source == "plug")
     }
 }
 

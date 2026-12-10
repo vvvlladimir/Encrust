@@ -11,7 +11,7 @@ use core_geometry::{Bvh, Vec3, center_of_mass};
 use rayon::prelude::*;
 
 use crate::i18n::tr;
-use crate::scene::{ImportSummary, Imported, ObjectId, OwnSettings, Scene, SceneObject};
+use crate::scene::{ImportSummary, Imported, ModelName, ObjectId, OwnSettings, Scene, SceneObject};
 use crate::slicing::Slicing;
 use crate::state::Tools;
 use crate::supports::with_own;
@@ -136,7 +136,8 @@ fn model_meshes(object: &SceneObject) -> ModelMeshes {
 fn object_state(scene: &Scene, object: &SceneObject) -> ObjectState {
     ObjectState {
         id: object.id,
-        name: object.name.clone(),
+        name: object.name.source.clone(),
+        roles: object.name.roles.clone(),
         plate: object.plate,
         transform: object.transform,
         visible: object.visible,
@@ -303,7 +304,10 @@ pub(super) fn restore_objects(
         let id = scene.insert_as(
             state.id,
             Imported {
-                name: state.name,
+                name: ModelName {
+                    source: state.name,
+                    roles: state.roles,
+                },
                 bvh: Arc::clone(&bvh),
                 mesh: Arc::clone(&meshes.source),
                 transform: state.transform,
@@ -357,7 +361,12 @@ pub(super) fn restore_objects(
         object.shown_painted = state.shown_painted;
         object.own = own;
     }
-    // A plug names its model by its place in the file, which is known once all are in.
+    link_plugs(scene, plugs)
+}
+
+/// Points each plug at its model, which it names by its place in the file, known once all
+/// are in; answers the ids in the file's order.
+fn link_plugs(scene: &mut Scene, plugs: Vec<(ObjectId, Option<u32>)>) -> Vec<ObjectId> {
     let ids: Vec<ObjectId> = plugs.iter().map(|(id, _)| *id).collect();
     for (id, of) in plugs {
         let model = of.and_then(|index| ids.get(index as usize).copied());

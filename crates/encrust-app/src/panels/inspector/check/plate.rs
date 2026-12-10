@@ -335,7 +335,7 @@ fn words(scene: &Scene, issue: &PlateIssue) -> (egui::Color32, String, String) {
     let name = |id| {
         scene
             .get(id)
-            .map_or_else(String::new, |object| object.name.clone())
+            .map_or_else(String::new, |object| object.name.title())
     };
     let (place, detail) = match *issue {
         PlateIssue::Astray(Astray { id, past: true, .. }) => (name(id), tr!("check-row-past")),

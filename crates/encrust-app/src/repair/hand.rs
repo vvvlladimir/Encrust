@@ -166,7 +166,7 @@ impl Hand {
     }
 
     fn run(&mut self, object: &SceneObject, edit: Edit) {
-        let job = EditJob::spawn(Arc::clone(&object.mesh), object.name.clone(), edit);
+        let job = EditJob::spawn(Arc::clone(&object.mesh), object.name.title(), edit);
         self.jobs.push((job, Taken::of(object)));
     }
 
@@ -193,7 +193,7 @@ impl Hand {
                     Status::Info(said)
                 }
                 (EditOutcome::Done(..), _) => {
-                    Status::Error(tr!("job-model-changed", name = taken.name))
+                    Status::Error(tr!("job-model-changed", name = taken.name.title()))
                 }
             };
         }

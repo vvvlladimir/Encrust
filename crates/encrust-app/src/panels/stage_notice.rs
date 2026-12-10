@@ -132,7 +132,7 @@ fn broken(stack: &mut Stack, window: &mut Window) {
         .doc
         .repairs
         .offered(&window.doc.scene)
-        .map(|object| (object.id, object.name.clone(), object.summary.defects()))
+        .map(|object| (object.id, object.name.title(), object.summary.defects()))
         .collect();
     let words = match offered.as_slice() {
         [] => None,

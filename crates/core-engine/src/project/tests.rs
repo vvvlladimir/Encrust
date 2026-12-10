@@ -76,6 +76,7 @@ pub(super) fn object(index: usize) -> ObjectState {
     ObjectState {
         id: ObjectId(index as u64 + 1),
         name: format!("model {index}"),
+        roles: Vec::new(),
         plate: 0,
         transform: if index == 1 {
             Transform::from_translation(Vec3::new(1.0, 2.0, 3.0))
@@ -327,6 +328,23 @@ fn a_models_own_settings_come_back_and_a_file_without_them_reads() {
     fields.remove("own_drain");
     let read: ObjectState = serde_json::from_value(older).expect("a file from before reads");
     assert_eq!(read.own_drain, None);
+}
+
+#[test]
+fn the_steps_a_piece_was_made_by_come_back_and_a_file_without_them_reads_none() {
+    let mut saved = project(1);
+    saved.manifest.objects[0].roles = vec![PieceRole::Upper, PieceRole::Plug(2)];
+    let back = round_trip(&saved);
+    assert_eq!(
+        back.manifest.objects[0].roles,
+        saved.manifest.objects[0].roles
+    );
+
+    let mut older = serde_json::to_value(&back.manifest.objects[0]).expect("serialises");
+    let fields = older.as_object_mut().expect("an object");
+    fields.remove("roles");
+    let read: ObjectState = serde_json::from_value(older).expect("a file from before reads");
+    assert!(read.roles.is_empty());
 }
 
 #[test]

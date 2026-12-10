@@ -4,6 +4,7 @@ use marks::{import_mark, meeting_mark, trouble};
 
 use egui::{Sense, vec2};
 
+use core_engine::project::PieceRole;
 use core_geometry::{Vec2, Vec3};
 
 use crate::files::{self, Wanted};
@@ -285,7 +286,7 @@ enum Clicked {
 
 /// The names of the models each model on the plate in hand meets, in the order of its rows.
 fn met_names(scene: &Scene, meeting: &Meeting) -> Vec<Vec<String>> {
-    let name = |id| scene.get(id).map(|object| object.name.clone());
+    let name = |id| scene.get(id).map(|object| object.name.title());
     scene
         .here()
         .map(|object| {
@@ -298,6 +299,20 @@ fn met_names(scene: &Scene, meeting: &Meeting) -> Vec<Vec<String>> {
         .collect()
 }
 
+/// Each step of `object`'s name in the ink of its kind: what a cut or a split left, a dowel,
+/// a plug.
+fn inked_steps(object: &SceneObject) -> Vec<(String, egui::Color32)> {
+    let [piece, dowel, plug] = theme::colors().piece_ink;
+    let ink = |role| match role {
+        PieceRole::Lower | PieceRole::Upper | PieceRole::Part(_) => piece,
+        PieceRole::Dowel(_) => dowel,
+        PieceRole::Plug(_) => plug,
+    };
+    (object.name.steps().into_iter())
+        .map(|(role, word)| (word, ink(role)))
+        .collect()
+}
+
 /// One model: whether it is drawn and what it is called, with what import found about it
 /// and the models it meets at the end of the row.
 fn row(
@@ -307,9 +322,12 @@ fn row(
     plates: &[String],
     active: u32,
 ) -> Option<Clicked> {
-    let eye_name = tr!("models-show", name = object.name.clone());
+    let (title, steps) = (object.name.title(), inked_steps(object));
+    let eye_name = tr!("models-show", name = title.clone());
     let model = ModelRow {
-        name: &object.name,
+        name: &title,
+        stem: object.name.stem(),
+        steps: &steps,
         visible: object.visible,
         selected,
         eye_name: &eye_name,

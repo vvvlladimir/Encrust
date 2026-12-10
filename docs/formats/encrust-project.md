@@ -78,6 +78,7 @@ hold no built geometry or diagnostics.
 | `objects[].own_supports` | the profile this model is built to in place of a group's, by group number (ADR 0246); absent when it keeps none, and in older files |
 | `objects[].supports.frozen` | every tree a hand took hold of, in the same space |
 | `objects[].hollow.drains[]`, `objects[].hollow.channels[]` | `shape` and `turn_deg`, the outline and its turn in the model's own space (ADR 0313); absent in older files and read as round |
+| `objects[].roles` | what edits made this object of the model it is named after, in order: `"lower"`, `"upper"`, `{ "dowel": n }`, `{ "part": n }` or `{ "plug": n }` (ADR 0483); absent for a model no edit made, and in older files, whose pieces carry their role in `name` |
 | `objects[].plug_of` | the place in `objects[]` of the model this one is a plug for (ADR 0313); absent on any other model, and in older files |
 | `objects[].relief_painted` | the faces the Relief brush painted, the only ones a texture is pressed into, as `supports.painted` writes a set of faces (ADR 0318); absent while none are painted, and in older files |
 | `objects[].hollow.built` | the shell standing on the model, or `null` for a solid one |

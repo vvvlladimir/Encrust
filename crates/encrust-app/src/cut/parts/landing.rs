@@ -2,7 +2,6 @@
 
 use core_document::Report;
 
-use crate::cut::landing::piece_name;
 use crate::i18n::tr;
 use crate::job::PartsOutcome;
 use crate::landing::{self, mending, place_piece};
@@ -11,7 +10,7 @@ use crate::status::Status;
 
 /// Puts the parts of `taken` on its plate in its place, standing where they were cut.
 pub(super) fn land(scene: &mut Scene, taken: &Taken, outcome: PartsOutcome) -> Status {
-    let name = taken.name.clone();
+    let name = taken.name.title();
     let (pieces, report) = match outcome {
         PartsOutcome::Cut { pieces, report } => (pieces, report),
         PartsOutcome::OnePart => return Status::Error(tr!("cut-parts-one", name = name)),
@@ -22,7 +21,7 @@ pub(super) fn land(scene: &mut Scene, taken: &Taken, outcome: PartsOutcome) -> S
         return Status::Error(changed);
     }
     for piece in pieces {
-        let piece_name = piece_name(&name, piece.role);
+        let piece_name = taken.name.then(piece.role.step());
         place_piece(scene, taken.plate, piece_name, piece);
     }
     let Report::Parts {

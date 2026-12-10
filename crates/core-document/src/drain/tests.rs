@@ -11,6 +11,7 @@ use super::*;
 use crate::apply::apply;
 use crate::fixtures::{cube, cube_of};
 use crate::piece::Role;
+use core_engine::project::PieceRole;
 
 const CUBE: ObjectId = ObjectId(1);
 
@@ -363,7 +364,13 @@ fn plugs_for_two_holes_are_two_objects_naming_the_cube() {
         }
     );
     let roles: Vec<Role> = applied.added.iter().map(|(_, role)| *role).collect();
-    assert_eq!(roles, [Role::Plug(1), Role::Plug(2)]);
+    assert_eq!(
+        roles,
+        [
+            Role::Made(PieceRole::Plug(1)),
+            Role::Made(PieceRole::Plug(2))
+        ]
+    );
     for (plug, _) in &applied.added {
         let (state, meshes) = document.object(*plug).expect("a plug stands on the plate");
         assert_eq!(

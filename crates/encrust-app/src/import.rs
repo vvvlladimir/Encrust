@@ -307,7 +307,7 @@ mod tests {
     #[test]
     fn a_model_is_named_after_its_file_with_the_extension_on_it() {
         let imported = prepared(&fixture("cube.stl")).expect("a sound cube opens");
-        assert_eq!(imported.name, "cube.stl");
+        assert_eq!(imported.name.source, "cube.stl");
     }
 
     #[test]
@@ -318,7 +318,7 @@ mod tests {
             prepare(&handed, &BuildPlate::default(), &mut |_| {}).expect("a sound cube opens");
         let from_disk = prepared(&fixture("cube.stl")).expect("a sound cube opens");
 
-        assert_eq!(imported.name, "cube.stl");
+        assert_eq!(imported.name.source, "cube.stl");
         assert_eq!(imported.mesh.faces.len(), from_disk.mesh.faces.len());
     }
 }

@@ -1,6 +1,6 @@
 //! Putting what a cut, a split or a part cut off left on the plate in place of the model.
 
-use core_document::Role;
+use core_engine::project::PieceRole;
 use core_volume::PartedOff;
 
 use super::{Keep, Running, joint_notes};
@@ -14,7 +14,7 @@ use super::refusal;
 
 impl Running {
     pub(super) fn land(self, scene: &mut Scene, outcome: CutOutcome) -> Status {
-        let name = self.taken.name.clone();
+        let name = self.taken.name.title();
         let (pieces, fit, open_loops, unjoined) = match outcome {
             CutOutcome::Cut {
                 pieces,
@@ -34,7 +34,7 @@ impl Running {
         }
         let mended = pieces.iter().filter(|piece| piece.mended).count();
         for piece in pieces {
-            let piece_name = piece_name(&name, piece.role);
+            let piece_name = self.taken.name.then(piece.role.step());
             place_piece(scene, self.taken.plate, piece_name, piece);
         }
         if open_loops > 0 {
@@ -57,23 +57,10 @@ impl Running {
     }
 }
 
-/// A piece's name in the window's language, after the model it was cut from.
-pub(super) fn piece_name(name: &str, role: Role) -> String {
-    let name = name.to_owned();
-    match role {
-        Role::Kept | Role::Copy | Role::Combined => name,
-        Role::Lower => tr!("cut-lower-name", name = name),
-        Role::Upper => tr!("cut-upper-name", name = name),
-        Role::Dowel(index) => tr!("cut-dowel-name", name = name, index = index),
-        Role::Part(index) => tr!("cut-part-name", name = name, index = index),
-        Role::Plug(index) => tr!("drain-plug-name", name = name, index = index),
-    }
-}
-
 /// Puts the parts a split found on the plate in place of the model it took. A model that
 /// is one part and lost no scrap is left alone, supports and all.
 pub(super) fn land_parts(scene: &mut Scene, taken: &Taken, outcome: SplitOutcome) -> Status {
-    let name = &taken.name;
+    let name = taken.name.title();
     let parts = match outcome {
         SplitOutcome::Split(parts) => parts,
         SplitOutcome::PartedOff(parted) => return land_parted_off(scene, taken, parted),
@@ -88,11 +75,8 @@ pub(super) fn land_parts(scene: &mut Scene, taken: &Taken, outcome: SplitOutcome
     }
     let mut notes = scrap_notes(parts.joined, parts.dropped);
     let named = parts.parts.into_iter().enumerate().map(|(index, part)| {
-        let part_name = match count {
-            1 => name.clone(),
-            _ => tr!("cut-part-name", name = name.clone(), index = index + 1),
-        };
-        (part_name, part)
+        let step = (count > 1).then_some(PieceRole::Part(index + 1));
+        (taken.name.then(step), part)
     });
     notes.extend(mending(place_all(scene, taken.plate, named)));
     let said = match count {
@@ -107,16 +91,12 @@ fn land_parted_off(scene: &mut Scene, taken: &Taken, parted: PartedOff) -> Statu
     if let Err(changed) = landing::take_off(scene, std::slice::from_ref(taken)) {
         return Status::Error(changed);
     }
-    let name = &taken.name;
     let sides = [parted.part, parted.rest]
         .into_iter()
         .enumerate()
-        .map(|(index, side)| {
-            let side_name = tr!("cut-part-name", name = name.clone(), index = index + 1);
-            (side_name, side)
-        });
+        .map(|(index, side)| (taken.name.then(Some(PieceRole::Part(index + 1))), side));
     let mended = place_all(scene, taken.plate, sides);
-    let said = tr!("cut-parted-off", name = name.clone());
+    let said = tr!("cut-parted-off", name = taken.name.title());
     Status::noted(said, mending(mended).into_iter().collect())
 }
 

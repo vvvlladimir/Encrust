@@ -176,7 +176,7 @@ group in hand with its supports; the foot's bin every support; both ask twice. S
 |---|---|---|
 | Plates | numbered 26 squares, the current washed in `accent_wash`; + | row 42 |
 | Heading | *Models*, `· project name` in `text_low`, `n picked` in `accent_soft`, + | 36 |
-| Rows | eye or eye-slash, name cut with an ellipsis, state tags from the right: `Broken` in `danger_wash`, then `Meets` in `danger_wash` naming the models it meets on hover, a click flying the camera to where they meet, the next click to the next place | 32; picked washed in `picked_wash`, no stripe |
+| Rows | eye or eye-slash, the name without its model file's extension cut with an ellipsis, then what made it of the model, each step after a `·` in `text_mid` in the `piece_ink` of its kind (`· Upper · Dowel 1`), never cut before the name, the whole on hover; state tags from the right: `Broken` in `danger_wash`, then `Meets` in `danger_wash` naming the models it meets on hover, a click flying the camera to where they meet, the next click to the next place | 32; picked washed in `picked_wash`, no stripe |
 | Actions | Duplicate, Array, Arrange, Remove as 26 squares, spread evenly | 34, hairline over it |
 
 ## Plate card

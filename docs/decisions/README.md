@@ -568,6 +568,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0464](0464-an-orientation-search-is-kept-on-disk-by-what-it-was-asked.md) | Keep an orientation search on disk by the hash of what it was asked | Accepted |
 | [0465](0465-a-chat-client-is-answered-short-by-one-encrust-serve-that-keeps-each-step.md) | Answer a chat client short, from one `encrust serve` that keeps each step by its hash | Accepted |
 | [0482](0482-a-job-shows-its-progress-only-at-the-stages-foot.md) | Show a job's progress and Cancel only in the notice stack at the stage's foot | Proposed |
+| [0483](0483-a-piece-keeps-what-it-is-apart-from-its-name.md) | Keep what a piece is apart from its model's name | Proposed |
 
 ### Replaced outright
 

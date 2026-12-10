@@ -89,7 +89,7 @@ fn picked(ui: &mut egui::Ui, window: &mut Window) {
         let rows = match picking {
             Picking::Faces => hand.picked_faces(scene).map(|(object, count)| {
                 vec![
-                    (tr!("repair-picked-model"), object.name.clone()),
+                    (tr!("repair-picked-model"), object.name.title()),
                     (tr!("repair-picked-faces"), count.to_string()),
                 ]
             }),

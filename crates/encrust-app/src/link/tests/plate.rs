@@ -18,7 +18,7 @@ fn with_cubes(bench: &mut Bench, file: &Path, count: usize) -> Vec<ObjectId> {
     for _ in 0..count {
         let mesh = cuboid(Vec3::ZERO, Vec3::splat(10.0));
         let summary = ImportSummary::made(diagnose(&mesh));
-        let cube = Imported::new("cube".into(), Arc::new(mesh), Transform::default(), summary);
+        let cube = Imported::new("cube", Arc::new(mesh), Transform::default(), summary);
         scene.insert(cube);
     }
     let plate = file.with_file_name(format!("plates/cubes-{count}.encrust"));
@@ -81,7 +81,7 @@ fn a_cut_on_the_version_it_was_built_on_leaves_two_halves_which_one_undo_takes_b
     assert!(bench.doc.history.plate_version() > version);
     assert!(bench.undo());
     let names: Vec<&str> = (bench.doc.scene.objects().iter())
-        .map(|o| o.name.as_str())
+        .map(|o| o.name.source.as_str())
         .collect();
     assert_eq!(names, ["cube"], "one undo puts the cube back whole");
 }
@@ -265,12 +265,10 @@ fn a_drain_on_a_scaled_cube_drills_a_hole_of_the_size_asked_on_the_plate() {
         scale: Vec3::splat(2.0),
         ..Transform::default()
     };
-    let cube = bench.doc.scene.insert(Imported::new(
-        "cube".into(),
-        Arc::new(mesh),
-        scaled,
-        summary,
-    ));
+    let cube = bench
+        .doc
+        .scene
+        .insert(Imported::new("cube", Arc::new(mesh), scaled, summary));
     bench.run_to_end();
     let version = bench.doc.history.plate_version();
     let size = HoleSize {
@@ -599,7 +597,7 @@ fn an_arrange_of_a_model_with_no_surface_is_refused() {
     let mut bench = Bench::new(file.clone());
     let mesh = core_geometry::Mesh::default();
     let summary = ImportSummary::made(diagnose(&mesh));
-    let imported = Imported::new("none".into(), Arc::new(mesh), Transform::default(), summary);
+    let imported = Imported::new("none", Arc::new(mesh), Transform::default(), summary);
     bench.doc.scene.insert(imported);
     bench.run_to_end();
     let version = bench.doc.history.plate_version();
@@ -956,12 +954,7 @@ fn a_split_on_the_version_it_was_built_on_replaces_two_cubes_by_their_two_parts(
         Vec3::new(25.0, 10.0, 10.0),
     ));
     let summary = ImportSummary::made(diagnose(&mesh));
-    let imported = Imported::new(
-        "cubes".into(),
-        Arc::new(mesh),
-        Transform::default(),
-        summary,
-    );
+    let imported = Imported::new("cubes", Arc::new(mesh), Transform::default(), summary);
     let cubes = bench.doc.scene.insert(imported);
     bench.run_to_end();
     let version = bench.doc.history.plate_version();
@@ -1004,12 +997,7 @@ fn a_union_on_the_version_it_was_built_on_replaces_two_overlapping_cubes_by_one(
         ..Transform::default()
     };
     let summary = ImportSummary::made(diagnose(&mesh));
-    let second = (bench.doc.scene).insert(Imported::new(
-        "other".into(),
-        Arc::new(mesh),
-        moved,
-        summary,
-    ));
+    let second = (bench.doc.scene).insert(Imported::new("other", Arc::new(mesh), moved, summary));
     bench.run_to_end();
     let version = bench.doc.history.plate_version();
     let union = json!({"base_version": version,
@@ -1058,7 +1046,7 @@ fn a_label_on_the_version_it_was_built_on_raises_text_from_the_cube() {
 fn with_bar(bench: &mut Bench) -> ObjectId {
     let mesh = cuboid(Vec3::ZERO, Vec3::new(10.0, 10.0, 30.0));
     let summary = ImportSummary::made(diagnose(&mesh));
-    let imported = Imported::new("bar".into(), Arc::new(mesh), Transform::default(), summary);
+    let imported = Imported::new("bar", Arc::new(mesh), Transform::default(), summary);
     let id = bench.doc.scene.insert(imported);
     bench.run_to_end();
     id

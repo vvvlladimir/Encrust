@@ -63,6 +63,9 @@ Part of [what Encrust can do](../features.md).
   icons, at the tool row's left, each saying what it does under the pointer.
 - With nothing on the plate the models card says so and offers Open a model; the stage
   stays clear.
+- A model's row leaves off its file's extension. A piece cut or drilled from a model says
+  what it is after the name, in a grey tinted by its kind — *Upper*, *Dowel 1*, *Plug 2* —
+  and a long name is cut short before that is.
 - **Check:** Previous and Next step through every issue, the plate's first, and go round; each
   kind of issue has its own card with what fixes it; the plate card gives the plate's time,
   resin, weight and price.

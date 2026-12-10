@@ -73,9 +73,13 @@ fn a_plug_for_each_hole_stands_on_the_plate_clear_of_its_model() {
         assert!(
             bounds.mins.z.abs() < 1e-4,
             "{} stands on the plate",
-            plug.name
+            plug.name.title()
         );
-        assert!(bounds.mins.x > edge, "{} is clear of the block", plug.name);
+        assert!(
+            bounds.mins.x > edge,
+            "{} is clear of the block",
+            plug.name.title()
+        );
         assert!(
             (bounds.maxs.z - 3.0).abs() < 1e-3,
             "a solid block's plug is as deep as its 3 mm hole, got {}",
@@ -231,7 +235,7 @@ fn a_plug_is_numbered_after_its_hole_when_an_earlier_one_has_none() {
 
     let plugs = plugs_of(&scene, id);
     assert_eq!(plugs.len(), 1, "the empty plug is not laid");
-    let name = tr!("drain-plug-name", name = "block".to_owned(), index = 2);
+    let name = ModelName::from("block").then(Some(PieceRole::Plug(2)));
     assert_eq!(plugs[0].name, name, "the one laid is the second hole's");
 }
 

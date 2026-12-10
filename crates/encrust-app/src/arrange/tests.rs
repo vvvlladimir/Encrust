@@ -118,8 +118,8 @@ fn a_support_pad_out_past_its_model_keeps_clear_of_the_next_model() {
                 assert!(
                     !overlap(pad, &model),
                     "the support of {} at {pad:?} stands under {}",
-                    object.name,
-                    other.1.name
+                    object.name.title(),
+                    other.1.name.title()
                 );
             }
         }

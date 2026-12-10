@@ -211,7 +211,7 @@ pub fn spawn(scene: &Scene, id: ObjectId, state: RepairState) -> Option<(RepairJ
     let object = scene.get(id)?;
     let job = RepairJob::spawn(RepairRequest {
         id,
-        name: object.name.clone(),
+        name: object.name.title(),
         mesh: Arc::clone(&object.mesh),
         method: state.method,
         settings: state.settings,
@@ -227,7 +227,7 @@ pub fn land(scene: &mut Scene, taken: Taken, outcome: RepairOutcome) -> Status {
         .is_some_and(|object| !taken.is_model(object));
     match outcome {
         RepairOutcome::Done(_) if replaced => {
-            Status::Error(tr!("job-model-changed", name = taken.name))
+            Status::Error(tr!("job-model-changed", name = taken.name.title()))
         }
         RepairOutcome::Done(repaired) => apply(scene, &repaired),
         RepairOutcome::Failed(message) => Status::Error(message),

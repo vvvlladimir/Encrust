@@ -8,6 +8,7 @@ mod defaults;
 mod ids;
 mod link;
 mod merge;
+mod piece;
 mod precision;
 mod restore;
 
@@ -17,6 +18,7 @@ pub use defaults::{FIRST_GROUP, FIRST_PLATE};
 pub use ids::{ObjectId, assign as assign_ids};
 pub use link::{Link, follow_profiles, is_built_to, link_groups, link_of, own_carried, renamed};
 pub use merge::{insert, join_groups, regroup};
+pub use piece::{PieceRole, english_title};
 pub use precision::PartsPrecision;
 pub use restore::{hollow_of, supports_of, supports_without_drilled};
 
@@ -338,7 +340,12 @@ pub struct ObjectState {
     /// A file written before ids reads as [`ObjectId::UNSET`] until [`read_from`] gives one.
     #[serde(default)]
     pub id: ObjectId,
+    /// The name of the model it was read from, without the steps in `roles`.
     pub name: String,
+    /// What edits made it of that model, in order (ADR 0483). A file without them reads as
+    /// a model with none, its steps in `name`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<PieceRole>,
     pub plate: u32,
     pub transform: Transform,
     pub visible: bool,

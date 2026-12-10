@@ -2583,6 +2583,11 @@ models-columns = Столбцы
 models-rows = Строки
 models-lay-out = Разложить
 models-show = Показать { $name }
+models-step-lower = Нижняя
+models-step-upper = Верхняя
+models-step-dowel = Дюбель { $index }
+models-step-part = Часть { $index }
+models-step-plug = Пробка { $index }
 models-import-found = Что нашёл импорт
 
 ## samples.rs

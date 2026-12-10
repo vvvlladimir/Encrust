@@ -1,3 +1,4 @@
+use core_engine::project::PieceRole;
 use core_geometry::{
     MendMethod, MendSettings, Mesh, MeshDiagnostics, Quat, Transform, Vec3, center_of_mass,
     diagnose, drop_to_plate, mend, transform_mesh,
@@ -21,18 +22,22 @@ pub enum Role {
     /// The model itself made anew, as a label writes it or the one half a cut keeps; it keeps
     /// the model's name.
     Kept,
-    Lower,
-    Upper,
-    /// A loose dowel, counted from one.
-    Dowel(usize),
     /// A copy of the whole object.
     Copy,
-    /// One body a split or a part-off made, counted from one.
-    Part(usize),
     /// The one object a combination made, which keeps the first's name.
     Combined,
-    /// A plug for a hole of the object, counted from one by the hole.
-    Plug(usize),
+    /// A piece of the object, named after it with one more step.
+    Made(PieceRole),
+}
+
+impl Role {
+    /// The step this adds to what the object was made of, if it adds one.
+    pub fn step(self) -> Option<PieceRole> {
+        match self {
+            Self::Made(role) => Some(role),
+            Self::Kept | Self::Copy | Self::Combined => None,
+        }
+    }
 }
 
 impl Piece {

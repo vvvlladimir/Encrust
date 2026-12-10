@@ -1,6 +1,6 @@
 use super::import_summary::{ImportSummary, Mapped};
 use super::support_surface::SupportShell;
-use super::{ObjectId, Scene, Shaped, ShownPatch};
+use super::{ModelName, ObjectId, Scene, Shaped, ShownPatch};
 use crate::drain::{PlugsLaid, Traps};
 use crate::drilling::{PrintedSupports, SupportsUnder};
 use core_engine::project::HollowState;
@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 #[derive(Debug, Clone)]
 pub struct SceneObject {
     pub id: ObjectId,
-    pub name: String,
+    pub name: ModelName,
     /// Which plate of the project this stands on; see `docs/decisions/0098`.
     pub plate: u32,
     pub mesh: Arc<Mesh>,
@@ -121,7 +121,7 @@ impl PlacedBounds {
 #[derive(Debug, Clone)]
 pub struct Taken {
     pub id: ObjectId,
-    pub name: String,
+    pub name: ModelName,
     /// The plate it stood on, which is where what replaces it goes down.
     pub plate: u32,
     pub(super) mesh: Arc<Mesh>,

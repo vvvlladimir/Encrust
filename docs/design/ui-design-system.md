@@ -45,9 +45,9 @@ drawn on an accent fill.
 `ok`, `warn` and `danger` are functional — a machine that answered, a repair notice, a
 mesh that cannot be oriented — each with a wash behind a verdict or an armed control
 (`ok_wash`, `warn_wash` 14%; `danger_wash` 12%, so `danger` on it still reads at AA). Every card over the stage stands on one shadow,
-`CARD_SHADOW`; nothing else casts one but a window over the plate. The
-axis colours are the CAD convention (X red, Y green, Z blue) and are used for the
-transform letters and the gizmo, never for decoration.
+`CARD_SHADOW`; nothing else casts one but a window over the plate. The axis colours are the CAD
+convention (X red, Y green, Z blue), for the transform letters and the gizmo, never decoration.
+`piece_ink` are three greys a little apart in hue: a half or part, a dowel, a plug.
 
 Contrast is tested, not asserted: every text tone meets WCAG AA on `panel`, `on_accent`
 on `accent`.
@@ -191,7 +191,7 @@ paints from tokens only.
 | `field_note` | A figure worked out from the fields over it, flush with their right edge |
 | `two_lines` | A name over the line that says more about it, in a list row |
 | `entry_row`, `EntryRow` | An entry of a window's list, `TWO_LINE_ROW_H` tall: its `two_lines`, quiet glyphs in their tints at its right; picked in `picked_wash`: a machine |
-| `model_row`, `ModelRow` | A model of the models card, `MODEL_ROW_H` tall: an eye that shows and hides it, its name cut short with the whole on hover, and the marks its panel draws at its right |
+| `model_row`, `ModelRow` | A model of the models card, `MODEL_ROW_H` tall: an eye that shows and hides it, its name cut short before the steps that made it, each after a dot in its `piece_ink`, the whole on hover, and the marks its panel draws at its right |
 | `compact_button` | A button as tall as a field, to stand in a row of them |
 | `icon_button`, `icon_toggle` | A borderless square with one glyph; the toggle stays lit while on |
 | `mode_column` | Toggles stacked in one sunken group as narrow as they are, spaced as a `mode_group`, centred by its parent |

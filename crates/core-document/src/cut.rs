@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use core_edit::{Axis, Edit, Keep, ObjectId};
+use core_engine::project::PieceRole;
 use core_geometry::{Aabb, Mesh, Plane, Scalar, Transform, Vec3, transform_mesh};
 use core_joint::{CutJoined, Dowel, Joinable, Joined, JointKind, Joints, cut_and_join, joinable};
 use core_volume::drilled;
@@ -113,7 +114,7 @@ pub fn joinable_cut(model: &CutModel, plane: Plane, id: ObjectId) -> Result<Join
 pub fn pieces(joined: Joined, asked: &CutAsked) -> Vec<Piece> {
     let layout = Layout {
         up: Some(asked.plane().normal),
-        roles: [Role::Lower, Role::Upper],
+        roles: [Role::Made(PieceRole::Lower), Role::Made(PieceRole::Upper)],
         keep: asked.keep,
         lay_flat: asked.lay_flat,
         joints: &asked.joints,
@@ -179,7 +180,7 @@ pub(crate) fn dowels_beside(bounds: &Aabb, loose: Vec<Dowel>) -> Vec<Piece> {
             let offset = Vec3::new(x + radius, bounds.mins.y + radius, 0.0);
             x += 2.0 * radius + DOWEL_GAP_MM;
             let placed = transform_mesh(&dowel.mesh, Transform::from_translation(offset));
-            Piece::sound(Role::Dowel(index + 1), placed)
+            Piece::sound(Role::Made(PieceRole::Dowel(index + 1)), placed)
         })
         .collect()
 }

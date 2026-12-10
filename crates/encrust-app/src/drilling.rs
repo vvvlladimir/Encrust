@@ -154,7 +154,7 @@ impl Drilling {
                 .cut_bodies()
                 .is_some_and(|now| Arc::ptr_eq(now, &cuts));
             if outcome.is_err() && current {
-                *status = Status::Info(tr!("drill-refused", name = object.name.clone()));
+                *status = Status::Info(tr!("drill-refused", name = object.name.title()));
             }
             object.hollow.keep_drilled(&source, &cuts, outcome.ok());
         }

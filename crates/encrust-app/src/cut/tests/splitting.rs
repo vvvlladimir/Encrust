@@ -107,7 +107,8 @@ fn a_scrap_hanging_beside_a_model_is_dropped_and_the_model_kept_as_one() {
     let [object] = scene.objects() else {
         panic!("the scrap is no part of its own");
     };
-    assert_eq!(object.name, "cube", "the model keeps its name");
+    assert_eq!(object.name.source, "cube", "the model keeps its name");
+    assert!(object.name.roles.is_empty(), "and adds no step to it");
     assert!((signed_volume(&object.mesh) - 64.0).abs() < 1e-3);
     assert_eq!(notes, &[tr!("cut-split-dropped", count = 1)]);
 }

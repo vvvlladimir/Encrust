@@ -178,9 +178,13 @@ fn dowels_stand_on_the_plate_beside_the_lower_half() {
         assert!(
             bounds.mins.z.abs() < 1e-3,
             "{} stands on the plate",
-            dowel.name
+            dowel.name.title()
         );
-        assert!(bounds.mins.x > edge, "{} is clear of the half", dowel.name);
+        assert!(
+            bounds.mins.x > edge,
+            "{} is clear of the half",
+            dowel.name.title()
+        );
     }
 }
 
@@ -339,7 +343,7 @@ fn a_half_that_comes_off_the_cut_broken_is_mended_before_it_lands() {
         assert!(
             object.summary.is_sound(),
             "{} came down mended, got {:?}",
-            object.name,
+            object.name.title(),
             object.summary.defects()
         );
     }

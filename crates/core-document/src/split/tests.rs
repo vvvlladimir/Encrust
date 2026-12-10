@@ -39,7 +39,13 @@ fn two_cubes_apart_split_into_two_parts_of_a_cube_each() {
 
     assert_eq!(applied.removed, [CUBE]);
     let roles: Vec<Role> = applied.added.iter().map(|(_, role)| *role).collect();
-    assert_eq!(roles, [Role::Part(1), Role::Part(2)]);
+    assert_eq!(
+        roles,
+        [
+            Role::Made(PieceRole::Part(1)),
+            Role::Made(PieceRole::Part(2))
+        ]
+    );
     for (id, _) in &applied.added {
         let volume = signed_volume(&placed(&document, *id));
         assert!(
@@ -47,6 +53,21 @@ fn two_cubes_apart_split_into_two_parts_of_a_cube_each() {
             "each part holds 1000 mm³, got {volume}"
         );
     }
+}
+
+#[test]
+fn a_cube_that_drops_a_scrap_is_kept_as_the_model_with_no_step() {
+    let mut project = cube();
+    let mut mesh = cuboid(Vec3::ZERO, Vec3::splat(SIDE_MM));
+    let scrap = Vec3::new(SIDE_MM + 5.0, 0.0, 0.0);
+    mesh.append(&cuboid(scrap, scrap + Vec3::splat(0.5)));
+    project.models[0].source = std::sync::Arc::new(mesh);
+    let mut document = Document::from_project(project);
+
+    let applied = apply(&mut document, &split_edit(), Cancel::never()).expect("it splits");
+
+    let roles: Vec<Role> = applied.added.iter().map(|(_, role)| *role).collect();
+    assert_eq!(roles, [Role::Kept], "one part left is the model itself");
 }
 
 #[test]

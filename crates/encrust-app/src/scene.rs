@@ -14,12 +14,14 @@ use crate::drilling::PrintedSupports;
 #[cfg(test)]
 pub mod fixtures;
 mod import_summary;
+mod model_name;
 mod object;
 mod plates;
 mod selection;
 mod shown_patch;
 mod support_surface;
 pub use import_summary::{ImportSummary, Imported, Mapped};
+pub use model_name::ModelName;
 use object::PlacedBounds;
 pub use object::{OwnSettings, SceneObject, Taken};
 use plates::plate_name;

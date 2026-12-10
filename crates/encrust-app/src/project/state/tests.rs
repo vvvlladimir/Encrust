@@ -373,7 +373,7 @@ fn the_plates_and_what_stands_on_each_survive_a_round_trip() {
         .scene
         .objects()
         .iter()
-        .map(|object| object.name.as_str())
+        .map(|object| object.name.source.as_str())
         .collect();
     assert_eq!(names, ["cube", "second"]);
 }
@@ -614,7 +614,7 @@ fn a_plate_reopens_with_the_ids_its_file_keeps_and_new_models_go_above_them() {
         "an edit naming an id of the file finds its model"
     );
     let added = back.scene.insert(Imported::new(
-        "box".into(),
+        "box",
         Arc::new(unit_cube()),
         Transform::default(),
         summary(),

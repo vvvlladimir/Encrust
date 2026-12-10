@@ -45,7 +45,10 @@ fn a_knife_down_a_cube_leaves_the_part_and_the_rest() {
     let roles: Vec<Role> = applied.added.iter().map(|(_, role)| *role).collect();
     assert_eq!(
         roles,
-        [Role::Part(2), Role::Part(1)],
+        [
+            Role::Made(PieceRole::Part(2)),
+            Role::Made(PieceRole::Part(1))
+        ],
         "the rest, then the part"
     );
     for ((id, _), expected) in applied.added.iter().zip([400.0, 600.0]) {
@@ -201,7 +204,14 @@ fn a_knife_with_dowels_lays_both_sides_on_their_seams_and_a_dowel_beside_them() 
         "one dowel on the 10 mm face"
     );
     let roles: Vec<Role> = applied.added.iter().map(|(_, role)| *role).collect();
-    assert_eq!(roles, [Role::Part(2), Role::Part(1), Role::Dowel(1)]);
+    assert_eq!(
+        roles,
+        [
+            Role::Made(PieceRole::Part(2)),
+            Role::Made(PieceRole::Part(1)),
+            Role::Made(PieceRole::Dowel(1))
+        ]
+    );
     for (id, _) in &applied.added[..2] {
         let bounds = placed_bounds(&document, *id);
         let height = bounds.maxs.z - bounds.mins.z;
