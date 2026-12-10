@@ -15,6 +15,10 @@ pub enum Action {
     Deselect,
     Duplicate,
     Remove,
+    /// Hides the picked models, or shows them when all are hidden.
+    ToggleShown,
+    /// Shows every model on the plate being edited; other plates keep theirs hidden.
+    ShowAll,
     /// Joins the line the Cut tool is drawing back to its first point.
     CloseLine,
     /// Views to move along the strip's three, wrapping: the next is positive.
@@ -48,6 +52,8 @@ impl Action {
             Self::Deselect => tr!("action-deselect"),
             Self::Duplicate => tr!("action-duplicate"),
             Self::Remove => tr!("action-remove"),
+            Self::ToggleShown => tr!("action-toggle-shown"),
+            Self::ShowAll => tr!("action-show-all"),
             Self::CloseLine => tr!("action-close-line"),
             Self::View(step) if step > 0 => tr!("action-next-view"),
             Self::View(_) => tr!("action-previous-view"),
@@ -84,6 +90,8 @@ impl Action {
             Self::Deselect => "deselect",
             Self::Duplicate => "duplicate",
             Self::Remove => "remove",
+            Self::ToggleShown => "toggle-shown",
+            Self::ShowAll => "show-all",
             Self::CloseLine => "close-line",
             Self::View(step) if step > 0 => "next-view",
             Self::View(_) => "previous-view",
@@ -250,6 +258,8 @@ pub const BINDINGS: &[Binding] = &[
         Action::Remove,
         &[plain(Key::Backspace), plain(Key::Delete)],
     ),
+    bind(Group::Plate, Action::ToggleShown, &[plain(Key::H)]),
+    bind(Group::Plate, Action::ShowAll, &[shift(Key::H)]),
     bind(Group::Plate, Action::CloseLine, &[plain(Key::Enter)]),
     bind(Group::Plate, Action::Undo, &[cmd(Key::Z)]),
     bind(Group::Plate, Action::Redo, &[cmd_shift(Key::Z)]),

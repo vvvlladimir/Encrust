@@ -128,6 +128,8 @@ pub fn act(window: &mut Window, action: Action) {
         }
         Action::Duplicate => duplicate_selection(window),
         Action::Remove => remove(window),
+        Action::ToggleShown => window.doc.scene.toggle_selected_shown(),
+        Action::ShowAll => window.doc.scene.show_all_here(),
         Action::View(step) => section::turn_view(window, step),
         Action::Scale(by) => {
             let general = &mut window.machine.general;

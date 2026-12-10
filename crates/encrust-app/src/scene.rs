@@ -20,6 +20,7 @@ mod plates;
 mod selection;
 mod shown_patch;
 mod support_surface;
+mod visibility;
 pub use import_summary::{ImportSummary, Imported, Mapped};
 pub use model_name::ModelName;
 use object::PlacedBounds;
