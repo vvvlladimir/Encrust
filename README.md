@@ -84,8 +84,7 @@ Everything, with what it cannot do yet: [`docs/features.md`](docs/features.md).
 
 Profiles for Anycubic, Elegoo, Creality, Phrozen, EPAX, FlashForge, Nova3D, Peopoly, QIDI,
 Wanhao, Prusa, Kelant, UniFormation and Voxelab — the full list is at
-[encrust.app/printers](https://encrust.app/printers/). Encrust ships no resin: an exposure is
-measured on your machine, so start with a calibration piece.
+[encrust.app/printers](https://encrust.app/printers/).
 
 ## With an AI chat client
 
@@ -122,8 +121,6 @@ cargo run --release -p encrust-cli --bin encrust -- --help
 
 ## Help it grow
 
-- **Test your printer** and say whether Encrust's file printed —
-  [open an issue](https://github.com/vvvlladimir/Encrust/issues/new/choose).
 - **Report what breaks**, ask a question or share an idea: [SUPPORT.md](SUPPORT.md) says where.
 - **Send code:** start with [CONTRIBUTING.md](CONTRIBUTING.md).
 

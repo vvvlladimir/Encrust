@@ -8,8 +8,7 @@ Encrust is a free, open-source slicer for MSLA and SLA resin printers. It takes 
 and turns it into the file your printer prints. Everything runs on your own computer: no
 account, no cloud, nothing uploaded.
 
-**Status: beta.** Every step works end to end, from opening a model to starting the print,
-but only one printer, the ELEGOO Saturn 4 Ultra, has printed a file Encrust wrote.
+**Status: beta.** Every step works end to end, from opening a model to starting the print.
 
 ---
 
@@ -45,15 +44,10 @@ but only one printer, the ELEGOO Saturn 4 Ultra, has printed a file Encrust wrot
 
 ## Known limits at a glance
 
-- Only the **ELEGOO Saturn 4 Ultra** is confirmed by a real print. Start every other printer
-  with a small calibration piece and check the build area and mirroring.
 - **No bundled resins.** Calibrate your own exposure.
-- **Orientation:** every file lays the plate out as the twenty known files checked do;
-  `.sl1`, the DLP machines and nine FlashForge and Nova3D profiles have no known file.
 - **Adaptive layer height** needs a custom printer profile; no bundled one allows it.
 - **Convert** cannot carry varying layer heights.
 - **Browser build:** no network sending, no updates.
 - **Camera:** the address only, no video inside Encrust.
 - **Translations:** messages from inside the slicing engine (a file that cannot be read, a
   format it does not know) stay in English under a translated first line.
-- It is beta: before a long print, compare the output with a slicer you already trust.

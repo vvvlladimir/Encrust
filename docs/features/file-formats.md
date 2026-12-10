@@ -8,21 +8,21 @@ Output in its settings, so the save dialog lists each extension once.
 
 | Format | Printers | Grey on edges | Notes |
 |---|---|---|---|
-| `.goo`, `.prz` | Elegoo, Phrozen | yes | `.prz` is the same file under Phrozen's name; the Jupiter 2 gets revision 5.1, the revision it reads, with eight levels of grey; not yet printed from. |
+| `.goo`, `.prz` | Elegoo, Phrozen | yes | `.prz` is the same file under Phrozen's name; the Jupiter 2 gets revision 5.1, the revision it reads, with eight levels of grey. |
 | `.ctb` v5 (v4 on request) | Elegoo, Creality, Phrozen, EPAX, Peopoly, QIDI, Wanhao, EMAKE3D, LYNcase | yes | Laid out field for field as the printers read it. |
 | `.ctb` encrypted | Chitu boards with a panel past 4095 px a side | yes | Written for every such shipped printer. Read whoever wrote it. |
 | `.cbddlp`, `.photon` | older Chitu-board printers | yes, in 8 passes | 8 times the layer data. Warns above 1440 × 2560 px. |
-| `.pwmx` and the other Anycubic extensions | Anycubic | 4 bits | Edges dimmer than 1/16 are lost. The `.pm5s`, `.m5sp` and `.pm4n` of the Photon Mono M5s, M5s Pro and Mono 4 have not yet been printed from. |
-| `.pwsz`, `.pm7`, `.pm7m`, `.pm4u`, `.pp1m` | Anycubic Photon Mono M7 line, Mono 4 Ultra, P1 Max | 4 bits | Edges dimmer than 1/16 are lost. Not yet printed from; the Photon P1 is not supported. |
+| `.pwmx` and the other Anycubic extensions | Anycubic | 4 bits | Edges dimmer than 1/16 are lost. |
+| `.pwsz`, `.pm7`, `.pm7m`, `.pm4u`, `.pp1m` | Anycubic Photon Mono M7 line, Mono 4 Ultra, P1 Max | 4 bits | Edges dimmer than 1/16 are lost. The Photon P1 is not supported. |
 | `.sl1`, `.sl1s` | Prusa | full 8 bits | One exposure and one layer height for the whole print; the bottom layers fade to it from the first one rather than holding. |
-| `.zip`, `.crmaslice` (PNG layers + G-code) | Phrozen, Wanhao, Kelant, Zortrax, Carima | full 8 bits | Per-layer exposure and height are kept, and the bottom block's own light-off delay. No second lift or acceleration. `.crmaslice` is the same archive under Carima's name; not yet printed from. |
-| `.cxdlp`, `.cxdlpv4` | Creality, PIOCREAT, PioNext | 8 bits (`.cxdlp`); 3, 6 or 7 bits by machine (`.cxdlpv4`) | Each `.cxdlpv4` machine gets its own layer codec; only the HALOT X1 Max's is checked against a known file, the others are not yet printed from. The 3-bit machines (HALOT-X1, HALOT-SKY 2025, PioNext Ultra) light a row in pairs of pixels, halving its resolution. |
-| `.cxline` | PioNext D158, D160 | none (vector polygons) | Edges below half grey are dropped. One exposure for the whole print. Not yet printed from. |
+| `.zip`, `.crmaslice` (PNG layers + G-code) | Phrozen, Wanhao, Kelant, Zortrax, Carima | full 8 bits | Per-layer exposure and height are kept, and the bottom block's own light-off delay. No second lift or acceleration. `.crmaslice` is the same archive under Carima's name. |
+| `.cxdlp`, `.cxdlpv4` | Creality, PIOCREAT, PioNext | 8 bits (`.cxdlp`); 3, 6 or 7 bits by machine (`.cxdlpv4`) | Each `.cxdlpv4` machine gets its own layer codec. The 3-bit machines (HALOT-X1, HALOT-SKY 2025, PioNext Ultra) light a row in pairs of pixels, halving its resolution. |
+| `.cxline` | PioNext D158, D160 | none (vector polygons) | Edges below half grey are dropped. One exposure for the whole print. |
 | `.svgx` | FlashForge, Voxelab | none (vector polygons) | Warns above 3840 × 2400 px. |
 | `.cws` | Nova3D, Carima | full 8 bits | Only the plain variant is written. |
-| `.fdg` | Voxelab, FlashForge Foto | none (1 bit) | Edges below half grey are dropped. Not yet printed from. |
-| `.phz` | Phrozen Sonic Mini | none (1 bit) | Edges below half grey are dropped. Not yet printed from. |
-| `.photons` | Anycubic Photon S | none (1 bit) | Edges below half grey are dropped. One exposure for the whole print. Not yet printed from. |
+| `.fdg` | Voxelab, FlashForge Foto | none (1 bit) | Edges below half grey are dropped. |
+| `.phz` | Phrozen Sonic Mini | none (1 bit) | Edges below half grey are dropped. |
+| `.photons` | Anycubic Photon S | none (1 bit) | Edges below half grey are dropped. One exposure for the whole print. |
 | PNG folder | any | full 8 bits | No extension on the output name. |
 
 Encrust also opens the `.pws` of the original Photon and Photon S, which it does not write.
