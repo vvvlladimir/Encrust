@@ -5,7 +5,7 @@
   "description": "MSLA resin slicer: orients, hollows, supports and checks a model, then writes the printer file",
   "version": "0.10.0",
   "websiteUrl": "https://encrust.app/ai/",
-  "repository": { "url": "https://github.com/vvvlladimir/Encrust", "source": "github" },
+  "repository": { "url": "https://github.com/vvvlladimir/Encrust", "source": "github", "id": "1401964720" },
   "packages": [
     { "registryType": "mcpb", "identifier": "https://github.com/vvvlladimir/Encrust/releases/download/v0.10.0/encrust-macos-universal.mcpb", "fileSha256": "f5e40b0be1e9ee1e5f7b78460e9b26c9e1fd6138e26d8c9191fd74b0ef772b2f", "transport": { "type": "stdio" } },
     { "registryType": "mcpb", "identifier": "https://github.com/vvvlladimir/Encrust/releases/download/v0.10.0/encrust-windows-x86_64.mcpb", "fileSha256": "f1f57ffd4d2d446c09e3a7262cf7ccb537af965cd25a71b12898e4eb930be38d", "transport": { "type": "stdio" } },
