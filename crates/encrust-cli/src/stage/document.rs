@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use core_document::{Applied, ApplyError, Document, apply, standing_meshes};
-use core_edit::{Edit, ObjectId};
+use core_edit::{CutLine, Edit, ObjectId, PartsPrecision};
 use core_engine::project::{AutoSizing, Group, Manifest, ObjectState, Project, SupportState};
 use core_engine::{Model, SupportPlan};
 use core_geometry::{
@@ -17,6 +17,7 @@ use core_volume::Cancel;
 use printer_profiles::{PrinterProfile, SupportProfile};
 
 use super::finished::Finished;
+use super::joint::CutReports;
 use super::{Found, Laid, Part, Shaping, bounds, standing_of};
 use crate::exit::{Cancelled, Stop};
 use crate::pipeline::OrientSummary;
@@ -36,6 +37,8 @@ pub(crate) struct Staging {
     plate: u32,
     /// What the search chose for each piece it stood, where an entry was cut into several.
     oriented: HashMap<ObjectId, OrientSummary>,
+    /// What each cut came to, with the objects it made.
+    pub(super) cuts: CutReports,
     /// What a server keeps and the key of the plate as it stands, where each edit is reused.
     kept: Option<(Arc<Steps>, Key)>,
 }
@@ -77,6 +80,7 @@ impl Staging {
             only,
             plate: 0,
             oriented: HashMap::new(),
+            cuts: CutReports::default(),
             kept,
         }
     }
@@ -99,6 +103,7 @@ impl Staging {
             only,
             plate,
             oriented: HashMap::new(),
+            cuts: CutReports::default(),
             kept: kept.map(|(steps, key)| (steps, key.then(asked.as_bytes()))),
         }
     }
@@ -331,6 +336,17 @@ impl Staging {
         Ok(applied)
     }
 
+    /// The loops `--parts` cuts object `id` along at `precision`, stopped by `stop`.
+    pub(crate) fn loops_of(
+        &self,
+        id: ObjectId,
+        precision: PartsPrecision,
+        stop: &Stop,
+    ) -> Result<Vec<Vec<CutLine>>, ApplyError> {
+        let asked = || stop.requested();
+        core_document::loops_of(&self.document, id, precision, Cancel::when(&asked))
+    }
+
     /// Object `id`'s mesh as it prints, standing on the plate.
     pub(crate) fn mesh(&self, id: ObjectId) -> Option<Mesh> {
         let (object, meshes) = self.document.object(id)?;
@@ -374,6 +390,7 @@ impl Staging {
             (found, finished),
             &mut self.oriented,
         );
+        self.cuts.give(&mut parts);
         let owners = stood(&mut parts, &models, (&holders, &part_at), (printer, talk));
         Ok(Laid {
             parts,
@@ -428,6 +445,8 @@ fn parts_of(
             meets: Vec::new(),
             prepared: None,
             recipe: None,
+            joint: None,
+            parts_cut: None,
             placed: Some(object.transform),
         });
         part_entries.push(entry);

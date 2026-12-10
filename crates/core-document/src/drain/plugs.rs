@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use core_edit::ObjectId;
-use core_engine::project::hollow_of;
+use core_engine::project::{PieceRole, hollow_of};
 use core_geometry::{Bvh, Mesh, Scalar, Transform, Vec2, transform_mesh};
 use core_plate::{ArrangeSettings, Rect, nearest_free};
 use core_volume::{
@@ -151,7 +151,7 @@ pub(crate) fn apply_plugs(
     };
     let pieces: Vec<Piece> = numbered
         .into_iter()
-        .map(|(number, mesh)| Piece::sound(Role::Plug(number), mesh))
+        .map(|(number, mesh)| Piece::sound(Role::Made(PieceRole::Plug(number)), mesh))
         .collect();
     let plugs = pieces.len();
     let (_, added) = document

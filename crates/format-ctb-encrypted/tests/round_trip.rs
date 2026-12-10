@@ -10,7 +10,7 @@ use std::io::Cursor;
 use std::path::Path;
 
 use core_format::{
-    ExposurePlan, FormatError, LayerPlan, LayerSink, OpenFile, PrintJob, SlicedFileReader,
+    ExposurePlan, FormatError, LayerPlan, LayerSink, OpenFile, PrintJob, Rests, SlicedFileReader,
     SlicedFileWriter, WaitMode, Waits,
 };
 use core_raster::{Grey, LayerMask, LayerRuns, PixelPitch, RasterSettings, Shading};
@@ -122,6 +122,7 @@ fn job(layer_count: u32) -> PrintJob {
             before_lift_s: 1.25,
             after_lift_s: 0.75,
             after_retract_s: 2.0,
+            bottom: Some(Rests::from_s([3.0, 0.5, 4.0])),
         },
         ..MaterialProfile::default()
     };

@@ -1,0 +1,346 @@
+//! The joints for resin, each on a block cut in two. What has to hold is that both halves stay
+//! closed, that what is added and taken out has the volume its sizes give, that a half comes
+//! off the way it is meant to, and that what cannot be built is refused for its own reason.
+#![expect(
+    clippy::expect_used,
+    reason = "a broken fixture must fail the run loudly"
+)]
+
+use core_csg::Solid;
+use core_geometry::{
+    Bvh, Mesh, Plane, Scalar, Transform, Vec3, cuboid, cylinder, severed, signed_volume,
+    transform_mesh, turns,
+};
+use core_joint::{
+    Change, JointError, JointKind, Joints, Nearby, Profile, Size, cut_and_join, join_along,
+    joinable,
+};
+
+#[path = "shared/block.rs"]
+mod block;
+
+use block::*;
+
+/// What both meshes hold of the same place, mm³.
+fn shared(a: &Mesh, b: &Mesh) -> Scalar {
+    let solid = |mesh| Solid::new(mesh).expect("a half is a solid");
+    let both = solid(a).intersection(&solid(b)).expect("they intersect");
+    signed_volume(&both.mesh())
+}
+
+#[test]
+fn a_pin_of_each_profile_has_its_prisms_volume_and_its_socket_is_wider_by_the_clearance() {
+    // The area inside a unit circle of each outline.
+    for (profile, area, inner) in [
+        (Profile::Hexagon, 2.598, (PI / 6.0).cos()),
+        (Profile::Square, 2.0, (PI / 4.0).cos()),
+        (Profile::Triangle, 1.299, 0.5),
+    ] {
+        let mut joints = of_kind(JointKind::Pins);
+        joints.pegs.profile = profile;
+        let (_, _, [pin, socket], _) = halves(&joints);
+        near(
+            pin,
+            area * 4.0 * 6.0,
+            0.07,
+            "a prism, less vent and chamfer",
+        );
+        let around = 2.0 + 0.1 / inner;
+        let expected = area * around * around * 6.1;
+        near(
+            socket,
+            expected,
+            0.08,
+            "a prism 0.1 mm wider a side, and its mouth",
+        );
+    }
+}
+
+#[test]
+fn a_round_frustum_has_a_cut_cones_volume() {
+    let mut joints = of_kind(JointKind::Frustum);
+    joints.frustum.pegs.profile = Profile::Round;
+    joints.frustum.pegs.diameter_mm = 6.0;
+    let (below, _, [cone, _], _) = halves(&joints);
+    let tip = 3.0 - 6.0 * 10f32.to_radians().tan();
+    let expected = PI * 6.0 / 3.0 * (9.0 + 3.0 * tip + tip * tip);
+    near(cone, expected, 0.08, "pi h / 3 (R2 + R r + r2)");
+    let top = below.aabb().expect("a half has bounds").maxs.z;
+    near(top, 16.0, 1e-4, "6 mm over the cut at 10 mm");
+}
+
+#[test]
+fn a_hexagonal_frustum_leans_by_its_angle_across_its_flats() {
+    let mut joints = of_kind(JointKind::Frustum);
+    joints.frustum.pegs.profile = Profile::Hexagon;
+    joints.frustum.pegs.diameter_mm = 6.0;
+    let (_, _, [cone, socket], _) = halves(&joints);
+    let inner = (PI / 6.0).cos();
+    let tip = 3.0 - 6.0 * 10f32.to_radians().tan() / inner;
+    let expected = 2.598 * 6.0 / 3.0 * (9.0 + 3.0 * tip + tip * tip);
+    near(cone, expected, 0.07, "a hexagonal cone cut off at its tip");
+    assert!(socket > cone, "its socket is wider");
+}
+
+#[test]
+fn a_keyed_set_of_frusta_has_one_smaller_whole() {
+    let mut joints = of_kind(JointKind::Frustum);
+    joints.frustum.pegs.per_piece = 2;
+    let (_, _, [same, _], _) = halves(&joints);
+    joints.frustum.pegs.keyed = true;
+    let (_, _, [keyed, _], fit) = halves(&joints);
+    assert_eq!(fit.placed, 2);
+    // 0.7 cubed of one of the two.
+    near(
+        keyed / same,
+        f32::midpoint(1.0, 0.343),
+        0.03,
+        "one scaled whole",
+    );
+}
+
+#[test]
+fn nothing_of_a_joint_meets_the_other_half_where_it_goes_together() {
+    for kind in JointKind::ALL {
+        for flipped in [false, true] {
+            let joints = Joints {
+                flipped,
+                ..of_kind(kind)
+            };
+            let (below, above, _, fit) = halves(&joints);
+            assert!(fit.placed > 0, "{kind:?} goes in");
+            let both = shared(&below, &above);
+            assert!(both.abs() < 0.01, "{kind:?} meets itself by {both} mm3");
+        }
+    }
+}
+
+#[test]
+fn a_flipped_joint_stands_on_the_upper_half() {
+    for kind in JointKind::ALL.into_iter().filter(|kind| kind.is_carried()) {
+        let plain = halves(&of_kind(kind));
+        let flipped = halves(&Joints {
+            flipped: true,
+            ..of_kind(kind)
+        });
+        let lowest = flipped.1.aabb().expect("a half has bounds").mins.z;
+        assert!(lowest < 10.0 - 1.0, "{kind:?} hangs to {lowest}");
+        let gained = -flipped.2[1];
+        near(gained, plain.2[0], 0.02, "the same body on the other half");
+    }
+}
+
+#[test]
+fn a_rod_leaves_two_holes_and_says_how_long_to_cut_it() {
+    let (below, _, [gained, lost], fit) = halves(&of_kind(JointKind::Rod));
+    assert_eq!(fit.rods_mm, [10.0], "5 mm into each half");
+    let hole = PI * 0.6 * 0.6 * 5.1;
+    near(lost, hole, 0.1, "a hole 0.1 mm wider a side, 0.1 mm deeper");
+    near(-gained, hole, 0.1, "the same in the other half");
+    assert!(below.aabb().expect("a half has bounds").maxs.z <= 10.0 + 1e-4);
+}
+
+#[test]
+fn a_rod_too_deep_for_its_half_is_cut_shorter_and_says_so() {
+    let (mesh, _) = block();
+    let plane = Plane::at(Vec3::Z, 16.0).expect("+Z is a direction");
+    let on = joinable(mesh, None, plane).expect("the plane crosses it");
+    let (fit, _) = on
+        .fit(&of_kind(JointKind::Rod), &Nearby::default())
+        .expect("it can be built");
+    let Some(Change::Smaller {
+        size: Size::RodDepth,
+        built_mm,
+        ..
+    }) = fit.changes.first().copied()
+    else {
+        panic!("a 5 mm hole does not fit in 4 mm: {fit:?}");
+    };
+    near(
+        built_mm,
+        4.0 - 0.8 - 0.1,
+        0.01,
+        "4 mm less the floor and the clearance",
+    );
+    near(fit.rods_mm[0], 2.0 * built_mm, 1e-4, "a rod for both holes");
+}
+
+#[test]
+fn a_dovetail_slides_along_its_rail_and_holds_across_it() {
+    let (below, above, [rail, groove], fit) = halves(&of_kind(JointKind::Dovetail));
+    assert_eq!((fit.asked, fit.placed), (1, 1));
+    let top = 4.0 + 2.0 * 3.0 * 15f32.to_radians().tan();
+    near(
+        rail,
+        f32::midpoint(4.0, top) * 3.0 * 39.1,
+        0.01,
+        "a trapezoid along the block, short of its wall and the gap",
+    );
+    assert!(groove > rail, "its groove is wider");
+    let moved = |by: Vec3| transform_mesh(&above, Transform::from_translation(by));
+    let mut along = [15.0, -15.0].map(|by| shared(&below, &moved(Vec3::X * by)));
+    along.sort_by(Scalar::total_cmp);
+    assert!(along[0].abs() < 0.01, "it slides off one way: {along:?}");
+    assert!(along[1] > 1.0, "and is stopped the other: {along:?}");
+    let up = shared(&below, &moved(Vec3::Z * 1.0));
+    assert!(up > 1.0, "its flanks keep it from lifting off: {up}");
+    let bounds = below.aabb().expect("a half has bounds");
+    near(
+        bounds.maxs.x - bounds.mins.x,
+        40.0,
+        1e-4,
+        "its open end is flush",
+    );
+}
+
+#[test]
+fn a_dovetail_turned_square_runs_the_short_way() {
+    let mut joints = of_kind(JointKind::Dovetail);
+    joints.dovetail.direction_deg = 90.0;
+    let (_, _, [rail, _], _) = halves(&joints);
+    let top = 4.0 + 2.0 * 3.0 * 15f32.to_radians().tan();
+    near(
+        rail,
+        f32::midpoint(4.0, top) * 3.0 * 19.1,
+        0.01,
+        "across the block",
+    );
+}
+
+#[test]
+fn a_dovetail_runs_over_every_piece_in_line_and_takes_another_beside() {
+    let leg = |x, y| cuboid(Vec3::new(x, y, 0.0), Vec3::new(x + 20.0, y + 16.0, 20.0));
+    let mut legs = leg(0.0, 0.0);
+    legs.append(&leg(24.0, 0.0));
+    legs.append(&leg(0.0, 30.0));
+    let plane = Plane::at(Vec3::Z, 10.0).expect("+Z is a direction");
+    let joints = of_kind(JointKind::Dovetail);
+    let cut = cut_and_join(&legs, None, plane, Some(&joints)).expect("it cuts");
+    assert_eq!((cut.unjoined, cut.joined.fit.placed), (None, 3));
+    let gained = volume(&cut.joined.below, "the lower halves") - 3.0 * 20.0 * 16.0 * 10.0;
+    let top = 4.0 + 2.0 * 3.0 * 15f32.to_radians().tan();
+    near(
+        gained,
+        f32::midpoint(4.0, top) * 3.0 * 58.2,
+        0.02,
+        "20 mm of rail a leg, each of two rails 0.9 mm short at one end",
+    );
+}
+
+#[test]
+fn a_dovetail_too_deep_is_built_shallower_and_says_so() {
+    let mut joints = of_kind(JointKind::Dovetail);
+    joints.dovetail.depth_mm = 9.5;
+    let (_, _, _, fit) = halves(&joints);
+    let Some(Change::Smaller { built_mm, .. }) = fit.changes.first() else {
+        panic!("9.5 mm and its floor do not fit in 10 mm: {fit:?}");
+    };
+    near(*built_mm, 9.5 * 0.75, 1e-3, "three quarters of it do");
+}
+
+#[test]
+fn a_dovetail_in_a_hollow_shell_stands_in_a_block_of_its_own() {
+    let (solid, plane) = block();
+    let mut shell = solid.clone();
+    let mut cavity = cuboid(Vec3::splat(2.0), Vec3::new(38.0, 18.0, 18.0));
+    cavity.faces.iter_mut().for_each(|face| face.swap(1, 2));
+    shell.append(&cavity);
+    let joints = of_kind(JointKind::Dovetail);
+    let cut = cut_and_join(&shell, Some(&solid), plane, Some(&joints)).expect("it cuts");
+    assert_eq!(cut.unjoined, None);
+    assert_eq!(cut.joined.fit.placed, 1);
+    let plain = signed_volume(&shell) / 2.0;
+    let gained = volume(&cut.joined.below, "the lower half") - plain;
+    assert!(gained > 600.0, "the rail and its block, gained {gained}");
+    let both = shared(&cut.joined.below, &cut.joined.above);
+    assert!(both.abs() < 0.01, "the halves meet by {both}");
+}
+
+#[test]
+fn a_dovetail_on_a_curved_seam_is_refused_by_name() {
+    let bar = cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 40.0), 8.0, 64);
+    let round: Vec<Vec3> = turns(48)
+        .map(|at| (at * 8.0).extend(20.0 + at.x * at.y))
+        .collect();
+    let cut = severed(&bar, &Bvh::build(&bar), &round, &[]).expect("the loop cuts");
+    let sides = (cut.rest, cut.part);
+    let seam = (Some(cut.toward_part), &cut.seam);
+    let joined = join_along(&bar, sides, seam, Some(&of_kind(JointKind::Dovetail)));
+    assert_eq!(joined.unjoined, Some(JointError::NotFlat));
+}
+
+#[test]
+fn every_other_kind_goes_into_a_waved_seam_either_way_round() {
+    let bar = cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 60.0), 8.0, 64);
+    let round: Vec<Vec3> = turns(48)
+        .map(|at| (at * 8.0).extend(30.0 + 0.6 * at.x * at.y))
+        .collect();
+    let cut = severed(&bar, &Bvh::build(&bar), &round, &[]).expect("the loop cuts");
+    for kind in JointKind::ALL {
+        if kind == JointKind::Dovetail {
+            continue;
+        }
+        for flipped in [false, true] {
+            let joints = Joints {
+                flipped,
+                ..of_kind(kind)
+            };
+            let sides = (cut.rest.clone(), cut.part.clone());
+            let seam = (Some(cut.toward_part), &cut.seam);
+            let done = join_along(&bar, sides, seam, Some(&joints));
+            assert_eq!(done.unjoined, None, "{kind:?}");
+            assert!(
+                done.joined.fit.placed > 0,
+                "{kind:?}: {:?}",
+                done.joined.fit
+            );
+            volume(&done.joined.below, "the rest");
+            volume(&done.joined.above, "the part");
+            let both = shared(&done.joined.below, &done.joined.above);
+            assert!(both.abs() < 0.05, "{kind:?} {flipped}: they meet by {both}");
+        }
+    }
+}
+
+#[test]
+fn a_ball_is_held_and_leans_over_as_far_as_asked() {
+    let (mesh, plane) = (
+        cylinder(Vec3::ZERO, Vec3::new(0.0, 0.0, 40.0), 8.0, 64),
+        Plane::at(Vec3::Z, 20.0).expect("+Z is a direction"),
+    );
+    let joints = of_kind(JointKind::Ball);
+    let cut = cut_and_join(&mesh, None, plane, Some(&joints)).expect("it cuts");
+    let (below, above) = (cut.joined.below, cut.joined.above);
+    let top = below.aabb().expect("a half has bounds").maxs.z;
+    // 70 % of the 6 mm ball is over its lip, which 15° of swing lifts off the cut.
+    let lip = (9.0f32 - 1.44).sqrt();
+    let middle = 1.2 + lip * 15f32.to_radians().tan();
+    near(top, 20.0 + middle + 3.0, 1e-3, "the top of the ball");
+    let pivot = Vec3::new(0.0, 0.0, 20.0 + middle);
+    for turn in [0.0f32, 1.0, 2.5] {
+        let axis = Vec3::new(turn.cos(), turn.sin(), 0.0);
+        let mut leant = above.clone();
+        let quat = core_geometry::Quat::from_axis_angle(axis, 14.5f32.to_radians());
+        for vertex in &mut leant.vertices {
+            *vertex = pivot + quat * (*vertex - pivot);
+        }
+        let met = shared(&below, &leant);
+        assert!(met.abs() < 0.05, "leant over it meets the other by {met}");
+    }
+    let lifted = transform_mesh(&above, Transform::from_translation(Vec3::Z * 0.7));
+    assert!(shared(&below, &lifted) > 0.05, "its lip holds the ball");
+}
+
+#[test]
+fn balls_on_two_pieces_of_one_face_are_both_built() {
+    let mut legs = cuboid(Vec3::ZERO, Vec3::new(20.0, 20.0, 30.0));
+    legs.append(&cuboid(
+        Vec3::new(24.0, 0.0, 0.0),
+        Vec3::new(44.0, 20.0, 30.0),
+    ));
+    let plane = Plane::at(Vec3::Z, 15.0).expect("+Z is a direction");
+    let joints = of_kind(JointKind::Ball);
+    let cut = cut_and_join(&legs, None, plane, Some(&joints)).expect("it cuts");
+    assert_eq!((cut.unjoined, cut.joined.fit.placed), (None, 2));
+    volume(&cut.joined.above, "the upper halves");
+}

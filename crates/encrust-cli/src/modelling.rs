@@ -3,13 +3,14 @@
 
 use std::path::PathBuf;
 
-use core_edit::Axis;
+use core_edit::{Axis, CutLine, LineShape, PartsPrecision};
 use core_geometry::{Scalar, Vec3};
-use core_joint::JointKind;
+use core_joint::{Drift, Joints};
 use core_text::{LABEL_DEPTH_MM, LETTER_HEIGHT_MM};
 use core_volume::PartSettings;
 
 use crate::hollowing::point;
+use crate::joint_args::{Joint, JointArgs};
 
 /// How `--combine` joins the models.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
@@ -49,29 +50,14 @@ impl From<Keep> for core_edit::Keep {
     }
 }
 
-/// What `--joint` joins the halves of a cut by.
-#[derive(Debug, Clone, Copy, clap::ValueEnum)]
-pub enum Joint {
-    Dowels,
-    Pins,
-    Magnets,
-    Key,
-}
-
-impl From<Joint> for JointKind {
-    fn from(joint: Joint) -> Self {
-        match joint {
-            Joint::Dowels => Self::Dowels,
-            Joint::Pins => Self::Pins,
-            Joint::Magnets => Self::Magnets,
-            Joint::Key => Self::Key,
-        }
-    }
-}
-
 /// The modelling half of the command line.
 #[derive(Debug, Clone, Default, clap::Args)]
 #[command(next_help_heading = "Modelling")]
+#[command(group(
+    clap::ArgGroup::new("cutting").multiple(false)
+        .args(["cut", "cut_loop", "cut_knife", "cut_through", "parts", "parts_loops"])
+))]
+#[command(group(clap::ArgGroup::new("pressed").args(["cut_knife", "cut_through"])))]
 pub struct ModelArgs {
     /// Combine every model on the command line into one.
     #[arg(long, value_enum, value_name = "OP")]
@@ -121,40 +107,56 @@ pub struct ModelArgs {
     #[arg(long, value_name = "AXIS:MM", value_parser = cut_at, allow_hyphen_values = true)]
     pub cut: Option<(Axis, Scalar)>,
 
-    /// Which halves of the cut are kept.
-    #[arg(long, value_enum, default_value_t = Keep::Both, requires = "cut")]
+    /// Cut off what a closed loop of points on the model closes round, along the loop itself
+    /// and capped: "X,Y,Z X,Y,Z …", plate millimetres, walked over the surface.
+    #[arg(long, value_name = "POINTS", value_parser = points, allow_hyphen_values = true)]
+    pub cut_loop: Option<Points>,
+
+    /// Cut along an open line of points as a knife does, through the whole model along
+    /// --cut-toward: "X,Y,Z X,Y,Z …", plate millimetres.
+    #[arg(long, value_name = "POINTS", value_parser = points, allow_hyphen_values = true,
+          requires = "cut_toward")]
+    pub cut_knife: Option<Points>,
+
+    /// Cut out what a closed loop of points marks, straight through the model along
+    /// --cut-toward: "X,Y,Z X,Y,Z …", plate millimetres.
+    #[arg(long, value_name = "POINTS", value_parser = points, allow_hyphen_values = true,
+          requires = "cut_toward")]
+    pub cut_through: Option<Points>,
+
+    /// The way the line of --cut-knife or --cut-through is seen and pressed through.
+    #[arg(long, value_name = "DX,DY,DZ", value_parser = point, allow_hyphen_values = true,
+          requires = "pressed")]
+    pub cut_toward: Option<Vec3>,
+
+    /// Cut the model into the parts it paints into, each along a loop round where it joins the
+    /// rest: low, the fewest parts, middle or high, the most.
+    #[arg(long, value_name = "PRECISION", value_parser = precision)]
+    pub parts: Option<PartsPrecision>,
+
+    /// Cut the model into parts along the loops in a JSON list, given or in a file, in the
+    /// order to cut them: each its rings, or {"rings", "joints"} with a joint of its own.
+    #[arg(long, value_name = "PATH|JSON")]
+    pub parts_loops: Option<String>,
+
+    /// Write the loops --parts cuts along to FILE, in the form --parts-loops takes.
+    #[arg(long, value_name = "FILE", requires = "parts")]
+    pub parts_loops_out: Option<PathBuf>,
+
+    /// Which halves of the cut are kept; across a line, upper is the part it cuts off.
+    #[arg(long, value_enum, default_value_t = Keep::Both, requires = "cutting",
+          conflicts_with_all = ["parts", "parts_loops"])]
     pub keep: Keep,
 
     /// Join the two halves of the cut, at the window's default sizes unless set below.
-    #[arg(long, value_enum, requires = "cut")]
+    #[arg(long, value_enum, requires = "cutting")]
     pub joint: Option<Joint>,
 
-    /// Pegs or magnets on each separate piece of the cut face.
-    #[arg(long, value_name = "N", requires = "joint")]
-    pub joint_count: Option<u32>,
-
-    /// Gap a side between a peg, magnet or tongue and its socket, millimetres.
-    #[arg(long, value_name = "MM", requires = "joint")]
-    pub joint_clearance: Option<Scalar>,
-
-    /// A peg's diameter and length, millimetres, in place of sizing it from the face.
-    #[arg(long, value_name = "D:L", value_parser = pair, requires = "joint")]
-    pub peg_size: Option<[Scalar; 2]>,
-
-    /// A magnet's diameter and thickness, millimetres.
-    #[arg(long, value_name = "D:T", value_parser = pair, requires = "joint")]
-    pub magnet_size: Option<[Scalar; 2]>,
-
-    /// The tongue's width and height, millimetres.
-    #[arg(long, value_name = "W:H", value_parser = pair, requires = "joint")]
-    pub key_size: Option<[Scalar; 2]>,
-
-    /// Make every peg the same width, so the halves go together either way.
-    #[arg(long, requires = "joint")]
-    pub unkeyed: bool,
+    #[command(flatten)]
+    pub joint_sizes: JointArgs,
 
     /// Leave the halves standing as they were cut rather than lay each on its cut face.
-    #[arg(long, requires = "cut")]
+    #[arg(long, requires = "cutting", conflicts_with_all = ["parts", "parts_loops"])]
     pub cut_upright: bool,
 
     /// Break each model into the bodies it is made of.
@@ -173,52 +175,60 @@ pub struct ModelArgs {
 }
 
 impl ModelArgs {
-    /// Whether the models are cut into pieces, which then each stand on their own.
-    pub fn makes_pieces(&self) -> bool {
-        self.cut.is_some() || self.split || self.part_off.is_some()
+    /// What joins the halves of a cut, on a resin whose offsets open a fit by `drift`.
+    pub fn joints(&self, drift: Drift) -> Joints {
+        self.joint_sizes.joints(self.joint, drift)
     }
 
     /// Whether anything is asked of the models.
     pub fn wanted(&self) -> bool {
-        self.combine.is_some()
-            || self.label.is_some()
-            || self.cut.is_some()
-            || self.split
-            || self.part_off.is_some()
+        self.combine.is_some() || self.label.is_some() || self.splits()
     }
 
     /// Whether a model may come out as several pieces, each to be put down on its own.
     pub fn splits(&self) -> bool {
-        self.cut.is_some() || self.split || self.part_off.is_some()
+        self.cut.is_some()
+            || self.line().is_some()
+            || self.parts.is_some()
+            || self.parts_loops.is_some()
+            || self.split
+            || self.part_off.is_some()
+    }
+
+    /// The line `--cut-loop`, `--cut-knife` or `--cut-through` cuts along.
+    pub fn line(&self) -> Option<CutLine> {
+        let toward = self.cut_toward.unwrap_or(Vec3::NEG_Z);
+        let (points, shape) = match (&self.cut_loop, &self.cut_knife, &self.cut_through) {
+            (Some(points), _, _) => (points, LineShape::Loop),
+            (_, Some(points), _) => (points, LineShape::Knife { toward }),
+            (_, _, Some(points)) => (points, LineShape::Through { toward }),
+            _ => return None,
+        };
+        Some(CutLine {
+            points: points.0.clone(),
+            shape,
+        })
     }
 }
 
-/// `a:b` as two sizes, millimetres, each above nought.
-fn pair(text: &str) -> Result<[Scalar; 2], String> {
-    let (a, b) = text
-        .split_once(':')
-        .ok_or_else(|| format!("two sizes are A:B, such as 4:6, got {text:?}"))?;
-    let size = |part: &str| -> Result<Scalar, String> {
-        let mm: Scalar = part.trim().parse().map_err(|error| format!("{error}"))?;
-        (mm.is_finite() && mm > 0.0)
-            .then_some(mm)
-            .ok_or_else(|| format!("a size is above nought, got {part:?}"))
-    };
-    Ok([size(a)?, size(b)?])
+/// A line of points on the plate, millimetres.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Points(pub Vec<Vec3>);
+
+/// Points apart by spaces, each `x,y,z`, millimetres.
+pub fn points(text: &str) -> Result<Points, String> {
+    text.split_whitespace()
+        .map(point)
+        .collect::<Result<_, _>>()
+        .map(Points)
 }
 
-impl ModelArgs {
-    /// What the joint flags ask beyond `--joint`'s kind.
-    pub fn joint_asked(&self) -> core_joint::JointAsked {
-        core_joint::JointAsked {
-            per_piece: self.joint_count,
-            clearance_mm: self.joint_clearance,
-            peg_mm: self.peg_size,
-            magnet_mm: self.magnet_size,
-            key_mm: self.key_size,
-            unkeyed: self.unkeyed,
-        }
-    }
+/// A precision of `--parts`, by its word.
+pub fn precision(text: &str) -> Result<PartsPrecision, String> {
+    PartsPrecision::named(text).ok_or_else(|| {
+        let words: Vec<&str> = PartsPrecision::ALL.iter().map(|p| p.word()).collect();
+        format!("a precision is {}, got {text:?}", words.join(", "))
+    })
 }
 
 /// `axis:mm` as the axis of the plate a cut is square to and the coordinate it crosses at.

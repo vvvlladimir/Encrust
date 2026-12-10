@@ -1,4 +1,5 @@
 use core_geometry::{FastMap, Mesh, Scalar, Vec2, extrude};
+use rayon::prelude::*;
 
 use crate::section::Section;
 
@@ -16,19 +17,23 @@ enum GridPoint {
     Middle(usize, usize),
 }
 
-/// The region of `section` where `field` is positive, stood up from `bottom_mm` to
-/// `top_mm` along the plane's normal into a closed mesh, wound outward.
+/// The region of `section` where `field` is positive, stood up along the plane's normal from
+/// the first of `heights` over each point to the second, mm, into a closed mesh, wound outward.
 ///
 /// The region is traced cell by cell by marching squares over `field` at the cell
 /// centres; see `docs/design/joints.md`.
-pub(crate) fn band(section: &Section, field: &[Scalar], bottom_mm: Scalar, top_mm: Scalar) -> Mesh {
+pub(crate) fn band(
+    section: &Section,
+    field: &[Scalar],
+    heights: impl Fn(Vec2) -> (Scalar, Scalar) + Sync,
+) -> Mesh {
     let mut plan = Plan::default();
     for y in 0..section.height.saturating_sub(1) {
         for x in 0..section.width.saturating_sub(1) {
             plan.cell(section, field, x, y);
         }
     }
-    plan.stood(section, bottom_mm, top_mm)
+    plan.stood(section, heights)
 }
 
 /// The region traced so far: its points, in the frame, and its triangles, anticlockwise.
@@ -104,15 +109,16 @@ impl Plan {
 
     /// The traced region as a slab: its triangles at both heights and a wall round every
     /// edge only one triangle has.
-    fn stood(self, section: &Section, bottom_mm: Scalar, top_mm: Scalar) -> Mesh {
+    fn stood(self, section: &Section, heights: impl Fn(Vec2) -> (Scalar, Scalar) + Sync) -> Mesh {
         let frame = section.frame;
-        let count = self.points.len();
+        let (bottom, top): (Vec<Scalar>, Vec<Scalar>) =
+            self.points.par_iter().map(|point| heights(*point)).unzip();
         extrude(
             &self.points,
             &self.triangles,
             |point, height| frame.lift(point) + frame.normal * height,
-            &vec![bottom_mm; count],
-            &vec![top_mm; count],
+            &bottom,
+            &top,
         )
     }
 }
@@ -136,14 +142,14 @@ mod tests {
     fn a_rim_inset_from_a_square_face_is_a_closed_frame_of_its_area() {
         let plane = Plane::at(Vec3::Z, 5.0).expect("+Z is a direction");
         let halves = cut(&cuboid(Vec3::ZERO, Vec3::splat(20.0)), plane);
-        let section = Section::of(&halves, plane, 0.1).expect("the cut crosses the box");
+        let section = Section::of(&halves, plane).expect("the cut crosses the box");
         // From 1 mm to 3 mm in from the edge: 18 mm square less 14 mm square.
         let field: Vec<Scalar> = section
             .distance
             .iter()
             .map(|distance| (distance - 1.0).min(3.0 - distance))
             .collect();
-        let rim = band(&section, &field, 0.0, 2.0);
+        let rim = band(&section, &field, |_| (0.0, 2.0));
         let report = diagnose(&rim);
         assert_eq!(report.boundary_edges, 0, "the rim is open: {report:?}");
         let volume = signed_volume(&rim);

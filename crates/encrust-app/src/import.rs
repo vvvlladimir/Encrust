@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use core_geometry::{
-    DEFAULT_WELD_TOLERANCE, Heightmap, Transform, Welded, center_over_plate, diagnose,
-    drop_to_plate, orient_outward, remove_duplicate_faces, weld,
+    DEFAULT_WELD_TOLERANCE, Heightmap, Transform, Welded, diagnose, drop_to_plate, orient_outward,
+    remove_duplicate_faces, weld,
 };
 use core_mesh_io::{Loaded, ModelFile, loader_for_extension};
 
@@ -32,25 +32,12 @@ pub struct Imports {
 
 impl Imports {
     /// Starts opening a mesh. The one way a model reaches the plate.
-    pub fn open(&mut self, file: Handed, plate: &BuildPlate, status: &mut Status) {
-        *status = Status::Info(tr!(
-            "import-opening",
-            path = file.path().display().to_string()
-        ));
+    pub fn open(&mut self, file: Handed, plate: &BuildPlate) {
         self.jobs.push(ImportJob::spawn(file, plate.clone()));
     }
 
     /// Starts building a sliced file back into a model, its panel lying as `placement` says.
-    pub fn open_sliced(
-        &mut self,
-        file: Handed,
-        placement: crate::sliced::Placement,
-        status: &mut Status,
-    ) {
-        *status = Status::Info(tr!(
-            "import-opening",
-            path = file.path().display().to_string()
-        ));
+    pub fn open_sliced(&mut self, file: Handed, placement: crate::sliced::Placement) {
         self.jobs.push(ImportJob::spawn_sliced(file, placement));
     }
 
@@ -110,7 +97,6 @@ impl Imports {
             }
         });
 
-        let reported = !opened.is_empty();
         for (path, on_disk, outcome) in opened {
             match outcome {
                 ImportOutcome::Opened(imported) => {
@@ -126,10 +112,6 @@ impl Imports {
             }
         }
 
-        // What just finished is the news; the ones still reading say so on a later frame.
-        if !reported && let Some(label) = self.label() {
-            *status = Status::Info(label);
-        }
         self.is_busy()
     }
 }
@@ -192,7 +174,7 @@ pub fn prepare(
     let bounds = mesh
         .aabb()
         .with_context(|| tr!("import-no-vertices", name = name.clone()))?;
-    let placement = drop_to_plate(&bounds) + center_over_plate(&bounds, plate.x_mm, plate.y_mm);
+    let placement = drop_to_plate(&bounds) + plate.centring(&bounds);
 
     stage(ImportStage::Indexing);
     Ok(Imported {
@@ -259,8 +241,7 @@ fn mapped(
 pub fn recenter(scene: &mut Scene, plate: &BuildPlate, index: usize) -> Option<()> {
     let object = scene.objects_mut().get_mut(index)?;
     let bounds = object.world_bounds()?;
-    object.transform.translation +=
-        drop_to_plate(&bounds) + center_over_plate(&bounds, plate.x_mm, plate.y_mm);
+    object.transform.translation += drop_to_plate(&bounds) + plate.centring(&bounds);
     Some(())
 }
 
@@ -326,7 +307,7 @@ mod tests {
     #[test]
     fn a_model_is_named_after_its_file_with_the_extension_on_it() {
         let imported = prepared(&fixture("cube.stl")).expect("a sound cube opens");
-        assert_eq!(imported.name, "cube.stl");
+        assert_eq!(imported.name.source, "cube.stl");
     }
 
     #[test]
@@ -337,7 +318,7 @@ mod tests {
             prepare(&handed, &BuildPlate::default(), &mut |_| {}).expect("a sound cube opens");
         let from_disk = prepared(&fixture("cube.stl")).expect("a sound cube opens");
 
-        assert_eq!(imported.name, "cube.stl");
+        assert_eq!(imported.name.source, "cube.stl");
         assert_eq!(imported.mesh.faces.len(), from_disk.mesh.faces.len());
     }
 }

@@ -11,7 +11,7 @@ mod text;
 
 pub use condition::{ConditionName, ConditionRow, condition_row};
 pub(in crate::ui::widgets) use rows::row;
-pub use rows::{Carried, carried_row, count_row, number_row, picker_row};
+pub use rows::{Carried, carried_row, choice_row, count_row, number_row, offered_row, picker_row};
 pub use text::{address_field, field_error, row_name, text_area, text_block, text_box, text_row};
 
 /// What a field is called, in `color`, with its unit in brackets after it: the one way

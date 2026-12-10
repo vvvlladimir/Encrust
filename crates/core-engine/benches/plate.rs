@@ -9,16 +9,17 @@ use std::sync::Arc;
 use core_analysis::{Cured, Measured, cure};
 use core_engine::project::inner_faces;
 use core_engine::{
-    Cutting, DrainSearch, Model, NeedsAsked, Plate, QUICK_CHECK_BIN, Run, SupportPlan,
-    analysis_slicing, needs_on, suggest_drains, suggest_drains_heard,
+    Cutting, DrainSearch, Model, NeedsAsked, Plate, QUICK_CHECK_BIN, Run, SupportPlan, Trial,
+    analysis_slicing, needs_on, orient_for_print, suggest_drains, suggest_drains_heard,
 };
 use core_format::ExposurePlan;
 use core_geometry::{Bvh, Mesh, Scalar, Transform, Vec3};
 use core_pipeline::{PanelOverrides, SlicedFormat};
+use core_plate::{OrientPreset, OrientSettings, Printed, Watch};
 use core_raster::{LayerRuns, RasterSettings, Rasterizer, ScanlineRasterizer};
 use core_slicer::{Layer, PlaneSliceEngine, SliceEngine, SliceError, SliceSettings};
 use core_supports::{WallSide, low_points};
-use core_volume::{Cancel, HoleSize, HollowSettings, hollow};
+use core_volume::{Cancel, DrainHole, HoleKind, HoleSize, HollowSettings, drill, hollow};
 use criterion::measurement::WallTime;
 use criterion::{BatchSize, BenchmarkGroup, Criterion, criterion_group, criterion_main};
 use printer_profiles::{Catalogue, MaterialProfile, SupportProfile};
@@ -309,5 +310,54 @@ fn analysis(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, plates, stages, drains, analysis);
+/// Auto-orient of the 80k-triangle sphere with one drain hole in its pole, its finalists
+/// printed on the standard printer: what a drilled model's proof costs.
+fn orient(c: &mut Criterion) {
+    let ball = sphere(RADIUS_MM, 200, 200);
+    let hole = DrainHole {
+        at: Vec3::new(0.0, 0.0, -RADIUS_MM),
+        axis: Vec3::Z,
+        diameter_mm: 3.0,
+        depth_mm: 3.0,
+        taper: 1.0,
+        lift_mm: 1.0,
+        shape: core_volume::HoleShape::Round,
+        turn_deg: 0.0,
+        kind: HoleKind::Drain,
+    };
+    let cuts = drill(&[hole], &[]).expect("the hole drills");
+    let printed = Printed {
+        cuts: Some(&cuts),
+        ..Printed::solid(&ball)
+    };
+    let plate = plate_of(0);
+    let plan = SupportPlan::of(SupportProfile::default());
+    let trial = Trial {
+        printer: &plate.printer,
+        material: &plate.material,
+        support: &plan,
+        raster_window: 16,
+        keep_clear: None,
+    };
+    let placing = plan.placing();
+    let settings = OrientSettings {
+        preset: OrientPreset::Auto,
+        max_overhang_deg: placing.max_overhang_deg,
+        contact_spacing_mm: placing.contact_spacing_mm,
+        on_supports: true,
+        rest_on_plate: true,
+        ..OrientSettings::default()
+    };
+    let mut group = c.benchmark_group("orient");
+    group.sample_size(10);
+    group.bench_function("drilled_sphere_80k", |b| {
+        b.iter(|| {
+            orient_for_print(&printed, &settings, Some(&trial), Watch::never())
+                .expect("the sphere orients")
+        });
+    });
+    group.finish();
+}
+
+criterion_group!(benches, plates, stages, drains, analysis, orient);
 criterion_main!(benches);

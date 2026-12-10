@@ -5,10 +5,8 @@ use rayon::prelude::*;
 
 use crate::distance;
 
-/// The finest and coarsest cell, mm. A tenth of a millimetre is past what a pixel of
-/// most panels resolves; a quarter still finds room for a 2 mm peg.
+/// The finest cell, mm: past what a pixel of most panels resolves.
 const FINEST_MM: Scalar = 0.05;
-const COARSEST_MM: Scalar = 0.25;
 
 /// Cells across the face's longest side, at most, before the cell is made coarser: a
 /// million cells, some twenty megabytes for the grid and its fields.
@@ -16,6 +14,11 @@ const MOST_CELLS: Scalar = 1024.0;
 
 /// Cells of empty margin round the face, so every edge of it lies between two cells.
 const MARGIN: usize = 2;
+
+/// A piece of the face under this share of the largest, and narrower through than twice this,
+/// mm, is a scrap of the seam no fixing was expected on.
+const SCRAP_SHARE: Scalar = 0.01;
+const SCRAP_MM: Scalar = 0.5;
 
 /// Marks a cell outside every piece.
 const OUTSIDE: u32 = u32::MAX;
@@ -52,7 +55,7 @@ impl Frame {
 
 /// The face a cut closed a half with, drawn on a square grid in the cut plane: how far
 /// each cell's centre is from the face's edge, and which separate piece of it it is in.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Section {
     pub frame: Frame,
     /// Centre of cell (0, 0), in the frame.
@@ -68,16 +71,14 @@ pub(crate) struct Section {
 }
 
 impl Section {
-    /// The cap `cut` closed its lower half with on `plane`, drawn no coarser than
-    /// `coarsest_mm`. `None` where the cut left no cap.
-    pub fn of(cut: &Cut, plane: Plane, coarsest_mm: Scalar) -> Option<Self> {
+    /// The cap `cut` closed its lower half with on `plane`, at the finest cell that keeps to
+    /// `MOST_CELLS` across it. `None` where the cut left no cap.
+    pub fn of(cut: &Cut, plane: Plane) -> Option<Self> {
         let frame = Frame::of(plane);
         let edges = edges(cut, &frame);
         let (low, high) = bounds(&edges)?;
         let extent = (high - low).max_element();
-        let cell_mm = FINEST_MM
-            .min(coarsest_mm.min(COARSEST_MM))
-            .max(extent / MOST_CELLS);
+        let cell_mm = FINEST_MM.max(extent / MOST_CELLS);
         let margin = cell_mm * MARGIN as Scalar;
         let corner = low - Vec2::splat(margin);
         let width = ((high.x - low.x + 2.0 * margin) / cell_mm).ceil() as usize + 1;
@@ -103,10 +104,22 @@ impl Section {
         })
     }
 
+    /// Whether cell `index` is on the face.
+    pub fn holds(&self, index: usize) -> bool {
+        self.piece[index] != OUTSIDE
+    }
+
     /// The centre of cell `index`, in the frame.
     pub fn point(&self, index: usize) -> Vec2 {
         let (x, y) = (index % self.width, index / self.width);
         self.corner + Vec2::new(x as Scalar, y as Scalar) * self.cell_mm
+    }
+
+    /// The corners of the box round the face, in the frame.
+    pub fn corners(&self) -> [Vec2; 4] {
+        let size = Vec2::new((self.width - 1) as Scalar, (self.height - 1) as Scalar);
+        let along = size * self.cell_mm;
+        [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y].map(|corner| self.corner + corner * along)
     }
 
     /// The cells of each piece, piece by piece.
@@ -120,18 +133,63 @@ impl Section {
         cells
     }
 
+    /// The piece of the face `point` is on.
+    pub fn piece_at(&self, point: Vec2) -> Option<usize> {
+        let piece = self.piece[self.cell_at(point)?];
+        (piece != OUTSIDE).then_some(piece as usize)
+    }
+
+    /// The cell of `cells` furthest from the edge, at the middle of the widest circle they hold.
+    pub fn widest_cell(&self, cells: &[usize]) -> Option<usize> {
+        let depth = |cell: &&usize| self.distance[**cell];
+        cells
+            .iter()
+            .max_by(|a, b| depth(a).total_cmp(&depth(b)))
+            .copied()
+    }
+
+    /// The radius of the widest circle a piece of the face holds, mm.
+    pub fn widest_mm(&self, cells: &[usize]) -> Scalar {
+        (cells.iter().map(|cell| self.distance[*cell])).fold(0.0, Scalar::max)
+    }
+
+    /// Whether a piece is too little of the face, whose largest piece has `largest` cells, to
+    /// be missed.
+    pub fn is_scrap(&self, cells: &[usize], largest: usize) -> bool {
+        (cells.len() as Scalar) < SCRAP_SHARE * largest as Scalar
+            && self.widest_mm(cells) < SCRAP_MM
+    }
+
+    /// Reads every distance anew, to the edge of the cells of the face `keeps` takes.
+    pub fn narrow(&mut self, keeps: impl Fn(usize) -> bool + Sync) {
+        let kept: Vec<bool> = (0..self.piece.len())
+            .into_par_iter()
+            .map(|cell| self.piece[cell] != OUTSIDE && keeps(cell))
+            .collect();
+        let grid = Grid {
+            corner: self.corner,
+            cell_mm: self.cell_mm,
+            width: self.width,
+            height: self.height,
+        };
+        self.distance = grid.signed(&kept);
+    }
+
     /// Signed distance from `point` to the edge, mm, read off the nearest cell, and
     /// negative off the grid.
     pub fn distance_at(&self, point: Vec2) -> Scalar {
+        (self.cell_at(point)).map_or(-Scalar::MAX, |cell| self.distance[cell])
+    }
+
+    /// The cell whose centre is nearest `point`, where it is on the grid.
+    fn cell_at(&self, point: Vec2) -> Option<usize> {
         let cell = ((point - self.corner) / self.cell_mm).round();
-        if cell.x < 0.0 || cell.y < 0.0 {
-            return -Scalar::MAX;
+        // Not `<`: a point that is no number is off the grid too.
+        if !(cell.x >= 0.0 && cell.y >= 0.0) {
+            return None;
         }
         let (x, y) = (cell.x as usize, cell.y as usize);
-        if x >= self.width || y >= self.height {
-            return -Scalar::MAX;
-        }
-        self.distance[y * self.width + x]
+        (x < self.width && y < self.height).then(|| y * self.width + x)
     }
 }
 
@@ -149,8 +207,11 @@ impl Grid {
         let mut crossings = vec![Vec::new(); self.height];
         for (a, b) in edges {
             let (low, high) = (a.y.min(b.y), a.y.max(b.y));
-            let first = ((low - self.corner.y) / self.cell_mm).floor().max(0.0) as usize;
-            let last = (((high - self.corner.y) / self.cell_mm).ceil() as usize).min(self.height);
+            // A row more either way: rounding can put a row's centre a hair off the end the
+            // division says, and the crossing test below decides each row alone.
+            let first = (((low - self.corner.y) / self.cell_mm).floor() - 1.0).max(0.0) as usize;
+            let last =
+                (((high - self.corner.y) / self.cell_mm).ceil() as usize + 1).min(self.height);
             for (row, found) in crossings.iter_mut().enumerate().take(last).skip(first) {
                 let y = self.corner.y + row as Scalar * self.cell_mm;
                 if (a.y > y) != (b.y > y) {
@@ -267,8 +328,7 @@ mod tests {
 
     fn lower_face(min: Vec3, max: Vec3, height_mm: Scalar) -> Section {
         let plane = Plane::at(Vec3::Z, height_mm).expect("+Z is a direction");
-        Section::of(&cut(&cuboid(min, max), plane), plane, COARSEST_MM)
-            .expect("the cut crosses the box")
+        Section::of(&cut(&cuboid(min, max), plane), plane).expect("the cut crosses the box")
     }
 
     #[test]
@@ -284,6 +344,37 @@ mod tests {
     }
 
     #[test]
+    fn a_row_through_corners_a_hair_above_it_is_still_filled() {
+        // The side corners stand a hair over row 102's centre, which rounds onto it.
+        let grid = Grid {
+            corner: Vec2::splat(-5.1),
+            cell_mm: 0.05,
+            width: 205,
+            height: 205,
+        };
+        let corners = [
+            Vec2::new(-4.0, 1e-7),
+            Vec2::new(0.0, -4.0),
+            Vec2::new(4.0, 1e-7),
+            Vec2::new(0.0, 4.0),
+        ];
+        let edges: Vec<(Vec2, Vec2)> = (0..4)
+            .map(|at| (corners[at], corners[(at + 1) % 4]))
+            .collect();
+        let inside = grid.fill(&edges);
+        let row = 102;
+        let filled = inside[row * grid.width..(row + 1) * grid.width]
+            .iter()
+            .filter(|cell| **cell)
+            .count();
+        assert!(
+            filled > 150,
+            "the diamond is 8 mm across its middle row, got {filled} cells"
+        );
+        assert_eq!(grid.pieces(&inside).1, 1, "one diamond is one piece");
+    }
+
+    #[test]
     fn two_boxes_cut_together_are_two_pieces() {
         let mut both = cuboid(Vec3::ZERO, Vec3::splat(10.0));
         both.append(&cuboid(
@@ -291,8 +382,7 @@ mod tests {
             Vec3::new(30.0, 10.0, 10.0),
         ));
         let plane = Plane::at(Vec3::Z, 5.0).expect("+Z is a direction");
-        let section =
-            Section::of(&cut(&both, plane), plane, COARSEST_MM).expect("the cut crosses both");
+        let section = Section::of(&cut(&both, plane), plane).expect("the cut crosses both");
         assert_eq!(section.pieces, 2);
         let area: Scalar = section
             .cells_by_piece()

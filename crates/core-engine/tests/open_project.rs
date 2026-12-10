@@ -49,6 +49,7 @@ fn object(name: &str, mesh: &Mesh, transform: Transform) -> ObjectState {
     ObjectState {
         id: ObjectId::UNSET,
         name: name.to_owned(),
+        roles: Vec::new(),
         plate: 0,
         transform,
         visible: true,
@@ -129,6 +130,9 @@ fn project() -> Project {
                 keep: Keep::Both,
                 joints: core_joint::Joints::default(),
                 parts: core_volume::PartSettings::default(),
+                line: core_engine::project::LineSettings::default(),
+                precision: core_engine::project::PartsPrecision::Middle,
+                brush_radius_mm: core_engine::project::PARTS_BRUSH_MM,
             },
             array: Array::default(),
             plates: vec!["Plate 1".to_owned()],

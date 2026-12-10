@@ -229,6 +229,7 @@ impl Found {
         highlight.edges.push(EdgeMark {
             edges: focused,
             colour: theme::scene().fault,
+            width: theme::MARK_LINE_W,
         });
         highlight
     }
@@ -264,6 +265,7 @@ impl Marking<'_> {
         self.highlight.edges.push(EdgeMark {
             edges: on_plate(&placed.open_edges),
             colour: theme::scene().fault_rest,
+            width: theme::MARK_LINE_W,
         });
         if let Some(local) = self.local(placed.holes.len()) {
             self.focused.extend(on_plate(&placed.holes[local].rim));

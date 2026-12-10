@@ -1,6 +1,7 @@
 use std::sync::{Arc, Weak};
 
 use core_document::spaced_plugs;
+use core_engine::project::PieceRole;
 use core_geometry::{Aabb, Mesh, Scalar, Vec2};
 use core_plate::Rect;
 use core_volume::{DrainHole, ModelRead, PlugSource, Plugs, Step, laid_beside, plug_wall_mm};
@@ -10,7 +11,7 @@ use crate::drilling::{ModelReads, least_along};
 use crate::i18n::tr;
 use crate::job::{PlugsJob, PlugsRequest, spawn_plugs};
 use crate::landing::place;
-use crate::scene::{ObjectId, Scene, SceneObject};
+use crate::scene::{ModelName, ObjectId, Scene, SceneObject};
 use crate::status::Status;
 
 /// What one model's plugs were last laid for, in its own space: they are laid again
@@ -357,14 +358,13 @@ fn lay_out(
     scene: &mut Scene,
     model: ObjectId,
     plate: u32,
-    name: &str,
+    name: &ModelName,
     plugs: impl Iterator<Item = (usize, Mesh)>,
     plate_mm: Vec2,
 ) -> usize {
     let (spaced, crowded) = spaced_plugs(plugs, &covered(scene, plate), (Vec2::ZERO, plate_mm));
     for (number, plug) in spaced {
-        let name = tr!("drain-plug-name", name = name.to_owned(), index = number);
-        let (id, _) = place(scene, plate, name, plug);
+        let (id, _) = place(scene, plate, name.then(Some(PieceRole::Plug(number))), plug);
         if let Some(plug) = scene.get_mut(id) {
             plug.plug_of = Some(model);
         }

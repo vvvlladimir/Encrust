@@ -5,7 +5,6 @@ use core_supports::{Part, SupportTree, Unstood};
 
 use super::{paint, scope, shape, support_picker};
 use crate::i18n::tr;
-use crate::job::SupportJob;
 use crate::panels::Window;
 use crate::panels::support_fields::{held_up, saved_as, sizes};
 use crate::scene::{ObjectId, Scene, SceneObject};
@@ -14,8 +13,7 @@ use crate::status::Status;
 use crate::supports::{Placing, Side, SupportTool};
 use crate::ui::{
     SquareLook, bin_button, blocked_hover, compact_button, companion_button, describe, icon,
-    icon_toggle, number_row, primary_button, progress_bar, readings, secondary_button, section,
-    theme, tone,
+    icon_toggle, number_row, primary_button, readings, secondary_button, section, theme,
 };
 use crate::workspace::Tool;
 
@@ -175,13 +173,12 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     } else {
         lost(window.doc)
     };
-    if let Some(job) = window.tools.supports.job.as_ref() {
-        running(ui, job);
-        return;
-    }
-    cavity(ui, window);
-    fill(ui, window);
-    grow(ui, window, points, &lost);
+    // A run under way holds the panel, Grow saying why; its progress stands at the foot.
+    ui.add_enabled_ui(window.tools.supports.job.is_none(), |ui| {
+        cavity(ui, window);
+        fill(ui, window);
+        grow(ui, window, points, &lost);
+    });
 }
 
 /// A line with its count for each reason supports were left out (ADR 0429).
@@ -248,6 +245,7 @@ fn grow(ui: &mut egui::Ui, window: &mut Window, points: usize, lost: &[String]) 
             .allocate_ui(egui::vec2(width, theme::PRIMARY_H), |ui| {
                 let button = primary_button(ui, &label, blocker.is_none());
                 blocked_hover(button, blocker.or(Some(what)))
+                    .on_disabled_hover_text(tr!("supports-placing"))
             })
             .inner;
         if grow.clicked() {
@@ -492,7 +490,7 @@ fn inside_count(ctx: &egui::Context, scene: &Scene) -> usize {
 /// Starts a run on one side of the wall, and says on the stage whether it could.
 fn start(window: &mut Window, side: Side) {
     if let Some(why) = crate::prepare::holding(window.tools) {
-        window.machine.status = crate::status::Status::Info(why);
+        window.machine.status = crate::status::Status::Error(why);
         return;
     }
     let started = window.tools.supports.start(
@@ -501,22 +499,7 @@ fn start(window: &mut Window, side: Side) {
         &window.machine.slicing.catalogue,
         (side, window.tools.orient.settings.clean_surface),
     );
-    window
-        .machine
-        .status
-        .report(&tr!("supports-placing"), started);
-}
-
-/// The progress bar and the cancel button of the run that is going.
-fn running(ui: &mut egui::Ui, job: &SupportJob) {
-    tone(ui, &job.label(), theme::colors().text_mid);
-    progress_bar(ui, job.fraction());
-
-    ui.add_enabled_ui(!job.is_cancelling(), |ui| {
-        if secondary_button(ui, icon::CANCEL, &tr!("common-cancel")).clicked() {
-            job.cancel();
-        }
-    });
+    window.machine.status.started(started);
 }
 
 #[cfg(test)]

@@ -101,3 +101,25 @@ fn a_file_is_never_written_on_the_standard_machine() {
     );
     assert!(!out.exists(), "nothing written");
 }
+
+#[test]
+fn centring_stands_a_model_in_the_middle_of_the_plate_inset() {
+    let catalogue = printer_profiles::Catalogue::bundled().expect("the shipped catalogue reads");
+    let printer = &catalogue
+        .printer("elegoo-mars-2")
+        .expect("the Mars 2 ships with an inset")
+        .profile;
+    let [low, high] = printer.usable_area_mm();
+    let resin = test_resin();
+    let material = format!("--material={}", resin.display());
+    let project = placed(
+        "inset-cube",
+        &["--printer", "elegoo-mars-2", &material, "--center"],
+    );
+    let at = transforms(&project)[0].translation + core_geometry::Vec3::new(5.0, 5.0, 0.0);
+    let middle = ((low[0] + high[0]) / 2.0, (low[1] + high[1]) / 2.0);
+    assert!(
+        (at.x - middle.0).abs() < 1e-3 && (at.y - middle.1).abs() < 1e-3,
+        "the cube's middle over the inset's, {middle:?} mm, got {at:?}"
+    );
+}

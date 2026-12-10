@@ -15,10 +15,12 @@ whole-surface fill is Cmd-Shift-click.
   back to the imported size.
 - **Mirror** the model, or mirror a copy beside it.
 - **Lay on face:** click a face and the model lies on it.
-- Put a model back in the middle of the plate, back on the plate, or lift it off by a set
+- Put a model back in the middle of the plate — inside the plate inset where the printer keeps
+  one, as the Mars 2, Mars 2 Pro and Mars Pro do — back on the plate, or lift it off by a set
   height, typed or a millimetre a press of − or +. Auto-orient keeps that height for a pose
   on supports; nought, or **On the plate**, hands it back to the support profile's lift. On
-  the command line, `--lift`.
+  the command line, `--lift`; `--center` stands it in the same middle. A model opened from a
+  file starts there too.
 
 **Prepare for print:** from its row over the plate card — the recipe and the run — and in
 the Edit menu, for the picked models or the whole plate, it runs the steps of the recipe
@@ -36,12 +38,12 @@ last run turned them, it stands each the next good way that search found instead
 searching again, as Auto-orient pressed again does. A recipe's other steps run as their tools do: `check` measures the
 layers as Check does and, by its `retry`, supports the islands again; `arrange` is Arrange
 plate; `save` writes the file as Slice to does, and sends it on to the printer when asked;
-`pause` waits the same way, the plate yours to change, for **Continue** or **End**, even when every
-step before it was skipped; the row names the step it waits at. The
-recipe's box in the row names the step under way and the share done, filling as it goes,
-or why the run waits; in Preview, where the row is not shown, a notice does. **Cancel**
-beside it stops a step under way and puts the plate back as the run, or its last
-**Continue**, found it, and one undo takes a finished run back. While a step runs the
+`pause` waits the same way, the plate yours to change, for **Continue** or **End**, even
+when every step before it was skipped. A notice at the foot of the view names the step
+under way and the share done, or why the run waits, with **Continue**, or **Retry** after a
+failed step, and **End**; the row is held until the run ends. **Cancel** on the notice stops
+a step under way and puts the plate back as the run, or its last **Continue**, found it,
+and one undo takes a finished run back. While a step runs the
 tools' own Auto-orient, Repair, Hollow, Check drainage, Auto and Grow wait. A recipe of yours that no longer reads or passes its check cannot be started, and
 its run button says why. **Settings → Recipes** lists every recipe, the built-in ones
 first: a built-in one opens to read and **Duplicate** makes a copy of your own, and **New
@@ -65,7 +67,7 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   plate-wide **Auto-orient plate** uses the same preset. The preset resets to auto when
   the window reopens; **Clean surface** and the brush size are remembered and undone with
   the other tool settings.
-- The search shows its step over a bar and **Cancel**: first it scores the ways to stand,
+- The search shows its step at the foot of the view, with **Cancel**: first it scores the ways to stand,
   then prints the best of them to compare, on the printer chosen or, with none, on the standard
   Elegoo Saturn 4 Ultra. Cancel leaves the models as they stand.
 - **Clean surface**, a switch under the presets, works with any of them: of the poses that
@@ -131,8 +133,10 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   model, are found once the plate stops moving, and the seam they cut is traced in a thin
   red line in every tool, only where the section leaves the models drawn, and never in the
   render view.
-  Their rows in the models card are tagged **Meets**, naming the others on hover.
-  Touching counts, a gap of any width does not; a model's own supports, and supports or
+  Their rows in the models card are tagged **Meets**, naming the others on hover. Mirrored
+  models use the same overlap test.
+  Touching does not count, as the parts of a cut model left in place do, though models that
+  touch print as one; a model's own supports, and supports or
   rafts meeting each other, never do. They would slice as one piece.
 - The Check tool lists each of these under **On the plate** at once, before any layer is
   read: past the build volume (its overhang is cut off the layers) or in the inset (it

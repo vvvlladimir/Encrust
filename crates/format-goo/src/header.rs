@@ -128,8 +128,8 @@ fn write_exposure(fields: &mut Fields<'_>, job: &PrintJob, order: ByteOrder) -> 
     // left unused, light-off delay or rests, is zero instead (`docs/formats/goo.md`).
     fields.bool(true)?;
     order.put_f32(fields, material.light_off_s())?;
-    for _ in 0..2 {
-        for rest_s in material.waits.rests_s() {
+    for bottom in [true, false] {
+        for rest_s in material.waits.rests_of_block_s(bottom) {
             order.put_f32(fields, rest_s)?;
         }
     }

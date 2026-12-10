@@ -13,8 +13,9 @@ Part of [what Encrust can do](../features.md).
   plate column's edge resets the same way. A width dragged before this row moved is
   forgotten once.
 - **Keyboard:** digits 1 to 9 pick the tools of the row in order, each shown on its tool while
-  the pointer is on the row, there is a shortcut sheet, Tab walks
-  every control, and every control has a name for screen readers.
+  the pointer is on the row, H hides the picked models, or shows them again once every one
+  of them is hidden, Shift+H shows every model on the plate being edited, there is a
+  shortcut sheet, Tab walks every control, and every control has a name for screen readers.
 - **Your own keys:** in Keyboard shortcuts click a key, press the combination (press again
   to correct it) and Done, or `+` to give an action a second; Esc leaves it as it was. A key another action holds asks before it moves; the arrow puts an
   action's keys back, Reset every key all of them. Menus, tooltips and Find follow at once,
@@ -63,6 +64,9 @@ Part of [what Encrust can do](../features.md).
   icons, at the tool row's left, each saying what it does under the pointer.
 - With nothing on the plate the models card says so and offers Open a model; the stage
   stays clear.
+- A model's row leaves off its file's extension. A piece cut or drilled from a model says
+  what it is after the name, in a grey tinted by its kind — *Upper*, *Dowel 1*, *Plug 2* —
+  and a long name is cut short before that is.
 - **Check:** Previous and Next step through every issue, the plate's first, and go round; each
   kind of issue has its own card with what fixes it; the plate card gives the plate's time,
   resin, weight and price.

@@ -30,6 +30,7 @@ fn a_resting_resin_selects_the_static_waits_and_fills_them() {
         before_lift_s: 1.5,
         after_lift_s: 0.5,
         after_retract_s: 2.0,
+        bottom: Some(printer_profiles::Rests::from_s([3.0, 4.0, 5.0])),
     };
     let header = header_of(&job);
     assert_eq!(header[DELAY_MODE_OFFSET], 1, "the mode every file states");
@@ -42,7 +43,7 @@ fn a_resting_resin_selects_the_static_waits_and_fills_them() {
         .collect();
     assert_eq!(
         waits,
-        [1.5, 0.5, 2.0, 1.5, 0.5, 2.0],
+        [3.0, 4.0, 5.0, 1.5, 0.5, 2.0],
         "bottom layers, then the rest"
     );
 }

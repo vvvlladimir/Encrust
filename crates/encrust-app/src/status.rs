@@ -57,6 +57,12 @@ impl Status {
         }
     }
 
+    /// Records only a failure to start a job: one that started tells itself in its card at
+    /// the stage's foot, so a message saying so would stand beside it (ADR 0482).
+    pub fn started<T>(&mut self, result: anyhow::Result<T>) -> Option<T> {
+        result.map_err(|error| *self = Self::failed(&error)).ok()
+    }
+
     /// The whole cause chain of a failure on one line, which is all the stage notice has
     /// room for.
     pub fn failed(error: &anyhow::Error) -> Self {
@@ -99,6 +105,16 @@ mod tests {
         assert_eq!(status.report("Opened cube.stl", Ok(7)), Some(7));
         assert_eq!(status.text(), "Opened cube.stl");
         assert!(!status.is_error());
+    }
+
+    #[test]
+    fn a_job_that_started_leaves_the_message_and_one_that_did_not_says_why() {
+        let mut status = Status::Info("Opened cube.stl".to_owned());
+        assert_eq!(status.started(Ok(7)), Some(7));
+        assert_eq!(status.text(), "Opened cube.stl", "its card tells the job");
+        let failed: anyhow::Result<()> = Err(anyhow!("nothing picked"));
+        assert_eq!(status.started(failed), None);
+        assert!(status.is_error());
     }
 
     #[test]

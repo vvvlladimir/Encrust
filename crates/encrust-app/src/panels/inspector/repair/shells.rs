@@ -6,7 +6,7 @@ use crate::panels::Window;
 use crate::repair::ShellRow;
 use crate::scene::ObjectId;
 use crate::ui::{
-    ListRow, busy, companion_button, describe, icon, list, list_row, section, section_with_actions,
+    ListRow, companion_button, describe, hint, icon, list, list_row, section, section_with_actions,
     theme, tone,
 };
 
@@ -46,7 +46,7 @@ pub fn listed(ui: &mut egui::Ui, window: &mut Window) {
     let (pressed, _) = section_with_actions(ui, &title, &actions, |ui| {
         describe(ui, &tr!("repair-shells-note"));
         let Some(rows) = shells.rows(object) else {
-            busy(ui, &tr!("repair-listing"), None, false);
+            hint(ui, &tr!("repair-listing"));
             return;
         };
         asked = rows_listed(ui, rows, shells.picked(object), shells.hidden(object));
@@ -103,7 +103,7 @@ fn answer(window: &mut Window, id: ObjectId, asked: Asked) {
     let Some(object) = window.doc.scene.get(id) else {
         return;
     };
-    let (repairs, status) = (&mut window.doc.repairs, &mut window.machine.status);
+    let repairs = &mut window.doc.repairs;
     match asked {
         Asked::Toggle(at) => repairs.shells.toggle(object, at),
         Asked::Hide(at) => repairs.shells.toggle_hidden(object, at),
@@ -111,9 +111,7 @@ fn answer(window: &mut Window, id: ObjectId, asked: Asked) {
         Asked::Invert => repairs.shells.invert(object),
         Asked::Drop(at) => {
             repairs.shells.clear();
-            repairs
-                .hand
-                .drop_shells(&window.doc.scene, id, vec![at], status);
+            repairs.hand.drop_shells(&window.doc.scene, id, vec![at]);
         }
     }
 }
@@ -140,9 +138,6 @@ pub fn drop_picked(ui: &mut egui::Ui, window: &mut Window) {
     if companion_button(ui, icon::REMOVE, &label, true).clicked() {
         let repairs = &mut window.doc.repairs;
         repairs.shells.clear();
-        let status = &mut window.machine.status;
-        repairs
-            .hand
-            .drop_shells(&window.doc.scene, id, picked, status);
+        repairs.hand.drop_shells(&window.doc.scene, id, picked);
     }
 }

@@ -1,28 +1,32 @@
-//! The modelling flags as edits of the plate, in the order they shape: combine, label, cut,
-//! then split or part-off each piece (ADR 0312, 0458).
+//! The modelling flags as edits of the plate, in the order they shape: combine, label, cut
+//! across a plane, along a line or into parts, then split or part-off (ADR 0312, 0458).
 
 use anyhow::{Context, Result, anyhow, bail};
-use core_document::{ApplyError, Report};
-use core_edit::{Edit, ObjectId};
+use core_document::{Applied, ApplyError, Report};
+use core_edit::{CutLine, Edit, ObjectId, PartCuts};
 use core_geometry::{Scalar, Vec3};
-use core_joint::{JointKind, Joints};
+use core_joint::{Drift, Joints};
 use printer_profiles::PrinterProfile;
 
 use super::document::{Staging, said};
+use super::joint;
 use super::placed::centre;
 use crate::exit::Stop;
 use crate::modelling::{ModelArgs, Op};
+use crate::parts_loops::{self, Drawn};
 use crate::pipeline::Watch;
 
 /// Combines, centres the one model that makes where `centred` names the printer's plate, then
-/// labels, cuts and parts the plate's objects as `args` ask.
+/// labels, cuts and parts the plate's objects as `args` ask, a joint on a resin whose offsets
+/// open a fit by `drift`.
 pub(super) fn modelled(
     staging: &mut Staging,
-    args: &ModelArgs,
+    (args, drift): (&ModelArgs, Drift),
     centred: Option<Option<&PrinterProfile>>,
     watch: &Watch,
 ) -> Result<()> {
     let (talk, stop) = (watch.talk, watch.stop);
+    let joints = args.joints(drift);
     if let Some(op) = args.combine {
         combine(staging, op, (talk, stop))?;
         if let Some(printer) = centred {
@@ -38,7 +42,30 @@ pub(super) fn modelled(
     }
     if let Some(plane) = args.cut {
         for id in staging.every_target() {
-            cut(staging, id, plane, args, (talk, stop))?;
+            cut(staging, id, plane, (args, &joints), (talk, stop))?;
+        }
+    }
+    if let Some(line) = args.line() {
+        for id in staging.every_target() {
+            cut_along(staging, id, &line, (args, &joints), (talk, stop))?;
+        }
+    }
+    if let Some((cuts, own_joints)) = part_cuts(args, drift)? {
+        if !joints.at.is_empty() {
+            bail!(
+                "--joint-at places the fixings of one cut; a loop of --parts-loops takes its own"
+            );
+        }
+        let targets = staging.every_target();
+        if args.parts_loops_out.is_some() && targets.len() > 1 {
+            bail!(
+                "--parts-loops-out writes the loops of one model, and there are {}",
+                targets.len()
+            );
+        }
+        for id in targets {
+            let cuts = written_out(staging, id, cuts.clone(), args, stop)?;
+            into_parts(staging, id, (&cuts, &joints, &own_joints), (talk, stop))?;
         }
     }
     for id in staging.every_target() {
@@ -117,7 +144,7 @@ fn cut(
     staging: &mut Staging,
     object: ObjectId,
     (axis, at_mm): (core_edit::Axis, Scalar),
-    args: &ModelArgs,
+    (args, joints): (&ModelArgs, &Joints),
     (talk, stop): (bool, &Stop),
 ) -> Result<()> {
     let edit = Edit::Cut {
@@ -125,7 +152,7 @@ fn cut(
         axis,
         at_mm,
         keep: args.keep.into(),
-        joints: Joints::asked(args.joint.map(JointKind::from), &args.joint_asked()),
+        joints: joints.clone(),
         lay_flat: !args.cut_upright,
     };
     let applied = staging
@@ -134,12 +161,18 @@ fn cut(
             ApplyError::Missed(_) => anyhow!("the --cut plane misses the model"),
             other => said(other),
         })?;
+    told_cut(staging, &applied, talk)
+}
+
+/// Stops where the joint asked for could not be built, and says what the cut did and what of
+/// its joint is not as asked.
+fn told_cut(staging: &mut Staging, applied: &Applied, talk: bool) -> Result<()> {
     let Report::Cut {
         open_loops,
-        placed,
+        fit,
         unjoined,
         ..
-    } = applied.report
+    } = &applied.report
     else {
         return Ok(());
     };
@@ -147,9 +180,131 @@ fn cut(
         bail!("the joint could not be built into the halves: {reason}");
     }
     if talk {
-        println!("Cut: {placed} fixings, {open_loops} open loops left uncapped\n");
+        let placed = fit.placed;
+        println!("Cut: {placed} fixings, {open_loops} open loops left uncapped");
+        for note in joint::notes(fit) {
+            println!("  {note}");
+        }
+        println!();
+    }
+    staging.cuts.note(applied);
+    Ok(())
+}
+
+fn cut_along(
+    staging: &mut Staging,
+    object: ObjectId,
+    line: &CutLine,
+    (args, joints): (&ModelArgs, &Joints),
+    (talk, stop): (bool, &Stop),
+) -> Result<()> {
+    let edit = Edit::CutAlong {
+        object,
+        line: line.clone(),
+        keep: args.keep.into(),
+        joints: joints.clone(),
+        lay_flat: !args.cut_upright,
+    };
+    let applied = (staging.apply(&edit, object, stop))
+        .map_err(|error| match error {
+            ApplyError::LineMissed(_) => {
+                anyhow!("the line leaves nothing of the model on one side")
+            }
+            ApplyError::NotSolid(_) => anyhow!("the model is not a closed solid"),
+            other => said(other),
+        })
+        .context("cutting along the line")?;
+    if talk {
+        println!("Cut along a line of {} points", line.points.len());
+    }
+    told_cut(staging, &applied, talk)
+}
+
+/// What `--parts` or `--parts-loops` cuts the models into parts along, if either is given,
+/// with each loop's own joint on a resin whose offsets open a fit by `drift`.
+fn part_cuts(args: &ModelArgs, drift: Drift) -> Result<Option<Drawn>> {
+    if let Some(precision) = args.parts {
+        return Ok(Some((PartCuts::Found { precision }, Vec::new())));
+    }
+    (args.parts_loops.as_deref())
+        .map(|given| parts_loops::read(given, drift))
+        .transpose()
+}
+
+/// `cuts`, the loops `--parts` finds on `object` written where `--parts-loops-out` asks and
+/// then cut along as given, so the model is painted once.
+fn written_out(
+    staging: &Staging,
+    object: ObjectId,
+    cuts: PartCuts,
+    args: &ModelArgs,
+    stop: &Stop,
+) -> Result<PartCuts> {
+    let (Some(path), PartCuts::Found { precision }) = (&args.parts_loops_out, &cuts) else {
+        return Ok(cuts);
+    };
+    let loops = (staging.loops_of(object, *precision, stop))
+        .map_err(said)
+        .context("painting the model into parts")?;
+    parts_loops::write(path, &loops)?;
+    Ok(PartCuts::Drawn { loops })
+}
+
+fn into_parts(
+    staging: &mut Staging,
+    object: ObjectId,
+    (cuts, joints, own_joints): (&PartCuts, &Joints, &[Option<Joints>]),
+    (talk, stop): (bool, &Stop),
+) -> Result<()> {
+    let edit = Edit::Parts {
+        object,
+        cuts: cuts.clone(),
+        joints: joints.clone(),
+        own_joints: own_joints.to_vec(),
+    };
+    let applied = (staging.apply(&edit, object, stop))
+        .map_err(|error| match error {
+            ApplyError::NoParts(_) => {
+                anyhow!("the model comes to one part at this precision: no loop cuts it")
+            }
+            ApplyError::NotSolid(_) => anyhow!("the model is not a closed solid"),
+            other => said(other),
+        })
+        .context("cutting the model into parts")?;
+    staging.cuts.note(&applied);
+    if talk {
+        told_parts(&applied.report);
     }
     Ok(())
+}
+
+fn told_parts(report: &Report) {
+    let Report::Parts {
+        parts,
+        placed,
+        unjoined,
+        short,
+        failed,
+        ..
+    } = report
+    else {
+        return;
+    };
+    println!("Cut into {parts} parts: {placed} fixings");
+    if *unjoined > 0 {
+        println!("  {unjoined} seams left plain, the joint not fitting them");
+    }
+    if *short > 0 {
+        println!("  {short} seams with fewer or smaller fixings than asked");
+    }
+    if !failed.is_empty() {
+        let numbers: Vec<String> = failed.iter().map(|at| (at + 1).to_string()).collect();
+        println!(
+            "  loops {} cut nothing, their parts left joined",
+            numbers.join(", ")
+        );
+    }
+    println!();
 }
 
 fn part(

@@ -1,6 +1,6 @@
 # 0306. Join a cut in `core-joint`, by pins, dowels, magnets or a key
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0475 (a curved seam), 0476 (the kinds)
 - **Date:** 2026-10-18
 
 ## Context

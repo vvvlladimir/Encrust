@@ -67,19 +67,84 @@ pub fn notice_card(
     reply
 }
 
+/// What a [`job_notice`] tells of a running job.
+pub struct JobLine<'a> {
+    /// What it is doing.
+    pub label: &'a str,
+    /// The share done, where the job can count its work.
+    pub fraction: Option<f32>,
+    /// Whether Cancel stands, greyed out while the job is stopping.
+    pub cancel: Option<Stoppable>,
+}
+
+/// Whether a job's Cancel can still be pressed.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Stoppable {
+    Yes,
+    Stopping,
+}
+
+/// A message over the stage's foot in a notice's card: the glyph in `tint`, `body` beside it
+/// wrapping rather than cut, and a close square given `close`. Answers whether it was closed.
+pub fn message_notice(
+    ui: &mut Ui,
+    glyph: &str,
+    tint: egui::Color32,
+    close: Option<&str>,
+    body: impl FnOnce(&mut Ui),
+) -> bool {
+    let mut closed = false;
+    notice_frame_top(ui, |ui| {
+        let line_h = |ui: &Ui, font| {
+            let galley = ui
+                .painter()
+                .layout_no_wrap(" ".into(), font, egui::Color32::WHITE);
+            galley.size().y
+        };
+        let glyph_font = theme::icon(theme::glyph::BUTTON);
+        let glyph_h = line_h(ui, glyph_font.clone());
+        level(ui, glyph_h, |ui| {
+            ui.label(RichText::new(glyph).font(glyph_font).color(tint));
+        });
+        let close_w = close.map_or(0.0, |_| theme::ICON_SIZE + NOTICE_GAP);
+        let words_w = (ui.available_width() - close_w).max(0.0);
+        let words_h = line_h(ui, theme::label());
+        ui.allocate_ui(vec2(words_w, 0.0), |ui| {
+            ui.set_min_width(words_w);
+            level(ui, words_h, |ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                body(ui);
+            });
+        });
+        if let Some(close) = close {
+            level(ui, theme::ICON_SIZE, |ui| {
+                closed = icon_button(ui, icon::CANCEL, close).clicked();
+            });
+        }
+    });
+    closed
+}
+
+/// Lays out `add` top down, its first line `first_h` tall level with a one-line notice's middle.
+fn level(ui: &mut Ui, first_h: f32, add: impl FnOnce(&mut Ui)) {
+    let inner_h = NOTICE_H - theme::NOTICE_MARGIN.sum().y;
+    ui.vertical(|ui| {
+        ui.add_space(((inner_h - first_h) / 2.0).max(0.0));
+        add(ui);
+    });
+}
+
 /// A running job over the stage's foot: its glyph, what it is doing, the share done and a
-/// quiet Cancel, its bar under them. Answers whether to stop.
-pub fn job_notice(ui: &mut Ui, label: &str, fraction: Option<f32>, cancelling: bool) -> bool {
+/// quiet Cancel where it can be stopped, its bar under them. Answers whether to stop.
+pub fn job_notice(ui: &mut Ui, job: &JobLine) -> bool {
     let mut cancel = false;
     notice_frame(ui, JOB_MIN_W, |ui| {
-        cancel = job_lines(ui, label, fraction, cancelling);
+        cancel = job_lines(ui, job);
     });
     cancel
 }
 
-/// A job notice's lines inside its card: the glyph, the words, the share done and a quiet
-/// Cancel, the bar under them. Answers whether to stop.
-fn job_lines(ui: &mut Ui, label: &str, fraction: Option<f32>, cancelling: bool) -> bool {
+fn job_lines(ui: &mut Ui, job: &JobLine) -> bool {
     let colors = theme::colors();
     let mut cancel = false;
     ui.vertical(|ui| {
@@ -88,18 +153,22 @@ fn job_lines(ui: &mut Ui, label: &str, fraction: Option<f32>, cancelling: bool) 
             ui.spacing_mut().item_spacing.x = NOTICE_GAP;
             spinner(ui);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let cancel_text = tr!("common-cancel");
-                cancel = quiet_button(ui, "", &cancel_text, false, !cancelling).clicked();
-                if let Some(fraction) = fraction {
+                if let Some(stoppable) = job.cancel {
+                    let (text, free) = (tr!("common-cancel"), stoppable == Stoppable::Yes);
+                    cancel = quiet_button(ui, "", &text, false, free).clicked();
+                }
+                if let Some(fraction) = job.fraction {
                     let share = tr!("value-percent", value = format!("{:.0}", fraction * 100.0));
                     let share = RichText::new(share).font(theme::figures(11.5));
                     ui.label(share.color(colors.text_mid));
                 }
-                ui.with_layout(Layout::left_to_right(Align::Center), |ui| words(ui, label));
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    words(ui, job.label)
+                });
             });
         });
         // A job that cannot count its work runs its bar rather than lie.
-        progress_bar(ui, fraction);
+        progress_bar(ui, job.fraction);
     });
     cancel
 }
@@ -111,7 +180,7 @@ pub fn spinner(ui: &mut Ui) {
 }
 
 /// The same glyph painted turning about `center`, for a control that lays itself out.
-pub(in crate::ui::widgets) fn paint_spinner(ui: &Ui, center: egui::Pos2) {
+fn paint_spinner(ui: &Ui, center: egui::Pos2) {
     let ink = theme::colors().accent_soft;
     let galley = ui
         .painter()
@@ -127,6 +196,28 @@ pub(in crate::ui::widgets) fn paint_spinner(ui: &Ui, center: egui::Pos2) {
 const SPINNER_PT: f32 = theme::glyph::BUTTON;
 
 fn notice_frame(ui: &mut Ui, min_w: f32, add: impl FnOnce(&mut Ui)) {
+    notice_card_frame(ui, min_w, |ui| {
+        ui.set_min_height(NOTICE_H - theme::NOTICE_MARGIN.sum().y);
+        ui.horizontal_centered(|ui| {
+            ui.spacing_mut().item_spacing.x = NOTICE_GAP;
+            add(ui);
+        });
+    });
+}
+
+/// The same card for words that may run to several lines: laid out from its top, since a
+/// row centred in an area grows with the area each frame.
+fn notice_frame_top(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    notice_card_frame(ui, NOTICE_MIN_W, |ui| {
+        ui.set_min_height(NOTICE_H - theme::NOTICE_MARGIN.sum().y);
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = NOTICE_GAP;
+            add(ui);
+        });
+    });
+}
+
+fn notice_card_frame(ui: &mut Ui, min_w: f32, add: impl FnOnce(&mut Ui)) {
     // A stage notice clips to its room, the half of a split stage too: never wider than that.
     let max_w = NOTICE_MAX_W.min(ui.clip_rect().width());
     card().inner_margin(theme::NOTICE_MARGIN).show(ui, |ui| {
@@ -134,11 +225,7 @@ fn notice_frame(ui: &mut Ui, min_w: f32, add: impl FnOnce(&mut Ui)) {
         let inner_max = (max_w - theme::NOTICE_MARGIN.sum().x - 2.0).max(0.0);
         let width = ui.available_width().clamp(min_w.min(inner_max), inner_max);
         ui.set_width(width);
-        ui.set_min_height(NOTICE_H - theme::NOTICE_MARGIN.sum().y);
-        ui.horizontal_centered(|ui| {
-            ui.spacing_mut().item_spacing.x = NOTICE_GAP;
-            add(ui);
-        });
+        add(ui);
     });
 }
 
@@ -252,7 +339,12 @@ mod tests {
         run(|ui| {
             let room = egui::Rect::from_min_size(ui.max_rect().min, vec2(room_w, 200.0));
             ui.set_clip_rect(room);
-            let shown = ui.scope(|ui| job_notice(ui, "Connecting to the printer", None, false));
+            let job = JobLine {
+                label: "Connecting to the printer",
+                fraction: None,
+                cancel: Some(Stoppable::Yes),
+            };
+            let shown = ui.scope(|ui| job_notice(ui, &job));
             width = shown.response.rect.width();
         });
         assert!(width <= room_w, "at most the room's {room_w}, got {width}");

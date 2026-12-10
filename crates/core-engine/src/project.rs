@@ -3,17 +3,23 @@
 
 mod blob;
 mod cavity;
+mod cut_state;
 mod defaults;
 mod ids;
 mod link;
 mod merge;
+mod piece;
+mod precision;
 mod restore;
 
 pub use cavity::{BuiltCavity, Cavity, inner_faces};
+pub use cut_state::{CutState, LineSettings, PARTS_BRUSH_MM};
 pub use defaults::{FIRST_GROUP, FIRST_PLATE};
 pub use ids::{ObjectId, assign as assign_ids};
 pub use link::{Link, follow_profiles, is_built_to, link_groups, link_of, own_carried, renamed};
 pub use merge::{insert, join_groups, regroup};
+pub use piece::{PieceRole, english_title};
+pub use precision::PartsPrecision;
 pub use restore::{hollow_of, supports_of, supports_without_drilled};
 
 use std::io::{Read, Seek, Write};
@@ -21,10 +27,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use core_geometry::{Mesh, MeshDiagnostics, Orientation, Region, Scalar, Transform};
-use core_joint::Joints;
 use core_supports::{ProjectSettings, SupportPoint, SupportTree};
 use core_volume::{
-    Blocker, Channel, DrainHole, HoleShape, HollowMode, InfillSettings, PLUG_GAP_MM, PartSettings,
+    Blocker, Channel, DrainHole, HoleShape, HollowMode, InfillSettings, PLUG_GAP_MM,
 };
 use printer_profiles::{AutoProfile, OutputFormat, Raft, SupportProfile};
 use serde::{Deserialize, Serialize};
@@ -329,29 +334,18 @@ fn plug_gap() -> Scalar {
     PLUG_GAP_MM
 }
 
-/// Where the cut tool's plane stands, which halves it keeps and how they are joined.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct CutState {
-    pub axis: Axis,
-    /// Across Z, millimetres above the plate; across X or Y, millimetres from the model's
-    /// centre of mass. Named for the Z cut it began as.
-    pub height_mm: Scalar,
-    pub keep: Keep,
-    /// A file without them reads as a plain cut (ADR 0306).
-    #[serde(default)]
-    pub joints: Joints,
-    /// What Split into its parts goes by; a file without it reads the defaults (ADR 0307).
-    #[serde(default)]
-    pub parts: PartSettings,
-}
-
 /// One model on a plate: where it stands, and what was done to it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ObjectState {
     /// A file written before ids reads as [`ObjectId::UNSET`] until [`read_from`] gives one.
     #[serde(default)]
     pub id: ObjectId,
+    /// The name of the model it was read from, without the steps in `roles`.
     pub name: String,
+    /// What edits made it of that model, in order (ADR 0483). A file without them reads as
+    /// a model with none, its steps in `name`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<PieceRole>,
     pub plate: u32,
     pub transform: Transform,
     pub visible: bool,

@@ -144,7 +144,7 @@ fn pwm_of(value: u32) -> Option<u8> {
     stated_pwm(u16::try_from(value).ok()?)
 }
 
-/// The common rests, the only set a resin holds; the bottom block's are left behind.
+/// The common rests, which the maker's writer gives the bottom block too (ADR 0479).
 fn waits(slice: &Slice) -> Waits {
     let rest = |key| {
         slice
@@ -160,6 +160,7 @@ fn waits(slice: &Slice) -> Waits {
         before_lift_s: rest("normalresttimebeforelift"),
         after_lift_s: rest("normalresttimeafterlift"),
         after_retract_s: rest("normalresttimeafterretract"),
+        bottom: None,
     }
 }
 

@@ -8,7 +8,8 @@ use anyhow::{Context, Result, bail};
 use core_document::{Document, apply};
 use core_edit::Edit;
 use core_engine::project::{
-    Manifest, ModelMeshes, ObjectState, Project, follow_profiles, insert, link_groups, load,
+    Manifest, ModelMeshes, ObjectState, Project, english_title, follow_profiles, insert,
+    link_groups, load,
 };
 use core_geometry::placed_aabb;
 use std::time::Duration;
@@ -224,7 +225,7 @@ pub(crate) fn stage(
             .zip(&built.models)
             .map(|((object, meshes), model)| Part {
                 id: Some(object.id),
-                input: PathBuf::from(&object.name),
+                input: PathBuf::from(english_title(&object.name, &object.roles)),
                 import: None,
                 oriented: None,
                 hollow: saved_hollow(manifest, object, meshes),
@@ -234,6 +235,8 @@ pub(crate) fn stage(
                 meets: Vec::new(),
                 prepared: None,
                 recipe: None,
+                joint: None,
+                parts_cut: None,
                 placed: Some(object.transform),
             })
             .collect(),

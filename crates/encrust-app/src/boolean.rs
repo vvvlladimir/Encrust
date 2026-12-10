@@ -144,7 +144,7 @@ pub(crate) fn land(
         object.stand_on_plate();
     }
     let said = said(&Done {
-        name: &first.name,
+        name: &first.name.title(),
         count: taken.len(),
         voxel_mm: combined.voxel_mm,
     });
@@ -156,7 +156,7 @@ pub(crate) fn land(
 pub(crate) fn picked_names(scene: &Scene) -> Vec<String> {
     picked(scene)
         .into_iter()
-        .map(|object| object.name.clone())
+        .map(|object| object.name.title())
         .collect()
 }
 
@@ -223,7 +223,8 @@ mod tests {
         let [combined] = scene.objects() else {
             panic!("one model is left on the plate");
         };
-        assert_eq!(combined.name, "first", "it is named after what it kept");
+        let kept = &combined.name.source;
+        assert_eq!(kept, "first", "it is named after what it kept");
         let volume = signed_volume(&transform_mesh(&combined.mesh, combined.transform));
         assert!(
             (volume - 7_000.0).abs() < 1e-1,

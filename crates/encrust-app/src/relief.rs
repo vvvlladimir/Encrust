@@ -315,7 +315,7 @@ impl ReliefTool {
                 .get_mut(model.taken.id)
                 .filter(|object| model.taken.is_shaped_alike_to(object))
             else {
-                changed.get_or_insert(model.taken.name);
+                changed.get_or_insert(model.taken.name.title());
                 continue;
             };
             if let Some(basis) = model.basis.filter(|basis| basis.bytes() <= room) {

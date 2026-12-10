@@ -121,9 +121,9 @@ fn fact(ctx: &egui::Context, window: &Window, tool: Tool) -> Option<(String, egu
         Tool::Drain => drain::fact(window),
         Tool::Check => check::fact(ctx, window),
         Tool::PrintSettings => plain(crate::panels::layers_and_exposure(window.machine)),
-        Tool::Cut => Some((cut::fact(window), colors.text_mid)),
         // These cards have their modes where the fact would stand.
-        Tool::Measure
+        Tool::Cut
+        | Tool::Measure
         | Tool::Relief
         | Tool::Supports
         | Tool::Paint
@@ -140,7 +140,7 @@ fn help(tool: Tool) -> String {
         Tool::Repair => tr!("inspector-about-repair"),
         Tool::Hollow => tr!("inspector-about-hollow"),
         Tool::Drain => tr!("inspector-about-drain"),
-        Tool::Cut => tr!("inspector-about-cut"),
+        Tool::Cut => tr!("inspector-about-cut-tool"),
         Tool::Relief => tr!("inspector-about-relief"),
         Tool::Supports | Tool::Paint | Tool::Shape => tr!("inspector-about-supports"),
         Tool::Check => tr!("inspector-about-check"),
@@ -169,6 +169,7 @@ fn header(ui: &mut egui::Ui, window: &mut Window, tool: Tool) {
             Tool::Supports | Tool::Paint | Tool::Shape => Some(supports::modes),
             Tool::Repair => Some(repair::modes),
             Tool::Measure => Some(measure::modes),
+            Tool::Cut => Some(cut::modes),
             Tool::Relief => Some(relief::modes),
             _ => None,
         };

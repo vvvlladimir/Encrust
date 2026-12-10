@@ -1,6 +1,6 @@
 # 0371. A plate inset warns and never clips
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0481
 - **Date:** 2026-10-28
 
 ## Context

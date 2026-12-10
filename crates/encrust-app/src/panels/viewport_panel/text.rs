@@ -22,10 +22,7 @@ pub(super) fn stamp_text_under_cursor(
     };
     window.doc.scene.select(Some(id));
     let started = window.tools.text.stamp(&window.doc.scene, id, &hit);
-    window
-        .machine
-        .status
-        .report(&crate::i18n::tr!("text-stamping"), started);
+    window.machine.status.started(started);
 }
 
 /// The label a click at `hit` on object `id` would stamp, as it would stand.

@@ -7,6 +7,8 @@ pub(super) struct Portal {
     pub right: Vec2,
     pub left_at: Vec3,
     pub right_at: Vec3,
+    /// Its corners' indices, lower first.
+    pub edge: [u32; 2],
 }
 
 /// A corridor laid flat in one plane, each face hinged onto the one before across their edge.
@@ -106,6 +108,7 @@ fn portal(a: Corner, b: Corner, behind: Vec2) -> Portal {
         right: right.flat,
         left_at: left.placed,
         right_at: right.placed,
+        edge: [a.id.min(b.id), a.id.max(b.id)],
     }
 }
 

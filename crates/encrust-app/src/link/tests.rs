@@ -487,4 +487,5 @@ fn a_second_job_of_the_same_model_takes_the_first_ones_place_on_the_plate() {
     );
 }
 
+mod parts;
 mod plate;

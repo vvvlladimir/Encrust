@@ -176,10 +176,11 @@ fn write_slicer_info(
     offsets: Offsets,
 ) -> io::Result<()> {
     let material = &job.material;
-    let [_, after_lift_s, after_retract_s] = material.waits.rests_s();
+    let [before_lift_s, after_lift_s, after_retract_s] = material.waits.rests_s();
 
     write_second_stage(fields, job)?;
-    fields.f32_le(after_lift_s)?;
+    // The rest before lift, where the maker's own file holds it.
+    fields.f32_le(before_lift_s)?;
     fields.u32_le(offsets.machine_name)?;
     fields.u32_le(job.printer.machine_name().len() as u32)?;
     fields.u32_le(version.flags(job))?;

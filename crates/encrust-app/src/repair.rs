@@ -130,14 +130,13 @@ impl Repairs {
     ///
     /// The mesh is replaced by the repaired one, so supports, a cavity and a texture
     /// placed on the model before this go with the mesh they were made for.
-    pub fn start(&mut self, scene: &Scene, id: ObjectId, state: RepairState, status: &mut Status) {
+    pub fn start(&mut self, scene: &Scene, id: ObjectId, state: RepairState) {
         if self.jobs.iter().any(|(job, _)| job.id() == id) {
             return;
         }
         let Some((job, taken)) = spawn(scene, id, state) else {
             return;
         };
-        *status = Status::Info(job.label());
         if self.jobs.is_empty() {
             self.started = 0;
         }
@@ -164,6 +163,8 @@ impl Repairs {
         Some(Counted {
             share: share.min(1.0),
             step,
+            done: 0,
+            total: 0,
         })
     }
 
@@ -210,7 +211,7 @@ pub fn spawn(scene: &Scene, id: ObjectId, state: RepairState) -> Option<(RepairJ
     let object = scene.get(id)?;
     let job = RepairJob::spawn(RepairRequest {
         id,
-        name: object.name.clone(),
+        name: object.name.title(),
         mesh: Arc::clone(&object.mesh),
         method: state.method,
         settings: state.settings,
@@ -226,7 +227,7 @@ pub fn land(scene: &mut Scene, taken: Taken, outcome: RepairOutcome) -> Status {
         .is_some_and(|object| !taken.is_model(object));
     match outcome {
         RepairOutcome::Done(_) if replaced => {
-            Status::Error(tr!("job-model-changed", name = taken.name))
+            Status::Error(tr!("job-model-changed", name = taken.name.title()))
         }
         RepairOutcome::Done(repaired) => apply(scene, &repaired),
         RepairOutcome::Failed(message) => Status::Error(message),

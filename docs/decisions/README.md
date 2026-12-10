@@ -115,8 +115,15 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0374](0374-write-prz-as-goo-and-crmaslice-as-zip.md) | Write `.prz` as `.goo` and `.crmaslice` as the gcode archive | Accepted |
 | [0376](0376-write-goo-revision-5-1-for-the-machines-that-read-it.md) | Write `.goo` revision 5.1 for the machines that read it | Accepted |
 | [0271](0271-import-geometry-runs-on-rayon.md) | Weld, index and sort a mesh's edges on rayon, with the same result one thread gives | Accepted |
-| [0306](0306-a-cut-is-joined-in-core-joint-by-exact-booleans.md) | Join a cut in `core-joint`, by pins, dowels, magnets or a key | Accepted |
+| [0306](0306-a-cut-is-joined-in-core-joint-by-exact-booleans.md) | Join a cut in `core-joint`, by pins, dowels, magnets or a key | Accepted; amended by 0475, 0476 |
 | [0307](0307-a-model-is-split-by-edges-and-parted-at-narrow-joins.md) | Split a model by shared edges, with its scraps, and cut a marked part off at its narrowest join | Accepted |
+| [0470](0470-a-cut-along-a-line-follows-the-line.md) | Cut along a drawn line: a knife or a press by a cutter, a loop along its own line | Proposed |
+| [0471](0471-a-loop-is-cut-on-the-region-round-it.md) | Cut a loop on the region round it, not the whole piece | Accepted |
+| [0473](0473-a-figure-is-painted-into-parts-by-its-spectrum-in-core-segment.md) | Paint a figure into parts by the spectrum of its patches, in `core-segment`, each off along one loop | Proposed |
+| [0474](0474-a-loop-given-carries-its-own-joint.md) | Give a loop to cut into parts its own joint, and write out the loops found | Proposed |
+| [0475](0475-fixings-on-a-curved-seam-stand-the-way-it-comes-apart.md) | Stand every fixing on a curved seam the one way its halves come apart | Proposed |
+| [0476](0476-joints-for-resin-in-eight-kinds-kept-inside-the-model.md) | Join a cut as cured resin needs: eight kinds, placed by hand, sized by what holds, kept inside | Proposed |
+| [0477](0477-parts-are-joined-after-every-cut-each-seam-beside-the-others.md) | Join parts after every cut, each seam's joint planned beside the others, by hand first | Proposed |
 | [0308](0308-a-relief-reads-its-grey-and-holds-level-faces.md) | Read a relief's grey and hold its level faces in the press | Accepted |
 | [0309](0309-ship-a-dozen-height-maps-in-the-window.md) | Ship a dozen height maps in the window | Accepted |
 | [0310](0310-a-field-is-moved-as-it-is-built-and-flat-faces-collapse.md) | Move a relief's field as it is built, and collapse faces with no area | Accepted |
@@ -148,7 +155,9 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0091](0091-a-stack-is-planned-not-counted.md) | A stack is a plan of boundaries, not a count times a height | Accepted |
 | [0114](0114-unite-a-layers-planes-by-brightness.md) | A layer is sampled at several planes, united by brightness on the runs | Accepted |
 | [0134](0134-a-layer-starts-at-the-near-edge-of-the-plate.md) | Write the plate as it stands, and leave mirroring to the header | Accepted; amended by 0366 |
-| [0366](0366-a-file-lays-the-plate-out-as-known-files-do.md) | Lay a file's plate out as known files do, and name the panel by the maker's mirror | Accepted |
+| [0366](0366-a-file-lays-the-plate-out-as-known-files-do.md) | Lay a file's plate out as known files do, and name the panel by the maker's mirror | Accepted; amended by 0478, 0480 |
+| [0478](0478-a-dlp-projector-takes-the-plate-as-it-stands.md) | Lay a DLP projector's `.goo` plate out as it stands | Accepted |
+| [0480](0480-the-mars-4-max-and-explorer-max-lay-the-plate-out-as-it-stands.md) | Lay the Mars 4 Max's and Explorer Max's plate out as it stands | Accepted |
 | [0187](0187-nothing-under-the-plate-is-cut.md) | Nothing under the plate is cut | Accepted; amended by 0199 |
 | [0199](0199-a-bake-says-how-high-the-material-stands.md) | A bake says how high the material stands, and the stack stops there | Accepted; amended by 0203 |
 | [0203](0203-a-bake-says-how-low-the-material-stands.md) | A bake says how low the material stands, and the plate is warned about that | Accepted |
@@ -336,8 +345,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0403](0403-a-recipe-orders-and-conditions-the-steps-prepare-runs.md) | A recipe orders and conditions the steps Prepare runs | Proposed |
 | [0404](0404-keep-thin-parts-solid-by-opening-the-model.md) | Keep thin parts solid by opening the model with a ball | Proposed |
 | [0405](0405-a-users-recipe-is-kept-in-the-profile-store.md) | Keep a user's recipe in the profile store, and look recipes up in core-recipe | Proposed |
-| [0406](0406-prepare-for-print-stands-over-the-plate-card.md) | Stand Prepare for print over the plate card as a recipe and a run | Proposed |
-| [0407](0407-a-failed-or-paused-recipe-waits-with-the-plate-free.md) | Wait at a recipe's pause or failed step with the plate given back to the user | Proposed |
+| [0406](0406-prepare-for-print-stands-over-the-plate-card.md) | Stand Prepare for print over the plate card as a recipe and a run | Proposed; amended by 0482 |
+| [0407](0407-a-failed-or-paused-recipe-waits-with-the-plate-free.md) | Wait at a recipe's pause or failed step with the plate given back to the user | Proposed; amended by 0482 |
 | [0408](0408-ship-two-built-in-recipes-prepare-and-miniatures.md) | Ship two built-in recipes: prepare and miniatures | Proposed; amended by 0410 |
 | [0303](0303-exact-booleans-live-in-core-csg-over-boolmesh.md) | Do exact mesh booleans in `core-csg`, over `boolmesh` | Accepted; amended by 0315 |
 | [0314](0314-a-solid-is-readied-on-every-core.md) | Ready a solid for the engine on every core | Accepted |
@@ -380,7 +389,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0343](0343-a-proof-stands-supports-to-the-plan-the-window-builds-them-to.md) | A proof stands supports to the plan the window builds them to, automatic sizing included | Accepted |
 | [0088](0088-the-plate-is-packed-as-a-bitmap.md) | The plate is packed as a bitmap into the corner, and the block centred | Accepted; amended by 0256 |
 | [0256](0256-a-footprint-carries-the-supports-and-the-raft.md) | Pack a model with its supports and its raft | Accepted |
-| [0392](0392-models-meeting-on-the-plate.md) | Warn of models that meet on the plate, by their faces and by winding, and of supports past it | Proposed |
+| [0392](0392-models-meeting-on-the-plate.md) | Warn of models that meet on the plate, by their faces and by winding, and of supports past it | Proposed; amended by 0472 |
+| [0472](0472-bodies-meet-where-they-share-room.md) | Take two bodies to meet only where they share room | Proposed |
 | [0393](0393-check-warns-of-a-sealed-cavity-and-a-solid-model-worth-hollowing.md) | Warn of a cavity with no drain hole and of a solid model worth hollowing | Proposed; amended by 0414 |
 | [0098](0098-a-plate-is-a-number-on-the-object.md) | A plate is a number on the object, not a scene of its own | Accepted |
 | [0101](0101-a-tool-works-on-the-selection-or-the-plate.md) | A tool works on what is picked, and on the whole plate only when nothing is | Accepted |
@@ -436,7 +446,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0051](0051-a-printer-profile-names-its-file-format.md) | A printer profile names the sliced-file format its firmware reads | Accepted |
 | [0052](0052-profiles-are-edited-in-the-window.md) | Profiles are edited in a Settings screen and saved into the user's directory | Accepted; amended by 0220, 0233 |
 | [0235](0235-a-profile-is-imported-by-the-catalogue.md) | Import and export a profile through the catalogue | Accepted |
-| [0293](0293-a-resin-is-taken-from-a-sliced-file.md) | Take a resin from a sliced file, keeping only what a printer could use | Accepted |
+| [0293](0293-a-resin-is-taken-from-a-sliced-file.md) | Take a resin from a sliced file, keeping only what a printer could use | Accepted; amended by 0479 |
+| [0479](0479-the-bottom-block-rests-on-its-own.md) | Let the bottom block rest on its own | Accepted |
 | [0294](0294-a-sliced-file-opens-as-a-model.md) | Open a sliced file as a model, built back from its layers | Accepted |
 | [0295](0295-a-resin-is-taken-from-another-programs-profile.md) | Take a resin from another program's exported profile | Accepted |
 | [0296](0296-the-sl1-fade-is-the-bottom-block-and-the-ramp.md) | State the `.sl1` fade as the bottom block and the ramp together | Accepted |
@@ -454,7 +465,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0368](0368-a-printer-states-the-limits-of-a-resin.md) | A printer states the limits of a resin's settings | Accepted |
 | [0369](0369-a-printer-names-the-plate-edge-that-is-its-front.md) | A printer names the plate edge that is its front | Accepted |
 | [0370](0370-a-halot-buffer-is-a-resin-setting-from-the-machines-default.md) | A HALOT buffer is a resin setting that starts from the machine's default | Accepted |
-| [0371](0371-a-plate-inset-warns-and-never-clips.md) | A plate inset warns and never clips | Accepted |
+| [0371](0371-a-plate-inset-warns-and-never-clips.md) | A plate inset warns and never clips | Accepted; amended by 0481 |
+| [0481](0481-centring-stands-a-model-in-the-middle-of-the-inset.md) | Centre a model in the middle of the plate inset | Accepted |
 | [0372](0372-an-installed-printer-is-kept-as-its-edits.md) | An installed printer is kept as its edits over the shipped one | Accepted |
 | [0156](0156-a-printer-profile-names-its-format-and-its-machine.md) | A printer profile names its format, and is bound to its machine | Accepted; amended by 0265 |
 | [0158](0158-the-shipped-catalogue-is-a-library-not-a-list-of-machines-you-own.md) | The shipped catalogue is a library, not the machines you own | Accepted; amended by 0372 |
@@ -478,7 +490,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0155](0155-the-broker-and-the-file-server-are-written-here.md) | The broker and the file server are written here | Accepted |
 | [0182](0182-sending-is-a-crate-both-front-ends-share-and-a-browser-downloads.md) | Sending is a crate both front ends share, and a browser downloads | Accepted |
 | [0262](0262-discovery-asks-every-interface-and-the-window-watches-each-printer.md) | Ask every interface for printers, and watch each printer the window lists | Accepted |
-| [0263](0263-the-window-drives-the-printer-and-its-notices-stand-at-the-foot.md) | Let the window drive a printer, and stack its notices at the foot of the stage | Accepted; amended by 0264 |
+| [0263](0263-the-window-drives-the-printer-and-its-notices-stand-at-the-foot.md) | Let the window drive a printer, and stack its notices at the foot of the stage | Accepted; amended by 0264, 0482 |
 | [0264](0264-a-ring-in-the-top-bar-and-one-row-in-export.md) | Put a ring for the current printer in the top bar, and leave Export one row | Accepted; amended by 0265 |
 | [0265](0265-a-printer-profile-lists-its-printers-on-the-network.md) | A printer profile lists the printers of its model on the network | Accepted |
 
@@ -555,6 +567,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0462](0462-the-window-lists-agents-and-shows-each-job-on-its-own-plate.md) | The window lists its agents and shows each job on a plate of its own | Accepted |
 | [0464](0464-an-orientation-search-is-kept-on-disk-by-what-it-was-asked.md) | Keep an orientation search on disk by the hash of what it was asked | Accepted |
 | [0465](0465-a-chat-client-is-answered-short-by-one-encrust-serve-that-keeps-each-step.md) | Answer a chat client short, from one `encrust serve` that keeps each step by its hash | Accepted |
+| [0482](0482-a-job-shows-its-progress-only-at-the-stages-foot.md) | Show a job's progress and Cancel only in the notice stack at the stage's foot | Proposed |
+| [0483](0483-a-piece-keeps-what-it-is-apart-from-its-name.md) | Keep what a piece is apart from its model's name | Proposed |
 
 ### Replaced outright
 

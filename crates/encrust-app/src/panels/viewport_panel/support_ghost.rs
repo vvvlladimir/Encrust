@@ -83,7 +83,9 @@ mod tests {
     fn mesh_of(ghost: Option<Ghost>) -> Arc<core_geometry::Mesh> {
         match ghost.expect("a support stands under the cube").shape {
             GhostShape::Body { mesh, .. } => mesh,
-            GhostShape::Hole { .. } => panic!("a support ghost is a body"),
+            GhostShape::Hole { .. } | GhostShape::Inside { .. } => {
+                panic!("a support ghost is a body standing on the model")
+            }
         }
     }
 

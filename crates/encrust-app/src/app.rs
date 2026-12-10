@@ -198,9 +198,7 @@ impl SlicerApp {
         };
         if written.to_send {
             let temporary = crate::network::is_temporary(&written.path);
-            self.machine
-                .network
-                .send(written.path, temporary, &mut self.machine.status);
+            self.machine.network.send(written.path, temporary);
         }
     }
 
@@ -304,6 +302,7 @@ impl SlicerApp {
         );
         self.doc.drilling.start(&self.doc.scene, frame.settled);
         self.doc.meeting.start(&self.doc.scene, frame.settled);
+        (self.doc.history).observe_parts(&mut self.tools.cut, frame);
         self.doc.history.observe(
             &self.doc.scene,
             &ToolSettings::of(&self.tools, &self.machine.slicing),
@@ -353,13 +352,10 @@ pub fn open_by_what_it_is(window: &mut Window, file: Handed) {
                 });
         let status = &mut window.machine.status;
         if let Some(placement) = status.report("", placement) {
-            window.doc.imports.open_sliced(file, placement, status);
+            window.doc.imports.open_sliced(file, placement);
         }
     } else {
-        window
-            .doc
-            .imports
-            .open(file, &window.doc.plate, &mut window.machine.status);
+        window.doc.imports.open(file, &window.doc.plate);
     }
 }
 
@@ -401,6 +397,7 @@ impl SlicerApp {
         working |= tools.relief.poll(scene, status);
         working |= tools.boolean.poll(scene, status);
         working |= tools.text.poll(scene, status);
+        tools.cut.drift = core_engine::drift_of(&machine.slicing.material);
         working |= tools.cut.poll(scene, status);
         working |= tools.drain.poll(scene, status);
         working |= tools
@@ -422,6 +419,7 @@ impl SlicerApp {
         if self.tool != Tool::Drain {
             self.tools.drain.forget_read_model();
         }
+        self.tools.cut.in_hand = self.tool == Tool::Cut;
         if self.tool != Tool::Cut {
             self.tools.cut.picking_part = false;
         }

@@ -12,6 +12,7 @@ use super::states::{SETTLE_FRAMES, app, drawn, with_machines, with_nothing};
 use crate::workspace::Tool;
 
 mod network;
+mod notices;
 mod tools;
 
 use network::{board, listed, on_the_network};
@@ -251,6 +252,52 @@ fn check_listing_models_past_the_plate_and_models_that_meet() {
     }
     app.tool = Tool::Check;
     picture("check_plate", app);
+}
+
+/// Pieces cut from a model with a long name: each row cuts the name short and keeps what the
+/// piece is, in the ink of its kind.
+#[test]
+fn pieces_of_a_long_named_model_keep_what_they_are() {
+    picture("model_pieces", pieces());
+}
+
+#[test]
+fn pieces_in_the_light() {
+    let mut app = pieces();
+    app.machine.general.appearance = crate::prefs::Appearance::Light;
+    picture("model_pieces_light", app);
+}
+
+/// The pictured plate with its cube and copies of it named as a half, a half, a dowel and a
+/// plug of one long-named model.
+fn pieces() -> SlicerApp {
+    use core_engine::project::PieceRole;
+    let mut app = pictured();
+    let scene = &mut app.doc.scene;
+    let cube = scene
+        .selection()
+        .first()
+        .copied()
+        .expect("the pictured plate picks a cube");
+    let model = crate::scene::ModelName::from("crustling_armoured_turtle_v3_final.stl");
+    let steps = [
+        Some(PieceRole::Upper),
+        Some(PieceRole::Lower),
+        Some(PieceRole::Dowel(1)),
+        Some(PieceRole::Plug(1)),
+    ];
+    let mut ids = vec![cube];
+    for (at, _) in steps.iter().enumerate().skip(1) {
+        let offset = core_geometry::Vec3::new(12.0 * at as f32, 0.0, 0.0);
+        ids.extend(scene.duplicate(cube, offset));
+    }
+    for (id, step) in ids.into_iter().zip(steps) {
+        if let Some(object) = scene.get_mut(id) {
+            object.name = model.then(step);
+        }
+    }
+    scene.select(Some(cube));
+    app
 }
 
 /// The printer's Network tab with two boards of its model listed and named, and a third

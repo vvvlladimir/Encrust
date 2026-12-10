@@ -20,7 +20,7 @@ among them.
 Search the library by name or brand, or add a **custom printer**.
 
 **What a printer profile holds:** name and maker, screen size in pixels, lit area in mm,
-build volume, the panel's mirror (normal, LCD mirror or DLP normal), the range of edge greys, output format and version, firmware
+build volume, the panel's mirror (Normal (LCD), Mirrored (LCD) or DLP projector, the maker's Normal, LCD mirror and DLP normal; the wrong one prints the model mirrored), the range of edge greys, output format and version, firmware
 abilities (per-layer settings, variable layer height), the printers on your network it
 sends to, and the limits its maker puts on each resin setting: a field takes nothing past
 what the machine takes, and a value past what its maker advises is framed in red with the
@@ -99,14 +99,16 @@ encrypted profile, and a bundle of several materials in one file, cannot be read
 - Printer cards in the window show each printer's status, a picture of the plate, and its
   controls. Stop needs a second press, because a stopped print cannot be resumed.
 - Slice to a file from the plate's card, or, while the printer answers and is free, slice
-  and send in one press from the button over it: a bar shows the slicing and the upload,
-  then the same button starts the print, Slice to a file the square beside it; Cancel
-  stops the slice or the upload. The card names the printer and what it is doing; a press
-  on it lists the others and scans again. A printer busy printing gets no file: Slice
+  and send in one press from the button over it: a notice at the foot of the view shows the
+  slicing and the upload, its Cancel stopping either, while the button is held, its tooltip
+  saying which runs; then the same button starts the print, Slice to a file the square beside
+  it. The card names the printer and what it is doing; a press on it lists the others and
+  scans again. A printer busy printing gets no file: Slice
   saves it instead, its tooltip says why. **File > Slice to .goo** (Cmd Enter, named for the
   format in hand) writes a file too.
 - **File > Send a sliced file** sends a file sliced earlier, by Encrust or another program,
-  as it is: pick it, watch the bar on the plate's card, then Start print there. It goes to the printer the plate's card names, once it answers and is free; a Prusa
+  as it is: pick it, watch its notice at the foot of the view, then Start print on the plate's
+  card. It goes to the printer the plate's card names, once it answers and is free; a Prusa
   machine is offered only `.sl1` and `.sl1s`. `encrust printer send FILE HOST --start` does
   the same from the command line.
 - A sliced file carries a picture of the plate for the printer's screen: the models and

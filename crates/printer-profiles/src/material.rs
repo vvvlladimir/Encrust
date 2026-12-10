@@ -11,12 +11,14 @@ mod edges;
 mod peel;
 mod second_stage;
 mod tuning;
+mod waits;
 
 pub use buffer::Buffer;
 pub use edges::EdgeSmoothing;
 pub use peel::LayerPeel;
 pub use second_stage::SecondStage;
 pub use tuning::PrinterTuning;
+pub use waits::{Rests, WaitMode, Waits};
 
 /// Exposure and motion settings for one resin.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -124,42 +126,6 @@ pub enum PriceUnit {
     #[default]
     Kilogram,
     Litre,
-}
-
-/// How the printer waits around a layer: one light-off delay before the exposure, or
-/// rests at the three points of a peel. See docs/formats/goo.md.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum WaitMode {
-    #[default]
-    LightOff,
-    Rest,
-}
-
-/// The rests of `WaitMode::Rest`, seconds each.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Waits {
-    pub mode: WaitMode,
-    pub before_lift_s: f32,
-    pub after_lift_s: f32,
-    pub after_retract_s: f32,
-}
-
-impl Waits {
-    /// Whether the printer rests rather than holding the light off.
-    pub fn resting(&self) -> bool {
-        self.mode == WaitMode::Rest
-    }
-
-    /// The rests before lift, after lift and after retract the printer is told to take:
-    /// zero each unless the resin waits by resting.
-    pub fn rests_s(&self) -> [f32; 3] {
-        match self.mode {
-            WaitMode::LightOff => [0.0; 3],
-            WaitMode::Rest => [self.before_lift_s, self.after_lift_s, self.after_retract_s],
-        }
-    }
 }
 
 fn default_retract_distance_mm() -> f32 {
@@ -312,13 +278,20 @@ impl MaterialProfile {
         start
     }
 
-    /// Seconds the printer stands still over one layer besides its exposure.
-    pub fn wait_per_layer_s(&self) -> f32 {
-        let light_off = match self.waits.mode {
-            WaitMode::LightOff => self.light_off_delay_s,
-            WaitMode::Rest => 0.0,
+    /// Seconds the printer stands still over one layer of the bottom block, or of any other,
+    /// besides its exposure.
+    pub fn wait_of_block_s(&self, bottom: bool) -> f32 {
+        let light_off = if bottom {
+            self.bottom_light_off_s()
+        } else {
+            self.light_off_s()
         };
-        light_off + self.waits.rests_s().iter().sum::<f32>()
+        light_off + self.waits.rests_of_block_s(bottom).iter().sum::<f32>()
+    }
+
+    /// Layer `index`'s rests: before lift, after lift, after retract.
+    pub fn rests_of_layer_s(&self, index: u32) -> [f32; 3] {
+        self.waits.rests_of_block_s(self.is_bottom_layer(index))
     }
 
     /// The light-off delay the printer is told, zero while the resin waits by resting.
@@ -463,18 +436,17 @@ impl MaterialProfile {
                 return Err(ProfileError::NonPositive { field, value });
             }
         }
-        let waits = &self.waits;
         let others = [
-            ("waits.before_lift_s", waits.before_lift_s),
-            ("waits.after_lift_s", waits.after_lift_s),
-            ("waits.after_retract_s", waits.after_retract_s),
             ("details.price", self.details.price),
             (
                 "bottom_light_off_delay_s",
                 self.bottom_light_off_delay_s.unwrap_or(0.0),
             ),
         ];
-        let others = others.into_iter().chain(self.second_stage.fields());
+        let others = others
+            .into_iter()
+            .chain(self.waits.fields())
+            .chain(self.second_stage.fields());
         for (field, value) in others {
             if value < 0.0 {
                 return Err(ProfileError::Negative { field, value });

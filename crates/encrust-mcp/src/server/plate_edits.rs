@@ -2,7 +2,7 @@
 //! carried back into the job (ADR 0456, `docs/design/window-link.md`).
 
 use agent_link::ApplyReply;
-use core_edit::{Edit, ObjectId};
+use core_edit::{Drift, Edit, ObjectId};
 use serde_json::{Value, json};
 
 use super::Server;
@@ -227,11 +227,14 @@ pub(super) fn unkept(what: &str, kept: anyhow::Result<()>) {
     }
 }
 
-/// The fit drift of the check's resin, mm a side.
-pub(super) fn fit_drift_of(report: &Value) -> Option<f32> {
-    report["slicing"]["fit_drift_mm"]
-        .as_f64()
-        .map(|drift| drift as f32)
+/// How far the check's resin opens a fit.
+pub(super) fn fit_drift_of(report: &Value) -> Option<Drift> {
+    let mm = |name: &str| report["slicing"][name].as_f64().map(|drift| drift as f32);
+    let fit_mm = mm("fit_drift_mm")?;
+    Some(Drift {
+        fit_mm,
+        hole_mm: mm("hole_drift_mm").unwrap_or_default(),
+    })
 }
 
 /// Whether the job's model stood on supports at the check and whether it was hollowed. A plate

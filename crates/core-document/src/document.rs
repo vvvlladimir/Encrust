@@ -408,8 +408,8 @@ impl Document {
     }
 }
 
-/// A piece made from `old` as an object of its own: on its plate, named after it, with no
-/// supports, cavity or settings of its own.
+/// A piece made from `old` as an object of its own: on its plate, named after it a step on,
+/// with no supports, cavity or settings of its own.
 fn new_object(id: ObjectId, old: &ObjectState, piece: &Piece) -> ObjectState {
     let summary = Summary {
         vertices_merged: 0,
@@ -421,8 +421,9 @@ fn new_object(id: ObjectId, old: &ObjectState, piece: &Piece) -> ObjectState {
         },
         diagnostics: piece.diagnostics.clone(),
     };
-    let name = name_of(&old.name, piece.role);
-    bare_object(id, name, old.plate, piece.transform, summary)
+    let mut state = bare_object(id, old.name.clone(), old.plate, piece.transform, summary);
+    state.roles = old.roles.iter().copied().chain(piece.role.step()).collect();
+    state
 }
 
 /// An object on `plate` with no supports, cavity or settings of its own.
@@ -436,6 +437,7 @@ fn bare_object(
     ObjectState {
         id,
         name,
+        roles: Vec::new(),
         plate,
         transform,
         visible: true,
@@ -449,18 +451,6 @@ fn bare_object(
         plug_of: None,
         relief_painted: Region::default(),
         shown_painted: Region::default(),
-    }
-}
-
-/// A new object's name in English; the window names it again in the user's language.
-fn name_of(name: &str, role: Role) -> String {
-    match role {
-        Role::Kept | Role::Copy | Role::Combined => name.to_owned(),
-        Role::Lower => format!("{name} (lower)"),
-        Role::Upper => format!("{name} (upper)"),
-        Role::Dowel(index) => format!("{name} dowel {index}"),
-        Role::Part(index) => format!("{name} (part {index})"),
-        Role::Plug(index) => format!("{name} plug {index}"),
     }
 }
 

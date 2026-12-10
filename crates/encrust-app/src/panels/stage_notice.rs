@@ -1,5 +1,7 @@
 mod jobs;
+mod plain_joints;
 mod recovered;
+mod tool_jobs;
 
 use egui::{Align2, Id, Rect, RichText, pos2, vec2};
 
@@ -7,9 +9,8 @@ use crate::i18n::tr;
 use crate::panels::{Window, unreadable_profiles};
 use crate::scene::ObjectId;
 use crate::status::{Change, Status};
-use crate::ui::status_glyph;
-use crate::ui::theme::layout::stage_notice::{COME_IN, FOOT_RISE, GAP, MESSAGE_W};
-use crate::ui::{NoticeReply, card, icon, icon_button, notice_card, theme, theme::motion};
+use crate::ui::theme::layout::stage_notice::{COME_IN, FOOT_RISE, GAP};
+use crate::ui::{NoticeReply, icon, message_notice, notice_card, theme, theme::motion};
 
 /// How long a message that is not a failure stays up after it changed, or after the
 /// pointer left it, seconds.
@@ -20,26 +21,30 @@ const SEEN: &str = "stage-notice-seen";
 /// Every notice at the foot of `room`, centred on `middle` as far as the room allows, from
 /// what is running to what happened last, nearest the edge. See `docs/decisions/0217`, `0263`.
 pub fn ui(ui: &egui::Ui, window: &mut Window, room: Rect, middle: f32) {
-    let machine = &window.machine;
-    let running = machine.network.job.is_some()
-        || machine.slicing.job.is_some()
-        || machine.preview.is_cutting_in_view()
-        || window.tools.prepare.is_running();
+    let ctx = ui.ctx().clone();
+    // A job's card tells what runs, so no message beside it says the same; known a frame late.
+    let running = ctx.data(|data| data.get_temp::<bool>(Id::new(JOBS_SHOWN)) == Some(true));
     let mut stack = Stack {
-        ctx: ui.ctx().clone(),
+        ctx: ctx.clone(),
         room,
         middle,
         bottom: room.bottom() - FOOT_RISE,
+        jobs: 0,
     };
-    let width = (room.width() - theme::CARD_MARGIN.sum().x).clamp(0.0, MESSAGE_W);
-    message(&mut stack, &mut window.machine.status, running, width);
+    message(&mut stack, &mut window.machine.status, running);
     unready(&mut stack, window);
     release(&mut stack, window);
     recovered::recovered(&mut stack, window);
     broken(&mut stack, window);
     unreadable(&mut stack, window);
+    plain_joints::plain_joints(&mut stack, window);
     jobs::jobs(&mut stack, window);
+    let shown = stack.jobs > 0;
+    ctx.data_mut(|data| data.insert_temp(Id::new(JOBS_SHOWN), shown));
 }
+
+/// Where egui keeps whether a job's card stood on the last frame.
+const JOBS_SHOWN: &str = "stage-notice-jobs-shown";
 
 /// The notices stacked up from the foot of `room`, each in an area of its own centred on
 /// `middle`, so cards of different widths share it; a card the room cuts is moved inside.
@@ -48,6 +53,8 @@ struct Stack {
     room: Rect,
     middle: f32,
     bottom: f32,
+    /// The job cards stacked this frame.
+    jobs: usize,
 }
 
 impl Stack {
@@ -114,9 +121,7 @@ fn unreadable(stack: &mut Stack, window: &mut Window) {
         return;
     }
     stack.card("unreadable-profiles", |ui| {
-        card()
-            .inner_margin(theme::CARD_MARGIN)
-            .show(ui, |ui| unreadable_profiles::row(ui, window));
+        unreadable_profiles::notice(ui, window)
     });
 }
 
@@ -127,7 +132,7 @@ fn broken(stack: &mut Stack, window: &mut Window) {
         .doc
         .repairs
         .offered(&window.doc.scene)
-        .map(|object| (object.id, object.name.clone(), object.summary.defects()))
+        .map(|object| (object.id, object.name.title(), object.summary.defects()))
         .collect();
     let words = match offered.as_slice() {
         [] => None,
@@ -171,7 +176,7 @@ fn broken(stack: &mut Stack, window: &mut Window) {
     for (id, _, _) in &offered {
         if repair && held.is_none() {
             let (repairs, state) = (&mut window.doc.repairs, window.tools.repair.state.plain());
-            repairs.start(&window.doc.scene, *id, state, &mut window.machine.status);
+            repairs.start(&window.doc.scene, *id, state);
         } else if keep {
             window.doc.repairs.keep_as_it_is(*id);
         }
@@ -255,13 +260,17 @@ fn unready(stack: &mut Stack, window: &mut Window) {
     }
 }
 
-/// What happened last, no wider than `max_w` points. A failure stays until it is put away, and its whole cause chain is
-/// on hover; anything else stands for a moment, and not at all while a job is running.
-fn message(stack: &mut Stack, status: &mut Status, running: bool, max_w: f32) {
+/// What happened last. A failure stays until it is put away; anything else waits while a
+/// job is running, then stands for a moment.
+fn message(stack: &mut Stack, status: &mut Status, running: bool) {
     let error = status.is_error();
     let now = stack.ctx.input(|input| input.time);
+    if !error && running {
+        seen_now(&stack.ctx, status, now);
+        return;
+    }
     let since_s = now - changed_at(&stack.ctx, status, now);
-    if matches!(status, Status::Idle) || !error && (running || since_s > INFO_LINGER_S) {
+    if matches!(status, Status::Idle) || !error && since_s > INFO_LINGER_S {
         return;
     }
     // The last `CLOSE` of its moment, a message fades out rather than vanishing.
@@ -279,30 +288,13 @@ fn message(stack: &mut Stack, status: &mut Status, running: bool, max_w: f32) {
     }
 
     let colors = theme::colors();
-    let frame = card().inner_margin(theme::CARD_MARGIN);
+    let (glyph, tint, close) = match error {
+        true => (icon::ERROR, colors.danger, Some(tr!("notice-put-away"))),
+        false => (icon::INFO, colors.accent_soft, None),
+    };
     let mut dismissed = false;
     let shown = stack.fading_card("message", left, |ui| {
-        frame.show(ui, |ui| {
-            ui.set_max_width(max_w);
-            // Rows as tall as their text: a notice is a line or two, not a form.
-            ui.spacing_mut().interact_size.y = 0.0;
-            ui.spacing_mut().item_spacing.y = theme::ICON_GAP;
-            ui.horizontal_top(|ui| {
-                ui.spacing_mut().item_spacing.x = theme::ITEM_GAP;
-                if error {
-                    status_glyph(ui, icon::ERROR, colors.danger);
-                }
-                // A message longer than the room wraps rather than running past the card.
-                let close_w = if error { theme::ICON_SIZE + 8.0 } else { 0.0 };
-                let words_w = (ui.available_width() - close_w).max(0.0);
-                ui.allocate_ui(egui::vec2(words_w, 0.0), |ui| {
-                    ui.vertical(|ui| words(ui, status));
-                });
-                if error {
-                    dismissed = icon_button(ui, icon::CANCEL, &tr!("notice-put-away")).clicked();
-                }
-            });
-        })
+        dismissed = message_notice(ui, glyph, tint, close.as_deref(), |ui| words(ui, status));
     });
     // A message being read stays: its moment starts again once the pointer leaves it.
     if shown.response.contains_pointer() {
@@ -315,7 +307,7 @@ fn message(stack: &mut Stack, status: &mut Status, running: bool, max_w: f32) {
 
 /// The message, and under it what it notes, or the figures a step changed coloured by
 /// whether they got better.
-fn words(ui: &mut egui::Ui, status: &Status) {
+pub(crate) fn words(ui: &mut egui::Ui, status: &Status) {
     let colors = theme::colors();
     crate::ui::paragraph(
         ui,
@@ -416,5 +408,40 @@ mod tests {
         motion::reduce(&ctx, true);
         at(&ctx, 0.0, Some("Slicing"));
         assert_eq!(at(&ctx, 0.01, None), None);
+    }
+
+    /// Draws the message in a frame at `time_s`, a job's card standing or not.
+    fn message_at(ctx: &egui::Context, status: &mut Status, time_s: f64, running: bool) {
+        let input = egui::RawInput {
+            time: Some(time_s),
+            ..egui::RawInput::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            let room = ui.max_rect();
+            let mut stack = Stack {
+                ctx: ui.ctx().clone(),
+                room,
+                middle: room.center().x,
+                bottom: room.bottom(),
+                jobs: 0,
+            };
+            message(&mut stack, status, running);
+        });
+        output.textures_delta.clear();
+    }
+
+    #[test]
+    fn a_message_held_back_by_a_job_gets_its_moment_once_the_job_ends() {
+        let ctx = egui::Context::default();
+        let mut status = Status::Info("Drain dug".to_owned());
+        let long_job_s = INFO_LINGER_S * 3.0;
+        message_at(&ctx, &mut status, 0.0, true);
+        message_at(&ctx, &mut status, long_job_s, true);
+        message_at(&ctx, &mut status, long_job_s + 0.1, false);
+        let since_s = long_job_s + 0.1 - changed_at(&ctx, &status, long_job_s + 0.1);
+        assert!(
+            since_s < INFO_LINGER_S,
+            "its {INFO_LINGER_S} s start when the card goes, got {since_s} s gone"
+        );
     }
 }

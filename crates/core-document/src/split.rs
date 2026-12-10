@@ -1,6 +1,7 @@
 //! A model broken into its bodies, or one body cut off it (`docs/design/document.md`).
 
 use core_edit::ObjectId;
+use core_engine::project::PieceRole;
 use core_geometry::{Mesh, Scalar, Vec3, transform_mesh};
 use core_volume::{Cancel, PartSettings, PartedOff, VolumeError, part_off, parts};
 
@@ -87,8 +88,13 @@ fn replaced_by(
     bodies: Vec<Mesh>,
     report: Report,
 ) -> Applied {
+    let count = bodies.len();
+    let role = |index: usize| match count {
+        1 => Role::Kept,
+        _ => Role::Made(PieceRole::Part(index + 1)),
+    };
     let pieces = (bodies.into_iter().enumerate())
-        .map(|(index, mesh)| Piece::sound(Role::Part(index + 1), mesh))
+        .map(|(index, mesh)| Piece::sound(role(index), mesh))
         .collect();
     let added = document.replace(id, pieces);
     Applied {

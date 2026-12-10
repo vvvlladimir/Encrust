@@ -1,3 +1,6 @@
+use rayon::iter::{IntoParallelIterator, ParallelIterator};
+
+use crate::tree::{FlatNode, joined};
 use crate::{Mesh, Scalar, Triangle, Vec3};
 
 /// Faces a leaf may hold. Larger than the hierarchy's four, because a leaf here is
@@ -7,6 +10,9 @@ const LEAF_FACES: usize = 8;
 
 /// Deepest the tree can go, as in `bvh.rs`.
 const MAX_DEPTH: usize = 64;
+
+/// Faces under which a subtree is built on one thread, as in `bvh.rs`.
+const PARALLEL_FACES: usize = 16_384;
 
 /// How many node radii a query point must stand off before the node is summarised (Barill's beta).
 /// Two matches Barill's recommendation; error 3.6% at two radii, 1.1% at three, for twice the cost.
@@ -75,28 +81,13 @@ impl Winding {
     /// Builds the hierarchy of `mesh`. Faces with no area contribute nothing and are kept
     /// so that face indices still line up with the mesh's own.
     pub fn build(mesh: &Mesh) -> Self {
-        let mut items: Vec<Item> = (0..mesh.faces.len())
-            .filter_map(|face| {
-                let triangle = mesh.triangle(face)?;
-                let centroid = (triangle.a + triangle.b + triangle.c) / 3.0;
-                let dipole = triangle.normal_unnormalized() * 0.5;
-                Some(Item {
-                    face: face as u32,
-                    centroid,
-                    radius: (triangle.a - centroid)
-                        .length()
-                        .max((triangle.b - centroid).length())
-                        .max((triangle.c - centroid).length()),
-                    area: dipole.length(),
-                    dipole,
-                })
-            })
-            .collect();
+        let mut items = items(mesh);
 
-        let mut nodes = Vec::with_capacity(2 * items.len() / LEAF_FACES + 1);
-        if !items.is_empty() {
-            split(&mut nodes, &mut items, 0, 0);
-        }
+        let nodes = if items.is_empty() {
+            Vec::new()
+        } else {
+            subtree(&mut items, 0, 0)
+        };
 
         Self {
             faces: items.iter().map(|item| item.face).collect(),
@@ -153,19 +144,72 @@ impl Winding {
     }
 }
 
+/// Every face with an area, summarised.
+fn items(mesh: &Mesh) -> Vec<Item> {
+    (0..mesh.faces.len())
+        .into_par_iter()
+        .filter_map(|face| {
+            let triangle = mesh.triangle(face)?;
+            let centroid = (triangle.a + triangle.b + triangle.c) / 3.0;
+            let dipole = triangle.normal_unnormalized() * 0.5;
+            Some(Item {
+                face: face as u32,
+                centroid,
+                radius: (triangle.a - centroid)
+                    .length()
+                    .max((triangle.b - centroid).length())
+                    .max((triangle.c - centroid).length()),
+                area: dipole.length(),
+                dipole,
+            })
+        })
+        .collect()
+}
+
+/// The nodes over `items`, its root first, a large subtree's halves built side by side and
+/// laid out as one thread would have laid them.
+fn subtree(items: &mut [Item], offset: usize, depth: usize) -> Vec<Node> {
+    if items.len() < PARALLEL_FACES {
+        let mut nodes = Vec::with_capacity(2 * items.len() / LEAF_FACES + 1);
+        split(&mut nodes, items, offset, depth);
+        return nodes;
+    }
+    let root = summarise(items, offset);
+    let Some(mid) = halve(items, depth) else {
+        return vec![root];
+    };
+    let (left, right) = items.split_at_mut(mid);
+    let (left, right) = rayon::join(
+        || subtree(left, offset, depth + 1),
+        || subtree(right, offset + mid, depth + 1),
+    );
+    joined(root, left, right)
+}
+
 /// Builds the subtree covering `items`, which start at `offset` in the final face order,
 /// and returns the index of its root node.
 ///
-/// `items` is reordered in place, so a leaf is a contiguous stretch of it. The split
-/// matches `bvh.rs`: a median on the widest axis of the centroids.
+/// `items` is reordered in place, so a leaf is a contiguous stretch of it.
 fn split(nodes: &mut Vec<Node>, items: &mut [Item], offset: usize, depth: usize) -> usize {
     let index = nodes.len();
     nodes.push(summarise(items, offset));
-
-    if items.len() <= LEAF_FACES || depth == MAX_DEPTH {
+    let Some(mid) = halve(items, depth) else {
         return index;
-    }
+    };
+    let (left, right) = items.split_at_mut(mid);
+    nodes[index].count = 0;
+    split(nodes, left, offset, depth + 1);
+    let far = split(nodes, right, offset + mid, depth + 1);
+    nodes[index].at = far as u32;
+    index
+}
 
+/// Orders `items` about the median of their widest axis, as `bvh.rs` does, and returns where
+/// the halves meet, or `None` when they stay a leaf.
+fn halve(items: &mut [Item], depth: usize) -> Option<usize> {
+    if items.len() <= LEAF_FACES || depth == MAX_DEPTH {
+        return None;
+    }
     let axis = widest_axis(items);
     let (low, high) = items.iter().fold(
         (Scalar::INFINITY, Scalar::NEG_INFINITY),
@@ -173,18 +217,23 @@ fn split(nodes: &mut Vec<Node>, items: &mut [Item], offset: usize, depth: usize)
     );
     // Every face sitting on the same spot cannot be told apart by any split.
     if high - low <= 0.0 {
-        return index;
+        return None;
     }
-
     let mid = items.len() / 2;
     items.select_nth_unstable_by(mid, |a, b| a.centroid[axis].total_cmp(&b.centroid[axis]));
-    let (left, right) = items.split_at_mut(mid);
+    Some(mid)
+}
 
-    nodes[index].count = 0;
-    split(nodes, left, offset, depth + 1);
-    let far = split(nodes, right, offset + mid, depth + 1);
-    nodes[index].at = far as u32;
-    index
+impl FlatNode for Node {
+    fn make_inner(&mut self, right: u32) {
+        (self.count, self.at) = (0, right);
+    }
+
+    fn shift(&mut self, by: u32) {
+        if self.count == 0 {
+            self.at += by;
+        }
+    }
 }
 
 /// Collapses `items` into the node that stands for them: the area-weighted centre of their
@@ -293,6 +342,24 @@ mod tests {
                 "at {point}: every face gives {exact}, the hierarchy {approximate}"
             );
         }
+    }
+
+    #[test]
+    fn a_hierarchy_built_on_many_threads_is_laid_out_as_on_one() {
+        let globe = crate::ball(Vec3::ZERO, 20.0, 256, 256);
+        assert!(
+            globe.faces.len() > 2 * PARALLEL_FACES,
+            "the halves are built apart"
+        );
+        let mut items = items(&globe);
+        let mut one = Vec::new();
+        split(&mut one, &mut items, 0, 0);
+        let many = Winding::build(&globe);
+
+        let laid = |node: &Node| (node.at, node.count, node.center, node.dipole, node.radius);
+        assert_eq!(many.nodes.len(), one.len());
+        assert!(many.nodes.iter().map(laid).eq(one.iter().map(laid)));
+        assert!(many.faces.iter().eq(items.iter().map(|item| &item.face)));
     }
 
     #[test]

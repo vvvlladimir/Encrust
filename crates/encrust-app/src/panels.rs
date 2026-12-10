@@ -13,6 +13,7 @@ mod plate_summary;
 mod prepare_row;
 mod printer_card;
 mod report;
+mod rest_fields;
 mod scene_panel;
 pub(crate) mod section;
 #[cfg(not(target_arch = "wasm32"))]
@@ -24,6 +25,8 @@ mod shortcuts_sheet;
 mod slice;
 mod stage;
 mod stage_notice;
+#[cfg(all(test, feature = "snapshots"))]
+pub(crate) use stage_notice::words as message_words;
 mod start;
 mod support_diagram;
 mod support_fields;

@@ -26,6 +26,15 @@ impl Mesh {
         ))
     }
 
+    /// The edge face `from` shares with face `to`, in the order `from` winds it; `None` where
+    /// they share no two corners or either is out of range.
+    pub fn shared_edge(&self, from: usize, to: usize) -> Option<[u32; 2]> {
+        let (a, b) = (self.faces.get(from)?, self.faces.get(to)?);
+        (0..3)
+            .map(|at| [a[at], a[(at + 1) % 3]])
+            .find(|edge| edge.iter().all(|corner| b.contains(corner)))
+    }
+
     pub fn triangles(&self) -> impl Iterator<Item = Triangle> + '_ {
         (0..self.faces.len()).filter_map(|i| self.triangle(i))
     }
@@ -40,12 +49,12 @@ impl Mesh {
 
     /// Axis-aligned bounds of all vertices, or `None` for a mesh without vertices.
     pub fn aabb(&self) -> Option<Aabb> {
-        let first = *self.vertices.first()?;
-        let (min, max) = self
-            .vertices
-            .iter()
-            .fold((first, first), |(min, max), v| (min.min(*v), max.max(*v)));
-        Some(Aabb::new(min, max))
+        aabb_of(&self.vertices)
+    }
+
+    /// Axis-aligned bounds of face `face`.
+    pub fn face_aabb(&self, face: usize) -> Aabb {
+        triangle_aabb(&self.faces[face].map(|corner| self.vertices[corner as usize]))
     }
 
     /// Adds `other`'s vertices and faces after this mesh's own, renumbered to point at them.
@@ -59,6 +68,20 @@ impl Mesh {
                 .map(|[a, b, c]| [a + offset, b + offset, c + offset]),
         );
     }
+}
+
+/// Axis-aligned bounds of the triangle with corners `at`.
+pub fn triangle_aabb(at: &[Vec3; 3]) -> Aabb {
+    Aabb::new(at[0].min(at[1]).min(at[2]), at[0].max(at[1]).max(at[2]))
+}
+
+/// Axis-aligned bounds of `points`, or `None` for none.
+pub fn aabb_of(points: &[Vec3]) -> Option<Aabb> {
+    let first = *points.first()?;
+    let (low, high) = (points.iter()).fold((first, first), |(low, high), at| {
+        (low.min(*at), high.max(*at))
+    });
+    Some(Aabb::new(low, high))
 }
 
 #[cfg(test)]
@@ -109,6 +132,14 @@ mod tests {
         let total: Scalar = mesh.triangles().map(|t| t.area()).sum();
         assert_eq!(mesh.triangles().count(), 2);
         assert!(total > 0.0);
+    }
+
+    #[test]
+    fn a_shared_edge_is_wound_as_its_first_face_winds_it() {
+        let quad = slanted_quad();
+        assert_eq!(quad.shared_edge(0, 1), Some([2, 0]));
+        assert_eq!(quad.shared_edge(1, 0), Some([0, 2]));
+        assert_eq!(quad.shared_edge(0, 9), None);
     }
 
     #[test]

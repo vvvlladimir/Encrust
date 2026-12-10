@@ -120,6 +120,23 @@ fn a_stack_the_settings_describe_leaves_the_per_layer_flag_clear() {
 }
 
 #[test]
+fn a_bottom_block_resting_apart_sets_the_per_layer_flag() {
+    let mut job = test_resin_job(4);
+    job.material.waits = core_format::Waits {
+        mode: core_format::WaitMode::Rest,
+        before_lift_s: 1.0,
+        ..core_format::Waits::default()
+    }
+    .with_bottom(core_format::Rests::from_s([5.0, 5.0, 5.0]));
+    let settings = deciphered(&written(&job));
+    assert_eq!(
+        settings.u32(at::FLAGS) >> 24,
+        u32::from(PER_LAYER_SETTINGS),
+        "the bottom rests live only in the definitions"
+    );
+}
+
+#[test]
 fn a_grey_stack_states_the_flag_a_binary_stack_states() {
     let mut job = test_resin_job(2);
     job.raster.shading = Shading::Coverage;

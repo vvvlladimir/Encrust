@@ -1,12 +1,12 @@
 use core_format::{
     ChituPeel, FormatError, LayerEntry, OpenFile, PrinterTuning, ReadSeek, Reads, SlicedFile,
-    SlicedFileReader, layer_in_range, panel_in_range, read_rgb15_preview, stated_pwm, stated_rests,
-    stated_speed_mm_min, stated_wait_s,
+    SlicedFileReader, layer_in_range, panel_in_range, read_rgb15_preview, stated_bottom_rests,
+    stated_pwm, stated_rests, stated_speed_mm_min, stated_wait_s,
 };
 use core_raster::Run;
 
 use crate::cbddlp::CbddlpFlavour;
-use crate::layer::LAYER_DEF_BYTES;
+use crate::layer::{LAYER_DEF_BYTES, LAYER_DEF_EX_BYTES};
 use crate::rle1;
 
 /// The magics of the family, and what each says the layers are coded as.
@@ -139,6 +139,7 @@ impl SlicedFileReader for ChituReader {
 
         let passes = family.passes(passes)?;
         let rows = read_table(&mut reads, table, layer_count, passes)?;
+        let stated = with_bottom_rests(&mut reads, stated, table, &rows, bottom_layers)?;
         let preview = read_rgb15_preview(&mut reads, large_preview).ok();
 
         Ok(OpenChitu {
@@ -324,6 +325,41 @@ fn read_table<S: ReadSeek>(
         });
     }
     Ok(entries)
+}
+
+/// `stated` with the bottom block's rests, where its first layer states its own.
+fn with_bottom_rests<S: ReadSeek>(
+    reads: &mut Reads<S>,
+    mut stated: PrinterTuning,
+    table: u64,
+    rows: &[LayerEntry],
+    bottom_layers: u32,
+) -> Result<PrinterTuning, FormatError> {
+    if bottom_layers > 0
+        && let (Some(waits), Some(first)) = (stated.waits, rows.first())
+        && let Some(bottom_s) = read_layer_rests(reads, table, first.offset)?
+    {
+        stated.waits = Some(stated_bottom_rests(waits, bottom_s));
+    }
+    Ok(stated)
+}
+
+/// The rests the first layer's extended block states, which is where a `.ctb` keeps the
+/// bottom block's own; `None` where the table row says the layer has no such block.
+fn read_layer_rests<S: ReadSeek>(
+    reads: &mut Reads<S>,
+    table: u64,
+    data_at: u64,
+) -> Result<Option<[f32; 3]>, FormatError> {
+    reads.seek_to(table + 0x18)?;
+    if reads.u32_le()? != LAYER_DEF_EX_BYTES {
+        return Ok(None);
+    }
+    let Some(block_at) = data_at.checked_sub(u64::from(LAYER_DEF_EX_BYTES)) else {
+        return Ok(None);
+    };
+    reads.seek_to(block_at + 0x44)?;
+    Ok(Some(reads.f32s_le()?))
 }
 
 /// A Chitu file with its table read and its masks still in it.

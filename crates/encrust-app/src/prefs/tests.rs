@@ -54,6 +54,7 @@ fn what_each_panel_was_switched_to_survives_the_round_trip() {
     tools.supports.placing = supports::Placing::Block;
     tools.drain.placing = drain::Placing::Channel;
     tools.measure.target = Target::Planes;
+    tools.cut.mode = crate::cut::CutMode::Line;
     let prefs = Preferences::of(
         &Slicing::default(),
         &Network::default(),
@@ -70,6 +71,7 @@ fn what_each_panel_was_switched_to_survives_the_round_trip() {
     assert_eq!(tools.supports.placing, supports::Placing::Block);
     assert_eq!(tools.drain.placing, drain::Placing::Channel);
     assert_eq!(tools.measure.target, Target::Planes);
+    assert_eq!(tools.cut.mode, crate::cut::CutMode::Line);
     assert_eq!(axes, Axes::Local);
 }
 

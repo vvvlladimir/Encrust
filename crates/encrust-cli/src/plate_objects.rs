@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use core_engine::project::Project;
+use core_engine::project::{Project, english_title};
 use core_geometry::transform_mesh;
 use serde::Serialize;
 
@@ -37,7 +37,7 @@ pub fn plate_objects(project: &Project) -> Vec<PlateObject> {
             let held = &object.supports;
             PlateObject {
                 id: object.id.0,
-                name: object.name.clone(),
+                name: english_title(&object.name, &object.roles),
                 plate: object.plate + 1,
                 min_mm,
                 max_mm,

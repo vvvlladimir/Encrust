@@ -12,6 +12,7 @@ pub(super) fn frame(models: &[ModelDraw]) -> FrameInput<'_> {
         wide_lines: &[],
         models,
         markers: &[],
+        seen_through: 0,
         solids: &[],
         cut_surfaces: &[],
         cap: &[],

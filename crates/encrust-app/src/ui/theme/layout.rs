@@ -224,8 +224,6 @@ pub mod stage_notice {
     /// Points between the cards, and how far above the stage's foot the lowest stands.
     pub const GAP: f32 = 6.0;
     pub const FOOT_RISE: f32 = 8.0;
-    /// The widest a message may grow before it wraps.
-    pub const MESSAGE_W: f32 = 440.0;
     /// Points a notice slides up as it comes in.
     pub const COME_IN: f32 = 6.0;
 }

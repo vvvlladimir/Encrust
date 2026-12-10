@@ -45,9 +45,9 @@ drawn on an accent fill.
 `ok`, `warn` and `danger` are functional — a machine that answered, a repair notice, a
 mesh that cannot be oriented — each with a wash behind a verdict or an armed control
 (`ok_wash`, `warn_wash` 14%; `danger_wash` 12%, so `danger` on it still reads at AA). Every card over the stage stands on one shadow,
-`CARD_SHADOW`; nothing else casts one but a window over the plate. The
-axis colours are the CAD convention (X red, Y green, Z blue) and are used for the
-transform letters and the gizmo, never for decoration.
+`CARD_SHADOW`; nothing else casts one but a window over the plate. The axis colours are the CAD
+convention (X red, Y green, Z blue), for the transform letters and the gizmo, never decoration.
+`piece_ink` are three greys a little apart in hue: a half or part, a dowel, a plug.
 
 Contrast is tested, not asserted: every text tone meets WCAG AA on `panel`, `on_accent`
 on `accent`.
@@ -59,7 +59,7 @@ warm grey `support` and a `support_tint` per group after it, `selected`, `unsoun
 the translucent `blocker` and the red `trapped` the space resin cannot leave is painted
 with, `painted` and `blocked`, the rose `shown` a clean surface keeps supports off, the `fault` the Repair tool marks the finding in view with and the `fault_rest` the others, nearer the plate than it, the magenta `fault_picked` of an open edge picked to be bridged, the `section_cap` and the `section_wash` behind it, the
 `overhang` a leaning face is marked with, the `outside` of what stands past the build
-volume, the full red `meets` of the seam where models meet, the `gizmo` handles, the plate's `grid_minor` and `grid_major`, the translucent
+volume, the full red `meets` of the seam where models meet, the full red `refused` of a cut left plain and a fixing that cannot stand, the `gizmo` handles, the plate's `grid_minor` and `grid_major`, the translucent
 `plate_border` and `volume`, the `plate` the plate is filled with, the dashed `section_frame`, the three `plate_axis` arrows, the
 `shadow` the models cast, and the `light` they are lit by: a sky and a ground, a key and a
 fill, with the directions the two lights travel. It is separate from the `Palette` because
@@ -101,11 +101,11 @@ The two side columns are the widths a drag on their edge leaves them at; everyth
 fixed. A size one screen alone uses is a constant of `theme::layout`, a module per panel, so
 no panel writes a number of points. A card over the stage stands 8 from its edge and from the next card. A form block's title column is 180 wide beside at most 460 of fields; a window over
 the plate is at most 1080 by 720, its title row 48 and its list 260; a table row is 36 and a
-two-line row 48. Controls are rounded by 6 points (`R_CONTROL`), cards by 8 (`R_SURFACE`),
-windows by 10 (`R_PANEL`), a keycap, a tag or a thumb inside a control by 4 (`R_KEY`), a
-mark or swatch by 2 (`R_MARK`), and pills are fully round (`R_PILL`); a bordered group of
-controls is rounded by theirs plus the room and stroke around them, so the corners nest.
-Nothing else is rounded.
+two-line row 48. Rounding is one scale: controls 6 (`R_CONTROL`); what holds them is theirs plus
+its room and 1-point stroke, so corners nest — a sunken group 9, `GROUP_PAD` 2 in (`R_GROUP`), every
+surface (card, rail, strip, menu, chooser, notice) 11, `TOOLBAR_PAD` 4 in (`R_SURFACE`); windows 12
+(`R_PANEL`); a keycap, tag or thumb 4 (`R_KEY`), a mark or swatch 2 (`R_MARK`), pills round
+(`R_PILL`). Nothing else is rounded.
 
 ### Motion
 
@@ -146,7 +146,6 @@ paints from tokens only.
 | `rename_box` | A table row's name being typed, on `sunken`, after `start_rename` on a double click |
 | `card` | The frame of anything floating over the viewport |
 | `card_foot` | The foot of a side card, on `base` and rounded to fit inside the card |
-| `step_bar` | A run that tells its step: the step above `progress_bar`, and Cancel where it can be stopped; Auto-orient, Repair and Drain |
 | `progress_bar`, `progress_bar_of` | A running job: filled to its fraction, or running on its own when the job cannot count its work; the second as tall as asked, the printer sheet's 6 |
 | `spinner` | A running job's glyph, turning: every wait in the window, never egui's own |
 | `hover_mix` | A fill easing to its hover by `FAST`, for every control painted by hand |
@@ -154,13 +153,12 @@ paints from tokens only.
 | `meta` | Lines of numbers under a picker: the build volume, the exposure the resin asks for |
 | `issue_row`, `issue_list` | One finding: a dot in its colour, what it is, a quieter aside (its layer), a count or figure at the right; the row goes there. The list shows seven and scrolls the rest inside itself |
 | `issue_card`, `IssueHead` | A kind of issue on `raised`, `BUTTON_H` heading: a glyph in its colour, the name cut to fit, an aside small at the right cut first and gone while open, the count, a caret; a press folds it, its body unfolds under it 6 in |
-| `issue_lines`, `issue_line` | A card's rows on `sunken`, 30 tall, one apart, five shown and the rest scrolling: where it is, and a reading at the right in the ink given; hovered in `hover`, in hand washed and ringed in the accent |
+| `issue_lines`, `issue_line` | A card's rows in a sunken group, 30 tall, one apart, five shown and the rest scrolling: where it is, and a reading at the right in the ink given; hovered in `hover`, in hand washed and ringed in the accent |
 | `answered_row` | A kind already answered: a tick in `ok`, its name in `text_mid`, what was done small at the right cut to fit and read whole on hover, a small Undo where it is the latest edit |
 | `summary_button` | A card opening a view of its own: a glyph in the colour of what it found, a title, a line, a chevron |
 | `picture_square` | A square of a picture, or an empty raised one, a caret on a dark disc saying a click opens more: the relief's picture |
-| `notice` | A verdict in a block: a glyph in its colour, the verdict in plain ink, what to do under it; no stripe |
-| `notice_card`, `job_notice` | A notice over the stage's foot, 40 tall and at most 440 wide: the glyph alone coloured, the words with an optional small line under them, one action washed in the accent and a close; a job's turning glyph, share done, quiet Cancel and bar |
-| `run_box`, `RunState` | A run in the place of the picker that started it, a dropdown's box and padding: washed in `accent_wash` to the share done, the turning glyph, the pause glyph in `accent_soft` or the warning glyph in `danger` with a `danger` edge, the words cut to fit and read whole on hover, the percent at the right |
+| `notice`, `notice_go` | A verdict in a block: a glyph in its colour, the verdict in plain ink, what to do under it; no stripe; `notice_go` goes to what it is about on a click, the pointing hand over it |
+| `notice_card`, `message_notice`, `job_notice`, `JobLine` | A notice over the stage's foot, 40 tall and at most 440 wide: the glyph alone coloured, the words with an optional small line under them, one action washed in the accent and a close; a message's words wrapping from the top, its first line level with the glyph; a job's turning glyph, share done, a quiet Cancel unless it cannot stop, and bar. The only place a job's progress shows (ADR 0482); every kind in `notice_kinds.png` |
 | `hint_bar` | How to work the viewport with the tool in hand: a pill over the stage under the tool row, a key in `text_high` then what it does, pairs split by a rule; short of room, the keys alone as glyphs, what each does on hover |
 | `figure_grid` | Two by two figures in one bordered box: each name over its figure, the name cut with an ellipsis, the figure never wrapped but shrunk, down to 60 %, to fit its cell, the letters in it (`m`, `s`) set small as its units |
 | `details_fold` | A *Details* row under a `figure_grid`, caret turning; what it opens stands between the grid and the row, so a card standing on the stage's foot grows upward |
@@ -172,7 +170,7 @@ paints from tokens only.
 | `boxed` | A box set into a page on `raised` ringed in a hairline, 14 inside: a release found |
 | `release_hero`, `steps` | The release a sheet offers: its name, the line under it; the install's steps in a row, done ticked in `ok`, the one under way in the accent |
 | `dropdown_search_menu` | A `dropdown_menu` a click inside keeps open, headed by a field that filters its rows: the text tool's font families |
-| `picker_row` | A `dropdown` under a `field_label` of its own, for a choice too long for a field box |
+| `choice_row`, `picker_row` | A named choice on one line, a `dropdown` with no glyph at a field box's width; or under a `field_label` of its own, for a choice too long for it |
 | `primary_button` | The one action a screen is for: its words alone, in Medium, `on_accent` on `accent`, no glyph — the tool's glyph already heads the card; unusable, it is the raised button's off look, bordered in `line`. There is never a second in view |
 | `companion_button` | A second action beside the primary, raised rather than accented and as tall |
 | `inline_button` | A button as wide as what it says, in a row of several |
@@ -193,7 +191,7 @@ paints from tokens only.
 | `field_note` | A figure worked out from the fields over it, flush with their right edge |
 | `two_lines` | A name over the line that says more about it, in a list row |
 | `entry_row`, `EntryRow` | An entry of a window's list, `TWO_LINE_ROW_H` tall: its `two_lines`, quiet glyphs in their tints at its right; picked in `picked_wash`: a machine |
-| `model_row`, `ModelRow` | A model of the models card, `MODEL_ROW_H` tall: an eye that shows and hides it, its name cut short with the whole on hover, and the marks its panel draws at its right |
+| `model_row`, `ModelRow` | A model of the models card, `MODEL_ROW_H` tall: an eye that shows and hides it, its name cut short before the steps that made it, each after a dot in its `piece_ink`, the whole on hover, and the marks its panel draws at its right |
 | `compact_button` | A button as tall as a field, to stand in a row of them |
 | `icon_button`, `icon_toggle` | A borderless square with one glyph; the toggle stays lit while on |
 | `mode_column` | Toggles stacked in one sunken group as narrow as they are, spaced as a `mode_group`, centred by its parent |
@@ -219,7 +217,7 @@ paints from tokens only.
 | `text_box` | The shape of every box text is typed in: `FIELD_H` tall, as a button is, the text centred in it |
 | `text_area`, `text_block` | Several lines typed into a full-width `sunken` box under its `field_label`; text shown to be read whole, in the code face on `base` in a hairline box as tall as the text, scrolling with what holds it |
 | `number_row`, `count_row` | The name on the left, a `FIELD_W` box on the right with the unit inside it after the figure, in a slot as wide as the widest short unit, so a column's figures stand on one line |
-| `carried_row` | A `number_row` the window changed for the user: its name in `warn` and a button that puts the old value back |
+| `carried_row`, `offered_row` | A `number_row` the window changed for the user: its name in `warn` and a button that puts the old value back; or whose value does not fit where it goes, a button named by what would fit taking it, the value as typed until then |
 | `limited_row`, `limit_verdict` | A `number_row` held to a machine's limit (ADR 0368): its box takes only what the machine takes, a value that strays is boxed in `danger` with the span under it |
 | `colour_field` | A `FIELD_H` swatch of a colour over a checkerboard; a click opens a picker: a saturation and value square, a hue strip, an opacity strip over the checkerboard, and the colour as `#RRGGBBAA` beside its opacity |
 | `text_row`, `address_field` | A named line of text; the box an IP address is typed in |
@@ -228,7 +226,7 @@ paints from tokens only.
 | `page_heading` | A page's title and, smaller and quieter after it, the name it belongs under: a machine and its maker |
 | `page_trail` | A form's title after the page it was opened from, which takes the way back, and a caret |
 | `verdict_card` | A verdict on a card of its own in a wash: a glyph in its tint, the verdict, a line on what it means |
-| `figure_line`, `name_line`, `title_line`, `state_word`, `address_label`, `status_glyph`, `share_figure` | One line that may be cut short: a figure in its tint, a name low or plain, a state in its colour, an address in the code face; a message's glyph; a job's share, large |
+| `figure_line`, `name_line`, `title_line`, `state_word`, `address_label`, `share_figure` | One line that may be cut short: a figure in its tint, a name low or plain, a state in its colour, an address in the code face; a job's share, large |
 | `TABLE.mark_row` | A table row's swatch before its name and a glyph at its end: a resin and the one in hand |
 | `status_dot`, `file_line` | A dot in a state's tint, a listed printer's; a file's name in the code face, cut short |
 | `picker_line`, `eye_square`, `picker_foot` | A line of a picker's open list (a group's dot, its name, its count, room for an eye and a bin); the eye on it; the list's foot that leads elsewhere |
@@ -293,10 +291,10 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Points, planes | `LINE_SEGMENT`, `PARALLELOGRAM` |
 | Pick, place, paint, shape | `CURSOR`, `PLUS`, `PAINT_BRUSH`, `WRENCH` |
 | Texture, text, combine | `CHECKERBOARD`, `TEXT_T`, `UNITE` |
-| Split | `SPLIT_HORIZONTAL` |
+| A cut's line, its parts | `LINE_SEGMENTS`, `PUZZLE_PIECE` |
 | Preset, save | `BOOKMARK_SIMPLE`, `FLOPPY_DISK` |
 | Leads to another window | `ARROW_UP_RIGHT` |
-| Warning, error, job, armed | `WARNING`, `WARNING_OCTAGON`, `CIRCLE_NOTCH`, `QUESTION` |
+| Warning, error, information, job, armed | `WARNING`, `WARNING_OCTAGON`, `INFO`, `CIRCLE_NOTCH`, `QUESTION` |
 | Find, keys, settings, help | `MAGNIFYING_GLASS`, `KEYBOARD`, `GEAR_SIX`, `QUESTION_MARK` |
 | The key sheet's tools, window, pointer | `TOOLBOX`, `APP_WINDOW`, `MOUSE` |
 | Zoom | `MAGNIFYING_GLASS_MINUS`, `MAGNIFYING_GLASS_PLUS`, `ARROWS_OUT` |
@@ -361,8 +359,8 @@ models — and keeps its foot in view (`ui::body_and_foot`). Both side cards are
 their inner edge, between a floor and a ceiling; neither folds away. Under the models, standing on the stage's foot, a card of
 its own states time, resin, weight and price in a `figure_grid`, the rest under its
 `details_fold` — or in Preview the layer's exposure, block, cured area and volume — then the
-printer the file goes to, then Slice and send while that printer can take the file, its bar
-over it while it runs, Start print once the file landed; Slice to a file is the square
+printer the file goes to, then Slice and send while that printer can take the file, held
+while it runs, Start print once the file landed; Slice to a file is the square
 beside it, or the primary when nothing can be sent. Every plate at once is in the File menu
 (ADR 0348, 0382).
 
@@ -379,7 +377,7 @@ Everything over the stage is an `egui::Area` anchored to a rectangle by its corn
 the side cards stand the view cube and the home view at the top right
 (`panels/view_cube.rs`), the view tools at the bottom right beside this plate's card
 (`panels/view_column.rs`), and at the bottom centre, clear of the view tools, every notice
-in one stack (`panels/stage_notice.rs`, ADR 0263): the running jobs with their Cancel, and
+in one stack (`panels/stage_notice.rs`, ADR 0263, 0482): every running job with its Cancel, and
 nearest the edge the last message. A failure stays
 there until it is put away; any other message stands for four seconds. There is no status
 line.

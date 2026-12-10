@@ -136,6 +136,7 @@ impl Meeting {
         let edges = (!seam.is_empty()).then(|| EdgeMark {
             edges: seam,
             colour: theme::scene().meets,
+            width: theme::MARK_LINE_W,
         });
         Highlight {
             faces: Vec::new(),

@@ -195,6 +195,8 @@ struct Frame {
     models: Vec<Drawn>,
     /// Where the markers start among `models`: they are drawn after the cap.
     markers_from: usize,
+    /// How many of the first markers are seen through what stands in front of them.
+    seen_through: usize,
     solids: Vec<Drawn>,
     solid_base: u32,
     /// Each object's cut bodies with the object itself, and where the pair's instances
@@ -379,6 +381,7 @@ impl ViewportResources {
             .filter(|_| self.reads_planes && !frame.light)
             .map(|look| look.projection);
         self.frame.markers_from = frame.models.len();
+        self.frame.seen_through = frame.seen_through.min(frame.markers.len());
         let drawn = frame.models.len() + frame.markers.len();
         self.frame.solid_base = drawn as u32;
         self.frame.relief_base = (drawn + frame.solids.len()) as u32;

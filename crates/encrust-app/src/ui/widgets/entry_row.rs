@@ -50,10 +50,15 @@ const ENTRY_INSET: f32 = 14.0;
 const ENTRY_MARKS_INSET: f32 = 16.0;
 const ENTRY_MARK_STEP: f32 = 22.0;
 
-/// A model of the models card, one line tall: an eye that shows and hides it, its name cut
-/// short with the whole on hover, and at its right what `end` draws.
+/// A model of the models card, one line tall: an eye, its stem cut short before the steps that
+/// made it, the whole on hover, and at its right what `end` draws.
 pub struct ModelRow<'a> {
+    /// The whole name, for the tooltip and a screen reader.
     pub name: &'a str,
+    /// The name as the row shows it, cut short before `steps` are.
+    pub stem: &'a str,
+    /// Each step's word and the ink of its kind, first to last.
+    pub steps: &'a [(String, Color32)],
     pub visible: bool,
     pub selected: bool,
     /// The eye's own name for a screen reader: "Show bracket".
@@ -117,27 +122,58 @@ fn model_eye(ui: &mut Ui, rect: egui::Rect, row: &ModelRow<'_>) -> Response {
     response
 }
 
-/// A model's name between `left` and `right`, cut short with its whole on the tooltip.
+/// A model's stem and its steps after it between `left` and `right`: the steps keep their
+/// room and the stem is cut short first, the whole on the tooltip whenever the row shows less.
 fn model_name(ui: &Ui, response: &Response, row: &ModelRow<'_>, (left, right): (f32, f32)) {
     let colors = theme::colors();
-    let ink = if row.visible {
-        colors.text_high
-    } else {
-        colors.text_low
-    };
-    // A row is one line tall, so a name longer than it is cut rather than wrapped over
-    // the row below it; the whole of it is on the tooltip.
-    let mut job =
-        egui::text::LayoutJob::simple_singleline(row.name.to_owned(), theme::label(), ink);
-    job.wrap = egui::text::TextWrapping::truncate_at_width((right - left).max(0.0));
+    let room = (right - left).max(0.0);
     let painter = ui.painter();
-    let name = painter.layout_job(job);
-    let elided = name.elided;
-    let at = egui::pos2(left, response.rect.center().y - name.size().y / 2.0);
-    painter.galley(at, name, ink);
-    if elided {
+    let steps = painter.layout_job(steps_line(row, room));
+    let ink = match row.visible {
+        true => colors.text_high,
+        false => colors.text_low,
+    };
+    let stem = painter.layout_job(one_line(row.stem, ink, (room - steps.size().x).max(0.0)));
+    let elided = stem.elided || steps.elided;
+    let (middle, stem_w) = (response.rect.center().y, stem.size().x);
+    painter.galley(egui::pos2(left, middle - stem.size().y / 2.0), stem, ink);
+    let at = egui::pos2(left + stem_w, middle - steps.size().y / 2.0);
+    painter.galley(at, steps, ink);
+    if elided || row.stem != row.name {
         response.clone().on_hover_text(row.name);
     }
+}
+
+/// The steps of a row on one line, each after a dot, cut with an ellipsis past `width`; a
+/// hidden model's in `text_low` throughout.
+fn steps_line(row: &ModelRow<'_>, width: f32) -> egui::text::LayoutJob {
+    let colors = theme::colors();
+    let mut job = egui::text::LayoutJob::default();
+    for (word, ink) in row.steps {
+        let (dot, ink) = match row.visible {
+            true => (colors.text_mid, *ink),
+            false => (colors.text_low, colors.text_low),
+        };
+        job.append(STEP_DOT, 0.0, text_format(dot));
+        job.append(word, 0.0, text_format(ink));
+    }
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+    job
+}
+
+fn text_format(color: Color32) -> egui::TextFormat {
+    egui::TextFormat::simple(theme::label(), color)
+}
+
+/// What stands before each step: a middle dot, a space either side.
+const STEP_DOT: &str = " \u{b7} ";
+
+/// `text` on one line, cut with an ellipsis past `width`: a row is one line tall, so a
+/// name is cut rather than wrapped over the row below it.
+fn one_line(text: &str, ink: Color32, width: f32) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), theme::label(), ink);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width);
+    job
 }
 
 /// Where a model row's eye is centred from its left, and how wide it is, points.

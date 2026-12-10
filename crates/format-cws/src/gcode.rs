@@ -155,7 +155,7 @@ pub(crate) fn layer_block(job: &PrintJob, index: u32) -> String {
     };
     let exposure_s = job.exposure_of_layer_s(index);
     let height_mm = job.layer_height_mm(index);
-    let settle_s = material.light_off_s() + material.waits.rests_s().iter().sum::<f32>();
+    let settle_s = material.light_off_s() + material.rests_of_layer_s(index).iter().sum::<f32>();
 
     let mut block = format!("{SLICE} {index}\n");
     if exposure_s > 0.0 && pwm > 0 {

@@ -105,8 +105,7 @@ fn sources(root: &Path) -> Result<Vec<String>> {
 fn relative(root: &Path, path: &Path) -> Option<String> {
     let absolute = fs::canonicalize(path).ok()?;
     let rel = absolute.strip_prefix(root).ok()?;
-    let rel: Vec<_> = rel.iter().map(|part| part.to_string_lossy()).collect();
-    let rel = rel.join("/");
+    let rel = crate::slashed(rel);
     let extension = absolute
         .extension()
         .and_then(|extension| extension.to_str());

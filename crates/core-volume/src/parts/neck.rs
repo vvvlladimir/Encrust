@@ -15,7 +15,7 @@ use crate::grid::{VoxelGrid, index_in_tile, tile_of};
 use crate::hollow::MIN_WALL_MM;
 use crate::sdf::{Quantised, Sdf, TILE_VALUES, encode};
 
-use super::pieces::{nest, shells};
+use super::cutter::{PartedOff, cut_sorted, parted, solid_of, split_by};
 
 mod inside;
 
@@ -56,14 +56,6 @@ const VOTES: usize = 4096;
 
 const UNREACHED: u32 = u32::MAX;
 const OUTSIDE: u32 = u32::MAX - 1;
-
-/// A model cut in two where the part a point is on joins the rest.
-#[derive(Debug, Clone, Default)]
-pub struct PartedOff {
-    /// The side the point is on.
-    pub part: Mesh,
-    pub rest: Mesh,
-}
 
 /// Cuts `mesh` flat across the narrowest join between the part `at` is on and the rest
 /// of it, in the coordinates `mesh` is in; see `docs/design/parts.md`.
@@ -126,20 +118,13 @@ fn cut_at_neck(body: &Solid, wave: &Wave, level: usize) -> Result<PartedOff, Vol
     Err(VolumeError::NoNeck)
 }
 
-fn solid_of(mesh: &Mesh) -> Result<Solid, VolumeError> {
-    Ok(Solid::new(mesh)?)
-}
-
 /// `body` parted along the gap round the piece the wave filled, where no material the
 /// finest lattice can see joins it to the rest: whatever does is thinner than printing
 /// holds together.
 fn cut_out(body: &Solid, wave: &Wave, cancel: Cancel<'_>) -> Result<PartedOff, VolumeError> {
     let cutter = occupied_surface(wave.lattice.grid, &wave.grown_into_gap(), cancel)?;
-    let cutter = solid_of(&cutter)?;
-    let (part, rest) = rayon::join(|| body.intersection(&cutter), || body.difference(&cutter));
-    let part = part?.mesh();
-    let rest = rest?.mesh();
-    parted(part, rest)
+    let (part, rest) = split_by(body, &solid_of(&cutter)?)?;
+    parted(part, rest, &VolumeError::NoNeck)
 }
 
 /// The closed surface round `voxels`, half a voxel past their outermost centres.
@@ -562,8 +547,7 @@ fn neck(counts: &[usize]) -> Option<usize> {
 }
 
 /// `body` cut by the flat face of a box `half_mm` either way of the section, its pieces
-/// sorted to the part or the rest by what the closed-off wave reached, and each side
-/// made whole again where the box's other faces went through it.
+/// sorted to the part or the rest by what the closed-off wave reached.
 fn cut(
     body: &Solid,
     wave: &Wave,
@@ -577,73 +561,15 @@ fn cut(
         section.centre + depth,
         [across * half_mm, along * half_mm, depth],
     );
-    let cutter = Solid::new(&cutter)?;
-    let (inside, outside) = rayon::join(|| body.intersection(&cutter), || body.difference(&cutter));
-    let inside = inside?.mesh();
-    let outside = outside?.mesh();
-    let ((part_in, rest_in), (part_out, rest_out)) = rayon::join(
-        || sorted(&inside, true, wave, section, reached),
-        || sorted(&outside, false, wave, section, reached),
-    );
-    let (part, rest) = rayon::join(
-        || whole(body, [&part_in, &part_out], [&rest_in, &rest_out]),
-        || whole(body, [&rest_in, &rest_out], [&part_in, &part_out]),
-    );
-    parted(part?, rest?)
-}
-
-/// One side from its pieces inside and outside the box: the one piece where the other is
-/// empty, otherwise `body` less the other side's pieces.
-///
-/// Never their union: the two meet across a face of the box, and an exact union of solids
-/// touching over a face can keep both copies of it inside the side.
-fn whole(body: &Solid, pieces: [&Mesh; 2], other: [&Mesh; 2]) -> Result<Mesh, VolumeError> {
-    match pieces {
-        [inside, outside] if inside.faces.is_empty() => return Ok(outside.clone()),
-        [inside, outside] if outside.faces.is_empty() => return Ok(inside.clone()),
-        _ => {}
-    }
-    let mut other = other.into_iter().filter(|piece| !piece.faces.is_empty());
-    let Some(first) = other.next() else {
-        return Err(VolumeError::NoNeck);
-    };
-    let mut left = body.difference(&solid_of(first)?)?;
-    for piece in other {
-        left = left.difference(&solid_of(piece)?)?;
-    }
-    Ok(left.mesh())
-}
-
-fn parted(part: Mesh, rest: Mesh) -> Result<PartedOff, VolumeError> {
-    if part.faces.is_empty() || rest.faces.is_empty() {
-        return Err(VolumeError::NoNeck);
-    }
-    Ok(PartedOff { part, rest })
-}
-
-/// The bodies of `mesh` split into those of the part and those of the rest. A body with
-/// nothing to go by is the part's where it came from inside the cutter.
-fn sorted(
-    mesh: &Mesh,
-    in_cutter: bool,
-    wave: &Wave,
-    section: &Section,
-    reached: &[bool],
-) -> (Mesh, Mesh) {
-    let (mut part, mut rest) = (Mesh::default(), Mesh::default());
-    for body in nest(shells(mesh)) {
-        let (on_part, on_rest) = votes(&body.mesh, wave, section, reached);
-        let is_part = match on_part.cmp(&on_rest) {
+    // A body with nothing to go by is the part's where it came from inside the cutter.
+    let is_part = |mesh: &Mesh, in_cutter: bool| {
+        let (on_part, on_rest) = votes(mesh, wave, section, reached);
+        match on_part.cmp(&on_rest) {
             std::cmp::Ordering::Equal => in_cutter,
             order => order.is_gt(),
-        };
-        if is_part {
-            part.append(&body.mesh);
-        } else {
-            rest.append(&body.mesh);
         }
-    }
-    (part, rest)
+    };
+    cut_sorted(body, &cutter, is_part, &VolumeError::NoNeck)
 }
 
 /// How many of up to `VOTES` of `mesh`'s vertices off the cut lie by a lattice point the

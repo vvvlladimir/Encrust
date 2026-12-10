@@ -52,6 +52,9 @@ pub struct Palette {
     pub ok_wash: Color32,
     /// Transform field letters, in the CAD convention X red, Y green, Z blue.
     pub axis: [Color32; 3],
+    /// What a piece is, after its name in the models card: a cut's half or part, a dowel, a
+    /// plug. Greys a little apart in hue, so they sort without calling for the eye.
+    pub piece_ink: [Color32; 3],
     /// A picked model: the part of a support the pointer has hold of, the row of a
     /// selected model, and the tally that counts them.
     pub picked: Color32,
@@ -96,6 +99,11 @@ pub(super) const DARK: Palette = Palette {
         Color32::from_rgb(0x5f, 0xbf, 0x62),
         Color32::from_rgb(0x4f, 0x9c, 0xff),
     ],
+    piece_ink: [
+        Color32::from_rgb(0x9f, 0xab, 0xbb),
+        Color32::from_rgb(0xa3, 0xb0, 0x9c),
+        Color32::from_rgb(0xb5, 0xa5, 0xb3),
+    ],
     picked: Color32::from_rgb(0xff, 0xb1, 0x84),
     picked_wash: Color32::from_rgba_unmultiplied_const(0xf2, 0x76, 0x3a, 26),
     knob: Color32::from_rgb(0xef, 0xeb, 0xe5),
@@ -133,6 +141,11 @@ pub(super) const LIGHT: Palette = Palette {
         Color32::from_rgb(0xcf, 0x3f, 0x37),
         Color32::from_rgb(0x2f, 0x8f, 0x35),
         Color32::from_rgb(0x2a, 0x74, 0xd9),
+    ],
+    piece_ink: [
+        Color32::from_rgb(0x47, 0x5a, 0x72),
+        Color32::from_rgb(0x4d, 0x5e, 0x45),
+        Color32::from_rgb(0x66, 0x50, 0x6a),
     ],
     picked: Color32::from_rgb(0xb0, 0x45, 0x12),
     picked_wash: Color32::from_rgba_unmultiplied_const(0xec, 0x6b, 0x2d, 23),

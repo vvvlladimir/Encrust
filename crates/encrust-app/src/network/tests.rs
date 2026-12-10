@@ -366,7 +366,7 @@ fn only_a_file_the_window_wrote_for_itself_is_temporary() {
 #[test]
 fn sending_without_a_destination_starts_nothing() {
     let mut network = Network::default();
-    network.send(temporary_path("model.goo"), true, &mut Status::default());
+    network.send(temporary_path("model.goo"), true);
     assert!(network.job.is_none());
 }
 

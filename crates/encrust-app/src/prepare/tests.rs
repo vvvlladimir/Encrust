@@ -393,8 +393,11 @@ fn auto_orient_waits_while_prepare_runs() {
         !bench.tools.orient.is_running(),
         "the tool's own run is not started"
     );
-    let why = Status::Info(tr!("prepare-running-why"));
-    assert_eq!(bench.machine.status, why);
+    let why = Status::Error(tr!("prepare-running-why"));
+    assert_eq!(
+        bench.machine.status, why,
+        "a refusal is a failure, so Prepare's card does not hold it back"
+    );
 }
 
 #[test]

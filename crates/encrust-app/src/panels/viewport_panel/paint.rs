@@ -63,6 +63,9 @@ fn brush(ui: &egui::Ui, window: &Window) -> (Scalar, egui::Color32) {
     if *window.tool == Tool::Relief {
         return (window.tools.relief.state.brush_radius_mm, erasing(alt));
     }
+    if super::cut_parts::brushes(window) {
+        return (window.tools.cut.state.brush_radius_mm, erasing(alt));
+    }
     if *window.tool == Tool::Repair {
         return (window.tools.repair.state.brush_radius_mm, erasing(alt));
     }
@@ -86,6 +89,9 @@ pub(super) fn paint_stroke(
     pointer: &Pointer,
 ) -> bool {
     refresh_shown(window);
+    if super::cut_parts::brushes(window) {
+        return super::cut_parts::stroke(ui, window, viewport, pointer);
+    }
     if *window.tool == Tool::Relief {
         return relief_stroke(ui, window, viewport, pointer);
     }
@@ -140,7 +146,7 @@ pub(super) fn paint_stroke(
 
 /// Where the brush is put down along a drag from `from` to `to`: a drag moves further in
 /// one frame than the brush is wide, so the stroke follows the line the cursor drew.
-fn daubs(from: Vec2, to: Vec2) -> impl Iterator<Item = egui::Pos2> {
+pub(super) fn daubs(from: Vec2, to: Vec2) -> impl Iterator<Item = egui::Pos2> {
     let steps = (from.distance(to) / DAUB_STEP_POINTS).ceil().max(1.0) as u32;
     (1..=steps).map(move |step| {
         let along = from.lerp(to, step as f32 / steps as f32);

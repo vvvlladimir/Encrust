@@ -47,7 +47,7 @@ fn a_triangle_with_no_area_is_flipped_into_the_one_beside_it() {
     ];
     let mut triangles = [[0, 1, 2], [0, 2, 3]];
 
-    flip_flat(&mut triangles, &flat);
+    flip_folded(&mut triangles, |triangle| flat_corner(triangle, &flat));
 
     for triangle in &triangles {
         let points = triangle.map(|corner| flat[corner as usize]);

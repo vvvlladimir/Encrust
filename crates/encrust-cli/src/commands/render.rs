@@ -6,7 +6,7 @@ use anyhow::{Context, Result, bail};
 use core_edit::ObjectId;
 use core_engine::Model;
 use core_geometry::Vec3;
-use core_thumbnail::{Marker, Part, Rendered, Rgb, ThumbnailSettings, View, render_view};
+use core_thumbnail::{Look, Marker, Part, Rendered, Rgb, ThumbnailSettings, View, render_view};
 use serde::Serialize;
 
 use crate::args::JobArgs;
@@ -62,6 +62,18 @@ fn shown(job: &JobArgs, models: Vec<Model>, ids: &[ObjectId]) -> Result<Vec<Mode
 /// What a marker is drawn in: orange reads on the dark background and on the blue model.
 const MARK: Rgb = [0xFF, 0x7A, 0x1A];
 
+/// What each object is drawn in after `--parts`, in turn, so neighbouring parts read apart.
+const PART_TINTS: [Rgb; 8] = [
+    [0x86, 0xAB, 0xBB],
+    [0xE0, 0x9F, 0x5A],
+    [0x8F, 0xC0, 0x7A],
+    [0xC9, 0x7C, 0xB8],
+    [0xE5, 0xD0, 0x6A],
+    [0x6F, 0x8F, 0xD8],
+    [0xD8, 0x6F, 0x6F],
+    [0x6A, 0xC8, 0xB8],
+];
+
 impl RenderCommand {
     pub fn run(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         self.plate.check()?;
@@ -75,10 +87,15 @@ impl RenderCommand {
         }
         let models = drilled(shown(&self.job, staged.models, &staged.model_ids)?, stop)?;
         let placed = core_engine::parts(&models);
+        let mut tints = PART_TINTS.iter().cycle();
+        let parted = self.job.model.parts.is_some() || self.job.model.parts_loops.is_some();
         let parts: Vec<Part<'_>> = placed
             .iter()
             .map(|(mesh, transform, look)| Part {
-                look: *look,
+                look: match look {
+                    Look::Model if parted => tints.next().map_or(*look, |tint| Look::Tinted(*tint)),
+                    _ => *look,
+                },
                 ..Part::new(mesh, *transform)
             })
             .collect();

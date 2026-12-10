@@ -1,6 +1,6 @@
 use super::import_summary::{ImportSummary, Mapped};
 use super::support_surface::SupportShell;
-use super::{ObjectId, Scene, Shaped, ShownPatch};
+use super::{ModelName, ObjectId, Scene, Shaped, ShownPatch};
 use crate::drain::{PlugsLaid, Traps};
 use crate::drilling::{PrintedSupports, SupportsUnder};
 use core_engine::project::HollowState;
@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 #[derive(Debug, Clone)]
 pub struct SceneObject {
     pub id: ObjectId,
-    pub name: String,
+    pub name: ModelName,
     /// Which plate of the project this stands on; see `docs/decisions/0098`.
     pub plate: u32,
     pub mesh: Arc<Mesh>,
@@ -121,7 +121,7 @@ impl PlacedBounds {
 #[derive(Debug, Clone)]
 pub struct Taken {
     pub id: ObjectId,
-    pub name: String,
+    pub name: ModelName,
     /// The plate it stood on, which is where what replaces it goes down.
     pub plate: u32,
     pub(super) mesh: Arc<Mesh>,
@@ -142,11 +142,14 @@ impl Taken {
     /// Whether the model is still on the plate as it was taken. A new project reuses ids,
     /// so the mesh itself is compared, not only the id.
     pub fn is_current(&self, scene: &Scene) -> bool {
-        scene.get(self.id).is_some_and(|object| {
-            self.is_model(object)
-                && object.transform == self.transform
-                && object.plate == self.plate
-        })
+        scene
+            .get(self.id)
+            .is_some_and(|object| self.stands_as(object))
+    }
+
+    /// Whether `object` is the model taken, standing where it was on the same plate.
+    pub fn stands_as(&self, object: &SceneObject) -> bool {
+        self.is_model(object) && object.transform == self.transform && object.plate == self.plate
     }
 
     /// Whether `object` still stands turned and sized as the model was taken: what a job
@@ -162,6 +165,11 @@ impl Taken {
 }
 
 impl SceneObject {
+    /// `point` in the model's own coordinates; `None` for a model scaled flat.
+    pub fn local(&self, point: Vec3) -> Option<Vec3> {
+        Some(self.transform.inverse_matrix()?.transform_point3(point))
+    }
+
     /// The mesh the model's cuts are taken out of: its shell once hollowed.
     pub fn uncut(&self) -> &Arc<Mesh> {
         self.hollow.shell().unwrap_or(&self.mesh)

@@ -3,20 +3,23 @@
 
 use std::sync::Arc;
 
-use core_geometry::{Mesh, Scalar, Transform, Vec3};
-use core_volume::{CUT_WEIGHT, Channel, DrainHole, Drilled, MOUTH_LIFT_MM, drill};
+use core_geometry::{Mesh, Transform};
+use core_volume::{CUT_WEIGHT, Drilled, drill};
 use egui::Color32;
 
-use crate::relief::Textures;
-use crate::render::gpu::{
-    CutDraw, DrainCut, MAX_CUTS, MAX_POCKETS, ModelDraw, ReliefDraw, TrapBox,
-};
+use crate::highlight::Painted;
+use crate::render::gpu::{CutDraw, DrainCut, MAX_POCKETS, ModelDraw, ReliefDraw, TrapBox};
 use crate::render::lod::Light;
 use crate::render::vertex::{ModelInstance, NOT_MARKED};
-use crate::scene::{Mapped, ObjectId, Scene, SceneObject};
+use crate::scene::{Mapped, Scene, SceneObject};
 use crate::ui::theme;
 
-use super::{GROUP_PULL, Ghost, GhostShape};
+use super::{GROUP_PULL, Ghost, GhostShape, Shading, marking};
+
+mod holes;
+
+pub(crate) use holes::cuts_of;
+use holes::pockets_of;
 
 /// What `object` is drawn as: its shell or its own mesh, or a lighter level of that.
 fn shown(object: &SceneObject, light: Option<&Light>) -> Arc<Mesh> {
@@ -27,11 +30,21 @@ fn shown(object: &SceneObject, light: Option<&Light>) -> Arc<Mesh> {
         .clone()
 }
 
+/// What a model's surface is drawn with.
+#[derive(Clone, Copy)]
+enum Skin<'a> {
+    Plain,
+    Textured(&'a Arc<Mapped>),
+    Painted(&'a Painted),
+}
+
 /// What the objects on the plate come to on the GPU, gathered one object at a time.
 #[derive(Default)]
 pub(super) struct Draws {
     pub(super) models: Vec<ModelDraw>,
     pub(super) markers: Vec<ModelDraw>,
+    /// How many of the first `markers` are seen through the models.
+    pub(super) seen_through: usize,
     pub(super) solids: Vec<ModelDraw>,
     pub(super) cuts: Vec<DrainCut>,
     pub(super) cut_surfaces: Vec<CutDraw>,
@@ -40,17 +53,18 @@ pub(super) struct Draws {
 }
 
 impl Draws {
-    /// `mark` is the overhang wash or `NOT_MARKED`; `light` the lighter levels, `stand_in` a
-    /// mesh one model is drawn as, `resin` the render view's colour for models and supports.
-    pub(super) fn of(
-        scene: &Scene,
-        mark: f32,
-        textures: Option<&Textures>,
-        hidden: &[bool],
-        light: Option<&Light>,
-        stand_in: Option<(ObjectId, &Arc<Mesh>)>,
-        resin: Option<Color32>,
-    ) -> Self {
+    /// `scene`'s models and supports as `shading` paints them, its ghosts left out.
+    pub(super) fn of(scene: &Scene, shading: &Shading<'_>) -> Self {
+        let &Shading {
+            textures,
+            light,
+            stand_in,
+            painted,
+            hidden_groups: hidden,
+            ..
+        } = shading;
+        let mark = shading.overhang_deg.map_or(NOT_MARKED, marking);
+        let resin = shading.print_look.map(|look| look.resin);
         let mut draws = Self::default();
         for object in scene.printable(scene.active_plate()) {
             let colour = resin.unwrap_or_else(|| {
@@ -62,12 +76,22 @@ impl Draws {
                 continue;
             }
             let texture = textures.and_then(|textures| textures.get(&object.id));
-            // A texture is mapped onto the model's own faces, so its holes stay shader cuts.
-            let (shown, drilled) = match texture {
-                Some(_) => (Arc::clone(object.uncut()), None),
-                None => (shown(object, light), object.hollow.drilled(object.uncut())),
+            let painted = painted.filter(|painted| painted.id == object.id);
+            let skin = match (texture, painted) {
+                (Some(mapped), _) => Skin::Textured(mapped),
+                (None, Some(painted)) => Skin::Painted(painted),
+                (None, None) => Skin::Plain,
             };
-            draws.model(object, &shown, colour, mark, texture, drilled);
+            let (shown, drilled) = match skin {
+                Skin::Plain => (shown(object, light), object.hollow.drilled(object.uncut())),
+                Skin::Painted(painted) if painted.drilled => {
+                    let drilled = object.hollow.drilled(object.uncut());
+                    (Arc::clone(object.printed()), drilled)
+                }
+                // Laid on the model's own faces, so its holes stay shader cuts.
+                _ => (Arc::clone(object.uncut()), None),
+            };
+            draws.model(object, &shown, colour, mark, skin, drilled);
             draws.hollowing(object, &shown, colour, drilled);
             draws.supports(object, hidden, resin);
             if let Some(patch) = object.shown_patch.mesh() {
@@ -91,6 +115,12 @@ impl Draws {
         match &ghost.shape {
             GhostShape::Body { mesh, transform } => {
                 self.marker(Arc::clone(mesh), *transform, ghost.colour);
+            }
+            GhostShape::Inside { mesh } => {
+                let instance = ModelInstance::new(Transform::default(), ghost.colour, NOT_MARKED);
+                let draw = ModelDraw::whole(Arc::clone(mesh), instance);
+                self.markers.insert(self.seen_through, draw);
+                self.seen_through += 1;
             }
             GhostShape::Hole { id, hole, into } => {
                 let Some(object) = scene.get(*id) else {
@@ -127,7 +157,7 @@ impl Draws {
         shown: &Arc<Mesh>,
         colour: Color32,
         mark: f32,
-        texture: Option<&Arc<Mapped>>,
+        skin: Skin<'_>,
         drilled: Option<&Drilled>,
     ) {
         // A model drilled exactly carries its holes as faces; until then the shader cuts them.
@@ -144,17 +174,23 @@ impl Draws {
             None => object.hollow.cavity_faces(),
         };
         let instance = ModelInstance::new(object.transform, colour, mark);
-        match texture {
+        match skin {
             // The map is indexed by the model's own faces, so a hollowed model is drawn as
             // its outer surface while it carries a texture: the cavity is not pressed.
-            Some(mapped) => self.reliefs.push(ReliefDraw {
+            Skin::Textured(mapped) => self.reliefs.push(ReliefDraw {
                 mesh: Arc::clone(&object.mesh),
                 mapped: Arc::clone(mapped),
                 instance,
             }),
+            Skin::Painted(painted) => {
+                self.models.extend(painted.patches.iter().map(|patch| {
+                    let instance = ModelInstance::new(patch.transform, patch.colour, mark);
+                    ModelDraw::whole(Arc::clone(&patch.mesh), instance)
+                }));
+            }
             // The cavity's own faces are declared even while nothing is trapped in it, so
             // that the frame which does paint them finds the mesh already cut to suit.
-            None => self.models.push(match cavity {
+            Skin::Plain => self.models.push(match cavity {
                 Some(cavity) if Arc::ptr_eq(shown, &mesh) => {
                     ModelDraw::whole_around(Arc::clone(&mesh), cavity, instance)
                 }
@@ -309,109 +345,6 @@ impl Draws {
             ModelInstance::new(transform, theme::scene().section_cap, NOT_MARKED),
         ));
     }
-}
-
-/// The holes and channels of one model, in plate millimetres, ready for the shader.
-///
-/// A channel is handed over a leg at a time with its mitres, the same prism `core-volume`
-/// meshes it as. Past `MAX_CUTS` a plate is drawn with its later holes uncut.
-pub(crate) fn cuts_of(
-    drains: &[DrainHole],
-    channels: &[Channel],
-    transform: Transform,
-) -> Vec<DrainCut> {
-    let matrix = transform.to_matrix();
-    let smallest = transform.least_scale();
-    let place = |point: Vec3, radius_mm: Scalar| {
-        let at = matrix.transform_point3(point);
-        [at.x, at.y, at.z, radius_mm * smallest]
-    };
-
-    let mut cuts = Vec::new();
-    for hole in drains {
-        let Some(axis) = hole.axis.try_normalize() else {
-            continue;
-        };
-        let radius = hole.diameter_mm / 2.0;
-        cuts.push(DrainCut {
-            mouth: place(hole.at - axis * hole.lift_mm.max(MOUTH_LIFT_MM), radius),
-            tip: place(hole.at + axis * hole.depth_mm, radius * hole.taper),
-            corner: corner_of(hole.corner(), hole.axis, transform),
-            ..DrainCut::default()
-        });
-    }
-    for channel in channels {
-        let radius = channel.diameter_mm / 2.0;
-        let sides = channel.shape.corners();
-        for leg in channel.legs() {
-            let axis = leg.to - leg.from;
-            let mut cut = DrainCut {
-                mouth: place(leg.from, radius),
-                tip: place(leg.to, radius),
-                corner: corner_of(sides.map(|sides| (leg.corner, sides)), axis, transform),
-                start: mitre_of(leg.start, transform),
-                end: mitre_of(leg.end, transform),
-            };
-            // A channel is open at both ends, which the shader reads off the sign of the far
-            // radius; its legs meet at their mitres.
-            cut.tip[3] = -cut.tip[3];
-            cuts.push(cut);
-        }
-    }
-    cuts.truncate(MAX_CUTS);
-    cuts
-}
-
-/// A channel leg's mitre plane carried onto the plate: a plane's normal goes by the inverse
-/// transpose; all zero for an end that opens.
-fn mitre_of(normal: Option<Vec3>, transform: Transform) -> [f32; 4] {
-    let Some(placed) =
-        normal.and_then(|normal| (transform.normal_matrix() * normal).try_normalize())
-    else {
-        return [0.0; 4];
-    };
-    [placed.x, placed.y, placed.z, 1.0]
-}
-
-/// A polygonal cut's first corner about `axis` carried onto the plate, square to the axis
-/// there, and its sides; all zero for a round one, which the shader cuts as a circle.
-fn corner_of(corner: Option<(Vec3, usize)>, axis: Vec3, transform: Transform) -> [f32; 4] {
-    let linear = transform.linear();
-    let Some((corner, sides)) = corner else {
-        return [0.0; 4];
-    };
-    let axis = (linear * axis).normalize_or_zero();
-    let placed = linear * corner;
-    let Some(across) = (placed - axis * placed.dot(axis)).try_normalize() else {
-        return [0.0; 4];
-    };
-    [across.x, across.y, across.z, sides as f32]
-}
-
-/// The boxes of the pockets found in one model, carried onto the plate: a pocket travels
-/// with the model it was found in, the way a hole does.
-fn pockets_of(found: &[core_supports::Trapped], transform: Transform) -> Vec<TrapBox> {
-    let matrix = transform.to_matrix();
-    found
-        .iter()
-        .map(|pocket| {
-            let mut placed = core_geometry::Aabb::new(
-                matrix.transform_point3(pocket.bounds.mins),
-                matrix.transform_point3(pocket.bounds.mins),
-            );
-            for index in 1..8 {
-                let pick = |axis: usize| match index >> axis & 1 {
-                    0 => pocket.bounds.mins[axis],
-                    _ => pocket.bounds.maxs[axis],
-                };
-                placed.take_point(matrix.transform_point3(Vec3::new(pick(0), pick(1), pick(2))));
-            }
-            TrapBox {
-                low: placed.mins.extend(0.0).to_array(),
-                high: placed.maxs.extend(0.0).to_array(),
-            }
-        })
-        .collect()
 }
 
 pub(super) fn color_for(selected: bool, sound: bool) -> Color32 {

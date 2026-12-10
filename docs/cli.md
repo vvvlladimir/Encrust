@@ -90,7 +90,7 @@ One page a topic; read the one the task names.
 | [Printers on the network](cli/network.md) | `printer` |
 | [Batch](cli/batch.md) | `batch` |
 | [`encrust serve` and `encrust-mcp`](cli/serve-and-mcp.md) | the long-running server and the chat client's tools |
-| [The labs](cli/labs.md) | `hollow-lab`, `orient-lab`, `support-lab`, `agent-lab` |
+| [The labs](cli/labs.md) | `hollow-lab`, `joint-lab`, `orient-lab`, `support-lab`, `agent-lab` |
 
 ## The window
 

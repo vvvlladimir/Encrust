@@ -8,6 +8,11 @@ impl Scene {
         self.selected.last().copied()
     }
 
+    /// The selected object, while it shows.
+    pub fn selected_shown(&self) -> Option<&SceneObject> {
+        self.get(self.selected()?).filter(|object| object.visible)
+    }
+
     /// Everything picked, in the order it was picked.
     pub fn selection(&self) -> &[ObjectId] {
         &self.selected

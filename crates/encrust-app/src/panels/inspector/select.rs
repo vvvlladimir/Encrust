@@ -6,7 +6,7 @@ use crate::ui::{describe, icon, secondary_button, section};
 pub fn fact(doc: &Doc) -> Option<String> {
     match doc.scene.selection() {
         [] => None,
-        [id] => doc.scene.get(*id).map(|object| object.name.clone()),
+        [id] => doc.scene.get(*id).map(|object| object.name.title()),
         picked => Some(tr!("models-selected", count = picked.len())),
     }
 }

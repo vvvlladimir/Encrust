@@ -89,8 +89,17 @@ pub fn extrude(
 
 /// `count` unit directions evenly round a circle, anticlockwise from +x.
 pub fn turns(count: usize) -> impl Iterator<Item = Vec2> {
-    (0..count)
-        .map(move |step| Vec2::from_angle(std::f32::consts::TAU * step as Scalar / count as Scalar))
+    (0..count).map(move |step| {
+        let (sin, cos) = sin_cos_of_turn(step as f64 / count as f64);
+        Vec2::new(cos, sin)
+    })
+}
+
+/// Sine and cosine of `share` of a full turn, worked in f64 so every platform's libm rounds
+/// them to the same f32 bits; a single-precision `sin_cos` differs by an ulp between them.
+fn sin_cos_of_turn(share: f64) -> (Scalar, Scalar) {
+    let (sin, cos) = (std::f64::consts::TAU * share).sin_cos();
+    (sin as Scalar, cos as Scalar)
 }
 
 /// A round bar of `radius` from `from` to `to`, its round side cut into `segments` flats.
@@ -146,11 +155,9 @@ pub fn revolve(base: Vec3, axis: Vec3, rings: &[(Scalar, Scalar)], outline: &[Ve
 pub fn ball(centre: Vec3, radius: Scalar, rings: usize, segments: usize) -> Mesh {
     let mut vertices = vec![centre + Vec3::Z * radius];
     for ring in 1..rings {
-        let theta = std::f32::consts::PI * ring as Scalar / rings as Scalar;
-        let (sin_theta, cos_theta) = theta.sin_cos();
+        let (sin_theta, cos_theta) = sin_cos_of_turn(ring as f64 / (2 * rings) as f64);
         for segment in 0..segments {
-            let phi = std::f32::consts::TAU * segment as Scalar / segments as Scalar;
-            let (sin_phi, cos_phi) = phi.sin_cos();
+            let (sin_phi, cos_phi) = sin_cos_of_turn(segment as f64 / segments as f64);
             vertices.push(
                 centre + radius * Vec3::new(sin_theta * cos_phi, sin_theta * sin_phi, cos_theta),
             );
@@ -174,6 +181,28 @@ pub fn ball(centre: Vec3, radius: Scalar, rings: usize, segments: usize) -> Mesh
         }
     }
     Mesh::new(vertices, faces)
+}
+
+/// `mesh` with every vertex moved up to `by_mm` along each axis, by a hash of its index and
+/// `seed`: no two faces alike, as a sculpt's are, and the same bits on every platform.
+pub fn roughened(mut mesh: Mesh, by_mm: Scalar, seed: u32) -> Mesh {
+    for (index, vertex) in mesh.vertices.iter_mut().enumerate() {
+        let offset = [0u32, 1, 2].map(|axis| {
+            let share = mixed(index as u32 ^ seed.rotate_left(11) ^ axis.rotate_left(22));
+            (share as Scalar / u32::MAX as Scalar * 2.0 - 1.0) * by_mm
+        });
+        *vertex += Vec3::from_array(offset);
+    }
+    mesh
+}
+
+/// A 32-bit integer finaliser: every input bit flips each output bit about half the time.
+fn mixed(mut x: u32) -> u32 {
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7FEB_352D);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x846C_A68B);
+    x ^ (x >> 16)
 }
 
 /// The most flats a circle is given, however fine the tolerance asked: a tolerance under
@@ -272,5 +301,20 @@ mod tests {
         let step = std::f32::consts::TAU / coarse as Scalar;
         let sag = 10.0 * (1.0 - (step / 2.0).cos());
         assert!(sag <= 0.5, "{coarse} flats sag {sag} mm off a 10 mm circle");
+    }
+
+    #[test]
+    fn a_roughened_ball_keeps_its_faces_and_moves_no_vertex_past_the_bound() {
+        let smooth = ball(Vec3::ZERO, 10.0, 16, 24);
+        let rough = roughened(smooth.clone(), 0.05, 7);
+        assert_eq!(rough.faces, smooth.faces);
+        let moved = (smooth.vertices.iter().zip(&rough.vertices))
+            .map(|(before, after)| (*after - *before).abs().max_element());
+        let (most, least) = moved.fold((0.0, Scalar::MAX), |(most, least), by| {
+            (by.max(most), by.min(least))
+        });
+        assert!(most <= 0.05 + 1e-6, "a vertex moved {most} mm, past 0.05");
+        assert!(least > 0.0, "every vertex moves");
+        assert_ne!(roughened(smooth, 0.05, 8).vertices, rough.vertices);
     }
 }

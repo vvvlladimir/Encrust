@@ -344,6 +344,27 @@ fn a_version_four_file_states_the_resins_buffer_over_the_machines() {
 }
 
 #[test]
+fn a_buffer_switched_off_is_written_as_nothing_at_all() {
+    let off = Buffer {
+        enabled: false,
+        height_mm: 0.7,
+        speed_mm_min: 60.0,
+        light_off_delay_s: 0.35,
+    };
+    let mut job = job(1);
+    job.printer.buffer = Some(off);
+    let mut source = Cursor::new(write_v4(&job, &[layer()], 10.0));
+    let opened = CxdlpV4Reader
+        .open(&mut source)
+        .expect("what we wrote is one of these");
+    assert_eq!(
+        opened.facts().stated.buffer,
+        Some(Buffer::default()),
+        "the maker's slicer zeroes every buffer field while it is off"
+    );
+}
+
+#[test]
 fn both_revisions_read_back_the_thumbnail_they_were_written_with() {
     let job = PrintJob {
         thumbnail: Some(Thumbnail::filled(8, 8, [255, 0, 0])),

@@ -29,11 +29,13 @@ panel `printerinfo.resolutionx` and `resolutiony`.
 | `exposure_s`, `bottom_exposure_s` | `print.normalexposuretime`, `bottomlayerexposuretime` | s; the first is required |
 | `transition_layers` | `print.transitionlayercount` | `transitionlayertype` 0 is linear, the only ramp we have |
 | `waits.mode` | `print.printwaitmode` | 0 rests, 1 holds the light off |
-| `waits.*` | `print.normalresttimebeforelift`, `…afterlift`, `…afterretract` | s; the `bottom…` twins are dropped, as in ADR 0293 |
+| `waits.*` | `print.normalresttimebeforelift`, `…afterlift`, `…afterretract` | s |
+| `waits.bottom.*` | not read: the maker's writer rests the bottom block as every other, whatever `print.bottomresttime*` say (ADR 0479) | |
 | `light_off_delay_s` | `print.lightofftime` | s |
 | `lift_distance_mm`, bottom | `print.normallayerliftheight`, `bottomlayerliftheight` | mm; also our retract distance |
 | `lift_speed_mm_min`, bottom | `print.normallayerliftspeed`, `bottomlayerliftspeed` | mm/min |
 | `retract_speed_mm_min`, bottom | `print.normallayerdropspeed`, `bottomlayerdropspeed` | mm/min |
+| `second_stage.*` | `print.normallayerliftheight2`, `…liftspeed2`, `…dropheight2`, `…dropspeed2`, and their `bottom…` | mm, mm/min; a stage the file leaves out moves nowhere |
 | `light_pwm`, bottom | `advanced.normallightintensitypwm`, `bottomlightintensitypwm` | 0–255 |
 | `compensation.shrink_*_pct` | `advanced.compensation_x/y/z` | %, on with `enable_scale_compensation` |
 | `hole_offset_mm`, `outer_offset_mm` | `advanced.innercircleoffset`, `outtercircleoffset` | mm, on with `binnerouttercircleoffsetenable` |
@@ -42,8 +44,7 @@ panel `printerinfo.resolutionx` and `resolutiony`.
 | `layer_time_s` | `advanced.layerprinttime` | s, only with `bprinttimecompensationenable` |
 
 A machine that peels on its own side, a tilting vat, states its layer height as the lift and
-0.05 mm/min as every speed; the bounds drop them. The second stage of a two-stage peel
-(`…liftheight2`, `…speed2`, `…dropheight2`) has no place in a resin and is not read.
+0.05 mm/min as every speed; the bounds drop them.
 
 ## Material `.ini`
 

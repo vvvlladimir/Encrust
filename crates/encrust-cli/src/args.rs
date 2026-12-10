@@ -218,7 +218,7 @@ pub struct TransformArgs {
     #[arg(long, value_name = "S", value_parser = parse_scale, allow_hyphen_values = true)]
     pub scale: Option<Vec3>,
 
-    /// Centre the model on the plate and sit it on z = 0.
+    /// Centre the model on the plate, inside its inset, and sit it on z = 0.
     #[arg(long)]
     pub center: bool,
 

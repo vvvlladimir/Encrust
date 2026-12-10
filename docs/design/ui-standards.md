@@ -108,9 +108,10 @@ an unknown one is ignored. A setting applies as it changes: no Apply, no OK.
 
 ## Feedback
 
-- A job's progress and Cancel stand in the notice stack (ADR 0263); a failure stays until put
-  away, anything else four seconds. A notice is coloured by its glyph and action only, never a
-  stripe. A modal only asks what a second press cannot: closing unsaved work, renaming or
+- A job's progress and Cancel stand in the notice stack alone, never in a panel; the panel
+  holds what started it, and starting it writes no message (ADR 0263, 0482). A failure stays
+  until put away, anything else four seconds once no job's card stands. A notice is
+  coloured by its glyph and action only, never a stripe. A modal only asks what a second press cannot: closing unsaved work, renaming or
   overwriting a profile, giving up the profiles that would not read.
 - A value the window changed for the user is a `carried_row`, in `warn`, with the way back.
 - Every action is an `Action` in the key table, so menu, Find, tooltip and key sheet know it.

@@ -8,7 +8,7 @@ use crate::ui::{icon, theme};
 
 const DASH: f32 = 4.0;
 const ZONE_EDGE_W: f32 = 1.5;
-const ZONE_R: f32 = 12.0;
+const ZONE_R: f32 = theme::R_PANEL.nw as f32;
 const ZONE_SQUARE: f32 = 52.0;
 pub const TILE_PICTURE_H: f32 = 120.0;
 

@@ -246,7 +246,7 @@ fn a_sliced_file_opens_as_a_model_where_its_pixels_stood() {
 
     assert!(!app.machine.status.is_error(), "{:?}", app.machine.status);
     let object = &app.doc.scene.objects()[0];
-    assert_eq!(object.name, "encrust-preview-app-startup.goo");
+    assert_eq!(object.name.source, "encrust-preview-app-startup.goo");
     let bounds = object.world_bounds().expect("a block has bounds");
     assert!(
         (bounds.mins.x - 0.4).abs() < 0.11 && (bounds.maxs.z - 0.15).abs() < 0.11,
@@ -570,9 +570,43 @@ fn a_remembered_machine_that_is_no_longer_the_users_is_not_restored() {
     assert!(app.machine.slicing.resin_id.is_none());
 }
 
-/// Notices of different widths stand on one middle, the room between the side cards.
+/// A job's card says what runs, so a message saying the same is held back while it stands.
 #[test]
-fn every_notice_at_the_stages_foot_is_centred_on_one_line() {
+fn a_message_waits_while_a_job_card_stands() {
+    use egui_kittest::kittest::Queryable as _;
+
+    let mut app = super::states::app(true);
+    app.machine.status = Status::Info("Hollowing".to_owned());
+    // Never polled, so the cut stays under way while the window is drawn.
+    let cutting = app.machine.slicing.cutting();
+    app.machine
+        .preview
+        .build(&app.doc.scene, cutting)
+        .expect("the plate holds a cube");
+    let mut dressed = false;
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(1280.0, 900.0))
+        .build_ui_state(
+            move |ui, app: &mut SlicerApp| {
+                if dressed {
+                    app.window().show(ui);
+                } else {
+                    crate::ui::theme::apply(ui.ctx());
+                    dressed = true;
+                }
+            },
+            app,
+        );
+    harness.run_steps(3);
+    assert!(
+        harness.query_by_label("Hollowing").is_none(),
+        "the job's card tells it"
+    );
+}
+
+/// A message and a notice stand in one stack as one card, their words where the other's are.
+#[test]
+fn every_notice_at_the_stages_foot_stands_on_one_line() {
     use egui_kittest::kittest::Queryable as _;
 
     let mut app = SlicerApp::default();
@@ -597,12 +631,12 @@ fn every_notice_at_the_stages_foot_is_centred_on_one_line() {
     let message = harness
         .get_by_label("Opened /a/rather/long/path/to/Stand.obj")
         .rect();
-    let set_up = harness.get_by_label("Set up").rect();
-    let unready_middle = (unready.left() + set_up.right()) / 2.0;
+    // One card's look: the words after the glyph stand at the same place on each card.
     assert!(
-        (unready_middle - message.center().x).abs() < 16.0,
-        "the notice centred at {unready_middle}, the message at {}",
-        message.center().x
+        (unready.left() - message.left()).abs() < 1.0,
+        "the notice's words start at {}, the message's at {}",
+        unready.left(),
+        message.left()
     );
 }
 

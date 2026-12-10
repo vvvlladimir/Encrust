@@ -1,8 +1,8 @@
 use std::io::Cursor;
 
 use super::*;
-use core_geometry::{Mat3, Vec3};
-use core_volume::InfillPattern;
+use core_geometry::{LineShape, Mat3, Vec3};
+use core_volume::{InfillPattern, PartSettings};
 
 /// A plate of `objects` models, each hollowed, so every part of the format is in it:
 /// a manifest, a source mesh and a shell beside it.
@@ -50,6 +50,9 @@ pub(super) fn project(objects: usize) -> Project {
                 keep: Keep::Both,
                 joints: core_joint::Joints::default(),
                 parts: PartSettings::default(),
+                line: LineSettings::default(),
+                precision: PartsPrecision::Middle,
+                brush_radius_mm: PARTS_BRUSH_MM,
             },
             array: Array::default(),
             plates: vec!["Plate 1".to_owned()],
@@ -73,6 +76,7 @@ pub(super) fn object(index: usize) -> ObjectState {
     ObjectState {
         id: ObjectId(index as u64 + 1),
         name: format!("model {index}"),
+        roles: Vec::new(),
         plate: 0,
         transform: if index == 1 {
             Transform::from_translation(Vec3::new(1.0, 2.0, 3.0))
@@ -234,15 +238,33 @@ fn the_cut_joints_and_parts_come_back_and_a_file_without_them_reads_the_defaults
     saved.manifest.cut.joints.kind = Some(core_joint::JointKind::Magnets);
     saved.manifest.cut.joints.magnets.thickness_mm = 3.0;
     saved.manifest.cut.parts.smallest_mm3 = 5.0;
+    saved.manifest.cut.line.through = true;
     let back = round_trip(&saved);
     assert_eq!(back.manifest.cut.joints, saved.manifest.cut.joints);
     assert_eq!(back.manifest.cut.parts, saved.manifest.cut.parts);
+    assert_eq!(back.manifest.cut.line, saved.manifest.cut.line);
 
     let older: CutState =
         serde_json::from_str(r#"{ "axis": "z", "height_mm": 10.0, "keep": "both" }"#)
             .expect("a cut written before the joints reads");
     assert_eq!(older.joints.kind, None);
     assert_eq!(older.parts, PartSettings::default());
+    assert_eq!(older.line, LineSettings::default());
+
+    let domed: LineSettings =
+        serde_json::from_str(r#"{ "through": true, "bulge": 0.2, "flipped": true }"#)
+            .expect("settings written when a loop's cut was domed read");
+    assert!(domed.through);
+}
+
+#[test]
+fn a_closed_line_cuts_as_set_and_an_open_one_is_a_knife() {
+    let toward = Vec3::NEG_Y;
+    let mut line = LineSettings::default();
+    assert_eq!(line.shape(false, toward), LineShape::Knife { toward });
+    assert_eq!(line.shape(true, toward), LineShape::Loop);
+    line.through = true;
+    assert_eq!(line.shape(true, toward), LineShape::Through { toward });
 }
 
 #[test]
@@ -306,6 +328,23 @@ fn a_models_own_settings_come_back_and_a_file_without_them_reads() {
     fields.remove("own_drain");
     let read: ObjectState = serde_json::from_value(older).expect("a file from before reads");
     assert_eq!(read.own_drain, None);
+}
+
+#[test]
+fn the_steps_a_piece_was_made_by_come_back_and_a_file_without_them_reads_none() {
+    let mut saved = project(1);
+    saved.manifest.objects[0].roles = vec![PieceRole::Upper, PieceRole::Plug(2)];
+    let back = round_trip(&saved);
+    assert_eq!(
+        back.manifest.objects[0].roles,
+        saved.manifest.objects[0].roles
+    );
+
+    let mut older = serde_json::to_value(&back.manifest.objects[0]).expect("serialises");
+    let fields = older.as_object_mut().expect("an object");
+    fields.remove("roles");
+    let read: ObjectState = serde_json::from_value(older).expect("a file from before reads");
+    assert!(read.roles.is_empty());
 }
 
 #[test]

@@ -1,7 +1,7 @@
 //! The Select card's Place and Auto-orient sections: where the picked model stands and
 //! which way up, short of typing it.
 
-use core_geometry::{Vec3, center_over_plate};
+use core_geometry::Vec3;
 use core_plate::{OrientGoal, OrientPreset};
 
 use super::{MAX_LIFT_MM, POSITION_DRAG};
@@ -10,8 +10,7 @@ use crate::panels::Window;
 use crate::plate::BuildPlate;
 use crate::scene::{Axis, ObjectId, Scene};
 use crate::ui::{
-    Segment, Segmented, describe, icon, kept, nested, number_row, secondary_button, section,
-    step_bar, switch,
+    Segment, Segmented, describe, icon, kept, nested, number_row, secondary_button, section, switch,
 };
 
 /// The gap between a model and the mirrored copy stood beside it, millimetres.
@@ -81,7 +80,7 @@ fn centre(scene: &mut Scene, plate: &BuildPlate, id: ObjectId) {
         return;
     };
     if let Some(bounds) = object.world_bounds() {
-        object.transform.translation += center_over_plate(&bounds, plate.x_mm, plate.y_mm);
+        object.transform.translation += plate.centring(&bounds);
     }
 }
 
@@ -165,21 +164,22 @@ pub(super) fn auto_orient_section(ui: &mut egui::Ui, window: &mut Window, id: Ob
             tilt(ui, window);
             clean_surface(ui, window);
         });
-        if let Some(job) = &window.tools.orient.job {
-            let (what, share) = match job.counted() {
-                Some((what, share)) => (what, Some(share)),
-                None => (tr!("orient-looking"), None),
-            };
-            if step_bar(ui, &what, share, true) {
-                window.tools.orient.cancel(&mut window.machine.status);
-            }
-        }
-        let oriented = ui
+        let held = (window
+            .tools
+            .orient
+            .is_running()
+            .then(|| tr!("orient-looking")))
+        .or_else(|| crate::prepare::holding(window.tools));
+        let button = ui
             .add_enabled_ui(!running, |ui| {
                 secondary_button(ui, icon::AUTO_ORIENT, &tr!("position-auto-orient"))
             })
-            .inner
-            .clicked();
+            .inner;
+        let oriented = match held {
+            Some(why) => button.on_disabled_hover_text(why),
+            None => button,
+        }
+        .clicked();
         if oriented {
             super::auto_orient(window, Some(id));
         }

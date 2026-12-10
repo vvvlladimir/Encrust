@@ -131,11 +131,8 @@ fn paint_track(ui: &Ui, response: &Response, track: Rect, on: bool) {
     focus_ring(ui, response, theme::R_CONTROL);
 }
 
-/// Points kept clear either side of a segment's label, between the track and a pill, and
-/// a pill's rounding.
+/// Points kept clear either side of a segment's label.
 const SEGMENT_PAD: f32 = 12.0;
-const SEGMENT_INSET: f32 = 2.0;
-const PILL_R: f32 = 4.0;
 
 /// One choice inside a [`Segmented`] group.
 pub struct Segment<'a, T> {
@@ -232,9 +229,9 @@ impl<'a, T: Copy + PartialEq> Segmented<'a, T> {
         };
 
         let painter = ui.painter();
-        let pill = slot.shrink(SEGMENT_INSET);
+        let pill = slot.shrink(theme::GROUP_PAD);
         let stroke = egui::Stroke::new(1.0, ring);
-        painter.rect(pill, PILL_R, fill, stroke, egui::StrokeKind::Inside);
+        painter.rect(pill, theme::R_KEY, fill, stroke, egui::StrokeKind::Inside);
 
         let galley =
             painter.layout_no_wrap(segment.label.to_string(), theme::segment(), foreground);

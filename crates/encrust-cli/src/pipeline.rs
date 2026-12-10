@@ -264,6 +264,7 @@ pub fn report_of(
 ) -> SliceReport {
     let mut slice = SliceReport::new(windows.settings(), windows.plan().clone());
     slice.fit_drift_mm = material.compensation.fit_drift_mm();
+    slice.hole_drift_mm = material.compensation.hole_drift_mm();
     if drainage && let Some(bounds) = solid.aabb() {
         slice.watch_drainage(bounds.mins.truncate(), bounds.maxs.truncate());
     }

@@ -54,6 +54,10 @@ pub struct PrintSettings {
     pub wait_before_lift_s: Option<f32>,
     pub wait_after_lift_s: Option<f32>,
     pub wait_after_retract_s: Option<f32>,
+    /// The bottom layers' own rests, seconds, where they differ from the others'.
+    pub bottom_wait_before_lift_s: Option<f32>,
+    pub bottom_wait_after_lift_s: Option<f32>,
+    pub bottom_wait_after_retract_s: Option<f32>,
     /// The light's power, 0 to 255, where the printer takes it.
     pub light_power: Option<u8>,
     pub bottom_light_power: Option<u8>,
@@ -80,6 +84,12 @@ impl PrintSettings {
             ("--wait-before-lift", self.wait_before_lift_s),
             ("--wait-after-lift", self.wait_after_lift_s),
             ("--wait-after-retract", self.wait_after_retract_s),
+            ("--bottom-wait-before-lift", self.bottom_wait_before_lift_s),
+            ("--bottom-wait-after-lift", self.bottom_wait_after_lift_s),
+            (
+                "--bottom-wait-after-retract",
+                self.bottom_wait_after_retract_s,
+            ),
         ];
         for (flag, count) in counts {
             if let Some(count) = count {

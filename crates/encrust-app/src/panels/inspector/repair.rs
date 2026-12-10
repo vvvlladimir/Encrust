@@ -2,14 +2,13 @@ use core_geometry::{MendMethod, MeshDiagnostics};
 use core_volume::RepairMethod;
 
 use crate::i18n::tr;
-use crate::job::Counted;
 use crate::panels::Window;
 use crate::repair::{Finding, Found, RepairMode, RepairState};
 use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::ui::{
     DropdownFace, DropdownRow, blocked_hover, describe, dropdown, dropdown_menu, dropdown_row,
     icon, icon_toggle, issue_list, issue_row, number_row, primary_button, readings, section,
-    section_with_action, step_bar, theme, tone,
+    section_with_action, theme, tone,
 };
 
 /// Every repair the Method picker offers, in the order it lists them.
@@ -252,8 +251,8 @@ fn settings(ui: &mut egui::Ui, state: &mut RepairState) {
     });
 }
 
-/// Repairing the models the tool works on, or the progress of the repairs that are; in
-/// the Faces mode, the change by hand.
+/// Repairing the models the tool works on, held while repairs are under way; in the Faces
+/// mode, the change by hand.
 pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     if window.tools.repair.mode == RepairMode::Faces {
         faces::action(ui, window);
@@ -261,24 +260,15 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     }
     shells::drop_picked(ui, window);
     let repairs = &mut window.doc.repairs;
-    if repairs.is_busy() {
-        let counted = repairs.counted();
-        let what = counted
-            .as_ref()
-            .map_or_else(|| tr!("repair-repairing"), Counted::label);
-        if step_bar(ui, &what, counted.map(|counted| counted.share), true) {
-            repairs.cancel(&mut window.machine.status);
-        }
-        return;
-    }
     let ids: Vec<ObjectId> = window.doc.scene.targets().map(|object| object.id).collect();
-    let blocked = (ids.is_empty().then(|| tr!("repair-nothing-on-plate")))
+    let blocked = (repairs.is_busy().then(|| tr!("repair-repairing")))
+        .or_else(|| ids.is_empty().then(|| tr!("repair-nothing-on-plate")))
         .or_else(|| crate::prepare::holding(window.tools));
     let button = primary_button(ui, &tr!("repair-repair"), blocked.is_none());
     if blocked_hover(button, blocked).clicked() {
         let state = window.tools.repair.state;
         for id in ids {
-            repairs.start(&window.doc.scene, id, state, &mut window.machine.status);
+            repairs.start(&window.doc.scene, id, state);
         }
     }
 }

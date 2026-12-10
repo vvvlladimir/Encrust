@@ -5,7 +5,7 @@
 
 use core_csg::CsgError;
 use core_geometry::{Mesh, Plane, Scalar, Vec3, cuboid, cut, diagnose, signed_volume};
-use core_joint::{Halves, JointError, JointKind, Joints, Pegs, cut_and_join, join};
+use core_joint::{Halves, JointError, JointKind, Joints, Pegs, Seam, cut_and_join, join};
 
 const PI: Scalar = std::f32::consts::PI;
 
@@ -69,12 +69,12 @@ fn pins_stand_on_the_lower_half_and_sockets_go_into_the_upper() {
     let (mesh, plane) = block();
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
     let joined = join(halves, &joints(JointKind::Pins, fixed_pegs())).expect("a block joins");
-    assert_eq!((joined.placed, joined.bare), (2, 0));
+    assert_eq!((joined.fit.placed, joined.fit.bare), (2, 0));
 
     let top = joined
         .below
@@ -98,11 +98,11 @@ fn pins_stand_on_the_lower_half_and_sockets_go_into_the_upper() {
 }
 
 #[test]
-fn an_automatic_pin_is_half_as_wide_as_the_face_it_stands_on() {
+fn an_automatic_pin_is_sized_from_its_face_and_cut_to_the_depth_above_it() {
     let (mesh, plane) = block();
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
@@ -112,17 +112,18 @@ fn an_automatic_pin_is_half_as_wide_as_the_face_it_stands_on() {
         ..Pegs::default()
     };
     let joined = join(halves, &joints(JointKind::Pins, pegs)).expect("a block joins");
-    assert!(joined.placed > 0, "a 10 mm wide face holds a pin");
+    assert!(joined.fit.placed > 0, "a 10 mm wide face holds a pin");
     let top = joined
         .below
         .vertices
         .iter()
         .map(|vertex| vertex.z)
         .fold(0.0, Scalar::max);
-    // A 10 mm face holds a 10 mm circle: a pin about 5 mm wide and 7.5 mm long.
+    // A 10 mm face holds a 10 mm circle: a pin 6 mm wide asks 12 mm, and the 10 mm above
+    // the cut leaves it 10 less 0.8 of floor and 0.1 of clearance.
     assert!(
-        (16.5..=17.5 + 1e-3).contains(&top),
-        "pins of about 5 mm by 7.5 mm stand on the cut at 10 mm, got a top at {top}"
+        (19.0..=19.2).contains(&top),
+        "a pin 9.1 mm long stands on the cut at 10 mm, got a top at {top}"
     );
 }
 
@@ -131,7 +132,7 @@ fn dowels_leave_sockets_in_both_halves_and_print_beside_them() {
     let (mesh, plane) = block();
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
@@ -139,10 +140,10 @@ fn dowels_leave_sockets_in_both_halves_and_print_beside_them() {
     assert_eq!(joined.loose.len(), 2, "one dowel a socket pair");
     for (half, what) in [(&joined.below, "lower"), (&joined.above, "upper")] {
         let taken = 4000.0 - solid_volume(half, what);
-        // Half a 6 mm dowel each side, and 0.3 mm of clearance and glue under it.
+        // Half a 6 mm dowel each side, and 0.1 mm of clearance under it.
         near(
             taken,
-            2.0 * PI * 2.1 * 2.1 * 3.3,
+            2.0 * PI * 2.1 * 2.1 * 3.1,
             0.1,
             "two sockets of pi r2 h",
         );
@@ -156,7 +157,7 @@ fn a_keyed_set_has_one_narrower_dowel() {
     let (mesh, plane) = block();
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
@@ -183,12 +184,12 @@ fn magnets_sit_in_sockets_their_own_size_either_side() {
     let (mesh, plane) = block();
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
     let joined = join(halves, &joints(JointKind::Magnets, Pegs::default())).expect("a block joins");
-    assert_eq!(joined.placed, 2);
+    assert_eq!(joined.fit.placed, 2);
     // A 5 by 2 mm magnet with 0.1 mm round it and under it.
     let taken = 4000.0 - solid_volume(&joined.above, "the upper half");
     near(
@@ -204,14 +205,14 @@ fn a_hollow_model_carries_its_pins_on_pillars_over_the_cavity() {
     let (solid, shell, plane) = hollow_block();
     let halves = Halves {
         cut: cut(&shell, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &shell,
         solid: Some(&solid),
     };
     let lower_before = signed_volume(&halves.cut.below);
     let joined = join(halves, &joints(JointKind::Pins, fixed_pegs())).expect("a shell joins");
     assert_eq!(
-        joined.placed, 2,
+        joined.fit.placed, 2,
         "the 2 mm wall alone is too thin for a 4 mm pin"
     );
     let gained = solid_volume(&joined.below, "the lower half") - lower_before;
@@ -240,7 +241,7 @@ fn a_thin_wall_cut_beside_a_thick_body_still_takes_a_key() {
     }
     let halves = Halves {
         cut: cut(&both, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &both,
         solid: None,
     };
@@ -250,7 +251,7 @@ fn a_thin_wall_cut_beside_a_thick_body_still_takes_a_key() {
     };
     let joined = join(halves, &key).expect("a shell and a block join");
     // The 20 mm body must not hold the 1.4 mm wall's tongue to its own 0.9 mm inset.
-    assert_eq!((joined.placed, joined.bare), (2, 0));
+    assert_eq!((joined.fit.placed, joined.fit.bare), (2, 0));
 }
 
 #[test]
@@ -258,7 +259,7 @@ fn a_thin_shell_takes_a_key_round_its_wall() {
     let (_, shell, plane) = hollow_block();
     let halves = Halves {
         cut: cut(&shell, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &shell,
         solid: None,
     };
@@ -271,7 +272,7 @@ fn a_thin_shell_takes_a_key_round_its_wall() {
         },
     )
     .expect("a shell joins");
-    assert_eq!((joined.placed, joined.bare), (1, 0));
+    assert_eq!((joined.fit.placed, joined.fit.bare), (1, 0));
     // The 2 mm wall narrows the 1.2 mm tongue to its middle 1 mm, 2 mm high, round a
     // 2 × (38 + 8) = 92 mm ring; the 0.1 mm grid reads each side to half a cell.
     let tongue = solid_volume(&joined.below, "the lower half") - lower_before;
@@ -289,12 +290,12 @@ fn a_face_too_thin_for_a_peg_is_left_as_it_was() {
     let plane = Plane::at(Vec3::Z, 10.0).expect("+Z is a direction");
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
     let joined = join(halves, &joints(JointKind::Pins, fixed_pegs())).expect("nothing to build");
-    assert_eq!((joined.placed, joined.bare), (0, 1));
+    assert_eq!((joined.fit.placed, joined.fit.bare), (0, 1));
     near(
         signed_volume(&joined.below),
         1200.0,
@@ -316,7 +317,7 @@ fn a_half_that_is_not_a_solid_cannot_be_joined() {
     mesh.faces.push([stray, stray + 1, stray + 2]);
     let halves = Halves {
         cut: cut(&mesh, plane),
-        plane,
+        seam: Seam::flat(plane),
         printed: &mesh,
         solid: None,
     };
@@ -348,7 +349,7 @@ fn a_size_that_cannot_be_built_is_refused_by_name() {
     ] {
         let halves = Halves {
             cut: cut(&mesh, plane),
-            plane,
+            seam: Seam::flat(plane),
             printed: &mesh,
             solid: None,
         };
@@ -377,5 +378,5 @@ fn a_plane_that_misses_the_model_cuts_nothing_and_one_through_it_joins_the_halve
     )
     .expect("the plane crosses the block");
     assert!(cut.unjoined.is_none(), "a block takes pins");
-    assert!(cut.joined.placed > 0);
+    assert!(cut.joined.fit.placed > 0);
 }

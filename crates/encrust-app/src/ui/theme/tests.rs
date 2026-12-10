@@ -34,6 +34,9 @@ fn every_text_colour_meets_aa_on_the_panel() {
         );
         assert!(contrast(colors.text_mid, colors.panel) >= 4.5, "{name} mid");
         assert!(contrast(colors.text_low, colors.panel) >= 3.0, "{name} low");
+        for ink in colors.piece_ink {
+            assert!(contrast(ink, colors.panel) >= 4.5, "{name} piece {ink:?}");
+        }
     }
 }
 

@@ -13,7 +13,7 @@ pub fn file_name(scene: &Scene, slicing: &Slicing, template: &str) -> String {
         .selected()
         .and_then(|id| scene.get(id))
         .or_else(|| scene.objects().first())
-        .map_or("model", |object| object.name.as_str());
+        .map_or("model", |object| object.name.source.as_str());
     let stem = stem(slicing, template, name, scene.active_plate());
     format!("{stem}.{}", slicing.format.extension())
 }
@@ -24,7 +24,7 @@ pub fn plate_stem(scene: &Scene, slicing: &Slicing, template: &str, plate: u32) 
     let name = scene
         .on_plate(plate)
         .next()
-        .map_or("model", |object| object.name.as_str());
+        .map_or("model", |object| object.name.source.as_str());
     stem(slicing, template, name, plate)
 }
 

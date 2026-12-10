@@ -118,17 +118,18 @@ pub fn act(window: &mut Window, action: Action) {
             );
         }
         Action::SelectAll => window.doc.scene.select_here(),
-        // A measurement in hand goes first, so Esc on the ruler does not drop the selection.
-        Action::Deselect if *window.tool == Tool::Measure && !window.tools.measure.is_empty() => {
-            window.tools.measure.clear();
-        }
-        Action::Deselect => {
-            window.tools.orient.stop_picking();
-            window.tools.cut.picking_part = false;
-            window.doc.scene.clear_selection();
+        Action::Deselect => deselect(window),
+        // A line the Cut tool is drawing goes a point at a time for Backspace.
+        Action::Remove if draws_a_line(window) => _ = window.tools.cut.edit_line().take_back(),
+        Action::CloseLine => {
+            if draws_a_line(window) {
+                window.tools.cut.edit_line().close();
+            }
         }
         Action::Duplicate => duplicate_selection(window),
         Action::Remove => remove(window),
+        Action::ToggleShown => window.doc.scene.toggle_selected_shown(),
+        Action::ShowAll => window.doc.scene.show_all_here(),
         Action::View(step) => section::turn_view(window, step),
         Action::Scale(by) => {
             let general = &mut window.machine.general;
@@ -165,6 +166,27 @@ pub fn pick(window: &mut Window, tool: Tool) {
     let options = &mut window.view.options;
     options.inspector = *window.tool != tool || !options.inspector;
     *window.tool = tool;
+}
+
+/// Drops what is in hand before the selection: a measurement, so Esc on the ruler keeps the
+/// selection, or a line the Cut tool is drawing.
+fn deselect(window: &mut Window) {
+    if *window.tool == Tool::Measure && !window.tools.measure.is_empty() {
+        window.tools.measure.clear();
+    } else if draws_a_line(window) {
+        window.tools.cut.edit_line().clear();
+    } else {
+        window.tools.orient.stop_picking();
+        window.tools.cut.picking_part = false;
+        window.doc.scene.clear_selection();
+    }
+}
+
+/// Whether the Cut tool is drawing a line, with a point of it down.
+fn draws_a_line(window: &Window) -> bool {
+    *window.tool == Tool::Cut
+        && window.tools.cut.draws_line()
+        && !window.tools.cut.line_in_hand().is_empty()
 }
 
 fn remove(window: &mut Window) {

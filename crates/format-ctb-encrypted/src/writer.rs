@@ -232,7 +232,7 @@ fn write_definition(
     for value in chitu_layer_motion(job, index) {
         fields.f32_le(value)?;
     }
-    for rest_s in resin.waits.rests_s() {
+    for rest_s in resin.rests_of_layer_s(index) {
         fields.f32_le(rest_s)?;
     }
     fields.f32_le(f32::from(pwm))?;
@@ -335,8 +335,8 @@ fn put_slicer_info(set: &mut Settings, job: &PrintJob) {
 /// In the high byte whether the machine is to obey each definition, left clear for a
 /// stack the settings describe, transition ramp included.
 fn flags(job: &PrintJob) -> u32 {
-    let per_layer =
-        job.printer.firmware.per_layer_settings && (!job.exposure.is_empty() || !job.is_uniform());
+    let per_layer = job.printer.firmware.per_layer_settings
+        && (!job.exposure.is_empty() || job.material.waits.bottom_differs() || !job.is_uniform());
     CHITU_SLICER_FLAGS | u32::from(if per_layer { PER_LAYER_SETTINGS } else { 0 }) << 24
 }
 

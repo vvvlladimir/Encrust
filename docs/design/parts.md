@@ -68,7 +68,8 @@ union: they meet across a face of the box, and an exact union of solids touching
 face can keep both copies of it inside the side, as most bar widths of a dumbbell did.
 Both sides then go through the whole model: a ball cut off a dumbbell at its bar, the
 `part_off` bench, takes 593 ms on an M1 against 390 ms with one side a union, the price of
-a part that is right.
+a part that is right. The cut and the sorting are `parts/cutter.rs`, which the cut along a
+line uses with its own cutter (`cutting.md`).
 
 A wave that dies out with no neck, having filled under half the model's volume, was held
 in by something finer than its lattice. The lattice is narrowed once onto the box round

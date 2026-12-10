@@ -86,3 +86,28 @@ pub fn cube_with_hole(face: usize) -> Project {
     project.models[0].source = Arc::new(mesh);
     project
 }
+
+/// [`cube`]'s plate round two balls of radius 10 mm, centres 40 mm apart along X, on a rod of
+/// radius 3 mm, united exactly so the rod meets each ball in a fold.
+pub fn dumbbell() -> Project {
+    use core_geometry::{Vec2, ball, revolve, roughened, turns};
+    let rings: Vec<(f32, f32)> = (0..=30).map(|mm| (mm as f32, 3.0)).collect();
+    // Faces about half a millimetre across and up to 0.05 mm astray, as a sculpt's are: the
+    // painting reads them, and a turned body's repeated faces would leave its ties to an ulp.
+    let circle: Vec<Vec2> = turns(48).collect();
+    let rough = |mesh, seed: u32| roughened(mesh, 0.05, 3 + seed);
+    let bodies = [
+        rough(ball(Vec3::new(10.0, 15.0, 10.0), 10.0, 64, 96), 0),
+        rough(ball(Vec3::new(50.0, 15.0, 10.0), 10.0, 64, 96), 1),
+        // A ring a millimetre, as a sculpt's faces run, not one face the rod's length.
+        rough(
+            revolve(Vec3::new(15.0, 15.0, 10.0), Vec3::X * 30.0, &rings, &circle),
+            2,
+        ),
+    ];
+    let mut project = cube();
+    let united = core_volume::combine_exact(&bodies, core_volume::Boolean::Union)
+        .expect("closed primitives unite");
+    project.models[0].source = Arc::new(united);
+    project
+}

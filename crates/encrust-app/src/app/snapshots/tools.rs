@@ -201,10 +201,143 @@ fn the_cut_tool_joining_its_halves() {
     for (name, kind) in [
         ("tool_cut_dowels", core_joint::JointKind::Dowels),
         ("tool_cut_key", core_joint::JointKind::Key),
+        ("tool_cut_cones", core_joint::JointKind::Frustum),
+        ("tool_cut_rod", core_joint::JointKind::Rod),
+        ("tool_cut_dovetail", core_joint::JointKind::Dovetail),
+        ("tool_cut_ball", core_joint::JointKind::Ball),
     ] {
         let mut app = pictured();
         app.tool = Tool::Cut;
         app.tools.cut.state.joints.kind = Some(kind);
+        fits_read(&mut app);
+        results.extend(picture(name, app));
+    }
+}
+
+/// Reads what the joint set comes to on the cut the Cut tool opens on.
+fn fits_read(app: &mut crate::app::SlicerApp) {
+    let cut = &mut app.tools.cut;
+    if let Some(object) = app
+        .doc
+        .scene
+        .selected()
+        .and_then(|id| app.doc.scene.get(id))
+    {
+        cut.centre_on(object.id, object);
+    }
+    cut.in_hand = true;
+    let mut status = crate::status::Status::default();
+    while cut.poll(&mut app.doc.scene, &mut status) {
+        std::thread::yield_now();
+    }
+}
+
+/// Pins put down by hand, one of them at the cube's edge, where it does not fit.
+#[test]
+fn the_cut_tool_with_fixings_placed_by_hand() {
+    use core_geometry::Vec3;
+
+    let mut app = pictured();
+    app.tool = Tool::Cut;
+    app.tools.cut.state.joints.kind = Some(core_joint::JointKind::Pins);
+    fits_read(&mut app);
+    let fit = match app.tools.cut.fit() {
+        Some(crate::job::FitRead::Fits(shown)) => Some(shown.fit.clone()),
+        _ => None,
+    };
+    if let Some(cube) = app.doc.scene.objects().first() {
+        app.tools.cut.placing.start(cube, fit.as_ref());
+        let edge = cube.world_bounds().map_or(Vec3::ZERO, |bounds| bounds.maxs);
+        app.tools.cut.placing.add(cube, edge - Vec3::splat(0.5));
+    }
+    fits_read(&mut app);
+    let mut results = SnapshotResults::new();
+    results.extend(picture("tool_cut_placed_by_hand", app));
+}
+
+/// A magnet wider than the cube and pins longer than it is deep: what does not fit and what
+/// is built smaller, each with what would fit under its size.
+#[test]
+fn the_cut_tool_with_a_joint_that_does_not_fit() {
+    use core_joint::JointKind;
+
+    let mut results = SnapshotResults::new();
+    for (name, kind) in [
+        ("tool_cut_magnet_too_wide", JointKind::Magnets),
+        ("tool_cut_pins_too_long", JointKind::Pins),
+    ] {
+        let mut app = pictured();
+        app.tool = Tool::Cut;
+        let joints = &mut app.tools.cut.state.joints;
+        joints.kind = Some(kind);
+        joints.magnets.diameter_mm = 30.0;
+        joints.pegs.auto_size = false;
+        joints.pegs.length_mm = 12.0;
+        fits_read(&mut app);
+        results.extend(picture(name, app));
+    }
+}
+
+/// The Cut tool's Line mode with a loop round the pictured cube 14 mm up, its film and the two
+/// sides it leaves read, and its Parts mode at each step, the same loop drawn as a cut.
+#[test]
+fn the_cut_tool_drawing_a_loop_and_splitting_into_parts() {
+    use crate::cut::parts::PartsStep;
+    use core_geometry::Vec3;
+
+    let mut results = SnapshotResults::new();
+    let mut app = pictured();
+    app.tool = Tool::Cut;
+    app.tools.cut.mode = crate::cut::CutMode::Line;
+    let around = [
+        (99.44, 61.44),
+        (109.44, 51.44),
+        (119.44, 61.44),
+        (109.44, 71.44),
+    ];
+    if let Some(cube) = app.doc.scene.objects().first() {
+        for (x, y) in around {
+            app.tools
+                .cut
+                .line
+                .add(cube, Vec3::new(x, y, 14.0), Vec3::NEG_Y);
+        }
+    }
+    app.tools.cut.line.close();
+    let mut status = crate::status::Status::default();
+    while app.tools.cut.poll(&mut app.doc.scene, &mut status) {
+        std::thread::yield_now();
+    }
+    results.extend(picture("tool_cut_line_loop", app));
+    for (name, step) in [
+        ("tool_cut_parts_unpainted", PartsStep::Parts),
+        ("tool_cut_parts", PartsStep::Parts),
+        ("tool_cut_parts_cuts", PartsStep::Cuts),
+        ("tool_cut_parts_joints", PartsStep::Joints),
+    ] {
+        let mut app = pictured();
+        app.tool = Tool::Cut;
+        let cut = &mut app.tools.cut;
+        (cut.mode, cut.in_hand) = (crate::cut::CutMode::Parts, true);
+        cut.parts.step = step;
+        cut.state.joints.kind =
+            (step == PartsStep::Joints).then_some(core_joint::JointKind::Dowels);
+        let cube = app.doc.scene.objects().first().map(|cube| cube.id);
+        app.doc.scene.select(cube);
+        if let Some(cube) = cube.and_then(|id| app.doc.scene.get(id)) {
+            if name != "tool_cut_parts_unpainted" {
+                cut.parts.start_painting(cube, cut.state.precision);
+                cut.parts.cuts.drawing = true;
+            }
+            for (x, y) in around {
+                let point = Vec3::new(x, y, 14.0);
+                cut.parts.line.add(cube, point, Vec3::NEG_Y);
+            }
+        }
+        cut.parts.line.close();
+        while cut.poll(&mut app.doc.scene, &mut status) {
+            std::thread::yield_now();
+        }
         results.extend(picture(name, app));
     }
 }

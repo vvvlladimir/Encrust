@@ -13,7 +13,8 @@ use super::arrange::start_arrange;
 use super::drain::{start_channel, start_drain, start_plugs};
 use super::orient::start_orient;
 use super::supports::{start_merge, start_supports};
-use crate::job::Method;
+use crate::cut::LineCutAsked;
+use crate::job::{Method, PartsCut};
 use crate::panels::Window;
 use crate::repair::RepairState;
 
@@ -26,18 +27,20 @@ pub(super) fn start_edit(edit: &Edit, window: &mut Window) -> Result<Option<Obje
             axis,
             at_mm,
             keep,
-            joints,
+            ref joints,
             lay_flat,
         } => {
             let asked = CutAsked {
                 axis,
                 at_mm,
                 keep,
-                joints,
+                joints: joints.clone(),
                 lay_flat,
             };
             start_cut(window, object, asked)
         }
+        Edit::CutAlong { object, .. } => start_cut_along(window, edit, object),
+        Edit::Parts { object, .. } => start_parts(window, edit, object),
         Edit::Split {
             object,
             smallest_mm3,
@@ -96,6 +99,60 @@ fn start_cut(
 ) -> Result<Option<ObjectId>, String> {
     (window.tools.cut)
         .start_asked(&window.doc.scene, object, asked)
+        .map_err(|error| format!("{error:#}"))?;
+    Ok(Some(object))
+}
+
+/// Starts cutting `object` into parts along the loops `edit` asks as the Cut tool's job.
+fn start_parts(
+    window: &mut Window,
+    edit: &Edit,
+    object: ObjectId,
+) -> Result<Option<ObjectId>, String> {
+    let Edit::Parts {
+        ref cuts,
+        ref joints,
+        ref own_joints,
+        ..
+    } = *edit
+    else {
+        return Ok(None);
+    };
+    let asked = PartsCut {
+        cuts: cuts.clone(),
+        joints: joints.clone(),
+        own_joints: own_joints.clone(),
+    };
+    (window.tools.cut.parts)
+        .start_asked(&window.doc.scene, object, asked)
+        .map_err(|error| format!("{error:#}"))?;
+    Ok(Some(object))
+}
+
+/// Starts cutting `object` along the line `edit` draws as the Cut tool's job.
+fn start_cut_along(
+    window: &mut Window,
+    edit: &Edit,
+    object: ObjectId,
+) -> Result<Option<ObjectId>, String> {
+    let Edit::CutAlong {
+        ref line,
+        keep,
+        ref joints,
+        lay_flat,
+        ..
+    } = *edit
+    else {
+        return Ok(None);
+    };
+    let asked = LineCutAsked {
+        line: line.clone(),
+        keep,
+        joints: joints.clone(),
+        lay_flat,
+    };
+    (window.tools.cut)
+        .start_line_asked(&window.doc.scene, object, asked)
         .map_err(|error| format!("{error:#}"))?;
     Ok(Some(object))
 }
@@ -167,7 +224,7 @@ fn start_repair(
         ..RepairState::default()
     };
     let (repairs, scene) = (&mut window.doc.repairs, &window.doc.scene);
-    repairs.start(scene, object, state, &mut window.machine.status);
+    repairs.start(scene, object, state);
     Ok(Some(object))
 }
 
@@ -179,7 +236,7 @@ fn start_mend(
 ) -> Result<Option<ObjectId>, String> {
     let asked = MendAsked::of(edit).ok_or_else(|| no_object(object))?;
     let (hand, scene) = (&mut window.doc.repairs.hand, &window.doc.scene);
-    if !hand.mend(scene, object, asked, &mut window.machine.status) {
+    if !hand.mend(scene, object, asked) {
         return Err(no_object(object));
     }
     Ok(Some(object))

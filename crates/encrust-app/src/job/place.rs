@@ -145,7 +145,7 @@ impl SupportJob {
             return tr!("job-cancelling");
         }
         match self.fraction {
-            Some(fraction) => tr!("job-placing", percent = format!("{:.0}", fraction * 100.0)),
+            Some(_) => tr!("supports-placing"),
             None => tr!("job-cutting-plate"),
         }
     }
