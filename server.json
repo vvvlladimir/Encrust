@@ -1,0 +1,16 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "app.encrust/encrust",
+  "title": "Encrust",
+  "description": "MSLA resin slicer: orients, hollows, supports and checks a model, then writes the printer file",
+  "version": "0.10.0",
+  "websiteUrl": "https://encrust.app/ai/",
+  "repository": { "url": "https://github.com/vvvlladimir/Encrust", "source": "github" },
+  "packages": [
+    { "registryType": "mcpb", "identifier": "https://github.com/vvvlladimir/Encrust/releases/download/v0.10.0/encrust-macos-universal.mcpb", "fileSha256": "f5e40b0be1e9ee1e5f7b78460e9b26c9e1fd6138e26d8c9191fd74b0ef772b2f", "transport": { "type": "stdio" } },
+    { "registryType": "mcpb", "identifier": "https://github.com/vvvlladimir/Encrust/releases/download/v0.10.0/encrust-windows-x86_64.mcpb", "fileSha256": "f1f57ffd4d2d446c09e3a7262cf7ccb537af965cd25a71b12898e4eb930be38d", "transport": { "type": "stdio" } },
+    { "registryType": "mcpb", "identifier": "https://github.com/vvvlladimir/Encrust/releases/download/v0.10.0/encrust-windows-aarch64.mcpb", "fileSha256": "20bcdc972e69d39566efe8864d7e24894d6e1517629e21ecd156d28519dd953c", "transport": { "type": "stdio" } },
+    { "registryType": "mcpb", "identifier": "https://github.com/vvvlladimir/Encrust/releases/download/v0.10.0/encrust-linux-x86_64.mcpb", "fileSha256": "a2c1e60a03602abdac4e5b2262c6cd9585c9fac3d1847861d8b1b9f18a4f040a", "transport": { "type": "stdio" } },
+    { "registryType": "mcpb", "identifier": "https://github.com/vvvlladimir/Encrust/releases/download/v0.10.0/encrust-linux-aarch64.mcpb", "fileSha256": "d608443aa19d33ca1ab4c3a87be63d5c158d857b5bf3a354b99406f7500bc751", "transport": { "type": "stdio" } }
+  ]
+}
