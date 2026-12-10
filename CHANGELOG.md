@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.10.0](https://github.com/vvvlladimir/Encrust/compare/v0.9.0...v0.10.0) (2026-12-10)
+
+
+### ✨ New
+
+* **cut:** Add curved cutting and segmentation features  ([#275](https://github.com/vvvlladimir/Encrust/issues/275)) ([0bc4c90](https://github.com/vvvlladimir/Encrust/commit/0bc4c90216f4bfa5ba40f2fa9bdf7782d2fd1590))
+* **encrust-app:** hide the picked models with H, show every one with ([10a9b5f](https://github.com/vvvlladimir/Encrust/commit/10a9b5f2bbd81639b9d5aefbce353310f9415583))
+* **encrust-app:** name a piece's role after a dot in its kind's grey ([a8acff9](https://github.com/vvvlladimir/Encrust/commit/a8acff9d0a5ed72211320208241a15e694cf06f7))
+* **encrust-app:** show a job's progress only in the notice stack ([e135152](https://github.com/vvvlladimir/Encrust/commit/e13515212990fdd08971a7719f5025cd69155047))
+* **MCP:** Enhance AI integration with MCP server, rendering, and job preparation ([#269](https://github.com/vvvlladimir/Encrust/issues/269)) ([3eb9694](https://github.com/vvvlladimir/Encrust/commit/3eb969454260c292b64821a199ec2c1b366e8c2e))
+* **support:** Enhance support structures and fix stability issues ([#273](https://github.com/vvvlladimir/Encrust/issues/273)) ([bf6d693](https://github.com/vvvlladimir/Encrust/commit/bf6d6936f5cddaffb706a7333dc4e326fc58cd61))
+
+
+### 🐛 Fixed
+
+* **dlp-plate:** Fix DLP projector plate layout and improve bottom layer support ([#282](https://github.com/vvvlladimir/Encrust/issues/282)) ([0a7ee26](https://github.com/vvvlladimir/Encrust/commit/0a7ee261632c5365fe010e36ff59718e2cedf940))
+* **encrust-app:** nest corners of cards round the controls they hold ([9439ac4](https://github.com/vvvlladimir/Encrust/commit/9439ac4d553617319101b241e17903b73e7df9ca))
+* **support:** Fix profile linking in core engine ([#274](https://github.com/vvvlladimir/Encrust/issues/274)) ([46eee52](https://github.com/vvvlladimir/Encrust/commit/46eee529edcc48e27c214b2548bbfc8a58ce987c))
+
+
+### ⚡ Faster
+
+* **core-engine:** drill a model once for every pose its orient proves ([ab8cd27](https://github.com/vvvlladimir/Encrust/commit/ab8cd2785a2dbe880b06de1bc5a1fb9401c5f7fc))
+
 ## [0.9.0](https://github.com/vvvlladimir/Encrust/compare/v0.8.0...v0.9.0) (2026-11-17)
 
 
