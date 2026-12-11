@@ -30,6 +30,28 @@ pub fn cube_of(side_mm: f32) -> Project {
     project
 }
 
+/// [`cube`]'s plate with its cube hollowed to a 2 mm wall at the finest precision.
+pub fn hollow_cube() -> crate::Document {
+    let mut document = crate::Document::from_project(cube());
+    let walled = core_edit::Edit::Hollow {
+        object: ObjectId(1),
+        settings: core_engine::project::HollowState {
+            thickness_mm: 2.0,
+            mode: core_volume::HollowMode::Internal,
+            precision: 1.0,
+            infill_on: false,
+            infill: core_volume::InfillSettings::default(),
+            open_floor: false,
+            solid_under_mm: None,
+        },
+        keep_solid: Vec::new(),
+        keep_solid_reach_mm: None,
+    };
+    crate::apply(&mut document, &walled, core_volume::Cancel::never())
+        .expect("the cube has room for a 2 mm wall");
+    document
+}
+
 /// The top face alone of a cube `side_mm` on a side standing at the origin: a sheet that
 /// encloses nothing.
 pub fn sheet_of(side_mm: f32) -> Mesh {

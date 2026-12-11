@@ -151,8 +151,9 @@ pub(crate) fn apply_relief(
         stretch: Mat3::IDENTITY,
         ..transform
     };
-    let carried = (&hollow, transform.sizing().linear());
+    let carried = (&hollow, transform.sizing().to_matrix());
     let hollowed = rehollowed(&done.mesh, carried, stood, cancel, id)?;
+    let cavity = hollowed.through;
     document.reshape(id, done.mesh);
     document.set_transform(id, stood);
     hollowed.lay_on(document, id);
@@ -162,6 +163,7 @@ pub(crate) fn apply_relief(
         report: Report::Relieved {
             voxel_mm: done.voxel_mm,
             coarsened: done.coarsened,
+            cavity,
         },
     })
 }

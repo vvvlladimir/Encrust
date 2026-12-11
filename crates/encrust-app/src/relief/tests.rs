@@ -266,8 +266,8 @@ fn a_turned_model_holds_the_faces_that_face_the_plate_once_turned() {
     );
 }
 
-#[test]
-fn a_hollow_model_keeps_its_blockers_through_a_press_and_is_hollowed_again() {
+/// The tetrahedron hollowed by the Hollow tool, with a blocker placed after.
+fn hollow_tetrahedron() -> Scene {
     let mut scene = scene_with_a_tetrahedron();
     let mut status = Status::default();
     let mut hollow = crate::hollow::HollowTool::default();
@@ -281,8 +281,12 @@ fn a_hollow_model_keeps_its_blockers_through_a_press_and_is_hollowed_again() {
         core_volume::ModelHollow::blocker_at(Vec3::new(5.0, 5.0, 5.0), 2.0, object.transform)
             .expect("the placement inverts");
     object.hollow.place_blocker(blocker);
+    scene
+}
 
-    let mut tool = ReliefTool {
+/// The tool holding a one-pixel white picture, which raises the whole surface.
+fn flat_picture_tool() -> ReliefTool {
+    ReliefTool {
         picture: Some(Picture {
             name: "flat.png".to_owned(),
             heights: Arc::new(Heightmap::new(1, 1, vec![1.0]).expect("one pixel")),
@@ -290,25 +294,55 @@ fn a_hollow_model_keeps_its_blockers_through_a_press_and_is_hollowed_again() {
             builtin: None,
         }),
         ..ReliefTool::default()
-    };
+    }
+}
+
+#[test]
+fn a_hollow_model_keeps_its_cavity_and_blockers_through_a_press() {
+    let mut scene = hollow_tetrahedron();
+    let cavity = (scene.objects()[0].hollow.cavity_faces()).map(|faces| faces.len());
+    let mut status = Status::default();
+    let mut tool = flat_picture_tool();
+
     tool.start(&scene)
         .expect("the picture presses into the tetrahedron");
     while tool.poll(&mut scene, &mut status) {
         std::thread::yield_now();
     }
+
     let object = &scene.objects()[0];
-    assert!(
-        !object.hollow.is_hollow(),
-        "the old cavity was cut into the old surface"
+    assert!(object.hollow.is_hollow(), "{status:?}");
+    assert_eq!(
+        object.hollow.cavity_faces().map(|faces| faces.len()),
+        cavity,
+        "a raised relief keeps the cavity it was cut with"
     );
     assert_eq!(object.hollow.blockers().len(), 1, "the blocker stays");
-    assert_eq!(tool.unhollowed.len(), 1);
+    assert!(
+        tool.take_reshelled(),
+        "the drainage check is told the cavity moved"
+    );
+}
 
-    assert!(hollow.again(&scene, &tool.unhollowed));
-    while hollow.poll(&mut scene, &mut status) {
+#[test]
+fn a_press_onto_a_model_hollowed_meanwhile_is_dropped() {
+    let mut scene = scene_with_a_tetrahedron();
+    let mut status = Status::default();
+    let mut tool = flat_picture_tool();
+    tool.start(&scene)
+        .expect("the picture presses into the tetrahedron");
+    let hollowed = hollow_tetrahedron().objects()[0].hollow.clone();
+    scene.objects_mut()[0].hollow = hollowed;
+
+    while tool.poll(&mut scene, &mut status) {
         std::thread::yield_now();
     }
-    assert!(scene.objects()[0].hollow.is_hollow(), "{status:?}");
+
+    assert!(matches!(status, Status::Error(_)), "{status:?}");
+    assert!(
+        scene.objects()[0].hollow.is_hollow(),
+        "the cavity cut meanwhile stays"
+    );
 }
 
 #[test]

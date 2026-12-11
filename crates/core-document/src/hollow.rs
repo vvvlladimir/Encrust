@@ -4,10 +4,11 @@ use std::sync::Arc;
 
 use core_edit::ObjectId;
 use core_engine::project::{BuiltCavity, HollowState, ModelMeshes, ObjectState, hollow_of};
-use core_geometry::{Bvh, Mat3, Mesh, Scalar, Transform, Vec3};
+use core_geometry::{Bvh, Mat3, Mat4, Mesh, Scalar, Transform, Vec3};
 use core_volume::{
     BLOCKER_REACH_MM, Blocker, BlockerSize, Cancel, HollowMode, HollowSettings, Hollowed,
-    ModelHollow, Shell, blocker_under, carve, cavity_field, plate_down, rod_on,
+    ModelHollow, Resurfacing, Shell, blocker_under, carve, cavity_field, kept_under, plate_down,
+    rod_on,
 };
 
 use crate::apply::{Applied, Report};
@@ -175,48 +176,78 @@ pub(crate) fn apply_hollow(
     })
 }
 
-/// An object's hollow carried onto a new surface: its blockers, its cuts and, where it was
-/// hollowed, its shell built again.
-pub(crate) struct Rehollowed {
-    carried: ModelHollow,
-    shell: Option<Shell>,
+/// How a hollowed object's cavity came through an edit that remade its outside (ADR 0486).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CavityThrough {
+    /// Carried under the new outside as it was; the wall there at its thinnest, plate mm,
+    /// where the edit sank it under the one asked for.
+    Kept { thinnest_mm: Option<Scalar> },
+    /// Cut again into the new outside: a mould, an open floor, or a wall sunk past
+    /// [`core_volume::KEPT_WALL_SHARE`] of itself.
+    CutAgain,
 }
 
-/// Carries `hollow`, of a surface replaced by `source` sized by `sizing`, onto `source` standing
-/// at `transform` and hollows it again as built, as the window's Relief tool does.
-pub(crate) fn rehollowed(
+/// An object's hollow carried onto a new surface: its blockers, its cuts and, where it was
+/// hollowed, its shell kept under it or built again.
+#[derive(Debug, Clone)]
+pub struct Rehollowed {
+    pub hollow: ModelHollow,
+    /// What became of the cavity; `None` for an object that was solid.
+    pub through: Option<CavityThrough>,
+}
+
+/// Carries `hollow` onto `source`, the surface that replaced its own with `carry` pressed in,
+/// standing at `transform`: the shell is kept under it where the wall allows and cut again
+/// where not, as the window's Relief and Text tools do.
+pub fn rehollowed(
     source: &Mesh,
-    (hollow, sizing): (&ModelHollow, Mat3),
+    (hollow, carry): (&ModelHollow, Mat4),
     transform: Transform,
     cancel: Cancel<'_>,
     id: ObjectId,
 ) -> Result<Rehollowed, ApplyError> {
     let bvh = Bvh::build(source);
-    let carried = hollow.carried_onto(source, &bvh, sizing);
-    let shell = match hollow.asked() {
-        Some(asked) => {
-            let settings = carried.asking(asked);
-            Some(shelled(
-                (source, &bvh),
-                &settings,
-                transform.unturned(),
-                cancel,
-                id,
-            )?)
-        }
-        None => None,
+    let mut carried = hollow.carried_onto(source, &bvh, carry);
+    let Some(built) = hollow.built() else {
+        return Ok(Rehollowed {
+            hollow: carried,
+            through: None,
+        });
     };
-    Ok(Rehollowed { carried, shell })
+    // An open floor faces the plate the model now stands on.
+    let settings = carried.asking(&HollowSettings {
+        open_toward: built.settings.open_toward.map(|_| plate_down(transform)),
+        ..built.settings.clone()
+    });
+    let shape = transform.unturned();
+    let resurfacing = Resurfacing { carry, shape };
+    let (shell, through) = match kept_under(built, source, resurfacing, settings.clone()) {
+        Some(kept) => (
+            kept.shell,
+            CavityThrough::Kept {
+                thinnest_mm: kept.thinnest_mm,
+            },
+        ),
+        None => (
+            shelled((source, &bvh), &settings, shape, cancel, id)?,
+            CavityThrough::CutAgain,
+        ),
+    };
+    carried.take(shell);
+    Ok(Rehollowed {
+        hollow: carried,
+        through: Some(through),
+    })
 }
 
 impl Rehollowed {
     /// Gives object `id` this hollow; its supports stay.
     pub(crate) fn lay_on(self, document: &mut Document, id: ObjectId) {
-        let carried = self.carried;
-        document.set_blockers(id, carried.blockers().to_vec());
-        document.set_cuts(id, carried.drains().to_vec(), carried.channels().to_vec());
-        if let Some(shell) = self.shell {
-            document.set_built(id, BuiltCavity::of(&shell), shell.mesh);
+        let hollow = self.hollow;
+        document.set_blockers(id, hollow.blockers().to_vec());
+        document.set_cuts(id, hollow.drains().to_vec(), hollow.channels().to_vec());
+        if let Some(shell) = hollow.built() {
+            document.set_built(id, BuiltCavity::of(shell), Arc::clone(&shell.mesh));
         }
     }
 }

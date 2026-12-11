@@ -95,8 +95,15 @@ fn run(
     let cancel = Cancel::when(&asked).reporting(progress);
     match combined(placed, op, toward, cancel, first) {
         Ok(combined) => BooleanOutcome::Combined(combined),
-        Err(ApplyError::NothingLeft) => BooleanOutcome::Failed(tr!("boolean-nothing-left")),
-        Err(ApplyError::NotSolid(_)) => BooleanOutcome::Failed(tr!("boolean-not-solid")),
-        Err(error) => BooleanOutcome::Failed(tr!("boolean-failed", reason = error.to_string())),
+        Err(error) => BooleanOutcome::Failed(refused(error)),
+    }
+}
+
+/// What the stage notice says of a combination refused with `error`.
+pub(super) fn refused(error: ApplyError) -> String {
+    match error {
+        ApplyError::NothingLeft => tr!("boolean-nothing-left"),
+        ApplyError::NotSolid(_) => tr!("boolean-not-solid"),
+        error => tr!("boolean-failed", reason = error.to_string()),
     }
 }

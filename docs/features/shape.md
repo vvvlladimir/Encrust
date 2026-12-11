@@ -148,9 +148,11 @@ Part of [what Encrust can do](../features.md).
   a millimetre at the edge of the paint. While the brush is on, nothing painted shows and
   presses nothing; with it off, nothing painted presses the whole model. The
   painting is saved with the project and cleared when the model is reshaped.
-- A hollowed model keeps its cavity through a press: the cavity is cut again, at the same
-  wall and with the same blockers, holes and channels, into the pressed surface. Its
-  supports are not kept.
+- A hollowed model keeps its cavity, blockers, holes and channels through a press or text.
+  The cavity stays where it was cut, and the notice under the view says how thin the wall
+  became under a sunk detail. If the detail sinks deeper than half the wall, or the model is
+  a mould or has an open floor, the cavity is cut again into the new surface. The supports
+  are not kept.
 - **Text:** click a model to write there, **raised** out of the surface or **sunk** into
   it, several lines if you like. Pick the **font** from the ones installed on your computer
   or the built-in IBM Plex Sans — type in the font field to find one by name — and set the
@@ -170,8 +172,9 @@ Part of [what Encrust can do](../features.md).
   edges, a model made of parts pushed into each other included; a torn or folded model is
   patched where it is broken and combined exactly too. Only one no patch can close is
   combined through a field, its edges rounded to the lattice the notice names.
-- Text and Combine replace the model; its supports, cavity, holes, own settings and
-  texture are not kept, and Undo puts the original back. The result stands on the plate the
+- Text and Combine replace the model, and Undo puts the original back. Text keeps the
+  model's cavity, holes and own hollow settings, but not its supports or texture. Combine
+  keeps none of these. The result stands on the plate the
   models were taken from. Cmd click picks a model in Text mode without writing.
 - A press, a stamp, a combination, a cut or a split runs off the drawing thread and can be
   cancelled from its notice at the foot of the view; a cancelled press stops inside the

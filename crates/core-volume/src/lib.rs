@@ -26,6 +26,7 @@ mod plug;
 mod relief;
 mod repair;
 mod resin;
+mod resurface;
 mod scatter;
 mod sdf;
 mod shells;
@@ -71,6 +72,7 @@ pub use resin::{
     MIN_SAVED_MM3, MIN_SAVED_SHARE, holds_resin, hollowing_saves_mm3, placed_volume_and_area,
     raw_saving_mm3,
 };
+pub use resurface::{KEPT_WALL_SHARE, KeptShell, Resurfacing, kept_under};
 pub use sdf::Sdf;
 pub use sign::SignMode;
 pub use stack::{Panel, StackField};

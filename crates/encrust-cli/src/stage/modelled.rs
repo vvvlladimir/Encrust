@@ -12,6 +12,7 @@ use super::document::{Staging, said};
 use super::joint;
 use super::placed::centre;
 use crate::exit::Stop;
+use crate::hollowing::cavity_through;
 use crate::modelling::{ModelArgs, Op};
 use crate::parts_loops::{self, Drawn};
 use crate::pipeline::Watch;
@@ -124,7 +125,7 @@ fn label(
         angle_deg: args.label_angle,
         font: args.label_font.clone(),
     };
-    (staging.apply(&edit, object, stop))
+    let applied = (staging.apply(&edit, object, stop))
         .map_err(|error| match error {
             ApplyError::NoSurface(_) => anyhow!("the model has no surface near --label-at"),
             ApplyError::NotSolid(_) => anyhow!("the model is not a closed solid"),
@@ -135,7 +136,14 @@ fn label(
         })
         .context("writing the label")?;
     if talk {
-        println!("Labelled with {text:?} at {at_mm}\n");
+        println!("Labelled with {text:?} at {at_mm}");
+        if let Report::Labelled {
+            cavity: Some(cavity),
+        } = applied.report
+        {
+            println!("{}", cavity_through(cavity));
+        }
+        println!();
     }
     Ok(())
 }

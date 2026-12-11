@@ -3,7 +3,8 @@ use core_geometry::{Scalar, Vec3, cuboid, signed_volume, transform_mesh};
 
 use super::*;
 use crate::apply::apply;
-use crate::fixtures::{SIDE_MM, cube};
+use crate::fixtures::{SIDE_MM, cube, hollow_cube};
+use crate::hollow::CavityThrough;
 
 const CUBE: ObjectId = ObjectId(1);
 const CUBE_MM3: Scalar = SIDE_MM * SIDE_MM * SIDE_MM;
@@ -25,8 +26,15 @@ fn the_cube() -> Mesh {
     cuboid(Vec3::ZERO, Vec3::splat(SIDE_MM))
 }
 
+/// `placed`, a solid model, with `asked` written on it.
+fn written_on(placed: &Mesh, asked: &LabelAsked) -> Result<Mesh, ApplyError> {
+    let lettering = label_prisms(placed, asked, CUBE)?;
+    let solid = (&ModelHollow::default(), Mat4::IDENTITY);
+    stamped(placed, lettering, solid, Cancel::never(), CUBE).map(|(piece, _)| piece.mesh)
+}
+
 fn written(asked: &LabelAsked) -> Result<Mesh, ApplyError> {
-    labelled(&the_cube(), asked, Cancel::never(), CUBE)
+    written_on(&the_cube(), asked)
 }
 
 #[test]
@@ -62,7 +70,7 @@ fn a_label_edit_replaces_the_object_where_it_stands_with_the_lettered_one() {
 
     let applied = apply(&mut document, &edit, Cancel::never()).expect("the letter fits the top");
 
-    assert_eq!(applied.report, Report::Labelled);
+    assert_eq!(applied.report, Report::Labelled { cavity: None });
     let [(id, _)] = applied.added[..] else {
         panic!("one object is made, got {:?}", applied.added);
     };
@@ -82,7 +90,7 @@ fn text_of_spaces_is_blank() {
 #[test]
 fn a_model_with_no_faces_has_no_surface_to_write_on() {
     let asked = on_top("I", true);
-    let result = labelled(&Mesh::default(), &asked, Cancel::never(), CUBE);
+    let result = written_on(&Mesh::default(), &asked);
     assert_eq!(result, Err(ApplyError::NoSurface(CUBE)));
 }
 
@@ -119,5 +127,82 @@ fn a_font_the_text_cannot_be_drawn_in_names_the_file_asked_for() {
             path: Some(path),
             reason: "no outline".to_owned()
         }
+    );
+}
+
+/// A label of "I" 6 mm high on the middle of the top face, `depth_mm` deep.
+fn label_on_top(raised: bool, depth_mm: Scalar) -> Edit {
+    Edit::Label {
+        object: CUBE,
+        text: "I".to_owned(),
+        at_mm: Vec3::new(SIDE_MM / 2.0, SIDE_MM / 2.0, SIDE_MM),
+        height_mm: Some(6.0),
+        depth_mm: Some(depth_mm),
+        raised,
+        follow_surface: false,
+        angle_deg: 0.0,
+        font: None,
+    }
+}
+
+/// What a label on the hollow cube made of its cavity, and the object it wrote.
+fn labelled_hollow(raised: bool, depth_mm: Scalar) -> (Document, Option<CavityThrough>, ObjectId) {
+    let mut document = hollow_cube();
+    let applied = apply(
+        &mut document,
+        &label_on_top(raised, depth_mm),
+        Cancel::never(),
+    )
+    .expect("the letter fits the top");
+    let Report::Labelled { cavity } = applied.report else {
+        panic!("a label reports as one, got {:?}", applied.report);
+    };
+    let [(id, _)] = applied.added[..] else {
+        panic!("one object is made, got {:?}", applied.added);
+    };
+    (document, cavity, id)
+}
+
+#[test]
+fn a_raised_label_keeps_the_hollow_and_its_numbers() {
+    let (document, cavity, id) = labelled_hollow(true, 1.0);
+
+    assert_eq!(cavity, Some(CavityThrough::Kept { thinnest_mm: None }));
+    let (state, meshes) = document.object(id).expect("the result is on the plate");
+    assert!(
+        state.hollow.built.is_some() && meshes.shell.is_some(),
+        "it stays hollow"
+    );
+    assert!(
+        state.own_hollow.is_some(),
+        "the cube's own wall comes with it"
+    );
+}
+
+#[test]
+fn a_shallow_sunk_label_keeps_the_cavity_and_says_how_thin_the_wall_came() {
+    let (_, cavity, _) = labelled_hollow(false, 0.6);
+
+    let Some(CavityThrough::Kept {
+        thinnest_mm: Some(thinnest),
+    }) = cavity
+    else {
+        panic!("the cavity is kept under a thinner wall, got {cavity:?}");
+    };
+    assert!(
+        (thinnest - 1.4).abs() < 0.15,
+        "2 mm less 0.6 mm sunk is 1.4 mm, got {thinnest}"
+    );
+}
+
+#[test]
+fn a_label_sunk_past_half_the_wall_cuts_the_cavity_again() {
+    let (document, cavity, id) = labelled_hollow(false, 1.5);
+
+    assert_eq!(cavity, Some(CavityThrough::CutAgain));
+    let (state, meshes) = document.object(id).expect("the result is on the plate");
+    assert!(
+        state.hollow.built.is_some() && meshes.shell.is_some(),
+        "it stays hollow"
     );
 }

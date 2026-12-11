@@ -1,7 +1,9 @@
 use std::ops::Range;
 use std::sync::{Arc, Weak};
 
-use core_geometry::{Bvh, Mat3, Mesh, Ray, Scalar, Transform, Vec3, cylinder, smallest_scale};
+use core_geometry::{
+    Bvh, Mat3, Mat4, Mesh, Ray, Scalar, Transform, Vec3, cylinder, smallest_scale,
+};
 
 use crate::keep_solid::{first_crossed, rod_on, walled_by};
 use crate::{
@@ -219,6 +221,19 @@ impl ModelHollow {
 
     pub fn is_hollow(&self) -> bool {
         self.built.is_some()
+    }
+
+    /// Whether `other` holds this very shell and these cuts: what a job that took one and
+    /// hands back the other may land over.
+    pub fn stands_as(&self, other: &Self) -> bool {
+        let same_shell = match (self.shell(), other.shell()) {
+            (Some(mine), Some(theirs)) => Arc::ptr_eq(mine, theirs),
+            (mine, theirs) => mine.is_none() && theirs.is_none(),
+        };
+        same_shell
+            && self.blockers == other.blockers
+            && self.drains == other.drains
+            && self.channels == other.channels
     }
 
     /// The whole hollowed model in its own space — the outer surface, the cavity and its
@@ -548,22 +563,29 @@ impl ModelHollow {
     }
 
     /// These blockers, holes and channels carried onto `mesh`: the model's surface remade
-    /// with `sizing` pressed into it, as a relief does. Solid, for the next run to hollow.
+    /// with `carry` pressed into it, as a relief or a label does. Solid, for the shell to be
+    /// kept or cut again under it (ADR 0486).
     #[must_use]
-    pub fn carried_onto(&self, mesh: &Mesh, bvh: &Bvh, sizing: Mat3) -> Self {
+    pub fn carried_onto(&self, mesh: &Mesh, bvh: &Bvh, carry: Mat4) -> Self {
+        let linear = Mat3::from_mat4(carry);
         // Sizes were divided by the least scale on the way in (`blocker_at`, `drain_at`).
-        let least = smallest_scale(sizing);
+        let least = smallest_scale(linear);
+        // A polygon's turn is its first corner's, which the carry moves with the rest.
+        let turned = |axis: Vec3, turn_deg: Scalar| {
+            let back = (linear.determinant() != 0.0).then(|| linear.inverse());
+            back.map_or(turn_deg, |back| turn_in_model(axis, turn_deg, back))
+        };
         let blockers = self
             .blockers
             .iter()
-            .map(|blocker| blocker.scaled(sizing, least))
+            .map(|blocker| blocker.carried(carry, least))
             .collect();
         let drains = self
             .drains
             .iter()
             .map(|hole| {
-                let at = sizing * hole.at;
-                let axis = (sizing * hole.axis).try_normalize().unwrap_or(hole.axis);
+                let at = carry.transform_point3(hole.at);
+                let axis = (linear * hole.axis).try_normalize().unwrap_or(hole.axis);
                 let diameter_mm = hole.diameter_mm * least;
                 let depth_mm = hole.depth_mm * least;
                 // A support hole's lift was measured on the supports, which `mesh` is not.
@@ -577,6 +599,7 @@ impl ModelHollow {
                     diameter_mm,
                     depth_mm,
                     lift_mm,
+                    turn_deg: turned(axis, hole.turn_deg),
                     ..*hole
                 }
             })
@@ -584,10 +607,18 @@ impl ModelHollow {
         let channels = self
             .channels
             .iter()
-            .map(|channel| Channel {
-                points: channel.points.iter().map(|point| sizing * *point).collect(),
-                diameter_mm: channel.diameter_mm * least,
-                ..*channel
+            .map(|channel| {
+                let points: Vec<Vec3> = (channel.points.iter())
+                    .map(|point| carry.transform_point3(*point))
+                    .collect();
+                let along = points.get(1).zip(points.first()).map(|(b, a)| *b - *a);
+                Channel {
+                    turn_deg: along
+                        .map_or(channel.turn_deg, |along| turned(along, channel.turn_deg)),
+                    points,
+                    diameter_mm: channel.diameter_mm * least,
+                    ..*channel
+                }
             })
             .collect();
         let mut carried = Self {

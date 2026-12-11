@@ -4,16 +4,18 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use core_edit::{Edit, ObjectId};
-use core_geometry::{Bvh, Mesh, Scalar, Transform, Vec3, transform_mesh};
+use core_engine::project::hollow_of;
+use core_geometry::{Bvh, Mat4, Mesh, Scalar, Transform, Vec3, transform_mesh};
 use core_text::{
     Font, Frame, LABEL_DEPTH_MM, LETTER_HEIGHT_MM, LabelSettings, TextError, label, outline,
 };
-use core_volume::{Boolean, Cancel};
+use core_volume::{Boolean, Cancel, ModelHollow};
 
 use crate::apply::{Applied, Report};
 use crate::combine::combined;
 use crate::document::Document;
 use crate::error::ApplyError;
+use crate::hollow::{Rehollowed, rehollowed};
 use crate::piece::{Piece, Role};
 
 /// The face labels are written in unless another is named, the window's own.
@@ -118,17 +120,27 @@ pub fn label_prisms(
     })
 }
 
-/// `placed` with `asked` written on it, named `object` in an error.
-pub fn labelled(
+/// `placed`, object `object` where it stands, stamped with `lettering` and mended where it must
+/// be, with `hollow`, the object's under the placement `carry`, carried onto it (ADR 0486).
+pub fn stamped(
     placed: &Mesh,
-    asked: &LabelAsked,
+    lettering: Lettering,
+    (hollow, carry): (&ModelHollow, Mat4),
     cancel: Cancel<'_>,
     object: ObjectId,
-) -> Result<Mesh, ApplyError> {
-    let lettering = label_prisms(placed, asked, object)?;
+) -> Result<(Piece, Rehollowed), ApplyError> {
     let toward = lettering.normal;
     let (models, op) = lettering.stamp(placed);
-    Ok(combined(&models, op, Some(toward), cancel, object)?.mesh)
+    let written = combined(&models, op, Some(toward), cancel, object)?.mesh;
+    let piece = Piece::sound(Role::Kept, written);
+    let hollowed = rehollowed(
+        &piece.mesh,
+        (hollow, carry),
+        piece.transform,
+        cancel,
+        object,
+    )?;
+    Ok((piece, hollowed))
 }
 
 fn font_of(path: Option<&PathBuf>) -> Result<Font, ApplyError> {
@@ -178,13 +190,22 @@ pub(crate) fn apply_label(
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
     let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
-    let placed = transform_mesh(&meshes.source, state.transform);
-    let written = labelled(&placed, asked, cancel, id)?;
-    let added = document.replace(id, vec![Piece::sound(Role::Kept, written)]);
+    let (transform, own) = (state.transform, state.own_hollow.clone());
+    let hollow = hollow_of(&state.hollow, meshes);
+    let placed = transform_mesh(&meshes.source, transform);
+    let lettering = label_prisms(&placed, asked, id)?;
+    let carried = (&hollow, transform.to_matrix());
+    let (piece, hollowed) = stamped(&placed, lettering, carried, cancel, id)?;
+    let cavity = hollowed.through;
+    let added = document.replace(id, vec![piece]);
+    if let Some(&(written, _)) = added.first() {
+        document.set_own_hollow(written, own);
+        hollowed.lay_on(document, written);
+    }
     Ok(Applied {
         removed: vec![id],
         added,
-        report: Report::Labelled,
+        report: Report::Labelled { cavity },
     })
 }
 

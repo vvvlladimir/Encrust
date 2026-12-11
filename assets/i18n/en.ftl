@@ -1204,6 +1204,10 @@ text-stamping = Stamping the text
 text-cancelled = Lettering cancelled
 text-nothing-under = there is no model there to write on
 text-done = Wrote on { $name }
+# A note under text-done; $thinnest is a value-mm.
+text-cavity-thinner = The cavity is kept; the wall under the letters is { $thinnest } at its thinnest.
+# A note under text-done: the letters go deeper than half the wall, so the model is hollowed again.
+text-cavity-cut-again = The letters go deeper than half the wall, so the model is hollowed again.
 text-bad-font = this font cannot be read: { $reason }
 text-missing-glyph = this font has no letter for { $character }
 text-blank = there is nothing to write
@@ -2125,6 +2129,14 @@ relief-done-coarsened =
     { $count ->
         [one] Pressed { $depth } mm of relief into { $count } model; { $coarsened } came out on a coarser lattice than precision asked for
        *[other] Pressed { $depth } mm of relief into { $count } models; { $coarsened } came out on a coarser lattice than precision asked for
+    }
+# A note under relief-done; $thinnest is a value-mm.
+relief-cavity-thinner = The cavity is kept; the wall under the relief is { $thinnest } at its thinnest.
+# A note under relief-done: the relief goes deeper than half the wall, so the models are hollowed again.
+relief-cavity-cut-again =
+    { $count ->
+        [1] The relief goes deeper than half the wall, so the model is hollowed again.
+       *[other] The relief goes deeper than half the wall, so { $count } models are hollowed again.
     }
 relief-picked-picture = { $name } is the picture to press
 

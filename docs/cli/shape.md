@@ -197,3 +197,8 @@ encrust slice part.stl \
   --printer elegoo-mars-4-ultra --relief 0.4 --relief-image stone.png --relief-symmetric \
   --relief-smooth 1.5 --relief-hold-bottom 5 -o part.goo
 ```
+
+A relief or a label on a model that is already hollow, in a project or a job edited through
+`serve`, keeps its cavity, blockers and holes. The run prints how thin the wall became under a
+sunk detail. If the detail sank deeper than half the wall, it prints that the cavity was cut
+again (ADR 0486).

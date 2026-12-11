@@ -5,7 +5,7 @@ use std::sync::{Arc, Weak};
 
 use anyhow::{Context as _, Result, bail};
 use core_geometry::{Heightmap, Mapping, Mat3, Mesh, Region, Scalar, UvMap, Vec2, Vec3};
-use core_volume::{AngleMask, HollowSettings, ReliefBasis, ReliefSettings, Tiling, prepared};
+use core_volume::{AngleMask, ReliefBasis, ReliefSettings, Tiling, prepared};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -17,7 +17,7 @@ use crate::job::{
 };
 use crate::scene::{Mapped, ObjectId, Scene};
 use crate::status::Status;
-use core_document::ReliefAsked;
+use core_document::{CavityThrough, ReliefAsked};
 use core_mesh_io::decode_picture;
 
 mod library;
@@ -172,9 +172,8 @@ pub struct ReliefTool {
     /// What the last run stood on, so that trying another picture after an undo skips
     /// the search that is most of a press.
     kept: Vec<Kept>,
-    /// The models a press took the cavity off, with what it was built from, for the
-    /// Hollow tool to cut again into the pressed surface.
-    pub(crate) unhollowed: Vec<(ObjectId, HollowSettings)>,
+    /// A press carried a cavity onto a new surface, which a drainage check has not seen.
+    reshelled: bool,
 }
 
 impl ReliefTool {
@@ -300,8 +299,9 @@ impl ReliefTool {
         false
     }
 
-    /// Puts each pressed mesh on the model it was pressed into, unless that model has been
-    /// reshaped, turned or resized since, and keeps the bases there is room for.
+    /// Puts each pressed mesh on the model it was pressed into, with its hollow carried onto
+    /// it, unless that model has been reshaped, turned, resized or hollowed since, and keeps
+    /// the bases there is room for.
     fn land(&mut self, scene: &mut Scene, models: Vec<Pressed>) -> Status {
         let count = models.len();
         let depth_mm = models
@@ -310,11 +310,11 @@ impl ReliefTool {
         let coarsened = models.iter().filter(|model| model.coarsened).count();
         let mut changed = None;
         let mut room = KEPT_BYTES;
+        let mut cavities = Vec::new();
         for model in models {
-            let Some(object) = scene
-                .get_mut(model.taken.id)
-                .filter(|object| model.taken.is_shaped_alike_to(object))
-            else {
+            let Some(object) = scene.get_mut(model.taken.id).filter(|object| {
+                model.taken.is_shaped_alike_to(object) && object.hollow.stands_as(&model.took)
+            }) else {
                 changed.get_or_insert(model.taken.name.title());
                 continue;
             };
@@ -329,33 +329,36 @@ impl ReliefTool {
             }
             // The relief was pressed at printed size, so the scale and the stretch are in
             // the mesh now and must not be applied twice.
-            let sizing = object.transform.sizing().linear();
-            let hollow = std::mem::take(&mut object.hollow);
             object.reshape(model.shaped);
             object.transform.scale = Vec3::ONE;
             object.transform.stretch = Mat3::IDENTITY;
-            object.hollow = hollow.carried_onto(&object.mesh, &object.bvh, sizing);
-            if let Some(asked) = hollow.asked() {
-                self.unhollowed.push((object.id, asked.clone()));
-            }
+            object.hollow = model.hollowed.hollow;
+            cavities.extend(model.hollowed.through);
         }
+        self.reshelled |= !cavities.is_empty();
         if let Some(name) = changed {
             return Status::Error(tr!("job-model-changed", name = name));
         }
         let depth = format!("{depth_mm:.2}");
-        match coarsened {
-            0 => Status::Info(tr!("relief-done", depth = depth, count = count)),
-            _ => Status::Info(tr!(
+        let said = match coarsened {
+            0 => tr!("relief-done", depth = depth, count = count),
+            _ => tr!(
                 "relief-done-coarsened",
                 depth = depth,
                 count = count,
                 coarsened = coarsened
-            )),
-        }
+            ),
+        };
+        Status::noted(said, cavity_notes(&cavities))
     }
 
     pub fn is_busy(&self) -> bool {
         self.job.is_some()
+    }
+
+    /// Whether a press has carried a cavity onto a new surface since this was last asked.
+    pub fn take_reshelled(&mut self) -> bool {
+        std::mem::take(&mut self.reshelled)
     }
 
     /// How far the press going has got, while it has counted something.
@@ -613,6 +616,26 @@ fn decoded(name: String, bytes: &[u8]) -> Result<Picture> {
         size_px: picture.size_px,
         builtin: None,
     })
+}
+
+/// What the stage notice notes of the cavities a press kept under a thinner wall or cut again.
+fn cavity_notes(cavities: &[CavityThrough]) -> Vec<String> {
+    let thinnest = cavities
+        .iter()
+        .filter_map(|cavity| match cavity {
+            CavityThrough::Kept { thinnest_mm } => *thinnest_mm,
+            CavityThrough::CutAgain => None,
+        })
+        .min_by(Scalar::total_cmp);
+    let cut_again = (cavities.iter())
+        .filter(|cavity| **cavity == CavityThrough::CutAgain)
+        .count();
+    let thinner = thinnest.map(|thinnest_mm| {
+        let thinnest = tr!("value-mm", value = format!("{thinnest_mm:.2}"));
+        tr!("relief-cavity-thinner", thinnest = thinnest)
+    });
+    let again = (cut_again > 0).then(|| tr!("relief-cavity-cut-again", count = cut_again));
+    thinner.into_iter().chain(again).collect()
 }
 
 #[cfg(test)]

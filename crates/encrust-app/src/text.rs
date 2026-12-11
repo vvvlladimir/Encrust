@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 
 use anyhow::Result;
-use core_document::{LabelAsked, Lettering, label_prisms};
+use core_document::{CavityThrough, LabelAsked, Lettering, label_prisms};
 use core_geometry::{Mesh, PlacedHit, Scalar, transform_mesh};
 use core_text::{
     Font, Frame, LABEL_DEPTH_MM, LETTER_HEIGHT_MM, Label, LabelSettings, Shape, TextError, label,
@@ -13,7 +13,8 @@ use core_text::{
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::tr;
-use crate::job::{BooleanJob, BooleanRequest, Method};
+use crate::job::{StampJob, StampOutcome, StampRequest, Stamped};
+use crate::landing;
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
 use crate::status::Status;
 
@@ -179,9 +180,11 @@ struct Outlined {
 pub struct TextTool {
     pub state: TextState,
     pub families: Families,
-    pub job: Option<BooleanJob>,
+    pub job: Option<StampJob>,
     /// Behind a cell so the view, which only reads the tool, can outline what it draws.
     outlined: RefCell<Option<Outlined>>,
+    /// A stamp carried a cavity onto a new surface, which a drainage check has not seen.
+    reshelled: bool,
 }
 
 impl TextTool {
@@ -268,14 +271,11 @@ impl TextTool {
     }
 
     fn start_stamp(&mut self, object: &SceneObject, placed: &Mesh, lettering: Lettering) {
-        // Lettering must not remesh the model it is written on.
-        let method = Method::ExactToward(lettering.normal);
-        let (placed, op) = lettering.stamp(placed);
-        self.job = Some(BooleanJob::spawn(BooleanRequest {
-            taken: vec![Taken::of(object)],
-            placed,
-            op,
-            method,
+        self.job = Some(StampJob::spawn(StampRequest {
+            taken: Taken::of(object),
+            placed: placed.clone(),
+            lettering,
+            hollow: (object.hollow.clone(), object.transform.to_matrix()),
         }));
     }
 
@@ -287,12 +287,53 @@ impl TextTool {
         if self.state.family != BUNDLED_FAMILY {
             self.families.ask();
         }
-        if let Some(landed) = crate::boolean::land(&mut self.job, scene, |done| {
-            tr!("text-done", name = done.name.to_owned())
-        }) {
+        if let Some(landed) = self.land(scene) {
             *status = landed;
         }
         self.job.is_some() || self.families.is_reading()
+    }
+
+    /// Puts a finished stamp on the plate in place of the model it took, with that model's
+    /// hollow and its own numbers, unless the model has changed or been hollowed since.
+    fn land(&mut self, scene: &mut Scene) -> Option<Status> {
+        let outcome = self.job.as_mut()?.poll()?;
+        let job = self.job.take()?;
+        let stamped = match outcome {
+            StampOutcome::Stamped(stamped) => *stamped,
+            StampOutcome::Failed(message) => return Some(Status::Error(message)),
+        };
+        let (taken, took) = job.taken();
+        let changed = || Status::Error(tr!("job-model-changed", name = taken.name.title()));
+        let Some(own) = (scene.get(taken.id))
+            .filter(|object| object.hollow.stands_as(took))
+            .map(|object| object.own.hollow.clone())
+        else {
+            return Some(changed());
+        };
+        if let Err(changed) = landing::take_off(scene, std::slice::from_ref(taken)) {
+            return Some(Status::Error(changed));
+        }
+        let Stamped { piece, hollowed } = stamped;
+        let mended = landing::mending(usize::from(piece.mended));
+        let id = landing::place_piece(scene, taken.plate, taken.name.clone(), piece);
+        if let Some(object) = scene.get_mut(id) {
+            object.hollow = hollowed.hollow;
+            object.own.hollow = own;
+            // What it replaced may have stood on supports, which do not come with it.
+            object.stand_on_plate();
+        }
+        self.reshelled |= hollowed.through.is_some();
+        let said = tr!("text-done", name = taken.name.title());
+        let cavity = hollowed.through.and_then(cavity_note);
+        Some(Status::noted(
+            said,
+            mended.into_iter().chain(cavity).collect(),
+        ))
+    }
+
+    /// Whether a stamp has carried a cavity onto a new surface since this was last asked.
+    pub fn take_reshelled(&mut self) -> bool {
+        std::mem::take(&mut self.reshelled)
     }
 
     pub fn is_busy(&self) -> bool {
@@ -304,6 +345,17 @@ impl TextTool {
         if self.job.take().is_some() {
             *status = Status::Info(tr!("text-cancelled"));
         }
+    }
+}
+
+/// What the stage notice notes of a cavity a stamp kept under a thinner wall or cut again.
+fn cavity_note(cavity: CavityThrough) -> Option<String> {
+    match cavity {
+        CavityThrough::Kept { thinnest_mm } => thinnest_mm.map(|thinnest_mm| {
+            let thinnest = tr!("value-mm", value = format!("{thinnest_mm:.2}"));
+            tr!("text-cavity-thinner", thinnest = thinnest)
+        }),
+        CavityThrough::CutAgain => Some(tr!("text-cavity-cut-again")),
     }
 }
 
@@ -341,119 +393,4 @@ pub fn reason(error: &TextError) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use core_geometry::{Transform, Vec3, cuboid, diagnose, signed_volume};
-
-    use super::*;
-    use crate::scene::{ImportSummary, Imported};
-
-    /// A 40 mm cube on the plate, and a click on the middle of its top face.
-    fn cube() -> (Scene, ObjectId, PlacedHit) {
-        let mesh = cuboid(Vec3::ZERO, Vec3::splat(40.0));
-        let mut scene = Scene::default();
-        let id = scene.insert(Imported::new(
-            "Cube".to_owned(),
-            Arc::new(mesh.clone()),
-            Transform::default(),
-            ImportSummary::made(diagnose(&mesh)),
-        ));
-        let hit = PlacedHit {
-            point: Vec3::new(20.0, 20.0, 40.0),
-            normal: Vec3::Z,
-            distance: 0.0,
-            face: 0,
-        };
-        (scene, id, hit)
-    }
-
-    fn stamped(raised: bool) -> (Status, f32) {
-        let (mut scene, id, hit) = cube();
-        let mut tool = TextTool::default();
-        tool.state.raised = raised;
-        tool.stamp(&scene, id, &hit)
-            .expect("the text stands on the cube");
-        let mut status = Status::default();
-        while tool.poll(&mut scene, &mut status) && tool.is_busy() {
-            std::thread::yield_now();
-        }
-        let [object] = scene.objects() else {
-            panic!("the cube is replaced by one model");
-        };
-        (status, signed_volume(&object.mesh))
-    }
-
-    #[test]
-    fn raised_text_adds_to_the_model_and_sunk_text_takes_from_it() {
-        let (status, raised) = stamped(true);
-        assert!(matches!(status, Status::Info(_)), "{status:?}");
-        assert!(
-            raised > 64_000.0,
-            "raised letters add to the 64000 mm³ cube; got {raised}"
-        );
-        let (status, sunk) = stamped(false);
-        assert!(matches!(status, Status::Info(_)), "{status:?}");
-        assert!(sunk < 64_000.0, "sunk letters take from it; got {sunk}");
-    }
-
-    #[test]
-    fn letters_on_a_closed_model_are_cut_exactly() {
-        let (scene, id, hit) = cube();
-        let object = scene.get(id).expect("the cube");
-        for follow_surface in [false, true] {
-            let mut tool = TextTool::default();
-            tool.state.follow_surface = follow_surface;
-            let label = tool
-                .label_at(object, &hit)
-                .expect("the text stands on the cube");
-            let mut models = vec![transform_mesh(&object.mesh, object.transform)];
-            models.extend(label.prisms);
-            let combined = core_volume::combine(
-                &models,
-                core_volume::Boolean::Union,
-                core_volume::Cancel::never(),
-            )
-            .expect("the letters combine with the cube");
-            assert_eq!(
-                combined.voxel_mm, None,
-                "following the surface {follow_surface}: every letter is a closed solid"
-            );
-        }
-    }
-
-    #[test]
-    fn text_on_a_model_no_patch_can_close_is_refused_and_leaves_it_be() {
-        let (mut scene, id, hit) = cube();
-        let mut open = scene.get(id).expect("the cube").mesh.as_ref().clone();
-        // The top alone: a sheet that holds nothing, however its edges are closed over.
-        let vertices = open.vertices.clone();
-        open.faces
-            .retain(|face| face.iter().all(|at| vertices[*at as usize].z == 40.0));
-        let before = open.clone();
-        scene
-            .get_mut(id)
-            .expect("the cube")
-            .reshape(crate::scene::Shaped::of(Arc::new(open)));
-        let mut tool = TextTool::default();
-        tool.stamp(&scene, id, &hit)
-            .expect("the text stands on what is left");
-        let mut status = Status::default();
-        while tool.poll(&mut scene, &mut status) && tool.is_busy() {
-            std::thread::yield_now();
-        }
-        assert_eq!(status, Status::Error(tr!("boolean-not-solid")));
-        assert_eq!(
-            *scene.get(id).expect("still there").mesh,
-            before,
-            "never remeshed"
-        );
-    }
-
-    #[test]
-    fn a_click_beside_the_model_writes_nothing() {
-        let (scene, id, mut hit) = cube();
-        hit.point = Vec3::new(500.0, 500.0, 40.0);
-        let mut tool = TextTool::default();
-        assert!(tool.stamp(&scene, id, &hit).is_err());
-        assert!(!tool.is_busy());
-    }
-}
+mod tests;

@@ -179,6 +179,21 @@ fn drain_at(text: &str) -> Result<DrainAt, String> {
     }
 }
 
+/// What became of a hollow model's cavity under an edit that remade its outside, said whole.
+pub(crate) fn cavity_through(cavity: core_document::CavityThrough) -> String {
+    match cavity {
+        core_document::CavityThrough::Kept { thinnest_mm: None } => {
+            "the cavity is kept, its wall as asked".to_owned()
+        }
+        core_document::CavityThrough::Kept {
+            thinnest_mm: Some(thinnest_mm),
+        } => format!("the cavity is kept, its wall {thinnest_mm:.2} mm at the thinnest"),
+        core_document::CavityThrough::CutAgain => {
+            "the detail goes deeper than half the wall, so the model is hollowed again".to_owned()
+        }
+    }
+}
+
 /// A polyline of points separated by colons.
 pub(crate) fn polyline(text: &str) -> Result<Vec<Vec3>, String> {
     text.split(':').map(point).collect()

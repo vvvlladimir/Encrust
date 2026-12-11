@@ -7,7 +7,8 @@ use core_geometry::{Scalar, signed_volume};
 
 use super::*;
 use crate::apply::apply;
-use crate::fixtures::{SIDE_MM, cube};
+use crate::fixtures::{SIDE_MM, cube, hollow_cube};
+use crate::hollow::CavityThrough;
 
 const CUBE: ObjectId = ObjectId(1);
 /// How far a 0.5 mm relief may move a face, with a lattice's rounding on top, mm.
@@ -40,9 +41,14 @@ fn checker_picture(name: &str) -> PathBuf {
 }
 
 fn relief_of(image: PathBuf) -> Edit {
+    sunk_by(image, 0.5)
+}
+
+/// A relief of `image` pressed `depth_mm` deep, a negative depth sinking it in.
+fn sunk_by(image: PathBuf, depth_mm: Scalar) -> Edit {
     Edit::Relief {
         object: CUBE,
-        depth_mm: 0.5,
+        depth_mm,
         image,
         tile_mm: 5.0,
         angle_deg: 0.0,
@@ -110,28 +116,8 @@ fn a_stopped_relief_is_cancelled() {
     assert_eq!(error, ApplyError::Cancelled);
 }
 
-fn hollow_cube() -> Document {
-    let mut document = Document::from_project(cube());
-    let walled = Edit::Hollow {
-        object: CUBE,
-        settings: core_engine::project::HollowState {
-            thickness_mm: 2.0,
-            mode: core_volume::HollowMode::Internal,
-            precision: 1.0,
-            infill_on: false,
-            infill: core_volume::InfillSettings::default(),
-            open_floor: false,
-            solid_under_mm: None,
-        },
-        keep_solid: Vec::new(),
-        keep_solid_reach_mm: None,
-    };
-    apply(&mut document, &walled, Cancel::never()).expect("the cube has room for a 2 mm wall");
-    document
-}
-
 #[test]
-fn a_relief_stopped_while_hollowing_again_leaves_the_cube_as_it_was() {
+fn a_relief_stopped_while_cutting_the_cavity_again_leaves_the_cube_as_it_was() {
     let mut document = hollow_cube();
     let (state, meshes) = document.object(CUBE).expect("the cube is there");
     let (transform, source) = (state.transform, Arc::clone(&meshes.source));
@@ -147,9 +133,10 @@ fn a_relief_stopped_while_hollowing_again_leaves_the_cube_as_it_was() {
         None => false,
     };
 
+    // 1.5 mm sunk into a 2 mm wall leaves under half of it, so the cavity is cut again.
     let error = apply(
         &mut document,
-        &relief_of(picture.clone()),
+        &sunk_by(picture.clone(), -1.5),
         Cancel::when(&at_the_hollow).reporting(&progress),
     )
     .expect_err("the run is stopped once the hollow is built again");
@@ -168,7 +155,7 @@ fn a_relief_stopped_while_hollowing_again_leaves_the_cube_as_it_was() {
 }
 
 #[test]
-fn a_hollow_cube_pressed_is_hollowed_again_keeping_its_holes() {
+fn a_hollow_cube_pressed_keeps_its_cavity_and_its_holes() {
     let mut document = hollow_cube();
     let drilled = Edit::Drain {
         object: CUBE,
@@ -183,20 +170,64 @@ fn a_hollow_cube_pressed_is_hollowed_again_keeping_its_holes() {
         vent: false,
     };
     apply(&mut document, &drilled, Cancel::never()).expect("the top of the hollow cube drains");
+    let cavity_faces = (document
+        .object(CUBE)
+        .and_then(|(state, _)| state.hollow.built.clone()))
+    .map(|built| built.cavity_faces.len())
+    .expect("the cube is hollow");
     let picture = checker_picture("hollow");
 
-    apply(&mut document, &relief_of(picture.clone()), Cancel::never())
+    let applied = apply(&mut document, &relief_of(picture.clone()), Cancel::never())
         .expect("a readable picture presses into a hollow cube");
     std::fs::remove_file(&picture).expect("the picture is there to remove");
 
-    let (state, meshes) = document.object(CUBE).expect("the cube stays on the plate");
-    assert!(
-        state.hollow.built.is_some() && meshes.shell.is_some(),
-        "the window's Relief hollows the pressed model again, so the edit does"
+    let Report::Relieved { cavity, .. } = applied.report else {
+        panic!("a relief reports as one, got {:?}", applied.report);
+    };
+    assert_eq!(
+        cavity,
+        Some(CavityThrough::Kept { thinnest_mm: None }),
+        "a raised relief leaves the 2 mm wall whole"
     );
+    let (state, meshes) = document.object(CUBE).expect("the cube stays on the plate");
+    let built = state.hollow.built.as_ref().expect("the cube stays hollow");
+    assert_eq!(
+        built.cavity_faces.len(),
+        cavity_faces,
+        "the cavity is the one cut"
+    );
+    assert!(meshes.shell.is_some());
     assert_eq!(
         state.hollow.drains.len(),
         1,
         "the hole is carried onto the new surface"
     );
+}
+
+#[test]
+fn a_relief_sunk_past_half_the_wall_cuts_the_cavity_again() {
+    let mut document = hollow_cube();
+    let picture = checker_picture("sunk-deep");
+
+    let applied = apply(
+        &mut document,
+        &sunk_by(picture.clone(), -1.5),
+        Cancel::never(),
+    )
+    .expect("a readable picture presses into a hollow cube");
+    std::fs::remove_file(&picture).expect("the picture is there to remove");
+
+    assert!(
+        matches!(
+            applied.report,
+            Report::Relieved {
+                cavity: Some(CavityThrough::CutAgain),
+                ..
+            }
+        ),
+        "0.5 mm left of a 2 mm wall is under half of it: {:?}",
+        applied.report
+    );
+    let (state, meshes) = document.object(CUBE).expect("the cube stays on the plate");
+    assert!(state.hollow.built.is_some() && meshes.shell.is_some());
 }
