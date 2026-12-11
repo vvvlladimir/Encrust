@@ -9,6 +9,10 @@ use crate::error::VolumeError;
 use crate::hollow::HollowMode;
 use crate::model_read::ModelRead;
 
+mod kept;
+
+pub use kept::plugs_kept;
+
 /// Rings the outer face of a plug is sampled on between its middle and its rim. Four on a
 /// twenty-millimetre hole is a sample every two and a half millimetres, where a surface
 /// curved enough to part from a straight chord by a layer is one no drain is put in.
@@ -149,17 +153,39 @@ pub fn plugs(
     gap_mm: Scalar,
     cancel: Cancel<'_>,
 ) -> Result<Plugs, VolumeError> {
+    let every = vec![true; holes.len()];
+    plugs_of_some(
+        source,
+        (read, bvh),
+        (holes, &every),
+        wall_mm,
+        gap_mm,
+        cancel,
+    )
+}
+
+/// [`plugs`] for only the holes `cut` marks, the rest left an empty mesh: those whose plugs
+/// laid before still hold, by [`plugs_kept`].
+pub fn plugs_of_some(
+    source: &mut Option<PlugSource>,
+    (read, bvh): (&ModelRead, &Bvh),
+    (holes, cut): (&[DrainHole], &[bool]),
+    wall_mm: Option<Scalar>,
+    gap_mm: Scalar,
+    cancel: Cancel<'_>,
+) -> Result<Plugs, VolumeError> {
     let model = &**read.model();
     let bodies: Vec<Option<Body>> = holes
         .iter()
         .enumerate()
         .map(|(index, hole)| Body::checked(hole, wall_mm, gap_mm, index))
         .collect::<Result<_, VolumeError>>()?;
-    let closed = bodies
-        .iter()
-        .zip(holes)
-        .filter(|(body, hole)| body.is_none() && hole.kind != HoleKind::Support)
+    let closed = (bodies.iter().zip(holes).zip(cut))
+        .filter(|((body, hole), cut)| **cut && body.is_none() && hole.kind != HoleKind::Support)
         .count();
+    let bodies: Vec<Option<Body>> = (bodies.into_iter().zip(cut))
+        .map(|(body, cut)| body.filter(|_| *cut))
+        .collect();
     if bodies.iter().all(Option::is_none) {
         return Ok(Plugs {
             meshes: vec![Mesh::default(); bodies.len()],

@@ -1,4 +1,4 @@
-# 0486. Land a model on free room, and let Arrange score its places
+# 0486. Land a model on free room, keep the plugs laid, and let Arrange score its places
 
 - **Status:** Proposed
 - **Date:** 2026-12-11
@@ -11,7 +11,8 @@ plate laid out by hand ended up as a heap. Duplicate stood the copy one width to
 past the plate's edge. Plugs and Move to free space looked for room by bounding boxes, which never
 let a model nest into another's concave side. Arrange (ADR 0088) took the first free cell from the
 corner, and kept supports clear of supports (ADR 0256), though supports of two models may stand
-among each other.
+among each other. Adding one hole cut every plug again and laid them all back in a row, undoing
+an Arrange.
 
 Both run on the drawing thread when pressed, so the cost must stay well under a frame.
 
@@ -30,6 +31,10 @@ Both run on the drawing thread when pressed, so the cost must stay well under a 
   The command line's clearing goes through it too. Move to free space still packs the whole
   plate when one of its models finds no room, as ADR 0418 has it. The other paths never do,
   since nobody asked for that.
+- In the window, a change to a model's holes cuts only the plugs it changes. A plug laid before
+  is kept, where it stands and renumbered after its hole, when its hole, the wall and the gap
+  are the same and so are the earlier holes reaching it, since those are what it is cut from
+  (`core_volume::plugs_kept`). The command line lays plugs once and cuts them all.
 - Arrange packs the models largest first, as before. For each model it tries the model as it
   stands and turned a quarter about the vertical. In every row it takes the leftmost free cell,
   and it keeps the cell that leaves the smallest pile, then the lowest row, then the leftmost

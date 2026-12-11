@@ -2,9 +2,11 @@ use std::sync::{Arc, Weak};
 
 use core_document::spaced_plugs;
 use core_engine::project::PieceRole;
-use core_geometry::{Mesh, Scalar, Vec2};
+use core_geometry::{FastMap, Mesh, Scalar, Vec2};
 use core_plate::PlateArea;
-use core_volume::{DrainHole, ModelRead, PlugSource, Plugs, Step, laid_beside, plug_wall_mm};
+use core_volume::{
+    DrainHole, ModelRead, PlugSource, Plugs, Step, laid_beside, plug_wall_mm, plugs_kept,
+};
 
 use super::DrainTool;
 use crate::arrange::footprints_on;
@@ -31,6 +33,8 @@ pub struct Laying {
     /// The mesh they are cut from, not held so a model replaced meanwhile is let go.
     mesh: Weak<Mesh>,
     wanted: PlugsLaid,
+    /// For each hole wanted, the hole laid before whose plug still holds and is kept.
+    kept: Vec<Option<usize>>,
     /// The model asks for other plugs now: these are thrown away when they land, and the
     /// next cut starts then rather than beside this one, which cannot be stopped.
     stale: bool,
@@ -56,6 +60,8 @@ pub struct Ended {
     /// The mesh they were cut from, as in [`Laying`], so held ones go stale with it.
     mesh: Weak<Mesh>,
     wanted: PlugsLaid,
+    /// As in [`Laying`]: the plugs laid before that stay, by the hole they now answer.
+    kept: Vec<Option<usize>>,
     asked_by: u64,
     made: Result<Plugs, String>,
 }
@@ -184,11 +190,13 @@ impl DrainTool {
             .take_if(|read| read.model == id && read.mesh.as_ptr() == Arc::as_ptr(&object.mesh))
             .map(|read| read.source);
         let read = reads.of(&object.mesh);
+        let kept = still_holding(scene, object, &wanted);
         let job = spawn_plugs(PlugsRequest {
             read: Arc::clone(&read),
             bvh: Arc::clone(&object.bvh),
             source,
             holes: wanted.holes.clone(),
+            cut: kept.iter().map(Option::is_none).collect(),
             wall_mm: wanted.wall_mm,
             gap_mm: wanted.gap_mm,
         });
@@ -196,6 +204,7 @@ impl DrainTool {
             model: id,
             mesh: Arc::downgrade(&object.mesh),
             wanted,
+            kept,
             stale: false,
             asked_by,
             read,
@@ -226,6 +235,7 @@ impl DrainTool {
                     model: laying.model,
                     mesh: laying.mesh,
                     wanted: laying.wanted,
+                    kept: laying.kept,
                     asked_by: laying.asked_by,
                     made,
                 });
@@ -240,7 +250,8 @@ impl DrainTool {
         let id = ended.model;
         match &ended.made {
             Ok(made) => {
-                let crowded = replace(scene, id, &ended.wanted.holes, &made.meshes, plate_mm);
+                let asked = (&ended.wanted.holes[..], &ended.kept[..]);
+                let crowded = replace(scene, id, asked, &made.meshes, plate_mm);
                 let notes: Vec<String> = [
                     (
                         made.sampled,
@@ -272,7 +283,7 @@ impl DrainTool {
         !self.laying.is_empty() || !self.held.is_empty()
     }
 
-    /// How many plugs are being cut, one a hole of every model whose cut is under way, and
+    /// How many plugs are being cut, one a hole not kept of every model whose cut is under way, and
     /// the step and share of the cut least far along; `None` while none is.
     pub fn plugs_progress(&self) -> Option<(usize, Step, f32)> {
         let (step, share) = least_along(
@@ -283,7 +294,7 @@ impl DrainTool {
         let count = self
             .laying
             .iter()
-            .map(|laying| laying.wanted.holes.len())
+            .map(|laying| laying.kept.iter().filter(|kept| kept.is_none()).count())
             .sum();
         Some((count, step, share))
     }
@@ -317,6 +328,15 @@ impl DrainTool {
     }
 }
 
+/// Names plug `id` after hole `number`.
+fn renumber(scene: &mut Scene, id: ObjectId, number: usize) {
+    if let Some(plug) = scene.get_mut(id)
+        && let Some(last) = plug.name.roles.last_mut()
+    {
+        *last = PieceRole::Plug(number);
+    }
+}
+
 /// Takes away the plugs laid for model `id`, leaving the selection where it was.
 fn take_away(scene: &mut Scene, id: ObjectId) {
     let selection = scene.selection().to_vec();
@@ -324,17 +344,53 @@ fn take_away(scene: &mut Scene, id: ObjectId) {
     scene.select_many(&selection);
 }
 
-/// Takes away the plugs laid for model `id` and lays `made`, cut for its `holes`, on a plate
-/// `plate_mm` across, leaving the selection where it was. Answers how many found no room.
+/// For each hole `wanted` of `object`, the hole laid before whose plug still holds and still
+/// stands on the plate, so is kept where it stands rather than cut again.
+fn still_holding(scene: &Scene, object: &SceneObject, wanted: &PlugsLaid) -> Vec<Option<usize>> {
+    let Some(laid) = (object.plugs_laid.as_ref())
+        .filter(|laid| laid.wall_mm == wanted.wall_mm && laid.gap_mm == wanted.gap_mm)
+    else {
+        return vec![None; wanted.holes.len()];
+    };
+    let standing = plug_numbers(scene, object.id);
+    plugs_kept(&laid.holes, &wanted.holes, wanted.wall_mm)
+        .into_iter()
+        .map(|kept| kept.filter(|before| standing.contains_key(&(before + 1))))
+        .collect()
+}
+
+/// Each plug laid for model `id`, by its number.
+fn plug_numbers(scene: &Scene, id: ObjectId) -> FastMap<usize, ObjectId> {
+    (scene.objects().iter())
+        .filter(|object| object.plug_of == Some(id))
+        .filter_map(|object| match object.name.roles.last() {
+            Some(PieceRole::Plug(number)) => Some((*number, object.id)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Keeps the plugs of model `id` that `kept` names for its `holes`, numbered after the hole each
+/// now answers, takes away the rest, and lays `made` for the others on a plate `plate_mm`
+/// across, leaving the selection where it was. Answers how many found no room.
 fn replace(
     scene: &mut Scene,
     id: ObjectId,
-    holes: &[DrainHole],
+    (holes, kept): (&[DrainHole], &[Option<usize>]),
     made: &[Mesh],
     plate_mm: Vec2,
 ) -> usize {
-    take_away(scene, id);
+    let standing = plug_numbers(scene, id);
+    let renumbered: FastMap<ObjectId, usize> = (kept.iter().enumerate())
+        .filter_map(|(hole, kept)| Some((*standing.get(&((*kept)? + 1))?, hole + 1)))
+        .collect();
     let selection = scene.selection().to_vec();
+    for plug in standing.into_values() {
+        match renumbered.get(&plug) {
+            Some(&number) => renumber(scene, plug, number),
+            None => scene.remove(plug),
+        }
+    }
     let found = scene.get(id).and_then(|object| {
         let beside = object.world_bounds()?;
         Some((beside, object.transform, object.name.clone(), object.plate))

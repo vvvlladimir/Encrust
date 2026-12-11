@@ -231,7 +231,14 @@ fn a_plug_is_numbered_after_its_hole_when_an_earlier_one_has_none() {
     let (mut scene, id, _) = a_block_with_holes(&[3.0, 7.0]);
     let holes = scene.get(id).expect("the block").hollow.cut().0.to_vec();
     let made = [Mesh::default(), cuboid(Vec3::ZERO, Vec3::ONE)];
-    replace(&mut scene, id, &holes, &made, Vec2::new(200.0, 120.0));
+    let kept = [None, None];
+    replace(
+        &mut scene,
+        id,
+        (&holes, &kept),
+        &made,
+        Vec2::new(200.0, 120.0),
+    );
 
     let plugs = plugs_of(&scene, id);
     assert_eq!(plugs.len(), 1, "the empty plug is not laid");
@@ -513,4 +520,33 @@ fn plugs_given_up_are_not_cut_again_for_the_same_holes() {
     tool.lay_plugs(&mut scene, 0.0, true, 0, &mut ModelReads::default());
     assert!(!tool.laying_plugs(), "and not started again");
     assert!(plugs_of(&scene, id).is_empty(), "nothing is laid");
+}
+
+#[test]
+fn a_hole_added_keeps_the_plugs_laid_where_they_were_moved() {
+    let (mut scene, id, mut tool) = a_block_with_holes(&[2.0]);
+    lay(&mut tool, &mut scene, &mut Status::default());
+    let first = plugs_of(&scene, id)[0].id;
+    let moved = Vec3::new(60.0, 40.0, 0.0);
+    scene
+        .get_mut(first)
+        .expect("the plug is laid")
+        .transform
+        .translation += moved;
+    let stood = scene.get(first).and_then(SceneObject::world_bounds);
+
+    drill(&mut scene, id, &tool, &[8.0]);
+    lay(&mut tool, &mut scene, &mut Status::default());
+
+    let plugs = plugs_of(&scene, id);
+    assert_eq!(plugs.len(), 2, "one plug a hole");
+    let kept = scene
+        .get(first)
+        .expect("the first plug is kept, not cut again");
+    assert_eq!(
+        kept.world_bounds(),
+        stood,
+        "and stands where it was moved to"
+    );
+    assert_eq!(kept.name.roles.last(), Some(&PieceRole::Plug(1)));
 }

@@ -602,3 +602,20 @@ fn plugs_given_up_are_answered_as_given_up() {
         "a read given up is no refusal to remember"
     );
 }
+
+#[test]
+fn only_the_plugs_asked_for_are_cut() {
+    let (mesh, bvh, near, far) = bar_with_holes_far_apart();
+    let made = plugs_of_some(
+        &mut None,
+        (&read(&mesh), &bvh),
+        (&[near, far], &[false, true]),
+        Some(2.0),
+        PLUG_GAP_MM,
+        Cancel::never(),
+    )
+    .expect("a bar with two holes cuts");
+    assert!(made.meshes[0].is_empty(), "the first plug is kept, not cut");
+    assert!(!made.meshes[1].is_empty(), "the second is cut");
+    assert_eq!(made.closed, 0, "a plug kept is not a closed one");
+}

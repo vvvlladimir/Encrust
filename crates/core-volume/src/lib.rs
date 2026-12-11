@@ -61,7 +61,10 @@ pub use parts::{
     LineCut, LinePreview, PartSettings, PartedOff, Parts, WalkedLine, cut_along, part_off, parts,
     preview_along, walked_along,
 };
-pub use plug::{PLUG_GAP_MM, PLUG_SPACING_MM, PlugSource, Plugs, laid_beside, plug_wall_mm, plugs};
+pub use plug::{
+    PLUG_GAP_MM, PLUG_SPACING_MM, PlugSource, Plugs, laid_beside, plug_wall_mm, plugs, plugs_kept,
+    plugs_of_some,
+};
 pub use relief::{
     AngleMask, Relief, ReliefBasis, ReliefSettings, Tiling, prepared, press, press_painted,
     press_painted_tiled, press_reusing, press_tiled, press_tiled_reusing,
