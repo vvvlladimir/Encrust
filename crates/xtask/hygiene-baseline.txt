@@ -6,7 +6,7 @@ fn crates/format-cws/src/reader.rs open 82
 tests crates/core-slicer/src/stitch.rs - 151
 page docs/architecture.md - 361
 page docs/design/hollowing.md - 462
-page docs/design/orientation.md - 313
+page docs/design/orientation.md - 302
 page docs/design/supports.md - 801
 page docs/design/ui-design-system.md - 449
 page docs/design/ui-screens.md - 449

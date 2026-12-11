@@ -20,7 +20,7 @@ whole-surface fill is Cmd-Shift-click.
   height, typed or a millimetre a press of − or +. Auto-orient keeps that height for a pose
   on supports; nought, or **On the plate**, hands it back to the support profile's lift. On
   the command line, `--lift`; `--center` stands it in the same middle. A model opened from a
-  file starts there too.
+  file starts there too, or, where another model stands there, on the free room nearest it.
 
 **Prepare for print:** from its row over the plate card — the recipe and the run — and in
 the Edit menu, for the picked models or the whole plate, it runs the steps of the recipe
@@ -167,9 +167,15 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   a model flush with it where that is all the room there is.
 
 **Many models:**
-- **Arrange the plate** automatically, largest model first, clear of a printer's plate inset;
-  a model longer than the plate is turned about the vertical by the least that fits it.
-- **Duplicate**, or lay copies out as an **array** of rows and columns with a gap you set.
+- **Arrange the plate** automatically, largest model first, clear of a printer's plate inset,
+  packed into as small a pile as it finds and turned a quarter about the vertical where that
+  packs tighter; a model longer than the plate is turned about the vertical by the least that
+  fits it. Models keep the gap from each other and from each other's supports and rafts;
+  supports and rafts of two models may overlap.
+- **Picking another printer** keeps every model where it stands; only a model the new plate
+  no longer holds moves, to the free room nearest it.
+- **Duplicate**, or lay copies out as an **array** of rows and columns with a gap you set. A
+  copy stands beside its model, or on the free room nearest there where that is taken.
   A copy is cut and hollowed once, not once per copy.
 - **Several plates in one project.** Move models between plates, duplicate a plate, slice
   one plate or all of them at once (**File > Slice all N plates**).

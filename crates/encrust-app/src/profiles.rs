@@ -2,15 +2,16 @@
 
 use printer_profiles::{Kind, MaterialProfile, PrinterProfile};
 
+use crate::arrange::onto_the_plate;
 use crate::files::{self, Handed, Wanted};
 use crate::i18n::tr;
-use crate::import::recenter;
 use crate::job::SlicedFormat;
 use crate::network::{Network, Reach};
 use crate::panels::Window;
 use crate::plate::BuildPlate;
 use crate::settings::{Library, installed, installed_printers};
 use crate::state::Machine;
+use crate::status::Status;
 use crate::ui::{
     Aside, ChooserRow, Lead, chooser_foot, chooser_group, chooser_row, hairline, hint, icon, theme,
 };
@@ -156,11 +157,8 @@ pub fn import_printer(window: &mut Window, file: &Handed) {
     }
 }
 
-/// Stands the plate and everything on it under a new printer.
-///
-/// A new build volume moves the middle of the plate, so everything already imported is
-/// put back over the new centre rather than left hanging off the old one. The printers
-/// on the network follow the profile, because it lists them; see ADR 0265.
+/// Stands the plate under a new printer: a model it still holds stays, one it does not moves
+/// onto it. The printers on the network follow the profile, which lists them (ADR 0265).
 pub fn apply_printer(window: &mut Window, profile: PrinterProfile, id: Option<String>) {
     let plate = BuildPlate::from_profile(&profile);
     window.machine.network.bind_to(id.clone(), Some(&profile));
@@ -217,11 +215,14 @@ pub fn learn_printer_names(machine: &mut crate::state::Machine) {
     machine.network.learn_names(profiles);
 }
 
-/// Stands the plate and everything on it on a new build volume.
+/// Stands the plate on a new build volume: each model stays where it is, and what the new
+/// plate no longer holds moves to the free place nearest it (#295, ADR 0486).
 fn stand_on(window: &mut Window, plate: BuildPlate) {
     window.doc.plate = plate;
-    for index in 0..window.doc.scene.objects().len() {
-        recenter(&mut window.doc.scene, &window.doc.plate, index);
+    let (scene, plate) = (&mut window.doc.scene, &window.doc.plate);
+    let notes = onto_the_plate(scene, plate, window.tools.array.gap_mm);
+    if let Some((first, rest)) = notes.split_first() {
+        window.machine.status = Status::noted(first.clone(), rest.to_vec());
     }
     crate::panels::frame_view(
         &window.doc.scene,

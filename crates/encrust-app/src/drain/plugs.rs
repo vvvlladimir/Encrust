@@ -2,11 +2,12 @@ use std::sync::{Arc, Weak};
 
 use core_document::spaced_plugs;
 use core_engine::project::PieceRole;
-use core_geometry::{Aabb, Mesh, Scalar, Vec2};
-use core_plate::Rect;
+use core_geometry::{Mesh, Scalar, Vec2};
+use core_plate::PlateArea;
 use core_volume::{DrainHole, ModelRead, PlugSource, Plugs, Step, laid_beside, plug_wall_mm};
 
 use super::DrainTool;
+use crate::arrange::footprints_on;
 use crate::drilling::{ModelReads, least_along};
 use crate::i18n::tr;
 use crate::job::{PlugsJob, PlugsRequest, spawn_plugs};
@@ -362,7 +363,8 @@ fn lay_out(
     plugs: impl Iterator<Item = (usize, Mesh)>,
     plate_mm: Vec2,
 ) -> usize {
-    let (spaced, crowded) = spaced_plugs(plugs, &covered(scene, plate), (Vec2::ZERO, plate_mm));
+    let area = PlateArea::whole(plate_mm);
+    let (spaced, crowded) = spaced_plugs(plugs, &footprints_on(scene, plate), area);
     for (number, plug) in spaced {
         let (id, _) = place(scene, plate, name.then(Some(PieceRole::Plug(number))), plug);
         if let Some(plug) = scene.get_mut(id) {
@@ -370,22 +372,6 @@ fn lay_out(
         }
     }
     crowded
-}
-
-/// What the models on `plate`, their supports and their rafts cover across it.
-fn covered(scene: &Scene, plate: u32) -> Vec<Rect> {
-    let rect = |bounds: Aabb| Rect {
-        min: bounds.mins.truncate(),
-        max: bounds.maxs.truncate(),
-    };
-    scene
-        .printable(plate)
-        .flat_map(|object| {
-            let supports = (object.supports.drawn_every()).filter_map(|group| group.mesh.aabb());
-            object.world_bounds().into_iter().chain(supports)
-        })
-        .map(rect)
-        .collect()
 }
 
 mod ready;

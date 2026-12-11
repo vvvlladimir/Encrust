@@ -213,3 +213,90 @@ fn the_margin_is_kept_when_everything_fits_inside_it() {
         "stands at {min}"
     );
 }
+
+/// A 10 mm box standing in the middle of a 30 mm support pad, as a model on a wide raft.
+fn on_raft(mesh: &Mesh, raft: &Mesh) -> Footprint {
+    let middle = Transform::from_translation(Vec3::new(10.0, 10.0, 0.0));
+    Footprint::standing((mesh, middle), &[(raft, Transform::default())], 1.0)
+        .expect("a box on a raft has a footprint")
+}
+
+#[test]
+fn supports_may_overlap_supports_but_never_a_model() {
+    let (mesh, raft) = (
+        cuboid(Vec3::new(10.0, 10.0, 10.0)),
+        cuboid(Vec3::new(30.0, 30.0, 1.0)),
+    );
+    let footprints = [on_raft(&mesh, &raft), on_raft(&mesh, &raft)];
+    let settings = ArrangeSettings {
+        margin_mm: 0.0,
+        ..ArrangeSettings::default()
+    };
+
+    // Rafts side by side take 63 mm; overlapping, each keeping 3 mm off the other's model,
+    // they take 30 + 3 + 10 + 10 = 53 mm.
+    let overlapping = arrange(
+        &footprints,
+        PlateArea::whole(Vec2::new(54.0, 31.0)),
+        &settings,
+    );
+    assert!(
+        overlapping.left_out.is_empty(),
+        "two rafts share a 54 mm plate"
+    );
+    let crowded = arrange(
+        &footprints,
+        PlateArea::whole(Vec2::new(52.0, 31.0)),
+        &settings,
+    );
+    assert_eq!(
+        crowded.left_out.len(),
+        1,
+        "below 53 mm a raft would reach the other model"
+    );
+}
+
+#[test]
+fn a_block_that_fits_only_on_end_is_turned_a_quarter() {
+    // 60 by 40 mm first; a 60 by 30 mm block beside it fits the 100 by 60 mm plate only
+    // turned to 30 by 60.
+    let footprints = [
+        Footprint::of(
+            &cuboid(Vec3::new(60.0, 40.0, 5.0)),
+            Transform::default(),
+            1.0,
+        )
+        .expect("a box has a footprint"),
+        Footprint::of(
+            &cuboid(Vec3::new(60.0, 30.0, 5.0)),
+            Transform::default(),
+            1.0,
+        )
+        .expect("a box has a footprint"),
+    ];
+    let settings = ArrangeSettings {
+        clearance_mm: 0.0,
+        margin_mm: 0.0,
+        ..ArrangeSettings::default()
+    };
+    let arranged = arrange(
+        &footprints,
+        PlateArea::whole(Vec2::new(100.0, 60.0)),
+        &settings,
+    );
+    assert!(arranged.left_out.is_empty(), "both fit, one on end");
+    let turned = arranged.placed[1].turn;
+    let corner = turned
+        .to_matrix()
+        .transform_point3(Vec3::new(60.0, 0.0, 0.0))
+        .truncate()
+        + arranged.placed[1].offset_mm;
+    assert!(
+        (turned.rotation.angle_between(Quat::IDENTITY) - std::f32::consts::FRAC_PI_2).abs() < 1e-4,
+        "turned a quarter, got {turned:?}"
+    );
+    assert!(
+        corner.x >= -1e-3 && corner.x <= 100.0 + 1e-3 && corner.y >= -1e-3,
+        "the turned block's corner lands on the plate, got {corner}"
+    );
+}

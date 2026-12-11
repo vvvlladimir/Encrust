@@ -289,3 +289,52 @@ fn clearing_the_way_lays_out_the_plate_where_no_clear_place_is_left() {
     );
     assert!(!overlap(&bounds[0], &bounds[1]), "got {bounds:?}");
 }
+
+#[test]
+fn a_smaller_plate_moves_only_what_it_no_longer_holds() {
+    // #295: the first box fits the 150 by 80 mm plate where it is, the second stands past it.
+    let mut scene = crate::scene::fixtures::scene_of_boxes(&[
+        (Vec3::new(20.0, 20.0, 0.0), Vec3::new(40.0, 40.0, 10.0)),
+        (Vec3::new(170.0, 20.0, 0.0), Vec3::new(190.0, 40.0, 10.0)),
+    ]);
+    let plate = printer_plate();
+    onto_the_plate(&mut scene, &plate, 3.0);
+    let bounds: Vec<Aabb> = (scene.objects().iter())
+        .filter_map(|object| object.world_bounds())
+        .collect();
+    assert_eq!(
+        bounds[0].mins,
+        Vec3::new(20.0, 20.0, 0.0),
+        "the first stays put"
+    );
+    assert!(inside_the_plate(&bounds[1], &plate), "got {:?}", bounds[1]);
+    assert!(
+        (bounds[1].maxs.x - 148.0).abs() <= 1.0,
+        "the second comes in only to the 2 mm margin, got {}",
+        bounds[1].maxs.x
+    );
+}
+
+#[test]
+fn a_model_landing_on_another_moves_to_free_room_and_the_other_stays() {
+    let mut scene = crate::scene::fixtures::scene_of_boxes(&[
+        (Vec3::new(65.0, 30.0, 0.0), Vec3::new(85.0, 50.0, 10.0)),
+        (Vec3::new(65.0, 30.0, 0.0), Vec3::new(85.0, 50.0, 10.0)),
+    ]);
+    let ids: Vec<ObjectId> = scene.objects().iter().map(|object| object.id).collect();
+    make_room_for(&mut scene, &plate(), &ids[1..], 3.0);
+    let bounds: Vec<Aabb> = (scene.objects().iter())
+        .filter_map(|object| object.world_bounds())
+        .collect();
+    assert_eq!(
+        bounds[0].mins,
+        Vec3::new(65.0, 30.0, 0.0),
+        "what stood there stays"
+    );
+    assert!(!overlap(&bounds[0], &bounds[1]), "got {bounds:?}");
+    let moved = bounds[1].mins - Vec3::new(65.0, 30.0, 0.0);
+    assert!(
+        moved.length() <= 24.0,
+        "beside it, 20 mm and 3 mm off with a cell for rounding, moved {moved}"
+    );
+}

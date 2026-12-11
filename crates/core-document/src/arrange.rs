@@ -3,7 +3,9 @@
 
 use core_edit::ObjectId;
 use core_geometry::{BoundingVolume, Mesh, Scalar, Transform, Vec2, placed_aabb};
-use core_plate::{ArrangeSettings, Arranged, Footprint, PlateArea, Rect, arrange, turned_onto};
+use core_plate::{
+    ArrangeSettings, Arranged, Footprint, PlateArea, Rect, arrange, place, turned_onto,
+};
 use core_volume::Cancel;
 use rayon::prelude::*;
 use thiserror::Error;
@@ -74,23 +76,21 @@ fn outline(one: &Standing<'_>) -> Vec<Vec2> {
     model.chain(supports).collect()
 }
 
-/// Packs `standing` over `area`; `placed` indexes the slice, and each offset moves the model
-/// with its supports.
-fn pack(
+/// What packing sees of each of `standing`: the model and its supports, apart.
+pub fn footprints_of(
     standing: &[Standing<'_>],
-    area: PlateArea,
     settings: &ArrangeSettings,
-) -> Result<Arranged, NoFootprint> {
-    let mut footprints = Vec::with_capacity(standing.len());
-    for (index, one) in standing.iter().enumerate() {
-        let moved = one.moved;
-        let parts: Vec<(&Mesh, Transform)> = std::iter::once((one.mesh, one.transform))
-            .chain(one.supports.iter().map(|mesh| (*mesh, moved)))
-            .collect();
-        let footprint = Footprint::of_parts(&parts, settings.cell_mm);
-        footprints.push(footprint.ok_or(NoFootprint(index))?);
-    }
-    Ok(arrange(&footprints, area, settings))
+) -> Result<Vec<Footprint>, NoFootprint> {
+    (standing.iter().enumerate())
+        .map(|(index, one)| footprint_of(one, settings.cell_mm).ok_or(NoFootprint(index)))
+        .collect()
+}
+
+/// What packing sees of `one` on cells `cell_mm` wide, or `None` where it covers nothing.
+pub fn footprint_of(one: &Standing<'_>, cell_mm: Scalar) -> Option<Footprint> {
+    let supports: Vec<(&Mesh, Transform)> =
+        one.supports.iter().map(|mesh| (*mesh, one.moved)).collect();
+    Footprint::standing((one.mesh, one.transform), &supports, cell_mm)
 }
 
 /// A plate spread over its area: each model's transform, how many it turned, and the packing.
@@ -108,24 +108,57 @@ pub fn spread(
     area: PlateArea,
     settings: &ArrangeSettings,
 ) -> Result<Spread, NoFootprint> {
+    let every: Vec<usize> = (0..standing.len()).collect();
+    let turned = turn_each(standing, &every, area, settings);
+    let arranged = arrange(&footprints_of(standing, settings)?, area, settings);
+    Ok(spread_by(standing, turned, arranged))
+}
+
+/// Moves only `moving` of `standing`, each turned the least where no slide fits, to the free
+/// place nearest where it stands; the rest stay, and none of the plate is packed (ADR 0486).
+pub fn make_room(
+    standing: &mut [Standing<'_>],
+    moving: &[usize],
+    area: PlateArea,
+    settings: &ArrangeSettings,
+) -> Result<Spread, NoFootprint> {
+    let turned = turn_each(standing, moving, area, settings);
+    let arranged = place(&footprints_of(standing, settings)?, moving, area, settings);
+    Ok(spread_by(standing, turned, arranged))
+}
+
+/// Turns each of `only` no slide fits onto `area` the least that does, answering how many.
+fn turn_each(
+    standing: &mut [Standing<'_>],
+    only: &[usize],
+    area: PlateArea,
+    settings: &ArrangeSettings,
+) -> usize {
     let mut turned = 0;
-    for one in standing.iter_mut() {
+    for &index in only {
+        let one = &mut standing[index];
         if let Some(moved) = turn_to_fit(one, area, settings) {
             one.transform = turned_by(one.transform, moved);
             one.moved = moved;
             turned += 1;
         }
     }
-    let arranged = pack(standing, area, settings)?;
+    turned
+}
+
+/// Each of `standing`'s transforms moved as `arranged` places it.
+fn spread_by(standing: &[Standing<'_>], turned: usize, arranged: Arranged) -> Spread {
     let mut transforms: Vec<Transform> = standing.iter().map(|one| one.transform).collect();
     for placed in &arranged.placed {
-        transforms[placed.index].translation += placed.offset_mm.extend(0.0);
+        let transform = &mut transforms[placed.index];
+        *transform = turned_by(*transform, placed.turn);
+        transform.translation += placed.offset_mm.extend(0.0);
     }
-    Ok(Spread {
+    Spread {
         transforms,
         turned,
         arranged,
-    })
+    }
 }
 
 /// Spreads every printable object of the active plate over the usable area `plate_mm` across

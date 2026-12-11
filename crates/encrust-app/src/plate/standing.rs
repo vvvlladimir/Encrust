@@ -37,11 +37,16 @@ pub fn astray(ctx: &egui::Context, scene: &Scene, plate: &BuildPlate) -> Vec<Ast
 
 /// The models standing past `plate` or in its inset as the plate stands now, read afresh.
 pub fn astray_now(scene: &Scene, plate: &BuildPlate) -> Vec<Astray> {
+    astray_on(scene, plate, scene.active_plate())
+}
+
+/// [`astray_now`] for the models of plate `number`, the plate in view or not.
+pub fn astray_on(scene: &Scene, plate: &BuildPlate, number: u32) -> Vec<Astray> {
     let (usable_low, usable_high) = plate.usable_area();
     let volume = Vec3::new(plate.x_mm, plate.y_mm, plate.z_mm);
     let usable = (usable_low.extend(0.0), usable_high.extend(plate.z_mm));
     scene
-        .printable(scene.active_plate())
+        .printable(number)
         .filter_map(|object| {
             let bounds = bounds(object)?;
             let fit = plate.fit(&bounds);

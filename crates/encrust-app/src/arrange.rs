@@ -1,15 +1,11 @@
-use core_document::spread;
-use core_geometry::Scalar;
-use core_plate::{ArrangeSettings, Rect, move_clear};
+use core_document::{Spread, Standing, footprint_of, make_room, spread, standing_rect};
+use core_geometry::{Scalar, Transform, Vec2};
+use core_plate::{ArrangeSettings, Footprint, in_the_way};
 
 use crate::i18n::tr;
-use crate::plate::{BuildPlate, astray_now};
-use crate::scene::{ObjectId, Scene};
+use crate::plate::{BuildPlate, astray_now, astray_on};
+use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::status::Status;
-
-mod turn;
-
-use turn::{Turned, moved_of, standing_of, standing_rect_of, turn_onto_plate};
 
 /// Spreads everything visible over the plate, a model no slide fits turned the least that
 /// does, and says what would not fit.
@@ -17,28 +13,19 @@ use turn::{Turned, moved_of, standing_of, standing_rect_of, turn_onto_plate};
 /// The footprint is the model with its supports and raft as they were last built: they
 /// stand on the plate beside it and move with it, so they are packed as one.
 pub fn arrange_plate(scene: &mut Scene, plate: &BuildPlate, clearance_mm: Scalar) -> Status {
-    let (status, turned) = pack(scene, plate, &settings(clearance_mm), &Turned::default());
+    let (status, turned) = pack(scene, plate, &settings(clearance_mm));
     noting_turns(status, turned)
 }
 
-/// Packs every visible model over the plate, those in `turned` with their supports moved, and
-/// says how many more it turned.
-fn pack(
-    scene: &mut Scene,
-    plate: &BuildPlate,
-    settings: &ArrangeSettings,
-    turned: &Turned,
-) -> (Status, usize) {
-    let ids: Vec<ObjectId> = scene
-        .printable(scene.active_plate())
-        .map(|object| object.id)
-        .collect();
+/// Packs every visible model over the plate and says how many it turned.
+fn pack(scene: &mut Scene, plate: &BuildPlate, settings: &ArrangeSettings) -> (Status, usize) {
+    let ids = printable(scene);
     if ids.is_empty() {
         return (Status::Info(tr!("arrange-nothing")), 0);
     }
     let mut standing: Vec<_> = (ids.iter())
         .filter_map(|id| scene.get(*id))
-        .map(|object| standing_of(object, moved_of(turned, object.id)))
+        .map(standing_of)
         .collect();
     let Ok(spread) = spread(&mut standing, plate.plate_area(), settings) else {
         return (Status::Error(tr!("arrange-no-footprint")), 0);
@@ -57,7 +44,7 @@ fn pack(
 }
 
 /// Moves only the models past the usable area and one of each pair of `meeting`, the least it
-/// takes, turned where no slide fits; with no room left, packs the plate (ADR 0418).
+/// takes, turned where no slide fits; with no room left, packs the plate (ADR 0418, 0486).
 pub fn clear_the_way(
     scene: &mut Scene,
     plate: &BuildPlate,
@@ -65,42 +52,146 @@ pub fn clear_the_way(
     clearance_mm: Scalar,
 ) -> Status {
     let settings = settings(clearance_mm);
-    let astray: Vec<ObjectId> = match plate.name {
-        Some(_) => astray_now(scene, plate).iter().map(|one| one.id).collect(),
+    let ids = printable(scene);
+    let index_of = |id: ObjectId| ids.iter().position(|owner| *owner == id);
+    let astray: Vec<usize> = match plate.name {
+        Some(_) => (astray_now(scene, plate).iter())
+            .filter_map(|one| index_of(one.id))
+            .collect(),
         None => Vec::new(),
     };
-    let mut turned = Turned::default();
-    turn_onto_plate(scene, plate, &astray, &settings, &mut turned);
-    let standing: Vec<(ObjectId, Rect)> = scene
-        .printable(scene.active_plate())
-        .filter_map(|object| {
-            Some((
-                object.id,
-                standing_rect_of(object, moved_of(&turned, object.id))?,
-            ))
-        })
-        .collect();
-    let index_of = |id: ObjectId| standing.iter().position(|(owner, _)| *owner == id);
-    let astray: Vec<usize> = astray.iter().filter_map(|&id| index_of(id)).collect();
     let meeting: Vec<[usize; 2]> = meeting
         .iter()
         .filter_map(|&[one, other]| Some([index_of(one)?, index_of(other)?]))
         .collect();
-    let parts: Vec<Rect> = standing.iter().map(|(_, rect)| *rect).collect();
-    let cleared = move_clear(&parts, &astray, &meeting, plate.plate_area(), &settings);
-    if !cleared.left_out.is_empty() {
-        let (status, more) = pack(scene, plate, &settings, &turned);
-        return noting_turns(status, turned.len() + more);
+    let covers: Vec<Scalar> = (ids.iter())
+        .map(|id| {
+            let rect = (scene.get(*id)).and_then(|object| standing_rect(&standing_of(object)));
+            rect.map_or(0.0, |rect| (rect.max - rect.min).element_product())
+        })
+        .collect();
+    let moving = in_the_way(&covers, &astray, &meeting);
+    let Ok(room) = room_for(scene, &ids, &moving, plate, &settings) else {
+        return Status::Error(tr!("arrange-no-footprint"));
+    };
+    if !room.arranged.left_out.is_empty() {
+        let (status, turned) = pack(scene, plate, &settings);
+        return noting_turns(status, turned);
     }
-    for moved in &cleared.moved {
-        if let Some(object) = scene.get_mut(standing[moved.index].0) {
-            object.transform.translation += moved.offset_mm.extend(0.0);
+    moved_by(scene, &ids, &room);
+    noting_turns(
+        Status::Info(tr!("arrange-cleared", count = room.arranged.placed.len())),
+        room.turned,
+    )
+}
+
+/// Stands each of `moving` where it is if clear, else on the free place nearest it, the rest
+/// left (ADR 0486); answers a line for what moved and one for what turned, where any did.
+pub fn make_room_for(
+    scene: &mut Scene,
+    plate: &BuildPlate,
+    moving: &[ObjectId],
+    clearance_mm: Scalar,
+) -> Vec<String> {
+    let moved = make_room_on(scene, plate, scene.active_plate(), moving, clearance_mm);
+    moved_lines(moved)
+}
+
+/// Brings what each plate of `scene` stands past `plate` back onto it, each to the free place
+/// nearest it, the rest left where they stand (#295); answers as [`make_room_for`] does.
+pub fn onto_the_plate(scene: &mut Scene, plate: &BuildPlate, clearance_mm: Scalar) -> Vec<String> {
+    let mut moved = (0, 0);
+    for number in 0..scene.plates().len() as u32 {
+        let astray: Vec<ObjectId> = (astray_on(scene, plate, number).iter())
+            .map(|one| one.id)
+            .collect();
+        if !astray.is_empty() {
+            let (slid, turned) = make_room_on(scene, plate, number, &astray, clearance_mm);
+            moved = (moved.0 + slid, moved.1 + turned);
         }
     }
-    noting_turns(
-        Status::Info(tr!("arrange-cleared", count = cleared.moved.len())),
-        turned.len(),
-    )
+    moved_lines(moved)
+}
+
+/// A line for how many models moved and one for how many turned, where any did.
+fn moved_lines((moved, turned): (usize, usize)) -> Vec<String> {
+    let moved = (moved > 0).then(|| tr!("arrange-cleared", count = moved));
+    let turned = (turned > 0).then(|| tr!("arrange-turned", count = turned));
+    moved.into_iter().chain(turned).collect()
+}
+
+/// [`make_room_for`] among the models of plate `number`: how many moved, how many turned.
+fn make_room_on(
+    scene: &mut Scene,
+    plate: &BuildPlate,
+    number: u32,
+    moving: &[ObjectId],
+    clearance_mm: Scalar,
+) -> (usize, usize) {
+    let ids: Vec<ObjectId> = scene.printable(number).map(|object| object.id).collect();
+    let moving: Vec<usize> = (moving.iter())
+        .filter_map(|id| ids.iter().position(|owner| owner == id))
+        .collect();
+    let Ok(room) = room_for(scene, &ids, &moving, plate, &settings(clearance_mm)) else {
+        return (0, 0);
+    };
+    moved_by(scene, &ids, &room);
+    let moved = (room.arranged.placed.iter())
+        .filter(|placed| placed.offset_mm != Vec2::ZERO)
+        .count();
+    (moved, room.turned)
+}
+
+/// Every printable object of the active plate.
+fn printable(scene: &Scene) -> Vec<ObjectId> {
+    (scene.printable(scene.active_plate()))
+        .map(|object| object.id)
+        .collect()
+}
+
+/// Where `moving`, indices into `ids`, go with the rest of `ids` left standing.
+fn room_for(
+    scene: &Scene,
+    ids: &[ObjectId],
+    moving: &[usize],
+    plate: &BuildPlate,
+    settings: &ArrangeSettings,
+) -> Result<Spread, core_document::NoFootprint> {
+    let mut standing: Vec<_> = (ids.iter())
+        .filter_map(|id| scene.get(*id))
+        .map(standing_of)
+        .collect();
+    make_room(&mut standing, moving, plate.plate_area(), settings)
+}
+
+/// What the models on plate `number` cover with their supports and rafts, as packing sees it;
+/// a model that covers nothing is left out.
+pub(crate) fn footprints_on(scene: &Scene, number: u32) -> Vec<Footprint> {
+    let cell_mm = ArrangeSettings::default().cell_mm;
+    (scene.printable(number))
+        .filter_map(|object| footprint_of(&standing_of(object), cell_mm))
+        .collect()
+}
+
+/// `object` with its supports and raft as last drawn.
+fn standing_of(object: &SceneObject) -> Standing<'_> {
+    Standing {
+        mesh: &object.mesh,
+        transform: object.transform,
+        supports: (object.supports.drawn_every())
+            .map(|group| &*group.mesh)
+            .collect(),
+        moved: Transform::default(),
+    }
+}
+
+/// Moves each of `ids` that `room` placed as it placed it; what found no room is left.
+fn moved_by(scene: &mut Scene, ids: &[ObjectId], room: &Spread) {
+    for placed in &room.arranged.placed {
+        if let Some(object) = scene.get_mut(ids[placed.index]) {
+            object.transform = room.transforms[placed.index];
+        }
+    }
 }
 
 fn settings(clearance_mm: Scalar) -> ArrangeSettings {

@@ -155,7 +155,7 @@ fn a_cube_longer_than_the_plate_across_is_turned_onto_it() {
 }
 
 #[test]
-fn lifted_cubes_keep_their_supports_clear_of_each_other() {
+fn lifted_cubes_keep_clear_of_each_other_and_of_the_others_supports() {
     let mut document = heap(2, 10.0);
     for id in 1..=2 {
         let lifted = document
@@ -179,22 +179,26 @@ fn lifted_cubes_keep_their_supports_clear_of_each_other() {
 
     arrange_on(&mut document, 100.0);
 
-    let boxes: Vec<Aabb> = (1..=2)
+    // Supports may overlap supports (ADR 0486); a cube keeps clear of the other cube and of
+    // everything under it.
+    let (cubes, standing): (Vec<Aabb>, Vec<Aabb>) = (1..=2)
         .map(|id| {
             let cube = bounds_of(&document, id);
             let stood = crate::supports::standing_meshes(&document, ObjectId(id));
             assert!(!stood.is_empty(), "cube {id} stands on supports");
-            stood
-                .iter()
+            let all = (stood.iter())
                 .filter_map(|mesh| core_geometry::placed_aabb(mesh, Transform::default()))
-                .fold(cube, |all, one| all.merged(&one))
+                .fold(cube, |all, one| all.merged(&one));
+            (cube, all)
         })
-        .collect();
-    let gap = apart_mm(&boxes[0], &boxes[1]);
-    assert!(
-        gap >= 2.0 - GAP_TOL_MM,
-        "cubes and supports keep 2 mm apart within 1e-3, got {gap}"
-    );
+        .unzip();
+    for (cube, other) in [(0, 1), (1, 0)] {
+        let gap = apart_mm(&cubes[cube], &standing[other]);
+        assert!(
+            gap >= 2.0 - GAP_TOL_MM,
+            "cube {cube} keeps 2 mm off the other and its supports within 1e-3, got {gap}"
+        );
+    }
 }
 
 #[test]

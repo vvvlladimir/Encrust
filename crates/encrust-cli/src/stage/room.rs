@@ -5,10 +5,11 @@ use std::borrow::Cow;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
+use core_document::turned_by;
 use core_geometry::{Aabb, Mesh, Transform, Vec2, transform_mesh};
 use core_plate::{
-    ArrangeSettings, Body, BodyKind, Footprint, PlateArea, Rect, arrange, crossings, move_clear,
-    turned_onto,
+    ArrangeSettings, Body, BodyKind, Footprint, PlateArea, Rect, arrange, crossings, in_the_way,
+    place, turned_onto,
 };
 use printer_profiles::PrinterProfile;
 
@@ -21,8 +22,8 @@ fn plate_area(printer: &PrinterProfile) -> PlateArea {
     }
 }
 
-/// How each of `placed`, standing where it prints, moves so that only what is past the usable
-/// area or meets another moves, the least it takes, else as [`arranged`] packs it (ADR 0418).
+/// How each of `placed` moves so that only what is past the usable area or meets another
+/// moves, the least it takes, else as [`arranged`] packs it (ADR 0418, 0486).
 pub(crate) fn cleared(
     placed: &[(&Mesh, &Path)],
     printer: Option<&PrinterProfile>,
@@ -33,22 +34,29 @@ pub(crate) fn cleared(
     let astray = astray_of(placed, area);
     let turns = turns_onto(placed, area, settings, &astray);
     let turned = turned_meshes(placed, &turns);
-    let parts = turned
+    let footprints = turned
         .iter()
         .zip(placed)
         .map(|(mesh, (_, path))| {
-            let bounds = mesh
-                .aabb()
-                .with_context(|| format!("{} has no vertices", path.display()))?;
-            Ok(Rect::under(&bounds))
+            Footprint::of(mesh, Transform::default(), settings.cell_mm)
+                .with_context(|| format!("{} has no footprint", path.display()))
         })
         .collect::<Result<Vec<_>>>()?;
-    let cleared = move_clear(&parts, &astray, &meeting_of(&turned), area, settings);
+    let covers: Vec<_> = (turned.iter())
+        .map(|mesh| {
+            mesh.aabb().map_or(0.0, |bounds| {
+                let rect = Rect::under(&bounds);
+                (rect.max - rect.min).element_product()
+            })
+        })
+        .collect();
+    let moving = in_the_way(&covers, &astray, &meeting_of(&turned));
+    let cleared = place(&footprints, &moving, area, settings);
     if !cleared.left_out.is_empty() {
         return arranged(placed, Some(printer), settings);
     }
     let mut moves = turns;
-    for spot in &cleared.moved {
+    for spot in &cleared.placed {
         moves[spot.index].translation += spot.offset_mm.extend(0.0);
     }
     Ok(moves)
@@ -117,7 +125,9 @@ pub(crate) fn arranged(
     }
     let mut moves = turns;
     for spot in &arranged.placed {
-        moves[spot.index].translation += spot.offset_mm.extend(0.0);
+        let moved = &mut moves[spot.index];
+        *moved = turned_by(*moved, spot.turn);
+        moved.translation += spot.offset_mm.extend(0.0);
     }
     Ok(moves)
 }

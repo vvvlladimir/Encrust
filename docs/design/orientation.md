@@ -299,15 +299,4 @@ nothing does.
 
 ## Arranging
 
-Footprints are bitmaps, not polygons: one bit a cell of `cell_mm` (1 mm), packed into
-64-bit words a row, so testing a part against the plate is an `and` of a few words a row.
-A triangle marks the cells its centre-test covers and the cells its edges cross, so a
-sliver thinner than a cell is still covered.
-
-A clearance is a dilation of the part before it is painted onto the plate, which is why
-`Mask::grown` returns a mask bigger on every side rather than one of the same size.
-
-Packing is first-fit by decreasing area, each part as near the near left corner as it
-fits, and the packed block is moved to the middle of the plate once at the end. Packing
-from the middle instead splits the free space in two and loses a plate of three models to
-one. Why bitmaps rather than no-fit polygons: `docs/decisions/0088`.
+How models are packed and placed on the plate: [arranging.md](arranging.md).

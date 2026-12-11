@@ -170,7 +170,7 @@ adds one channel to its `ModelHollow`, as `--channel` lays it (`Report::Channell
 (`plugs_cut`, the CLI's `--drain-plugs` call), lays them in a row past its right-hand side as new
 objects named by `Role::Plug(n)` and marked `plug_of` it, in place of those laid before, which
 `removed` names (`Report::Plugged`). They stand in a row (`laid_beside`) where the window's tool
-moves each to the nearest free spot (`nearest_free`). `gap_mm` is the final gap in plate mm,
+moves each to the nearest free spot (`core_plate::place`). `gap_mm` is the final gap in plate mm,
 no resin drift added or taken off here; the window stores the gap plus its resin's drift, which
 its tool takes off again, and `edits_of` takes the drift off the default (ADR 0457). The window
 starts its plugs job. The search reads the analysis step (ADR 0457).

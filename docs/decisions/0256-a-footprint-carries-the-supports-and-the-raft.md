@@ -1,6 +1,6 @@
 # 0256. Pack a model with its supports and its raft
 
-- **Status:** Accepted
+- **Status:** Accepted; supports kept clear of supports superseded by 0486
 - **Date:** 2026-10-13
 
 ## Context

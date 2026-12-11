@@ -1,7 +1,7 @@
 use crate::scene::fixtures::drained;
 use std::sync::Arc;
 
-use core_geometry::{Transform, Vec3, cuboid, diagnose};
+use core_geometry::{Aabb, Transform, Vec3, cuboid, diagnose};
 
 use super::*;
 use crate::drilling::{Drilling, ModelReads};

@@ -5,6 +5,7 @@ use core_geometry::Vec3;
 use core_plate::{OrientGoal, OrientPreset};
 
 use super::{MAX_LIFT_MM, POSITION_DRAG};
+use crate::arrange::make_room_for;
 use crate::i18n::tr;
 use crate::panels::Window;
 use crate::plate::BuildPlate;
@@ -36,7 +37,7 @@ pub(super) fn place(ui: &mut egui::Ui, window: &mut Window, id: ObjectId) {
             }
         });
         lay_on_face(ui, window);
-        mirror(ui, &mut window.doc.scene, copy);
+        mirror(ui, &mut window.doc.scene, &window.doc.plate, copy);
         switch(ui, &mut copy, &tr!("position-mirror-copy"));
         lift(ui, &mut window.doc.scene, id);
     });
@@ -84,9 +85,9 @@ fn centre(scene: &mut Scene, plate: &BuildPlate, id: ObjectId) {
     }
 }
 
-/// Every flip works on the whole selection, so a plate of four does not need the same
-/// button pressed four times; with `copy` it flips a copy stood beside each instead.
-fn mirror(ui: &mut egui::Ui, scene: &mut Scene, copy: bool) {
+/// Every flip works on the whole selection; with `copy` it flips a copy stood beside each
+/// instead, on the free room nearest where beside is taken.
+fn mirror(ui: &mut egui::Ui, scene: &mut Scene, plate: &BuildPlate, copy: bool) {
     let picked = scene.selection().to_vec();
     let mut flipped = None;
     ui.columns(Axis::ALL.len(), |columns| {
@@ -102,6 +103,9 @@ fn mirror(ui: &mut egui::Ui, scene: &mut Scene, copy: bool) {
         let flipped = if copy { copies(scene, &picked) } else { picked };
         for id in &flipped {
             scene.mirror(*id, axis);
+        }
+        if copy {
+            make_room_for(scene, plate, &flipped, COPY_GAP_MM);
         }
     }
 }

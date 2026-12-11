@@ -7,6 +7,7 @@ use egui::{Sense, vec2};
 use core_engine::project::PieceRole;
 use core_geometry::{Vec2, Vec3};
 
+use crate::arrange::make_room_for;
 use crate::files::{self, Wanted};
 use crate::i18n::tr;
 use crate::meeting::Meeting;
@@ -136,16 +137,19 @@ fn duplicate(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
     }
 }
 
-/// A copy of everything picked, laid down beside what it came from and picked in its turn.
+/// A copy of everything picked, laid down beside what it came from, on free room where
+/// beside is taken, and picked in its turn.
 pub fn duplicate_selection(window: &mut Window) {
     let picked: Vec<ObjectId> = window.doc.scene.selection().to_vec();
+    let gap_mm = window.tools.array.gap_mm;
     let copies: Vec<ObjectId> = picked
         .iter()
         .filter_map(|id| {
-            let offset = beside(&window.doc.scene, *id, window.tools.array.gap_mm);
+            let offset = beside(&window.doc.scene, *id, gap_mm);
             window.doc.scene.duplicate(*id, offset)
         })
         .collect();
+    make_room_for(&mut window.doc.scene, &window.doc.plate, &copies, gap_mm);
     window.doc.scene.select_many(&copies);
 }
 

@@ -1,0 +1,27 @@
+# Arranging
+
+How models are packed over the plate and placed on free room: footprints, the pile score,
+and the nearest free place. Why: ADR 0088, 0256, 0418, 0486.
+
+Footprints are bitmaps, not polygons: one bit a cell of `cell_mm` (1 mm), packed into
+64-bit words a row, so testing a part against the plate is an `and` of a few words a row.
+A triangle marks the cells its centre-test covers and the cells its edges cross, so a
+sliver thinner than a cell is still covered.
+
+A clearance is a dilation of the part before it is painted onto the plate, which is why
+`Mask::grown` returns a mask bigger on every side rather than one of the same size.
+
+A footprint keeps the model and its supports on two masks, and the plate two layers: a model
+is tested against everything laid, supports only against models, so supports may overlap
+supports.
+
+Packing goes by decreasing area. Each part is tried as it stands and turned a quarter about
+the vertical; in each row it takes the leftmost free cell, and of those the one leaving the
+smallest pile, then the lowest row and column. Rows above the pile are tried only while nothing
+lower fits. The pile is moved to the middle of the plate once at the end: packing from the
+middle instead splits the free space in two and loses a plate of three models to one. Why
+bitmaps rather than no-fit polygons: `docs/decisions/0088`; the score and the turn: 0486.
+
+`place` stands a few models among others that stay: one clear where it stands stays, any other
+goes to the free cell nearest it, searched ring by ring outwards, inside the margin first and
+then flush. Import, copies, a printer change, plugs and Move to free space go through it.
