@@ -111,9 +111,11 @@ encrypted profile, and a bundle of several materials in one file, cannot be read
   card. It goes to the printer the plate's card names, once it answers and is free; a Prusa
   machine is offered only `.sl1` and `.sl1s`. `encrust printer send FILE HOST --start` does
   the same from the command line.
-- A sliced file carries a picture of the plate for the printer's screen: the models and
-  their supports in the viewport's resin and support colours, shaded smooth, darker in
-  folds, with a line where one part passes in front of another, cropped to fill each preview the format holds, on that preview's own background.
+- A sliced file carries a picture of the plate for the printer's screen: what prints, the
+  models and their supports in the viewport's resin and support colours, shaded smooth,
+  darker in folds, with a line where one part passes in front of another, cropped to fill
+  each preview the format holds, on that preview's own background. A model past the plate's
+  edge is left out, and one across it is cut there, as in the layers.
 - A Prusa login is kept in the window's settings, never in the profile.
 
 **You cannot:** send from the browser build, or watch the camera inside Encrust (open the

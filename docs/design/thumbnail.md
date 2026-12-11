@@ -12,7 +12,9 @@ rather than the viewport's is in ADR 0048.
 A `Part` is a borrowed `Mesh` plus the `Transform` that places it on the plate, so a plate
 is drawn without being merged into one mesh: `core_engine::parts` hands over every model
 on the plate with its placement, and every support mesh with the identity transform, all
-as `Arc` clones.
+as `Arc` clones. A sliced file's picture keeps only what prints (`core-engine/src/preview.rs`):
+a part wholly past the panel is dropped, one across its edge is placed and cut there with
+`core_geometry::cut`, closed over the cut; the rest stay borrowed.
 
 The plate itself, the grid and the build volume are not drawn. The picture is the part on
 a flat background.

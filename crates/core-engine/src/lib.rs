@@ -18,6 +18,7 @@ mod open;
 mod outputs;
 mod plate;
 mod prepare;
+mod preview;
 pub mod project;
 mod run;
 mod stand;

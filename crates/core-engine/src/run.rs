@@ -3,15 +3,16 @@ use std::path::Path;
 
 use core_analysis::Measured;
 use core_format::{PrintJob, ReadWriteSeek};
+use core_geometry::Vec2;
 use core_pipeline::{Observer, SlicedFormat, Tolerance, Writing, Written, raster_settings};
 use core_raster::RasterSettings;
 use core_slicer::{LayerPlan, Solid, Windows};
-use core_thumbnail::{Part, ThumbnailSettings, render};
 
-use crate::bake::{bake, parts};
+use crate::bake::bake;
 use crate::cut::cut;
 use crate::error::EngineError;
-use crate::plate::{Model, Plate};
+use crate::plate::Plate;
+use crate::preview::thumbnail;
 
 /// The squares of pixels a quick check reads the panel in, two by two: a quarter of the
 /// pixels, blind only to islands near the smallest named; see `docs/decisions/0419`.
@@ -32,7 +33,9 @@ pub struct Run {
 impl Run {
     /// Bakes `plate`, works out its layers and builds the header its file will carry.
     pub fn of(plate: &Plate) -> Result<Self, EngineError> {
-        Self::built(plate, thumbnail(&plate.models))
+        let display = &plate.printer.display;
+        let panel_mm = Vec2::new(display.width_mm, display.height_mm);
+        Self::built(plate, thumbnail(&plate.models, panel_mm))
     }
 
     /// The same for a plate that is only measured, never written: its header carries no
@@ -180,19 +183,4 @@ impl Run {
             fold: self.fold.clone(),
         }
     }
-}
-
-/// The picture of the plate the file carries, or `None` when the plate held nothing with
-/// geometry.
-fn thumbnail(models: &[Model]) -> Option<core_thumbnail::Thumbnail> {
-    let placed = parts(models);
-    let parts: Vec<Part<'_>> = placed
-        .iter()
-        .map(|(mesh, transform, look)| Part {
-            mesh,
-            transform: *transform,
-            look: *look,
-        })
-        .collect();
-    (!parts.is_empty()).then(|| render(&parts, &ThumbnailSettings::default()))
 }
