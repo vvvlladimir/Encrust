@@ -1,5 +1,7 @@
+use crate::aside::set_aside;
 use crate::mask::Footprint;
 use crate::occupied::Occupied;
+use crate::place::all_clear;
 use core_geometry::{Quat, Scalar, Transform, Vec2, Vec3};
 
 /// What packing the plate is allowed to assume.
@@ -54,49 +56,126 @@ pub struct Placed {
     pub offset_mm: Vec2,
 }
 
+impl Placed {
+    /// Footprint `index` left where it stands.
+    pub fn still(index: usize) -> Self {
+        Self {
+            index,
+            turn: Transform::default(),
+            offset_mm: Vec2::ZERO,
+        }
+    }
+}
+
 /// The plate as packing left it.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Arranged {
     pub placed: Vec<Placed>,
     /// Footprints that found no room, in the order they were given.
     pub left_out: Vec<usize>,
+    /// Where those of `left_out` go instead: past the plate's right edge, clear of the rest.
+    pub aside: Vec<Placed>,
 }
 
 /// Footprints are bitmaps so concave models nest without a polygon boolean (ADR 0088).
+/// Both ways of packing are tried, and the one that fits more, then leaves the smaller pile, is
+/// kept; what fits nowhere is set aside past the plate (ADR 0486).
 pub fn arrange(footprints: &[Footprint], area: PlateArea, settings: &ArrangeSettings) -> Arranged {
-    let arranged = pack(footprints, area, settings);
-    if arranged.left_out.is_empty() || settings.margin_mm <= 0.0 {
-        return arranged;
-    }
     let flush = ArrangeSettings {
         margin_mm: 0.0,
         ..*settings
     };
-    let packed_flush = pack(footprints, area, &flush);
-    if packed_flush.left_out.len() < arranged.left_out.len() {
-        packed_flush
-    } else {
-        arranged
+    let rank = |(one, pile): &(Arranged, usize)| (one.left_out.len(), *pile);
+    let mut best: Option<((Arranged, usize), Packing)> = None;
+    for packing in [Packing::Pile, Packing::Rows] {
+        let packed = pack(footprints, area, settings, packing);
+        if best
+            .as_ref()
+            .is_none_or(|(kept, _)| rank(&packed) < rank(kept))
+        {
+            best = Some((packed, packing));
+        }
     }
+    // Flush with the edge is tried only by the better packing, and only where it left some out.
+    if let Some((kept, packing)) = &best
+        && !kept.0.left_out.is_empty()
+        && settings.margin_mm > 0.0
+    {
+        let packed = pack(footprints, area, &flush, *packing);
+        if rank(&packed) < rank(kept) {
+            best = Some((packed, *packing));
+        }
+    }
+    let best = best.map(|(kept, _)| kept);
+    let Some((mut arranged, _)) = best else {
+        return Arranged::default();
+    };
+    if !arranged.left_out.is_empty() && fits_as_it_stands(footprints, area, settings) {
+        return Arranged {
+            placed: (0..footprints.len()).map(Placed::still).collect(),
+            ..Arranged::default()
+        };
+    }
+    let left: Vec<&Footprint> = arranged.left_out.iter().map(|&i| &footprints[i]).collect();
+    arranged.aside = (set_aside(&[], &left, area, settings).into_iter())
+        .zip(&arranged.left_out)
+        .filter_map(|(offset_mm, &index)| {
+            Some(Placed {
+                index,
+                turn: Transform::default(),
+                offset_mm: offset_mm?,
+            })
+        })
+        .collect();
+    arranged
 }
 
-/// [`arrange`] at the margin `settings` asks, whatever that leaves out.
-fn pack(footprints: &[Footprint], area: PlateArea, settings: &ArrangeSettings) -> Arranged {
+/// Whether every footprint stands on `area` where it is, clear of the others: a plate that
+/// holds them all is not traded for a packing that leaves some out.
+fn fits_as_it_stands(
+    footprints: &[Footprint],
+    area: PlateArea,
+    settings: &ArrangeSettings,
+) -> bool {
+    let every: Vec<&Footprint> = footprints.iter().collect();
+    all_clear(&every, area, settings)
+}
+
+/// How a part chooses its cell: the one leaving the smallest pile, turned a quarter where that
+/// is smaller, or the first free one row by row, as it stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Packing {
+    Pile,
+    Rows,
+}
+
+/// [`arrange`] at the margin `settings` asks and by `packing`, whatever that leaves out, with
+/// the cells the pile covers.
+fn pack(
+    footprints: &[Footprint],
+    area: PlateArea,
+    settings: &ArrangeSettings,
+    packing: Packing,
+) -> (Arranged, usize) {
     let cell_mm = settings.cell_mm.max(Scalar::EPSILON);
     let margin = (settings.margin_mm / cell_mm).ceil().max(0.0) as usize;
     let size_mm = area.high_mm - area.low_mm;
     let width = (size_mm.x / cell_mm).floor().max(0.0) as usize;
     let height = (size_mm.y / cell_mm).floor().max(0.0) as usize;
     if width <= 2 * margin || height <= 2 * margin {
-        return Arranged {
-            left_out: (0..footprints.len()).collect(),
-            ..Arranged::default()
-        };
+        let left_out = (0..footprints.len()).collect();
+        return (
+            Arranged {
+                left_out,
+                ..Arranged::default()
+            },
+            0,
+        );
     }
 
     let inner = (width - 2 * margin, height - 2 * margin);
     let gap = (settings.clearance_mm / cell_mm).ceil().max(0.0) as usize;
-    let (packed, left_out, pile) = pack_into_corner(footprints, inner, gap);
+    let (packed, left_out, pile) = pack_into_corner(footprints, inner, gap, packing);
 
     let shift = (
         inner.0.saturating_sub(pile.0) / 2,
@@ -123,11 +202,12 @@ fn pack(footprints: &[Footprint], area: PlateArea, settings: &ArrangeSettings) -
             })
             .collect(),
         left_out,
+        aside: Vec::new(),
     };
 
     arranged.placed.sort_by_key(|placed| placed.index);
     arranged.left_out.sort_unstable();
-    arranged
+    (arranged, pile.0 * pile.1)
 }
 
 /// Lays `footprints` largest first into the near left corner of a plate `inner` cells across,
@@ -136,6 +216,7 @@ fn pack_into_corner(
     footprints: &[Footprint],
     inner: Cells,
     gap: usize,
+    packing: Packing,
 ) -> (Vec<Packed>, Vec<usize>, Cells) {
     // The plate carries a border of `gap` cells so that a clearance painted around a part
     // at the edge has somewhere to land.
@@ -151,9 +232,12 @@ fn pack_into_corner(
         let turned = footprint.quarter_turned();
         let candidates = [(false, footprint), (true, &turned)];
         let best = (candidates.into_iter())
-            .filter(|(turns, part)| !turns || part.mask.width() != part.mask.height())
+            .filter(|(turns, part)| {
+                !turns || (packing == Packing::Pile && part.mask.width() != part.mask.height())
+            })
             .filter_map(|(turns, part)| {
-                best_fit(part, &plate, (inner, gap), pile).map(|(at, score)| (score, turns, at))
+                best_fit(part, &plate, (inner, gap), (pile, packing))
+                    .map(|(at, score)| (score, turns, at))
             })
             .min_by_key(|(score, ..)| *score);
         let Some((_, turns, (x, y))) = best else {
@@ -192,13 +276,13 @@ struct Packed {
     at: (usize, usize),
 }
 
-/// Of the leftmost free cell in each row, the one leaving the smallest pile; rows past its top
-/// only grow it, so are tried only while nothing lower fits (`docs/design/arranging.md`).
+/// Of the leftmost free cell in each row, the one leaving the smallest pile, or by rows the
+/// first; rows past the pile's top only grow it (`docs/design/arranging.md`).
 fn best_fit(
     part: &Footprint,
     plate: &Occupied,
     (inner, gap): (Cells, usize),
-    pile: Cells,
+    (pile, packing): (Cells, Packing),
 ) -> Option<(Cells, PileScore)> {
     let (width, height) = (part.mask.width(), part.mask.height());
     if width > inner.0 || height > inner.1 {
@@ -216,6 +300,9 @@ fn best_fit(
         };
         let grown = ((x + width).max(pile.0), (y + height).max(pile.1));
         let score = (grown.0 * grown.1, y, x);
+        if packing == Packing::Rows {
+            return Some(((x, y), score));
+        }
         if best.is_none_or(|(_, best)| score < best) {
             best = Some(((x, y), score));
         }

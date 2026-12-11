@@ -11,7 +11,8 @@ plate laid out by hand ended up as a heap. Duplicate stood the copy one width to
 past the plate's edge. Plugs and Move to free space looked for room by bounding boxes, which never
 let a model nest into another's concave side. Arrange (ADR 0088) took the first free cell from the
 corner, and kept supports clear of supports (ADR 0256), though supports of two models may stand
-among each other. Adding one hole cut every plug again and laid them all back in a row, undoing
+among each other. Array's gap was also the gap Arrange kept, so a gap set once for a grid
+changed every later Arrange. Adding one hole cut every plug again and laid them all back in a row, undoing
 an Arrange.
 
 Both run on the drawing thread when pressed, so the cost must stay well under a frame.
@@ -35,20 +36,32 @@ Both run on the drawing thread when pressed, so the cost must stay well under a 
   is kept, where it stands and renumbered after its hole, when its hole, the wall and the gap
   are the same and so are the earlier holes reaching it, since those are what it is cut from
   (`core_volume::plugs_kept`). The command line lays plugs once and cuts them all.
+- The window keeps one clearance, 3 mm, the command line's. The Array popup has no gap of its
+  own, and neither does the project file. Array lays its grid over the middle of the plate, the
+  model's supports included. The cells are spread evenly where they fit and stand the clearance
+  apart where they do not. On a plate that holds other models it starts from the model.
+- What finds no room is set aside on a strip past the plate's right edge, clear of the rest
+  and of what was set aside before, by `place` on that strip. It is never left on another
+  model.
 - Arrange packs the models largest first, as before. For each model it tries the model as it
   stands and turned a quarter about the vertical. In every row it takes the leftmost free cell,
   and it keeps the cell that leaves the smallest pile, then the lowest row, then the leftmost
-  column. Rows above the pile are tried only while nothing lower fits. A quarter turn about the
+  column. Rows above the pile are tried only while nothing lower fits. A second packing takes
+  the first free cell row by row, with no turn. The one that fits more is kept, then the one
+  with the smaller pile, and only that one is tried again flush with the edge. Where every
+  model already stands clear on the plate and packing would leave one out, nothing moves. A quarter turn about the
   vertical keeps every overhang, so the supports regrow where they stood on the model.
 
 ## Consequences
 
+- A project saved now has no `array.gap_mm`. An older build cannot open it, while a newer build
+  opens an older project.
 - A plate laid out by hand survives a printer change, and a new model lands beside the others
   rather than on them.
-- On 30 random boxes, the pile chooser fits more of them than first-fit in 5 of 10 runs and
-  fewer in 1. With `Mask::hits` no longer allocating, it runs in 5 to 11 ms where first-fit took
-  10 to 25 ms. The kept benchmark for eight stars went from 0.89 to 0.66 ms, and one plug among
-  400 models is placed in 3.3 ms.
+- On 30 random boxes, the two packings fit more than first-fit alone in 4 of 10 runs and fewer
+  in 1. `Mask::hits` no longer allocates, so they run in 8 ms where all fit and 16 to 26 ms on a
+  plate too full, where first-fit alone took 10 to 25 ms. The kept benchmark for eight stars went
+  from 0.89 to 1.18 ms, and one plug among 400 models is placed in 3.3 ms.
 - Arrange may now turn a model a quarter. The status line counts only the turns made to fit
   the plate.
 - The loose dowels of a cut are still laid in a row beside the lower half. The cut edit does not

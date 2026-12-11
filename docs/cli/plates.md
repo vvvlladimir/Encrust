@@ -5,7 +5,7 @@ Part of [the command line](../cli.md).
 Several models go on one plate. `--arrange` spreads them over the usable plate last, once each
 stands on its supports, biggest first with their supports' footprint, and turns one longer
 than the plate about the vertical by the least that fits it (ADR 0418, 0458); one that finds no
-room is warned of and stands where it was. Without it each stands where its file put it.
+room is warned of and stands past the plate's right edge, clear of the rest. Without it each stands where its file put it.
 `--rotate` and `--scale` turn and size a model about its centre of mass and stand it on the
 plate, as the window's Position panel does; `--mirror x|y|z` mirrors it where its middle stays,
 `--move X,Y,Z` moves it by that much once placed, and `--copies N` prints N more of it as

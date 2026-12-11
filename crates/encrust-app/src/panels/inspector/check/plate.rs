@@ -254,7 +254,7 @@ fn in_the_way(ui: &mut egui::Ui, window: &mut Window, issues: &[PlateIssue]) {
         return;
     };
     let doc = &mut *window.doc;
-    let gap_mm = window.tools.array.gap_mm;
+    let gap_mm = crate::arrange::clearance_mm();
     match fixes[pressed] {
         WayFix::Place => {
             let pairs = doc.meeting.pairs(&doc.scene);

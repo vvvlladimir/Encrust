@@ -107,8 +107,6 @@ impl Keep {
 pub struct Array {
     pub columns: u32,
     pub rows: u32,
-    /// Space left between one copy and the next, millimetres.
-    pub gap_mm: Scalar,
 }
 
 impl Default for Array {
@@ -116,7 +114,6 @@ impl Default for Array {
         Self {
             columns: 2,
             rows: 2,
-            gap_mm: 5.0,
         }
     }
 }

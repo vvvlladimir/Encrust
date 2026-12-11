@@ -4,6 +4,7 @@
 use core_geometry::{Scalar, Transform, Vec2};
 
 use crate::arrange::{ArrangeSettings, Arranged, Placed, PlateArea};
+use crate::aside::set_aside;
 use crate::mask::Footprint;
 use crate::occupied::Occupied;
 
@@ -25,7 +26,18 @@ pub fn place(
         .collect();
     let moving_ones: Vec<&Footprint> = moving.iter().map(|&index| &footprints[index]).collect();
     let mut arranged = place_within(&standing, &moving_ones, area, settings);
-    for placed in &mut arranged.placed {
+    let left: Vec<&Footprint> = arranged.left_out.iter().map(|&i| moving_ones[i]).collect();
+    let aside = set_aside(&standing, &left, area, settings);
+    arranged.aside = (aside.into_iter().zip(&arranged.left_out))
+        .filter_map(|(offset_mm, &index)| {
+            Some(Placed {
+                index,
+                turn: Transform::default(),
+                offset_mm: offset_mm?,
+            })
+        })
+        .collect();
+    for placed in arranged.placed.iter_mut().chain(&mut arranged.aside) {
         placed.index = moving[placed.index];
     }
     for index in &mut arranged.left_out {
@@ -55,7 +67,7 @@ pub fn in_the_way(covers: &[Scalar], astray: &[usize], meeting: &[[usize; 2]]) -
 
 /// [`place`] with the standing and the moving apart; indices name `moving`. A model clear
 /// where it stands stays, in the margin or not; one that moves keeps the margin where it can.
-fn place_within(
+pub(crate) fn place_within(
     standing: &[&Footprint],
     moving: &[&Footprint],
     area: PlateArea,
@@ -102,6 +114,27 @@ fn place_within(
     arranged.placed.sort_by_key(|placed| placed.index);
     arranged.left_out.sort_unstable();
     arranged
+}
+
+/// Whether each of `footprints` stands on `area` where it is, clear of the others, read one by
+/// one and given up at the first that is not: no search.
+pub(crate) fn all_clear(
+    footprints: &[&Footprint],
+    area: PlateArea,
+    settings: &ArrangeSettings,
+) -> bool {
+    let Some(grid) = Grid::over(&[], area, settings) else {
+        return footprints.is_empty();
+    };
+    let mut plate = grid.occupied();
+    footprints.iter().all(|footprint| {
+        let (x, y) = grid.cell_of(footprint.corner_mm);
+        let clear = !plate.hits(footprint, x, y);
+        if clear {
+            plate.paint(footprint, grid.gap as usize, x - grid.gap, y - grid.gap);
+        }
+        clear
+    })
 }
 
 /// The free corner cell for `part` nearest `wanted`, `margin` cells in from the edge. A ring of

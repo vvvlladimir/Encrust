@@ -137,7 +137,6 @@ fn bench() -> Bench {
     tools.array = Array {
         columns: 3,
         rows: 4,
-        gap_mm: 7.5,
     };
 
     Bench {

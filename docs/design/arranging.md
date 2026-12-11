@@ -18,10 +18,17 @@ supports.
 Packing goes by decreasing area. Each part is tried as it stands and turned a quarter about
 the vertical; in each row it takes the leftmost free cell, and of those the one leaving the
 smallest pile, then the lowest row and column. Rows above the pile are tried only while nothing
-lower fits. The pile is moved to the middle of the plate once at the end: packing from the
-middle instead splits the free space in two and loses a plate of three models to one. Why
-bitmaps rather than no-fit polygons: `docs/decisions/0088`; the score and the turn: 0486.
+lower fits. A second packing takes the first free cell row by row, as it stands; the one that
+fits more, then leaves the smaller pile, is kept, and only it is tried again flush with the
+edge. A plate whose models all stand clear on it is kept as it stands rather than traded for a
+packing that leaves some out. The pile is moved to the middle of the plate once at the end:
+packing from the middle splits the free space in two and loses a plate of three models to one.
+Why bitmaps rather than no-fit polygons: `docs/decisions/0088`; the score and the turn: 0486.
 
 `place` stands a few models among others that stay: one clear where it stands stays, any other
 goes to the free cell nearest it, searched ring by ring outwards, inside the margin first and
-then flush. Import, copies, a printer change, plugs and Move to free space go through it.
+then flush. Import, copies, Array, a printer change, plugs and Move to free space go through it.
+
+What finds no room, by packing or by `place`, is set aside: `place` again, on a strip past the
+plate's right edge as deep as the plate and wide enough for all of it, clear of what already
+stands there. Nothing is left on another model.

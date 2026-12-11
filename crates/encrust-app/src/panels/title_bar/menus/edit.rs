@@ -84,7 +84,7 @@ fn plate_items(ui: &mut egui::Ui, window: &mut Window) {
     let why = (!anything).then_some(empty.as_str());
     let arrange = tr!("menu-arrange-plate");
     if clicked(ui, &MenuRow::new(Some(icon::ARRANGE), &arrange).unless(why)) {
-        let gap_mm = window.tools.array.gap_mm;
+        let gap_mm = crate::arrange::clearance_mm();
         window.machine.status =
             crate::arrange::arrange_plate(&mut window.doc.scene, &window.doc.plate, gap_mm);
     }

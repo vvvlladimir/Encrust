@@ -171,11 +171,16 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   packed into as small a pile as it finds and turned a quarter about the vertical where that
   packs tighter; a model longer than the plate is turned about the vertical by the least that
   fits it. Models keep the gap from each other and from each other's supports and rafts;
-  supports and rafts of two models may overlap.
+  supports and rafts of two models may overlap. What finds no room is set down past the
+  plate's right edge, never on another model; a plate whose models already all stand clear
+  on it stays as it is rather than lose one.
 - **Picking another printer** keeps every model where it stands; only a model the new plate
   no longer holds moves, to the free room nearest it.
-- **Duplicate**, or lay copies out as an **array** of rows and columns with a gap you set. A
-  copy stands beside its model, or on the free room nearest there where that is taken.
+- **Duplicate**, or lay copies out as an **array** of rows and columns: over the middle of a
+  plate the model stands on alone, spread evenly where they fit, else beside the model; a copy
+  with no free room on the plate is set down past its right edge, never on another model. A copy stands beside its model, or on the free room nearest there where
+  that is taken. Arrange, copies and Move to free space keep models 3 mm apart, as the command
+  line does.
   A copy is cut and hollowed once, not once per copy.
 - **Several plates in one project.** Move models between plates, duplicate a plate, slice
   one plate or all of them at once (**File > Slice all N plates**).

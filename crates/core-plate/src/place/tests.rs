@@ -21,6 +21,9 @@ fn place_among(
     for index in &mut placed.left_out {
         *index -= first;
     }
+    for one in &mut placed.aside {
+        one.index -= first;
+    }
     placed
 }
 
@@ -128,5 +131,27 @@ fn a_model_clear_in_the_margin_stays_there() {
         placed.placed[0].offset_mm,
         Vec2::ZERO,
         "it is on the plate and in nobody's way"
+    );
+}
+
+#[test]
+fn one_with_no_room_is_set_aside_clear_of_what_was_set_aside_before() {
+    let standing = [
+        box_at(2.0, 2.0, 76.0),
+        box_at(80.0, 2.0, 68.0),
+        box_at(153.0, 2.0, 20.0),
+    ];
+    let placed = place_among(
+        &standing,
+        &[box_at(10.0, 10.0, 30.0)],
+        &ArrangeSettings::default(),
+    );
+    assert_eq!(placed.left_out, vec![0], "the plate is full");
+    let aside = placed.aside.first().expect("set aside past the plate");
+    let min = Vec2::splat(10.0) + aside.offset_mm;
+    let clear = min.x >= 176.0 || min.y >= 25.0;
+    assert!(
+        min.x >= 153.0 && clear,
+        "past the plate, clear of the box aside, got {min}"
     );
 }

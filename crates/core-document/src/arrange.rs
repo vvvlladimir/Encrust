@@ -149,7 +149,7 @@ fn turn_each(
 /// Each of `standing`'s transforms moved as `arranged` places it.
 fn spread_by(standing: &[Standing<'_>], turned: usize, arranged: Arranged) -> Spread {
     let mut transforms: Vec<Transform> = standing.iter().map(|one| one.transform).collect();
-    for placed in &arranged.placed {
+    for placed in arranged.placed.iter().chain(&arranged.aside) {
         let transform = &mut transforms[placed.index];
         *transform = turned_by(*transform, placed.turn);
         transform.translation += placed.offset_mm.extend(0.0);

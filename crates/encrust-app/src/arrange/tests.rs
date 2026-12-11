@@ -142,7 +142,7 @@ fn an_empty_plate_is_not_a_failure() {
 }
 
 #[test]
-fn a_model_too_big_for_the_plate_is_reported_rather_than_moved() {
+fn a_model_too_big_for_the_plate_is_reported_and_set_aside_past_it() {
     let mut scene = Scene::default();
     let mesh = Arc::new(cuboid(Vec3::new(300.0, 20.0, 10.0)));
     scene.insert(Imported::new(
@@ -163,7 +163,13 @@ fn a_model_too_big_for_the_plate_is_reported_rather_than_moved() {
 
     let status = arrange_plate(&mut scene, &plate(), 3.0);
     assert!(!status.is_error(), "not fitting is news, not a failure");
-    assert_eq!(scene.objects()[0].transform.translation, Vec3::ZERO);
+    let bounds = scene.objects()[0]
+        .world_bounds()
+        .expect("a slab has bounds");
+    assert!(
+        bounds.mins.x >= 150.0,
+        "past the 150 mm plate's right edge, got {bounds:?}"
+    );
 }
 
 #[test]

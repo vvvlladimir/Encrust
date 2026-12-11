@@ -2,6 +2,7 @@
 //! offset each. See `docs/design/orientation.md`.
 
 mod arrange;
+mod aside;
 mod candidates;
 mod crossings;
 mod cups;

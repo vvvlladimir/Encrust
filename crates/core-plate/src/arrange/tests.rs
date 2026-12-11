@@ -300,3 +300,67 @@ fn a_block_that_fits_only_on_end_is_turned_a_quarter() {
         "the turned block's corner lands on the plate, got {corner}"
     );
 }
+
+#[test]
+fn eighteen_like_models_fill_a_plate_in_rows() {
+    // 30 by 34.4 mm with 3 mm between and a 2 mm margin: six across 224 mm, three deep in 126.
+    let footprints = heap(18, Vec3::new(30.0, 34.4, 10.0), 1.0);
+    let arranged = arrange(
+        &footprints,
+        PlateArea::whole(Vec2::new(223.8, 126.4)),
+        &ArrangeSettings::default(),
+    );
+    assert!(
+        arranged.left_out.is_empty(),
+        "all eighteen fit, left out {:?}",
+        arranged.left_out
+    );
+}
+
+#[test]
+fn what_finds_no_room_is_set_aside_past_the_plate_clear_of_the_rest() {
+    let footprints = heap(5, Vec3::new(40.0, 40.0, 10.0), 1.0);
+    let arranged = arrange(
+        &footprints,
+        PlateArea::whole(Vec2::new(100.0, 50.0)),
+        &ArrangeSettings::default(),
+    );
+    assert_eq!(arranged.placed.len(), 2, "two 40 mm boxes fit 100 by 50 mm");
+    assert_eq!(arranged.aside.len(), 3, "the rest are set aside");
+    let spots: Vec<_> = (arranged.placed.iter().chain(&arranged.aside))
+        .map(|one| rect(&footprints[one.index], one.offset_mm))
+        .collect();
+    for one in &arranged.aside {
+        let (min, _) = rect(&footprints[one.index], one.offset_mm);
+        assert!(min.x >= 100.0, "past the right edge, got {min}");
+    }
+    for (index, a) in spots.iter().enumerate() {
+        for b in &spots[index + 1..] {
+            assert!(!overlap(*a, *b), "{a:?} overlaps {b:?}");
+        }
+    }
+}
+
+#[test]
+fn a_plate_holds_its_models_as_they_stand_only_when_none_meets_or_leaves_it() {
+    let mesh = cuboid(Vec3::new(30.0, 30.0, 5.0));
+    let at = |x, y| {
+        let placed = Transform::from_translation(Vec3::new(x, y, 0.0));
+        Footprint::of(&mesh, placed, 1.0).expect("a box has a footprint")
+    };
+    let settings = ArrangeSettings::default();
+    let plate = PlateArea::whole(Vec2::new(80.0, 40.0));
+    assert!(fits_as_it_stands(
+        &[at(0.0, 0.0), at(40.0, 0.0)],
+        plate,
+        &settings
+    ));
+    assert!(
+        !fits_as_it_stands(&[at(0.0, 0.0), at(31.0, 0.0)], plate, &settings),
+        "1 mm apart is inside the 3 mm clearance"
+    );
+    assert!(
+        !fits_as_it_stands(&[at(0.0, 0.0), at(60.0, 0.0)], plate, &settings),
+        "the second runs past the 80 mm plate"
+    );
+}

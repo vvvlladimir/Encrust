@@ -39,7 +39,7 @@ pub(crate) fn plugs_cut(
 }
 
 /// `plugs`, plate mm, each moved to the nearest spot clear of `taken` and of one another in
-/// `area`, and how many fit nowhere, left where they were.
+/// `area`, and how many fit nowhere there, set aside past its edge.
 pub fn spaced_plugs(
     plugs: impl IntoIterator<Item = (usize, Mesh)>,
     taken: &[Footprint],
@@ -60,7 +60,7 @@ pub fn spaced_plugs(
     let moving: Vec<usize> = (taken.len()..footprints.len()).collect();
     let placed = place(&footprints, &moving, area, &settings);
     let mut shifts = vec![Vec2::ZERO; laid.len()];
-    for one in &placed.placed {
+    for one in placed.placed.iter().chain(&placed.aside) {
         shifts[one.index - taken.len()] = one.offset_mm;
     }
     let spaced = (laid.into_iter().zip(shifts))

@@ -7,6 +7,10 @@ use crate::plate::{BuildPlate, astray_now, astray_on};
 use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::status::Status;
 
+mod array;
+
+pub use array::lay_out_array;
+
 /// Spreads everything visible over the plate, a model no slide fits turned the least that
 /// does, and says what would not fit.
 ///
@@ -185,13 +189,18 @@ fn standing_of(object: &SceneObject) -> Standing<'_> {
     }
 }
 
-/// Moves each of `ids` that `room` placed as it placed it; what found no room is left.
+/// Moves each of `ids` as `room` placed it, on the plate or set aside past it.
 fn moved_by(scene: &mut Scene, ids: &[ObjectId], room: &Spread) {
-    for placed in &room.arranged.placed {
+    for placed in room.arranged.placed.iter().chain(&room.arranged.aside) {
         if let Some(object) = scene.get_mut(ids[placed.index]) {
             object.transform = room.transforms[placed.index];
         }
     }
+}
+
+/// How far apart the window keeps models it moves or lays out, mm: the command line's too.
+pub fn clearance_mm() -> Scalar {
+    core_edit::defaults::arrange_clearance_mm()
 }
 
 fn settings(clearance_mm: Scalar) -> ArrangeSettings {

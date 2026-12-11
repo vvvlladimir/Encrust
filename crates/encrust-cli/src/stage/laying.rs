@@ -216,7 +216,7 @@ pub(super) fn arranged(
             .entry_of(one)
             .map(|entry| entries[entry].0.display().to_string());
         tracing::warn!(
-            "{} of the plate's models found no room and stand where they were, {} among them",
+            "{} of the plate's models found no room and stand past the plate, {} among them",
             left_out.len(),
             named.unwrap_or_default()
         );

@@ -1,9 +1,8 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
-use core_document::onto_plate;
 pub use core_engine::project::Axis;
-use core_geometry::{Aabb, Bvh, Mesh, MeshDiagnostics, Region, Scalar, Vec2, Vec3, center_of_mass};
+use core_geometry::{Aabb, Bvh, Mesh, MeshDiagnostics, Region, Vec3, center_of_mass};
 
 use core_supports::ModelSupports;
 use core_volume::ModelHollow;
@@ -257,48 +256,6 @@ impl Scene {
         self.objects.push(copy);
         self.selected = vec![copy_id];
         Some(copy_id)
-    }
-
-    /// Lays a grid of copies out beside an object, each one a footprint and `gap_mm` from
-    /// the last, and slides the whole grid onto a plate `plate_mm` across.
-    ///
-    /// The grid keeps its shape: everything in it, the original included, moves by one
-    /// offset, and only far enough to stand inside the plate. A grid with no room on it
-    /// starts at the plate's near corner and runs off the far one.
-    pub fn array(
-        &mut self,
-        id: ObjectId,
-        columns: usize,
-        rows: usize,
-        gap_mm: Scalar,
-        plate_mm: Vec2,
-    ) -> Vec<ObjectId> {
-        let Some(bounds) = self.get(id).and_then(SceneObject::world_bounds) else {
-            return Vec::new();
-        };
-        let (columns, rows) = (columns.max(1), rows.max(1));
-        let footprint = Vec2::new(bounds.maxs.x - bounds.mins.x, bounds.maxs.y - bounds.mins.y);
-        let step = footprint + Vec2::splat(gap_mm);
-        let span = footprint
-            + Vec2::new(
-                step.x * (columns - 1) as Scalar,
-                step.y * (rows - 1) as Scalar,
-            );
-        let onto = onto_plate(Vec2::new(bounds.mins.x, bounds.mins.y), span, plate_mm);
-        // The near cell is moved first, so every copy is laid out from where the grid
-        // ended up rather than from where the model was.
-        if let Some(object) = self.get_mut(id) {
-            object.transform.translation += Vec3::new(onto.x, onto.y, 0.0);
-        }
-
-        let mut copies = Vec::new();
-        for row in 0..rows {
-            for column in (0..columns).skip(usize::from(row == 0)) {
-                let offset = Vec3::new(step.x * column as Scalar, step.y * row as Scalar, 0.0);
-                copies.extend(self.duplicate(id, offset));
-            }
-        }
-        copies
     }
 
     /// Flips an object on one of its own axes, leaving it where it stands.
