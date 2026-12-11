@@ -5,9 +5,8 @@ use marks::{import_mark, meeting_mark, trouble};
 use egui::{Sense, vec2};
 
 use core_engine::project::PieceRole;
-use core_geometry::Vec3;
 
-use crate::arrange::{lay_out_array, make_room_for};
+use crate::arrange::{copies_beside, lay_out_array, make_room_for};
 use crate::files::{self, Wanted};
 use crate::i18n::tr;
 use crate::meeting::Meeting;
@@ -141,15 +140,8 @@ fn duplicate(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
 /// beside is taken, and picked in its turn.
 pub fn duplicate_selection(window: &mut Window) {
     let picked: Vec<ObjectId> = window.doc.scene.selection().to_vec();
-    let gap_mm = crate::arrange::clearance_mm();
-    let copies: Vec<ObjectId> = picked
-        .iter()
-        .filter_map(|id| {
-            let offset = beside(&window.doc.scene, *id, gap_mm);
-            window.doc.scene.duplicate(*id, offset)
-        })
-        .collect();
-    make_room_for(&mut window.doc.scene, &window.doc.plate, &copies, gap_mm);
+    let copies = copies_beside(&mut window.doc.scene, &picked);
+    make_room_for(&mut window.doc.scene, &window.doc.plate, &copies);
     window.doc.scene.select_many(&copies);
 }
 
@@ -174,15 +166,6 @@ fn array(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
                 lay_out_array(&mut window.doc.scene, &window.doc.plate, *id, grid);
             }
         });
-}
-
-/// Where a single copy goes: one footprint to the right, the clearance apart.
-fn beside(scene: &Scene, id: ObjectId, gap_mm: f32) -> Vec3 {
-    let width = scene
-        .get(id)
-        .and_then(SceneObject::world_bounds)
-        .map_or(0.0, |bounds| bounds.maxs.x - bounds.mins.x);
-    Vec3::new(width + gap_mm, 0.0, 0.0)
 }
 
 /// No model on this plate: what is missing, and the way to put one there.

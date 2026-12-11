@@ -12,11 +12,10 @@ use core_volume::{
 };
 
 use crate::apply::{Applied, Report};
-use crate::arrange::{NoFootprint, Standing, footprints_of};
+use crate::arrange::{NoFootprint, footprints_of, no_footprint, standing_of, supports_of};
 use crate::document::Document;
 use crate::error::ApplyError;
 use crate::piece::{Piece, Role};
-use crate::supports::standing_meshes;
 
 /// A plug for each of `holes`, as they are cut, out of the solid `mesh`: `wall_mm` long where
 /// there is a wall, `gap_mm` narrower a side.
@@ -75,22 +74,10 @@ pub fn spaced_plugs(
 /// What each printable object of the active plate covers with its supports and raft.
 fn footprints(document: &Document) -> Result<Vec<Footprint>, ApplyError> {
     let ids = document.printable();
-    let supports: Vec<_> = ids
-        .iter()
-        .map(|id| standing_meshes(document, *id))
-        .collect();
-    let mut standing = Vec::with_capacity(ids.len());
-    for (id, supports) in ids.iter().zip(&supports) {
-        let (state, meshes) = document.object(*id).ok_or(ApplyError::NoObject(*id))?;
-        standing.push(Standing {
-            mesh: meshes.printed(),
-            transform: state.transform,
-            supports: supports.iter().map(|mesh| &**mesh).collect(),
-            moved: Transform::default(),
-        });
-    }
+    let supports = supports_of(document, &ids);
+    let standing = standing_of(document, &ids, &supports)?;
     footprints_of(&standing, &ArrangeSettings::default())
-        .map_err(|NoFootprint(index)| ApplyError::NoFootprint(ids[index]))
+        .map_err(|NoFootprint(index)| no_footprint(&ids, index))
 }
 
 /// The plugs of object `id`'s holes, `gap_mm` narrower a side, each numbered after its hole and

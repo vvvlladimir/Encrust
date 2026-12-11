@@ -237,20 +237,24 @@ impl Footprint {
     /// model is when turned so about the vertical through [`Self::middle_mm`].
     #[must_use]
     pub fn quarter_turned(&self) -> Self {
-        let mask = self.mask.quarter_turned();
-        let size_mm = Vec2::new(mask.width() as Scalar, mask.height() as Scalar) * self.cell_mm;
-        Self {
-            corner_mm: self.middle_mm() - size_mm / 2.0,
+        let mut turned = Self {
+            mask: self.mask.quarter_turned(),
             supports: self.supports.as_ref().map(Mask::quarter_turned),
-            mask,
+            corner_mm: Vec2::ZERO,
             cell_mm: self.cell_mm,
-        }
+        };
+        turned.corner_mm = self.middle_mm() - turned.size_mm() / 2.0;
+        turned
+    }
+
+    /// How far the cells reach across and deep, millimetres.
+    pub fn size_mm(&self) -> Vec2 {
+        Vec2::new(self.mask.width() as Scalar, self.mask.height() as Scalar) * self.cell_mm
     }
 
     /// The middle of the cells, plate millimetres.
     pub fn middle_mm(&self) -> Vec2 {
-        let size = Vec2::new(self.mask.width() as Scalar, self.mask.height() as Scalar);
-        self.corner_mm + size * self.cell_mm / 2.0
+        self.corner_mm + self.size_mm() / 2.0
     }
 
     /// The cells the model or its supports cover.

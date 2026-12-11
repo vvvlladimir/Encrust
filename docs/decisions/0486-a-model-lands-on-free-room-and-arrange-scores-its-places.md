@@ -12,8 +12,8 @@ past the plate's edge. Plugs and Move to free space looked for room by bounding 
 let a model nest into another's concave side. Arrange (ADR 0088) took the first free cell from the
 corner, and kept supports clear of supports (ADR 0256), though supports of two models may stand
 among each other. Array's gap was also the gap Arrange kept, so a gap set once for a grid
-changed every later Arrange. Adding one hole cut every plug again and laid them all back in a row, undoing
-an Arrange.
+changed every later Arrange. Adding one hole cut every plug again and laid them all back in a
+row, undoing an Arrange.
 
 Both run on the drawing thread when pressed, so the cost must stay well under a frame.
 
@@ -25,8 +25,8 @@ Both run on the drawing thread when pressed, so the cost must stay well under a 
 - `core_plate::place` stands the models it is asked to move among the rest, which stay. A model
   that is clear where it stands stays there, in the margin or not. Any other goes to the free
   cell nearest it, searched ring by ring outwards and stopping once no nearer ring can win: first
-  inside the 2 mm margin, then flush with the edge. A model with no room stays where it was, and
-  Check names it. Nothing else on the plate moves.
+  inside the 2 mm margin, then flush with the edge. A model with no room is set aside, as
+  below. Nothing else on the plate moves.
 - Import, Duplicate, a mirrored copy, a printer change (only the models the new plate no longer
   holds, on every plate of the project), plugs and Move to free space all go through `place`.
   The command line's clearing goes through it too. Move to free space still packs the whole
@@ -49,8 +49,10 @@ Both run on the drawing thread when pressed, so the cost must stay well under a 
   column. Rows above the pile are tried only while nothing lower fits. A second packing takes
   the first free cell row by row, with no turn. The one that fits more is kept, then the one
   with the smaller pile, and only that one is tried again flush with the edge. Where every
-  model already stands clear on the plate and packing would leave one out, nothing moves. A quarter turn about the
-  vertical keeps every overhang, so the supports regrow where they stood on the model.
+  model already stands clear on the plate and packing would leave one out, nothing moves. A
+  quarter turn about the vertical keeps every overhang, so the supports regrow where they
+  stood on the model. A part whose cells form a square is tried turned too, unless turning
+  leaves its cells as they were.
 
 ## Consequences
 

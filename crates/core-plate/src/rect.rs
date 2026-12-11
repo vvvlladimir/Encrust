@@ -1,4 +1,4 @@
-use core_geometry::{Aabb, Vec2};
+use core_geometry::{Aabb, Scalar, Vec2};
 
 /// A box across the plate, millimetres: what a model, its supports or its raft cover.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -14,5 +14,10 @@ impl Rect {
             min: bounds.mins.truncate(),
             max: bounds.maxs.truncate(),
         }
+    }
+
+    /// How much of the plate it covers, square millimetres.
+    pub fn area_mm2(&self) -> Scalar {
+        (self.max - self.min).element_product()
     }
 }

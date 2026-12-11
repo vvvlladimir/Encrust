@@ -5,7 +5,8 @@ Part of [the command line](../cli.md).
 Several models go on one plate. `--arrange` spreads them over the usable plate last, once each
 stands on its supports, biggest first with their supports' footprint, and turns one longer
 than the plate about the vertical by the least that fits it (ADR 0418, 0458); one that finds no
-room is warned of and stands past the plate's right edge, clear of the rest. Without it each stands where its file put it.
+room is warned of and stands past the plate's right edge, clear of the rest. Without it each
+stands where its file put it.
 `--rotate` and `--scale` turn and size a model about its centre of mass and stand it on the
 plate, as the window's Position panel does; `--mirror x|y|z` mirrors it where its middle stays,
 `--move X,Y,Z` moves it by that much once placed, and `--copies N` prints N more of it as
@@ -156,7 +157,8 @@ of the object away first, so none stands from an earlier pose;
 `arrange` (`plate_mm`, `[x, y]`, `clearance_mm` and optional `low_mm`, `[x, y]`, 0) spreads every
 visible object of the active plate over the usable area that size from that corner (the plate less
 its inset), each with its supports, turning one no slide fits, as the window's
-Arrange does; objects with no room are left where they are and named in the report.
+Arrange does; objects with no room are set aside past the plate's right edge and named in the
+report.
 
 ```sh
 echo '[{"edit": "cut", "object": 1, "axis": "z", "at_mm": 15, "lay_flat": true}]' > cut.json

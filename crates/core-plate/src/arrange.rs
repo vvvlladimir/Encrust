@@ -77,68 +77,51 @@ pub struct Arranged {
     pub aside: Vec<Placed>,
 }
 
-/// Footprints are bitmaps so concave models nest without a polygon boolean (ADR 0088).
-/// Both ways of packing are tried, and the one that fits more, then leaves the smaller pile, is
-/// kept; what fits nowhere is set aside past the plate (ADR 0486).
+/// Footprints are bitmaps so concave models nest without a polygon boolean (ADR 0088); what
+/// fits nowhere is set aside past the plate (ADR 0486).
 pub fn arrange(footprints: &[Footprint], area: PlateArea, settings: &ArrangeSettings) -> Arranged {
-    let flush = ArrangeSettings {
-        margin_mm: 0.0,
-        ..*settings
-    };
-    let rank = |(one, pile): &(Arranged, usize)| (one.left_out.len(), *pile);
-    let mut best: Option<((Arranged, usize), Packing)> = None;
-    for packing in [Packing::Pile, Packing::Rows] {
-        let packed = pack(footprints, area, settings, packing);
-        if best
-            .as_ref()
-            .is_none_or(|(kept, _)| rank(&packed) < rank(kept))
-        {
-            best = Some((packed, packing));
-        }
+    let mut arranged = best_packing(footprints, area, settings);
+    if arranged.left_out.is_empty() {
+        return arranged;
     }
-    // Flush with the edge is tried only by the better packing, and only where it left some out.
-    if let Some((kept, packing)) = &best
-        && !kept.0.left_out.is_empty()
-        && settings.margin_mm > 0.0
-    {
-        let packed = pack(footprints, area, &flush, *packing);
-        if rank(&packed) < rank(kept) {
-            best = Some((packed, *packing));
-        }
-    }
-    let best = best.map(|(kept, _)| kept);
-    let Some((mut arranged, _)) = best else {
-        return Arranged::default();
-    };
-    if !arranged.left_out.is_empty() && fits_as_it_stands(footprints, area, settings) {
+    // A plate that holds every model where it stands is not traded for a packing that leaves
+    // some out.
+    let every: Vec<&Footprint> = footprints.iter().collect();
+    if all_clear(&every, area, settings) {
         return Arranged {
             placed: (0..footprints.len()).map(Placed::still).collect(),
             ..Arranged::default()
         };
     }
-    let left: Vec<&Footprint> = arranged.left_out.iter().map(|&i| &footprints[i]).collect();
-    arranged.aside = (set_aside(&[], &left, area, settings).into_iter())
-        .zip(&arranged.left_out)
-        .filter_map(|(offset_mm, &index)| {
-            Some(Placed {
-                index,
-                turn: Transform::default(),
-                offset_mm: offset_mm?,
-            })
-        })
+    let left: Vec<(usize, &Footprint)> = (arranged.left_out.iter())
+        .map(|&index| (index, &footprints[index]))
         .collect();
+    arranged.aside = set_aside(&[], &left, area, settings);
     arranged
 }
 
-/// Whether every footprint stands on `area` where it is, clear of the others: a plate that
-/// holds them all is not traded for a packing that leaves some out.
-fn fits_as_it_stands(
-    footprints: &[Footprint],
-    area: PlateArea,
-    settings: &ArrangeSettings,
-) -> bool {
-    let every: Vec<&Footprint> = footprints.iter().collect();
-    all_clear(&every, area, settings)
+/// Of both packings, the one that fits more, then leaves the smaller pile; that one alone is
+/// tried again flush with the edge where it left some out.
+fn best_packing(footprints: &[Footprint], area: PlateArea, settings: &ArrangeSettings) -> Arranged {
+    let rank = |(one, pile): &(Arranged, usize)| (one.left_out.len(), *pile);
+    let by_pile = pack(footprints, area, settings, Packing::Pile);
+    let by_rows = pack(footprints, area, settings, Packing::Rows);
+    let (mut best, packing) = if rank(&by_rows) < rank(&by_pile) {
+        (by_rows, Packing::Rows)
+    } else {
+        (by_pile, Packing::Pile)
+    };
+    if !best.0.left_out.is_empty() && settings.margin_mm > 0.0 {
+        let flush = ArrangeSettings {
+            margin_mm: 0.0,
+            ..*settings
+        };
+        let packed = pack(footprints, area, &flush, packing);
+        if rank(&packed) < rank(&best) {
+            best = packed;
+        }
+    }
+    best.0
 }
 
 /// How a part chooses its cell: the one leaving the smallest pile, turned a quarter where that
@@ -175,38 +158,32 @@ fn pack(
 
     let inner = (width - 2 * margin, height - 2 * margin);
     let gap = (settings.clearance_mm / cell_mm).ceil().max(0.0) as usize;
-    let (packed, left_out, pile) = pack_into_corner(footprints, inner, gap, packing);
-
+    let (packed, mut left_out, pile) = pack_into_corner(footprints, inner, gap, packing);
     let shift = (
-        inner.0.saturating_sub(pile.0) / 2,
-        inner.1.saturating_sub(pile.1) / 2,
+        margin + inner.0.saturating_sub(pile.0) / 2,
+        margin + inner.1.saturating_sub(pile.1) / 2,
     );
-    let mut arranged = Arranged {
-        placed: packed
-            .into_iter()
-            .map(|one| {
-                let corner = area.low_mm
-                    + Vec2::new(
-                        ((one.at.0 + margin + shift.0) as Scalar) * cell_mm,
-                        ((one.at.1 + margin + shift.1) as Scalar) * cell_mm,
-                    );
-                Placed {
-                    index: one.index,
-                    turn: if one.turns {
-                        quarter_about(footprints[one.index].middle_mm())
-                    } else {
-                        Transform::default()
-                    },
-                    offset_mm: corner - one.part.corner_mm,
-                }
-            })
-            .collect(),
+    let corner_of = |(x, y): Cells| {
+        area.low_mm + Vec2::new((x + shift.0) as Scalar, (y + shift.1) as Scalar) * cell_mm
+    };
+    let mut placed: Vec<Placed> = (packed.into_iter())
+        .map(|one| Placed {
+            index: one.index,
+            turn: if one.turns {
+                quarter_about(footprints[one.index].middle_mm())
+            } else {
+                Transform::default()
+            },
+            offset_mm: corner_of(one.at) - one.part.corner_mm,
+        })
+        .collect();
+    placed.sort_by_key(|placed| placed.index);
+    left_out.sort_unstable();
+    let arranged = Arranged {
+        placed,
         left_out,
         aside: Vec::new(),
     };
-
-    arranged.placed.sort_by_key(|placed| placed.index);
-    arranged.left_out.sort_unstable();
     (arranged, pile.0 * pile.1)
 }
 
@@ -228,23 +205,12 @@ fn pack_into_corner(
     let mut left_out = Vec::new();
     let mut pile = (0, 0);
     for index in order {
-        let footprint = &footprints[index];
-        let turned = footprint.quarter_turned();
-        let candidates = [(false, footprint), (true, &turned)];
-        let best = (candidates.into_iter())
-            .filter(|(turns, part)| {
-                !turns || (packing == Packing::Pile && part.mask.width() != part.mask.height())
-            })
-            .filter_map(|(turns, part)| {
-                best_fit(part, &plate, (inner, gap), (pile, packing))
-                    .map(|(at, score)| (score, turns, at))
-            })
-            .min_by_key(|(score, ..)| *score);
-        let Some((_, turns, (x, y))) = best else {
+        let room = (inner, gap);
+        let Some((part, turns, (x, y))) = fit(&footprints[index], &plate, room, (pile, packing))
+        else {
             left_out.push(index);
             continue;
         };
-        let part = if turns { turned } else { footprint.clone() };
         plate.paint(&part, gap, x.cast_signed(), y.cast_signed());
         pile = (
             pile.0.max(x + part.mask.width()),
@@ -258,6 +224,27 @@ fn pack_into_corner(
         });
     }
     (packed, left_out, pile)
+}
+
+/// `footprint` as it stands or, piling, turned a quarter where that covers other cells,
+/// whichever scores better, with whether it turned and its corner cell.
+fn fit(
+    footprint: &Footprint,
+    plate: &Occupied,
+    room: (Cells, usize),
+    (pile, packing): (Cells, Packing),
+) -> Option<(Footprint, bool, Cells)> {
+    let turned = (packing == Packing::Pile)
+        .then(|| footprint.quarter_turned())
+        .filter(|turned| turned.mask != footprint.mask || turned.supports != footprint.supports);
+    let still = best_fit(footprint, plate, room, (pile, packing)).map(|fit| (fit, false));
+    let turned_fit = (turned.as_ref())
+        .and_then(|part| best_fit(part, plate, room, (pile, packing)))
+        .map(|fit| (fit, true));
+    let ((at, _), turns) =
+        (still.into_iter().chain(turned_fit)).min_by_key(|((_, score), _)| *score)?;
+    let part = if turns { turned? } else { footprint.clone() };
+    Some((part, turns, at))
 }
 
 /// A cell, or a count of cells across and deep.

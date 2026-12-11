@@ -253,13 +253,9 @@ impl Staging {
             .reduce(|one, other| one.merged(&other))
     }
 
-    /// What object `id` and its supports cover of the plate, as one mesh.
-    pub(crate) fn standing_mesh(&self, id: ObjectId) -> Mesh {
-        let mut mesh = self.mesh(id).unwrap_or_default();
-        for supports in standing_meshes(&self.document, id) {
-            mesh.append(&supports);
-        }
-        mesh
+    /// The supports and raft standing under object `id`, plate mm.
+    pub(crate) fn supports(&self, id: ObjectId) -> Vec<Arc<Mesh>> {
+        standing_meshes(&self.document, id)
     }
 
     /// The resin in the supports under object `id`, millilitres.

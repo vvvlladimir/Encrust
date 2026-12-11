@@ -1,5 +1,5 @@
 use core_document::{Spread, Standing, footprint_of, make_room, spread, standing_rect};
-use core_geometry::{Scalar, Transform, Vec2};
+use core_geometry::{Scalar, Transform, Vec2, Vec3};
 use core_plate::{ArrangeSettings, Footprint, in_the_way};
 
 use crate::i18n::tr;
@@ -11,11 +11,8 @@ mod array;
 
 pub use array::lay_out_array;
 
-/// Spreads everything visible over the plate, a model no slide fits turned the least that
-/// does, and says what would not fit.
-///
-/// The footprint is the model with its supports and raft as they were last built: they
-/// stand on the plate beside it and move with it, so they are packed as one.
+/// Spreads everything visible over the plate with its supports and raft as last built, a model
+/// no slide fits turned the least that does, and says what would not fit.
 pub fn arrange_plate(scene: &mut Scene, plate: &BuildPlate, clearance_mm: Scalar) -> Status {
     let (status, turned) = pack(scene, plate, &settings(clearance_mm));
     noting_turns(status, turned)
@@ -71,7 +68,7 @@ pub fn clear_the_way(
     let covers: Vec<Scalar> = (ids.iter())
         .map(|id| {
             let rect = (scene.get(*id)).and_then(|object| standing_rect(&standing_of(object)));
-            rect.map_or(0.0, |rect| (rect.max - rect.min).element_product())
+            rect.map_or(0.0, |rect| rect.area_mm2())
         })
         .collect();
     let moving = in_the_way(&covers, &astray, &meeting);
@@ -91,26 +88,33 @@ pub fn clear_the_way(
 
 /// Stands each of `moving` where it is if clear, else on the free place nearest it, the rest
 /// left (ADR 0486); answers a line for what moved and one for what turned, where any did.
-pub fn make_room_for(
-    scene: &mut Scene,
-    plate: &BuildPlate,
-    moving: &[ObjectId],
-    clearance_mm: Scalar,
-) -> Vec<String> {
-    let moved = make_room_on(scene, plate, scene.active_plate(), moving, clearance_mm);
+pub fn make_room_for(scene: &mut Scene, plate: &BuildPlate, moving: &[ObjectId]) -> Vec<String> {
+    let moved = make_room_on(scene, plate, scene.active_plate(), moving);
     moved_lines(moved)
+}
+
+/// A copy of each of `ids` one footprint to its right, the clearance apart, not yet made room
+/// for: [`make_room_for`] does that once the copies are as they will stand.
+pub fn copies_beside(scene: &mut Scene, ids: &[ObjectId]) -> Vec<ObjectId> {
+    (ids.iter())
+        .filter_map(|id| {
+            let bounds = scene.get(*id)?.world_bounds()?;
+            let width_mm = bounds.maxs.x - bounds.mins.x;
+            scene.duplicate(*id, Vec3::new(width_mm + clearance_mm(), 0.0, 0.0))
+        })
+        .collect()
 }
 
 /// Brings what each plate of `scene` stands past `plate` back onto it, each to the free place
 /// nearest it, the rest left where they stand (#295); answers as [`make_room_for`] does.
-pub fn onto_the_plate(scene: &mut Scene, plate: &BuildPlate, clearance_mm: Scalar) -> Vec<String> {
+pub fn onto_the_plate(scene: &mut Scene, plate: &BuildPlate) -> Vec<String> {
     let mut moved = (0, 0);
     for number in 0..scene.plates().len() as u32 {
         let astray: Vec<ObjectId> = (astray_on(scene, plate, number).iter())
             .map(|one| one.id)
             .collect();
         if !astray.is_empty() {
-            let (slid, turned) = make_room_on(scene, plate, number, &astray, clearance_mm);
+            let (slid, turned) = make_room_on(scene, plate, number, &astray);
             moved = (moved.0 + slid, moved.1 + turned);
         }
     }
@@ -130,13 +134,12 @@ fn make_room_on(
     plate: &BuildPlate,
     number: u32,
     moving: &[ObjectId],
-    clearance_mm: Scalar,
 ) -> (usize, usize) {
     let ids: Vec<ObjectId> = scene.printable(number).map(|object| object.id).collect();
     let moving: Vec<usize> = (moving.iter())
         .filter_map(|id| ids.iter().position(|owner| owner == id))
         .collect();
-    let Ok(room) = room_for(scene, &ids, &moving, plate, &settings(clearance_mm)) else {
+    let Ok(room) = room_for(scene, &ids, &moving, plate, &settings(clearance_mm())) else {
         return (0, 0);
     };
     moved_by(scene, &ids, &room);

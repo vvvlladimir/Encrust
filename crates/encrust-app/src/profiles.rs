@@ -2,7 +2,7 @@
 
 use printer_profiles::{Kind, MaterialProfile, PrinterProfile};
 
-use crate::arrange::{clearance_mm, onto_the_plate};
+use crate::arrange::onto_the_plate;
 use crate::files::{self, Handed, Wanted};
 use crate::i18n::tr;
 use crate::job::SlicedFormat;
@@ -220,7 +220,7 @@ pub fn learn_printer_names(machine: &mut crate::state::Machine) {
 fn stand_on(window: &mut Window, plate: BuildPlate) {
     window.doc.plate = plate;
     let (scene, plate) = (&mut window.doc.scene, &window.doc.plate);
-    let notes = onto_the_plate(scene, plate, clearance_mm());
+    let notes = onto_the_plate(scene, plate);
     if let Some((first, rest)) = notes.split_first() {
         window.machine.status = Status::noted(first.clone(), rest.to_vec());
     }

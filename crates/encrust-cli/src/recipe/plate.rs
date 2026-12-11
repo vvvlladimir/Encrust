@@ -1,7 +1,7 @@
 //! The steps a recipe runs once on the whole plate: `check` measures it as the report does and
 //! answers what it finds by edits, `arrange` packs it by one, `save` writes it there and then.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
 use core_edit::Edit;
@@ -23,7 +23,7 @@ use crate::estimate::{Print, measure_plate};
 use crate::pipeline::{Watch, raster_window, slice_staged};
 use crate::profiles::{AUTO, plan_of};
 use crate::slice_report::SliceReport;
-use crate::stage::{Staged, cleared, said, staged, usable_area};
+use crate::stage::{Clearing, Staged, cleared, said, staged, usable_area};
 use core_recipe::resolved::{flag, number, text};
 
 impl Run<'_> {
@@ -294,13 +294,14 @@ impl Run<'_> {
             clearance_mm: number(settings, "spacing_mm").unwrap_or(default.clearance_mm),
             ..default
         };
-        let standing: Vec<Mesh> = (self.pieces.iter())
-            .map(|piece| self.staging.standing_mesh(piece.id))
+        let laid: Vec<Clearing<'_>> = (self.pieces.iter())
+            .map(|piece| Clearing {
+                model: self.staging.mesh(piece.id).unwrap_or_default(),
+                supports: self.staging.supports(piece.id),
+                path: piece.input.as_path(),
+            })
             .collect();
-        let footprints: Vec<(&Mesh, &Path)> = (standing.iter().zip(&self.pieces))
-            .map(|(mesh, piece)| (mesh, piece.input.as_path()))
-            .collect();
-        let moves = cleared(&footprints, Some(printer), &asked)?;
+        let moves = cleared(&laid, Some(printer), &asked)?;
         for (piece, moved) in self.pieces.iter().zip(moves) {
             if moved == Transform::default() {
                 continue;

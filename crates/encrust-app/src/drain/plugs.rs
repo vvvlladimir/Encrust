@@ -258,7 +258,7 @@ impl DrainTool {
                         tr!("drain-plugs-sampled", count = made.sampled),
                     ),
                     (made.closed, tr!("drain-plugs-closed", count = made.closed)),
-                    (crowded, tr!("drain-plugs-crowded", count = crowded)),
+                    (crowded, tr!("drain-plugs-aside", count = crowded)),
                 ]
                 .into_iter()
                 .filter(|(count, _)| *count > 0)
@@ -283,8 +283,8 @@ impl DrainTool {
         !self.laying.is_empty() || !self.held.is_empty()
     }
 
-    /// How many plugs are being cut, one a hole not kept of every model whose cut is under way, and
-    /// the step and share of the cut least far along; `None` while none is.
+    /// How many plugs are being cut, one a hole not kept, and the step and share of the cut
+    /// least far along; `None` while none is.
     pub fn plugs_progress(&self) -> Option<(usize, Step, f32)> {
         let (step, share) = least_along(
             self.laying
@@ -370,9 +370,8 @@ fn plug_numbers(scene: &Scene, id: ObjectId) -> FastMap<usize, ObjectId> {
         .collect()
 }
 
-/// Keeps the plugs of model `id` that `kept` names for its `holes`, numbered after the hole each
-/// now answers, takes away the rest, and lays `made` for the others on a plate `plate_mm`
-/// across, leaving the selection where it was. Answers how many found no room.
+/// Keeps the plugs `kept` names for model `id`'s `holes`, renumbered, and lays `made` for the
+/// rest on a plate `plate_mm` across; answers how many found no room on it.
 fn replace(
     scene: &mut Scene,
     id: ObjectId,
@@ -408,9 +407,8 @@ fn replace(
     crowded
 }
 
-/// Puts `plugs`, numbered and already in plate coordinates, on `plate`, each marked as a plug
-/// of `model` and moved to the nearest spot clear of what stands there, inside the plate
-/// where it fits. Answers how many fit nowhere and were left where they were laid.
+/// Puts `plugs`, numbered, in plate mm, on `plate` as plugs of `model`, each on the free spot
+/// nearest it; answers how many found no room and were set aside past the plate.
 fn lay_out(
     scene: &mut Scene,
     model: ObjectId,

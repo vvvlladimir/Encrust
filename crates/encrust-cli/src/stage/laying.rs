@@ -190,7 +190,7 @@ pub(super) fn laid(
 }
 
 /// `--arrange`: every object spread over the usable plate with its supports, as the window's
-/// Arrange packs it; one that finds no room is said and left where it stood.
+/// Arrange packs it; one that finds no room is said and set aside past the plate.
 pub(super) fn arranged(
     staging: &mut Staging,
     entries: &[(PathBuf, Shaping)],

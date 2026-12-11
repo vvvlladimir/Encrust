@@ -1,6 +1,8 @@
 //! Spreading the objects of a plate over its area, a model no slide fits turned the least that
 //! does (ADR 0418, `docs/design/document.md`).
 
+use std::sync::Arc;
+
 use core_edit::ObjectId;
 use core_geometry::{BoundingVolume, Mesh, Scalar, Transform, Vec2, placed_aabb};
 use core_plate::{
@@ -206,22 +208,40 @@ fn spread_of(
     area: PlateArea,
     settings: &ArrangeSettings,
 ) -> Result<Spread, ApplyError> {
-    let built: Vec<_> = ids
-        .par_iter()
+    let supports = supports_of(document, ids);
+    let mut standing = standing_of(document, ids, &supports)?;
+    spread(&mut standing, area, settings).map_err(|NoFootprint(index)| no_footprint(ids, index))
+}
+
+/// The supports and raft standing under each of `ids`, built in parallel.
+pub(crate) fn supports_of(document: &Document, ids: &[ObjectId]) -> Vec<Vec<Arc<Mesh>>> {
+    (ids.par_iter())
         .map(|id| standing_meshes(document, *id))
-        .collect();
-    let mut standing = Vec::with_capacity(ids.len());
-    for (id, supports) in ids.iter().zip(&built) {
-        let (state, meshes) = document.object(*id).ok_or(ApplyError::NoObject(*id))?;
-        standing.push(Standing {
-            mesh: meshes.printed(),
-            transform: state.transform,
-            supports: supports.iter().map(|mesh| &**mesh).collect(),
-            moved: Transform::default(),
-        });
-    }
-    spread(&mut standing, area, settings)
-        .map_err(|NoFootprint(index)| ApplyError::NoFootprint(ids[index]))
+        .collect()
+}
+
+/// Each of `ids` as it stands over `supports`, those [`supports_of`] built for it.
+pub(crate) fn standing_of<'a>(
+    document: &'a Document,
+    ids: &[ObjectId],
+    supports: &'a [Vec<Arc<Mesh>>],
+) -> Result<Vec<Standing<'a>>, ApplyError> {
+    (ids.iter().zip(supports))
+        .map(|(id, supports)| {
+            let (state, meshes) = document.object(*id).ok_or(ApplyError::NoObject(*id))?;
+            Ok(Standing {
+                mesh: meshes.printed(),
+                transform: state.transform,
+                supports: supports.iter().map(|mesh| &**mesh).collect(),
+                moved: Transform::default(),
+            })
+        })
+        .collect()
+}
+
+/// [`NoFootprint`] for the object at `index` of `ids`.
+pub(crate) fn no_footprint(ids: &[ObjectId], index: usize) -> ApplyError {
+    ApplyError::NoFootprint(ids[index])
 }
 
 #[cfg(test)]

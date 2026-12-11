@@ -79,9 +79,8 @@ impl Imports {
         })
     }
 
-    /// Puts every import that has finished into the scene, on free room where the middle is
-    /// taken, and points the camera at what arrived. Returns whether one is still running, which is what tells the window to
-    /// keep repainting.
+    /// Puts every finished import on free room and points the camera at it; answers whether one
+    /// still runs, which keeps the window repainting.
     pub fn poll(
         &mut self,
         scene: &mut Scene,
@@ -106,8 +105,7 @@ impl Imports {
                         self.opened.push((path.clone(), parts));
                     }
                     let id = scene.insert(*imported);
-                    let clearance_mm = core_edit::defaults::arrange_clearance_mm();
-                    make_room_for(scene, plate, &[id], clearance_mm);
+                    make_room_for(scene, plate, &[id]);
                     *status = Status::Info(tr!("status-opened", path = path.display().to_string()));
                     frame_view(scene, plate, camera);
                 }

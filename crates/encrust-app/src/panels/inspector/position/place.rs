@@ -1,11 +1,10 @@
 //! The Select card's Place and Auto-orient sections: where the picked model stands and
 //! which way up, short of typing it.
 
-use core_geometry::Vec3;
 use core_plate::{OrientGoal, OrientPreset};
 
 use super::{MAX_LIFT_MM, POSITION_DRAG};
-use crate::arrange::make_room_for;
+use crate::arrange::{copies_beside, make_room_for};
 use crate::i18n::tr;
 use crate::panels::Window;
 use crate::plate::BuildPlate;
@@ -13,9 +12,6 @@ use crate::scene::{Axis, ObjectId, Scene};
 use crate::ui::{
     Segment, Segmented, describe, icon, kept, nested, number_row, secondary_button, section, switch,
 };
-
-/// The gap between a model and the mirrored copy stood beside it, millimetres.
-const COPY_GAP_MM: f32 = 5.0;
 
 /// The tilt a limit starts at, and the most it takes, degrees: 180 is any way at all.
 const TILT_DEG: f32 = 30.0;
@@ -100,28 +96,20 @@ fn mirror(ui: &mut egui::Ui, scene: &mut Scene, plate: &BuildPlate, copy: bool) 
         }
     });
     if let Some(axis) = flipped {
-        let flipped = if copy { copies(scene, &picked) } else { picked };
+        let flipped = if copy {
+            let copies = copies_beside(scene, &picked);
+            scene.select_many(&copies);
+            copies
+        } else {
+            picked
+        };
         for id in &flipped {
             scene.mirror(*id, axis);
         }
         if copy {
-            make_room_for(scene, plate, &flipped, COPY_GAP_MM);
+            make_room_for(scene, plate, &flipped);
         }
     }
-}
-
-/// A copy of each of `ids` stood clear of it to the right, all of them selected.
-fn copies(scene: &mut Scene, ids: &[ObjectId]) -> Vec<ObjectId> {
-    let copied: Vec<ObjectId> = ids
-        .iter()
-        .filter_map(|id| {
-            let bounds = scene.get(*id)?.world_bounds()?;
-            let width = bounds.maxs.x - bounds.mins.x;
-            scene.duplicate(*id, Vec3::new(width + COPY_GAP_MM, 0.0, 0.0))
-        })
-        .collect();
-    scene.select_many(&copied);
-    copied
 }
 
 /// How high the model stands over the plate, a millimetre a press. The height typed is the

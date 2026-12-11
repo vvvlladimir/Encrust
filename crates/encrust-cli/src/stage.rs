@@ -44,7 +44,7 @@ mod room;
 
 use given::{Given, check_adaptive, given, refuse_idle_cavity};
 pub use given::{describes_a_plate, describes_a_project, refuse_one_model_flags};
-pub(crate) use room::cleared;
+pub(crate) use room::{Clearing, cleared};
 
 /// What is done to one model on its way onto the plate.
 #[derive(Debug, Clone)]

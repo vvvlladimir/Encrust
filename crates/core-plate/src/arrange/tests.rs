@@ -350,17 +350,37 @@ fn a_plate_holds_its_models_as_they_stand_only_when_none_meets_or_leaves_it() {
     };
     let settings = ArrangeSettings::default();
     let plate = PlateArea::whole(Vec2::new(80.0, 40.0));
-    assert!(fits_as_it_stands(
-        &[at(0.0, 0.0), at(40.0, 0.0)],
-        plate,
-        &settings
-    ));
+    let fits = |two: [Footprint; 2]| all_clear(&[&two[0], &two[1]], plate, &settings);
+    assert!(fits([at(0.0, 0.0), at(40.0, 0.0)]));
     assert!(
-        !fits_as_it_stands(&[at(0.0, 0.0), at(31.0, 0.0)], plate, &settings),
+        !fits([at(0.0, 0.0), at(31.0, 0.0)]),
         "1 mm apart is inside the 3 mm clearance"
     );
     assert!(
-        !fits_as_it_stands(&[at(0.0, 0.0), at(60.0, 0.0)], plate, &settings),
+        !fits([at(0.0, 0.0), at(60.0, 0.0)]),
         "the second runs past the 80 mm plate"
+    );
+}
+
+#[test]
+fn a_part_square_across_is_still_tried_turned_where_only_that_fits() {
+    let mut ell = cuboid(Vec3::new(30.0, 10.0, 5.0));
+    ell.append(&cuboid(Vec3::new(10.0, 30.0, 5.0)));
+    let ell = Footprint::of(&ell, Transform::default(), 1.0).expect("an L has a footprint");
+    let mut plate = Occupied::empty(30, 30);
+    for (x, y) in (0..8).flat_map(|x| (22..30).map(move |y| (x, y))) {
+        plate.block(x, y);
+    }
+    let room = ((30, 30), 0);
+    let (_, turns, at) =
+        fit(&ell, &plate, room, ((0, 0), Packing::Pile)).expect("turned, the L clears the block");
+    assert!(
+        turns,
+        "the L's upright arm meets the block, its notch turned to it does not"
+    );
+    assert_eq!(at, (0, 0));
+    assert!(
+        fit(&ell, &plate, room, ((0, 0), Packing::Rows)).is_none(),
+        "rows never turn"
     );
 }

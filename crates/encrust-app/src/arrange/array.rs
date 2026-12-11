@@ -7,9 +7,8 @@ use super::{clearance_mm, make_room_for, standing_of};
 use crate::plate::BuildPlate;
 use crate::scene::{ObjectId, Scene};
 
-/// Lays `columns` by `rows` cells of model `id` with its supports, the model in the first: over
-/// the middle of a plate it stands on alone, spread evenly where they fit, else from where it
-/// stands. A copy with no room on the plate is set aside past it, never onto another model.
+/// Lays `columns` by `rows` cells of model `id` with its supports, the model in the first, a
+/// copy with no room set aside past the plate (ADR 0486, `docs/design/arranging.md`).
 pub fn lay_out_array(
     scene: &mut Scene,
     plate: &BuildPlate,
@@ -42,7 +41,7 @@ pub fn lay_out_array(
             copies.extend(scene.duplicate(id, offset));
         }
     }
-    make_room_for(scene, plate, &copies, clearance_mm());
+    make_room_for(scene, plate, &copies);
     copies
 }
 

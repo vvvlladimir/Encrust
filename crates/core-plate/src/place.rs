@@ -26,17 +26,10 @@ pub fn place(
         .collect();
     let moving_ones: Vec<&Footprint> = moving.iter().map(|&index| &footprints[index]).collect();
     let mut arranged = place_within(&standing, &moving_ones, area, settings);
-    let left: Vec<&Footprint> = arranged.left_out.iter().map(|&i| moving_ones[i]).collect();
-    let aside = set_aside(&standing, &left, area, settings);
-    arranged.aside = (aside.into_iter().zip(&arranged.left_out))
-        .filter_map(|(offset_mm, &index)| {
-            Some(Placed {
-                index,
-                turn: Transform::default(),
-                offset_mm: offset_mm?,
-            })
-        })
+    let left: Vec<(usize, &Footprint)> = (arranged.left_out.iter())
+        .map(|&index| (index, moving_ones[index]))
         .collect();
+    arranged.aside = set_aside(&standing, &left, area, settings);
     for placed in arranged.placed.iter_mut().chain(&mut arranged.aside) {
         placed.index = moving[placed.index];
     }
@@ -81,8 +74,7 @@ pub(crate) fn place_within(
     };
     let mut plate = grid.occupied();
     for footprint in standing {
-        let (x, y) = grid.cell_of(footprint.corner_mm);
-        plate.paint(footprint, grid.gap as usize, x - grid.gap, y - grid.gap);
+        grid.paint(&mut plate, footprint, grid.cell_of(footprint.corner_mm));
     }
 
     let mut order: Vec<usize> = (0..moving.len()).collect();
@@ -90,26 +82,16 @@ pub(crate) fn place_within(
     let mut arranged = Arranged::default();
     for index in order {
         let footprint = moving[index];
-        let wanted = grid.cell_of(footprint.corner_mm);
-        let offset_mm = if plate.hits(footprint, wanted.0, wanted.1) {
-            (nearest_free(&plate, footprint, &grid, wanted, grid.margin))
-                .or_else(|| nearest_free(&plate, footprint, &grid, wanted, 0))
-                .map(|at| (at, grid.corner_of(at) - footprint.corner_mm))
-        } else {
-            // Within half a cell of where it is, which the clearance covers: it stays.
-            Some((wanted, Vec2::ZERO))
+        let Some((at, offset_mm)) = spot_for(&plate, footprint, &grid) else {
+            arranged.left_out.push(index);
+            continue;
         };
-        match offset_mm {
-            Some(((x, y), offset_mm)) => {
-                plate.paint(footprint, grid.gap as usize, x - grid.gap, y - grid.gap);
-                arranged.placed.push(Placed {
-                    index,
-                    turn: Transform::default(),
-                    offset_mm,
-                });
-            }
-            None => arranged.left_out.push(index),
-        }
+        grid.paint(&mut plate, footprint, at);
+        arranged.placed.push(Placed {
+            index,
+            turn: Transform::default(),
+            offset_mm,
+        });
     }
     arranged.placed.sort_by_key(|placed| placed.index);
     arranged.left_out.sort_unstable();
@@ -128,17 +110,30 @@ pub(crate) fn all_clear(
     };
     let mut plate = grid.occupied();
     footprints.iter().all(|footprint| {
-        let (x, y) = grid.cell_of(footprint.corner_mm);
-        let clear = !plate.hits(footprint, x, y);
+        let at = grid.cell_of(footprint.corner_mm);
+        let clear = !plate.hits(footprint, at.0, at.1);
         if clear {
-            plate.paint(footprint, grid.gap as usize, x - grid.gap, y - grid.gap);
+            grid.paint(&mut plate, footprint, at);
         }
         clear
     })
 }
 
-/// The free corner cell for `part` nearest `wanted`, `margin` cells in from the edge. A ring of
-/// Chebyshev radius `r` holds nothing nearer than `r`, so the search stops past the best found.
+/// The corner cell `part` takes on `plate`, and how far it moves to get there: where it is if
+/// clear, else the free cell nearest, inside the margin where there is one.
+fn spot_for(plate: &Occupied, part: &Footprint, grid: &Grid) -> Option<((isize, isize), Vec2)> {
+    let wanted = grid.cell_of(part.corner_mm);
+    if !plate.hits(part, wanted.0, wanted.1) {
+        // Within half a cell of where it is, which the clearance covers: it stays.
+        return Some((wanted, Vec2::ZERO));
+    }
+    (nearest_free(plate, part, grid, wanted, grid.margin))
+        .or_else(|| nearest_free(plate, part, grid, wanted, 0))
+        .map(|at| (at, grid.corner_of(at) - part.corner_mm))
+}
+
+/// The free corner cell for `part` nearest `wanted` brought inside, `margin` cells in from the
+/// edge. A ring of Chebyshev radius `r` holds nothing nearer than `r`, so the search stops early.
 fn nearest_free(
     plate: &Occupied,
     part: &Footprint,
@@ -157,7 +152,7 @@ fn nearest_free(
         for (dx, dy) in ring(r) {
             let at = (start.0 + dx, start.1 + dy);
             let inside = (low.0..=high.0).contains(&at.0) && (low.1..=high.1).contains(&at.1);
-            let d2 = (at.0 - wanted.0).pow(2) + (at.1 - wanted.1).pow(2);
+            let d2 = (at.0 - start.0).pow(2) + (at.1 - start.1).pow(2);
             if inside
                 && best.is_none_or(|(_, best_d2)| d2 < best_d2)
                 && !plate.hits(part, at.0, at.1)
@@ -204,13 +199,8 @@ impl Grid {
         let pad_mm = (gap + 1) as Scalar * cell_mm;
         let (mut reach_low, mut reach_high) = (area.low_mm - pad_mm, area.high_mm + pad_mm);
         for footprint in standing {
-            let size_mm = footprint.cell_mm
-                * Vec2::new(
-                    footprint.mask.width() as Scalar,
-                    footprint.mask.height() as Scalar,
-                );
             reach_low = reach_low.min(footprint.corner_mm - pad_mm);
-            reach_high = reach_high.max(footprint.corner_mm + size_mm + pad_mm);
+            reach_high = reach_high.max(footprint.corner_mm + footprint.size_mm() + pad_mm);
         }
         let before = ((area.low_mm - reach_low) / cell_mm).ceil();
         let after = ((reach_high - area.high_mm) / cell_mm).ceil();
@@ -238,6 +228,16 @@ impl Grid {
             }
         }
         plate
+    }
+
+    /// Lays `footprint` on `plate` with its corner at cell `at`, grown by the clearance.
+    fn paint(&self, plate: &mut Occupied, footprint: &Footprint, at: (isize, isize)) {
+        plate.paint(
+            footprint,
+            self.gap as usize,
+            at.0 - self.gap,
+            at.1 - self.gap,
+        );
     }
 
     /// The cell a footprint cornered at `corner_mm` starts in, the nearest.

@@ -156,7 +156,7 @@ pub enum Report {
     Arranged {
         /// Objects standing clear of one another on the plate.
         placed: usize,
-        /// Objects that found no room, left where they were.
+        /// Objects that found no room, set aside past the plate where there was room there.
         left_out: Vec<ObjectId>,
     },
     /// An object was stood the way it prints best.
