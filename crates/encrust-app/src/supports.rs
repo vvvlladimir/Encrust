@@ -13,7 +13,7 @@ mod inside;
 mod run;
 mod start;
 pub use fill::{hanging_models, island_holds};
-pub use groups::{own_raft_shown, with_own};
+pub use groups::{held_in, own_raft_shown, with_own};
 pub use run::BuiltTo;
 pub use start::Only;
 
@@ -239,10 +239,13 @@ impl Default for SupportTool {
 }
 
 impl SupportTool {
-    /// Why the Generate button is greyed out, or `None` when it is not.
+    /// Why Grow is greyed out, or `None` when it is not: it waits for a pick (ADR 0485).
     pub fn blocker(&self, scene: &Scene) -> Option<String> {
         if scene.target_count() == 0 {
             return Some(tr!("supports-nothing-visible"));
+        }
+        if !scene.has_selection() {
+            return Some(tr!("supports-pick-a-model"));
         }
         None
     }

@@ -159,14 +159,14 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     let points = window
         .doc
         .scene
-        .targets()
+        .picked_targets()
         .map(|object| object.supports.point_count())
         .sum();
     // Trees still growing stand nothing yet, which is not a want of room.
     let growing = window
         .doc
         .scene
-        .targets()
+        .picked_targets()
         .any(SceneObject::supports_pending);
     let lost = if growing {
         Vec::new()
@@ -187,7 +187,7 @@ fn lost(doc: &Doc) -> Vec<String> {
     for why in [Unstood::HeadBlocked, Unstood::FacesUp, Unstood::NoGround] {
         let count = doc
             .scene
-            .targets()
+            .picked_targets()
             .flat_map(|object| object.supports.lost())
             .filter(|lost| lost.why == why)
             .count();
@@ -207,7 +207,7 @@ fn fill(ui: &mut egui::Ui, window: &mut Window) {
     let painted = window
         .doc
         .scene
-        .targets()
+        .picked_targets()
         .any(|object| !object.supports.painted().is_empty());
     if !painted && mode(window) != Mode::Area {
         return;
@@ -251,11 +251,11 @@ fn grow(ui: &mut egui::Ui, window: &mut Window, points: usize, lost: &[String]) 
         if grow.clicked() {
             start(window, Side::Outside);
         }
-        let tip = tr!("supports-remove-all-tooltip");
+        let tip = tr!("supports-remove-picked-tooltip");
         all = bin_button(ui, theme::PRIMARY_H, SquareLook::Framed, &tip, points > 0);
     });
     if all {
-        for object in window.doc.scene.targets_mut() {
+        for object in window.doc.scene.picked_targets_mut() {
             object.supports.clear();
         }
         window.tools.supports.picked.clear();
@@ -433,7 +433,7 @@ fn cavity(ui: &mut egui::Ui, window: &mut Window) {
     if !window
         .doc
         .scene
-        .targets()
+        .picked_targets()
         .any(SceneObject::supported_inside)
     {
         return;
@@ -462,7 +462,10 @@ fn cavity(ui: &mut egui::Ui, window: &mut Window) {
 /// asked against changed: it is a closest-point query per support.
 fn inside_count(ctx: &egui::Context, scene: &Scene) -> usize {
     let mut hasher = DefaultHasher::new();
-    for object in scene.targets().filter(|object| object.supported_inside()) {
+    for object in scene
+        .picked_targets()
+        .filter(|object| object.supported_inside())
+    {
         object.id.hash(&mut hasher);
         Arc::as_ptr(object.support_surface().0).hash(&mut hasher);
         let points = object.supports.points().iter().map(|point| point.contact);

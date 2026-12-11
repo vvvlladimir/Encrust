@@ -155,7 +155,7 @@ fn apply(window: &mut Window, acts: Vec<Act>) {
                 entry.hidden = !entry.hidden;
             }
             Act::Clear(group) => {
-                for object in scene.objects_mut() {
+                for object in scene.picked_targets_mut() {
                     object.supports.clear_group(group);
                 }
                 tool.picked.clear();

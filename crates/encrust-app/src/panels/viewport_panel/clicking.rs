@@ -46,6 +46,11 @@ fn click(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, cursor: egui::Pos
             let line = ui.input(|input| input.modifiers.shift);
             place_support_under_cursor(window, rect, cursor, line);
         }
+        // Grow waits for a pick (ADR 0485): a click on a model picks it, one on a support
+        // was the drag's to take.
+        Tool::Supports if picks_the_model(window, rect, cursor) => {
+            select_under_cursor(window, rect, cursor, false);
+        }
         // The drag has already taken hold of whatever part the press landed on.
         Tool::Supports => {}
         Tool::Hollow if ui.input(|input| input.modifiers.alt) => {
@@ -131,4 +136,11 @@ pub(super) fn reads_shift_click(tool: Tool, tools: &Tools) -> bool {
 /// tool: Cmd held, or Ctrl off a Mac.
 pub(super) fn picks_instead(ui: &egui::Ui) -> bool {
     ui.input(|input| input.modifiers.command)
+}
+
+/// Whether a click in Supports picks the model under it: only while nothing is picked, and
+/// never through a support the press took hold of.
+pub(super) fn picks_the_model(window: &Window, rect: egui::Rect, cursor: egui::Pos2) -> bool {
+    !window.doc.scene.has_selection()
+        && super::picking::grab_under_cursor(window, rect, cursor).is_none()
 }

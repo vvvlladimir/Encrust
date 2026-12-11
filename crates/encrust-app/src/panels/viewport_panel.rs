@@ -22,6 +22,8 @@ mod cut_loops;
 mod cut_parts;
 mod cut_spots;
 use bounds::draw_bounds;
+#[cfg(test)]
+use clicking::picks_the_model;
 use clicking::{answer_clicks, holds_cut_point, picks_instead, reads_shift_click};
 mod gizmo_drag;
 use gizmo_drag::draw_gizmo_drag;

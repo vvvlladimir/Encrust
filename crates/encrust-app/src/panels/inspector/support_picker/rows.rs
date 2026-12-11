@@ -1,5 +1,6 @@
 use crate::panels::Window;
 use crate::panels::support_fields::saved_as;
+use crate::supports::held_in;
 use crate::workspace::Tool;
 use printer_profiles::Catalogue;
 
@@ -10,7 +11,10 @@ pub(super) struct Row {
     pub(super) name: String,
     /// Tip contact diameter, mm: what orders the presets lightest first.
     pub(super) weight: f32,
+    /// Supports of the picked models built to it (ADR 0485).
     pub(super) holds: usize,
+    /// Whether a model not picked holds supports of it too, so it stays when they go.
+    pub(super) elsewhere: bool,
     pub(super) hidden: bool,
     pub(super) active: bool,
 }
@@ -42,11 +46,14 @@ pub(super) fn rows(window: &Window) -> Vec<Row> {
         } else {
             &entry.profile
         };
+        let scene = &window.doc.scene;
+        let holds = held_in(group, scene.picked_targets());
         Row {
             group,
             name: profile.name.clone(),
             weight: profile.tip.contact_diameter_mm,
-            holds: tool.group_holds(group, &window.doc.scene),
+            holds,
+            elsewhere: tool.group_holds(group, scene) > holds,
             hidden: entry.hidden,
             active,
         }

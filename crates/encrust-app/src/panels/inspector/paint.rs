@@ -108,7 +108,7 @@ fn clear(ui: &mut egui::Ui, window: &mut Window) {
         Placing::Point | Placing::Paint => (tr!("paint-clear-painted"), &[false]),
     };
     if secondary_button(ui, icon::REMOVE, &label).clicked() {
-        for object in window.doc.scene.targets_mut() {
+        for object in window.doc.scene.picked_targets_mut() {
             for blocking in layers {
                 object.supports.clear_paint(*blocking);
             }

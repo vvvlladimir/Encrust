@@ -48,6 +48,22 @@ pub(crate) fn one_supported_cube() -> Scene {
     scene
 }
 
+/// Two cubes side by side, one support under the first alone; nothing picked.
+pub(crate) fn two_cubes_one_supported() -> (Scene, [crate::scene::ObjectId; 2]) {
+    let mut scene = one_supported_cube();
+    let first = scene.objects()[0].id;
+    let second = scene
+        .duplicate(first, Vec3::new(5.0, 0.0, 0.0))
+        .expect("the first cube is in the scene");
+    scene
+        .get_mut(second)
+        .expect("the copy was just made")
+        .supports
+        .clear();
+    scene.clear_selection();
+    (scene, [first, second])
+}
+
 /// Runs placement with the shipped automatic profile under `scene` to its end.
 fn grown_by_auto(scene: &mut Scene) -> (SupportTool, Status) {
     let catalogue = Catalogue::bundled().expect("the shipped catalogue is valid");

@@ -19,7 +19,7 @@ pub(super) struct List<'a> {
 
 impl List<'_> {
     pub(super) fn show(&self, ui: &mut egui::Ui, acts: &mut Vec<Act>) -> Option<Pick> {
-        chooser_group(ui, &tr!("supports-on-plate"));
+        chooser_group(ui, &tr!("supports-on-picked"));
         let auto = self.auto(ui, acts);
         let by_hand = self.by_hand(ui, acts, true);
         chooser_group(ui, &tr!("supports-profiles"));
@@ -272,9 +272,9 @@ fn group_icons(
 }
 
 /// What the bin of a group does among `groups`: the group goes with its supports, or,
-/// the last one, is emptied; and the words that say so.
+/// the last one or one other models hold, is emptied on the picked; and the words that say so.
 pub(super) fn removal(groups: usize, row: &Row) -> (Act, String) {
-    if groups > 1 {
+    if groups > 1 && !row.elsewhere {
         let tip = tr!(
             "supports-drop-preset",
             name = row.name.clone(),

@@ -3,7 +3,11 @@
 Part of [what Encrust can do](../features.md).
 
 ## Automatic
-- **Grow the supports** for the whole plate, one model or only the parts you picked.
+- **Grow the supports** for the models you picked: one, several, or the whole plate with
+  Cmd-A (Ctrl-A off a Mac). With nothing picked, Grow waits, and a click on a model picks it. The button and
+  the bin beside it count only the supports of what is picked, as do the groups in the
+  preset's list; a group's bin there empties it on the picked models, and drops it only
+  when no other model holds it.
   **Grow them again** builds the group in hand anew, or every group Auto builds to while
   Auto is chosen, in place of what stood in it; other groups stay and are grown around.
 - Supports go only under what actually hangs over nothing, stay out of the model, and each
@@ -116,7 +120,8 @@ Part of [what Encrust can do](../features.md).
   on a **grid**, in **rings** following the rim, or **scattered**. Rim and inside can each
   be built to a saved profile of their own, which gets a group, or to the group in hand.
 - **Block** areas where no support may go, the other half of Area. Alt erases whichever of
-  the two is in hand, and **Clear** takes all of it off.
+  the two is in hand, and **Clear** takes all of it off the
+  picked models.
 - Click a standing support to select it, then rebuild, remove or move it to another group.
   Shift-click adds a part to what is picked, or takes it back out. Drag to move what is picked
   the way the cursor goes on screen, the point you took staying under the cursor, or hold Alt

@@ -12,6 +12,13 @@ pub fn own_raft_shown(scene: &Scene) -> Option<Raft> {
     scene.get(*first)?.own.raft
 }
 
+/// How many supports of `group` stand on `objects`.
+pub fn held_in<'a>(group: u16, objects: impl Iterator<Item = &'a SceneObject>) -> usize {
+    objects
+        .map(|object| object.supports.group_count(group))
+        .sum()
+}
+
 /// `table` as a model keeping `own` settings is built to it, on its own raft or
 /// `plate_raft`: the rule a project is cut by, `core_engine::project::own_table`.
 pub fn with_own(
@@ -283,11 +290,7 @@ impl SupportTool {
 
     /// How many supports stand in `group`, which is what dropping it would take away.
     pub fn group_holds(&self, group: u16, scene: &Scene) -> usize {
-        scene
-            .objects()
-            .iter()
-            .map(|object| object.supports.group_count(group))
-            .sum()
+        held_in(group, scene.objects().iter())
     }
 
     /// Takes a group away, and with it every support built to it. The last one cannot

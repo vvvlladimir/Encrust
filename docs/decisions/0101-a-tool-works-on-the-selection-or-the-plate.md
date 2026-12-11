@@ -1,6 +1,6 @@
 # 0101. A tool works on what is picked, and on the whole plate only when nothing is
 
-- **Status:** Accepted
+- **Status:** Superseded in part by 0485
 - **Date:** 2026-09-26
 
 ## Context

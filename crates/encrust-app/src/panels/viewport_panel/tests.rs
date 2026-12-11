@@ -32,6 +32,27 @@ fn viewport() -> egui::Rect {
     egui::Rect::from_min_size(egui::pos2(100.0, 50.0), egui::vec2(400.0, 300.0))
 }
 
+/// BUG #287: with nothing picked, a click in Supports picked nothing, so Grow ran on the plate.
+#[test]
+fn a_click_in_supports_picks_a_model_only_while_nothing_is_picked() {
+    let (scene, [first, _]) = crate::supports::tests::two_cubes_one_supported();
+    let doc = crate::state::Doc {
+        scene,
+        ..crate::state::Doc::default()
+    };
+    let mut parts = crate::panels::fixtures::Parts::of(doc, Tool::Supports);
+    let off_every_support = egui::pos2(110.0, 60.0);
+    assert!(
+        picks_the_model(&parts.window(), viewport(), off_every_support),
+        "nothing is picked, so the click picks"
+    );
+    parts.window().doc.scene.select(Some(first));
+    assert!(
+        !picks_the_model(&parts.window(), viewport(), off_every_support),
+        "a pick is in hand, so the click is the tool's"
+    );
+}
+
 #[test]
 fn the_plate_is_under_the_pointer_only_where_nothing_is_drawn_over_it() {
     let stage = egui::LayerId::background();

@@ -32,6 +32,19 @@ impl Scene {
             .filter(move |object| taking_all || self.selected.contains(&object.id))
     }
 
+    /// The selection as [`Self::targets`] keeps it, and nothing when nothing is picked:
+    /// what the Supports panel counts and acts on (ADR 0485).
+    pub fn picked_targets(&self) -> impl Iterator<Item = &SceneObject> {
+        let picked = self.has_selection();
+        self.targets().filter(move |_| picked)
+    }
+
+    /// The same, to be edited.
+    pub fn picked_targets_mut(&mut self) -> impl Iterator<Item = &mut SceneObject> {
+        let picked = self.has_selection();
+        self.targets_mut().filter(move |_| picked)
+    }
+
     /// The same, to be edited.
     pub fn targets_mut(&mut self) -> impl Iterator<Item = &mut SceneObject> {
         let active = self.active;
