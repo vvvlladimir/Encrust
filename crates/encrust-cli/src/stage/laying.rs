@@ -12,7 +12,7 @@ use printer_profiles::PrinterProfile;
 
 use super::document::{Named, Seed, Staging, said};
 use super::finished;
-use super::{Found, Laid, Shaping, asked_of, imported, modelled, placed, repaired};
+use super::{Found, Laid, Shaping, asked_of, imported, landing, modelled, placed, repaired};
 use crate::args::{JobArgs, ProfileArgs};
 use crate::pipeline::{Watch, read_again};
 use crate::plate_edits::{EditArgs, each_edit};
@@ -54,7 +54,9 @@ pub(super) fn shaped(
     } else {
         (edited, Vec::new())
     };
-    let (mut staging, mut found) = placed_by_edits(&edited, (&job.profile, chosen), false, watch)?;
+    // Models combined are joined where their files put them, so they do not land apart first.
+    let land = (false, !combining);
+    let (mut staging, mut found) = placed_by_edits(&edited, (&job.profile, chosen), land, watch)?;
     if watch.talk {
         for (import, _) in &found {
             print!("{import}");
@@ -80,12 +82,13 @@ pub(super) fn shaped(
     Ok((staging, found))
 }
 
-/// Each entry imported, then mended, repaired, placed and pressed by its flags' edits, as `slice`
-/// and `inspect` take it; `with_shells` lists its shells as import leaves it.
+/// Each entry imported, landed as the window opens it where `land`, then mended, repaired, placed
+/// and pressed by its flags' edits, as `slice` and `inspect` take it; `with_shells` lists its
+/// shells as import leaves it.
 pub(crate) fn placed_by_edits(
     entries: &[(PathBuf, Shaping)],
     (profile, chosen): (&ProfileArgs, &Chosen),
-    with_shells: bool,
+    (with_shells, land): (bool, bool),
     watch: &Watch,
 ) -> Result<(Staging, Vec<Found>)> {
     let (meshes, mut found) = imported(entries, chosen, watch)?;
@@ -100,9 +103,12 @@ pub(crate) fn placed_by_edits(
     let printer = chosen.printer.as_ref();
     repaired::repaired(&mut staging, &mut found, entries, watch)?;
     let placing = (trial.as_deref(), printer);
+    if land {
+        landing::landed(&mut staging, entries.len(), printer, watch)?;
+    }
     placed::placed(&mut staging, &mut found, entries, placing, watch)?;
     repaired::pressed(&mut staging, entries, watch)?;
-    read_again_where_reshaped(&staging, &mut found, entries, printer)?;
+    read_again_where_moved(&staging, &mut found, (entries, land), printer)?;
     Ok((staging, found))
 }
 
@@ -142,18 +148,18 @@ fn catalogue_ids(selection: &ProfileArgs) -> Named {
     (printer, resin)
 }
 
-/// What import read off each entry's object, read again where an edit before modelling
-/// changed it.
-fn read_again_where_reshaped(
+/// What import read off each entry's object, read again where it landed or an edit before
+/// modelling changed it.
+fn read_again_where_moved(
     staging: &Staging,
     found: &mut [Found],
-    entries: &[(PathBuf, Shaping)],
+    (entries, landed): (&[(PathBuf, Shaping)], bool),
     printer: Option<&PrinterProfile>,
 ) -> Result<()> {
     for (entry, ((import, _), (_, shaping))) in found.iter_mut().zip(entries).enumerate() {
         let first = staging.targets(entry).first().copied();
         let mesh = first.and_then(|id| staging.mesh(id));
-        if let Some(mesh) = mesh.filter(|_| repaired::reshaped(&shaping.import)) {
+        if let Some(mesh) = mesh.filter(|_| landed || repaired::reshaped(&shaping.import)) {
             read_again(import, &mesh, printer)?;
         }
     }
@@ -173,7 +179,7 @@ pub(super) fn laid(
         shaping.hollow.check_flags()?;
     }
     let finished = finished::finished(&mut staging, entries, held, watch)?;
-    placed::copied(&mut staging, entries, watch)?;
+    placed::copied(&mut staging, entries, held.0, watch)?;
     if arrange {
         arranged(&mut staging, entries, held.0, watch)?;
     }

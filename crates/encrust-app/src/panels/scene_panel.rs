@@ -6,7 +6,7 @@ use egui::{Sense, vec2};
 
 use core_engine::project::PieceRole;
 
-use crate::arrange::{copies_beside, lay_out_array, make_room_for};
+use crate::arrange::{copies_of, lay_out_array};
 use crate::files::{self, Wanted};
 use crate::i18n::tr;
 use crate::meeting::Meeting;
@@ -140,8 +140,8 @@ fn duplicate(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
 /// beside is taken, and picked in its turn.
 pub fn duplicate_selection(window: &mut Window) {
     let picked: Vec<ObjectId> = window.doc.scene.selection().to_vec();
-    let copies = copies_beside(&mut window.doc.scene, &picked);
-    make_room_for(&mut window.doc.scene, &window.doc.plate, &copies);
+    let asked = (None, crate::arrange::clearance_mm());
+    let copies = copies_of(&mut window.doc.scene, &window.doc.plate, &picked, asked);
     window.doc.scene.select_many(&copies);
 }
 
@@ -163,7 +163,8 @@ fn array(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
             {
                 let grid = (window.tools.array.columns, window.tools.array.rows);
                 let grid = (grid.0 as usize, grid.1 as usize);
-                lay_out_array(&mut window.doc.scene, &window.doc.plate, *id, grid);
+                let asked = (grid, crate::arrange::clearance_mm());
+                lay_out_array(&mut window.doc.scene, &window.doc.plate, *id, asked);
             }
         });
 }

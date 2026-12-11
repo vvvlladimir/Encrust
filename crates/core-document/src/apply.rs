@@ -1,4 +1,4 @@
-use core_edit::{Edit, ObjectId};
+use core_edit::{Edit, ObjectId, Room};
 use core_engine::project::hollow_of;
 use core_geometry::{Mesh, Scalar, Transform, Vec3};
 use core_joint::{Fit, JointError};
@@ -20,6 +20,7 @@ use crate::placement::{moved, sized_to, turned_to};
 use crate::plate_contents::{delete, duplicate, mirrored};
 use crate::relief::{ReliefAsked, apply_relief};
 use crate::repair::{HandMended, MendAsked, apply_mend, apply_repair};
+use crate::room::{apply_array, apply_clear_the_way, apply_copy, apply_make_room};
 use crate::split::{apply_part_off, apply_split};
 use crate::supports::{SupportsAsked, apply_merge, apply_supports, stand_at};
 
@@ -173,6 +174,17 @@ pub enum Report {
     },
     /// An object was deleted or copied.
     Contents,
+    /// Objects were stood on free room, copied there, or the plate cleared.
+    MadeRoom {
+        /// Objects moved or turned, on the plate or set aside past it.
+        moved: usize,
+        /// Objects turned to fit the plate.
+        turned: usize,
+        /// Whether clearing took packing the whole plate.
+        packed: bool,
+        /// Objects that found no room on the plate, set aside past it where there was room.
+        left_out: Vec<ObjectId>,
+    },
 }
 
 /// Carries out an edit that remakes or builds on an object's surface: a repair, a relief, a
@@ -294,7 +306,27 @@ pub fn apply(
             low_mm,
             plate_mm,
             clearance_mm,
-        } => apply_arrange(document, (low_mm, plate_mm), clearance_mm, cancel),
+        } => {
+            let room = Room {
+                low_mm,
+                plate_mm,
+                clearance_mm,
+            };
+            apply_arrange(document, &room, cancel)
+        }
+        Edit::MakeRoom { ref objects, room } => apply_make_room(document, objects, &room, cancel),
+        Edit::ClearTheWay { room } => apply_clear_the_way(document, &room, cancel),
+        Edit::Copy {
+            object,
+            mirror,
+            room,
+        } => apply_copy(document, object, mirror, &room, cancel),
+        Edit::Array {
+            object,
+            columns,
+            rows,
+            room,
+        } => apply_array(document, object, (columns, rows), &room, cancel),
         Edit::Orient { object, .. } => {
             let asked = OrientAsked::of(edit).ok_or(ApplyError::NoObject(object))?;
             apply_orient(document, object, &asked, cancel)

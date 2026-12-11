@@ -20,6 +20,7 @@ mod placement;
 mod plate_contents;
 mod relief;
 mod repair;
+mod room;
 mod split;
 mod supports;
 mod surface;
@@ -55,5 +56,9 @@ pub use placement::{
 pub use plate_contents::mirrored;
 pub use relief::{ReliefAsked, Relieved, press_picture, read_picture, relieved};
 pub use repair::{HandMended, MendAsked, mended, repair_settings, repaired};
+pub use room::{
+    ArrayCells, Cleared, area_of, array_cells, astray_ids, astray_of, beside_mm, clear_the_way,
+    meeting_of, packing_of,
+};
 pub use split::{part_off_at, part_settings};
 pub use supports::{standing_meshes, support_near};

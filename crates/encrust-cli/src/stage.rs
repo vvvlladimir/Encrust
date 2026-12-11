@@ -36,15 +36,14 @@ pub(crate) use laying::placed_by_edits;
 pub(crate) use placed::{shipped_printer, summary_of};
 mod finished;
 mod given;
+mod landing;
 mod modelled;
 mod on_project;
 mod placed;
 mod repaired;
-mod room;
 
 use given::{Given, check_adaptive, given, refuse_idle_cavity};
 pub use given::{describes_a_plate, describes_a_project, refuse_one_model_flags};
-pub(crate) use room::{Clearing, cleared};
 
 /// What is done to one model on its way onto the plate.
 #[derive(Debug, Clone)]
@@ -399,7 +398,7 @@ fn laid_by_recipe(
     let printer = ctx.chosen.printer.as_ref();
     let left = recipe::lay(asked, (staging, found), entries, ctx)?;
     let mut staging = left.staging;
-    placed::copied(&mut staging, entries, ctx.watch)?;
+    placed::copied(&mut staging, entries, printer, ctx.watch)?;
     if arrange {
         laying::arranged(&mut staging, entries, printer, ctx.watch)?;
     }

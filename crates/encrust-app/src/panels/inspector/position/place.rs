@@ -4,7 +4,7 @@
 use core_plate::{OrientGoal, OrientPreset};
 
 use super::{MAX_LIFT_MM, POSITION_DRAG};
-use crate::arrange::{copies_beside, make_room_for};
+use crate::arrange::{clearance_mm, copies_of};
 use crate::i18n::tr;
 use crate::panels::Window;
 use crate::plate::BuildPlate;
@@ -95,19 +95,15 @@ fn mirror(ui: &mut egui::Ui, scene: &mut Scene, plate: &BuildPlate, copy: bool) 
             }
         }
     });
-    if let Some(axis) = flipped {
-        let flipped = if copy {
-            let copies = copies_beside(scene, &picked);
-            scene.select_many(&copies);
-            copies
-        } else {
-            picked
-        };
-        for id in &flipped {
+    let Some(axis) = flipped else {
+        return;
+    };
+    if copy {
+        let copies = copies_of(scene, plate, &picked, (Some(axis), clearance_mm()));
+        scene.select_many(&copies);
+    } else {
+        for id in &picked {
             scene.mirror(*id, axis);
-        }
-        if copy {
-            make_room_for(scene, plate, &flipped);
         }
     }
 }

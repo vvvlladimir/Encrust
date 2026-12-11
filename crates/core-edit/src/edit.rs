@@ -8,7 +8,7 @@ use core_volume::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::PartCuts;
+use crate::{PartCuts, Room};
 use std::path::PathBuf;
 
 /// The supports profile that sizes each support by what it holds, as `--supports auto`.
@@ -223,6 +223,37 @@ pub enum Edit {
         plate_mm: [Scalar; 2],
         clearance_mm: Scalar,
     },
+    /// Stands each of `objects` on the free room nearest it, the rest staying, as the window
+    /// lands an import or a copy (ADR 0487).
+    MakeRoom {
+        objects: Vec<ObjectId>,
+        #[serde(flatten)]
+        room: Room,
+    },
+    /// Moves only what stands past the usable area or meets another, the least it takes, else
+    /// packs the plate, as the window's Move to free space does.
+    ClearTheWay {
+        #[serde(flatten)]
+        room: Room,
+    },
+    /// Puts a copy of `object` beside it, mirrored across `mirror` where set, then on the free
+    /// room nearest, as the window's Duplicate and mirrored copy do.
+    Copy {
+        object: ObjectId,
+        #[serde(default)]
+        mirror: Option<Axis>,
+        #[serde(flatten)]
+        room: Room,
+    },
+    /// Lays `columns` by `rows` cells of `object` with its supports, it in the first, as the
+    /// window's Array does.
+    Array {
+        object: ObjectId,
+        columns: usize,
+        rows: usize,
+        #[serde(flatten)]
+        room: Room,
+    },
     /// Stands `object` the way it prints best for `goal`, the `pick`th best from 0, on the
     /// usable area `plate_mm` across from `low_mm` as `Arrange` takes them.
     Orient {
@@ -293,8 +324,10 @@ impl Edit {
     /// The object the edit acts on, a combination's first; `None` for an arrange of the plate.
     pub fn object(&self) -> Option<ObjectId> {
         match self {
-            Self::Combine { objects, .. } => objects.first().copied(),
-            Self::Arrange { .. } => None,
+            Self::Combine { objects, .. } | Self::MakeRoom { objects, .. } => {
+                objects.first().copied()
+            }
+            Self::Arrange { .. } | Self::ClearTheWay { .. } => None,
             Self::Cut { object, .. }
             | Self::CutAlong { object, .. }
             | Self::Parts { object, .. }
@@ -303,6 +336,8 @@ impl Edit {
             | Self::Scale { object, .. }
             | Self::Delete { object }
             | Self::Duplicate { object, .. }
+            | Self::Copy { object, .. }
+            | Self::Array { object, .. }
             | Self::Mirror { object, .. }
             | Self::Split { object, .. }
             | Self::PartOff { object, .. }

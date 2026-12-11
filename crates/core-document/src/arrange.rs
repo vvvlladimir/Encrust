@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use core_edit::ObjectId;
+use core_edit::{ObjectId, Room};
 use core_geometry::{BoundingVolume, Mesh, Scalar, Transform, Vec2, placed_aabb};
 use core_plate::{
     ArrangeSettings, Arranged, Footprint, PlateArea, Rect, arrange, place, turned_onto,
@@ -15,6 +15,7 @@ use thiserror::Error;
 use crate::apply::{Applied, Report};
 use crate::document::Document;
 use crate::error::ApplyError;
+use crate::room::{area_of, packing_of};
 use crate::supports::{stand_at, standing_meshes};
 
 /// A model with the supports and raft standing under it, as packing sees them.
@@ -103,6 +104,15 @@ pub struct Spread {
     pub arranged: Arranged,
 }
 
+impl Spread {
+    /// How many models it moved across the plate, on it or set aside.
+    pub fn moved(&self) -> usize {
+        (self.arranged.placed.iter().chain(&self.arranged.aside))
+            .filter(|placed| placed.offset_mm != Vec2::ZERO || placed.turn != Transform::default())
+            .count()
+    }
+}
+
 /// Turns each of `standing` no slide fits the least that does, then packs them over `area`
 /// and moves each by its offset; `standing` is left as turned.
 pub fn spread(
@@ -163,23 +173,13 @@ fn spread_by(standing: &[Standing<'_>], turned: usize, arranged: Arranged) -> Sp
     }
 }
 
-/// Spreads every printable object of the active plate over the usable area `plate_mm` across
-/// from its corner `low_mm`.
+/// Spreads every printable object of the active plate over the usable area of `room`.
 pub(crate) fn apply_arrange(
     document: &mut Document,
-    (low_mm, plate_mm): ([Scalar; 2], [Scalar; 2]),
-    clearance_mm: Scalar,
+    room: &Room,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
-    let settings = ArrangeSettings {
-        clearance_mm,
-        ..ArrangeSettings::default()
-    };
-    let low = Vec2::from_array(low_mm);
-    let area = PlateArea {
-        low_mm: low,
-        high_mm: low + Vec2::from_array(plate_mm),
-    };
+    let (area, settings) = (area_of(room), packing_of(room));
     let ids = document.printable();
     let Spread {
         transforms,

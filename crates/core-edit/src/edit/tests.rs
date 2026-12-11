@@ -303,3 +303,49 @@ proptest! {
 }
 
 mod standing;
+
+#[test]
+fn the_placing_edits_written_by_hand_read_with_the_window_clearance() {
+    let room = Room::of([5.0, 0.0], [140.0, 80.0]);
+    let made: Edit = serde_json::from_str(
+        r#"{"edit":"make-room","objects":[2,3],"low_mm":[5,0],"plate_mm":[140,80]}"#,
+    )
+    .expect("a bare make-room is valid JSON");
+    let cleared: Edit =
+        serde_json::from_str(r#"{"edit":"clear-the-way","low_mm":[5,0],"plate_mm":[140,80]}"#)
+            .expect("a bare clear-the-way is valid JSON");
+    let copy: Edit = serde_json::from_str(
+        r#"{"edit":"copy","object":2,"mirror":"x","low_mm":[5,0],"plate_mm":[140,80]}"#,
+    )
+    .expect("a mirrored copy is valid JSON");
+    let array: Edit = serde_json::from_str(
+        r#"{"edit":"array","object":2,"columns":3,"rows":2,"low_mm":[5,0],"plate_mm":[140,80]}"#,
+    )
+    .expect("an array is valid JSON");
+
+    assert_eq!(
+        made,
+        Edit::MakeRoom {
+            objects: vec![ObjectId(2), ObjectId(3)],
+            room
+        }
+    );
+    assert_eq!(cleared, Edit::ClearTheWay { room });
+    assert_eq!(
+        copy,
+        Edit::Copy {
+            object: ObjectId(2),
+            mirror: Some(Axis::X),
+            room
+        }
+    );
+    assert_eq!(
+        array,
+        Edit::Array {
+            object: ObjectId(2),
+            columns: 3,
+            rows: 2,
+            room
+        }
+    );
+}

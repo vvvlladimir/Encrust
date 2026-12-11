@@ -1,10 +1,13 @@
-use core_document::{Spread, Standing, footprint_of, make_room, spread, standing_rect};
-use core_geometry::{Scalar, Transform, Vec2, Vec3};
-use core_plate::{ArrangeSettings, Footprint, in_the_way};
+use core_document::{
+    Spread, Standing, astray_of, beside_mm, clear_the_way as core_clear, footprint_of, make_room,
+    spread,
+};
+use core_geometry::{Scalar, Transform};
+use core_plate::{ArrangeSettings, Footprint};
 
 use crate::i18n::tr;
-use crate::plate::{BuildPlate, astray_now, astray_on};
-use crate::scene::{ObjectId, Scene, SceneObject};
+use crate::plate::{BuildPlate, astray_on};
+use crate::scene::{Axis, ObjectId, Scene, SceneObject};
 use crate::status::Status;
 
 mod array;
@@ -32,16 +35,16 @@ fn pack(scene: &mut Scene, plate: &BuildPlate, settings: &ArrangeSettings) -> (S
         return (Status::Error(tr!("arrange-no-footprint")), 0);
     };
     drop(standing);
-    for (id, transform) in ids.iter().zip(&spread.transforms) {
-        if let Some(object) = scene.get_mut(*id) {
-            object.transform = *transform;
-        }
-    }
-    let status = match spread.arranged.left_out.len() {
+    moved_by(scene, &ids, &spread);
+    (packed_status(&spread), spread.turned)
+}
+
+/// What a packing of the plate says: how many it placed, or how many found no room.
+fn packed_status(spread: &Spread) -> Status {
+    match spread.arranged.left_out.len() {
         0 => Status::Info(tr!("arrange-done", count = spread.arranged.placed.len())),
         short => Status::Info(tr!("arrange-short", count = short)),
-    };
-    (status, spread.turned)
+    }
 }
 
 /// Moves only the models past the usable area and one of each pair of `meeting`, the least it
@@ -52,57 +55,74 @@ pub fn clear_the_way(
     meeting: &[[ObjectId; 2]],
     clearance_mm: Scalar,
 ) -> Status {
-    let settings = settings(clearance_mm);
     let ids = printable(scene);
     let index_of = |id: ObjectId| ids.iter().position(|owner| *owner == id);
-    let astray: Vec<usize> = match plate.name {
-        Some(_) => (astray_now(scene, plate).iter())
-            .filter_map(|one| index_of(one.id))
-            .collect(),
-        None => Vec::new(),
-    };
     let meeting: Vec<[usize; 2]> = meeting
         .iter()
         .filter_map(|&[one, other]| Some([index_of(one)?, index_of(other)?]))
         .collect();
-    let covers: Vec<Scalar> = (ids.iter())
-        .map(|id| {
-            let rect = (scene.get(*id)).and_then(|object| standing_rect(&standing_of(object)));
-            rect.map_or(0.0, |rect| rect.area_mm2())
-        })
+    let mut standing: Vec<_> = (ids.iter())
+        .filter_map(|id| scene.get(*id))
+        .map(standing_of)
         .collect();
-    let moving = in_the_way(&covers, &astray, &meeting);
-    let Ok(room) = room_for(scene, &ids, &moving, plate, &settings) else {
+    let area = plate.plate_area();
+    // Without a printer named the plate is only a stand-in, so nothing is astray of it.
+    let astray = match plate.name {
+        Some(_) => astray_of(&standing, area),
+        None => Vec::new(),
+    };
+    let settings = settings(clearance_mm);
+    let Ok(cleared) = core_clear(&mut standing, (&astray, &meeting), area, &settings) else {
         return Status::Error(tr!("arrange-no-footprint"));
     };
-    if !room.arranged.left_out.is_empty() {
-        let (status, turned) = pack(scene, plate, &settings);
-        return noting_turns(status, turned);
-    }
-    moved_by(scene, &ids, &room);
-    noting_turns(
-        Status::Info(tr!("arrange-cleared", count = room.arranged.placed.len())),
-        room.turned,
-    )
+    drop(standing);
+    moved_by(scene, &ids, &cleared.spread);
+    let status = match cleared.packed {
+        false => Status::Info(tr!("arrange-cleared", count = cleared.spread.moved())),
+        true => packed_status(&cleared.spread),
+    };
+    noting_turns(status, cleared.spread.turned)
 }
 
 /// Stands each of `moving` where it is if clear, else on the free place nearest it, the rest
 /// left (ADR 0486); answers a line for what moved and one for what turned, where any did.
 pub fn make_room_for(scene: &mut Scene, plate: &BuildPlate, moving: &[ObjectId]) -> Vec<String> {
-    let moved = make_room_on(scene, plate, scene.active_plate(), moving);
+    make_room_at(scene, plate, moving, clearance_mm())
+}
+
+/// [`make_room_for`] keeping `clearance_mm` apart.
+pub fn make_room_at(
+    scene: &mut Scene,
+    plate: &BuildPlate,
+    moving: &[ObjectId],
+    clearance_mm: Scalar,
+) -> Vec<String> {
+    let moved = make_room_on(scene, plate, scene.active_plate(), moving, clearance_mm);
     moved_lines(moved)
 }
 
-/// A copy of each of `ids` one footprint to its right, the clearance apart, not yet made room
-/// for: [`make_room_for`] does that once the copies are as they will stand.
-pub fn copies_beside(scene: &mut Scene, ids: &[ObjectId]) -> Vec<ObjectId> {
-    (ids.iter())
+/// A copy of each of `ids` beside it, mirrored across `mirror` where asked, then on the free
+/// room nearest, `clearance_mm` apart: the window's Duplicate and mirrored copy, as
+/// `Edit::Copy` makes them (ADR 0487).
+pub fn copies_of(
+    scene: &mut Scene,
+    plate: &BuildPlate,
+    ids: &[ObjectId],
+    (mirror, clearance_mm): (Option<Axis>, Scalar),
+) -> Vec<ObjectId> {
+    let copies: Vec<ObjectId> = (ids.iter())
         .filter_map(|id| {
-            let bounds = scene.get(*id)?.world_bounds()?;
-            let width_mm = bounds.maxs.x - bounds.mins.x;
-            scene.duplicate(*id, Vec3::new(width_mm + clearance_mm(), 0.0, 0.0))
+            let by_mm = beside_mm(&standing_of(scene.get(*id)?), clearance_mm)?;
+            scene.duplicate(*id, by_mm)
         })
-        .collect()
+        .collect();
+    if let Some(axis) = mirror {
+        for copy in &copies {
+            scene.mirror(*copy, axis);
+        }
+    }
+    make_room_at(scene, plate, &copies, clearance_mm);
+    copies
 }
 
 /// Brings what each plate of `scene` stands past `plate` back onto it, each to the free place
@@ -114,7 +134,7 @@ pub fn onto_the_plate(scene: &mut Scene, plate: &BuildPlate) -> Vec<String> {
             .map(|one| one.id)
             .collect();
         if !astray.is_empty() {
-            let (slid, turned) = make_room_on(scene, plate, number, &astray);
+            let (slid, turned) = make_room_on(scene, plate, number, &astray, clearance_mm());
             moved = (moved.0 + slid, moved.1 + turned);
         }
     }
@@ -134,19 +154,17 @@ fn make_room_on(
     plate: &BuildPlate,
     number: u32,
     moving: &[ObjectId],
+    clearance_mm: Scalar,
 ) -> (usize, usize) {
     let ids: Vec<ObjectId> = scene.printable(number).map(|object| object.id).collect();
     let moving: Vec<usize> = (moving.iter())
         .filter_map(|id| ids.iter().position(|owner| owner == id))
         .collect();
-    let Ok(room) = room_for(scene, &ids, &moving, plate, &settings(clearance_mm())) else {
+    let Ok(room) = room_for(scene, &ids, &moving, plate, &settings(clearance_mm)) else {
         return (0, 0);
     };
     moved_by(scene, &ids, &room);
-    let moved = (room.arranged.placed.iter())
-        .filter(|placed| placed.offset_mm != Vec2::ZERO)
-        .count();
-    (moved, room.turned)
+    (room.moved(), room.turned)
 }
 
 /// Every printable object of the active plate.
@@ -192,11 +210,11 @@ fn standing_of(object: &SceneObject) -> Standing<'_> {
     }
 }
 
-/// Moves each of `ids` as `room` placed it, on the plate or set aside past it.
+/// Stands each of `ids` where `room` puts it, on the plate or set aside past it.
 fn moved_by(scene: &mut Scene, ids: &[ObjectId], room: &Spread) {
-    for placed in room.arranged.placed.iter().chain(&room.arranged.aside) {
-        if let Some(object) = scene.get_mut(ids[placed.index]) {
-            object.transform = room.transforms[placed.index];
+    for (id, transform) in ids.iter().zip(&room.transforms) {
+        if let Some(object) = scene.get_mut(*id) {
+            object.transform = *transform;
         }
     }
 }

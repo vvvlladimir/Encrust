@@ -126,33 +126,23 @@ fn place(
     Ok(())
 }
 
-/// Puts each entry's `--copies` beside each of its objects, in a row along X, each as far on as
-/// the object and its supports are wide plus a gap; `--arrange` spreads them after.
+/// Puts each entry's `--copies` beside each of its objects, then on the free room nearest, as
+/// the window's Duplicate does; `--arrange` spreads them after where asked.
 pub(super) fn copied(
     staging: &mut Staging,
     entries: &[(PathBuf, Shaping)],
+    printer: Option<&PrinterProfile>,
     watch: &Watch,
 ) -> Result<()> {
     for (entry, (_, shaping)) in entries.iter().enumerate() {
         let copies = shaping.import.transform.placing.copies.unwrap_or(0);
-        for id in staging.targets(entry) {
-            let width_mm =
-                (staging.standing_bounds(id)).map_or(0.0, |bounds| bounds.maxs.x - bounds.mins.x);
-            for copy in 1..=copies {
-                let offset_mm = Vec3::new((width_mm + COPY_GAP_MM) * copy as f32, 0.0, 0.0);
-                let edit = Edit::Duplicate {
-                    object: id,
-                    offset_mm,
-                };
-                staging.apply(&edit, id, watch.stop).map_err(said)?;
-            }
+        if copies > 0 {
+            let objects = staging.targets(entry);
+            super::landing::copied(staging, (&objects, copies), printer, watch)?;
         }
     }
     Ok(())
 }
-
-/// Gap between a model and its copies, mm, before an arrange spreads them.
-const COPY_GAP_MM: f32 = 5.0;
 
 /// Moves the object so the middle of its footprint is over a plate file's `position` and its
 /// lowest point is on the plate.

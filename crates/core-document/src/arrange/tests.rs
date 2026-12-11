@@ -7,30 +7,10 @@ use core_volume::Cancel;
 
 use super::*;
 use crate::apply::apply;
-use crate::fixtures::cube;
+use crate::fixtures::{cube, heap};
 
 /// What a clearance of 2 mm may be short of, mm.
 const GAP_TOL_MM: Scalar = 1e-3;
-
-/// `count` cubes `side_mm` on a side, every one at the origin, ids from 1.
-fn heap(count: u64, side_mm: Scalar) -> Document {
-    let mut project = crate::fixtures::cube_of(side_mm);
-    let (state, meshes) = (
-        project.manifest.objects[0].clone(),
-        project.models[0].clone(),
-    );
-    for id in 2..=count {
-        project
-            .manifest
-            .objects
-            .push(core_engine::project::ObjectState {
-                id: ObjectId(id),
-                ..state.clone()
-            });
-        project.models.push(meshes.clone());
-    }
-    Document::from_project(project)
-}
 
 fn arrange_on(document: &mut Document, plate_mm: Scalar) -> Applied {
     let edit = Edit::Arrange {

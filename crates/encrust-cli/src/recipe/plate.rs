@@ -10,7 +10,6 @@ use core_engine::{
     island_holds, lever_holds, neck_profile,
 };
 use core_geometry::{Bvh, Mesh, Scalar, Transform, Vec3};
-use core_plate::ArrangeSettings;
 use core_recipe::{Metric, StepKind, edits_of, retry, save_folder};
 use core_volume::{HoleKind, HoleSize};
 
@@ -23,8 +22,8 @@ use crate::estimate::{Print, measure_plate};
 use crate::pipeline::{Watch, raster_window, slice_staged};
 use crate::profiles::{AUTO, plan_of};
 use crate::slice_report::SliceReport;
-use crate::stage::{Clearing, Staged, cleared, said, staged, usable_area};
-use core_recipe::resolved::{flag, number, text};
+use crate::stage::{Staged, said, staged, usable_area};
+use core_recipe::resolved::{flag, text};
 
 impl Run<'_> {
     /// The plate as the document stands now, staged to be cut.
@@ -258,8 +257,8 @@ impl Run<'_> {
         Ok(())
     }
 
-    /// Packs every piece over the plate as `--arrange` does, `spacing_mm` apart, by an
-    /// `Arrange` edit; clearing only what is in the way, which no edit carries yet, by moves.
+    /// Packs every piece over the plate as `--arrange` does, `spacing_mm` apart, or clears only
+    /// what is in the way as Move to free space does, by the step's edit.
     pub(super) fn arrange(&mut self, settings: &Settings) -> Result<()> {
         let printer = self.ctx.chosen.printer.as_ref();
         let printer = printer.context("an arrange step needs a printer to know the plate")?;
@@ -271,46 +270,10 @@ impl Run<'_> {
             .context("the model has no surface")?;
         let area = usable_area(printer);
         let drift_mm = self.ctx.chosen.material.compensation.fit_drift_mm();
-        match edits_of(StepKind::Arrange, settings, first, placed, area, drift_mm) {
-            Ok(edits) => {
-                for edit in edits {
-                    (self.staging.apply(&edit, first, self.ctx.watch.stop)).map_err(said)?;
-                }
-                Ok(())
-            }
-            Err(_) => self.clear_the_way(settings, printer),
-        }
-    }
-
-    /// Moves only what is past the usable plate or meets another, as Check's Move to free
-    /// space does.
-    fn clear_the_way(
-        &mut self,
-        settings: &Settings,
-        printer: &printer_profiles::PrinterProfile,
-    ) -> Result<()> {
-        let default = ArrangeSettings::default();
-        let asked = ArrangeSettings {
-            clearance_mm: number(settings, "spacing_mm").unwrap_or(default.clearance_mm),
-            ..default
-        };
-        let laid: Vec<Clearing<'_>> = (self.pieces.iter())
-            .map(|piece| Clearing {
-                model: self.staging.mesh(piece.id).unwrap_or_default(),
-                supports: self.staging.supports(piece.id),
-                path: piece.input.as_path(),
-            })
-            .collect();
-        let moves = cleared(&laid, Some(printer), &asked)?;
-        for (piece, moved) in self.pieces.iter().zip(moves) {
-            if moved == Transform::default() {
-                continue;
-            }
-            let edit = Edit::Move {
-                object: piece.id,
-                by_mm: moved.translation,
-            };
-            (self.staging.apply(&edit, piece.id, self.ctx.watch.stop)).map_err(said)?;
+        let edits = edits_of(StepKind::Arrange, settings, first, placed, area, drift_mm)
+            .context("an arrange step is an edit")?;
+        for edit in edits {
+            (self.staging.apply(&edit, first, self.ctx.watch.stop)).map_err(said)?;
         }
         Ok(())
     }

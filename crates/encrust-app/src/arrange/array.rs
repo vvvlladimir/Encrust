@@ -1,47 +1,33 @@
 //! The Array button: copies of a model in a grid over the middle of the plate (ADR 0486).
 
-use core_document::standing_rect;
-use core_geometry::{Scalar, Vec2, Vec3};
+use core_document::array_cells;
+use core_geometry::Scalar;
 
-use super::{clearance_mm, make_room_for, standing_of};
+use super::{make_room_at, standing_of};
 use crate::plate::BuildPlate;
 use crate::scene::{ObjectId, Scene};
 
-/// Lays `columns` by `rows` cells of model `id` with its supports, the model in the first, a
-/// copy with no room set aside past the plate (ADR 0486, `docs/design/arranging.md`).
+/// Lays `columns` by `rows` cells of model `id` with its supports, the model in the first,
+/// `clearance_mm` apart at least, as `Edit::Array` does (ADR 0486, 0487).
 pub fn lay_out_array(
     scene: &mut Scene,
     plate: &BuildPlate,
     id: ObjectId,
-    (columns, rows): (usize, usize),
+    (grid, clearance_mm): ((usize, usize), Scalar),
 ) -> Vec<ObjectId> {
-    let Some(rect) = scene
-        .get(id)
-        .and_then(|object| standing_rect(&standing_of(object)))
+    let alone = scene.printable(scene.active_plate()).count() == 1;
+    let Some(cells) = (scene.get(id))
+        .and_then(|object| array_cells(&standing_of(object), grid, plate.plate_area(), clearance_mm, alone))
     else {
         return Vec::new();
     };
-    let counts = Vec2::new(columns.max(1) as Scalar, rows.max(1) as Scalar);
-    let size = rect.max - rect.min;
-    let (low, high) = plate.usable_area();
-    let room = high - low;
-    let gap = ((room - counts * size) / (counts + 1.0)).max(Vec2::splat(clearance_mm()));
-    let step = size + gap;
-    let span = counts * size + (counts - 1.0) * gap;
-    let alone = scene.printable(scene.active_plate()).count() == 1;
-    if alone && let Some(object) = scene.get_mut(id) {
-        // A grid wider than the plate starts at its near edge, so the cells past it are the last.
-        let start = ((low + high) / 2.0 - span / 2.0).max(low);
-        object.transform.translation += (start - rect.min).extend(0.0);
+    if let Some(object) = scene.get_mut(id) {
+        object.transform.translation += cells.first_mm.extend(0.0);
     }
-    let mut copies = Vec::new();
-    for row in 0..rows.max(1) {
-        for column in (0..columns.max(1)).skip(usize::from(row == 0)) {
-            let offset = Vec3::new(step.x * column as Scalar, step.y * row as Scalar, 0.0);
-            copies.extend(scene.duplicate(id, offset));
-        }
-    }
-    make_room_for(scene, plate, &copies);
+    let copies: Vec<ObjectId> = (cells.copies_mm.iter())
+        .filter_map(|by_mm| scene.duplicate(id, *by_mm))
+        .collect();
+    make_room_at(scene, plate, &copies, clearance_mm);
     copies
 }
 
@@ -49,7 +35,7 @@ pub fn lay_out_array(
 mod tests {
     use super::*;
     use crate::scene::fixtures::scene_of_boxes;
-    use core_geometry::Aabb;
+    use core_geometry::{Aabb, Vec3};
 
     fn plate() -> BuildPlate {
         BuildPlate {
@@ -71,7 +57,7 @@ mod tests {
         let mut scene =
             scene_of_boxes(&[(Vec3::new(100.0, 50.0, 0.0), Vec3::new(120.0, 70.0, 10.0))]);
         let id = scene.objects()[0].id;
-        let copies = lay_out_array(&mut scene, &plate(), id, (3, 1));
+        let copies = lay_out_array(&mut scene, &plate(), id, ((3, 1), 3.0));
         assert_eq!(copies.len(), 2, "three cells, one of them the model");
         let xs: Vec<Scalar> = bounds(&scene).iter().map(|one| one.mins.x).collect();
         for (got, want) in xs.iter().zip([22.5, 65.0, 107.5]) {
@@ -108,7 +94,7 @@ mod tests {
         // Five 40 mm boxes 3 mm apart need 212 mm of a 150 mm plate: three fit.
         let mut scene = scene_of_boxes(&[(Vec3::new(0.0, 0.0, 0.0), Vec3::new(40.0, 40.0, 10.0))]);
         let id = scene.objects()[0].id;
-        lay_out_array(&mut scene, &plate(), id, (5, 1));
+        lay_out_array(&mut scene, &plate(), id, ((5, 1), 3.0));
         let all = bounds(&scene);
         assert_eq!(all.len(), 5, "every cell is made");
         let on = all.iter().filter(|one| on_the_plate(one)).count();
@@ -126,8 +112,8 @@ mod tests {
     fn a_second_grid_never_lands_on_the_first() {
         let mut scene = scene_of_boxes(&[(Vec3::new(0.0, 0.0, 0.0), Vec3::new(20.0, 20.0, 10.0))]);
         let id = scene.objects()[0].id;
-        lay_out_array(&mut scene, &plate(), id, (5, 2));
-        lay_out_array(&mut scene, &plate(), id, (5, 2));
+        lay_out_array(&mut scene, &plate(), id, ((5, 2), 3.0));
+        lay_out_array(&mut scene, &plate(), id, ((5, 2), 3.0));
         let all = bounds(&scene);
         assert_eq!(all.len(), 19, "ten cells, then nine more");
         none_meet(&all);

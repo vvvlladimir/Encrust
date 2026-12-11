@@ -9,7 +9,7 @@ use core_engine::project::Project;
 
 use super::document::{Seed, Staging};
 use super::joint::CutReports;
-use super::{Shaping, finished, laying, modelled, placed, repaired};
+use super::{Shaping, finished, landing, laying, modelled, placed, repaired};
 use crate::args::JobArgs;
 use crate::pipeline::{Watch, saved_model_report};
 use crate::profiles::Chosen;
@@ -25,6 +25,7 @@ pub(crate) fn shaped(
     watch: &Watch,
 ) -> Result<((Project, Seed), CutReports)> {
     let machine = crate::project::machine(&project.manifest, job)?;
+    let printer_changed = machine.printer_id != project.manifest.printer;
     let printer = Some(&machine.printer);
     let drift_mm = machine.resin.compensation.fit_drift_mm();
     project.manifest.active_plate = plate;
@@ -45,6 +46,9 @@ pub(crate) fn shaped(
     let mut found = vec![(saved_model_report(path, &mesh, printer)?, None)];
     let entries = [(path.to_path_buf(), Shaping::of(job)?)];
     job.hollow.check_flags()?;
+    if printer_changed {
+        landing::onto_the_plate(&mut staging, printer, watch)?;
+    }
     repaired::repaired(&mut staging, &mut found, &entries, watch)?;
     placed::placed(
         &mut staging,
@@ -63,7 +67,7 @@ pub(crate) fn shaped(
     let cuts = std::mem::take(&mut staging.cuts);
     finished::finished(&mut staging, &entries, (printer, drift_mm), watch)?;
     staging = answered(staging, path, &machine, job, watch)?;
-    placed::copied(&mut staging, &entries, watch)?;
+    placed::copied(&mut staging, &entries, printer, watch)?;
     if arrange {
         laying::arranged(&mut staging, &entries, printer, watch)?;
     }

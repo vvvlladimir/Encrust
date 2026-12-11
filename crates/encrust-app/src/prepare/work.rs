@@ -6,7 +6,7 @@ use core_edit::{AUTO, Edit, ObjectId as EditId};
 use core_geometry::{Aabb, Scalar, Transform, Vec3};
 use core_plate::Asked;
 use core_recipe::resolved::{flag, text};
-use core_recipe::{StepKind, arrange_of, edits_of};
+use core_recipe::{StepKind, edits_of};
 use core_volume::{HoleSize, HollowMode, HollowSettings, InfillSettings, RepairMethod, plate_down};
 
 use super::Step;
@@ -117,12 +117,7 @@ impl Work {
 
     /// What step `kind` asks with `settings`, and whether its supports also hold the cavity.
     pub(super) fn of(kind: StepKind, settings: &Settings) -> Result<(Self, bool), NotYet> {
-        let (spacing_mm, only_in_the_way) = arrange_of(settings);
         let work = match kind {
-            StepKind::Arrange if only_in_the_way => Self::Arrange {
-                spacing_mm,
-                only_in_the_way,
-            },
             StepKind::Check => Self::Check {
                 attempt: 0,
                 fixes: CheckFixes {
@@ -201,6 +196,10 @@ impl Work {
             Edit::Arrange { clearance_mm, .. } => Self::Arrange {
                 spacing_mm: *clearance_mm,
                 only_in_the_way: false,
+            },
+            Edit::ClearTheWay { room } => Self::Arrange {
+                spacing_mm: room.clearance_mm,
+                only_in_the_way: true,
             },
             _ => return None,
         };
