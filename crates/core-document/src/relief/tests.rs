@@ -7,7 +7,7 @@ use core_geometry::{Scalar, signed_volume};
 
 use super::*;
 use crate::apply::apply;
-use crate::fixtures::{SIDE_MM, cube, hollow_cube};
+use crate::fixtures::{SIDE_MM, cube, hollow_cube, hollow_cube_opened};
 use crate::hollow::CavityThrough;
 
 const CUBE: ObjectId = ObjectId(1);
@@ -118,7 +118,7 @@ fn a_stopped_relief_is_cancelled() {
 
 #[test]
 fn a_relief_stopped_while_cutting_the_cavity_again_leaves_the_cube_as_it_was() {
-    let mut document = hollow_cube();
+    let mut document = hollow_cube_opened(true);
     let (state, meshes) = document.object(CUBE).expect("the cube is there");
     let (transform, source) = (state.transform, Arc::clone(&meshes.source));
     let picture = checker_picture("stopped-again");
@@ -133,10 +133,10 @@ fn a_relief_stopped_while_cutting_the_cavity_again_leaves_the_cube_as_it_was() {
         None => false,
     };
 
-    // 1.5 mm sunk into a 2 mm wall leaves under half of it, so the cavity is cut again.
+    // An open floor is one with the outside, so its cavity is cut again.
     let error = apply(
         &mut document,
-        &sunk_by(picture.clone(), -1.5),
+        &relief_of(picture.clone()),
         Cancel::when(&at_the_hollow).reporting(&progress),
     )
     .expect_err("the run is stopped once the hollow is built again");
@@ -184,11 +184,7 @@ fn a_hollow_cube_pressed_keeps_its_cavity_and_its_holes() {
     let Report::Relieved { cavity, .. } = applied.report else {
         panic!("a relief reports as one, got {:?}", applied.report);
     };
-    assert_eq!(
-        cavity,
-        Some(CavityThrough::Kept { thinnest_mm: None }),
-        "a raised relief leaves the 2 mm wall whole"
-    );
+    assert_eq!(cavity, Some(CavityThrough::Kept));
     let (state, meshes) = document.object(CUBE).expect("the cube stays on the plate");
     let built = state.hollow.built.as_ref().expect("the cube stays hollow");
     assert_eq!(
@@ -205,16 +201,47 @@ fn a_hollow_cube_pressed_keeps_its_cavity_and_its_holes() {
 }
 
 #[test]
-fn a_relief_sunk_past_half_the_wall_cuts_the_cavity_again() {
+fn a_relief_sunk_through_the_wall_keeps_the_cavity_as_it_was_cut() {
     let mut document = hollow_cube();
-    let picture = checker_picture("sunk-deep");
+    let cavity_mm3 = document
+        .object(CUBE)
+        .and_then(|(state, _)| state.hollow.built.clone());
+    let cavity_mm3 = cavity_mm3
+        .map(|built| built.cavity_mm3)
+        .expect("the cube is hollow");
+    let picture = checker_picture("sunk-through");
 
     let applied = apply(
         &mut document,
-        &sunk_by(picture.clone(), -1.5),
+        &sunk_by(picture.clone(), -3.0),
         Cancel::never(),
     )
     .expect("a readable picture presses into a hollow cube");
+    std::fs::remove_file(&picture).expect("the picture is there to remove");
+
+    assert!(
+        matches!(
+            applied.report,
+            Report::Relieved {
+                cavity: Some(CavityThrough::Kept),
+                ..
+            }
+        ),
+        "3 mm through a 2 mm wall still keeps the cavity: {:?}",
+        applied.report
+    );
+    let (state, _) = document.object(CUBE).expect("the cube stays on the plate");
+    let built = state.hollow.built.as_ref().expect("the cube stays hollow");
+    assert_eq!(built.cavity_mm3, cavity_mm3, "the cavity is the one cut");
+}
+
+#[test]
+fn a_relief_on_an_open_floor_cuts_the_cavity_again() {
+    let mut document = hollow_cube_opened(true);
+    let picture = checker_picture("open-floor");
+
+    let applied = apply(&mut document, &relief_of(picture.clone()), Cancel::never())
+        .expect("a readable picture presses into a hollow cube");
     std::fs::remove_file(&picture).expect("the picture is there to remove");
 
     assert!(
@@ -225,7 +252,7 @@ fn a_relief_sunk_past_half_the_wall_cuts_the_cavity_again() {
                 ..
             }
         ),
-        "0.5 mm left of a 2 mm wall is under half of it: {:?}",
+        "an open floor is one with the outside: {:?}",
         applied.report
     );
     let (state, meshes) = document.object(CUBE).expect("the cube stays on the plate");

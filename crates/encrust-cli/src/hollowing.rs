@@ -180,16 +180,11 @@ fn drain_at(text: &str) -> Result<DrainAt, String> {
 }
 
 /// What became of a hollow model's cavity under an edit that remade its outside, said whole.
-pub(crate) fn cavity_through(cavity: core_document::CavityThrough) -> String {
+pub(crate) fn cavity_through(cavity: core_document::CavityThrough) -> &'static str {
     match cavity {
-        core_document::CavityThrough::Kept { thinnest_mm: None } => {
-            "the cavity is kept, its wall as asked".to_owned()
-        }
-        core_document::CavityThrough::Kept {
-            thinnest_mm: Some(thinnest_mm),
-        } => format!("the cavity is kept, its wall {thinnest_mm:.2} mm at the thinnest"),
+        core_document::CavityThrough::Kept => "the cavity is kept as it was cut",
         core_document::CavityThrough::CutAgain => {
-            "the detail goes deeper than half the wall, so the model is hollowed again".to_owned()
+            "the model is a mould or opens through its floor, so it is hollowed again"
         }
     }
 }

@@ -167,7 +167,7 @@ fn labelled_hollow(raised: bool, depth_mm: Scalar) -> (Document, Option<CavityTh
 fn a_raised_label_keeps_the_hollow_and_its_numbers() {
     let (document, cavity, id) = labelled_hollow(true, 1.0);
 
-    assert_eq!(cavity, Some(CavityThrough::Kept { thinnest_mm: None }));
+    assert_eq!(cavity, Some(CavityThrough::Kept));
     let (state, meshes) = document.object(id).expect("the result is on the plate");
     assert!(
         state.hollow.built.is_some() && meshes.shell.is_some(),
@@ -180,29 +180,24 @@ fn a_raised_label_keeps_the_hollow_and_its_numbers() {
 }
 
 #[test]
-fn a_shallow_sunk_label_keeps_the_cavity_and_says_how_thin_the_wall_came() {
-    let (_, cavity, _) = labelled_hollow(false, 0.6);
+fn a_label_sunk_through_the_wall_keeps_the_cavity_as_it_was_cut() {
+    let before = hollow_cube();
+    let cavity_mm3 = before
+        .object(CUBE)
+        .and_then(|(state, _)| state.hollow.built.clone());
+    let cavity_mm3 = cavity_mm3
+        .map(|built| built.cavity_mm3)
+        .expect("the cube is hollow");
 
-    let Some(CavityThrough::Kept {
-        thinnest_mm: Some(thinnest),
-    }) = cavity
-    else {
-        panic!("the cavity is kept under a thinner wall, got {cavity:?}");
-    };
-    assert!(
-        (thinnest - 1.4).abs() < 0.15,
-        "2 mm less 0.6 mm sunk is 1.4 mm, got {thinnest}"
+    let (document, cavity, id) = labelled_hollow(false, 3.0);
+
+    assert_eq!(
+        cavity,
+        Some(CavityThrough::Kept),
+        "3 mm through a 2 mm wall"
     );
-}
-
-#[test]
-fn a_label_sunk_past_half_the_wall_cuts_the_cavity_again() {
-    let (document, cavity, id) = labelled_hollow(false, 1.5);
-
-    assert_eq!(cavity, Some(CavityThrough::CutAgain));
     let (state, meshes) = document.object(id).expect("the result is on the plate");
-    assert!(
-        state.hollow.built.is_some() && meshes.shell.is_some(),
-        "it stays hollow"
-    );
+    let built = state.hollow.built.as_ref().expect("it stays hollow");
+    assert_eq!(built.cavity_mm3, cavity_mm3, "the cavity is the one cut");
+    assert!(meshes.shell.is_some());
 }

@@ -32,6 +32,11 @@ pub fn cube_of(side_mm: f32) -> Project {
 
 /// [`cube`]'s plate with its cube hollowed to a 2 mm wall at the finest precision.
 pub fn hollow_cube() -> crate::Document {
+    hollow_cube_opened(false)
+}
+
+/// [`hollow_cube`], its cavity opened through the floor where `open_floor`.
+pub fn hollow_cube_opened(open_floor: bool) -> crate::Document {
     let mut document = crate::Document::from_project(cube());
     let walled = core_edit::Edit::Hollow {
         object: ObjectId(1),
@@ -41,7 +46,7 @@ pub fn hollow_cube() -> crate::Document {
             precision: 1.0,
             infill_on: false,
             infill: core_volume::InfillSettings::default(),
-            open_floor: false,
+            open_floor,
             solid_under_mm: None,
         },
         keep_solid: Vec::new(),

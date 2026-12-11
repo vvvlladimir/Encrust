@@ -571,7 +571,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0483](0483-a-piece-keeps-what-it-is-apart-from-its-name.md) | Keep what a piece is apart from its model's name | Proposed |
 | [0484](0484-the-plate-is-exported-as-a-3mf-or-an-stl-as-it-prints.md) | Export the models as a 3MF or an STL, as they print | Proposed |
 | [0485](0485-the-supports-panel-acts-on-what-is-picked.md) | The Supports panel acts on what is picked, never on the plate unasked | Proposed |
-| [0486](0486-a-hollow-is-kept-under-a-relief-or-a-label.md) | Keep a hollow under a relief or a label, and cut it again only past half the wall | Proposed |
+| [0486](0486-a-hollow-is-kept-under-a-relief-or-a-label.md) | Keep a hollow as it was cut under a relief or a label | Proposed |
 
 ### Replaced outright
 

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 
 use anyhow::Result;
-use core_document::{CavityThrough, LabelAsked, Lettering, label_prisms};
+use core_document::{LabelAsked, Lettering, label_prisms};
 use core_geometry::{Mesh, PlacedHit, Scalar, transform_mesh};
 use core_text::{
     Font, Frame, LABEL_DEPTH_MM, LETTER_HEIGHT_MM, Label, LabelSettings, Shape, TextError, label,
@@ -324,11 +324,7 @@ impl TextTool {
         }
         self.reshelled |= hollowed.through.is_some();
         let said = tr!("text-done", name = taken.name.title());
-        let cavity = hollowed.through.and_then(cavity_note);
-        Some(Status::noted(
-            said,
-            mended.into_iter().chain(cavity).collect(),
-        ))
+        Some(Status::noted(said, mended.into_iter().collect()))
     }
 
     /// Whether a stamp has carried a cavity onto a new surface since this was last asked.
@@ -345,17 +341,6 @@ impl TextTool {
         if self.job.take().is_some() {
             *status = Status::Info(tr!("text-cancelled"));
         }
-    }
-}
-
-/// What the stage notice notes of a cavity a stamp kept under a thinner wall or cut again.
-fn cavity_note(cavity: CavityThrough) -> Option<String> {
-    match cavity {
-        CavityThrough::Kept { thinnest_mm } => thinnest_mm.map(|thinnest_mm| {
-            let thinnest = tr!("value-mm", value = format!("{thinnest_mm:.2}"));
-            tr!("text-cavity-thinner", thinnest = thinnest)
-        }),
-        CavityThrough::CutAgain => Some(tr!("text-cavity-cut-again")),
     }
 }
 

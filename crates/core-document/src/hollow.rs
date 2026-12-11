@@ -177,13 +177,11 @@ pub(crate) fn apply_hollow(
 }
 
 /// How a hollowed object's cavity came through an edit that remade its outside (ADR 0486).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CavityThrough {
-    /// Carried under the new outside as it was; the wall there at its thinnest, plate mm,
-    /// where the edit sank it under the one asked for.
-    Kept { thinnest_mm: Option<Scalar> },
-    /// Cut again into the new outside: a mould, an open floor, or a wall sunk past
-    /// [`core_volume::KEPT_WALL_SHARE`] of itself.
+    /// Carried under the new outside as it was cut, however near or through the edit went.
+    Kept,
+    /// Cut again into the new outside: a mould or an open floor, which are one with it.
     CutAgain,
 }
 
@@ -197,8 +195,7 @@ pub struct Rehollowed {
 }
 
 /// Carries `hollow` onto `source`, the surface that replaced its own with `carry` pressed in,
-/// standing at `transform`: the shell is kept under it where the wall allows and cut again
-/// where not, as the window's Relief and Text tools do.
+/// standing at `transform`: the shell kept under it, or cut again where it cannot be.
 pub fn rehollowed(
     source: &Mesh,
     (hollow, carry): (&ModelHollow, Mat4),
@@ -222,12 +219,7 @@ pub fn rehollowed(
     let shape = transform.unturned();
     let resurfacing = Resurfacing { carry, shape };
     let (shell, through) = match kept_under(built, source, resurfacing, settings.clone()) {
-        Some(kept) => (
-            kept.shell,
-            CavityThrough::Kept {
-                thinnest_mm: kept.thinnest_mm,
-            },
-        ),
+        Some(kept) => (kept, CavityThrough::Kept),
         None => (
             shelled((source, &bvh), &settings, shape, cancel, id)?,
             CavityThrough::CutAgain,

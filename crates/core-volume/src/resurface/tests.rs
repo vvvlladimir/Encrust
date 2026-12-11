@@ -8,8 +8,6 @@ use crate::fixtures::{joined, sealed};
 const SIDE_MM: Scalar = 20.0;
 const WALL_MM: Scalar = 2.0;
 const VOXEL_MM: Scalar = 0.1;
-/// What sampling may miss of the thinnest wall, mm: an eighth of the limit over the root of three.
-const SAMPLED_MM: Scalar = (WALL_MM - VOXEL_MM) / 8.0 / 1.732;
 
 /// A 20 mm cube with a 2 mm wall about a 16 mm cubic cavity, as a run would keep it.
 fn cube_shell(shape: Mat3) -> Shell {
@@ -40,7 +38,7 @@ fn standing() -> Resurfacing {
     }
 }
 
-fn kept(surface: &Mesh, resurfacing: Resurfacing) -> Option<KeptShell> {
+fn kept(surface: &Mesh, resurfacing: Resurfacing) -> Option<Shell> {
     let shell = cube_shell(Mat3::IDENTITY);
     kept_under(&shell, surface, resurfacing, shell.settings.clone())
 }
@@ -53,55 +51,32 @@ fn a_raised_detail_keeps_the_cavity_as_it_was_after_the_new_outside() {
     );
     let surface = joined(&[cuboid(Vec3::ZERO, Vec3::splat(SIDE_MM)), block]);
 
-    let kept = kept(&surface, standing()).expect("a raised detail leaves the wall whole");
+    let kept = kept(&surface, standing()).expect("a raised detail keeps the cavity");
 
     let was = cube_shell(Mat3::IDENTITY);
-    assert_eq!(kept.thinnest_mm, None, "the wall is the 2 mm asked for");
+    assert_eq!(kept.cavity, surface.faces.len()..surface.faces.len() + 12);
+    assert_eq!(kept.mesh.faces[..surface.faces.len()], surface.faces[..]);
     assert_eq!(
-        kept.shell.cavity,
-        surface.faces.len()..surface.faces.len() + 12
-    );
-    assert_eq!(
-        kept.shell.mesh.faces[..surface.faces.len()],
-        surface.faces[..]
-    );
-    assert_eq!(
-        kept.shell.mesh.vertices[..surface.vertices.len()],
+        kept.mesh.vertices[..surface.vertices.len()],
         surface.vertices[..]
     );
-    assert_eq!(
-        kept.shell.cavity_mm3, was.cavity_mm3,
-        "16 mm cubed, as it was"
-    );
+    assert_eq!(kept.cavity_mm3, was.cavity_mm3, "16 mm cubed, as it was");
 }
 
 #[test]
-fn a_shallow_sunk_detail_keeps_the_cavity_and_says_how_thin_the_wall_came() {
-    let kept = kept(&sunk(0.6), standing()).expect("1.4 mm is over half the wall");
-
-    let thinnest = kept
-        .thinnest_mm
-        .expect("the top wall is thinner than asked");
-    assert!(
-        (thinnest - 1.4).abs() <= SAMPLED_MM,
-        "2 mm less 0.6 mm sunk is 1.4 mm, got {thinnest}"
-    );
-}
-
-#[test]
-fn a_detail_sunk_past_half_the_wall_asks_for_the_cavity_cut_again() {
-    assert!(
-        kept(&sunk(1.2), standing()).is_none(),
-        "0.8 mm is under half of 2 mm"
-    );
-}
-
-#[test]
-fn a_detail_sunk_through_into_the_cavity_asks_for_it_cut_again() {
-    assert!(
-        kept(&sunk(3.0), standing()).is_none(),
-        "the top is inside the cavity"
-    );
+fn a_detail_sunk_into_the_wall_or_through_it_keeps_the_cavity_where_it_was() {
+    for depth_mm in [0.6, 1.5, 3.0] {
+        let kept = kept(&sunk(depth_mm), standing())
+            .unwrap_or_else(|| panic!("{depth_mm} mm sunk keeps the cavity"));
+        let cavity = &kept.mesh.vertices[sunk(depth_mm).vertices.len()..];
+        let high = cavity
+            .iter()
+            .fold(Vec3::NEG_INFINITY, |high, at| high.max(*at));
+        assert!(
+            high.abs_diff_eq(Vec3::splat(SIDE_MM - WALL_MM), 1e-5),
+            "{depth_mm} mm sunk: the cavity still tops out at 18 mm, got {high}"
+        );
+    }
 }
 
 #[test]
@@ -133,13 +108,13 @@ fn a_size_pressed_into_the_mesh_carries_the_cavity_with_it() {
     let kept = kept_under(&shell, &surface, pressed, shell.settings.clone())
         .expect("the doubling is pressed in, not added to it");
 
-    let cavity = &kept.shell.mesh.vertices[surface.vertices.len()..];
+    let cavity = &kept.mesh.vertices[surface.vertices.len()..];
     let low = cavity.iter().fold(Vec3::INFINITY, |low, at| low.min(*at));
     assert!(
         low.abs_diff_eq(Vec3::splat(4.0), 1e-4),
         "the 2 mm corner doubles to 4 mm, got {low}"
     );
-    assert_eq!(kept.shell.shape, Mat3::IDENTITY);
+    assert_eq!(kept.shape, Mat3::IDENTITY);
 }
 
 #[test]
@@ -163,14 +138,13 @@ fn a_turn_and_a_move_pressed_into_the_mesh_keep_the_cavity_inside() {
     let kept = kept(&surface, placed).expect("a turn keeps every length");
 
     let centre = carry.transform_point3(Vec3::splat(SIDE_MM / 2.0));
-    let cavity = &kept.shell.mesh.vertices[surface.vertices.len()..];
+    let cavity = &kept.mesh.vertices[surface.vertices.len()..];
     assert!(
         cavity
             .iter()
             .all(|at| ((*at - centre).length() - 8.0 * 3.0_f32.sqrt()).abs() < 1e-3),
         "every corner of the 16 mm cavity stands its half diagonal from the centre"
     );
-    assert_eq!(kept.thinnest_mm, None);
 }
 
 #[test]
@@ -182,25 +156,4 @@ fn a_carry_that_changes_the_plate_lengths_is_cut_again() {
         shape: doubled,
     };
     assert!(kept(&surface, grown).is_none(), "the wall would stand 4 mm");
-}
-
-#[test]
-fn a_wide_face_is_sampled_inside_not_only_at_its_corners() {
-    let triangle = [
-        Vec3::ZERO,
-        Vec3::new(10.0, 0.0, 0.0),
-        Vec3::new(0.0, 10.0, 0.0),
-    ];
-    let middles = split_until(triangle, 1.0);
-    assert!(!middles.is_empty());
-    assert!(
-        middles
-            .iter()
-            .any(|at| at.distance(Vec3::new(3.3, 3.3, 0.0)) < 1.0),
-        "a point near the middle of the face is sampled"
-    );
-    assert!(
-        split_until(triangle, 20.0).is_empty(),
-        "its corners cover a narrow face"
-    );
 }

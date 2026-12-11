@@ -17,7 +17,7 @@ use crate::job::{
 };
 use crate::scene::{Mapped, ObjectId, Scene};
 use crate::status::Status;
-use core_document::{CavityThrough, ReliefAsked};
+use core_document::ReliefAsked;
 use core_mesh_io::decode_picture;
 
 mod library;
@@ -310,7 +310,7 @@ impl ReliefTool {
         let coarsened = models.iter().filter(|model| model.coarsened).count();
         let mut changed = None;
         let mut room = KEPT_BYTES;
-        let mut cavities = Vec::new();
+        let mut reshelled = false;
         for model in models {
             let Some(object) = scene.get_mut(model.taken.id).filter(|object| {
                 model.taken.is_shaped_alike_to(object) && object.hollow.stands_as(&model.took)
@@ -333,14 +333,14 @@ impl ReliefTool {
             object.transform.scale = Vec3::ONE;
             object.transform.stretch = Mat3::IDENTITY;
             object.hollow = model.hollowed.hollow;
-            cavities.extend(model.hollowed.through);
+            reshelled |= model.hollowed.through.is_some();
         }
-        self.reshelled |= !cavities.is_empty();
+        self.reshelled |= reshelled;
         if let Some(name) = changed {
             return Status::Error(tr!("job-model-changed", name = name));
         }
         let depth = format!("{depth_mm:.2}");
-        let said = match coarsened {
+        Status::Info(match coarsened {
             0 => tr!("relief-done", depth = depth, count = count),
             _ => tr!(
                 "relief-done-coarsened",
@@ -348,8 +348,7 @@ impl ReliefTool {
                 count = count,
                 coarsened = coarsened
             ),
-        };
-        Status::noted(said, cavity_notes(&cavities))
+        })
     }
 
     pub fn is_busy(&self) -> bool {
@@ -616,26 +615,6 @@ fn decoded(name: String, bytes: &[u8]) -> Result<Picture> {
         size_px: picture.size_px,
         builtin: None,
     })
-}
-
-/// What the stage notice notes of the cavities a press kept under a thinner wall or cut again.
-fn cavity_notes(cavities: &[CavityThrough]) -> Vec<String> {
-    let thinnest = cavities
-        .iter()
-        .filter_map(|cavity| match cavity {
-            CavityThrough::Kept { thinnest_mm } => *thinnest_mm,
-            CavityThrough::CutAgain => None,
-        })
-        .min_by(Scalar::total_cmp);
-    let cut_again = (cavities.iter())
-        .filter(|cavity| **cavity == CavityThrough::CutAgain)
-        .count();
-    let thinner = thinnest.map(|thinnest_mm| {
-        let thinnest = tr!("value-mm", value = format!("{thinnest_mm:.2}"));
-        tr!("relief-cavity-thinner", thinnest = thinnest)
-    });
-    let again = (cut_again > 0).then(|| tr!("relief-cavity-cut-again", count = cut_again));
-    thinner.into_iter().chain(again).collect()
 }
 
 #[cfg(test)]
