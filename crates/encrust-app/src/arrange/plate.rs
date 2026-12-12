@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use core_document::{ApplyError, PlacingPlate, Standing, meeting_of};
 use core_edit::Axis;
-use core_geometry::{Mesh, Transform, Vec3};
+use core_geometry::{FastMap, Mesh, Transform, Vec3};
 
 use crate::scene::{ObjectId, Scene, SceneObject};
 
@@ -53,8 +53,8 @@ impl PlacingPlate for ScenePlate<'_> {
         (ids.iter())
             .map(|id| {
                 (self.scene.get(*id).into_iter())
-                    .flat_map(|object| object.supports.drawn_every())
-                    .map(|group| Arc::clone(&group.mesh))
+                    .flat_map(drawn_supports)
+                    .map(Arc::clone)
                     .collect()
             })
             .collect()
@@ -68,12 +68,7 @@ impl PlacingPlate for ScenePlate<'_> {
         (ids.iter().zip(supports))
             .map(|(id, supports)| {
                 let object = self.scene.get(*id).ok_or(ApplyError::NoObject(*id))?;
-                Ok(Standing {
-                    mesh: &object.mesh,
-                    transform: object.transform,
-                    supports: supports.iter().map(|mesh| &**mesh).collect(),
-                    moved: Transform::default(),
-                })
+                Ok(standing_over(object, supports.iter().map(|mesh| &**mesh)))
             })
             .collect()
     }
@@ -82,9 +77,11 @@ impl PlacingPlate for ScenePlate<'_> {
         let Some(found) = &self.found else {
             return meeting_of(standing);
         };
-        let index_of = |id: ObjectId| ids.iter().position(|owner| *owner == id);
+        let index_of: FastMap<ObjectId, usize> = (ids.iter().enumerate())
+            .map(|(index, id)| (*id, index))
+            .collect();
         (found.iter())
-            .filter_map(|&[one, other]| Some([index_of(one)?, index_of(other)?]))
+            .filter_map(|[one, other]| Some([*index_of.get(one)?, *index_of.get(other)?]))
             .collect()
     }
 
@@ -112,12 +109,23 @@ impl PlacingPlate for ScenePlate<'_> {
 
 /// `object` with its supports and raft as last drawn, as packing sees it.
 pub(crate) fn standing_of(object: &SceneObject) -> Standing<'_> {
+    standing_over(object, drawn_supports(object).map(|mesh| &**mesh))
+}
+
+/// The supports and raft of `object` as last drawn.
+fn drawn_supports(object: &SceneObject) -> impl Iterator<Item = &Arc<Mesh>> {
+    object.supports.drawn_every().map(|group| &group.mesh)
+}
+
+/// `object` as it stands over `supports`.
+fn standing_over<'a>(
+    object: &'a SceneObject,
+    supports: impl Iterator<Item = &'a Mesh>,
+) -> Standing<'a> {
     Standing {
         mesh: &object.mesh,
         transform: object.transform,
-        supports: (object.supports.drawn_every())
-            .map(|group| &*group.mesh)
-            .collect(),
+        supports: supports.collect(),
         moved: Transform::default(),
     }
 }

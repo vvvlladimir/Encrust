@@ -216,12 +216,8 @@ pub enum Edit {
     /// Spreads every printable object of the active plate, with its supports, `clearance_mm`
     /// apart over the usable area, turning one no slide fits as the window does.
     Arrange {
-        /// The usable area's corner: the plate less its inset, mm.
-        #[serde(default)]
-        low_mm: [Scalar; 2],
-        /// The usable area's size from `low_mm`, mm.
-        plate_mm: [Scalar; 2],
-        clearance_mm: Scalar,
+        #[serde(flatten)]
+        room: Room,
     },
     /// Stands each of `objects` on the free room nearest it, the rest staying, as the window
     /// lands an import or a copy (ADR 0489).
@@ -367,16 +363,8 @@ impl Edit {
     /// The usable area and clearance a placing edit works in; `None` for every other edit.
     pub fn room(&self) -> Option<Room> {
         match *self {
-            Self::Arrange {
-                low_mm,
-                plate_mm,
-                clearance_mm,
-            } => Some(Room {
-                low_mm,
-                plate_mm,
-                clearance_mm,
-            }),
-            Self::MakeRoom { room, .. }
+            Self::Arrange { room }
+            | Self::MakeRoom { room, .. }
             | Self::ClearTheWay { room }
             | Self::OntoThePlate { room }
             | Self::Copy { room, .. }

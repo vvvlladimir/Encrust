@@ -563,7 +563,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0456](0456-one-plate-document-is-edited-by-one-apply-and-the-open-window-owns-it.md) | One plate document is edited by one apply, and the open window owns it | Accepted |
 | [0457](0457-a-plate-knows-no-machine-and-is-analysed-at-one-step.md) | A plate knows no machine, is analysed at one step, and is checked on the standard one | Accepted |
 | [0458](0458-the-command-line-runs-on-the-document-and-shapes-objects-by-id.md) | The command line runs on the document and shapes a plate's objects by id | Accepted |
-| [0459](0459-the-command-line-and-the-server-reach-the-windows-model-work.md) | The command line and the server reach the window's model work | Accepted |
+| [0459](0459-the-command-line-and-the-server-reach-the-windows-model-work.md) | The command line and the server reach the window's model work | Accepted; amended by 0489 |
 | [0460](0460-a-client-chooses-among-poses-the-engine-proved.md) | A client chooses among the poses the engine proved | Accepted |
 | [0461](0461-resin-recipes-and-print-failures-with-no-window.md) | A chat client sets up a resin, keeps a recipe and reads a failed print with no window | Accepted |
 | [0462](0462-the-window-lists-agents-and-shows-each-job-on-its-own-plate.md) | The window lists its agents and shows each job on a plate of its own | Accepted |

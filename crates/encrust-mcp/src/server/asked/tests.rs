@@ -610,9 +610,7 @@ fn a_cut_asked_with_arrange_is_spread_over_the_usable_area_last() {
         "{asked:?}"
     );
     let spread = Edit::Arrange {
-        low_mm: [5.0, 5.0],
-        plate_mm: [200.0, 120.0],
-        clearance_mm: core_edit::defaults::arrange_clearance_mm(),
+        room: Room::of([5.0, 5.0], [200.0, 120.0]),
     };
     assert_eq!(asked[1], spread, "spread last over the usable area");
     assert_eq!(

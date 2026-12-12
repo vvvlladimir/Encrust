@@ -43,11 +43,8 @@ pub fn clear_the_way(
     clearance_mm: Scalar,
 ) -> Status {
     let mut on = ScenePlate::active(scene).meeting_found(meeting);
-    // Without a printer named the plate is only a stand-in, so nothing is astray of it.
-    let astray_counts = plate.name.is_some();
     let room = room_of(plate, clearance_mm);
-    clear_the_way_on(&mut on, &room, astray_counts)
-        .map_or_else(refused, |placed| status_of(&placed))
+    clear_the_way_on(&mut on, &room).map_or_else(refused, |placed| status_of(&placed))
 }
 
 /// What a clearing or packing of the plate says: what moved or found no room, and what turned.
@@ -135,13 +132,13 @@ pub(crate) fn refused(error: ApplyError) -> Status {
     }
 }
 
-/// The usable area of `plate`, models `clearance_mm` apart.
+/// The usable area of `plate`, models `clearance_mm` apart, a stand-in where no printer is named.
 pub(crate) fn room_of(plate: &BuildPlate, clearance_mm: Scalar) -> Room {
     let (low_mm, high_mm) = plate.usable_area();
     Room {
-        low_mm: low_mm.to_array(),
-        plate_mm: (high_mm - low_mm).to_array(),
         clearance_mm,
+        stand_in: plate.name.is_none(),
+        ..Room::of(low_mm.to_array(), (high_mm - low_mm).to_array())
     }
 }
 

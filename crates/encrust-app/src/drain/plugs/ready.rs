@@ -1,5 +1,10 @@
+use core_document::area_of;
+use core_plate::PlateArea;
+
 use super::{DrainTool, Ended};
+use crate::arrange::{clearance_mm, room_of};
 use crate::drilling::Drilling;
+use crate::plate::BuildPlate;
 use crate::scene::Scene;
 use crate::state::Doc;
 use crate::status::Status;
@@ -7,13 +12,18 @@ use crate::status::Status;
 /// Lays the plugs a worker has cut into the edit that asked for them; answers whether any is
 /// still being cut.
 pub fn land_ended(doc: &mut Doc, drain: &mut DrainTool, status: &mut Status) -> bool {
-    let plate_mm = core_geometry::Vec2::new(doc.plate.x_mm, doc.plate.y_mm);
+    let area = plug_area(&doc.plate);
     for ended in drain.plugs_to_land(&doc.drilling) {
         doc.history.land(&mut doc.scene, ended.asked_by(), |scene| {
-            DrainTool::land_plugs(scene, &ended, plate_mm, status);
+            DrainTool::land_plugs(scene, &ended, area, status);
         });
     }
     drain.laying_plugs()
+}
+
+/// Where plugs are laid: the usable area of `plate`, as every placing takes it.
+pub(super) fn plug_area(plate: &BuildPlate) -> PlateArea {
+    area_of(&room_of(plate, clearance_mm()))
 }
 
 impl DrainTool {

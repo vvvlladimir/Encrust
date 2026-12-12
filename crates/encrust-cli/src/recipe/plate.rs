@@ -22,7 +22,7 @@ use crate::estimate::{Print, measure_plate};
 use crate::pipeline::{Watch, raster_window, slice_staged};
 use crate::profiles::{AUTO, plan_of};
 use crate::slice_report::SliceReport;
-use crate::stage::{Staged, said, staged, usable_area};
+use crate::stage::{Staged, room_of, said, staged};
 use core_recipe::resolved::{flag, text};
 
 impl Run<'_> {
@@ -260,15 +260,14 @@ impl Run<'_> {
     /// Packs every piece over the plate as `--arrange` does, `spacing_mm` apart, or clears only
     /// what is in the way as Move to free space does, by the step's edit.
     pub(super) fn arrange(&mut self, settings: &Settings) -> Result<()> {
-        let printer = self.ctx.chosen.printer.as_ref();
-        let printer = printer.context("an arrange step needs a printer to know the plate")?;
+        let room = room_of(self.ctx.chosen.printer.as_ref())?;
         let first = self.pieces.first().map(|piece| piece.id);
         let Some(first) = first else {
             return Ok(());
         };
         let placed = (self.staging.mesh(first).and_then(|mesh| mesh.aabb()))
             .context("the model has no surface")?;
-        let area = usable_area(printer);
+        let area = (room.low_mm, room.plate_mm);
         let drift_mm = self.ctx.chosen.material.compensation.fit_drift_mm();
         let edits = edits_of(StepKind::Arrange, settings, first, placed, area, drift_mm)
             .context("an arrange step is an edit")?;

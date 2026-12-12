@@ -1,4 +1,4 @@
-use core_edit::{Edit, ObjectId, OrientAim};
+use core_edit::{Edit, ObjectId, OrientAim, Room};
 use core_engine::PREPARE_REPAIR;
 use core_geometry::{Aabb, Scalar, Vec3};
 use core_volume::{HoleKind, HollowMode, PLUG_GAP_MM};
@@ -187,9 +187,10 @@ fn arrange_takes_the_usable_area_and_the_spacing() {
     assert_eq!(
         got,
         vec![Edit::Arrange {
-            low_mm: [5.0, 3.0],
-            plate_mm: [200.0, 120.0],
-            clearance_mm: 6.0
+            room: Room {
+                clearance_mm: 6.0,
+                ..Room::of([5.0, 3.0], [200.0, 120.0])
+            },
         }]
     );
 }

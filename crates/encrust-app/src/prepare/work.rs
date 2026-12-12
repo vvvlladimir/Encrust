@@ -193,8 +193,8 @@ impl Work {
                 let side = Side::Outside;
                 return Some((Self::Supports { profile, side }, *cavity));
             }
-            Edit::Arrange { clearance_mm, .. } => Self::Arrange {
-                spacing_mm: *clearance_mm,
+            Edit::Arrange { room } => Self::Arrange {
+                spacing_mm: room.clearance_mm,
                 only_in_the_way: false,
             },
             Edit::ClearTheWay { room } => Self::Arrange {

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use core_edit::{Edit, ObjectId};
+use core_edit::{Edit, ObjectId, Room};
 use core_engine::project::ObjectSupportState;
 use core_geometry::{Aabb, BoundingVolume, Mesh, Transform, Vec3, transform_mesh};
 use core_volume::Cancel;
@@ -14,9 +14,10 @@ const GAP_TOL_MM: Scalar = 1e-3;
 
 fn arrange_on(document: &mut Document, plate_mm: Scalar) -> Applied {
     let edit = Edit::Arrange {
-        low_mm: [0.0, 0.0],
-        plate_mm: [plate_mm, plate_mm],
-        clearance_mm: 2.0,
+        room: Room {
+            clearance_mm: 2.0,
+            ..Room::of([0.0, 0.0], [plate_mm, plate_mm])
+        },
     };
     apply(document, &edit, Cancel::never()).expect("a plate of cubes arranges")
 }
@@ -99,9 +100,10 @@ fn an_object_with_no_surface_is_refused_by_id() {
     let mut document = Document::from_project(project);
 
     let edit = Edit::Arrange {
-        low_mm: [0.0, 0.0],
-        plate_mm: [100.0, 100.0],
-        clearance_mm: 2.0,
+        room: Room {
+            clearance_mm: 2.0,
+            ..Room::of([0.0, 0.0], [100.0, 100.0])
+        },
     };
     let error = apply(&mut document, &edit, Cancel::never()).expect_err("nothing to pack");
 
@@ -121,9 +123,10 @@ fn a_cube_longer_than_the_plate_across_is_turned_onto_it() {
     let mut document = Document::from_project(project);
 
     let edit = Edit::Arrange {
-        low_mm: [0.0, 0.0],
-        plate_mm: [100.0, 140.0],
-        clearance_mm: 2.0,
+        room: Room {
+            clearance_mm: 2.0,
+            ..Room::of([0.0, 0.0], [100.0, 140.0])
+        },
     };
     apply(&mut document, &edit, Cancel::never()).expect("it can be turned to fit");
 
@@ -185,9 +188,10 @@ fn lifted_cubes_keep_clear_of_each_other_and_of_the_others_supports() {
 fn cubes_stay_inside_an_area_that_starts_off_the_corner() {
     let mut document = heap(2, 10.0);
     let edit = Edit::Arrange {
-        low_mm: [60.0, 20.0],
-        plate_mm: [30.0, 50.0],
-        clearance_mm: 2.0,
+        room: Room {
+            clearance_mm: 2.0,
+            ..Room::of([60.0, 20.0], [30.0, 50.0])
+        },
     };
     apply(&mut document, &edit, Cancel::never()).expect("a plate of cubes arranges");
 

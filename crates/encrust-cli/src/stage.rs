@@ -32,6 +32,7 @@ mod laying;
 pub(crate) use document::{Seed, Staging, said};
 pub(crate) use finished::{Finished, hollow_report, support_report, usable_area};
 pub use joint::{JointReport, PartsCutReport};
+pub(crate) use landing::room_of;
 pub(crate) use laying::placed_by_edits;
 pub(crate) use placed::{shipped_printer, summary_of};
 mod finished;

@@ -177,7 +177,9 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   on it stays as it is rather than lose one.
 - **Picking another printer** keeps every model where it stands, on every plate; only a model
   the new plate no longer holds moves, to the free room nearest it, as a project sliced on
-  another printer from the command line does.
+  another printer from the command line does. Removing the last printer moves nothing.
+- **Opening a model** stands it over the middle of the usable plate, then on the free room
+  nearest; one too big for the plate is set down past its right edge.
 - **Duplicate**, or lay copies out as an **array** of rows and columns: over the middle of a
   plate the model stands on alone, spread evenly where they fit, else beside the model; a copy
   with no free room on the plate is set down past its right edge, never on another model. A

@@ -12,7 +12,7 @@ mod placing;
 
 pub(crate) use edits::apply_placing;
 pub use placing::{
-    Placed, PlacingPlate, arrange_on, array_on, astray_on, clear_the_way_on, copy_on, make_room_on,
+    Placed, PlacingPlate, arrange_on, array_on, clear_the_way_on, copy_on, make_room_on,
     onto_the_plate, place_by,
 };
 
@@ -26,7 +26,7 @@ pub fn area_of(room: &Room) -> PlateArea {
 }
 
 /// Packing at `room`'s clearance, the rest as packing assumes.
-pub fn packing_of(room: &Room) -> ArrangeSettings {
+pub(crate) fn packing_of(room: &Room) -> ArrangeSettings {
     ArrangeSettings {
         clearance_mm: room.clearance_mm,
         ..ArrangeSettings::default()
@@ -34,7 +34,7 @@ pub fn packing_of(room: &Room) -> ArrangeSettings {
 }
 
 /// The indices of `standing` whose model, supports or raft reach past `area`.
-pub fn astray_of(standing: &[Standing<'_>], area: PlateArea) -> Vec<usize> {
+pub(crate) fn astray_of(standing: &[Standing<'_>], area: PlateArea) -> Vec<usize> {
     let past = |one: &Standing<'_>| {
         standing_rect(one).is_some_and(|rect| {
             rect.min.cmplt(area.low_mm).any() || rect.max.cmpgt(area.high_mm).any()
@@ -74,14 +74,14 @@ pub fn meeting_of(standing: &[Standing<'_>]) -> Vec<[usize; 2]> {
 
 /// A plate cleared: where everything stands, and whether that took packing it whole.
 #[derive(Debug, Clone)]
-pub struct Cleared {
+pub(crate) struct Cleared {
     pub spread: Spread,
     pub packed: bool,
 }
 
 /// Moves every one of `astray` and the smaller of each of `meeting`, to the free place nearest
 /// it, the rest left; where one finds no room, packs the plate instead (ADR 0418, 0488).
-pub fn clear_the_way(
+pub(crate) fn clear_the_way(
     standing: &mut [Standing<'_>],
     (astray, meeting): (&[usize], &[[usize; 2]]),
     area: PlateArea,
@@ -107,7 +107,7 @@ pub fn clear_the_way(
 }
 
 /// How far a copy of `one` moves from it to stand beside it on the right, `clearance_mm` apart.
-pub fn beside_mm(one: &Standing<'_>, clearance_mm: Scalar) -> Option<Vec3> {
+pub(crate) fn beside_mm(one: &Standing<'_>, clearance_mm: Scalar) -> Option<Vec3> {
     let rect = standing_rect(one)?;
     Some(Vec3::new(rect.max.x - rect.min.x + clearance_mm, 0.0, 0.0))
 }
@@ -115,14 +115,14 @@ pub fn beside_mm(one: &Standing<'_>, clearance_mm: Scalar) -> Option<Vec3> {
 /// Where a grid of a model and its copies goes: how far the model moves first, and how far
 /// from it each copy stands, row by row.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ArrayCells {
+pub(crate) struct ArrayCells {
     pub first_mm: Vec2,
     pub copies_mm: Vec<Vec3>,
 }
 
 /// `columns` by `rows` cells of `one`, it in the first: over the middle of `area` when it stands
 /// there `alone`, spread evenly where they fit, else `clearance_mm` apart from where it stands.
-pub fn array_cells(
+pub(crate) fn array_cells(
     one: &Standing<'_>,
     (columns, rows): (usize, usize),
     area: PlateArea,
@@ -134,7 +134,8 @@ pub fn array_cells(
     let counts = Vec2::new(columns as Scalar, rows as Scalar);
     let size = rect.max - rect.min;
     let room = area.high_mm - area.low_mm;
-    let gap = ((room - counts * size) / (counts + 1.0)).max(Vec2::splat(clearance_mm));
+    let even = (room - counts * size) / (counts + 1.0);
+    let gap = Vec2::splat(clearance_mm).max(if alone { even } else { Vec2::ZERO });
     let step = size + gap;
     let span = counts * size + (counts - 1.0) * gap;
     // A grid wider than the plate starts at its near edge, so the cells past it are the last.

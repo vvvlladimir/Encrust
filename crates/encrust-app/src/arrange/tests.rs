@@ -327,6 +327,20 @@ fn a_smaller_plate_moves_only_what_it_no_longer_holds() {
 }
 
 #[test]
+fn taking_the_printer_away_leaves_every_model_where_it_stands() {
+    // The stand-in plate is 150 by 80 mm: the box past it stays, as nothing is astray of it.
+    let mut scene = crate::scene::fixtures::scene_of_boxes(&[(
+        Vec3::new(170.0, 20.0, 0.0),
+        Vec3::new(190.0, 40.0, 10.0),
+    )]);
+    onto_the_plate(&mut scene, &BuildPlate::default()).expect("boxes have footprints");
+    let bounds = scene.objects()[0]
+        .world_bounds()
+        .expect("the box has bounds");
+    assert_eq!(bounds.mins, Vec3::new(170.0, 20.0, 0.0), "got {bounds:?}");
+}
+
+#[test]
 fn a_model_landing_on_another_moves_to_free_room_and_the_other_stays() {
     let mut scene = crate::scene::fixtures::scene_of_boxes(&[
         (Vec3::new(65.0, 30.0, 0.0), Vec3::new(85.0, 50.0, 10.0)),
@@ -362,7 +376,10 @@ fn a_clearing_in_a_named_room_moves_what_is_past_even_the_stand_in_plate() {
     let plate = BuildPlate::default();
     clear_the_way(&mut by_button, &plate, Some(Vec::new()), 3.0);
     let edit = core_edit::Edit::ClearTheWay {
-        room: room_of(&plate, 3.0),
+        room: Room {
+            stand_in: false,
+            ..room_of(&plate, 3.0)
+        },
     };
     let cleared = core_document::place_by(&mut ScenePlate::active(&mut by_edit), &edit);
     assert!(matches!(cleared, Some(Ok(_))), "{cleared:?}");

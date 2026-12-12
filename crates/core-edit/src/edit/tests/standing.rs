@@ -82,9 +82,10 @@ fn an_arrange_reads_back_with_its_plate_and_clearance() {
     assert_eq!(
         parsed,
         Edit::Arrange {
-            low_mm: [0.0, 0.0],
-            plate_mm: [100.0, 80.0],
-            clearance_mm: 2.0,
+            room: Room {
+                clearance_mm: 2.0,
+                ..Room::of([0.0, 0.0], [100.0, 80.0])
+            },
         }
     );
 }

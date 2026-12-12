@@ -14,7 +14,7 @@ use crate::placing::PlacingArgs;
 
 /// The usable area of `printer`, the standard printer's where none is named, as the window
 /// stands models on it, its clearance apart.
-pub(super) fn room_of(printer: Option<&PrinterProfile>) -> Result<Room> {
+pub(crate) fn room_of(printer: Option<&PrinterProfile>) -> Result<Room> {
     let standard;
     let printer = match printer {
         Some(printer) => printer,

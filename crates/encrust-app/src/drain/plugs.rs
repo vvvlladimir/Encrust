@@ -1,21 +1,17 @@
 use std::sync::{Arc, Weak};
 
-use core_document::spaced_plugs;
-use core_engine::project::PieceRole;
-use core_geometry::{FastMap, Mesh, Scalar, Vec2};
+use core_geometry::{Mesh, Scalar};
 use core_plate::PlateArea;
-use core_volume::{
-    DrainHole, ModelRead, PlugSource, Plugs, Step, laid_beside, plug_wall_mm, plugs_kept,
-};
+use core_volume::{DrainHole, ModelRead, PlugSource, Plugs, Step, plug_wall_mm};
 
 use super::DrainTool;
-use crate::arrange::footprints_on;
 use crate::drilling::{ModelReads, least_along};
 use crate::i18n::tr;
 use crate::job::{PlugsJob, PlugsRequest, spawn_plugs};
-use crate::landing::place;
-use crate::scene::{ModelName, ObjectId, Scene, SceneObject};
+use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::status::Status;
+
+use kept::{replace, still_holding};
 
 /// What one model's plugs were last laid for, in its own space: they are laid again
 /// whenever it changes (ADR 0313). The default is laid for nothing, a model's first word.
@@ -244,14 +240,14 @@ impl DrainTool {
         ended
     }
 
-    /// Lays the plugs `ended` cut in place of the ones laid before, on a plate `plate_mm`
-    /// across, and says so where a plug is only sampled, missing or off the free plate.
-    pub fn land_plugs(scene: &mut Scene, ended: &Ended, plate_mm: Vec2, status: &mut Status) {
+    /// Lays the plugs `ended` cut in place of the ones laid before, on the usable `area`, and
+    /// says so where a plug is only sampled, missing or off the free plate.
+    pub fn land_plugs(scene: &mut Scene, ended: &Ended, area: PlateArea, status: &mut Status) {
         let id = ended.model;
         match &ended.made {
             Ok(made) => {
                 let asked = (&ended.wanted.holes[..], &ended.kept[..]);
-                let crowded = replace(scene, id, asked, &made.meshes, plate_mm);
+                let crowded = replace(scene, id, asked, &made.meshes, area);
                 let notes: Vec<String> = [
                     (
                         made.sampled,
@@ -328,15 +324,6 @@ impl DrainTool {
     }
 }
 
-/// Names plug `id` after hole `number`.
-fn renumber(scene: &mut Scene, id: ObjectId, number: usize) {
-    if let Some(plug) = scene.get_mut(id)
-        && let Some(last) = plug.name.roles.last_mut()
-    {
-        *last = PieceRole::Plug(number);
-    }
-}
-
 /// Takes away the plugs laid for model `id`, leaving the selection where it was.
 fn take_away(scene: &mut Scene, id: ObjectId) {
     let selection = scene.selection().to_vec();
@@ -344,90 +331,7 @@ fn take_away(scene: &mut Scene, id: ObjectId) {
     scene.select_many(&selection);
 }
 
-/// For each hole `wanted` of `object`, the hole laid before whose plug still holds and still
-/// stands on the plate, so is kept where it stands rather than cut again.
-fn still_holding(scene: &Scene, object: &SceneObject, wanted: &PlugsLaid) -> Vec<Option<usize>> {
-    let Some(laid) = (object.plugs_laid.as_ref())
-        .filter(|laid| laid.wall_mm == wanted.wall_mm && laid.gap_mm == wanted.gap_mm)
-    else {
-        return vec![None; wanted.holes.len()];
-    };
-    let standing = plug_numbers(scene, object.id);
-    plugs_kept(&laid.holes, &wanted.holes, wanted.wall_mm)
-        .into_iter()
-        .map(|kept| kept.filter(|before| standing.contains_key(&(before + 1))))
-        .collect()
-}
-
-/// Each plug laid for model `id`, by its number.
-fn plug_numbers(scene: &Scene, id: ObjectId) -> FastMap<usize, ObjectId> {
-    (scene.objects().iter())
-        .filter(|object| object.plug_of == Some(id))
-        .filter_map(|object| match object.name.roles.last() {
-            Some(PieceRole::Plug(number)) => Some((*number, object.id)),
-            _ => None,
-        })
-        .collect()
-}
-
-/// Keeps the plugs `kept` names for model `id`'s `holes`, renumbered, and lays `made` for the
-/// rest on a plate `plate_mm` across; answers how many found no room on it.
-fn replace(
-    scene: &mut Scene,
-    id: ObjectId,
-    (holes, kept): (&[DrainHole], &[Option<usize>]),
-    made: &[Mesh],
-    plate_mm: Vec2,
-) -> usize {
-    let standing = plug_numbers(scene, id);
-    let renumbered: FastMap<ObjectId, usize> = (kept.iter().enumerate())
-        .filter_map(|(hole, kept)| Some((*standing.get(&((*kept)? + 1))?, hole + 1)))
-        .collect();
-    let selection = scene.selection().to_vec();
-    for plug in standing.into_values() {
-        match renumbered.get(&plug) {
-            Some(&number) => renumber(scene, plug, number),
-            None => scene.remove(plug),
-        }
-    }
-    let found = scene.get(id).and_then(|object| {
-        let beside = object.world_bounds()?;
-        Some((beside, object.transform, object.name.clone(), object.plate))
-    });
-    let mut crowded = 0;
-    if let Some((beside, transform, name, plate)) = found {
-        // `laid_beside` leaves out an empty plug, so each is numbered after its own hole.
-        let numbers = (1..).zip(made).filter(|(_, plug)| !plug.is_empty());
-        let laid = numbers
-            .map(|(number, _)| number)
-            .zip(laid_beside(made, holes, transform, beside));
-        crowded = lay_out(scene, id, plate, &name, laid, plate_mm);
-    }
-    scene.select_many(&selection);
-    crowded
-}
-
-/// Puts `plugs`, numbered, in plate mm, on `plate` as plugs of `model`, each on the free spot
-/// nearest it; answers how many found no room and were set aside past the plate.
-fn lay_out(
-    scene: &mut Scene,
-    model: ObjectId,
-    plate: u32,
-    name: &ModelName,
-    plugs: impl Iterator<Item = (usize, Mesh)>,
-    plate_mm: Vec2,
-) -> usize {
-    let area = PlateArea::whole(plate_mm);
-    let (spaced, crowded) = spaced_plugs(plugs, &footprints_on(scene, plate), area);
-    for (number, plug) in spaced {
-        let (id, _) = place(scene, plate, name.then(Some(PieceRole::Plug(number))), plug);
-        if let Some(plug) = scene.get_mut(id) {
-            plug.plug_of = Some(model);
-        }
-    }
-    crowded
-}
-
+mod kept;
 mod ready;
 
 pub use ready::land_ended;

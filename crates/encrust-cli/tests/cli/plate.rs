@@ -54,6 +54,23 @@ fn two_models_opened_stand_apart_and_cure_twice_one() {
 }
 
 #[test]
+fn arrange_with_no_printer_named_spreads_over_the_standard_plate() {
+    let a = write_box_stl("arrange-standard-a", 10.0, 12, 0);
+    let b = write_box_stl("arrange-standard-b", 10.0, 12, 0);
+    let output = estimate(&[
+        a.to_str().unwrap(),
+        b.to_str().unwrap(),
+        "--arrange",
+        "--layer-height",
+        "5",
+        "--json",
+    ]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let models = json(&output)["models"].as_array().map(Vec::len);
+    assert_eq!(models, Some(2), "both arranged: {}", stdout(&output));
+}
+
+#[test]
 fn center_is_refused_for_several_models() {
     let a = write_box_stl("center-a", 10.0, 12, 0);
     let b = write_box_stl("center-b", 10.0, 12, 0);

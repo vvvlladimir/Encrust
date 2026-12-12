@@ -202,12 +202,8 @@ pub(super) fn arranged(
     printer: Option<&PrinterProfile>,
     watch: &Watch,
 ) -> Result<()> {
-    let printer = printer.context("--arrange needs a printer to know the plate")?;
-    let (low_mm, plate_mm) = finished::usable_area(printer);
     let edit = Edit::Arrange {
-        low_mm,
-        plate_mm,
-        clearance_mm: core_edit::defaults::arrange_clearance_mm(),
+        room: landing::room_of(printer)?,
     };
     let first = staging.ids().first().copied().unwrap_or(ObjectId::UNSET);
     let applied = staging

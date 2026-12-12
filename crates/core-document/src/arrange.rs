@@ -77,7 +77,7 @@ fn outline(one: &Standing<'_>) -> Vec<Vec2> {
 }
 
 /// What packing sees of each of `standing`: the model and its supports, apart.
-pub fn footprints_of(
+pub(crate) fn footprints_of(
     standing: &[Standing<'_>],
     settings: &ArrangeSettings,
 ) -> Result<Vec<Footprint>, NoFootprint> {
@@ -125,7 +125,7 @@ pub fn spread(
 
 /// Moves only `moving` of `standing`, each turned the least where no slide fits, to the free
 /// place nearest where it stands; the rest stay, and none of the plate is packed (ADR 0488).
-pub fn make_room(
+pub(crate) fn make_room(
     standing: &mut [Standing<'_>],
     moving: &[usize],
     area: PlateArea,

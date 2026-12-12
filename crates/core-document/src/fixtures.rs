@@ -33,22 +33,8 @@ pub fn cube_of(side_mm: f32) -> Project {
 
 /// `count` cubes `side_mm` on a side, every one at the origin, ids from 1.
 pub fn heap(count: u64, side_mm: f32) -> crate::Document {
-    let mut project = cube_of(side_mm);
-    let (state, meshes) = (
-        project.manifest.objects[0].clone(),
-        project.models[0].clone(),
-    );
-    for id in 2..=count {
-        project
-            .manifest
-            .objects
-            .push(core_engine::project::ObjectState {
-                id: ObjectId(id),
-                ..state.clone()
-            });
-        project.models.push(meshes.clone());
-    }
-    crate::Document::from_project(project)
+    let at_origin: Vec<(u32, f32)> = (0..count).map(|_| (0, 0.0)).collect();
+    cubes_on(&at_origin, side_mm)
 }
 
 /// One cube `side_mm` on a side for each of `plates`, standing on that plate at `at_mm` across,

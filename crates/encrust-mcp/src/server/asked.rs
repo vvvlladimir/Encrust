@@ -1,7 +1,7 @@
 //! What a revision asks of the plate beyond the one before it, as edits of the job's model
 //! (ADR 0456): mended, repaired, pressed, sized, turned, labelled, split, cut, then finished.
 
-use core_edit::{Drift, Edit, ObjectId, OrientAim, bridge_edges};
+use core_edit::{Drift, Edit, ObjectId, OrientAim, Room, bridge_edges};
 use serde_json::{Value, json};
 
 use crate::recipe::{Goal, Mend, Modelling, Pose, Recipe, Relief, Repair};
@@ -84,9 +84,7 @@ pub fn asked_after_check(
     if arrange_asked(recipe, earlier, &asked) {
         let (low_mm, plate_mm) = area_mm?;
         asked.push(Edit::Arrange {
-            low_mm,
-            plate_mm,
-            clearance_mm: core_edit::defaults::arrange_clearance_mm(),
+            room: Room::of(low_mm, plate_mm),
         });
     }
     Some(asked)

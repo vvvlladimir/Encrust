@@ -13,9 +13,8 @@ const TOL_MM: Scalar = 1e-3;
 /// The usable area 150 × 80 mm from the origin, models 3 mm apart.
 fn room() -> Room {
     Room {
-        low_mm: [0.0, 0.0],
-        plate_mm: [150.0, 80.0],
         clearance_mm: 3.0,
+        ..Room::of([0.0, 0.0], [150.0, 80.0])
     }
 }
 
@@ -171,6 +170,33 @@ fn a_grid_that_fits_is_spread_evenly_over_the_middle_of_the_plate() {
         assert!(
             (x - expected).abs() < TOL_MM,
             "cell {at} at {expected} mm, got {x}"
+        );
+    }
+}
+
+#[test]
+fn a_grid_beside_another_model_stands_its_cells_the_clearance_apart() {
+    let mut document = cubes_on(&[(0, 0.0), (0, 120.0)], 20.0);
+    let edit = Edit::Array {
+        object: ObjectId(1),
+        columns: 3,
+        rows: 1,
+        room: room(),
+    };
+
+    let added = applied(&mut document, &edit).added;
+
+    let mut xs: Vec<Scalar> = (added.iter())
+        .map(|(id, _)| bounds_of(&document, *id).mins.x)
+        .collect();
+    xs.sort_by(Scalar::total_cmp);
+    // Cells of a 20 mm cube 3 mm apart from the model at the origin: 23 and 46 mm.
+    assert_eq!(xs.len(), 2, "three cells are the model and two copies");
+    for (at, x) in xs.iter().enumerate() {
+        let expected = 23.0 * (at + 1) as Scalar;
+        assert!(
+            (x - expected).abs() < TOL_MM,
+            "copy {at} at {expected} mm, got {x}"
         );
     }
 }

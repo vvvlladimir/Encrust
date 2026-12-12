@@ -6,10 +6,11 @@ Several models go on one plate. Each model opened from a file lands as the windo
 over the middle of the usable plate, then on the free room nearest, one after another
 (ADR 0489). So a plate point a flag takes, `--cut`, `--drain-at` or `--mark`, is where the
 model landed, which the report gives; `--move` and a plate file's `position` place it after.
-`--arrange` spreads them over the usable plate last, once each stands on its supports, biggest
-first with their supports' footprint, and turns one longer than the plate about the vertical by
-the least that fits it (ADR 0418, 0458); one that finds no room is warned of and stands past
-the plate's right edge, clear of the rest.
+`--arrange` spreads them over the usable plate last, the standard printer's where none is named,
+once each stands on its supports, biggest first with their supports' footprint, into as small a
+pile as it finds, a quarter turn about the vertical where that packs tighter, and turns one longer
+than the plate by the least that fits it (ADR 0418, 0458, 0488); one that finds no room is warned
+of and stands past the plate's right edge, clear of the rest.
 `--rotate` and `--scale` turn and size a model about its centre of mass and stand it on the
 plate, as the window's Position panel does; `--mirror x|y|z` mirrors it where its middle stays,
 `--move X,Y,Z` moves it by that much once placed. As the window's Duplicate, mirrored copy and
@@ -160,7 +161,8 @@ the plate's active group's where unset, and a contact at the surface nearest eac
 `{"at_mm": [x, y, z], "radius_mm": r}`, marks the side meant to be seen, as `--shown-at`; the side painted shown in the file is read only
 with `clean_surface` or strokes, as the window's Clean surface reads it; `anew` takes every support
 of the object away first, so none stands from an earlier pose;
-`arrange` (`plate_mm`, `[x, y]`, `clearance_mm` and optional `low_mm`, `[x, y]`, 0) spreads every
+`arrange` (`plate_mm`, `[x, y]`, `clearance_mm` and optional `low_mm`, `[x, y]`, 0, and
+`stand_in`, false: a plate no printer stands behind, so nothing is past it) spreads every
 visible object of the active plate over the usable area that size from that corner (the plate less
 its inset), each with its supports, turning one no slide fits, as the window's
 Arrange does; objects with no room are set aside past the plate's right edge and named in the

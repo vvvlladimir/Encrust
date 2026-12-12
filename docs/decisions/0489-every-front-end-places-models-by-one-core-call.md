@@ -27,7 +27,7 @@ whichever rule the path it took had.
   holds only storage: which models stand on a plate, their supports, a copy, a mirror, a move.
   `place_by` turns an edit into its function, so an edit the window link receives runs the
   call the command line runs. The window's one input of its own is a plate with no printer
-  named, a stand-in its buttons never count anything astray of.
+  named, a stand-in nothing is counted astray of: its `Room` says `stand_in`.
 - `Edit` gains `MakeRoom`, `ClearTheWay`, `OntoThePlate`, `Copy` (mirrored or not) and `Array`,
   each taking a `Room`: the usable area and the clearance. `MakeRoom` may name what is not on
   the plate yet, `unplaced`, so that models opened together land one after another, as the

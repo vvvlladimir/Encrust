@@ -27,8 +27,7 @@ mod surface;
 
 pub use apply::{Applied, PartJoint, Report, apply};
 pub use arrange::{
-    NoFootprint, Spread, Standing, footprint_of, footprints_of, make_room, spread, standing_rect,
-    turn_to_fit, turned_by,
+    NoFootprint, Spread, Standing, footprint_of, spread, standing_rect, turn_to_fit, turned_by,
 };
 pub use combine::{Made, combined, combined_hollow};
 pub use cut::{CutAsked, CutModel, axis_normal, cut, joinable_cut, pieces};
@@ -59,9 +58,8 @@ pub use plate_contents::mirrored;
 pub use relief::{ReliefAsked, Relieved, press_picture, read_picture, relieved};
 pub use repair::{HandMended, MendAsked, mended, repair_settings, repaired};
 pub use room::{
-    ArrayCells, Cleared, Placed, PlacingPlate, area_of, arrange_on, array_cells, array_on,
-    astray_of, astray_on, beside_mm, clear_the_way, clear_the_way_on, copy_on, make_room_on,
-    meeting_of, onto_the_plate, packing_of, place_by,
+    Placed, PlacingPlate, area_of, arrange_on, array_on, clear_the_way_on, copy_on, make_room_on,
+    meeting_of, onto_the_plate, place_by,
 };
 pub use split::{part_off_at, part_settings};
 pub use supports::{standing_meshes, support_near};

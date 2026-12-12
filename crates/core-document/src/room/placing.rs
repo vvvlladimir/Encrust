@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use core_edit::{Axis, Edit, ObjectId, Room};
-use core_geometry::{Mesh, Transform, Vec2, Vec3};
+use core_geometry::{FastMap, FastSet, Mesh, Transform, Vec2, Vec3};
 
 use super::{area_of, array_cells, astray_of, beside_mm, clear_the_way, packing_of};
 use crate::arrange::{NoFootprint, Spread, Standing, make_room, no_footprint, spread};
@@ -74,7 +74,7 @@ pub fn place_by<P: PlacingPlate + ?Sized>(
             ref unplaced,
             ..
         } => make_room_on(plate, (objects, unplaced), &room),
-        Edit::ClearTheWay { .. } => clear_the_way_on(plate, &room, true),
+        Edit::ClearTheWay { .. } => clear_the_way_on(plate, &room),
         Edit::OntoThePlate { .. } => onto_the_plate(plate, &room),
         Edit::Copy { object, mirror, .. } => copy_on(plate, object, mirror, &room),
         Edit::Array {
@@ -83,7 +83,8 @@ pub fn place_by<P: PlacingPlate + ?Sized>(
             rows,
             ..
         } => array_on(plate, object, (columns, rows), &room),
-        _ => arrange_on(plate, &room),
+        Edit::Arrange { .. } => arrange_on(plate, &room),
+        _ => return None,
     })
 }
 
@@ -106,11 +107,16 @@ pub fn make_room_on<P: PlacingPlate + ?Sized>(
     (objects, unplaced): (&[ObjectId], &[ObjectId]),
     room: &Room,
 ) -> Result<Placed, ApplyError> {
+    let named: FastSet<ObjectId> = objects.iter().copied().collect();
+    let unplaced: FastSet<ObjectId> = unplaced.iter().copied().collect();
     let ids: Vec<ObjectId> = (plate.printable().into_iter())
-        .filter(|id| objects.contains(id) || !unplaced.contains(id))
+        .filter(|id| named.contains(id) || !unplaced.contains(id))
+        .collect();
+    let index_of: FastMap<ObjectId, usize> = (ids.iter().enumerate())
+        .map(|(index, id)| (*id, index))
         .collect();
     let moving: Vec<usize> = (objects.iter())
-        .filter_map(|id| ids.iter().position(|one| one == id))
+        .filter_map(|id| index_of.get(id).copied())
         .collect();
     let spread = spread_with(plate, &ids, |standing| {
         make_room(standing, &moving, area_of(room), &packing_of(room))
@@ -118,22 +124,17 @@ pub fn make_room_on<P: PlacingPlate + ?Sized>(
     stood(plate, &ids, &spread, false)
 }
 
-/// Moves only what meets another, and what stands past `room` where `astray_counts`, the least
-/// it takes; where one finds no room, packs the plate instead.
+/// Moves only what meets another or stands past `room`, the least it takes; where one finds no
+/// room, packs the plate instead.
 pub fn clear_the_way_on<P: PlacingPlate + ?Sized>(
     plate: &mut P,
     room: &Room,
-    astray_counts: bool,
 ) -> Result<Placed, ApplyError> {
     let ids = plate.printable();
     let supports = plate.supports(&ids);
     let mut standing = plate.standing(&ids, &supports)?;
     let area = area_of(room);
-    let astray = if astray_counts {
-        astray_of(&standing, area)
-    } else {
-        Vec::new()
-    };
+    let astray = astray_in(&standing, room);
     let meeting = plate.meeting(&ids, &standing);
     let cleared = clear_the_way(&mut standing, (&astray, &meeting), area, &packing_of(room))
         .map_err(|NoFootprint(index)| no_footprint(&ids, index))?;
@@ -143,15 +144,23 @@ pub fn clear_the_way_on<P: PlacingPlate + ?Sized>(
 
 /// The printable objects of the plate worked on whose model, supports or raft reach past the
 /// usable area of `room`.
-pub fn astray_on<P: PlacingPlate + ?Sized>(
+pub(crate) fn astray_on<P: PlacingPlate + ?Sized>(
     plate: &P,
     room: &Room,
 ) -> Result<Vec<ObjectId>, ApplyError> {
     let ids = plate.printable();
     let supports = plate.supports(&ids);
     let standing = plate.standing(&ids, &supports)?;
-    let astray = astray_of(&standing, area_of(room));
+    let astray = astray_in(&standing, room);
     Ok(astray.into_iter().map(|index| ids[index]).collect())
+}
+
+/// What of `standing` reaches past `room`: nothing, where the plate is a stand-in.
+fn astray_in(standing: &[Standing<'_>], room: &Room) -> Vec<usize> {
+    if room.stand_in {
+        return Vec::new();
+    }
+    astray_of(standing, area_of(room))
 }
 
 /// Brings what each plate stands past `room` back onto it, each to the free place nearest it,

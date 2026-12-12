@@ -69,18 +69,13 @@ pub fn edits_of(
             let (clearance_mm, only_in_the_way) = arrange_of(settings);
             let (low_mm, plate_mm) = area_mm;
             let room = Room {
-                low_mm,
-                plate_mm,
                 clearance_mm,
+                ..Room::of(low_mm, plate_mm)
             };
             vec![if only_in_the_way {
                 Edit::ClearTheWay { room }
             } else {
-                Edit::Arrange {
-                    low_mm,
-                    plate_mm,
-                    clearance_mm,
-                }
+                Edit::Arrange { room }
             }]
         }
         StepKind::Check | StepKind::Save | StepKind::Gate | StepKind::Pause => {

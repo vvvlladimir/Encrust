@@ -14,6 +14,9 @@ pub struct Room {
     /// How far apart models stand, mm.
     #[serde(default = "arrange_clearance_mm")]
     pub clearance_mm: Scalar,
+    /// The plate stands in for a printer not named, so nothing counts as past it (ADR 0489).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stand_in: bool,
 }
 
 impl Room {
@@ -23,6 +26,7 @@ impl Room {
             low_mm,
             plate_mm,
             clearance_mm: arrange_clearance_mm(),
+            stand_in: false,
         }
     }
 }
