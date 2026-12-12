@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.11.0](https://github.com/vvvlladimir/Encrust/compare/v0.10.0...v0.11.0) (2026-12-12)
+
+
+### ✨ New
+
+* **export:** write the plate's models as a 3MF or an STL ([b9f3445](https://github.com/vvvlladimir/Encrust/commit/b9f3445a412bb734eb898272e5268fcdec032b4a))
+
+
+### 🐛 Fixed
+
+* **engine:** leave what stands past the plate out of the file's picture ([c54adda](https://github.com/vvvlladimir/Encrust/commit/c54adda7d7715d8a0fb1e693a6e595b9eebb6562)), closes [#296](https://github.com/vvvlladimir/Encrust/issues/296)
+* **hollow:** Fix cavity handling in hollow models with relief or labels ([#300](https://github.com/vvvlladimir/Encrust/issues/300)) ([c71c9e9](https://github.com/vvvlladimir/Encrust/commit/c71c9e9d071a54f36bdec58fb153e28d16f6c4ca))
+* **supports:** act on the picked models only ([#287](https://github.com/vvvlladimir/Encrust/issues/287)) ([c4637c1](https://github.com/vvvlladimir/Encrust/commit/c4637c109e7f93864383736553a5f22c096123a0))
+
 ## [0.10.0](https://github.com/vvvlladimir/Encrust/compare/v0.9.0...v0.10.0) (2026-12-10)
 
 
