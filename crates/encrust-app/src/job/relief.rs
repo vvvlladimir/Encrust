@@ -1,10 +1,11 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use core_document::press_picture;
+use core_document::{Rehollowed, press_picture, rehollowed};
 use core_geometry::{Bvh, Heightmap, Mesh, Region, Scalar, Transform, Vec3, transform_mesh};
 use core_volume::{
-    AngleMask, Cancel, Progress, ReliefBasis, ReliefSettings, Tiling, press_painted, press_reusing,
+    AngleMask, Cancel, ModelHollow, Progress, ReliefBasis, ReliefSettings, Tiling, press_painted,
+    press_reusing,
 };
 use rayon::prelude::*;
 
@@ -33,6 +34,10 @@ pub struct ReliefTask {
     /// The basis a run before this one kept for this very mesh, if any; the press checks
     /// that it still fits and builds a new one where it does not.
     pub basis: Option<Arc<ReliefBasis>>,
+    /// The model's hollow as the run took it, carried onto the pressed surface.
+    pub hollow: ModelHollow,
+    /// Where the model stands once its size is pressed in: its placement less scale and stretch.
+    pub stood: Transform,
 }
 
 /// Everything one relief run needs.
@@ -65,6 +70,10 @@ pub struct Pressed {
     /// What the press stood on, for the window to keep while another picture may follow;
     /// a painted press stands on none.
     pub basis: Option<Arc<ReliefBasis>>,
+    /// The hollow the run took, which the model must still hold for this to land.
+    pub took: ModelHollow,
+    /// That hollow carried onto the pressed surface, its shell kept or cut again.
+    pub hollowed: Rehollowed,
 }
 
 /// How a relief run ended.
@@ -120,6 +129,8 @@ pub fn relief_task_of(object: &SceneObject, brushing: bool) -> ReliefTask {
         up: object.transform.rotation.inverse() * Vec3::Z,
         painted: painting(object, brushing).cloned(),
         basis: None,
+        hollow: object.hollow.clone(),
+        stood: object.transform.without_size(),
     }
 }
 
@@ -179,12 +190,16 @@ fn pressed(
         }
         (ReliefSource::Mapped, ..) => anyhow::bail!(tr!("job-relief-no-texture")),
     };
+    let carried = (&task.hollow, task.sizing);
+    let hollowed = rehollowed(&relief.mesh, carried, task.stood, cancel, task.taken.id)?;
     Ok(Pressed {
         taken: task.taken.clone(),
         shaped: Shaped::of(Arc::new(relief.mesh)),
         coarsened: relief.coarsened,
         depth_mm: settings.amplitude_mm,
         basis,
+        took: task.hollow.clone(),
+        hollowed,
     })
 }
 

@@ -683,7 +683,7 @@ fn cuts_carried_onto_a_pressed_surface_stand_where_they_printed_and_the_model_is
     );
     hollow.take(shell(placed.unturned(), HollowSettings::default()));
 
-    let carried = hollow.carried_onto(&lid, &bvh, placed.sizing().linear());
+    let carried = hollow.carried_onto(&lid, &bvh, placed.sizing());
 
     // With the doubling pressed into the mesh, own space is plate space: the click's
     // point and the sizes asked for on the plate come back as they were.
@@ -714,11 +714,34 @@ fn a_support_hole_carried_onto_a_pressed_surface_keeps_the_lift_its_supports_gav
     });
     let (lid, bvh) = (lid(), Bvh::build(&lid()));
 
-    let carried = hollow.carried_onto(&lid, &bvh, placed.sizing().linear());
+    let carried = hollow.carried_onto(&lid, &bvh, placed.sizing());
 
     let lift_mm = carried.drains()[0].lift_mm;
     assert!(
         (lift_mm - 0.5).abs() < 1e-5,
         "the 0.25 mm measured on the supports, doubled, not one measured on the model, got {lift_mm}"
+    );
+}
+
+#[test]
+fn a_hollow_stands_as_its_clone_and_not_as_one_rebuilt_or_cut_since() {
+    let mut hollow = ModelHollow::default();
+    hollow.take(shell(Mat3::IDENTITY, HollowSettings::default()));
+    let took = hollow.clone();
+
+    let mut rebuilt = took.clone();
+    rebuilt.take(shell(Mat3::IDENTITY, HollowSettings::default()));
+    let mut blocked = took.clone();
+    blocked.place_blocker(
+        ModelHollow::blocker_at(Vec3::ZERO, 4.0, Transform::default())
+            .expect("the placement inverts"),
+    );
+
+    assert!(hollow.stands_as(&took), "the same shell and cuts");
+    assert!(!rebuilt.stands_as(&took), "a shell built again is another");
+    assert!(!blocked.stands_as(&took), "a blocker put on since");
+    assert!(
+        !ModelHollow::default().stands_as(&took),
+        "a solid is not a hollow"
     );
 }

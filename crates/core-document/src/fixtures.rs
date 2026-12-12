@@ -6,6 +6,7 @@ use std::sync::Arc;
 use core_edit::ObjectId;
 use core_engine::project::{Project, load};
 use core_geometry::{Mesh, Transform, Vec3, cuboid};
+use core_volume::HollowMode;
 
 /// A project of version 4, before ids, holding one model named "cube".
 const CUBE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/cube.encrust");
@@ -28,6 +29,72 @@ pub fn cube_of(side_mm: f32) -> Project {
     object.transform = Transform::default();
     object.hollow.built = None;
     project
+}
+
+/// [`cube`]'s plate with its cube hollowed to a 2 mm wall at the finest precision.
+pub fn hollow_cube() -> crate::Document {
+    hollow_cube_as(HollowMode::Internal, false)
+}
+
+/// [`hollow_cube`] hollowed by `mode`, its cavity opened through the floor where `open_floor`.
+pub fn hollow_cube_as(mode: HollowMode, open_floor: bool) -> crate::Document {
+    let mut document = crate::Document::from_project(cube());
+    crate::apply(
+        &mut document,
+        &hollowing(ObjectId(1), mode, open_floor),
+        core_volume::Cancel::never(),
+    )
+    .expect("the cube has room for a 2 mm wall");
+    document
+}
+
+/// The edit hollowing `object` by `mode` to a 2 mm wall at the finest precision, opened through
+/// the floor where `open_floor`.
+pub fn hollowing(object: ObjectId, mode: HollowMode, open_floor: bool) -> core_edit::Edit {
+    core_edit::Edit::Hollow {
+        object,
+        settings: core_engine::project::HollowState {
+            thickness_mm: 2.0,
+            mode,
+            precision: 1.0,
+            infill_on: false,
+            infill: core_volume::InfillSettings::default(),
+            open_floor,
+            solid_under_mm: None,
+        },
+        keep_solid: Vec::new(),
+        keep_solid_reach_mm: None,
+    }
+}
+
+/// The cavity object `id` saves, mm³, `None` while it is solid.
+pub fn cavity_mm3_of(document: &crate::Document, id: ObjectId) -> Option<f32> {
+    let (state, _) = document.object(id)?;
+    state.hollow.built.as_ref().map(|built| built.cavity_mm3)
+}
+
+/// How many faces of object `id`'s cavity stand outside its model, off its surface: a skin left
+/// across a cut through the wall, which an opened cavity has none of.
+pub fn cavity_faces_outside(document: &crate::Document, id: ObjectId) -> usize {
+    // Further off the model than the engine's rounding leaves the rim of an opening.
+    const OFF_MM: f32 = 1e-3;
+    let (state, meshes) = document.object(id).expect("the object is on the plate");
+    let (Some(built), Some(shell)) = (&state.hollow.built, &meshes.shell) else {
+        return 0;
+    };
+    let bvh = core_geometry::Bvh::build(&meshes.source);
+    shell.faces[built.cavity_faces.clone()]
+        .iter()
+        .filter(|face| {
+            let middle = face
+                .iter()
+                .map(|at| shell.vertices[*at as usize])
+                .sum::<Vec3>()
+                / 3.0;
+            bvh.closest_within(middle, OFF_MM).is_none()
+                && core_geometry::winding_number(&meshes.source, middle) < 0.5
+        })
+        .count()
 }
 
 /// The top face alone of a cube `side_mm` on a side standing at the origin: a sheet that

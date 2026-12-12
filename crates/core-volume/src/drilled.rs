@@ -129,7 +129,7 @@ impl Drilled {
                 cavity: None,
             });
         };
-        let (mesh, cavity) = cavity_last(left, source, cavity);
+        let (mesh, cavity) = cavity_last(left, source, (cavity, Unmatched::Own));
         Ok(Self {
             mesh: Arc::new(mesh),
             cavity: Some(cavity),
@@ -137,9 +137,22 @@ impl Drilled {
     }
 }
 
+/// Where a face of `drilled` on none of `source` goes in [`cavity_last`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unmatched {
+    /// A bore cut through the model: its own.
+    Own,
+    /// A wall standing in a cavity a combination joined: the inside's.
+    Cavity,
+}
+
 /// `drilled` laid out as `source` is: its own faces, then those on `source`'s `cavity`, then
 /// those on the infill after it; with the cavity's range.
-fn cavity_last(drilled: Mesh, source: &Mesh, cavity: Range<usize>) -> (Mesh, Range<usize>) {
+pub(crate) fn cavity_last(
+    drilled: Mesh,
+    source: &Mesh,
+    (cavity, unmatched): (Range<usize>, Unmatched),
+) -> (Mesh, Range<usize>) {
     let bvh = Bvh::build(source);
     let part: Vec<u8> = drilled
         .faces
@@ -153,6 +166,7 @@ fn cavity_last(drilled: Mesh, source: &Mesh, cavity: Range<usize>) -> (Mesh, Ran
             match bvh.closest_within(middle, ON_CAVITY_MM) {
                 Some(on) if on.face >= cavity.end => 2,
                 Some(on) if on.face >= cavity.start => 1,
+                None if unmatched == Unmatched::Cavity => 1,
                 _ => 0,
             }
         })

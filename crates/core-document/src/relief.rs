@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use core_edit::{Edit, ObjectId};
-use core_geometry::{Bvh, Heightmap, Mat3, Mesh, Region, Scalar, Vec3, transform_mesh};
+use core_geometry::{Bvh, Heightmap, Mesh, Region, Scalar, Vec3, transform_mesh};
 use core_mesh_io::decode_picture;
 use core_volume::{
     AngleMask, Cancel, Relief, ReliefBasis, ReliefSettings, Tiling, VolumeError,
@@ -146,13 +146,10 @@ pub(crate) fn apply_relief(
     asked.settings.mask.up = transform.rotation.inverse() * Vec3::Z;
     let painted = Some(&state.relief_painted).filter(|region| !region.is_empty());
     let done = relieved(&sized, &asked, painted, cancel, id)?;
-    let stood = core_geometry::Transform {
-        scale: Vec3::ONE,
-        stretch: Mat3::IDENTITY,
-        ..transform
-    };
-    let carried = (&hollow, transform.sizing().linear());
+    let stood = transform.without_size();
+    let carried = (&hollow, transform.sizing());
     let hollowed = rehollowed(&done.mesh, carried, stood, cancel, id)?;
+    let cavity = hollowed.through;
     document.reshape(id, done.mesh);
     document.set_transform(id, stood);
     hollowed.lay_on(document, id);
@@ -162,6 +159,7 @@ pub(crate) fn apply_relief(
         report: Report::Relieved {
             voxel_mm: done.voxel_mm,
             coarsened: done.coarsened,
+            cavity,
         },
     })
 }

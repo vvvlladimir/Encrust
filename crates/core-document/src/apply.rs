@@ -10,7 +10,7 @@ use crate::cut::{CutAsked, CutModel, cut, pieces};
 use crate::document::Document;
 use crate::drain::apply_drains;
 use crate::error::ApplyError;
-use crate::hollow::apply_hollow;
+use crate::hollow::{CavityThrough, apply_hollow};
 use crate::label::{LabelAsked, apply_label};
 use crate::line_cut::{LineAsked, apply_cut_along};
 use crate::orient::{OrientAsked, apply_orient};
@@ -88,9 +88,14 @@ pub enum Report {
     Combined {
         /// The lattice it was sampled on, mm, where an object was not an exact solid.
         voxel_mm: Option<Scalar>,
+        /// What became of the cavities of the objects it keeps; `None` where all were solid.
+        cavity: Option<CavityThrough>,
     },
     /// A label was written on an object.
-    Labelled,
+    Labelled {
+        /// What became of its cavity; `None` for a solid object.
+        cavity: Option<CavityThrough>,
+    },
     /// An object's mesh was repaired.
     Repaired {
         mended: core_geometry::Mended,
@@ -105,6 +110,8 @@ pub enum Report {
         voxel_mm: Scalar,
         /// Whether the memory budget made the lattice coarser than precision asked for.
         coarsened: bool,
+        /// What became of its cavity; `None` for a solid object.
+        cavity: Option<CavityThrough>,
     },
     /// An object was hollowed, the numbers kept as its own.
     Hollowed {

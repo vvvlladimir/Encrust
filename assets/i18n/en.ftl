@@ -1258,7 +1258,11 @@ job-thread-stopped-split = the splitting thread stopped without finishing
 job-thread-stopped-measure-walk = the measuring thread stopped without finishing
 job-thread-stopped-plugs = the thread cutting the plugs stopped without finishing
 job-thread-stopped-drill = the thread cutting the holes stopped without finishing
+job-thread-stopped-text = the lettering thread stopped without finishing
 job-model-changed = { $name } changed while it was being worked on, so the result was dropped
+# Said after a relief, text or combination on a hollow model.
+cavity-kept = The cavity was kept as it was cut.
+cavity-cut-again = The cavity was cut again, because the model is a mould, has an open floor or was resized after it was hollowed.
 
 ## app_menu.rs
 # The menu macOS shows under the app's name; its rows use the words macOS gives them.

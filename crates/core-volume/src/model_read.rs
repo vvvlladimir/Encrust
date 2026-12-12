@@ -91,7 +91,7 @@ impl ModelRead {
 }
 
 /// The faces `range` of `mesh` as a mesh of their own, turned over when `flip`.
-fn faces_of(mesh: &Mesh, range: Range<usize>, flip: bool) -> Mesh {
+pub(crate) fn faces_of(mesh: &Mesh, range: Range<usize>, flip: bool) -> Mesh {
     let mut index: FastMap<u32, u32> = FastMap::default();
     let mut vertices = Vec::new();
     let mut corner = |at: u32| {

@@ -24,6 +24,7 @@ mod relief;
 mod repair;
 mod send;
 mod split;
+mod stamp;
 mod trapped;
 mod worker;
 
@@ -81,6 +82,7 @@ pub use relief::{
 pub use repair::{RepairJob, RepairOutcome, RepairRequest, Repaired};
 pub use send::{Action, SendJob, SendOutcome, SendRequest};
 pub use split::{SplitJob, SplitOutcome, SplitRequest, spawn_split};
+pub use stamp::{StampJob, StampOutcome, StampRequest};
 pub use trapped::{Pockets, TrapJob, TrapOutcome, TrapRequest, TrapTask, trap_tasks};
 pub use worker::{Counted, Worker, spawn};
 
