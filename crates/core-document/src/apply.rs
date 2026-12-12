@@ -1,4 +1,4 @@
-use core_edit::{Edit, ObjectId, Room};
+use core_edit::{Edit, ObjectId};
 use core_engine::project::hollow_of;
 use core_geometry::{Mesh, Scalar, Transform, Vec3};
 use core_joint::{Fit, JointError};
@@ -309,35 +309,11 @@ pub fn apply(
         | Edit::Plugs { .. }
         | Edit::Supports { .. }
         | Edit::MergeSupports { .. } => apply_to_the_surface(document, edit, cancel),
-        Edit::Arrange {
-            low_mm,
-            plate_mm,
-            clearance_mm,
-        } => {
-            let room = Room {
-                low_mm,
-                plate_mm,
-                clearance_mm,
-            };
-            apply_arrange(document, &room, cancel)
-        }
-        Edit::MakeRoom {
-            ref objects,
-            ref among,
-            room,
-        } => apply_make_room(document, (objects, among.as_deref()), &room, cancel),
-        Edit::ClearTheWay { room } => apply_clear_the_way(document, &room, cancel),
-        Edit::Copy {
-            object,
-            mirror,
-            room,
-        } => apply_copy(document, object, mirror, &room, cancel),
-        Edit::Array {
-            object,
-            columns,
-            rows,
-            room,
-        } => apply_array(document, object, (columns, rows), &room, cancel),
+        Edit::Arrange { .. }
+        | Edit::MakeRoom { .. }
+        | Edit::ClearTheWay { .. }
+        | Edit::Copy { .. }
+        | Edit::Array { .. } => apply_placing(document, edit, cancel),
         Edit::Orient { object, .. } => {
             let asked = OrientAsked::of(edit).ok_or(ApplyError::NoObject(object))?;
             apply_orient(document, object, &asked, cancel)
@@ -348,6 +324,31 @@ pub fn apply(
         | Edit::Mirror { object, .. } => apply_placement(document, object, edit, cancel),
         Edit::Delete { object } => delete(document, object),
         Edit::Duplicate { object, offset_mm } => duplicate(document, object, offset_mm),
+    }
+}
+
+/// Lays out the plate, makes room, clears the way, copies or arrays as `edit` says, in its room.
+fn apply_placing(
+    document: &mut Document,
+    edit: &Edit,
+    cancel: Cancel<'_>,
+) -> Result<Applied, ApplyError> {
+    let room = edit.room().ok_or(ApplyError::NoObject(ObjectId::UNSET))?;
+    match *edit {
+        Edit::MakeRoom {
+            ref objects,
+            ref among,
+            ..
+        } => apply_make_room(document, (objects, among.as_deref()), &room, cancel),
+        Edit::ClearTheWay { .. } => apply_clear_the_way(document, &room, cancel),
+        Edit::Copy { object, mirror, .. } => apply_copy(document, object, mirror, &room, cancel),
+        Edit::Array {
+            object,
+            columns,
+            rows,
+            ..
+        } => apply_array(document, object, (columns, rows), &room, cancel),
+        _ => apply_arrange(document, &room, cancel),
     }
 }
 

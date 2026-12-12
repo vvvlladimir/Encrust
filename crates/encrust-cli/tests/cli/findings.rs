@@ -8,9 +8,8 @@ use serde_json::Value;
 
 use crate::support::*;
 
-/// A box 4 x 4 mm, standing on nothing from 5 mm up and centred at (15, 15.5), beside a
-/// block on the plate that holds the stack up: the two over the middle of the test panel, so
-/// they land where they are drawn.
+/// A box 4 x 4 mm, floating from 5 mm up and centred at (15, 15.5), beside a block holding the
+/// stack up: the two over the middle of the test panel, so they land where they are drawn.
 fn island_beside_a_block(name: &str) -> PathBuf {
     write_boxes_stl(
         name,

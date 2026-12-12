@@ -350,3 +350,24 @@ fn the_placing_edits_written_by_hand_read_with_the_window_clearance() {
         }
     );
 }
+
+#[test]
+fn an_arrange_works_in_the_room_its_loose_fields_name_and_a_move_in_none() {
+    let arrange = Edit::Arrange {
+        low_mm: [5.0, 0.0],
+        plate_mm: [140.0, 80.0],
+        clearance_mm: 2.0,
+    };
+    let room = Room {
+        low_mm: [5.0, 0.0],
+        plate_mm: [140.0, 80.0],
+        clearance_mm: 2.0,
+    };
+    let moved = Edit::Move {
+        object: ObjectId(1),
+        by_mm: Vec3::X,
+    };
+    assert_eq!(arrange.room(), Some(room));
+    assert_eq!(Edit::ClearTheWay { room }.room(), Some(room));
+    assert_eq!(moved.room(), None);
+}

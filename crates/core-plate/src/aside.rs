@@ -4,9 +4,8 @@ use crate::arrange::{ArrangeSettings, Placed, PlateArea};
 use crate::mask::Footprint;
 use crate::place::place_within;
 
-/// Where each of `aside`, by the index it is given with, which found no room on `area`, stands
-/// past its right edge instead, clear of `standing` and of one another; one even that strip
-/// cannot hold is missing.
+/// Where each of `aside`, which found no room on `area`, stands instead: past its right edge,
+/// clear of `standing` and of one another, by index; one even that strip cannot hold is missing.
 pub(crate) fn set_aside(
     standing: &[&Footprint],
     aside: &[(usize, &Footprint)],

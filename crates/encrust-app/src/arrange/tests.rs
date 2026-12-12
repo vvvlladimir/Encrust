@@ -344,3 +344,24 @@ fn a_model_landing_on_another_moves_to_free_room_and_the_other_stays() {
         "beside it, 20 mm and 3 mm off with a cell for rounding, moved {moved}"
     );
 }
+
+#[test]
+fn a_clearing_in_a_named_room_moves_what_is_past_even_the_stand_in_plate() {
+    // The agents' edit names its room, so a plate with no printer behind it still counts.
+    let boxes = [
+        (Vec3::new(20.0, 20.0, 0.0), Vec3::new(40.0, 40.0, 10.0)),
+        (Vec3::new(140.0, 20.0, 0.0), Vec3::new(160.0, 40.0, 10.0)),
+    ];
+    let mut by_button = crate::scene::fixtures::scene_of_boxes(&boxes);
+    let mut by_edit = crate::scene::fixtures::scene_of_boxes(&boxes);
+    let plate = BuildPlate::default();
+    clear_the_way(&mut by_button, &plate, &[], 3.0);
+    clear_the_way_in(&mut by_edit, &plate, &[], (3.0, true));
+    let far_edge = |scene: &Scene| (scene.objects()[1].world_bounds()).map(|bounds| bounds.maxs.x);
+    assert_eq!(far_edge(&by_button), Some(160.0), "the button leaves it");
+    let moved = far_edge(&by_edit).expect("the box has bounds");
+    assert!(
+        (moved - 148.0).abs() < 1e-3,
+        "the edit brings it to the 150 mm plate less its 2 mm margin, got {moved}"
+    );
+}

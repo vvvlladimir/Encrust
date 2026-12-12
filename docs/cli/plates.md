@@ -4,7 +4,7 @@ Part of [the command line](../cli.md).
 
 Several models go on one plate. Each model opened from a file lands as the window opens it:
 over the middle of the usable plate, then on the free room nearest, one after another
-(ADR 0487). So a plate point a flag takes, `--cut`, `--drain-at` or `--mark`, is where the
+(ADR 0489). So a plate point a flag takes, `--cut`, `--drain-at` or `--mark`, is where the
 model landed, which the report gives; `--move` and a plate file's `position` place it after.
 `--arrange` spreads them over the usable plate last, once each stands on its supports, biggest
 first with their supports' footprint, and turns one longer than the plate about the vertical by
@@ -15,7 +15,7 @@ plate, as the window's Position panel does; `--mirror x|y|z` mirrors it where it
 `--move X,Y,Z` moves it by that much once placed. As the window's Duplicate, mirrored copy and
 Array make them, `--copies N` prints N more of it, each beside it and then on the free room
 nearest; `--mirror-copy x|y|z` lays a mirrored copy so; `--array 3x2` lays a grid of 3 columns
-and 2 rows, the model in the first cell (ADR 0459, 0487). `--center` and a `--drain-at` point
+and 2 rows, the model in the first cell (ADR 0459, 0489). `--center` and a `--drain-at` point
 aim at one model, so they are refused for several; `--drain-at auto` drains each model on its
 own:
 

@@ -159,7 +159,7 @@ fn lifted_cubes_keep_clear_of_each_other_and_of_the_others_supports() {
 
     arrange_on(&mut document, 100.0);
 
-    // Supports may overlap supports (ADR 0486); a cube keeps clear of the other cube and of
+    // Supports may overlap supports (ADR 0488); a cube keeps clear of the other cube and of
     // everything under it.
     let (cubes, standing): (Vec<Aabb>, Vec<Aabb>) = (1..=2)
         .map(|id| {

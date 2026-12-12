@@ -1,4 +1,4 @@
-# 0486. Land a model on free room, keep the plugs laid, and let Arrange score its places
+# 0488. Land a model on free room, keep the plugs laid, and let Arrange score its places
 
 - **Status:** Proposed
 - **Date:** 2026-12-11

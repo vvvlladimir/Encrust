@@ -1,5 +1,5 @@
 //! Placing a few models on a plate others already hold, those others left where they stand
-//! (ADR 0486).
+//! (ADR 0488).
 
 use core_geometry::{Scalar, Transform, Vec2};
 

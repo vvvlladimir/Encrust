@@ -1,5 +1,5 @@
 //! Where the window would stand what the command line lays: each import on free room, copies
-//! beside their model, and what a printer's plate no longer holds back on it (ADR 0487).
+//! beside their model, and what a printer's plate no longer holds back on it (ADR 0489).
 
 use anyhow::{Context, Result};
 use core_document::area_of;

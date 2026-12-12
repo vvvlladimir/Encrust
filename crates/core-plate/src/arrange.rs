@@ -78,7 +78,7 @@ pub struct Arranged {
 }
 
 /// Footprints are bitmaps so concave models nest without a polygon boolean (ADR 0088); what
-/// fits nowhere is set aside past the plate (ADR 0486).
+/// fits nowhere is set aside past the plate (ADR 0488).
 pub fn arrange(footprints: &[Footprint], area: PlateArea, settings: &ArrangeSettings) -> Arranged {
     let mut arranged = best_packing(footprints, area, settings);
     if arranged.left_out.is_empty() {
@@ -166,6 +166,23 @@ fn pack(
     let corner_of = |(x, y): Cells| {
         area.low_mm + Vec2::new((x + shift.0) as Scalar, (y + shift.1) as Scalar) * cell_mm
     };
+    let placed = placed_at(packed, footprints, corner_of);
+    left_out.sort_unstable();
+    let arranged = Arranged {
+        placed,
+        left_out,
+        aside: Vec::new(),
+    };
+    (arranged, pile.0 * pile.1)
+}
+
+/// Each of `packed` moved from where its footprint stands to the corner `corner_of` gives its
+/// cell, turned where it was laid turned, by index.
+fn placed_at(
+    packed: Vec<Packed>,
+    footprints: &[Footprint],
+    corner_of: impl Fn(Cells) -> Vec2,
+) -> Vec<Placed> {
     let mut placed: Vec<Placed> = (packed.into_iter())
         .map(|one| Placed {
             index: one.index,
@@ -178,13 +195,7 @@ fn pack(
         })
         .collect();
     placed.sort_by_key(|placed| placed.index);
-    left_out.sort_unstable();
-    let arranged = Arranged {
-        placed,
-        left_out,
-        aside: Vec::new(),
-    };
-    (arranged, pile.0 * pile.1)
+    placed
 }
 
 /// Lays `footprints` largest first into the near left corner of a plate `inner` cells across,

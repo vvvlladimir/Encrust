@@ -216,7 +216,7 @@ pub fn learn_printer_names(machine: &mut crate::state::Machine) {
 }
 
 /// Stands the plate on a new build volume: each model stays where it is, and what the new
-/// plate no longer holds moves to the free place nearest it (#295, ADR 0486).
+/// plate no longer holds moves to the free place nearest it (#295, ADR 0488).
 fn stand_on(window: &mut Window, plate: BuildPlate) {
     window.doc.plate = plate;
     let (scene, plate) = (&mut window.doc.scene, &window.doc.plate);

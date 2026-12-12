@@ -83,8 +83,7 @@ pub(super) fn shaped(
 }
 
 /// Each entry imported, landed as the window opens it where `land`, then mended, repaired, placed
-/// and pressed by its flags' edits, as `slice` and `inspect` take it; `with_shells` lists its
-/// shells as import leaves it.
+/// and pressed by its flags' edits; `with_shells` lists its shells as import leaves it.
 pub(crate) fn placed_by_edits(
     entries: &[(PathBuf, Shaping)],
     (profile, chosen): (&ProfileArgs, &Chosen),

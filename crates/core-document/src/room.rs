@@ -1,5 +1,5 @@
 //! Making room on a plate as the window does, for every front end: what stands astray or meets
-//! another, where a copy and a grid of copies go (ADR 0486, 0487, `docs/design/arranging.md`).
+//! another, where a copy and a grid of copies go (ADR 0488, 0489, `docs/design/arranging.md`).
 
 use core_edit::Room;
 use core_geometry::{Scalar, Vec2, Vec3};
@@ -76,7 +76,7 @@ pub struct Cleared {
 }
 
 /// Moves every one of `astray` and the smaller of each of `meeting`, to the free place nearest
-/// it, the rest left; where one finds no room, packs the plate instead (ADR 0418, 0486).
+/// it, the rest left; where one finds no room, packs the plate instead (ADR 0418, 0488).
 pub fn clear_the_way(
     standing: &mut [Standing<'_>],
     (astray, meeting): (&[usize], &[[usize; 2]]),

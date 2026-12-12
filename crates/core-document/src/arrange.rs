@@ -127,7 +127,7 @@ pub fn spread(
 }
 
 /// Moves only `moving` of `standing`, each turned the least where no slide fits, to the free
-/// place nearest where it stands; the rest stay, and none of the plate is packed (ADR 0486).
+/// place nearest where it stands; the rest stay, and none of the plate is packed (ADR 0488).
 pub fn make_room(
     standing: &mut [Standing<'_>],
     moving: &[usize],

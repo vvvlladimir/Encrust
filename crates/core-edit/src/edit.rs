@@ -224,7 +224,7 @@ pub enum Edit {
         clearance_mm: Scalar,
     },
     /// Stands each of `objects` on the free room nearest it, the rest staying, as the window
-    /// lands an import or a copy (ADR 0487).
+    /// lands an import or a copy (ADR 0489).
     MakeRoom {
         objects: Vec<ObjectId>,
         /// What already stands on the plate, the rest not yet there; every object where unset.
@@ -355,6 +355,26 @@ impl Edit {
             | Self::Orient { object, .. }
             | Self::Supports { object, .. }
             | Self::MergeSupports { object, .. } => Some(*object),
+        }
+    }
+
+    /// The usable area and clearance a placing edit works in; `None` for every other edit.
+    pub fn room(&self) -> Option<Room> {
+        match *self {
+            Self::Arrange {
+                low_mm,
+                plate_mm,
+                clearance_mm,
+            } => Some(Room {
+                low_mm,
+                plate_mm,
+                clearance_mm,
+            }),
+            Self::MakeRoom { room, .. }
+            | Self::ClearTheWay { room }
+            | Self::Copy { room, .. }
+            | Self::Array { room, .. } => Some(room),
+            _ => None,
         }
     }
 }

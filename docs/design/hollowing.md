@@ -338,7 +338,7 @@ rim. `laid_beside` stands a plug on that flat end in a row past the model, for t
 and the CLI alike; the window then moves each to the spot nearest that clears every model,
 support, raft and plug already down by the plugs' spacing, inside the plate's margin while
 there is room (`core_plate::place`), set aside past the plate's right edge and reported
-where there is none. The window cuts on a worker the plugs `plugs_kept` does not keep (ADR 0486) whenever
+where there is none. The window cuts on a worker the plugs `plugs_kept` does not keep (ADR 0488) whenever
 a model's holes, wall or gap differ from what they were last laid for — one cut a
 model at a time, none during a drag, from the boxes round each hole last read while the
 Drain tool is open — and lays them into the edit that changed them, a tool's value

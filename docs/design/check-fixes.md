@@ -53,7 +53,7 @@ the piece. A neck with no underside clear of the plate is left to the hand.
 
 Every model past the usable area moves, and of each meeting pair the smaller unless the other
 is already moving. They go largest first to the nearest place clear of the rest by
-`place`, on their footprints, so a model nests into another's concave side (ADR 0486).
+`place`, on their footprints, so a model nests into another's concave side (ADR 0488).
 
 A model no slide fits is first turned about the vertical by the least turn that does; one with
 no clear place left has the whole plate packed instead (ADR 0418).

@@ -1,5 +1,5 @@
 //! `--mirror`, `--move`, `--copies`, `--mirror-copy` and `--array`: the window's Position
-//! moves, Duplicate and Array, each an edit of the project written (ADR 0459, 0487).
+//! moves, Duplicate and Array, each an edit of the project written (ADR 0459, 0489).
 
 use core_engine::project::{Project, load};
 use core_geometry::Transform;

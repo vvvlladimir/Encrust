@@ -1,6 +1,6 @@
 //! The window's Position moves the other placing flags leave out: a mirror, a move by a
 //! distance, copies, a mirrored copy and a grid, each an edit `stage/placed.rs` makes (ADR 0459,
-//! 0487).
+//! 0489).
 
 use core_edit::Axis;
 use core_geometry::Vec3;

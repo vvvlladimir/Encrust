@@ -1,7 +1,7 @@
 use crate::mask::{Footprint, Mask};
 
 /// What packing has laid on the plate, in cells: where models stand, and where anything does.
-/// A model keeps clear of everything, supports only of models (ADR 0486).
+/// A model keeps clear of everything, supports only of models (ADR 0488).
 #[derive(Debug, Clone)]
 pub(crate) struct Occupied {
     models: Mask,

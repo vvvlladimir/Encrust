@@ -1,7 +1,7 @@
 # 0088. Pack the plate as a bitmap, into the corner, and centre the block
 
 - **Status:** Accepted; supports left out of a footprint is superseded by 0256, first-fit into the
-  corner by 0486's pile score and quarter turn
+  corner by 0488's pile score and quarter turn
 - **Date:** 2026-09-24
 
 ## Context

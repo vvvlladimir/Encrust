@@ -1,55 +1,54 @@
 //! The placing edits as the window carries them out: each made at once, through the same core
-//! rules the command line applies them by (ADR 0487).
+//! rules the command line applies them by (ADR 0489).
 
 use core_edit::{Edit, ObjectId, Room};
 use printer_profiles::PlateInset;
 
-use crate::arrange::{arrange_plate, clear_the_way, copies_of, lay_out_array, make_room_at};
+use crate::arrange::{arrange_plate, clear_the_way_in, copies_of, lay_out_array, make_room_at};
+use crate::i18n::tr;
 use crate::panels::Window;
 use crate::plate::BuildPlate;
+use crate::status::Status;
 
 /// Carries out an arrange, a clearing, a copy, a grid or a making of room at once, answering
-/// `None`; refused where the window's own button ends in an error.
+/// `None`; refused where the command line's edit would be.
 pub(super) fn start_arrange(window: &mut Window, edit: &Edit) -> Result<Option<ObjectId>, String> {
-    let room = match *edit {
-        Edit::Arrange {
-            low_mm,
-            plate_mm,
-            clearance_mm,
-        } => Room {
-            low_mm,
-            plate_mm,
-            clearance_mm,
-        },
-        Edit::MakeRoom { room, .. }
-        | Edit::ClearTheWay { room }
-        | Edit::Copy { room, .. }
-        | Edit::Array { room, .. } => room,
-        _ => return Ok(None),
+    let Some(room) = edit.room() else {
+        return Ok(None);
     };
     let plate = plate_of(window, &room);
+    let Some(status) = placed(window, &plate, edit, &room) else {
+        return Ok(None);
+    };
+    let refused = status.is_error().then(|| status.text());
+    window.machine.status = status;
+    refused.map_or(Ok(None), Err)
+}
+
+/// What `edit` makes of the window's scene on `plate`: the status to show, if any.
+fn placed(window: &mut Window, plate: &BuildPlate, edit: &Edit, room: &Room) -> Option<Status> {
     let scene = &mut window.doc.scene;
-    let status = match *edit {
+    let covers_nothing = || Status::Error(tr!("arrange-no-footprint"));
+    match *edit {
         Edit::MakeRoom {
             ref objects,
             ref among,
             ..
-        } => {
-            make_room_at(
-                scene,
-                &plate,
-                (objects, among.as_deref()),
-                room.clearance_mm,
-            );
-            return Ok(None);
-        }
+        } => make_room_at(scene, plate, (objects, among.as_deref()), room.clearance_mm)
+            .err()
+            .map(|_| covers_nothing()),
         Edit::ClearTheWay { .. } => {
             let pairs = window.doc.meeting.pairs(scene);
-            clear_the_way(scene, &plate, &pairs, room.clearance_mm)
+            Some(clear_the_way_in(
+                scene,
+                plate,
+                &pairs,
+                (room.clearance_mm, true),
+            ))
         }
         Edit::Copy { object, mirror, .. } => {
-            copies_of(scene, &plate, &[object], (mirror, room.clearance_mm));
-            return Ok(None);
+            let copies = copies_of(scene, plate, &[object], (mirror, room.clearance_mm));
+            copies.is_empty().then(covers_nothing)
         }
         Edit::Array {
             object,
@@ -57,14 +56,12 @@ pub(super) fn start_arrange(window: &mut Window, edit: &Edit) -> Result<Option<O
             rows,
             ..
         } => {
-            lay_out_array(scene, &plate, object, ((columns, rows), room.clearance_mm));
-            return Ok(None);
+            let grid = ((columns, rows), room.clearance_mm);
+            let copies = lay_out_array(scene, plate, object, grid);
+            (copies.is_empty() && columns * rows > 1).then(covers_nothing)
         }
-        _ => arrange_plate(scene, &plate, room.clearance_mm),
-    };
-    let refused = status.is_error().then(|| status.text());
-    window.machine.status = status;
-    refused.map_or(Ok(None), Err)
+        _ => Some(arrange_plate(scene, plate, room.clearance_mm)),
+    }
 }
 
 /// The window's plate with the usable area `room` names.

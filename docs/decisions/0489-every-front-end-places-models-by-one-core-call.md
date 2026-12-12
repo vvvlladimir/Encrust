@@ -1,11 +1,11 @@
-# 0487. Place models by one core call from the window, the command line and the agents
+# 0489. Place models by one core call from the window, the command line and the agents
 
 - **Status:** Proposed
 - **Date:** 2026-12-12
 
 ## Context
 
-ADR 0486 settled where a model lands, but each front end still carried the rules itself. The
+ADR 0488 settled where a model lands, but each front end still carried the rules itself. The
 window kept them in `encrust-app/src/arrange.rs`: Move to free space, a copy beside its model,
 an import landing in the middle, the models a new printer's plate no longer holds, the Array.
 The command line had its own clearing in `stage/room.rs`, which put a model's supports on the
@@ -27,7 +27,8 @@ whichever rule the path it took had.
   so that models opened together land one after another, as the window opens them.
 - The command line does what the window does:
   - every model it opens from a file lands over the middle of the usable area and then on the
-    free room nearest, `--combine` included;
+    free room nearest; models it combines are joined where their files put them, and the one
+    they make is centred where `--center` asks;
   - `--copies` makes `Copy` edits;
   - a recipe's `only_in_the_way` is `ClearTheWay`;
   - a project sliced on another printer brings back what that printer's plate no longer holds;

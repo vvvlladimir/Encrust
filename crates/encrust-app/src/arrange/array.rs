@@ -1,4 +1,4 @@
-//! The Array button: copies of a model in a grid over the middle of the plate (ADR 0486).
+//! The Array button: copies of a model in a grid over the middle of the plate (ADR 0488).
 
 use core_document::array_cells;
 use core_geometry::Scalar;
@@ -8,7 +8,7 @@ use crate::plate::BuildPlate;
 use crate::scene::{ObjectId, Scene};
 
 /// Lays `columns` by `rows` cells of model `id` with its supports, the model in the first,
-/// `clearance_mm` apart at least, as `Edit::Array` does (ADR 0486, 0487).
+/// `clearance_mm` apart at least, as `Edit::Array` does (ADR 0488, 0489).
 pub fn lay_out_array(
     scene: &mut Scene,
     plate: &BuildPlate,
@@ -33,7 +33,7 @@ pub fn lay_out_array(
     let copies: Vec<ObjectId> = (cells.copies_mm.iter())
         .filter_map(|by_mm| scene.duplicate(id, *by_mm))
         .collect();
-    make_room_at(scene, plate, (&copies, None), clearance_mm);
+    let _ = make_room_at(scene, plate, (&copies, None), clearance_mm);
     copies
 }
 
