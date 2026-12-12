@@ -20,7 +20,8 @@ whole-surface fill is Cmd-Shift-click.
   height, typed or a millimetre a press of − or +. Auto-orient keeps that height for a pose
   on supports; nought, or **On the plate**, hands it back to the support profile's lift. On
   the command line, `--lift`; `--center` stands it in the same middle. A model opened from a
-  file starts there too.
+  file starts there too, or, where another model stands there, on the free room nearest it,
+  in the window, on the command line and for an agent alike.
 
 **Prepare for print:** from its row over the plate card — the recipe and the run — and in
 the Edit menu, for the picked models or the whole plate, it runs the steps of the recipe
@@ -167,9 +168,22 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   a model flush with it where that is all the room there is.
 
 **Many models:**
-- **Arrange the plate** automatically, largest model first, clear of a printer's plate inset;
-  a model longer than the plate is turned about the vertical by the least that fits it.
-- **Duplicate**, or lay copies out as an **array** of rows and columns with a gap you set.
+- **Arrange the plate** automatically, largest model first, clear of a printer's plate inset,
+  packed into as small a pile as it finds and turned a quarter about the vertical where that
+  packs tighter; a model longer than the plate is turned about the vertical by the least that
+  fits it. Models keep the gap from each other and from each other's supports and rafts;
+  supports and rafts of two models may overlap. What finds no room is set down past the
+  plate's right edge, never on another model; a plate whose models already all stand clear
+  on it stays as it is rather than lose one.
+- **Picking another printer** keeps every model where it stands; only a model the new plate
+  no longer holds moves, to the free room nearest it, as a project sliced on another printer
+  from the command line does.
+- **Duplicate**, or lay copies out as an **array** of rows and columns: over the middle of a
+  plate the model stands on alone, spread evenly where they fit, else beside the model; a copy
+  with no free room on the plate is set down past its right edge, never on another model. A
+  single copy, mirrored or not, stands beside its model, or on the free room nearest there.
+  Arrange, copies and Move to free space keep models 3 mm apart. On the command line,
+  `--copies`, `--mirror-copy` and `--array` lay them the same way.
   A copy is cut and hollowed once, not once per copy.
 - **Several plates in one project.** Move models between plates, duplicate a plate, slice
   one plate or all of them at once (**File > Slice all N plates**).

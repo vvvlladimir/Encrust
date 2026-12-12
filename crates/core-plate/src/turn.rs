@@ -1,7 +1,7 @@
 use core_geometry::{Quat, Scalar, Transform, Vec2, Vec3, convex_hull, fitting_turn};
 
 use crate::arrange::{ArrangeSettings, PlateArea};
-use crate::spot::Rect;
+use crate::rect::Rect;
 
 /// The least turn about the vertical through its middle fitting a part in `rect` onto `area`
 /// where no slide does; `None` if none needed or none fits. `outline` is read only then.

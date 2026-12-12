@@ -306,3 +306,10 @@ fn a_cut_through_of_two_points_is_too_few() {
         "{error:?}"
     );
 }
+
+#[test]
+fn a_loop_whose_points_all_fall_together_encloses_nothing() {
+    let point = Vec3::new(30.0, 30.0, 11.0);
+    let error = ring_of(&[point; 4]).expect_err("one point four times");
+    assert!(matches!(error, CutLineError::FlatLoop), "{error:?}");
+}

@@ -3,8 +3,8 @@
     reason = "a broken fixture must fail the run loudly"
 )]
 
-use core_geometry::{Mesh, Scalar, Transform, Vec2, Vec3};
-use core_plate::{ArrangeSettings, Footprint, PlateArea, Rect, arrange, nearest_free};
+use core_geometry::{Mesh, Scalar, Transform, Vec2, Vec3, cuboid};
+use core_plate::{ArrangeSettings, Footprint, PlateArea, arrange, place};
 use criterion::{Criterion, criterion_group, criterion_main};
 
 /// A star-shaped footprint: concave, so packing cannot fall back on bounding boxes.
@@ -59,27 +59,32 @@ fn packing(c: &mut Criterion) {
 
 /// A plug asked for in the middle of four hundred models packed too close to take it.
 fn free_spot(c: &mut Criterion) {
-    let taken: Vec<Rect> = (0..20)
+    let settings = ArrangeSettings::default();
+    let model = cuboid(Vec3::ZERO, Vec3::new(8.0, 8.0, 5.0));
+    let mut footprints: Vec<Footprint> = (0..20)
         .flat_map(|row| (0..20).map(move |column| (row, column)))
         .map(|(row, column)| {
-            let min = Vec2::new(30.0 + 12.0 * column as Scalar, 30.0 + 12.0 * row as Scalar);
-            Rect {
-                min,
-                max: min + Vec2::splat(8.0),
-            }
+            let at = Vec3::new(
+                30.0 + 12.0 * column as Scalar,
+                30.0 + 12.0 * row as Scalar,
+                0.0,
+            );
+            Footprint::of(&model, Transform::from_translation(at), settings.cell_mm)
+                .expect("a box has a footprint")
         })
         .collect();
-    let settings = ArrangeSettings::default();
+    let plug = cuboid(Vec3::splat(148.0), Vec3::new(152.0, 152.0, 4.0));
+    footprints.push(
+        Footprint::of(&plug, Transform::default(), settings.cell_mm).expect("a plug has one"),
+    );
+    let plate = PlateArea::whole(Vec2::splat(300.0));
     c.bench_function("nearest free spot among four hundred models", |b| {
         b.iter(|| {
-            nearest_free(
-                Vec2::splat(4.0),
-                &taken,
-                Vec2::splat(150.0),
-                Vec2::splat(300.0),
-                &settings,
-            )
-            .expect("the plate has room round the models")
+            let placed = place(&footprints, &[400], plate, &settings);
+            assert!(
+                placed.left_out.is_empty(),
+                "the plate has room round the models"
+            );
         });
     });
 }

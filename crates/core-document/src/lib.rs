@@ -20,12 +20,16 @@ mod placement;
 mod plate_contents;
 mod relief;
 mod repair;
+mod room;
 mod split;
 mod supports;
 mod surface;
 
 pub use apply::{Applied, PartJoint, Report, apply};
-pub use arrange::{NoFootprint, Spread, Standing, spread, standing_rect, turn_to_fit, turned_by};
+pub use arrange::{
+    NoFootprint, Spread, Standing, footprint_of, footprints_of, make_room, spread, standing_rect,
+    turn_to_fit, turned_by,
+};
 pub use combine::{Made, combined, combined_hollow};
 pub use cut::{CutAsked, CutModel, axis_normal, cut, joinable_cut, pieces};
 pub use document::{Document, ImportedModel};
@@ -54,5 +58,9 @@ pub use placement::{
 pub use plate_contents::mirrored;
 pub use relief::{ReliefAsked, Relieved, press_picture, read_picture, relieved};
 pub use repair::{HandMended, MendAsked, mended, repair_settings, repaired};
+pub use room::{
+    ArrayCells, Cleared, area_of, array_cells, astray_ids, astray_of, beside_mm, clear_the_way,
+    meeting_of, packing_of,
+};
 pub use split::{part_off_at, part_settings};
 pub use supports::{standing_meshes, support_near};

@@ -1,9 +1,13 @@
 //! Spreading the objects of a plate over its area, a model no slide fits turned the least that
 //! does (ADR 0418, `docs/design/document.md`).
 
-use core_edit::ObjectId;
+use std::sync::Arc;
+
+use core_edit::{ObjectId, Room};
 use core_geometry::{BoundingVolume, Mesh, Scalar, Transform, Vec2, placed_aabb};
-use core_plate::{ArrangeSettings, Arranged, Footprint, PlateArea, Rect, arrange, turned_onto};
+use core_plate::{
+    ArrangeSettings, Arranged, Footprint, PlateArea, Rect, arrange, place, turned_onto,
+};
 use core_volume::Cancel;
 use rayon::prelude::*;
 use thiserror::Error;
@@ -11,6 +15,7 @@ use thiserror::Error;
 use crate::apply::{Applied, Report};
 use crate::document::Document;
 use crate::error::ApplyError;
+use crate::room::{area_of, packing_of};
 use crate::supports::{stand_at, standing_meshes};
 
 /// A model with the supports and raft standing under it, as packing sees them.
@@ -74,23 +79,21 @@ fn outline(one: &Standing<'_>) -> Vec<Vec2> {
     model.chain(supports).collect()
 }
 
-/// Packs `standing` over `area`; `placed` indexes the slice, and each offset moves the model
-/// with its supports.
-fn pack(
+/// What packing sees of each of `standing`: the model and its supports, apart.
+pub fn footprints_of(
     standing: &[Standing<'_>],
-    area: PlateArea,
     settings: &ArrangeSettings,
-) -> Result<Arranged, NoFootprint> {
-    let mut footprints = Vec::with_capacity(standing.len());
-    for (index, one) in standing.iter().enumerate() {
-        let moved = one.moved;
-        let parts: Vec<(&Mesh, Transform)> = std::iter::once((one.mesh, one.transform))
-            .chain(one.supports.iter().map(|mesh| (*mesh, moved)))
-            .collect();
-        let footprint = Footprint::of_parts(&parts, settings.cell_mm);
-        footprints.push(footprint.ok_or(NoFootprint(index))?);
-    }
-    Ok(arrange(&footprints, area, settings))
+) -> Result<Vec<Footprint>, NoFootprint> {
+    (standing.iter().enumerate())
+        .map(|(index, one)| footprint_of(one, settings.cell_mm).ok_or(NoFootprint(index)))
+        .collect()
+}
+
+/// What packing sees of `one` on cells `cell_mm` wide, or `None` where it covers nothing.
+pub fn footprint_of(one: &Standing<'_>, cell_mm: Scalar) -> Option<Footprint> {
+    let supports: Vec<(&Mesh, Transform)> =
+        one.supports.iter().map(|mesh| (*mesh, one.moved)).collect();
+    Footprint::standing((one.mesh, one.transform), &supports, cell_mm)
 }
 
 /// A plate spread over its area: each model's transform, how many it turned, and the packing.
@@ -101,6 +104,15 @@ pub struct Spread {
     pub arranged: Arranged,
 }
 
+impl Spread {
+    /// How many models it moved across the plate, on it or set aside.
+    pub fn moved(&self) -> usize {
+        (self.arranged.placed.iter().chain(&self.arranged.aside))
+            .filter(|placed| placed.offset_mm != Vec2::ZERO || placed.turn != Transform::default())
+            .count()
+    }
+}
+
 /// Turns each of `standing` no slide fits the least that does, then packs them over `area`
 /// and moves each by its offset; `standing` is left as turned.
 pub fn spread(
@@ -108,43 +120,66 @@ pub fn spread(
     area: PlateArea,
     settings: &ArrangeSettings,
 ) -> Result<Spread, NoFootprint> {
+    let every: Vec<usize> = (0..standing.len()).collect();
+    let turned = turn_each(standing, &every, area, settings);
+    let arranged = arrange(&footprints_of(standing, settings)?, area, settings);
+    Ok(spread_by(standing, turned, arranged))
+}
+
+/// Moves only `moving` of `standing`, each turned the least where no slide fits, to the free
+/// place nearest where it stands; the rest stay, and none of the plate is packed (ADR 0488).
+pub fn make_room(
+    standing: &mut [Standing<'_>],
+    moving: &[usize],
+    area: PlateArea,
+    settings: &ArrangeSettings,
+) -> Result<Spread, NoFootprint> {
+    let turned = turn_each(standing, moving, area, settings);
+    let arranged = place(&footprints_of(standing, settings)?, moving, area, settings);
+    Ok(spread_by(standing, turned, arranged))
+}
+
+/// Turns each of `only` no slide fits onto `area` the least that does, answering how many.
+fn turn_each(
+    standing: &mut [Standing<'_>],
+    only: &[usize],
+    area: PlateArea,
+    settings: &ArrangeSettings,
+) -> usize {
     let mut turned = 0;
-    for one in standing.iter_mut() {
+    for &index in only {
+        let one = &mut standing[index];
         if let Some(moved) = turn_to_fit(one, area, settings) {
             one.transform = turned_by(one.transform, moved);
             one.moved = moved;
             turned += 1;
         }
     }
-    let arranged = pack(standing, area, settings)?;
+    turned
+}
+
+/// Each of `standing`'s transforms moved as `arranged` places it.
+fn spread_by(standing: &[Standing<'_>], turned: usize, arranged: Arranged) -> Spread {
     let mut transforms: Vec<Transform> = standing.iter().map(|one| one.transform).collect();
-    for placed in &arranged.placed {
-        transforms[placed.index].translation += placed.offset_mm.extend(0.0);
+    for placed in arranged.placed.iter().chain(&arranged.aside) {
+        let transform = &mut transforms[placed.index];
+        *transform = turned_by(*transform, placed.turn);
+        transform.translation += placed.offset_mm.extend(0.0);
     }
-    Ok(Spread {
+    Spread {
         transforms,
         turned,
         arranged,
-    })
+    }
 }
 
-/// Spreads every printable object of the active plate over the usable area `plate_mm` across
-/// from its corner `low_mm`.
+/// Spreads every printable object of the active plate over the usable area of `room`.
 pub(crate) fn apply_arrange(
     document: &mut Document,
-    (low_mm, plate_mm): ([Scalar; 2], [Scalar; 2]),
-    clearance_mm: Scalar,
+    room: &Room,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
-    let settings = ArrangeSettings {
-        clearance_mm,
-        ..ArrangeSettings::default()
-    };
-    let low = Vec2::from_array(low_mm);
-    let area = PlateArea {
-        low_mm: low,
-        high_mm: low + Vec2::from_array(plate_mm),
-    };
+    let (area, settings) = (area_of(room), packing_of(room));
     let ids = document.printable();
     let Spread {
         transforms,
@@ -173,22 +208,40 @@ fn spread_of(
     area: PlateArea,
     settings: &ArrangeSettings,
 ) -> Result<Spread, ApplyError> {
-    let built: Vec<_> = ids
-        .par_iter()
+    let supports = supports_of(document, ids);
+    let mut standing = standing_of(document, ids, &supports)?;
+    spread(&mut standing, area, settings).map_err(|NoFootprint(index)| no_footprint(ids, index))
+}
+
+/// The supports and raft standing under each of `ids`, built in parallel.
+pub(crate) fn supports_of(document: &Document, ids: &[ObjectId]) -> Vec<Vec<Arc<Mesh>>> {
+    (ids.par_iter())
         .map(|id| standing_meshes(document, *id))
-        .collect();
-    let mut standing = Vec::with_capacity(ids.len());
-    for (id, supports) in ids.iter().zip(&built) {
-        let (state, meshes) = document.object(*id).ok_or(ApplyError::NoObject(*id))?;
-        standing.push(Standing {
-            mesh: meshes.printed(),
-            transform: state.transform,
-            supports: supports.iter().map(|mesh| &**mesh).collect(),
-            moved: Transform::default(),
-        });
-    }
-    spread(&mut standing, area, settings)
-        .map_err(|NoFootprint(index)| ApplyError::NoFootprint(ids[index]))
+        .collect()
+}
+
+/// Each of `ids` as it stands over `supports`, those [`supports_of`] built for it.
+pub(crate) fn standing_of<'a>(
+    document: &'a Document,
+    ids: &[ObjectId],
+    supports: &'a [Vec<Arc<Mesh>>],
+) -> Result<Vec<Standing<'a>>, ApplyError> {
+    (ids.iter().zip(supports))
+        .map(|(id, supports)| {
+            let (state, meshes) = document.object(*id).ok_or(ApplyError::NoObject(*id))?;
+            Ok(Standing {
+                mesh: meshes.printed(),
+                transform: state.transform,
+                supports: supports.iter().map(|mesh| &**mesh).collect(),
+                moved: Transform::default(),
+            })
+        })
+        .collect()
+}
+
+/// [`NoFootprint`] for the object at `index` of `ids`.
+pub(crate) fn no_footprint(ids: &[ObjectId], index: usize) -> ApplyError {
+    ApplyError::NoFootprint(ids[index])
 }
 
 #[cfg(test)]

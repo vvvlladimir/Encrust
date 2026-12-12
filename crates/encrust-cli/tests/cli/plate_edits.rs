@@ -269,9 +269,10 @@ fn a_model_sliced_plain_draws_the_layers_its_written_project_draws() {
 fn a_copy_made_by_an_edit_counts_as_its_models_and_the_next_model_keeps_its_own() {
     let first = write_box_stl("copied-first", 10.0, 12, 0);
     let second = write_box_stl("copied-second", 10.0, 12, 0);
+    // A copy laid into the first cube, where the second, landed on free room, is not.
     let edits = edits_file(
         "copied.json",
-        r#"[{"edit": "duplicate", "object": 1, "offset_mm": [40.0, 0.0, 0.0]}]"#,
+        r#"[{"edit": "duplicate", "object": 1, "offset_mm": [0.0, 0.0, 0.0]}]"#,
     );
 
     let output = estimate(&[
@@ -289,21 +290,36 @@ fn a_copy_made_by_an_edit_counts_as_its_models_and_the_next_model_keeps_its_own(
         3,
         "the first cube, its copy and the second: {report}"
     );
-    let second_part = (models.iter())
-        .find(|model| model["input"].as_str() == second.to_str())
-        .expect("the second cube is a part of its own");
-    let meets = &second_part["meets"];
+    // Several parts of one file are named by it and their object, `path #id`.
+    let of = |path: &std::path::Path| {
+        let path = path.to_str().expect("a UTF-8 path");
+        (models.iter())
+            .filter(|model| {
+                model["input"]
+                    .as_str()
+                    .is_some_and(|input| input.split(" #").next() == Some(path))
+            })
+            .collect::<Vec<_>>()
+    };
     assert_eq!(
-        meets.as_array().map(Vec::len),
-        Some(1),
-        "the second cube still stands in the first alone, its copy 40 mm off: {meets}"
+        of(&first).len(),
+        2,
+        "the copy counts as the first's: {report}"
     );
+    let second_part = of(&second);
+    assert_eq!(second_part.len(), 1, "the second cube is a part of its own");
+    let meets = &second_part[0]["meets"];
     assert!(
-        meets[0]
-            .as_str()
-            .is_some_and(|met| met.starts_with(first.to_str().expect("UTF-8"))),
-        "{meets}"
+        meets.as_array().is_none_or(Vec::is_empty),
+        "the second cube stands clear of the first and its copy: {meets}"
     );
+    for part in of(&first) {
+        assert_eq!(
+            part["meets"].as_array().map(Vec::len),
+            Some(1),
+            "the first and its copy stand in each other: {part}"
+        );
+    }
 }
 
 #[test]

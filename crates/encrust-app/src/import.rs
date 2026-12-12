@@ -8,6 +8,7 @@ use core_geometry::{
 };
 use core_mesh_io::{Loaded, ModelFile, loader_for_extension};
 
+use crate::arrange::make_room_for;
 use crate::camera::OrbitCamera;
 use crate::files::{self, Handed, Wanted};
 use crate::i18n::tr;
@@ -78,9 +79,8 @@ impl Imports {
         })
     }
 
-    /// Puts every import that has finished into the scene and points the camera at what
-    /// arrived. Returns whether one is still running, which is what tells the window to
-    /// keep repainting.
+    /// Puts every finished import on free room and points the camera at it; answers whether one
+    /// still runs, which keeps the window repainting.
     pub fn poll(
         &mut self,
         scene: &mut Scene,
@@ -104,7 +104,8 @@ impl Imports {
                         let parts = vec![(Arc::clone(&imported.mesh), imported.transform)];
                         self.opened.push((path.clone(), parts));
                     }
-                    scene.insert(*imported);
+                    let id = scene.insert(*imported);
+                    make_room_for(scene, plate, &[id]);
                     *status = Status::Info(tr!("status-opened", path = path.display().to_string()));
                     frame_view(scene, plate, camera);
                 }
@@ -124,7 +125,7 @@ pub fn open_dialog(window: &mut crate::panels::Window) {
 }
 
 /// Loads a mesh, makes the repairs that change nothing it encloses, and stands it on the
-/// middle of the plate.
+/// middle of the plate, which landing moves clear of what is there.
 ///
 /// The repair order matches the CLI's: weld first, because on an unwelded mesh every edge
 /// looks like a boundary and neither the orientation fix nor the diagnostics mean

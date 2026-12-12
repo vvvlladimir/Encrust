@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Result;
-use core_document::{Applied, ApplyError, Document, apply, standing_meshes};
-use core_edit::{CutLine, Edit, ObjectId, PartsPrecision};
+use core_document::{Applied, ApplyError, Document, apply, astray_ids, standing_meshes};
+use core_edit::{CutLine, Edit, ObjectId, PartsPrecision, Room};
 use core_engine::project::{
     AutoSizing, Group, Manifest, ObjectState, Project, SupportState, english_title,
 };
@@ -253,15 +253,6 @@ impl Staging {
             .reduce(|one, other| one.merged(&other))
     }
 
-    /// What object `id` and its supports cover of the plate, as one mesh.
-    pub(crate) fn standing_mesh(&self, id: ObjectId) -> Mesh {
-        let mut mesh = self.mesh(id).unwrap_or_default();
-        for supports in standing_meshes(&self.document, id) {
-            mesh.append(&supports);
-        }
-        mesh
-    }
-
     /// The resin in the supports under object `id`, millilitres.
     pub(crate) fn support_ml(&self, id: ObjectId) -> Scalar {
         let meshes = standing_meshes(&self.document, id);
@@ -280,6 +271,11 @@ impl Staging {
         (self.owners.iter())
             .find(|(object, _)| *object == id)
             .map(|(_, entry)| *entry)
+    }
+
+    /// The objects reaching past the usable area of `room`.
+    pub(super) fn astray(&self, room: &Room) -> Result<Vec<ObjectId>, ApplyError> {
+        astray_ids(&self.document, room)
     }
 
     /// Every object, in plate order.

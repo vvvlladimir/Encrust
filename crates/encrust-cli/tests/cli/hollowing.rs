@@ -285,6 +285,7 @@ fn a_hollow_box_with_no_hole_reports_the_resin_it_traps() {
 #[test]
 fn a_walled_hole_is_a_recess_that_drains_nothing() {
     let path = write_box_stl("walled-drain", 20.0, 12, 0);
+    let lid = on_standard([10.0, 10.0, 20.0], 20.0);
     let report = |walled: &[&str]| {
         let mut args = vec![
             path.to_str().unwrap(),
@@ -295,7 +296,7 @@ fn a_walled_hole_is_a_recess_that_drains_nothing() {
             "--drain",
             "4",
             "--drain-at",
-            "10,10,20",
+            &lid,
             "--drain-depth",
             "3",
         ];
@@ -455,6 +456,7 @@ fn an_open_floor_is_refused_on_a_mould() {
 fn plugs_stand_beside_the_model_they_close() {
     let path = write_box_stl("plugs", 8.0, 12, 0);
     let out = output_dir("plugs");
+    let lid = on_panel([4.0, 4.0, 10.0], 8.0);
     let output = slice(&[
         path.to_str().unwrap(),
         "--profile",
@@ -464,7 +466,7 @@ fn plugs_stand_beside_the_model_they_close() {
         "--drain",
         "3",
         "--drain-at",
-        "4,4,10",
+        &lid,
         "--drain-plugs",
         "-o",
         out.to_str().unwrap(),
@@ -534,9 +536,10 @@ fn a_negative_plug_gap_is_refused() {
 }
 
 #[test]
-fn plugs_that_would_run_off_the_plate_are_refused() {
-    // The 40 mm plate leaves 4 mm past a 36 mm box, short of a spacing and a plug.
-    let path = write_box_stl("plugs-off", 36.0, 12, 0);
+fn plugs_with_no_room_on_the_plate_stand_past_its_edge() {
+    // The 20 mm usable area leaves 1 mm round an 18 mm box, short of a spacing and a plug.
+    let path = write_box_stl("plugs-off", 18.0, 12, 0);
+    let lid = on_panel([9.0, 9.0, 18.0], 18.0);
     let output = estimate(&[
         path.to_str().unwrap(),
         "--profile",
@@ -544,17 +547,22 @@ fn plugs_that_would_run_off_the_plate_are_refused() {
         "--drain",
         "3",
         "--drain-at",
-        "18,18,40",
+        &lid,
         "--drain-plugs",
     ]);
-    assert!(!output.status.success(), "{}", stdout(&output));
-    assert!(stderr(&output).contains("run off the plate"));
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("stand past its right edge"),
+        "{}",
+        stderr(&output)
+    );
 }
 
 #[test]
 fn a_square_hole_turned_on_its_corner_takes_a_plug() {
     let path = write_box_stl("plugs-square", 8.0, 12, 0);
     let out = output_dir("plugs-square");
+    let lid = on_panel([4.0, 4.0, 10.0], 8.0);
     let output = slice(&[
         path.to_str().unwrap(),
         "--profile",
@@ -568,7 +576,7 @@ fn a_square_hole_turned_on_its_corner_takes_a_plug() {
         "--drain-turn",
         "45",
         "--drain-at",
-        "4,4,10",
+        &lid,
         "--drain-plugs",
         "--plug-gap",
         "0.2",
@@ -605,10 +613,10 @@ fn medium_on_a_raft(name: &str) -> PathBuf {
     path
 }
 
-/// The first layer of a 12 mm block drawn 5 mm over the plate, so it stands on supports and
-/// a raft, with whatever follows.
+/// The first layer of a 12 mm block lifted 5 mm over the middle of the plate, at 4..16 mm
+/// across, so it stands on supports and a raft, with whatever follows.
 fn raft_layer(name: &str, extra: &[&str]) -> Vec<u8> {
-    let path = write_boxes_stl(name, &[([0.0, 0.0, 5.0], [12.0, 12.0, 9.0])]);
+    let path = write_boxes_stl(name, &[([0.0; 3], [12.0, 12.0, 4.0])]);
     let out = output_dir(name);
     let panel = test_panel();
     let supports = medium_on_a_raft(name);
@@ -618,6 +626,8 @@ fn raft_layer(name: &str, extra: &[&str]) -> Vec<u8> {
         panel.to_str().unwrap(),
         "--support-profile",
         supports.to_str().unwrap(),
+        "--lift",
+        "5",
         "--layer-height",
         "0.5",
         "-o",
@@ -635,7 +645,7 @@ fn a_hole_drilled_into_the_raft_opens_its_first_layer() {
     // Under the raft's margin past the block, where no tree stands on it.
     let drilled = raft_layer(
         "raft-drilled",
-        &["--drain", "2", "--drain-support-at", "14,6,-1"],
+        &["--drain", "2", "--drain-support-at", "18,10,-1"],
     );
     let lit = |pixels: &[u8]| pixels.iter().filter(|pixel| **pixel > 0).count() as f32;
     // A 2 mm hole is pi 1^2 = 3.14 mm2 of the raft, 314 pixels at 0.1 mm.
@@ -684,8 +694,9 @@ fn a_drain_point_off_a_corner_is_refused() {
         estimate(&[path.to_str().unwrap(), "--hollow", "2", &flag])
     };
     // The second lies in the plane of the floor, square to its normal.
-    for corner in ["-20,-20,-20", "-20,-20,0"] {
-        let output = drain(corner);
+    for corner in [[-20.0, -20.0, -20.0], [-20.0, -20.0, 0.0]] {
+        let corner = on_standard(corner, 16.0);
+        let output = drain(&corner);
         assert_eq!(
             output.status.code(),
             Some(1),
@@ -704,8 +715,15 @@ fn a_drain_point_off_a_corner_is_refused() {
         );
     }
     // The last two lie on a face, where the closest point lands a few ulps off the point.
-    for face in ["-20,8,8", "8,8,3", "5.3,7.7,16", "7.77,0,3.33"] {
-        let output = drain(face);
+    let faces = [
+        [-20.0, 8.0, 8.0],
+        [8.0, 8.0, 3.0],
+        [5.3, 7.7, 16.0],
+        [7.77, 0.0, 3.33],
+    ];
+    for face in faces {
+        let face = on_standard(face, 16.0);
+        let output = drain(&face);
         assert!(output.status.success(), "{face}: {}", stderr(&output));
     }
 }

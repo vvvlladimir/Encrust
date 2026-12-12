@@ -142,7 +142,7 @@ fn an_empty_plate_is_not_a_failure() {
 }
 
 #[test]
-fn a_model_too_big_for_the_plate_is_reported_rather_than_moved() {
+fn a_model_too_big_for_the_plate_is_reported_and_set_aside_past_it() {
     let mut scene = Scene::default();
     let mesh = Arc::new(cuboid(Vec3::new(300.0, 20.0, 10.0)));
     scene.insert(Imported::new(
@@ -163,7 +163,13 @@ fn a_model_too_big_for_the_plate_is_reported_rather_than_moved() {
 
     let status = arrange_plate(&mut scene, &plate(), 3.0);
     assert!(!status.is_error(), "not fitting is news, not a failure");
-    assert_eq!(scene.objects()[0].transform.translation, Vec3::ZERO);
+    let bounds = scene.objects()[0]
+        .world_bounds()
+        .expect("a slab has bounds");
+    assert!(
+        bounds.mins.x >= 150.0,
+        "past the 150 mm plate's right edge, got {bounds:?}"
+    );
 }
 
 #[test]
@@ -288,4 +294,74 @@ fn clearing_the_way_lays_out_the_plate_where_no_clear_place_is_left() {
         "got {bounds:?}"
     );
     assert!(!overlap(&bounds[0], &bounds[1]), "got {bounds:?}");
+}
+
+#[test]
+fn a_smaller_plate_moves_only_what_it_no_longer_holds() {
+    // #295: the first box fits the 150 by 80 mm plate where it is, the second stands past it.
+    let mut scene = crate::scene::fixtures::scene_of_boxes(&[
+        (Vec3::new(20.0, 20.0, 0.0), Vec3::new(40.0, 40.0, 10.0)),
+        (Vec3::new(170.0, 20.0, 0.0), Vec3::new(190.0, 40.0, 10.0)),
+    ]);
+    let plate = printer_plate();
+    onto_the_plate(&mut scene, &plate);
+    let bounds: Vec<Aabb> = (scene.objects().iter())
+        .filter_map(|object| object.world_bounds())
+        .collect();
+    assert_eq!(
+        bounds[0].mins,
+        Vec3::new(20.0, 20.0, 0.0),
+        "the first stays put"
+    );
+    assert!(inside_the_plate(&bounds[1], &plate), "got {:?}", bounds[1]);
+    assert!(
+        (bounds[1].maxs.x - 148.0).abs() <= 1.0,
+        "the second comes in only to the 2 mm margin, got {}",
+        bounds[1].maxs.x
+    );
+}
+
+#[test]
+fn a_model_landing_on_another_moves_to_free_room_and_the_other_stays() {
+    let mut scene = crate::scene::fixtures::scene_of_boxes(&[
+        (Vec3::new(65.0, 30.0, 0.0), Vec3::new(85.0, 50.0, 10.0)),
+        (Vec3::new(65.0, 30.0, 0.0), Vec3::new(85.0, 50.0, 10.0)),
+    ]);
+    let ids: Vec<ObjectId> = scene.objects().iter().map(|object| object.id).collect();
+    make_room_for(&mut scene, &plate(), &ids[1..]);
+    let bounds: Vec<Aabb> = (scene.objects().iter())
+        .filter_map(|object| object.world_bounds())
+        .collect();
+    assert_eq!(
+        bounds[0].mins,
+        Vec3::new(65.0, 30.0, 0.0),
+        "what stood there stays"
+    );
+    assert!(!overlap(&bounds[0], &bounds[1]), "got {bounds:?}");
+    let moved = bounds[1].mins - Vec3::new(65.0, 30.0, 0.0);
+    assert!(
+        moved.length() <= 24.0,
+        "beside it, 20 mm and 3 mm off with a cell for rounding, moved {moved}"
+    );
+}
+
+#[test]
+fn a_clearing_in_a_named_room_moves_what_is_past_even_the_stand_in_plate() {
+    // The agents' edit names its room, so a plate with no printer behind it still counts.
+    let boxes = [
+        (Vec3::new(20.0, 20.0, 0.0), Vec3::new(40.0, 40.0, 10.0)),
+        (Vec3::new(140.0, 20.0, 0.0), Vec3::new(160.0, 40.0, 10.0)),
+    ];
+    let mut by_button = crate::scene::fixtures::scene_of_boxes(&boxes);
+    let mut by_edit = crate::scene::fixtures::scene_of_boxes(&boxes);
+    let plate = BuildPlate::default();
+    clear_the_way(&mut by_button, &plate, &[], 3.0);
+    clear_the_way_in(&mut by_edit, &plate, &[], (3.0, true));
+    let far_edge = |scene: &Scene| (scene.objects()[1].world_bounds()).map(|bounds| bounds.maxs.x);
+    assert_eq!(far_edge(&by_button), Some(160.0), "the button leaves it");
+    let moved = far_edge(&by_edit).expect("the box has bounds");
+    assert!(
+        (moved - 148.0).abs() < 1e-3,
+        "the edit brings it to the 150 mm plate less its 2 mm margin, got {moved}"
+    );
 }

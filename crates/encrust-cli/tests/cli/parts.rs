@@ -187,7 +187,12 @@ fn loops_are_written_only_of_a_cut_into_parts_found() {
 #[test]
 fn a_cut_into_parts_says_in_json_what_it_came_to() {
     let path = write_box_stl("model-parts-json", 16.0, 12, 0);
-    let ring = |z: f32| format!("[[0,0,{z}],[16,0,{z}],[16,16,{z}],[0,16,{z}]]");
+    // The box lands over the middle of the standard plate, its low corner here.
+    let [x, y] = STANDARD_MIDDLE_MM.map(|middle| middle - 8.0);
+    let ring = |z: f32| {
+        let (far_x, far_y) = (x + 16.0, y + 16.0);
+        format!("[[{x},{y},{z}],[{far_x},{y},{z}],[{far_x},{far_y},{z}],[{x},{far_y},{z}]]")
+    };
     let loops = format!(
         r#"[[{}], {{"rings": [{}], "joints": {{"kind": "pins", "at": [[30, 30, 11]]}}}}]"#,
         ring(5.0),
@@ -226,10 +231,17 @@ fn a_cut_into_parts_says_in_json_what_it_came_to() {
         .map(|looped| &looped["loop_number"])
         .collect();
     assert_eq!(numbers, [1, 2], "each loop by its number from 1");
-    assert_eq!(
-        holding[0][1]["points_mm"][0],
-        serde_json::json!([0.0, 0.0, 11.0]),
-        "each as it was given"
+    let first: Vec<f64> = (holding[0][1]["points_mm"][0].as_array())
+        .map(|at| at.iter().filter_map(serde_json::Value::as_f64).collect())
+        .unwrap_or_default();
+    let given = [f64::from(x), f64::from(y), 11.0];
+    assert!(
+        first.len() == 3
+            && first
+                .iter()
+                .zip(given)
+                .all(|(at, want)| (at - want).abs() < 1e-3),
+        "each as it was given, {given:?}, got {first:?}"
     );
 }
 

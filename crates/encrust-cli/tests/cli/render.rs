@@ -44,6 +44,8 @@ fn every_view_asked_for_is_written_as_a_png_named_after_it_at_the_size_asked() {
 fn a_png_name_takes_the_one_view_and_lists_where_each_mark_landed() {
     let cube = write_box_stl("render-one", 10.0, 12, 0);
     let out = output_file("render-one.png");
+    let top = on_standard([5.0, 5.0, 10.0], 10.0);
+    let bottom = on_standard([5.0, 5.0, 0.0], 10.0);
     let output = render(&[
         cube.to_str().unwrap(),
         "--view",
@@ -51,9 +53,9 @@ fn a_png_name_takes_the_one_view_and_lists_where_each_mark_landed() {
         "--size",
         "100",
         "--mark",
-        "5,5,10",
+        &top,
         "--mark",
-        "5,5,0",
+        &bottom,
         "-o",
         out.to_str().unwrap(),
         "--json",

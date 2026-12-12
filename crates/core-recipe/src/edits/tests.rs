@@ -195,12 +195,14 @@ fn arrange_takes_the_usable_area_and_the_spacing() {
 }
 
 #[test]
-fn steps_with_no_edit_say_so() {
+fn an_arrange_step_for_only_what_is_in_the_way_clears_the_way() {
     let in_the_way = settings(&[("only_in_the_way", Resolved::Bool(true))]);
-    assert_eq!(
-        edits(StepKind::Arrange, &in_the_way),
-        Err(NotAnEdit(StepKind::Arrange))
-    );
+    let asked = edits(StepKind::Arrange, &in_the_way).expect("clearing is an edit");
+    assert!(matches!(asked[..], [Edit::ClearTheWay { .. }]), "{asked:?}");
+}
+
+#[test]
+fn steps_with_no_edit_say_so() {
     for kind in [
         StepKind::Check,
         StepKind::Save,

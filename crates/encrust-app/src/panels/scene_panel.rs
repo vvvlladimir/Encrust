@@ -5,8 +5,8 @@ use marks::{import_mark, meeting_mark, trouble};
 use egui::{Sense, vec2};
 
 use core_engine::project::PieceRole;
-use core_geometry::{Vec2, Vec3};
 
+use crate::arrange::{copies_of, lay_out_array};
 use crate::files::{self, Wanted};
 use crate::i18n::tr;
 use crate::meeting::Meeting;
@@ -17,7 +17,7 @@ use crate::shortcuts::{self, Action};
 use crate::ui::theme::layout::scene_panel::{HEADER_H, PLATES_MARGIN, POPUP_W};
 use crate::ui::{
     Inline, body_and_foot, count_row, empty_state, hairline, heading, icon, inline_button,
-    number_row, secondary_button, small_icon_button, theme, tone,
+    secondary_button, small_icon_button, theme, tone,
 };
 use crate::ui::{ModelRow, model_row, name_line};
 
@@ -102,7 +102,7 @@ fn actions(ui: &mut egui::Ui, window: &mut Window) {
                         window.machine.status = crate::arrange::arrange_plate(
                             &mut window.doc.scene,
                             &window.doc.plate,
-                            window.tools.array.gap_mm,
+                            crate::arrange::clearance_mm(),
                         );
                     }
                 });
@@ -136,20 +136,16 @@ fn duplicate(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
     }
 }
 
-/// A copy of everything picked, laid down beside what it came from and picked in its turn.
+/// A copy of everything picked, laid down beside what it came from, on free room where
+/// beside is taken, and picked in its turn.
 pub fn duplicate_selection(window: &mut Window) {
     let picked: Vec<ObjectId> = window.doc.scene.selection().to_vec();
-    let copies: Vec<ObjectId> = picked
-        .iter()
-        .filter_map(|id| {
-            let offset = beside(&window.doc.scene, *id, window.tools.array.gap_mm);
-            window.doc.scene.duplicate(*id, offset)
-        })
-        .collect();
+    let asked = (None, crate::arrange::clearance_mm());
+    let copies = copies_of(&mut window.doc.scene, &window.doc.plate, &picked, asked);
     window.doc.scene.select_many(&copies);
 }
 
-/// The grid and the gap it leaves, behind the button that lays it out.
+/// The grid's columns and rows, behind the button that lays it out over the plate.
 /// The popup stays open on a click inside, which a field needs to open for typing.
 fn array(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
     let response = small_icon_button(ui, icon::ARRAY, &tr!("models-array"));
@@ -161,31 +157,16 @@ fn array(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
             let (columns, rows) = (tr!("models-columns"), tr!("models-rows"));
             count_row(ui, &columns, &mut array.columns, "", 0.05, 1..=ARRAY_MAX);
             count_row(ui, &rows, &mut array.rows, "", 0.05, 1..=ARRAY_MAX);
-            let (gap, mm) = (tr!("measure-gap"), tr!("unit-mm"));
-            number_row(ui, &gap, &mut array.gap_mm, &mm, 0.1, 0.0..=50.0, 1);
             ui.add_space(theme::NOTE_GAP);
             if secondary_button(ui, icon::ARRAY, &tr!("models-lay-out")).clicked()
                 && let Some(id) = picked.first()
             {
-                window.doc.scene.array(
-                    *id,
-                    window.tools.array.columns as usize,
-                    window.tools.array.rows as usize,
-                    window.tools.array.gap_mm,
-                    Vec2::new(window.doc.plate.x_mm, window.doc.plate.y_mm),
-                );
+                let grid = (window.tools.array.columns, window.tools.array.rows);
+                let grid = (grid.0 as usize, grid.1 as usize);
+                let asked = (grid, crate::arrange::clearance_mm());
+                lay_out_array(&mut window.doc.scene, &window.doc.plate, *id, asked);
             }
         });
-}
-
-/// Where a single copy goes: one footprint to the right, with the same gap the array
-/// leaves between its cells.
-fn beside(scene: &Scene, id: ObjectId, gap_mm: f32) -> Vec3 {
-    let width = scene
-        .get(id)
-        .and_then(SceneObject::world_bounds)
-        .map_or(0.0, |bounds| bounds.maxs.x - bounds.mins.x);
-    Vec3::new(width + gap_mm, 0.0, 0.0)
 }
 
 /// No model on this plate: what is missing, and the way to put one there.

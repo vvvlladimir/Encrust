@@ -40,8 +40,8 @@ encrust slice figure.stl --printer elegoo-mars-4-ultra --hollow 2 --keep-solid-u
 
 Modelling, as the window's Relief and Cut tools do it, before the models are hollowed and
 supported (ADR 0312). `--combine union|difference|intersection` makes every model given one,
-a difference keeping the first, joined where their files put them and, with `--center`, the one
-they make centred; `--label TEXT --label-at X,Y,Z` writes on the surface nearest
+a difference keeping the first, joined where they landed and, with `--center`, the one they
+make centred; `--label TEXT --label-at X,Y,Z` writes on the surface nearest
 that plate point, with `--label-height`, `--label-depth`, `--label-sunk`, `--label-follow`,
 `--label-angle` and `--label-font`; `--cut x|y|z:MM` cuts at a plate coordinate, `--keep
 both|lower|upper` picks the halves and `--joint dowels|pins|frustum|magnets|rod|key|dovetail|ball` joins them at the
@@ -165,7 +165,7 @@ cuts a support tree, only the model and the raft (ADR 0441).
 plate as the window's plugs stand: what the hole took out of the wall, `--plug-gap` millimetres narrower a
 side (0.15 by default, never less than 0), its outer face flush with the surface (ADR 0313).
 A resin whose tolerance compensation is off takes its hole and outer offsets off that gap,
-so the fit prints as asked. A run whose plugs find no free spot stops and says so.
+so the fit prints as asked. A plug that finds no free spot stands past the plate's right edge, and the run says so.
 
 ```sh
 encrust slice figure.stl --printer elegoo-mars-4-ultra --hollow 2 \

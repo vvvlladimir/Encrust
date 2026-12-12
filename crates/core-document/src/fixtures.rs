@@ -31,6 +31,26 @@ pub fn cube_of(side_mm: f32) -> Project {
     project
 }
 
+/// `count` cubes `side_mm` on a side, every one at the origin, ids from 1.
+pub fn heap(count: u64, side_mm: f32) -> crate::Document {
+    let mut project = cube_of(side_mm);
+    let (state, meshes) = (
+        project.manifest.objects[0].clone(),
+        project.models[0].clone(),
+    );
+    for id in 2..=count {
+        project
+            .manifest
+            .objects
+            .push(core_engine::project::ObjectState {
+                id: ObjectId(id),
+                ..state.clone()
+            });
+        project.models.push(meshes.clone());
+    }
+    crate::Document::from_project(project)
+}
+
 /// [`cube`]'s plate with its cube hollowed to a 2 mm wall at the finest precision.
 pub fn hollow_cube() -> crate::Document {
     hollow_cube_as(HollowMode::Internal, false)

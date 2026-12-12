@@ -1,5 +1,5 @@
-//! `--mirror`, `--move` and `--copies`: the window's Position moves, each an edit of the
-//! project written (ADR 0459).
+//! `--mirror`, `--move`, `--copies`, `--mirror-copy` and `--array`: the window's Position
+//! moves, Duplicate and Array, each an edit of the project written (ADR 0459, 0489).
 
 use core_engine::project::{Project, load};
 use core_geometry::Transform;
@@ -27,22 +27,52 @@ fn transforms(project: &Project) -> Vec<Transform> {
         .collect()
 }
 
-#[test]
-fn copies_stand_in_a_row_beside_the_model_each_clear_of_the_last() {
-    let project = placed("copied-cube", &["--copies", "2"]);
-    let mut at: Vec<f32> = transforms(&project)
-        .iter()
-        .map(|transform| transform.translation.x)
+/// Asserts no two of the 10 mm cubes `project` stands, unturned, share room.
+fn none_meet(project: &Project) {
+    let corners: Vec<[f32; 2]> = (transforms(project).iter())
+        .map(|transform| [transform.translation.x, transform.translation.y])
         .collect();
-    // A copy is put right after the model it copies, so the row is read in plate order.
-    at.sort_by(f32::total_cmp);
-    assert_eq!(at.len(), 3, "the cube and two copies");
-    for pair in at.windows(2) {
-        assert!(
-            pair[1] - pair[0] >= 10.0,
-            "each copy a 10 mm cube's width or more on, got {at:?}"
-        );
+    for (index, one) in corners.iter().enumerate() {
+        for other in &corners[index + 1..] {
+            let apart = (one[0] - other[0]).abs().max((one[1] - other[1]).abs());
+            assert!(apart >= 10.0, "two cubes meet: {corners:?}");
+        }
     }
+}
+
+#[test]
+fn copies_stand_on_free_room_each_clear_of_the_others() {
+    let project = placed("copied-cube", &["--copies", "2"]);
+    assert_eq!(transforms(&project).len(), 3, "the cube and two copies");
+    none_meet(&project);
+}
+
+#[test]
+fn a_mirrored_copy_stands_beside_the_model_turned_inside_out() {
+    let project = placed("mirror-copied-cube", &["--mirror-copy", "x"]);
+    let scales: Vec<f32> = (transforms(&project).iter())
+        .map(|transform| transform.scale.x)
+        .collect();
+    assert_eq!(scales.len(), 2, "the cube and its mirrored copy");
+    assert!(
+        scales[0] > 0.0 && scales[1] < 0.0,
+        "only the copy is mirrored across X, got {scales:?}"
+    );
+}
+
+#[test]
+fn an_array_lays_a_grid_of_the_model_the_model_in_it() {
+    let project = placed("arrayed-cube", &["--array", "3x2"]);
+    assert_eq!(transforms(&project).len(), 6, "three columns of two rows");
+    none_meet(&project);
+}
+
+#[test]
+fn an_array_of_no_cells_is_refused() {
+    let cube = write_box_stl("arrayed-nothing", 10.0, 12, 0);
+    let output = estimate(&[cube.to_str().expect("a UTF-8 path"), "--array", "0x2"]);
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("--array"), "{}", stderr(&output));
 }
 
 #[test]
