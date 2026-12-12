@@ -8,9 +8,13 @@ use core_plate::{ArrangeSettings, Body, BodyKind, PlateArea, crossings, in_the_w
 use crate::arrange::{NoFootprint, Spread, Standing, make_room, spread, standing_rect};
 
 mod edits;
+mod placing;
 
-pub use edits::astray_ids;
-pub(crate) use edits::{apply_array, apply_clear_the_way, apply_copy, apply_make_room};
+pub(crate) use edits::apply_placing;
+pub use placing::{
+    Placed, PlacingPlate, arrange_on, array_on, astray_on, clear_the_way_on, copy_on, make_room_on,
+    onto_the_plate, place_by,
+};
 
 /// The usable area `room` names.
 pub fn area_of(room: &Room) -> PlateArea {

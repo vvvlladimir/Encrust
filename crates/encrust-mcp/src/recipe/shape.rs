@@ -1,6 +1,7 @@
 //! What a job does to the model's shape before it is prepared — repair's finer settings, its
 //! size, the modelling the command line does and a relief — each field one or more flags.
 
+use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
 use rmcp::schemars::{self, JsonSchema};
@@ -96,9 +97,10 @@ pub struct Modelling {
     /// nearest, as `--mirror-copy`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mirror_copy: Option<Axis>,
-    /// Lays the model out as a grid of `[columns, rows]` cells, it in the first, as `--array`.
+    /// Lays the model out as a grid of `[columns, rows]` cells, each one or more, it in the
+    /// first, as `--array`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub array: Option<[usize; 2]>,
+    pub array: Option<[NonZeroUsize; 2]>,
     /// The ids of the job's objects this shapes, as the check's `models[].id` lists them; the
     /// others keep what they had. Empty shapes every one, replacing what each was given.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

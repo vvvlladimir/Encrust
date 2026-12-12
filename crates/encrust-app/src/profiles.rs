@@ -220,9 +220,13 @@ pub fn learn_printer_names(machine: &mut crate::state::Machine) {
 fn stand_on(window: &mut Window, plate: BuildPlate) {
     window.doc.plate = plate;
     let (scene, plate) = (&mut window.doc.scene, &window.doc.plate);
-    let notes = onto_the_plate(scene, plate);
-    if let Some((first, rest)) = notes.split_first() {
-        window.machine.status = Status::noted(first.clone(), rest.to_vec());
+    match onto_the_plate(scene, plate) {
+        Ok(notes) => {
+            if let Some((first, rest)) = notes.split_first() {
+                window.machine.status = Status::noted(first.clone(), rest.to_vec());
+            }
+        }
+        Err(refused) => window.machine.status = refused,
     }
     crate::panels::frame_view(
         &window.doc.scene,

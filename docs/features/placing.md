@@ -175,15 +175,16 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   supports and rafts of two models may overlap. What finds no room is set down past the
   plate's right edge, never on another model; a plate whose models already all stand clear
   on it stays as it is rather than lose one.
-- **Picking another printer** keeps every model where it stands; only a model the new plate
-  no longer holds moves, to the free room nearest it, as a project sliced on another printer
-  from the command line does.
+- **Picking another printer** keeps every model where it stands, on every plate; only a model
+  the new plate no longer holds moves, to the free room nearest it, as a project sliced on
+  another printer from the command line does.
 - **Duplicate**, or lay copies out as an **array** of rows and columns: over the middle of a
   plate the model stands on alone, spread evenly where they fit, else beside the model; a copy
   with no free room on the plate is set down past its right edge, never on another model. A
   single copy, mirrored or not, stands beside its model, or on the free room nearest there.
   Arrange, copies and Move to free space keep models 3 mm apart. On the command line,
-  `--copies`, `--mirror-copy` and `--array` lay them the same way.
+  `--copies`, `--mirror-copy` and `--array` lay them the same way, and an agent's edits run the
+  same call. A model with nothing to stand on is not copied: the notice says so.
   A copy is cut and hollowed once, not once per copy.
 - **Several plates in one project.** Move models between plates, duplicate a plate, slice
   one plate or all of them at once (**File > Slice all N plates**).

@@ -141,8 +141,10 @@ fn duplicate(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
 pub fn duplicate_selection(window: &mut Window) {
     let picked: Vec<ObjectId> = window.doc.scene.selection().to_vec();
     let asked = (None, crate::arrange::clearance_mm());
-    let copies = copies_of(&mut window.doc.scene, &window.doc.plate, &picked, asked);
-    window.doc.scene.select_many(&copies);
+    match copies_of(&mut window.doc.scene, &window.doc.plate, &picked, asked) {
+        Ok(copies) => window.doc.scene.select_many(&copies),
+        Err(refused) => window.machine.status = refused,
+    }
 }
 
 /// The grid's columns and rows, behind the button that lays it out over the plate.
@@ -164,7 +166,10 @@ fn array(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
                 let grid = (window.tools.array.columns, window.tools.array.rows);
                 let grid = (grid.0 as usize, grid.1 as usize);
                 let asked = (grid, crate::arrange::clearance_mm());
-                lay_out_array(&mut window.doc.scene, &window.doc.plate, *id, asked);
+                let laid = lay_out_array(&mut window.doc.scene, &window.doc.plate, *id, asked);
+                if let Err(refused) = laid {
+                    window.machine.status = refused;
+                }
             }
         });
 }

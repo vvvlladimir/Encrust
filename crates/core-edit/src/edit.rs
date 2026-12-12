@@ -227,15 +227,21 @@ pub enum Edit {
     /// lands an import or a copy (ADR 0489).
     MakeRoom {
         objects: Vec<ObjectId>,
-        /// What already stands on the plate, the rest not yet there; every object where unset.
-        #[serde(default)]
-        among: Option<Vec<ObjectId>>,
+        /// Objects not on the plate yet, which neither move nor stand in the way.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        unplaced: Vec<ObjectId>,
         #[serde(flatten)]
         room: Room,
     },
     /// Moves only what stands past the usable area or meets another, the least it takes, else
     /// packs the plate, as the window's Move to free space does.
     ClearTheWay {
+        #[serde(flatten)]
+        room: Room,
+    },
+    /// Brings what each plate stands past the usable area back onto it, each to the free room
+    /// nearest, the rest staying, as the window does when the printer changes.
+    OntoThePlate {
         #[serde(flatten)]
         room: Room,
     },
@@ -330,7 +336,7 @@ impl Edit {
             Self::Combine { objects, .. } | Self::MakeRoom { objects, .. } => {
                 objects.first().copied()
             }
-            Self::Arrange { .. } | Self::ClearTheWay { .. } => None,
+            Self::Arrange { .. } | Self::ClearTheWay { .. } | Self::OntoThePlate { .. } => None,
             Self::Cut { object, .. }
             | Self::CutAlong { object, .. }
             | Self::Parts { object, .. }
@@ -372,6 +378,7 @@ impl Edit {
             }),
             Self::MakeRoom { room, .. }
             | Self::ClearTheWay { room }
+            | Self::OntoThePlate { room }
             | Self::Copy { room, .. }
             | Self::Array { room, .. } => Some(room),
             _ => None,

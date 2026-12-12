@@ -182,7 +182,7 @@ fn clearing_the_way_moves_what_is_past_the_plate_and_leaves_the_rest() {
         name: Some("a printer".to_owned()),
         ..BuildPlate::default()
     };
-    let status = clear_the_way(&mut scene, &plate, &[], 3.0);
+    let status = clear_the_way(&mut scene, &plate, Some(Vec::new()), 3.0);
     assert!(!status.is_error());
     let bounds: Vec<Aabb> = scene
         .objects()
@@ -208,7 +208,12 @@ fn clearing_the_way_parts_a_meeting_by_moving_one_model() {
         (Vec3::new(45.0, 25.0, 0.0), Vec3::new(55.0, 35.0, 10.0)),
     ]);
     let ids: Vec<ObjectId> = scene.objects().iter().map(|object| object.id).collect();
-    clear_the_way(&mut scene, &BuildPlate::default(), &[[ids[0], ids[1]]], 3.0);
+    clear_the_way(
+        &mut scene,
+        &BuildPlate::default(),
+        Some(vec![[ids[0], ids[1]]]),
+        3.0,
+    );
     let bounds: Vec<Aabb> = scene
         .objects()
         .iter()
@@ -249,7 +254,7 @@ fn clearing_the_way_turns_a_model_deeper_than_the_plate_onto_it() {
         Vec3::new(40.0, 90.0, 10.0),
     )]);
     let plate = printer_plate();
-    let status = clear_the_way(&mut scene, &plate, &[], 3.0);
+    let status = clear_the_way(&mut scene, &plate, Some(Vec::new()), 3.0);
     let object = &scene.objects()[0];
     let bounds = object.world_bounds().expect("a box has bounds");
     assert!(inside_the_plate(&bounds, &plate), "got {bounds:?}");
@@ -283,7 +288,7 @@ fn clearing_the_way_lays_out_the_plate_where_no_clear_place_is_left() {
         (Vec3::new(140.0, 5.0, 0.0), Vec3::new(210.0, 75.0, 10.0)),
     ]);
     let plate = printer_plate();
-    clear_the_way(&mut scene, &plate, &[], 3.0);
+    clear_the_way(&mut scene, &plate, Some(Vec::new()), 3.0);
     let bounds: Vec<Aabb> = scene
         .objects()
         .iter()
@@ -304,7 +309,7 @@ fn a_smaller_plate_moves_only_what_it_no_longer_holds() {
         (Vec3::new(170.0, 20.0, 0.0), Vec3::new(190.0, 40.0, 10.0)),
     ]);
     let plate = printer_plate();
-    onto_the_plate(&mut scene, &plate);
+    onto_the_plate(&mut scene, &plate).expect("boxes have footprints");
     let bounds: Vec<Aabb> = (scene.objects().iter())
         .filter_map(|object| object.world_bounds())
         .collect();
@@ -328,7 +333,7 @@ fn a_model_landing_on_another_moves_to_free_room_and_the_other_stays() {
         (Vec3::new(65.0, 30.0, 0.0), Vec3::new(85.0, 50.0, 10.0)),
     ]);
     let ids: Vec<ObjectId> = scene.objects().iter().map(|object| object.id).collect();
-    make_room_for(&mut scene, &plate(), &ids[1..]);
+    make_room_for(&mut scene, &plate(), &ids[1..]).expect("boxes have footprints");
     let bounds: Vec<Aabb> = (scene.objects().iter())
         .filter_map(|object| object.world_bounds())
         .collect();
@@ -355,8 +360,12 @@ fn a_clearing_in_a_named_room_moves_what_is_past_even_the_stand_in_plate() {
     let mut by_button = crate::scene::fixtures::scene_of_boxes(&boxes);
     let mut by_edit = crate::scene::fixtures::scene_of_boxes(&boxes);
     let plate = BuildPlate::default();
-    clear_the_way(&mut by_button, &plate, &[], 3.0);
-    clear_the_way_in(&mut by_edit, &plate, &[], (3.0, true));
+    clear_the_way(&mut by_button, &plate, Some(Vec::new()), 3.0);
+    let edit = core_edit::Edit::ClearTheWay {
+        room: room_of(&plate, 3.0),
+    };
+    let cleared = core_document::place_by(&mut ScenePlate::active(&mut by_edit), &edit);
+    assert!(matches!(cleared, Some(Ok(_))), "{cleared:?}");
     let far_edge = |scene: &Scene| (scene.objects()[1].world_bounds()).map(|bounds| bounds.maxs.x);
     assert_eq!(far_edge(&by_button), Some(160.0), "the button leaves it");
     let moved = far_edge(&by_edit).expect("the box has bounds");

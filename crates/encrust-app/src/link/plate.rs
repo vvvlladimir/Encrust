@@ -184,13 +184,7 @@ fn begin(work: &mut Applying, edit: &Edit, window: &mut Window) -> Result<(), St
 /// Where each object stands, but those `edit` may move as it lands.
 fn placed(window: &Window, edit: Option<&Edit>) -> Vec<(ObjectId, Transform)> {
     let moving = match edit {
-        Some(
-            Edit::Arrange { .. }
-            | Edit::MakeRoom { .. }
-            | Edit::ClearTheWay { .. }
-            | Edit::Copy { .. }
-            | Edit::Array { .. },
-        ) => return Vec::new(),
+        Some(placing) if placing.room().is_some() => return Vec::new(),
         Some(
             Edit::Orient { object, .. }
             | Edit::Relief { object, .. }

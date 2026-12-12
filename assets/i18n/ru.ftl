@@ -2959,6 +2959,7 @@ job-thread-stopped-repair = поток починки остановился, н
 
 arrange-no-footprint = у модели на платформе нет основания для расстановки
 arrange-nothing = На платформе нет видимых моделей для расстановки
+arrange-failed = модели не удалось расставить: { $reason }
 arrange-done =
     { $count ->
         [one] Расставлена { $count } модель

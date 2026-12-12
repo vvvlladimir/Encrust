@@ -138,11 +138,29 @@ impl Document {
 
     /// Every object of the active plate that is not hidden, in plate order.
     pub fn printable(&self) -> Vec<ObjectId> {
-        let active = self.project.manifest.active_plate;
+        self.printable_on(self.project.manifest.active_plate)
+    }
+
+    /// Every object of plate `plate` that is not hidden, in plate order.
+    pub fn printable_on(&self, plate: u32) -> Vec<ObjectId> {
         (self.project.manifest.objects.iter())
-            .filter(|object| object.visible && object.plate == active)
+            .filter(|object| object.visible && object.plate == plate)
             .map(|object| object.id)
             .collect()
+    }
+
+    /// How many plates the document holds: those named, and every one an object stands on.
+    pub fn plate_count(&self) -> u32 {
+        let manifest = &self.project.manifest;
+        let named = u32::try_from(manifest.plates.len()).unwrap_or(u32::MAX);
+        (manifest.objects.iter())
+            .map(|object| object.plate + 1)
+            .fold(named.max(manifest.active_plate + 1), u32::max)
+    }
+
+    /// The plate being edited.
+    pub fn active_plate(&self) -> u32 {
+        self.project.manifest.active_plate
     }
 
     /// Puts `pieces` where object `id` stood, on its plate, each a new object named after

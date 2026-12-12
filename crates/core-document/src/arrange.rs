@@ -3,20 +3,17 @@
 
 use std::sync::Arc;
 
-use core_edit::{ObjectId, Room};
+use core_edit::ObjectId;
 use core_geometry::{BoundingVolume, Mesh, Scalar, Transform, Vec2, placed_aabb};
 use core_plate::{
     ArrangeSettings, Arranged, Footprint, PlateArea, Rect, arrange, place, turned_onto,
 };
-use core_volume::Cancel;
 use rayon::prelude::*;
 use thiserror::Error;
 
-use crate::apply::{Applied, Report};
 use crate::document::Document;
 use crate::error::ApplyError;
-use crate::room::{area_of, packing_of};
-use crate::supports::{stand_at, standing_meshes};
+use crate::supports::standing_meshes;
 
 /// A model with the supports and raft standing under it, as packing sees them.
 #[derive(Debug, Clone)]
@@ -171,46 +168,6 @@ fn spread_by(standing: &[Standing<'_>], turned: usize, arranged: Arranged) -> Sp
         turned,
         arranged,
     }
-}
-
-/// Spreads every printable object of the active plate over the usable area of `room`.
-pub(crate) fn apply_arrange(
-    document: &mut Document,
-    room: &Room,
-    cancel: Cancel<'_>,
-) -> Result<Applied, ApplyError> {
-    let (area, settings) = (area_of(room), packing_of(room));
-    let ids = document.printable();
-    let Spread {
-        transforms,
-        arranged,
-        ..
-    } = spread_of(document, &ids, area, &settings)?;
-    let mut spread_out = document.clone();
-    for (id, transform) in ids.iter().zip(transforms) {
-        stand_at(&mut spread_out, *id, transform, cancel)?;
-    }
-    *document = spread_out;
-    Ok(Applied {
-        removed: Vec::new(),
-        added: Vec::new(),
-        report: Report::Arranged {
-            placed: arranged.placed.len(),
-            left_out: arranged.left_out.iter().map(|index| ids[*index]).collect(),
-        },
-    })
-}
-
-/// The objects `ids` spread over `area` as they stand with their supports.
-fn spread_of(
-    document: &Document,
-    ids: &[ObjectId],
-    area: PlateArea,
-    settings: &ArrangeSettings,
-) -> Result<Spread, ApplyError> {
-    let supports = supports_of(document, ids);
-    let mut standing = standing_of(document, ids, &supports)?;
-    spread(&mut standing, area, settings).map_err(|NoFootprint(index)| no_footprint(ids, index))
 }
 
 /// The supports and raft standing under each of `ids`, built in parallel.

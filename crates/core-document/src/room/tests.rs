@@ -5,7 +5,7 @@ use core_volume::Cancel;
 use crate::apply::{Applied, Report, apply};
 use crate::document::Document;
 use crate::error::ApplyError;
-use crate::fixtures::heap;
+use crate::fixtures::{cubes_on, heap};
 
 /// What a placed side may be off by, mm.
 const TOL_MM: Scalar = 1e-3;
@@ -46,7 +46,7 @@ fn making_room_moves_only_the_objects_named() {
         &mut document,
         &Edit::MakeRoom {
             objects,
-            among: None,
+            unplaced: Vec::new(),
             room: room(),
         },
     )
@@ -210,34 +210,39 @@ fn a_copy_of_an_object_with_no_surface_is_refused() {
 }
 
 #[test]
-fn only_what_reaches_past_the_usable_area_is_astray() {
-    let mut document = heap(2, 10.0);
-    let by_mm = core_geometry::Vec3::new(145.0, 0.0, 0.0);
-    applied(
-        &mut document,
-        &Edit::Move {
-            object: ObjectId(2),
-            by_mm,
-        },
-    );
+fn only_what_reaches_past_the_usable_area_is_brought_back_on_every_plate() {
+    // Plate 0 holds a cube inside and one at 145..155 mm; plate 1 one at 170..180 mm.
+    let mut document = cubes_on(&[(0, 20.0), (0, 145.0), (1, 170.0)], 10.0);
+    let inside = bounds_of(&document, ObjectId(1));
 
-    let astray = super::astray_ids(&document, &room()).expect("cubes stand");
+    let report = applied(&mut document, &Edit::OntoThePlate { room: room() }).report;
 
     assert_eq!(
-        astray,
-        vec![ObjectId(2)],
-        "the cube at 145..155 mm runs past 150 mm"
+        bounds_of(&document, ObjectId(1)),
+        inside,
+        "the cube inside stays"
+    );
+    for id in [ObjectId(2), ObjectId(3)] {
+        let far = bounds_of(&document, id).maxs.x;
+        assert!(
+            far <= 150.0 + TOL_MM,
+            "{id:?} comes back inside 150 mm, got {far}"
+        );
+    }
+    assert!(
+        matches!(report, Report::MadeRoom { moved: 2, .. }),
+        "two moved: {report:?}"
     );
 }
 
 #[test]
-fn making_room_among_some_leaves_the_rest_out_of_the_way() {
-    // Three cubes at the origin: the second lands clear of the first alone, the third not yet
-    // on the plate.
+fn making_room_leaves_what_is_not_on_the_plate_yet_out_of_the_way() {
+    // Three cubes at the origin: the second lands clear of the first, the third not yet on the
+    // plate.
     let mut document = heap(3, 10.0);
     let edit = Edit::MakeRoom {
         objects: vec![ObjectId(2)],
-        among: Some(vec![ObjectId(1)]),
+        unplaced: vec![ObjectId(3)],
         room: room(),
     };
 
@@ -254,4 +259,67 @@ fn making_room_among_some_leaves_the_rest_out_of_the_way() {
         gap >= 3.0 - TOL_MM,
         "the second keeps 3 mm off the first, got {gap}"
     );
+}
+
+/// Every placed object of `document`, as it stands.
+fn every_bounds(document: &Document) -> Vec<Aabb> {
+    (document.printable().into_iter())
+        .map(|id| bounds_of(document, id))
+        .collect()
+}
+
+fn none_meet(all: &[Aabb]) {
+    for (index, one) in all.iter().enumerate() {
+        for other in &all[index + 1..] {
+            assert!(apart_mm(one, other) > 0.0, "{one:?} meets {other:?}");
+        }
+    }
+}
+
+#[test]
+fn cells_with_no_room_on_the_plate_are_set_aside_past_it() {
+    // Five 40 mm cubes 3 mm apart need 212 mm of a 150 mm plate: three fit.
+    let mut document = heap(1, 40.0);
+    let edit = Edit::Array {
+        object: ObjectId(1),
+        columns: 5,
+        rows: 1,
+        room: room(),
+    };
+
+    applied(&mut document, &edit);
+
+    let all = every_bounds(&document);
+    assert_eq!(all.len(), 5, "every cell is made");
+    let on_the_plate = |one: &&Aabb| one.maxs.x <= 150.0 + TOL_MM && one.maxs.y <= 80.0 + TOL_MM;
+    assert_eq!(
+        all.iter().filter(on_the_plate).count(),
+        3,
+        "three fit: {all:?}"
+    );
+    for one in &all {
+        assert!(
+            one.mins.x >= 150.0 || on_the_plate(&one),
+            "each is on the plate or past its right edge, got {one:?}"
+        );
+    }
+    none_meet(&all);
+}
+
+#[test]
+fn a_second_grid_never_lands_on_the_first() {
+    let mut document = heap(1, 20.0);
+    let edit = Edit::Array {
+        object: ObjectId(1),
+        columns: 5,
+        rows: 2,
+        room: room(),
+    };
+
+    applied(&mut document, &edit);
+    applied(&mut document, &edit);
+
+    let all = every_bounds(&document);
+    assert_eq!(all.len(), 19, "ten cells, then nine more");
+    none_meet(&all);
 }

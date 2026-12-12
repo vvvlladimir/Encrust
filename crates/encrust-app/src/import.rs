@@ -105,8 +105,12 @@ impl Imports {
                         self.opened.push((path.clone(), parts));
                     }
                     let id = scene.insert(*imported);
-                    make_room_for(scene, plate, &[id]);
-                    *status = Status::Info(tr!("status-opened", path = path.display().to_string()));
+                    *status = match make_room_for(scene, plate, &[id]) {
+                        Ok(_) => {
+                            Status::Info(tr!("status-opened", path = path.display().to_string()))
+                        }
+                        Err(refused) => refused,
+                    };
                     frame_view(scene, plate, camera);
                 }
                 ImportOutcome::Failed(message) => *status = Status::Error(message),

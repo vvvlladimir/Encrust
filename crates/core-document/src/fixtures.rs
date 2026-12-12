@@ -51,6 +51,34 @@ pub fn heap(count: u64, side_mm: f32) -> crate::Document {
     crate::Document::from_project(project)
 }
 
+/// One cube `side_mm` on a side for each of `plates`, standing on that plate at `at_mm` across,
+/// ids from 1, the first plate the one edited.
+pub fn cubes_on(plates: &[(u32, f32)], side_mm: f32) -> crate::Document {
+    let mut project = cube_of(side_mm);
+    let (state, meshes) = (
+        project.manifest.objects[0].clone(),
+        project.models[0].clone(),
+    );
+    project.manifest.objects.clear();
+    project.models.clear();
+    for (index, &(plate, at_mm)) in (1..).zip(plates) {
+        let mut transform = Transform::default();
+        transform.translation.x = at_mm;
+        project
+            .manifest
+            .objects
+            .push(core_engine::project::ObjectState {
+                id: ObjectId(index),
+                plate,
+                transform,
+                ..state.clone()
+            });
+        project.models.push(meshes.clone());
+    }
+    project.manifest.active_plate = plates.first().map_or(0, |first| first.0);
+    crate::Document::from_project(project)
+}
+
 /// [`cube`]'s plate with its cube hollowed to a 2 mm wall at the finest precision.
 pub fn hollow_cube() -> crate::Document {
     hollow_cube_as(HollowMode::Internal, false)

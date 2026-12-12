@@ -38,9 +38,12 @@ pub(super) fn landed(
 ) -> Result<()> {
     let room = room_of(printer)?;
     let area = area_of(&room);
-    let mut landed = Vec::new();
+    let mut unplaced: Vec<ObjectId> = (0..entries)
+        .flat_map(|entry| staging.targets(entry))
+        .collect();
     for entry in 0..entries {
         let objects = staging.targets(entry);
+        unplaced.retain(|id| !objects.contains(id));
         for &object in &objects {
             let bounds = (staging.mesh(object).and_then(|mesh| mesh.aabb()))
                 .context("mesh has no vertices")?;
@@ -49,8 +52,7 @@ pub(super) fn landed(
             let edit = Edit::Move { object, by_mm };
             staging.apply(&edit, object, watch.stop).map_err(said)?;
         }
-        landed.extend_from_slice(&objects);
-        make_room(staging, (objects, Some(landed.clone())), room, watch)?;
+        make_room(staging, (objects, unplaced.clone()), room, watch)?;
     }
     Ok(())
 }
@@ -63,8 +65,12 @@ pub(super) fn onto_the_plate(
     watch: &Watch,
 ) -> Result<()> {
     let room = room_of(printer)?;
-    let astray = staging.astray(&room).map_err(said)?;
-    make_room(staging, (astray, None), room, watch)
+    let Some(&first) = staging.on_plate().first() else {
+        return Ok(());
+    };
+    let edit = Edit::OntoThePlate { room };
+    staging.apply(&edit, first, watch.stop).map_err(said)?;
+    Ok(())
 }
 
 /// Of each of `objects`, the copies, mirrored copy and grid `placing` asks, each beside it and
@@ -103,7 +109,7 @@ pub(super) fn copied(
 
 fn make_room(
     staging: &mut Staging,
-    (objects, among): (Vec<ObjectId>, Option<Vec<ObjectId>>),
+    (objects, unplaced): (Vec<ObjectId>, Vec<ObjectId>),
     room: Room,
     watch: &Watch,
 ) -> Result<()> {
@@ -112,7 +118,7 @@ fn make_room(
     };
     let edit = Edit::MakeRoom {
         objects,
-        among,
+        unplaced,
         room,
     };
     staging.apply(&edit, first, watch.stop).map_err(said)?;

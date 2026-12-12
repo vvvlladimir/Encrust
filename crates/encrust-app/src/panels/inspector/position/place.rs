@@ -33,7 +33,7 @@ pub(super) fn place(ui: &mut egui::Ui, window: &mut Window, id: ObjectId) {
             }
         });
         lay_on_face(ui, window);
-        mirror(ui, &mut window.doc.scene, &window.doc.plate, copy);
+        mirror(ui, window, copy);
         switch(ui, &mut copy, &tr!("position-mirror-copy"));
         lift(ui, &mut window.doc.scene, id);
     });
@@ -83,7 +83,8 @@ fn centre(scene: &mut Scene, plate: &BuildPlate, id: ObjectId) {
 
 /// Every flip works on the whole selection; with `copy` it flips a copy stood beside each
 /// instead, on the free room nearest where beside is taken.
-fn mirror(ui: &mut egui::Ui, scene: &mut Scene, plate: &BuildPlate, copy: bool) {
+fn mirror(ui: &mut egui::Ui, window: &mut Window, copy: bool) {
+    let scene = &mut window.doc.scene;
     let picked = scene.selection().to_vec();
     let mut flipped = None;
     ui.columns(Axis::ALL.len(), |columns| {
@@ -99,8 +100,11 @@ fn mirror(ui: &mut egui::Ui, scene: &mut Scene, plate: &BuildPlate, copy: bool) 
         return;
     };
     if copy {
-        let copies = copies_of(scene, plate, &picked, (Some(axis), clearance_mm()));
-        scene.select_many(&copies);
+        let asked = (Some(axis), clearance_mm());
+        match copies_of(scene, &window.doc.plate, &picked, asked) {
+            Ok(copies) => scene.select_many(&copies),
+            Err(refused) => window.machine.status = refused,
+        }
     } else {
         for id in &picked {
             scene.mirror(*id, axis);

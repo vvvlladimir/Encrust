@@ -20,11 +20,19 @@ whichever rule the path it took had.
   - `astray_of` and `meeting_of` find what is in the way;
   - `clear_the_way` moves it, or packs the plate where one finds no room;
   - `beside_mm` says where a copy goes, and `array_cells` where a grid goes.
-  The window builds `Standing` from its scene and calls them. The command line, the recipe
-  runner and the agents' server reach them through edits.
-- `Edit` gains `MakeRoom`, `ClearTheWay`, `Copy` (mirrored or not) and `Array`, each taking a
-  `Room`: the usable area and the clearance. `MakeRoom` may name what already stands, `among`,
-  so that models opened together land one after another, as the window opens them.
+- The placing itself is one function each in `room/placing.rs` — `arrange_on`, `make_room_on`,
+  `clear_the_way_on`, `onto_the_plate`, `copy_on`, `array_on` — over a `PlacingPlate` trait.
+  The document implements it for the command line, the recipe runner and the agents' server;
+  the window's scene implements it for its buttons and the window link. An implementation
+  holds only storage: which models stand on a plate, their supports, a copy, a mirror, a move.
+  `place_by` turns an edit into its function, so an edit the window link receives runs the
+  call the command line runs. The window's one input of its own is a plate with no printer
+  named, a stand-in its buttons never count anything astray of.
+- `Edit` gains `MakeRoom`, `ClearTheWay`, `OntoThePlate`, `Copy` (mirrored or not) and `Array`,
+  each taking a `Room`: the usable area and the clearance. `MakeRoom` may name what is not on
+  the plate yet, `unplaced`, so that models opened together land one after another, as the
+  window opens them; everything else stands in the way, so a list left short never lands a
+  model on another.
 - The command line does what the window does:
   - every model it opens from a file lands over the middle of the usable area and then on the
     free room nearest; models it combines are joined where their files put them, and the one
@@ -41,8 +49,10 @@ whichever rule the path it took had.
 - A coordinate given on the command line, such as `--cut`, `--drain-at` or `--mark`, is a plate
   point where the model landed, not where its file drew it. The report states where each model
   stands. `--move` and a plate file's `position` still place a model after it lands.
-- `stage/room.rs` and the window's own clearing are gone; a rule changed in `room.rs` changes
-  every front end.
+- `stage/room.rs` and the window's own clearing, copying and grid are gone; a rule changed in
+  `room.rs` or `room/placing.rs` changes every front end.
+- A placing edit on the document is all or none; in the window an error after a copy was made
+  leaves it, for undo to take back.
 - The tests' panel names a usable area the size of its display, so a model lands on it.
 - Reopen if a front end needs a placement the window does not offer.
 
@@ -52,6 +62,12 @@ whichever rule the path it took had.
 
 This keeps the edit format, but a turn about a model's middle is not a `Rotate`, which turns it
 about its centre of mass. The command line would still lose the turns clearing finds.
+
+### The window applies the edits to a document of its scene
+
+One path in name, but the scene would be turned into a project and back on every button, its
+supports, plugs and selection carried across. The window does every other core edit by calling
+the core function over its own data, and a trait keeps that pattern with one logic.
 
 ### Keep the file's coordinates on the command line
 

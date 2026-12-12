@@ -164,7 +164,13 @@ of the object away first, so none stands from an earlier pose;
 visible object of the active plate over the usable area that size from that corner (the plate less
 its inset), each with its supports, turning one no slide fits, as the window's
 Arrange does; objects with no room are set aside past the plate's right edge and named in the
-report.
+report. The other placing edits take the area as `arrange` does and run
+the call the window runs (ADR 0489): `make-room` (`objects`, optional `unplaced`) stands each of
+`objects` on the free room nearest it, the rest staying, `unplaced` not on the plate yet so
+neither moving nor in the way; `clear-the-way` moves only what stands past the area or meets
+another, else spreads the plate; `onto-the-plate` brings what each plate stands past the area
+back onto it; `copy` (`object`, optional `mirror`, `x`, `y` or `z`) lays a copy beside it, then
+on free room; `array` (`object`, `columns`, `rows`) lays a grid, the model in the first cell.
 
 ```sh
 echo '[{"edit": "cut", "object": 1, "axis": "z", "at_mm": 15, "lay_flat": true}]' > cut.json

@@ -4,7 +4,6 @@ use core_geometry::{Mesh, Scalar, Transform, Vec3};
 use core_joint::{Fit, JointError};
 use core_volume::Cancel;
 
-use crate::arrange::apply_arrange;
 use crate::combine::apply_combine;
 use crate::cut::{CutAsked, CutModel, cut, pieces};
 use crate::document::Document;
@@ -20,7 +19,7 @@ use crate::placement::{moved, sized_to, turned_to};
 use crate::plate_contents::{delete, duplicate, mirrored};
 use crate::relief::{ReliefAsked, apply_relief};
 use crate::repair::{HandMended, MendAsked, apply_mend, apply_repair};
-use crate::room::{apply_array, apply_clear_the_way, apply_copy, apply_make_room};
+use crate::room::apply_placing;
 use crate::split::{apply_part_off, apply_split};
 use crate::supports::{SupportsAsked, apply_merge, apply_supports, stand_at};
 
@@ -312,6 +311,7 @@ pub fn apply(
         Edit::Arrange { .. }
         | Edit::MakeRoom { .. }
         | Edit::ClearTheWay { .. }
+        | Edit::OntoThePlate { .. }
         | Edit::Copy { .. }
         | Edit::Array { .. } => apply_placing(document, edit, cancel),
         Edit::Orient { object, .. } => {
@@ -324,31 +324,6 @@ pub fn apply(
         | Edit::Mirror { object, .. } => apply_placement(document, object, edit, cancel),
         Edit::Delete { object } => delete(document, object),
         Edit::Duplicate { object, offset_mm } => duplicate(document, object, offset_mm),
-    }
-}
-
-/// Lays out the plate, makes room, clears the way, copies or arrays as `edit` says, in its room.
-fn apply_placing(
-    document: &mut Document,
-    edit: &Edit,
-    cancel: Cancel<'_>,
-) -> Result<Applied, ApplyError> {
-    let room = edit.room().ok_or(ApplyError::NoObject(ObjectId::UNSET))?;
-    match *edit {
-        Edit::MakeRoom {
-            ref objects,
-            ref among,
-            ..
-        } => apply_make_room(document, (objects, among.as_deref()), &room, cancel),
-        Edit::ClearTheWay { .. } => apply_clear_the_way(document, &room, cancel),
-        Edit::Copy { object, mirror, .. } => apply_copy(document, object, mirror, &room, cancel),
-        Edit::Array {
-            object,
-            columns,
-            rows,
-            ..
-        } => apply_array(document, object, (columns, rows), &room, cancel),
-        _ => apply_arrange(document, &room, cancel),
     }
 }
 

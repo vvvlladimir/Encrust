@@ -800,7 +800,7 @@ fn a_mirrored_copy_and_a_grid_become_their_flags() {
     let recipe = Recipe {
         modelling: Some(Modelling {
             mirror_copy: Some(shape::Axis::X),
-            array: Some([3, 2]),
+            array: serde_json::from_str("[3, 2]").expect("3 by 2 is a grid"),
             ..Modelling::default()
         }),
         ..plain()
@@ -816,4 +816,10 @@ fn a_mirrored_copy_and_a_grid_become_their_flags() {
         recipe.makes_pieces(),
         "a copy is one more object on the plate"
     );
+}
+
+#[test]
+fn a_grid_of_no_columns_is_refused_where_it_is_read() {
+    let read = serde_json::from_value::<Modelling>(serde_json::json!({"array": [0, 3]}));
+    assert!(read.is_err(), "no columns is not a grid: {read:?}");
 }

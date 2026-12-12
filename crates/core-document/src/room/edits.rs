@@ -1,187 +1,118 @@
-//! The placing edits carried out on a document by the rules of [`super`].
+//! The placing edits carried out on a document, by the logic of [`super::placing`].
 
-use core_edit::{Axis, Edit, ObjectId, Room};
-use core_geometry::Vec2;
+use std::sync::Arc;
+
+use core_edit::{Axis, Edit, ObjectId};
+use core_geometry::{Mesh, Transform, Vec3};
 use core_volume::Cancel;
 
-use super::{area_of, array_cells, astray_of, beside_mm, clear_the_way, meeting_of, packing_of};
+use super::meeting_of;
+use super::placing::{Placed, PlacingPlate, place_by};
 use crate::apply::{Applied, Report, apply};
-use crate::arrange::{NoFootprint, Spread, make_room, no_footprint, standing_of, supports_of};
+use crate::arrange::{Standing, standing_of, supports_of};
 use crate::document::Document;
 use crate::error::ApplyError;
 use crate::piece::Role;
 use crate::placement::moved;
 use crate::supports::stand_at;
 
-/// The printable objects whose model, supports or raft reach past the usable area of `room`:
-/// what a printer change brings back onto the plate.
-pub fn astray_ids(document: &Document, room: &Room) -> Result<Vec<ObjectId>, ApplyError> {
-    let ids = document.printable();
-    let supports = supports_of(document, &ids);
-    let standing = standing_of(document, &ids, &supports)?;
-    let astray = astray_of(&standing, area_of(room));
-    Ok(astray.into_iter().map(|index| ids[index]).collect())
+/// A document's plate as the placing edits see it.
+struct DocumentPlate<'d, 'c> {
+    document: &'d mut Document,
+    plate: u32,
+    cancel: Cancel<'c>,
 }
 
-/// Stands each of `objects` on the free room nearest it, the rest of the plate staying.
-pub(crate) fn apply_make_room(
-    document: &mut Document,
-    (objects, among): (&[ObjectId], Option<&[ObjectId]>),
-    room: &Room,
-    cancel: Cancel<'_>,
-) -> Result<Applied, ApplyError> {
-    let report = made_room(document, (objects, among), room, cancel)?;
-    Ok(placed_only(report))
-}
-
-/// Moves only what stands past `room` or meets another, else packs the plate.
-pub(crate) fn apply_clear_the_way(
-    document: &mut Document,
-    room: &Room,
-    cancel: Cancel<'_>,
-) -> Result<Applied, ApplyError> {
-    let ids = document.printable();
-    let supports = supports_of(document, &ids);
-    let mut standing = standing_of(document, &ids, &supports)?;
-    let area = area_of(room);
-    let in_the_way = (astray_of(&standing, area), meeting_of(&standing));
-    let cleared = clear_the_way(
-        &mut standing,
-        (&in_the_way.0, &in_the_way.1),
-        area,
-        &packing_of(room),
-    )
-    .map_err(|NoFootprint(index)| no_footprint(&ids, index))?;
-    drop(standing);
-    let report = stood(document, &ids, &cleared.spread, cleared.packed, cancel)?;
-    Ok(placed_only(report))
-}
-
-/// Puts a copy of `object` beside it, mirrored across `mirror` where asked, then on the free
-/// room nearest.
-pub(crate) fn apply_copy(
-    document: &mut Document,
-    object: ObjectId,
-    mirror: Option<Axis>,
-    room: &Room,
-    cancel: Cancel<'_>,
-) -> Result<Applied, ApplyError> {
-    let supports = supports_of(document, &[object]);
-    let standing = standing_of(document, &[object], &supports)?;
-    let by_mm = (standing.first())
-        .and_then(|one| beside_mm(one, room.clearance_mm))
-        .ok_or(ApplyError::NoSurface(object))?;
-    let copy = copied(document, object, by_mm)?;
-    if let Some(axis) = mirror {
-        apply(document, &Edit::Mirror { object: copy, axis }, cancel)?;
+impl PlacingPlate for DocumentPlate<'_, '_> {
+    fn plates(&self) -> u32 {
+        self.document.plate_count()
     }
-    let report = made_room(document, (&[copy], None), room, cancel)?;
-    Ok(Applied {
-        removed: Vec::new(),
-        added: vec![(copy, Role::Copy)],
-        report,
-    })
+
+    fn work_on(&mut self, number: u32) {
+        self.plate = number;
+    }
+
+    fn printable(&self) -> Vec<ObjectId> {
+        self.document.printable_on(self.plate)
+    }
+
+    fn supports(&self, ids: &[ObjectId]) -> Vec<Vec<Arc<Mesh>>> {
+        supports_of(self.document, ids)
+    }
+
+    fn standing<'a>(
+        &'a self,
+        ids: &[ObjectId],
+        supports: &'a [Vec<Arc<Mesh>>],
+    ) -> Result<Vec<Standing<'a>>, ApplyError> {
+        standing_of(self.document, ids, supports)
+    }
+
+    fn meeting(&self, _: &[ObjectId], standing: &[Standing<'_>]) -> Vec<[usize; 2]> {
+        meeting_of(standing)
+    }
+
+    fn copy_of(&mut self, id: ObjectId, by_mm: Vec3) -> Result<ObjectId, ApplyError> {
+        (self.document)
+            .copy_after(id, |state| {
+                state.transform = moved(state.transform, by_mm);
+                state.plug_of = None;
+            })
+            .ok_or(ApplyError::NoObject(id))
+    }
+
+    fn mirror(&mut self, id: ObjectId, axis: Axis) -> Result<(), ApplyError> {
+        let edit = Edit::Mirror { object: id, axis };
+        apply(self.document, &edit, self.cancel).map(|_| ())
+    }
+
+    fn stand(&mut self, ids: &[ObjectId], transforms: &[Transform]) -> Result<(), ApplyError> {
+        for (id, transform) in ids.iter().zip(transforms) {
+            stand_at(self.document, *id, *transform, self.cancel)?;
+        }
+        Ok(())
+    }
 }
 
-/// Lays `columns` by `rows` cells of `object`, it in the first, the copies then on the free
-/// room nearest their cells.
-pub(crate) fn apply_array(
+/// Carries out placing `edit` on the active plate of `document`, all or none.
+pub(crate) fn apply_placing(
     document: &mut Document,
-    object: ObjectId,
-    grid: (usize, usize),
-    room: &Room,
+    edit: &Edit,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
-    let alone = document.printable() == [object];
-    let supports = supports_of(document, &[object]);
-    let standing = standing_of(document, &[object], &supports)?;
-    let cells = (standing.first())
-        .and_then(|one| array_cells(one, grid, area_of(room), room.clearance_mm, alone))
-        .ok_or(ApplyError::NoSurface(object))?;
-    let transform = standing.first().map(|one| one.transform);
-    drop(standing);
-    if let Some(transform) = transform.filter(|_| cells.first_mm != Vec2::ZERO) {
-        stand_at(
-            document,
-            object,
-            moved(transform, cells.first_mm.extend(0.0)),
-            cancel,
-        )?;
-    }
-    let copies = (cells.copies_mm.iter())
-        .map(|by_mm| copied(document, object, *by_mm))
-        .collect::<Result<Vec<_>, _>>()?;
-    let report = made_room(document, (&copies, None), room, cancel)?;
-    Ok(Applied {
-        removed: Vec::new(),
-        added: copies.into_iter().map(|copy| (copy, Role::Copy)).collect(),
-        report,
-    })
+    let mut draft = document.clone();
+    let plate = draft.active_plate();
+    let mut on = DocumentPlate {
+        document: &mut draft,
+        plate,
+        cancel,
+    };
+    let placed = place_by(&mut on, edit).ok_or(ApplyError::NoObject(
+        edit.object().unwrap_or(ObjectId::UNSET),
+    ))??;
+    *document = draft;
+    Ok(applied(edit, placed))
 }
 
-/// A copy of `object` `by_mm` from it, right after it, a plug of nothing.
-fn copied(
-    document: &mut Document,
-    object: ObjectId,
-    by_mm: core_geometry::Vec3,
-) -> Result<ObjectId, ApplyError> {
-    document
-        .copy_after(object, |state| {
-            state.transform = moved(state.transform, by_mm);
-            state.plug_of = None;
-        })
-        .ok_or(ApplyError::NoObject(object))
-}
-
-/// [`apply_make_room`]'s work among `among` and `objects`, every object where `among` is
-/// unset, answering what moved.
-fn made_room(
-    document: &mut Document,
-    (objects, among): (&[ObjectId], Option<&[ObjectId]>),
-    room: &Room,
-    cancel: Cancel<'_>,
-) -> Result<Report, ApplyError> {
-    let on_plate =
-        |id: &ObjectId| among.is_none_or(|among| among.contains(id) || objects.contains(id));
-    let ids: Vec<ObjectId> = document.printable().into_iter().filter(on_plate).collect();
-    let moving: Vec<usize> = (objects.iter())
-        .filter_map(|id| ids.iter().position(|one| one == id))
-        .collect();
-    let supports = supports_of(document, &ids);
-    let mut standing = standing_of(document, &ids, &supports)?;
-    let spread = make_room(&mut standing, &moving, area_of(room), &packing_of(room))
-        .map_err(|NoFootprint(index)| no_footprint(&ids, index))?;
-    drop(standing);
-    stood(document, &ids, &spread, false, cancel)
-}
-
-/// Stands each of `ids` as `spread` places it, all or none, and says what moved.
-fn stood(
-    document: &mut Document,
-    ids: &[ObjectId],
-    spread: &Spread,
-    packed: bool,
-    cancel: Cancel<'_>,
-) -> Result<Report, ApplyError> {
-    let mut moved_to = document.clone();
-    for (id, transform) in ids.iter().zip(&spread.transforms) {
-        stand_at(&mut moved_to, *id, *transform, cancel)?;
-    }
-    *document = moved_to;
-    Ok(Report::MadeRoom {
-        moved: spread.moved(),
-        turned: spread.turned,
-        packed,
-        left_out: (spread.arranged.left_out.iter())
-            .map(|index| ids[*index])
-            .collect(),
-    })
-}
-
-fn placed_only(report: Report) -> Applied {
+/// What `edit` reports of having `placed` what it did.
+fn applied(edit: &Edit, placed: Placed) -> Applied {
+    let report = match edit {
+        Edit::Arrange { .. } => Report::Arranged {
+            placed: placed.placed,
+            left_out: placed.left_out,
+        },
+        _ => Report::MadeRoom {
+            moved: placed.moved,
+            turned: placed.turned,
+            packed: placed.packed,
+            left_out: placed.left_out,
+        },
+    };
     Applied {
         removed: Vec::new(),
-        added: Vec::new(),
+        added: (placed.added.into_iter())
+            .map(|copy| (copy, Role::Copy))
+            .collect(),
         report,
     }
 }

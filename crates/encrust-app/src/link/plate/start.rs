@@ -83,6 +83,7 @@ pub(super) fn start_edit(edit: &Edit, window: &mut Window) -> Result<Option<Obje
         Edit::Arrange { .. }
         | Edit::MakeRoom { .. }
         | Edit::ClearTheWay { .. }
+        | Edit::OntoThePlate { .. }
         | Edit::Copy { .. }
         | Edit::Array { .. } => start_arrange(window, edit),
         Edit::Orient { .. } => start_orient(window, edit),

@@ -6,7 +6,7 @@ use core_geometry::{Aabb, BoundingVolume, Mesh, Transform, Vec3, transform_mesh}
 use core_volume::Cancel;
 
 use super::*;
-use crate::apply::apply;
+use crate::apply::{Applied, Report, apply};
 use crate::fixtures::{cube, heap};
 
 /// What a clearance of 2 mm may be short of, mm.
