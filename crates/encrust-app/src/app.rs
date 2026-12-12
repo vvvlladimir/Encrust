@@ -267,7 +267,9 @@ impl SlicerApp {
     /// mesh, and nothing is checked until the Drain panel is asked to. See ADR 0198.
     fn forget_what_an_old_check_found(&mut self) {
         let tools = &mut self.tools;
-        let reshelled = tools.relief.take_reshelled() | tools.text.take_reshelled();
+        let reshelled = tools.relief.take_reshelled()
+            | tools.text.take_reshelled()
+            | tools.boolean.take_reshelled();
         if !(tools.hollow.take_hollowed() | reshelled) {
             return;
         }

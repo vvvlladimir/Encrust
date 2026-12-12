@@ -7,8 +7,8 @@ use core_engine::project::{BuiltCavity, HollowState, ModelMeshes, ObjectState, h
 use core_geometry::{Bvh, Mat3, Mat4, Mesh, Scalar, Transform, Vec3};
 use core_volume::{
     BLOCKER_REACH_MM, Blocker, BlockerSize, Cancel, HollowMode, HollowSettings, Hollowed,
-    ModelHollow, Resurfacing, Shell, blocker_under, carve, cavity_field, kept_under, plate_down,
-    rod_on,
+    ModelHollow, Resurfacing, Shell, VolumeError, blocker_under, carve, cavity_field, kept_under,
+    plate_down, rod_on,
 };
 
 use crate::apply::{Applied, Report};
@@ -205,26 +205,46 @@ pub fn rehollowed(
     id: ObjectId,
 ) -> Result<Rehollowed, ApplyError> {
     let bvh = Bvh::build(source);
-    let mut carried = hollow.carried_onto(source, &bvh, carry);
+    let carried = hollow.carried_onto(source, &bvh, carry);
     let Some(built) = hollow.built() else {
         return Ok(Rehollowed {
             hollow: carried,
             through: None,
         });
     };
+    let resurfacing = Resurfacing {
+        carry,
+        shape: transform.unturned(),
+    };
+    let keep = |settings| kept_under(built, (source, &bvh), resurfacing, settings, cancel);
+    walled(
+        (source, &bvh),
+        (carried, built),
+        transform,
+        keep,
+        (cancel, id),
+    )
+}
+
+/// `carried`, a hollow whose shell was `built`, given a shell under `source` standing at
+/// `transform`: the one `keep` carries to the settings it is handed, or one cut again.
+pub(crate) fn walled(
+    (source, bvh): (&Mesh, &Bvh),
+    (mut carried, built): (ModelHollow, &Shell),
+    transform: Transform,
+    keep: impl FnOnce(HollowSettings) -> Result<Option<Shell>, VolumeError>,
+    (cancel, id): (Cancel<'_>, ObjectId),
+) -> Result<Rehollowed, ApplyError> {
     // An open floor faces the plate the model now stands on.
     let settings = carried.asking(&HollowSettings {
         open_toward: built.settings.open_toward.map(|_| plate_down(transform)),
         ..built.settings.clone()
     });
-    let shape = transform.unturned();
-    let resurfacing = Resurfacing { carry, shape };
-    let kept = kept_under(built, (source, &bvh), resurfacing, settings.clone(), cancel)
-        .map_err(|error| ApplyError::of_volume(id, error))?;
+    let kept = keep(settings.clone()).map_err(|error| ApplyError::of_volume(id, error))?;
     let (shell, through) = match kept {
         Some(kept) => (kept, CavityThrough::Kept),
         None => (
-            shelled((source, &bvh), &settings, shape, cancel, id)?,
+            shelled((source, bvh), &settings, transform.unturned(), cancel, id)?,
             CavityThrough::CutAgain,
         ),
     };

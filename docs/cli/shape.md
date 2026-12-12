@@ -201,4 +201,5 @@ encrust slice part.stl \
 A relief or a label on a model that is already hollow, in a project or a job edited through
 `serve`, keeps its cavity exactly as it was cut, together with its blockers and holes, however
 deep the detail goes. A cut through the wall opens into the cavity. A mould or an open floor is hollowed again. The run says which
-(ADR 0486).
+(ADR 0486). `--combine` keeps the cavities of hollow models in the same way: every model's in a
+union or an intersection, and the first's in a difference (ADR 0487).

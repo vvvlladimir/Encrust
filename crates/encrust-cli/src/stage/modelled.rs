@@ -91,17 +91,18 @@ fn combine(staging: &mut Staging, op: Op, (talk, stop): (bool, &Stop)) -> Result
             other => said(other),
         })
         .context("combining the models")?;
-    if talk {
-        match applied.report {
-            Report::Combined { voxel_mm: None } => println!("Combined {} models\n", objects.len()),
-            Report::Combined {
-                voxel_mm: Some(voxel_mm),
-            } => println!(
-                "Combined {} models on a {voxel_mm:.2} mm lattice, as one is not a closed solid\n",
+    if talk && let Report::Combined { voxel_mm, cavity } = applied.report {
+        match voxel_mm {
+            None => println!("Combined {} models", objects.len()),
+            Some(voxel_mm) => println!(
+                "Combined {} models on a {voxel_mm:.2} mm lattice, as one is not a closed solid",
                 objects.len()
             ),
-            _ => {}
         }
+        if let Some(cavity) = cavity {
+            println!("{}", cavity_through(cavity));
+        }
+        println!();
     }
     Ok(())
 }

@@ -172,10 +172,12 @@ Part of [what Encrust can do](../features.md).
   edges, a model made of parts pushed into each other included; a torn or folded model is
   patched where it is broken and combined exactly too. Only one no patch can close is
   combined through a field, its edges rounded to the lattice the notice names.
-- Text and Combine replace the model, and Undo puts the original back. Text keeps the
-  model's cavity, holes and own hollow settings, but not its supports or texture. Combine
-  keeps none of these. The result stands on the plate the
-  models were taken from. Cmd click picks a model in Text mode without writing.
+- Text and Combine replace the model, and Undo puts the original back. Both keep the
+  cavities, holes and own hollow settings, but not the supports or texture. Combine keeps
+  the cavity of every model it unites or intersects. A subtraction keeps the cavity of the
+  model picked first, and the others cut by their outer surface. Where the models overlap,
+  one model's wall stays inside the other's cavity. Each chamber this leaves needs its own
+  drain hole. The result stands on the plate the models were taken from. Cmd click picks a model in Text mode without writing.
 - A press, a stamp, a combination, a cut or a split runs off the drawing thread and can be
   cancelled from its notice at the foot of the view; a cancelled press stops inside the
   model it is on rather than finishing unseen. If the model is moved, resized, replaced or

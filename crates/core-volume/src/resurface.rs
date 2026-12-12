@@ -6,7 +6,7 @@ use std::sync::Arc;
 use core_geometry::{Bvh, Mat3, Mat4, Mesh, PlacedMesh, Scalar, Transform, placed_crossings};
 
 use crate::cancel::Cancel;
-use crate::drilled::cavity_last;
+use crate::drilled::{Unmatched, cavity_last};
 use crate::error::VolumeError;
 use crate::model_read::{ModelRead, faces_of};
 use crate::{HollowMode, HollowSettings, Shell};
@@ -34,13 +34,7 @@ pub fn kept_under(
     cancel: Cancel<'_>,
 ) -> Result<Option<Shell>, VolumeError> {
     let carry = Mat3::from_mat4(resurfacing.carry);
-    let keeps = settings.mode == HollowMode::Internal
-        && shell.settings.mode == HollowMode::Internal
-        && settings.open_toward.is_none()
-        && shell.settings.open_toward.is_none()
-        && !shell.cavity.is_empty()
-        && shell.cavity.end <= shell.mesh.faces.len()
-        && same_lengths(resurfacing.shape * carry, shell.shape);
+    let keeps = carriable(shell, &settings) && same_lengths(resurfacing.shape * carry, shell.shape);
     if !keeps {
         return Ok(None);
     }
@@ -76,7 +70,11 @@ fn opened(
     let Some(solid) = solid else {
         return Ok(kept);
     };
-    let (mesh, cavity) = cavity_last(solid.mesh(), &kept.mesh, kept.cavity.clone());
+    let (mesh, cavity) = cavity_last(
+        solid.mesh(),
+        &kept.mesh,
+        (kept.cavity.clone(), Unmatched::Own),
+    );
     Ok(Shell {
         mesh: Arc::new(mesh),
         cavity,
@@ -102,8 +100,19 @@ fn cuts_into((surface, bvh): (&Mesh, &Bvh), kept: &Shell) -> bool {
     !placed_crossings(&outside, &inside).is_empty()
 }
 
+/// Whether `shell`'s cavity stands apart from its outside, to be rebuilt to `settings`: not a
+/// mould's nor an open floor's, which are one with it.
+pub(crate) fn carriable(shell: &Shell, settings: &HollowSettings) -> bool {
+    settings.mode == HollowMode::Internal
+        && shell.settings.mode == HollowMode::Internal
+        && settings.open_toward.is_none()
+        && shell.settings.open_toward.is_none()
+        && !shell.cavity.is_empty()
+        && shell.cavity.end <= shell.mesh.faces.len()
+}
+
 /// Whether `moved` measures every length as `shape` did, whatever it turns.
-fn same_lengths(moved: Mat3, shape: Mat3) -> bool {
+pub(crate) fn same_lengths(moved: Mat3, shape: Mat3) -> bool {
     let (now, then) = (moved.transpose() * moved, shape.transpose() * shape);
     let size = then
         .abs()

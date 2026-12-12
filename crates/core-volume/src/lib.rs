@@ -7,6 +7,7 @@
 mod boolean;
 mod build;
 mod cancel;
+mod combined_shell;
 mod csg;
 mod drain;
 mod drilled;
@@ -37,6 +38,7 @@ mod sweep;
 pub use boolean::{Boolean, Combined, combine, combine_exact, combine_exact_toward};
 pub use build::{FieldSettings, build};
 pub use cancel::{Cancel, Progress, Step};
+pub use combined_shell::{Operand, Outside, combined_shell};
 pub use core_csg::CsgError;
 pub use csg::{difference, intersection, offset, shell, union};
 pub use drain::{

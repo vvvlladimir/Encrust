@@ -26,7 +26,7 @@ mod surface;
 
 pub use apply::{Applied, PartJoint, Report, apply};
 pub use arrange::{NoFootprint, Spread, Standing, spread, standing_rect, turn_to_fit, turned_by};
-pub use combine::combined;
+pub use combine::{Made, combined, combined_hollow};
 pub use cut::{CutAsked, CutModel, axis_normal, cut, joinable_cut, pieces};
 pub use document::{Document, ImportedModel};
 pub use drain::{

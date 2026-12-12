@@ -38,8 +38,20 @@ pub fn hollow_cube() -> crate::Document {
 /// [`hollow_cube`], its cavity opened through the floor where `open_floor`.
 pub fn hollow_cube_opened(open_floor: bool) -> crate::Document {
     let mut document = crate::Document::from_project(cube());
-    let walled = core_edit::Edit::Hollow {
-        object: ObjectId(1),
+    crate::apply(
+        &mut document,
+        &walled(ObjectId(1), open_floor),
+        core_volume::Cancel::never(),
+    )
+    .expect("the cube has room for a 2 mm wall");
+    document
+}
+
+/// The edit hollowing `object` to a 2 mm wall at the finest precision, opened through the
+/// floor where `open_floor`.
+pub fn walled(object: ObjectId, open_floor: bool) -> core_edit::Edit {
+    core_edit::Edit::Hollow {
+        object,
         settings: core_engine::project::HollowState {
             thickness_mm: 2.0,
             mode: core_volume::HollowMode::Internal,
@@ -51,10 +63,7 @@ pub fn hollow_cube_opened(open_floor: bool) -> crate::Document {
         },
         keep_solid: Vec::new(),
         keep_solid_reach_mm: None,
-    };
-    crate::apply(&mut document, &walled, core_volume::Cancel::never())
-        .expect("the cube has room for a 2 mm wall");
-    document
+    }
 }
 
 /// How many faces of object `id`'s cavity stand outside its model, off its surface: a skin left

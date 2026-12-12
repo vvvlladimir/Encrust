@@ -1,30 +1,7 @@
-use std::sync::Arc;
-
 use core_geometry::{Bvh, Mat3, Mat4, Mesh, Quat, Scalar, Vec3, cuboid, signed_volume};
 
 use super::*;
-use crate::fixtures::{joined, sealed};
-
-const SIDE_MM: Scalar = 20.0;
-const WALL_MM: Scalar = 2.0;
-const VOXEL_MM: Scalar = 0.1;
-
-/// A 20 mm cube with a 2 mm wall about a 16 mm cubic cavity, as a run would keep it.
-fn cube_shell(shape: Mat3) -> Shell {
-    let low = Vec3::splat(WALL_MM);
-    let high = Vec3::splat(SIDE_MM - WALL_MM);
-    let outer = cuboid(Vec3::ZERO, Vec3::splat(SIDE_MM));
-    let faces = outer.faces.len();
-    Shell {
-        mesh: Arc::new(sealed((Vec3::ZERO, Vec3::splat(SIDE_MM)), &[(low, high)])),
-        cavity: faces..2 * faces,
-        cavity_mm3: (SIDE_MM - 2.0 * WALL_MM).powi(3),
-        voxel_mm: VOXEL_MM,
-        coarsened: false,
-        shape,
-        settings: HollowSettings::for_wall(WALL_MM),
-    }
-}
+use crate::fixtures::{SHELL_SIDE_MM as SIDE_MM, SHELL_WALL_MM as WALL_MM, cube_shell, joined};
 
 /// The cube with its top `depth_mm` lower over its whole face.
 fn sunk(depth_mm: Scalar) -> Mesh {

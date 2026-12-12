@@ -88,6 +88,8 @@ pub enum Report {
     Combined {
         /// The lattice it was sampled on, mm, where an object was not an exact solid.
         voxel_mm: Option<Scalar>,
+        /// What became of the cavities of the objects it keeps; `None` where all were solid.
+        cavity: Option<CavityThrough>,
     },
     /// A label was written on an object.
     Labelled {

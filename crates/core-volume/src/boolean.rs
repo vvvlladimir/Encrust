@@ -33,6 +33,14 @@ pub enum Boolean {
     Intersection,
 }
 
+impl Boolean {
+    /// Whether this keeps what the model at `index` holds rather than cutting by its outside:
+    /// a difference keeps only the first's.
+    pub fn keeps(self, index: usize) -> bool {
+        self != Self::Difference || index == 0
+    }
+}
+
 /// Models combined into one closed mesh, and how it was cut.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Combined {
@@ -116,15 +124,22 @@ fn exact(models: &[Mesh], op: Boolean, cancel: Cancel<'_>) -> Result<Mesh, CsgEr
         })
         .collect::<Result<_, _>>()?;
     cancel.begin(Step::Combining, 0);
-    let combined = match (op, solids.as_slice()) {
-        (Boolean::Union, _) => Solid::union_all(&solids)?,
-        (Boolean::Intersection, _) => largest_last(&solids, models, Solid::intersection)?,
-        // The others may overlap each other, so they are one solid before they are cut.
-        (Boolean::Difference, [first, rest @ ..]) => first.difference(&Solid::union_all(rest)?)?,
-        (Boolean::Difference, []) => return Ok(Mesh::default()),
-    };
+    let faces: Vec<usize> = models.iter().map(|model| model.faces.len()).collect();
+    let combined = joined(&solids, &faces, op)?;
     cancel.begin(Step::Finishing, 0);
     Ok(combined.mesh())
+}
+
+/// `solids` combined by `op`, the first being what a difference keeps; `faces`, how many each
+/// was read from.
+pub(crate) fn joined(solids: &[Solid], faces: &[usize], op: Boolean) -> Result<Solid, CsgError> {
+    match (op, solids) {
+        (Boolean::Union, _) => Solid::union_all(solids),
+        (Boolean::Intersection, _) => largest_last(solids, faces, Solid::intersection),
+        // The others may overlap each other, so they are one solid before they are cut.
+        (Boolean::Difference, [first, rest @ ..]) => first.difference(&Solid::union_all(rest)?),
+        (Boolean::Difference, []) => Ok(Solid::empty()),
+    }
 }
 
 /// `model` as the engine reads it, mended first where it refuses it as it stands, and refused
@@ -143,11 +158,11 @@ fn mended(model: &Mesh) -> Result<Solid, CsgError> {
 /// model under a few small ones goes through the engine once, not once a level of the tree.
 fn largest_last(
     solids: &[Solid],
-    models: &[Mesh],
+    faces: &[usize],
     op: fn(&Solid, &Solid) -> Result<Solid, CsgError>,
 ) -> Result<Solid, CsgError> {
-    let largest = (0..models.len())
-        .max_by_key(|index| models[*index].faces.len())
+    let largest = (0..faces.len())
+        .max_by_key(|index| faces[*index])
         .unwrap_or(0);
     let others: Vec<Solid> = (0..solids.len())
         .filter(|index| *index != largest)

@@ -1,19 +1,20 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use core_document::{ApplyError, combined};
+use core_document::{ApplyError, Made, combined_hollow};
 use core_edit::ObjectId;
-use core_geometry::{Mesh, Vec3};
-use core_volume::{Boolean, Cancel, Combined, Progress};
+use core_geometry::{Mesh, Transform, Vec3};
+use core_volume::{Boolean, Cancel, ModelHollow, Progress};
 
 use crate::i18n::tr;
 use crate::job::{Counted, Worker, pooled};
 use crate::scene::Taken;
 
 /// The models a combination takes, already placed on the plate, the first being what a
-/// difference keeps.
+/// difference keeps, with the hollow each carries and its placement.
 pub struct BooleanRequest {
     pub taken: Vec<Taken>,
     pub placed: Vec<Mesh>,
+    pub hollows: Vec<(ModelHollow, Transform)>,
     pub op: Boolean,
     pub method: Method,
 }
@@ -31,17 +32,18 @@ pub enum Method {
 /// How a combination ended.
 #[derive(Debug, Clone)]
 pub enum BooleanOutcome {
-    Combined(Combined),
+    Combined(Box<Made>),
     /// The whole error chain flattened into one line, as the window has no terminal.
     Failed(String),
 }
 
 /// A combination on its own thread, an exact cut of a real model being a second or more,
-/// with the models it took.
+/// with the models it took and the hollows they held.
 #[derive(Debug)]
 pub struct BooleanJob {
     worker: Worker<BooleanOutcome>,
     taken: Vec<Taken>,
+    took: Vec<ModelHollow>,
 }
 
 impl BooleanJob {
@@ -50,20 +52,26 @@ impl BooleanJob {
         let BooleanRequest {
             taken,
             placed,
+            hollows,
             op,
             method,
         } = request;
         let first = taken.first().map_or(ObjectId(0), |object| object.id);
+        let took = hollows.iter().map(|(hollow, _)| hollow.clone()).collect();
         let worker = Worker::spawn(
             move |stop, progress| {
                 pooled(
-                    || run(&placed, (op, method, first), (stop, progress)),
+                    || run((&placed, &hollows), (op, method, first), (stop, progress)),
                     BooleanOutcome::Failed,
                 )
             },
             || BooleanOutcome::Failed(tr!("job-thread-stopped-boolean")),
         );
-        Self { worker, taken }
+        Self {
+            worker,
+            taken,
+            took,
+        }
     }
 
     /// Returns the outcome on the frame the run ends, and `None` while it is going.
@@ -76,14 +84,14 @@ impl BooleanJob {
         self.worker.counted()
     }
 
-    /// The models the run took, in the order they were picked.
-    pub fn taken(&self) -> &[Taken] {
-        &self.taken
+    /// The models the run took, in the order they were picked, and the hollows they held then.
+    pub fn taken(&self) -> (&[Taken], &[ModelHollow]) {
+        (&self.taken, &self.took)
     }
 }
 
 fn run(
-    placed: &[Mesh],
+    taken: (&[Mesh], &[(ModelHollow, Transform)]),
     (op, method, first): (Boolean, Method, ObjectId),
     (stop, progress): (&AtomicBool, &Progress),
 ) -> BooleanOutcome {
@@ -93,8 +101,8 @@ fn run(
         Method::ExactToward(toward) => Some(toward),
     };
     let cancel = Cancel::when(&asked).reporting(progress);
-    match combined(placed, op, toward, cancel, first) {
-        Ok(combined) => BooleanOutcome::Combined(combined),
+    match combined_hollow(taken, op, toward, cancel, first) {
+        Ok(made) => BooleanOutcome::Combined(Box::new(made)),
         Err(error) => BooleanOutcome::Failed(refused(error)),
     }
 }
