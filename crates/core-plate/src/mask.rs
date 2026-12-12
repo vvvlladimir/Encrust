@@ -78,15 +78,9 @@ impl Mask {
                 if bits == 0 {
                     return false;
                 }
-                let low = target
-                    .get(word + word_shift)
-                    .map_or(0, |t| t & (bits << bit_shift));
-                // A zero shift has nothing carried, and shifting a u64 by 64 is undefined.
-                let high = (bit_shift > 0)
-                    .then(|| target.get(word + word_shift + 1))
-                    .flatten()
-                    .map_or(0, |t| t & (bits >> (BITS - bit_shift)));
-                low | high != 0
+                let [low, high] = shifted_word(bits, bit_shift);
+                let meets = |at: usize, bits: u64| target.get(at).map_or(0, |t| t & bits);
+                meets(word + word_shift, low) | meets(word + word_shift + 1, high) != 0
             })
         })
     }
@@ -155,18 +149,26 @@ impl Mask {
             if source == 0 {
                 continue;
             }
-            if let Some(slot) = out.get_mut(word + word_shift) {
-                *slot |= source << bit_shift;
-            }
-            // The part of the word pushed past its end lands in the next one. Shifting a
-            // u64 by 64 is undefined in Rust, so a zero shift is the case to skip.
-            if bit_shift > 0
-                && let Some(slot) = out.get_mut(word + word_shift + 1)
-            {
-                *slot |= source >> (BITS - bit_shift);
+            let [low, high] = shifted_word(source, bit_shift);
+            for (at, bits) in [(word + word_shift, low), (word + word_shift + 1, high)] {
+                if let Some(slot) = out.get_mut(at) {
+                    *slot |= bits;
+                }
             }
         }
     }
+}
+
+/// `bits` shifted up by `bit_shift` < 64: what stays in its word, and what carries into the next.
+#[inline]
+fn shifted_word(bits: u64, bit_shift: usize) -> [u64; 2] {
+    // Shifting a u64 by 64 is undefined, and a zero shift carries nothing.
+    let carried = if bit_shift > 0 {
+        bits >> (BITS - bit_shift)
+    } else {
+        0
+    };
+    [bits << bit_shift, carried]
 }
 
 /// The shadow a model casts on the plate, in cells of `cell_mm`, with the corner the

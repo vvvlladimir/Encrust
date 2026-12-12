@@ -4,7 +4,7 @@
 use core_plate::{OrientGoal, OrientPreset};
 
 use super::{MAX_LIFT_MM, POSITION_DRAG};
-use crate::arrange::{clearance_mm, copies_of};
+use crate::arrange::copies_of;
 use crate::i18n::tr;
 use crate::panels::Window;
 use crate::plate::BuildPlate;
@@ -12,6 +12,7 @@ use crate::scene::{Axis, ObjectId, Scene};
 use crate::ui::{
     Segment, Segmented, describe, icon, kept, nested, number_row, secondary_button, section, switch,
 };
+use core_edit::defaults::arrange_clearance_mm;
 
 /// The tilt a limit starts at, and the most it takes, degrees: 180 is any way at all.
 const TILT_DEG: f32 = 30.0;
@@ -100,7 +101,7 @@ fn mirror(ui: &mut egui::Ui, window: &mut Window, copy: bool) {
         return;
     };
     if copy {
-        let asked = (Some(axis), clearance_mm());
+        let asked = (Some(axis), arrange_clearance_mm());
         match copies_of(scene, &window.doc.plate, &picked, asked) {
             Ok(copies) => scene.select_many(&copies),
             Err(refused) => window.machine.status = refused,

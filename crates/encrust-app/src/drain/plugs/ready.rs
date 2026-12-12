@@ -2,12 +2,13 @@ use core_document::area_of;
 use core_plate::PlateArea;
 
 use super::{DrainTool, Ended};
-use crate::arrange::{clearance_mm, room_of};
+use crate::arrange::room_of;
 use crate::drilling::Drilling;
 use crate::plate::BuildPlate;
 use crate::scene::Scene;
 use crate::state::Doc;
 use crate::status::Status;
+use core_edit::defaults::arrange_clearance_mm;
 
 /// Lays the plugs a worker has cut into the edit that asked for them; answers whether any is
 /// still being cut.
@@ -23,7 +24,7 @@ pub fn land_ended(doc: &mut Doc, drain: &mut DrainTool, status: &mut Status) -> 
 
 /// Where plugs are laid: the usable area of `plate`, as every placing takes it.
 pub(super) fn plug_area(plate: &BuildPlate) -> PlateArea {
-    area_of(&room_of(plate, clearance_mm()))
+    area_of(&room_of(plate, arrange_clearance_mm()))
 }
 
 impl DrainTool {

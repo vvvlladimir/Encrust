@@ -12,7 +12,7 @@ use core_volume::{
 };
 
 use crate::apply::{Applied, Report};
-use crate::arrange::{NoFootprint, footprints_of, no_footprint, standing_of, supports_of};
+use crate::arrange::{footprint_of, standing_of, supports_of};
 use crate::document::Document;
 use crate::error::ApplyError;
 use crate::piece::{Piece, Role};
@@ -79,13 +79,22 @@ pub fn numbered_beside(
         .collect()
 }
 
-/// What each printable object of the active plate covers with its supports and raft.
-fn footprints(document: &Document) -> Result<Vec<Footprint>, ApplyError> {
-    let ids = document.printable();
+/// What each printable object of `plate` but `going` covers with its supports and raft; one
+/// covering nothing takes no room, as in the window.
+fn footprints(
+    document: &Document,
+    plate: u32,
+    going: &[ObjectId],
+) -> Result<Vec<Footprint>, ApplyError> {
+    let ids: Vec<ObjectId> = (document.printable_on(plate).into_iter())
+        .filter(|id| !going.contains(id))
+        .collect();
     let supports = supports_of(document, &ids);
     let standing = standing_of(document, &ids, &supports)?;
-    footprints_of(&standing, &ArrangeSettings::default())
-        .map_err(|NoFootprint(index)| no_footprint(&ids, index))
+    let cell_mm = ArrangeSettings::default().cell_mm;
+    Ok((standing.iter())
+        .filter_map(|one| footprint_of(one, cell_mm))
+        .collect())
 }
 
 /// The plugs a model of `hollow` standing scaled by `least_scale` asks for, `gap_mm` narrower
@@ -180,6 +189,24 @@ pub(crate) fn apply_plugs(
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
     let wanted = plugs_wanted(document, id, gap_mm, cancel)?;
+    let going: Vec<ObjectId> = (wanted.standing.iter())
+        .filter(|plug| !wanted.kept.contains_key(plug))
+        .copied()
+        .collect();
+    let spaced = match area_mm {
+        Some((low_mm, size_mm)) => {
+            let low_mm = Vec2::from_array(low_mm);
+            let area = PlateArea {
+                low_mm,
+                high_mm: low_mm + Vec2::from_array(size_mm),
+            };
+            let plate = document.object(id).map_or(0, |(state, _)| state.plate);
+            let taken = footprints(document, plate, &going)?;
+            spaced_plugs(wanted.cut, &taken, area)
+        }
+        None => (wanted.cut, 0),
+    };
+    let (cut, crowded) = spaced;
     let mut removed = Vec::new();
     for plug in wanted.standing {
         match wanted.kept.get(&plug) {
@@ -187,17 +214,6 @@ pub(crate) fn apply_plugs(
             None => removed.extend(document.remove(plug)),
         }
     }
-    let (cut, crowded) = match area_mm {
-        Some((low_mm, size_mm)) => {
-            let low_mm = Vec2::from_array(low_mm);
-            let area = PlateArea {
-                low_mm,
-                high_mm: low_mm + Vec2::from_array(size_mm),
-            };
-            spaced_plugs(wanted.cut, &footprints(document)?, area)
-        }
-        None => (wanted.cut, 0),
-    };
     let pieces: Vec<Piece> = cut
         .into_iter()
         .map(|(number, mesh)| Piece::sound(Role::Made(PieceRole::Plug(number)), mesh))

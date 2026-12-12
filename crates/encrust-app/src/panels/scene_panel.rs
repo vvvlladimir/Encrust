@@ -102,7 +102,7 @@ fn actions(ui: &mut egui::Ui, window: &mut Window) {
                         window.machine.status = crate::arrange::arrange_plate(
                             &mut window.doc.scene,
                             &window.doc.plate,
-                            crate::arrange::clearance_mm(),
+                            core_edit::defaults::arrange_clearance_mm(),
                         );
                     }
                 });
@@ -140,7 +140,7 @@ fn duplicate(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
 /// beside is taken, and picked in its turn.
 pub fn duplicate_selection(window: &mut Window) {
     let picked: Vec<ObjectId> = window.doc.scene.selection().to_vec();
-    let asked = (None, crate::arrange::clearance_mm());
+    let asked = (None, core_edit::defaults::arrange_clearance_mm());
     match copies_of(&mut window.doc.scene, &window.doc.plate, &picked, asked) {
         Ok(copies) => window.doc.scene.select_many(&copies),
         Err(refused) => window.machine.status = refused,
@@ -165,7 +165,7 @@ fn array(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
             {
                 let grid = (window.tools.array.columns, window.tools.array.rows);
                 let grid = (grid.0 as usize, grid.1 as usize);
-                let asked = (grid, crate::arrange::clearance_mm());
+                let asked = (grid, core_edit::defaults::arrange_clearance_mm());
                 let laid = lay_out_array(&mut window.doc.scene, &window.doc.plate, *id, asked);
                 if let Err(refused) = laid {
                     window.machine.status = refused;

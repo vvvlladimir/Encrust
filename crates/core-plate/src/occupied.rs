@@ -34,7 +34,7 @@ impl Occupied {
     }
 
     /// Lays `footprint` grown by `gap` cells, the corner of the grown masks at cell `(x, y)`;
-    /// what falls before the first cell is left out.
+    /// a corner before the first cell lays nothing.
     pub(crate) fn paint(&mut self, footprint: &Footprint, gap: usize, x: isize, y: isize) {
         let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y)) else {
             return;

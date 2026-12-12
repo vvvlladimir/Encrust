@@ -254,7 +254,7 @@ fn in_the_way(ui: &mut egui::Ui, window: &mut Window, issues: &[PlateIssue]) {
         return;
     };
     let doc = &mut *window.doc;
-    let gap_mm = crate::arrange::clearance_mm();
+    let gap_mm = core_edit::defaults::arrange_clearance_mm();
     match fixes[pressed] {
         WayFix::Place => {
             let found = doc.meeting.found(&doc.scene);

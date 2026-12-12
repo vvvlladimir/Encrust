@@ -4,14 +4,14 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, anyhow};
-use core_document::{ApplyError, Report, degrees_of, euler_degrees, landing_mm, lift_by};
+use core_document::{ApplyError, Report, area_of, degrees_of, euler_degrees, landing_mm, lift_by};
 use core_edit::{Edit, ObjectId, OrientAim};
 use core_geometry::{Quat, Vec2, Vec3, drop_to_plate};
-use core_plate::PlateArea;
 use printer_profiles::{Catalogue, PrinterProfile};
 
 use super::document::{Staging, said};
 use super::finished::usable_area;
+use super::landing::room_of;
 use super::{Found, Shaping};
 use crate::args::{Goal, OrientPick, TransformArgs};
 use crate::pipeline::{OrientChoice, OrientSummary, Watch, with_bar};
@@ -321,7 +321,7 @@ fn keeps_face_down(rotation: Quat) -> bool {
 }
 
 /// Moves the object over the middle of `printer`'s plate inside its inset, as the maker's
-/// slicer centres a part (ADR 0481); over the origin with no printer.
+/// slicer centres a part (ADR 0481); the standard printer's with none (ADR 0489).
 pub(super) fn centre(
     staging: &mut Staging,
     object: ObjectId,
@@ -330,12 +330,7 @@ pub(super) fn centre(
 ) -> Result<()> {
     let bounds =
         (staging.mesh(object).and_then(|mesh| mesh.aabb())).context("mesh has no vertices")?;
-    let [low, high] = printer.map_or([[0.0; 2]; 2], PrinterProfile::usable_area_mm);
-    let area = PlateArea {
-        low_mm: Vec2::from_array(low),
-        high_mm: Vec2::from_array(high),
-    };
-    let by_mm = landing_mm(&bounds, area);
+    let by_mm = landing_mm(&bounds, area_of(&room_of(printer)?));
     let edit = Edit::Move { object, by_mm };
     staging.apply(&edit, object, watch.stop).map_err(said)?;
     Ok(())

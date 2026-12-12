@@ -40,8 +40,8 @@ encrust slice figure.stl --printer elegoo-mars-4-ultra --hollow 2 --keep-solid-u
 
 Modelling, as the window's Relief and Cut tools do it, before the models are hollowed and
 supported (ADR 0312). `--combine union|difference|intersection` makes every model given one,
-a difference keeping the first, joined where they landed and, with `--center`, the one they
-make centred; `--label TEXT --label-at X,Y,Z` writes on the surface nearest
+a difference keeping the first, joined where their files put them and, with `--center`, the
+one they make centred; `--label TEXT --label-at X,Y,Z` writes on the surface nearest
 that plate point, with `--label-height`, `--label-depth`, `--label-sunk`, `--label-follow`,
 `--label-angle` and `--label-font`; `--cut x|y|z:MM` cuts at a plate coordinate, `--keep
 both|lower|upper` picks the halves and `--joint dowels|pins|frustum|magnets|rod|key|dovetail|ball` joins them at the

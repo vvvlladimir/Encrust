@@ -6,6 +6,7 @@ use core_document::{
     make_room_on, onto_the_plate as bring_back,
 };
 use core_edit::Room;
+use core_edit::defaults::arrange_clearance_mm;
 use core_geometry::Scalar;
 use core_plate::{ArrangeSettings, Footprint};
 
@@ -71,7 +72,7 @@ pub fn make_room_for(
     plate: &BuildPlate,
     moving: &[ObjectId],
 ) -> Result<Vec<String>, Status> {
-    let room = room_of(plate, clearance_mm());
+    let room = room_of(plate, arrange_clearance_mm());
     let placed = make_room_on(&mut ScenePlate::active(scene), (moving, &[]), &room);
     placed.map(|placed| moved_lines(&placed)).map_err(refused)
 }
@@ -110,7 +111,7 @@ pub fn lay_out_array(
 /// Brings what each plate of `scene` stands past `plate` back onto it, each to the free place
 /// nearest it, the rest left where they stand (#295); answers as [`make_room_for`] does.
 pub fn onto_the_plate(scene: &mut Scene, plate: &BuildPlate) -> Result<Vec<String>, Status> {
-    let room = room_of(plate, clearance_mm());
+    let room = room_of(plate, arrange_clearance_mm());
     let placed = bring_back(&mut ScenePlate::active(scene), &room);
     placed.map(|placed| moved_lines(&placed)).map_err(refused)
 }
@@ -149,11 +150,6 @@ pub(crate) fn footprints_on(scene: &Scene, number: u32) -> Vec<Footprint> {
     (scene.printable(number))
         .filter_map(|object| footprint_of(&standing_of(object), cell_mm))
         .collect()
-}
-
-/// How far apart the window keeps models it moves or lays out, mm: the command line's too.
-pub fn clearance_mm() -> Scalar {
-    core_edit::defaults::arrange_clearance_mm()
 }
 
 /// `status` with a line saying how many models were turned to fit, where any were.

@@ -98,21 +98,32 @@ fn a_mirror_turns_the_model_inside_out_across_its_axis() {
     );
 }
 
-#[test]
-fn the_standard_machine_centres_a_model_on_the_standard_printers_plate() {
+/// Asserts the 10 mm cube `project` stands is centred over the standard printer's plate.
+fn centred_on_the_standard_plate(project: &Project) {
     let catalogue = printer_profiles::Catalogue::bundled().expect("the shipped catalogue reads");
     let plate = (catalogue.printer(printer_profiles::STANDARD_PRINTER))
         .expect("the standard printer ships")
         .profile
         .build_volume;
-    let project = placed("standard-cube", &["--standard-machine", "--center"]);
     // The cube's file stands it from its origin, so its middle is 5 mm on from its translation.
-    let at = transforms(&project)[0].translation + core_geometry::Vec3::new(5.0, 5.0, 0.0);
+    let at = transforms(project)[0].translation + core_geometry::Vec3::new(5.0, 5.0, 0.0);
     let middle = (plate.x / 2.0, plate.y / 2.0);
     assert!(
         (at.x - middle.0).abs() < 0.5 && (at.y - middle.1).abs() < 0.5,
         "the cube's middle over the plate's, {middle:?} mm, got {at:?}"
     );
+}
+
+#[test]
+fn the_standard_machine_centres_a_model_on_the_standard_printers_plate() {
+    let project = placed("standard-cube", &["--standard-machine", "--center"]);
+    centred_on_the_standard_plate(&project);
+}
+
+#[test]
+fn with_no_printer_centring_stands_a_model_on_the_standard_printers_plate() {
+    let project = placed("unprinted-cube", &["--center"]);
+    centred_on_the_standard_plate(&project);
 }
 
 #[test]
