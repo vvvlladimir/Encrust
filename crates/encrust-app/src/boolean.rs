@@ -93,36 +93,14 @@ impl BooleanTool {
             BooleanOutcome::Failed(message) => return Some(Status::Error(message)),
         };
         let (taken, took) = job.taken();
-        let [first, ..] = taken else {
-            return None;
+        let (name, count) = (taken.first()?.name.title(), taken.len());
+        let (voxel_mm, through) = (made.voxel_mm, made.hollowed.through);
+        let notes = match landing::land_remade(scene, (taken, took), made) {
+            Ok(notes) => notes,
+            Err(changed) => return Some(Status::Error(changed)),
         };
-        let changed = taken.iter().zip(took).find(|(model, hollow)| {
-            (scene.get(model.id)).is_some_and(|object| !object.hollow.stands_as(hollow))
-        });
-        if let Some((model, _)) = changed {
-            return Some(Status::Error(tr!(
-                "job-model-changed",
-                name = model.name.title()
-            )));
-        }
-        let own = made
-            .numbers_of
-            .and_then(|index| scene.get(taken.get(index)?.id))
-            .and_then(|object| object.own.hollow.clone());
-        if let Err(changed) = landing::take_off(scene, taken) {
-            return Some(Status::Error(changed));
-        }
-        let mended = landing::mending(usize::from(made.piece.mended));
-        let id = landing::place_piece(scene, first.plate, first.name.clone(), made.piece);
-        if let Some(object) = scene.get_mut(id) {
-            object.hollow = made.hollowed.hollow;
-            object.own.hollow = own;
-            // What it replaced may have stood on supports, which do not come with it.
-            object.stand_on_plate();
-        }
-        self.reshelled |= made.hollowed.through.is_some();
-        let (name, count) = (first.name.title(), taken.len());
-        let said = match made.voxel_mm {
+        self.reshelled |= through.is_some();
+        let said = match voxel_mm {
             None => tr!("boolean-done", name = name, count = count),
             Some(voxel_mm) => tr!(
                 "boolean-done-sampled",
@@ -131,7 +109,7 @@ impl BooleanTool {
                 lattice = format!("{voxel_mm:.2}")
             ),
         };
-        Some(Status::noted(said, mended.into_iter().collect()))
+        Some(Status::noted(said, notes))
     }
 
     /// Whether a combination has carried a cavity into a new model since this was last asked.

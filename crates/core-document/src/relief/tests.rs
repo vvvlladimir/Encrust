@@ -232,7 +232,11 @@ fn a_relief_sunk_through_the_wall_opens_the_cavity_it_keeps() {
     );
     let (state, _) = document.object(CUBE).expect("the cube stays on the plate");
     let built = state.hollow.built.as_ref().expect("the cube stays hollow");
-    assert_eq!(built.cavity_mm3, cavity_mm3, "the cavity is the one cut");
+    assert!(
+        built.cavity_mm3 < cavity_mm3 && built.cavity_mm3 > 0.0,
+        "the relief cut through take their share of the {cavity_mm3} mm³ saved; got {}",
+        built.cavity_mm3
+    );
     assert_eq!(
         cavity_faces_outside(&document, CUBE),
         0,

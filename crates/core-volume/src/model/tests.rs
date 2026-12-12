@@ -683,7 +683,7 @@ fn cuts_carried_onto_a_pressed_surface_stand_where_they_printed_and_the_model_is
     );
     hollow.take(shell(placed.unturned(), HollowSettings::default()));
 
-    let carried = hollow.carried_onto(&lid, &bvh, placed.sizing().to_matrix());
+    let carried = hollow.carried_onto(&lid, &bvh, placed.sizing());
 
     // With the doubling pressed into the mesh, own space is plate space: the click's
     // point and the sizes asked for on the plate come back as they were.
@@ -714,7 +714,7 @@ fn a_support_hole_carried_onto_a_pressed_surface_keeps_the_lift_its_supports_gav
     });
     let (lid, bvh) = (lid(), Bvh::build(&lid()));
 
-    let carried = hollow.carried_onto(&lid, &bvh, placed.sizing().to_matrix());
+    let carried = hollow.carried_onto(&lid, &bvh, placed.sizing());
 
     let lift_mm = carried.drains()[0].lift_mm;
     assert!(

@@ -166,6 +166,17 @@ impl Transform {
         }
     }
 
+    /// The placement with its scale and stretch taken out: where a model stands once its
+    /// size is baked into the mesh through [`Self::sizing`].
+    #[must_use]
+    pub fn without_size(self) -> Self {
+        Self {
+            scale: Vec3::ONE,
+            stretch: Mat3::IDENTITY,
+            ..self
+        }
+    }
+
     /// The placement with its turn taken out: an upper triangular map that measures every
     /// length as the plate does, and that no turn of the model changes. `diag(|scale|)` for a
     /// model with nothing stretched. Wall thicknesses are worked out in this space.

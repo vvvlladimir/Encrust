@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use core_edit::{Edit, ObjectId};
 use core_engine::project::hollow_of;
-use core_geometry::{Bvh, Mat4, Mesh, Scalar, Transform, Vec3, transform_mesh};
+use core_geometry::{Bvh, Mesh, Scalar, Transform, Vec3, transform_mesh};
 use core_text::{
     Font, Frame, LABEL_DEPTH_MM, LETTER_HEIGHT_MM, LabelSettings, TextError, label, outline,
 };
@@ -125,7 +125,7 @@ pub fn label_prisms(
 pub fn stamped(
     placed: &Mesh,
     lettering: Lettering,
-    (hollow, carry): (&ModelHollow, Mat4),
+    (hollow, carry): (&ModelHollow, Transform),
     cancel: Cancel<'_>,
     object: ObjectId,
 ) -> Result<(Piece, Rehollowed), ApplyError> {
@@ -194,7 +194,7 @@ pub(crate) fn apply_label(
     let hollow = hollow_of(&state.hollow, meshes);
     let placed = transform_mesh(&meshes.source, transform);
     let lettering = label_prisms(&placed, asked, id)?;
-    let carried = (&hollow, transform.to_matrix());
+    let carried = (&hollow, transform);
     let (piece, hollowed) = stamped(&placed, lettering, carried, cancel, id)?;
     let cavity = hollowed.through;
     let added = document.replace(id, vec![piece]);

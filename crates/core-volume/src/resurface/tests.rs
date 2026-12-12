@@ -1,4 +1,4 @@
-use core_geometry::{Bvh, Mat3, Mat4, Mesh, Quat, Scalar, Vec3, cuboid, signed_volume};
+use core_geometry::{Bvh, Mat3, Mesh, Quat, Scalar, Transform, Vec3, cuboid, signed_volume};
 
 use super::*;
 use crate::fixtures::{SHELL_SIDE_MM as SIDE_MM, SHELL_WALL_MM as WALL_MM, cube_shell, joined};
@@ -8,9 +8,17 @@ fn sunk(depth_mm: Scalar) -> Mesh {
     cuboid(Vec3::ZERO, Vec3::new(SIDE_MM, SIDE_MM, SIDE_MM - depth_mm))
 }
 
+/// A carry doubling every length.
+fn doubling() -> Transform {
+    Transform {
+        scale: Vec3::splat(2.0),
+        ..Transform::default()
+    }
+}
+
 fn standing() -> Resurfacing {
     Resurfacing {
-        carry: Mat4::IDENTITY,
+        carry: Transform::default(),
         shape: Mat3::IDENTITY,
     }
 }
@@ -103,6 +111,12 @@ fn a_detail_cut_through_the_wall_opens_the_cavity_exactly() {
         !kept.cavity.is_empty(),
         "the cavity's own faces are still named"
     );
+    let saved = 16.0 * 16.0 * 15.0;
+    assert!(
+        (kept.cavity_mm3 - saved).abs() < 1e-2,
+        "the resin saved is the 16 by 16 by 15 mm left under the cut, {saved} mm³, got {}",
+        kept.cavity_mm3
+    );
 }
 
 #[test]
@@ -127,7 +141,7 @@ fn a_size_pressed_into_the_mesh_carries_the_cavity_with_it() {
     let shell = cube_shell(doubled);
     let surface = cuboid(Vec3::ZERO, Vec3::splat(2.0 * SIDE_MM));
     let pressed = Resurfacing {
-        carry: Mat4::from_mat3(doubled),
+        carry: doubling(),
         shape: Mat3::IDENTITY,
     };
 
@@ -146,16 +160,12 @@ fn a_size_pressed_into_the_mesh_carries_the_cavity_with_it() {
 #[test]
 fn a_turn_and_a_move_pressed_into_the_mesh_keep_the_cavity_inside() {
     let turn = Quat::from_rotation_z(0.7);
-    let carry = Mat4::from_rotation_translation(turn, Vec3::new(30.0, -5.0, 1.0));
-    let outer = cuboid(Vec3::ZERO, Vec3::splat(SIDE_MM));
-    let surface = Mesh::new(
-        outer
-            .vertices
-            .iter()
-            .map(|at| carry.transform_point3(*at))
-            .collect(),
-        outer.faces.clone(),
-    );
+    let carry = Transform {
+        translation: Vec3::new(30.0, -5.0, 1.0),
+        rotation: turn,
+        ..Transform::default()
+    };
+    let surface = transform_mesh(&cuboid(Vec3::ZERO, Vec3::splat(SIDE_MM)), carry);
     let placed = Resurfacing {
         carry,
         shape: Mat3::IDENTITY,
@@ -163,7 +173,9 @@ fn a_turn_and_a_move_pressed_into_the_mesh_keep_the_cavity_inside() {
 
     let kept = kept(&surface, placed).expect("a turn keeps every length");
 
-    let centre = carry.transform_point3(Vec3::splat(SIDE_MM / 2.0));
+    let centre = carry
+        .to_matrix()
+        .transform_point3(Vec3::splat(SIDE_MM / 2.0));
     let cavity = &kept.mesh.vertices[surface.vertices.len()..];
     assert!(
         cavity
@@ -178,7 +190,7 @@ fn a_carry_that_changes_the_plate_lengths_is_cut_again() {
     let doubled = Mat3::from_diagonal(Vec3::splat(2.0));
     let surface = cuboid(Vec3::ZERO, Vec3::splat(2.0 * SIDE_MM));
     let grown = Resurfacing {
-        carry: Mat4::from_mat3(doubled),
+        carry: doubling(),
         shape: doubled,
     };
     assert!(kept(&surface, grown).is_none(), "the wall would stand 4 mm");

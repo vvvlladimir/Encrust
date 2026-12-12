@@ -1,9 +1,7 @@
 use std::ops::Range;
 use std::sync::{Arc, Weak};
 
-use core_geometry::{
-    Bvh, Mat3, Mat4, Mesh, Ray, Scalar, Transform, Vec3, cylinder, smallest_scale,
-};
+use core_geometry::{Bvh, Mat3, Mesh, Ray, Scalar, Transform, Vec3, cylinder};
 
 use crate::keep_solid::{first_crossed, rod_on, walled_by};
 use crate::{
@@ -561,75 +559,6 @@ impl ModelHollow {
         self.built = None;
         self.recut();
     }
-
-    /// These blockers, holes and channels carried onto `mesh`: the model's surface remade
-    /// with `carry` pressed into it, as a relief or a label does. Solid, for the shell to be
-    /// kept or cut again under it (ADR 0486).
-    #[must_use]
-    pub fn carried_onto(&self, mesh: &Mesh, bvh: &Bvh, carry: Mat4) -> Self {
-        let linear = Mat3::from_mat4(carry);
-        // Sizes were divided by the least scale on the way in (`blocker_at`, `drain_at`).
-        let least = smallest_scale(linear);
-        // A polygon's turn is its first corner's, which the carry moves with the rest.
-        let turned = |axis: Vec3, turn_deg: Scalar| {
-            let back = (linear.determinant() != 0.0).then(|| linear.inverse());
-            back.map_or(turn_deg, |back| turn_in_model(axis, turn_deg, back))
-        };
-        let blockers = self
-            .blockers
-            .iter()
-            .map(|blocker| blocker.carried(carry, least))
-            .collect();
-        let drains = self
-            .drains
-            .iter()
-            .map(|hole| {
-                let at = carry.transform_point3(hole.at);
-                let axis = (linear * hole.axis).try_normalize().unwrap_or(hole.axis);
-                let diameter_mm = hole.diameter_mm * least;
-                let depth_mm = hole.depth_mm * least;
-                // A support hole's lift was measured on the supports, which `mesh` is not.
-                let lift_mm = match hole.kind {
-                    HoleKind::Support => hole.lift_mm * least,
-                    _ => lift_for(mesh, bvh, at, axis, diameter_mm, depth_mm),
-                };
-                DrainHole {
-                    at,
-                    axis,
-                    diameter_mm,
-                    depth_mm,
-                    lift_mm,
-                    turn_deg: turned(axis, hole.turn_deg),
-                    ..*hole
-                }
-            })
-            .collect();
-        let channels = self
-            .channels
-            .iter()
-            .map(|channel| {
-                let points: Vec<Vec3> = (channel.points.iter())
-                    .map(|point| carry.transform_point3(*point))
-                    .collect();
-                let along = points.get(1).zip(points.first()).map(|(b, a)| *b - *a);
-                Channel {
-                    turn_deg: along
-                        .map_or(channel.turn_deg, |along| turned(along, channel.turn_deg)),
-                    points,
-                    diameter_mm: channel.diameter_mm * least,
-                    ..*channel
-                }
-            })
-            .collect();
-        let mut carried = Self {
-            blockers,
-            drains,
-            channels,
-            ..Self::default()
-        };
-        carried.recut();
-        carried
-    }
 }
 
 /// Where a click at `point` on a face of `normal`, in plate coordinates, drills in the model's
@@ -732,6 +661,8 @@ fn append(whole: &mut Mesh, part: &Mesh) {
             .map(|[a, b, c]| [a + offset, b + offset, c + offset]),
     );
 }
+
+mod carry;
 
 #[cfg(test)]
 mod tests;

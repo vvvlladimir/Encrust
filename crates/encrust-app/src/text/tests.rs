@@ -150,4 +150,9 @@ fn text_on_a_hollow_model_keeps_its_cavity_and_its_own_wall() {
         tool.take_reshelled(),
         "the drainage check is told the cavity moved"
     );
+    assert_eq!(
+        status,
+        Status::Noted(tr!("text-done", name = "Cube"), vec![tr!("cavity-kept")]),
+        "the notice says the cavity was kept"
+    );
 }

@@ -13,7 +13,7 @@ use core_text::{
 use serde::{Deserialize, Serialize};
 
 use crate::i18n::tr;
-use crate::job::{StampJob, StampOutcome, StampRequest, Stamped};
+use crate::job::{StampJob, StampOutcome, StampRequest};
 use crate::landing;
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
 use crate::status::Status;
@@ -275,7 +275,7 @@ impl TextTool {
             taken: Taken::of(object),
             placed: placed.clone(),
             lettering,
-            hollow: (object.hollow.clone(), object.transform.to_matrix()),
+            hollow: (object.hollow.clone(), object.transform),
         }));
     }
 
@@ -299,32 +299,19 @@ impl TextTool {
         let outcome = self.job.as_mut()?.poll()?;
         let job = self.job.take()?;
         let stamped = match outcome {
-            StampOutcome::Stamped(stamped) => *stamped,
+            StampOutcome::Stamped(stamped) => stamped,
             StampOutcome::Failed(message) => return Some(Status::Error(message)),
         };
         let (taken, took) = job.taken();
-        let changed = || Status::Error(tr!("job-model-changed", name = taken.name.title()));
-        let Some(own) = (scene.get(taken.id))
-            .filter(|object| object.hollow.stands_as(took))
-            .map(|object| object.own.hollow.clone())
-        else {
-            return Some(changed());
+        let through = stamped.hollowed.through;
+        let landed = (std::slice::from_ref(taken), std::slice::from_ref(took));
+        let notes = match landing::land_remade(scene, landed, *stamped) {
+            Ok(notes) => notes,
+            Err(changed) => return Some(Status::Error(changed)),
         };
-        if let Err(changed) = landing::take_off(scene, std::slice::from_ref(taken)) {
-            return Some(Status::Error(changed));
-        }
-        let Stamped { piece, hollowed } = stamped;
-        let mended = landing::mending(usize::from(piece.mended));
-        let id = landing::place_piece(scene, taken.plate, taken.name.clone(), piece);
-        if let Some(object) = scene.get_mut(id) {
-            object.hollow = hollowed.hollow;
-            object.own.hollow = own;
-            // What it replaced may have stood on supports, which do not come with it.
-            object.stand_on_plate();
-        }
-        self.reshelled |= hollowed.through.is_some();
+        self.reshelled |= through.is_some();
         let said = tr!("text-done", name = taken.name.title());
-        Some(Status::noted(said, mended.into_iter().collect()))
+        Some(Status::noted(said, notes))
     }
 
     /// Whether a stamp has carried a cavity onto a new surface since this was last asked.

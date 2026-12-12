@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use core_edit::ObjectId;
 use core_engine::project::{BuiltCavity, HollowState, ModelMeshes, ObjectState, hollow_of};
-use core_geometry::{Bvh, Mat3, Mat4, Mesh, Scalar, Transform, Vec3};
+use core_geometry::{Bvh, Mat3, Mesh, Scalar, Transform, Vec3};
 use core_volume::{
     BLOCKER_REACH_MM, Blocker, BlockerSize, Cancel, HollowMode, HollowSettings, Hollowed,
     ModelHollow, Resurfacing, Shell, VolumeError, blocker_under, carve, cavity_field, kept_under,
@@ -181,7 +181,8 @@ pub(crate) fn apply_hollow(
 pub enum CavityThrough {
     /// Carried under the new outside as it was cut, opened where the edit cut through the wall.
     Kept,
-    /// Cut again into the new outside: a mould or an open floor, which are one with it.
+    /// Cut again into the new outside: a mould or an open floor, which are one with it, or a
+    /// model resized since it was hollowed.
     CutAgain,
 }
 
@@ -199,7 +200,7 @@ pub struct Rehollowed {
 /// again where it cannot be kept.
 pub fn rehollowed(
     source: &Mesh,
-    (hollow, carry): (&ModelHollow, Mat4),
+    (hollow, carry): (&ModelHollow, Transform),
     transform: Transform,
     cancel: Cancel<'_>,
     id: ObjectId,

@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
-use core_geometry::{Bvh, Mat3, Mat4, Mesh, PlacedMesh, Scalar, Transform, placed_crossings};
+use core_geometry::{
+    Bvh, Mat3, Mesh, PlacedMesh, Scalar, Transform, placed_crossings, signed_volume, transform_mesh,
+};
 
 use crate::cancel::Cancel;
 use crate::drilled::{Unmatched, cavity_last};
@@ -19,7 +21,7 @@ const SAME_LENGTHS: Scalar = 1e-4;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Resurfacing {
     /// The old own space into the new one: what the edit pressed into the mesh.
-    pub carry: Mat4,
+    pub carry: Transform,
     /// The new placement with its turn taken out (`Transform::unturned`).
     pub shape: Mat3,
 }
@@ -33,14 +35,19 @@ pub fn kept_under(
     settings: HollowSettings,
     cancel: Cancel<'_>,
 ) -> Result<Option<Shell>, VolumeError> {
-    let carry = Mat3::from_mat4(resurfacing.carry);
+    let carry = resurfacing.carry.linear();
     let keeps = carriable(shell, &settings) && same_lengths(resurfacing.shape * carry, shell.shape);
     if !keeps {
         return Ok(None);
     }
     let mut mesh = surface.clone();
     let cavity = mesh.faces.len()..mesh.faces.len() + shell.cavity.len();
-    mesh.append(&carried(shell, resurfacing.carry));
+    let inside = faces_of(
+        &shell.mesh,
+        shell.cavity.start..shell.mesh.faces.len(),
+        false,
+    );
+    mesh.append(&transform_mesh(&inside, resurfacing.carry));
     let kept = Shell {
         mesh: Arc::new(mesh),
         cavity,
@@ -48,7 +55,13 @@ pub fn kept_under(
         settings,
         ..shell.clone()
     };
-    opened((surface, bvh), kept, cancel).map(Some)
+    let opened = opened((surface, bvh), kept, cancel)?;
+    // An opened cavity bounds nothing of its own: it is what the outside holds and prints not.
+    let cavity_mm3 = signed_volume(surface) - signed_volume(&opened.mesh);
+    Ok(Some(Shell {
+        cavity_mm3,
+        ..opened
+    }))
 }
 
 /// `kept`, the outside with the cavity appended, taken out exactly where the outside cuts into
@@ -120,21 +133,6 @@ pub(crate) fn same_lengths(moved: Mat3, shape: Mat3) -> bool {
         .into_iter()
         .fold(1.0, Scalar::max);
     now.abs_diff_eq(then, SAME_LENGTHS * size)
-}
-
-/// The cavity and infill of `shell`, its faces from the cavity's first, carried by `carry`;
-/// a mirroring carry turns them over so they still face the way they did.
-fn carried(shell: &Shell, carry: Mat4) -> Mesh {
-    let mirrored = Mat3::from_mat4(carry).determinant() < 0.0;
-    let mut inside = faces_of(
-        &shell.mesh,
-        shell.cavity.start..shell.mesh.faces.len(),
-        mirrored,
-    );
-    for vertex in &mut inside.vertices {
-        *vertex = carry.transform_point3(*vertex);
-    }
-    inside
 }
 
 #[cfg(test)]

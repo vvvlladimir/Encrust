@@ -29,7 +29,7 @@ fn the_cube() -> Mesh {
 /// `placed`, a solid model, with `asked` written on it.
 fn written_on(placed: &Mesh, asked: &LabelAsked) -> Result<Mesh, ApplyError> {
     let lettering = label_prisms(placed, asked, CUBE)?;
-    let solid = (&ModelHollow::default(), Mat4::IDENTITY);
+    let solid = (&ModelHollow::default(), Transform::default());
     stamped(placed, lettering, solid, Cancel::never(), CUBE).map(|(piece, _)| piece.mesh)
 }
 
@@ -198,7 +198,11 @@ fn a_label_cut_through_the_wall_opens_the_cavity_it_keeps() {
     );
     let (state, meshes) = document.object(id).expect("the result is on the plate");
     let built = state.hollow.built.as_ref().expect("it stays hollow");
-    assert_eq!(built.cavity_mm3, cavity_mm3, "the cavity is the one cut");
+    assert!(
+        built.cavity_mm3 < cavity_mm3 && built.cavity_mm3 > 0.0,
+        "the letters cut through take their share of the {cavity_mm3} mm³ saved; got {}",
+        built.cavity_mm3
+    );
     assert!(meshes.shell.is_some());
     assert_eq!(
         cavity_faces_outside(&document, id),

@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use core_document::{Rehollowed, press_picture, rehollowed};
-use core_geometry::{Bvh, Heightmap, Mat3, Mesh, Region, Scalar, Transform, Vec3, transform_mesh};
+use core_geometry::{Bvh, Heightmap, Mesh, Region, Scalar, Transform, Vec3, transform_mesh};
 use core_volume::{
     AngleMask, Cancel, ModelHollow, Progress, ReliefBasis, ReliefSettings, Tiling, press_painted,
     press_reusing,
@@ -130,11 +130,7 @@ pub fn relief_task_of(object: &SceneObject, brushing: bool) -> ReliefTask {
         painted: painting(object, brushing).cloned(),
         basis: None,
         hollow: object.hollow.clone(),
-        stood: Transform {
-            scale: Vec3::ONE,
-            stretch: Mat3::IDENTITY,
-            ..object.transform
-        },
+        stood: object.transform.without_size(),
     }
 }
 
@@ -194,7 +190,7 @@ fn pressed(
         }
         (ReliefSource::Mapped, ..) => anyhow::bail!(tr!("job-relief-no-texture")),
     };
-    let carried = (&task.hollow, task.sizing.to_matrix());
+    let carried = (&task.hollow, task.sizing);
     let hollowed = rehollowed(&relief.mesh, carried, task.stood, cancel, task.taken.id)?;
     Ok(Pressed {
         taken: task.taken.clone(),

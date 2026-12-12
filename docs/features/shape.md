@@ -151,8 +151,8 @@ Part of [what Encrust can do](../features.md).
 - A hollowed model keeps its cavity, blockers, holes and channels through a press or text,
   exactly as the cavity was cut. Text or a relief may go as deep as you like, and the model is
   not hollowed again. Text sunk through the wall cuts a real opening into the cavity, as a
-  drain hole does. A mould, or a model with an open floor, is hollowed again into the new
-  surface. The supports are not kept.
+  drain hole does. A mould, a model with an open floor or one resized since it was hollowed
+  is hollowed again into the new surface; the notice says which. The supports are not kept.
 - **Text:** click a model to write there, **raised** out of the surface or **sunk** into
   it, several lines if you like. Pick the **font** from the ones installed on your computer
   or the built-in IBM Plex Sans — type in the font field to find one by name — and set the
@@ -177,7 +177,8 @@ Part of [what Encrust can do](../features.md).
   the cavity of every model it unites or intersects. A subtraction keeps the cavity of the
   model picked first, and the others cut by their outer surface. Where the models overlap,
   one model's wall stays inside the other's cavity. Each chamber this leaves needs its own
-  drain hole. The result stands on the plate the models were taken from. Cmd click picks a model in Text mode without writing.
+  drain hole. The result stands on the plate the models were taken from. Cmd click picks a
+  model in Text mode without writing.
 - A press, a stamp, a combination, a cut or a split runs off the drawing thread and can be
   cancelled from its notice at the foot of the view; a cancelled press stops inside the
   model it is on rather than finishing unseen. If the model is moved, resized, replaced or

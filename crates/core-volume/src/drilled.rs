@@ -141,9 +141,9 @@ impl Drilled {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Unmatched {
     /// A bore cut through the model: its own.
-    Own = 0,
+    Own,
     /// A wall standing in a cavity a combination joined: the inside's.
-    Cavity = 1,
+    Cavity,
 }
 
 /// `drilled` laid out as `source` is: its own faces, then those on `source`'s `cavity`, then
@@ -166,8 +166,8 @@ pub(crate) fn cavity_last(
             match bvh.closest_within(middle, ON_CAVITY_MM) {
                 Some(on) if on.face >= cavity.end => 2,
                 Some(on) if on.face >= cavity.start => 1,
-                Some(_) => 0,
-                None => unmatched as u8,
+                None if unmatched == Unmatched::Cavity => 1,
+                _ => 0,
             }
         })
         .collect();

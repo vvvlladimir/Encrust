@@ -86,25 +86,9 @@ fn carried_into(
     let bvh = Bvh::build(source);
     let kept = || (hollows.iter().enumerate()).filter(|(index, _)| op.keeps(*index));
     let carried: Vec<ModelHollow> = kept()
-        .map(|(_, (hollow, at))| hollow.carried_onto(source, &bvh, at.to_matrix()))
+        .map(|(_, (hollow, at))| hollow.carried_onto(source, &bvh, *at))
         .collect();
-    let carried = ModelHollow::restored(
-        carried
-            .iter()
-            .flat_map(ModelHollow::blockers)
-            .copied()
-            .collect(),
-        carried
-            .iter()
-            .flat_map(ModelHollow::drains)
-            .copied()
-            .collect(),
-        carried
-            .iter()
-            .flat_map(ModelHollow::channels)
-            .cloned()
-            .collect(),
-    );
+    let carried = ModelHollow::gathered(&carried);
     let Some((index, built)) =
         kept().find_map(|(index, (hollow, _))| Some((index, hollow.built()?)))
     else {

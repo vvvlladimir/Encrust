@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use core_document::{Lettering, Piece, Rehollowed, stamped};
-use core_geometry::{Mat4, Mesh};
+use core_document::{Lettering, Made, stamped};
+use core_geometry::{Mesh, Transform};
 use core_volume::{Cancel, ModelHollow, Progress};
 
 use crate::i18n::tr;
@@ -15,20 +15,14 @@ pub struct StampRequest {
     pub placed: Mesh,
     pub lettering: Lettering,
     /// The model's hollow as the run took it, and the placement that carries it onto the plate.
-    pub hollow: (ModelHollow, Mat4),
-}
-
-/// The model written on, and its hollow carried onto it.
-#[derive(Debug, Clone)]
-pub struct Stamped {
-    pub piece: Piece,
-    pub hollowed: Rehollowed,
+    pub hollow: (ModelHollow, Transform),
 }
 
 /// How a stamp ended.
 #[derive(Debug, Clone)]
 pub enum StampOutcome {
-    Stamped(Box<Stamped>),
+    /// The model written on, its hollow carried onto it and its own hollow numbers its own.
+    Stamped(Box<Made>),
     /// The whole error chain flattened into one line, as the window has no terminal.
     Failed(String),
 }
@@ -59,7 +53,7 @@ impl StampJob {
                     StampOutcome::Failed,
                 )
             },
-            || StampOutcome::Failed(tr!("job-thread-stopped-boolean")),
+            || StampOutcome::Failed(tr!("job-thread-stopped-text")),
         );
         Self {
             worker,
@@ -82,14 +76,19 @@ impl StampJob {
 fn run(
     placed: &Mesh,
     lettering: Lettering,
-    hollow: (&ModelHollow, Mat4),
+    hollow: (&ModelHollow, Transform),
     (stop, progress): (&AtomicBool, &Progress),
     id: core_edit::ObjectId,
 ) -> StampOutcome {
     let asked = || stop.load(Ordering::Relaxed);
     let cancel = Cancel::when(&asked).reporting(progress);
     match stamped(placed, lettering, hollow, cancel, id) {
-        Ok((piece, hollowed)) => StampOutcome::Stamped(Box::new(Stamped { piece, hollowed })),
+        Ok((piece, hollowed)) => StampOutcome::Stamped(Box::new(Made {
+            piece,
+            voxel_mm: None,
+            hollowed,
+            numbers_of: Some(0),
+        })),
         Err(error) => StampOutcome::Failed(refused(error)),
     }
 }

@@ -55,15 +55,7 @@ pub fn combined_shell(
     if !hollow.iter().all(carried) {
         return Ok(None);
     }
-    let placed: Vec<(Mesh, Range<usize>)> = (hollow.iter())
-        .map(|(shell, placement)| {
-            (
-                transform_mesh(&shell.mesh, *placement),
-                shell.cavity.clone(),
-            )
-        })
-        .collect();
-    let (appended, cavity) = appended(outside.mesh, &placed);
+    let (appended, cavity) = appended(outside.mesh, &hollow);
     let printed = if outside.sampled {
         None
     } else {
@@ -87,17 +79,20 @@ pub fn combined_shell(
     }))
 }
 
-/// `outside` with every cavity of `placed` appended, then every infill; with the cavities' range.
-fn appended(outside: &Mesh, placed: &[(Mesh, Range<usize>)]) -> (Mesh, Range<usize>) {
+/// `outside` with the cavity of every one of `hollow`, where it stands, appended, then every
+/// infill; with the cavities' range.
+fn appended(outside: &Mesh, hollow: &[(&Shell, Transform)]) -> (Mesh, Range<usize>) {
+    let placed = |range: fn(&Shell) -> Range<usize>| {
+        (hollow.iter()).map(move |(shell, at)| {
+            transform_mesh(&faces_of(&shell.mesh, range(shell), false), *at)
+        })
+    };
     let mut mesh = outside.clone();
     let start = mesh.faces.len();
-    for (shell, cavity) in placed {
-        mesh.append(&faces_of(shell, cavity.clone(), false));
-    }
+    placed(|shell| shell.cavity.clone()).for_each(|cavity| mesh.append(&cavity));
     let end = mesh.faces.len();
-    for (shell, cavity) in placed {
-        mesh.append(&faces_of(shell, cavity.end..shell.faces.len(), false));
-    }
+    placed(|shell| shell.cavity.end..shell.mesh.faces.len())
+        .for_each(|infill| mesh.append(&infill));
     (mesh, start..end)
 }
 

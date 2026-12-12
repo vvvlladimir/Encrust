@@ -15,6 +15,7 @@ use crate::job::{
     Counted, Pressed, ReliefJob, ReliefOutcome, ReliefRequest, ReliefSource, painting,
     relief_task_of, relief_tasks, spawn_relief,
 };
+use crate::landing;
 use crate::scene::{Mapped, ObjectId, Scene};
 use crate::status::Status;
 use core_document::ReliefAsked;
@@ -310,7 +311,7 @@ impl ReliefTool {
         let coarsened = models.iter().filter(|model| model.coarsened).count();
         let mut changed = None;
         let mut room = KEPT_BYTES;
-        let mut reshelled = false;
+        let mut notes = Vec::new();
         for model in models {
             let Some(object) = scene.get_mut(model.taken.id).filter(|object| {
                 model.taken.is_shaped_alike_to(object) && object.hollow.stands_as(&model.took)
@@ -330,17 +331,18 @@ impl ReliefTool {
             // The relief was pressed at printed size, so the scale and the stretch are in
             // the mesh now and must not be applied twice.
             object.reshape(model.shaped);
-            object.transform.scale = Vec3::ONE;
-            object.transform.stretch = Mat3::IDENTITY;
+            object.transform = object.transform.without_size();
             object.hollow = model.hollowed.hollow;
-            reshelled |= model.hollowed.through.is_some();
+            self.reshelled |= model.hollowed.through.is_some();
+            notes.extend(landing::cavity_note(model.hollowed.through));
         }
-        self.reshelled |= reshelled;
+        notes.sort();
+        notes.dedup();
         if let Some(name) = changed {
             return Status::Error(tr!("job-model-changed", name = name));
         }
         let depth = format!("{depth_mm:.2}");
-        Status::Info(match coarsened {
+        let said = match coarsened {
             0 => tr!("relief-done", depth = depth, count = count),
             _ => tr!(
                 "relief-done-coarsened",
@@ -348,7 +350,8 @@ impl ReliefTool {
                 count = count,
                 coarsened = coarsened
             ),
-        })
+        };
+        Status::noted(said, notes)
     }
 
     pub fn is_busy(&self) -> bool {
