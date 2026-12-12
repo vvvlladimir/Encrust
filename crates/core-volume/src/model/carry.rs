@@ -9,6 +9,8 @@ use crate::{Channel, DrainHole, HoleKind, lift_for, turn_in_model};
 struct Carry {
     matrix: Mat4,
     linear: Mat3,
+    /// The inverse of `linear`, `None` for a carry scaled flat.
+    back: Option<Mat3>,
     /// Sizes were divided by the least scale on the way in (`blocker_at`, `drain_at`).
     least: Scalar,
 }
@@ -19,14 +21,14 @@ impl Carry {
         Self {
             matrix: carry.to_matrix(),
             linear,
+            back: carry.inverse_matrix().map(Mat3::from_mat4),
             least: smallest_scale(linear),
         }
     }
 
     /// A polygon's turn about `axis` as carried: its first corner's, which the carry moves.
     fn turned(&self, axis: Vec3, turn_deg: Scalar) -> Scalar {
-        let back = (self.linear.determinant() != 0.0).then(|| self.linear.inverse());
-        back.map_or(turn_deg, |back| turn_in_model(axis, turn_deg, back))
+        (self.back).map_or(turn_deg, |back| turn_in_model(axis, turn_deg, back))
     }
 
     /// `hole` carried onto `mesh`, lifted off it again unless its lift is its supports'.

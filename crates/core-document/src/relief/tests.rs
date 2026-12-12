@@ -7,8 +7,11 @@ use core_geometry::{Scalar, signed_volume};
 
 use super::*;
 use crate::apply::apply;
-use crate::fixtures::{SIDE_MM, cavity_faces_outside, cube, hollow_cube, hollow_cube_opened};
+use crate::fixtures::{
+    SIDE_MM, cavity_faces_outside, cavity_mm3_of, cube, hollow_cube, hollow_cube_as,
+};
 use crate::hollow::CavityThrough;
+use core_volume::HollowMode;
 
 const CUBE: ObjectId = ObjectId(1);
 /// How far a 0.5 mm relief may move a face, with a lattice's rounding on top, mm.
@@ -118,7 +121,7 @@ fn a_stopped_relief_is_cancelled() {
 
 #[test]
 fn a_relief_stopped_while_cutting_the_cavity_again_leaves_the_cube_as_it_was() {
-    let mut document = hollow_cube_opened(true);
+    let mut document = hollow_cube_as(HollowMode::Internal, true);
     let (state, meshes) = document.object(CUBE).expect("the cube is there");
     let (transform, source) = (state.transform, Arc::clone(&meshes.source));
     let picture = checker_picture("stopped-again");
@@ -203,12 +206,7 @@ fn a_hollow_cube_pressed_keeps_its_cavity_and_its_holes() {
 #[test]
 fn a_relief_sunk_through_the_wall_opens_the_cavity_it_keeps() {
     let mut document = hollow_cube();
-    let cavity_mm3 = document
-        .object(CUBE)
-        .and_then(|(state, _)| state.hollow.built.clone());
-    let cavity_mm3 = cavity_mm3
-        .map(|built| built.cavity_mm3)
-        .expect("the cube is hollow");
+    let cavity_mm3 = cavity_mm3_of(&document, CUBE).expect("the cube is hollow");
     let picture = checker_picture("sunk-through");
 
     let applied = apply(
@@ -230,12 +228,10 @@ fn a_relief_sunk_through_the_wall_opens_the_cavity_it_keeps() {
         "3 mm through a 2 mm wall still keeps the cavity: {:?}",
         applied.report
     );
-    let (state, _) = document.object(CUBE).expect("the cube stays on the plate");
-    let built = state.hollow.built.as_ref().expect("the cube stays hollow");
+    let left_mm3 = cavity_mm3_of(&document, CUBE).expect("the cube stays hollow");
     assert!(
-        built.cavity_mm3 < cavity_mm3 && built.cavity_mm3 > 0.0,
-        "the relief cut through take their share of the {cavity_mm3} mm³ saved; got {}",
-        built.cavity_mm3
+        left_mm3 < cavity_mm3 && left_mm3 > 0.0,
+        "the relief cut through takes its share of the {cavity_mm3} mm³ saved; got {left_mm3}"
     );
     assert_eq!(
         cavity_faces_outside(&document, CUBE),
@@ -244,26 +240,59 @@ fn a_relief_sunk_through_the_wall_opens_the_cavity_it_keeps() {
     );
 }
 
-#[test]
-fn a_relief_on_an_open_floor_cuts_the_cavity_again() {
-    let mut document = hollow_cube_opened(true);
-    let picture = checker_picture("open-floor");
-
+/// What a relief pressed into `document`'s cube made of its cavity, the picture named `name`.
+fn relieved_cavity(mut document: Document, name: &str) -> (Document, Option<CavityThrough>) {
+    let picture = checker_picture(name);
     let applied = apply(&mut document, &relief_of(picture.clone()), Cancel::never())
         .expect("a readable picture presses into a hollow cube");
     std::fs::remove_file(&picture).expect("the picture is there to remove");
-
-    assert!(
-        matches!(
-            applied.report,
-            Report::Relieved {
-                cavity: Some(CavityThrough::CutAgain),
-                ..
-            }
-        ),
-        "an open floor is one with the outside: {:?}",
-        applied.report
-    );
+    let Report::Relieved { cavity, .. } = applied.report else {
+        panic!("a relief reports as one, got {:?}", applied.report);
+    };
     let (state, meshes) = document.object(CUBE).expect("the cube stays on the plate");
-    assert!(state.hollow.built.is_some() && meshes.shell.is_some());
+    assert!(
+        state.hollow.built.is_some() && meshes.shell.is_some(),
+        "it stays hollow"
+    );
+    (document, cavity)
+}
+
+#[test]
+fn a_relief_on_an_open_floor_cuts_the_cavity_again() {
+    let (_, cavity) = relieved_cavity(hollow_cube_as(HollowMode::Internal, true), "open-floor");
+
+    assert_eq!(
+        cavity,
+        Some(CavityThrough::CutAgain),
+        "an open floor is one with the outside"
+    );
+}
+
+#[test]
+fn a_relief_on_a_mould_cuts_the_cavity_again() {
+    let (_, cavity) = relieved_cavity(hollow_cube_as(HollowMode::External, false), "mould");
+
+    assert_eq!(
+        cavity,
+        Some(CavityThrough::CutAgain),
+        "a mould's cavity is the model"
+    );
+}
+
+#[test]
+fn a_relief_on_a_model_resized_since_it_was_hollowed_cuts_the_cavity_again() {
+    let mut document = hollow_cube();
+    let doubled = core_geometry::Transform {
+        scale: core_geometry::Vec3::splat(2.0),
+        ..core_geometry::Transform::default()
+    };
+    document.set_transform(CUBE, doubled);
+
+    let (_, cavity) = relieved_cavity(document, "resized");
+
+    assert_eq!(
+        cavity,
+        Some(CavityThrough::CutAgain),
+        "the wall would double with the model"
+    );
 }

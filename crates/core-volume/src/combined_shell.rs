@@ -1,11 +1,10 @@
 //! The shell a combination leaves of models some of which were hollow: each cavity carried in
 //! as it was cut, never cut again (ADR 0487).
 
-use std::ops::Range;
 use std::sync::Arc;
 
 use core_csg::Solid;
-use core_geometry::{Mat3, Mesh, Transform, signed_volume, transform_mesh};
+use core_geometry::{Mat3, Mesh, Transform, transform_mesh};
 use rayon::prelude::*;
 
 use crate::boolean::joined;
@@ -13,8 +12,8 @@ use crate::cancel::{Cancel, Step};
 use crate::drilled::{Unmatched, cavity_last};
 use crate::error::VolumeError;
 use crate::mend::readable;
-use crate::model_read::{ModelRead, faces_of};
-use crate::resurface::{carriable, same_lengths};
+use crate::model_read::ModelRead;
+use crate::resurface::{appended, carriable, cavity_mm3, same_lengths};
 use crate::{Boolean, HollowSettings, Shell};
 
 /// One model a combination takes: its outside where it stands on the plate, and, where it is
@@ -66,8 +65,7 @@ pub fn combined_shell(
         Some(printed) => cavity_last(printed.mesh(), &appended, (cavity, Unmatched::Cavity)),
         None => (appended, cavity),
     };
-    // An opened cavity bounds nothing of its own: it is what the outside holds and prints not.
-    let cavity_mm3 = signed_volume(outside.mesh) - signed_volume(&mesh);
+    let cavity_mm3 = cavity_mm3(outside.mesh, &mesh);
     Ok(Some(Shell {
         mesh: Arc::new(mesh),
         cavity,
@@ -77,23 +75,6 @@ pub fn combined_shell(
         shape: Mat3::IDENTITY,
         settings,
     }))
-}
-
-/// `outside` with the cavity of every one of `hollow`, where it stands, appended, then every
-/// infill; with the cavities' range.
-fn appended(outside: &Mesh, hollow: &[(&Shell, Transform)]) -> (Mesh, Range<usize>) {
-    let placed = |range: fn(&Shell) -> Range<usize>| {
-        (hollow.iter()).map(move |(shell, at)| {
-            transform_mesh(&faces_of(&shell.mesh, range(shell), false), *at)
-        })
-    };
-    let mut mesh = outside.clone();
-    let start = mesh.faces.len();
-    placed(|shell| shell.cavity.clone()).for_each(|cavity| mesh.append(&cavity));
-    let end = mesh.faces.len();
-    placed(|shell| shell.cavity.end..shell.mesh.faces.len())
-        .for_each(|infill| mesh.append(&infill));
-    (mesh, start..end)
 }
 
 /// `op` over what each of `operands` prints, its shell where it is hollow and kept; `None`

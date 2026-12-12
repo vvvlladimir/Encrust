@@ -87,8 +87,8 @@ pub(crate) fn land_remade(
     if let Some((model, _)) = changed {
         return Err(tr!("job-model-changed", name = model.name.title()));
     }
-    let own = (made.numbers_of)
-        .and_then(|index| scene.get(taken.get(index)?.id))
+    let own = (taken.get(made.numbers_of))
+        .and_then(|model| scene.get(model.id))
         .and_then(|object| object.own.hollow.clone());
     take_off(scene, taken)?;
     let mut notes: Vec<String> = mending(usize::from(made.piece.mended))

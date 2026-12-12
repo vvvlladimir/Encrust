@@ -55,8 +55,8 @@ what the user cut, and every press would pay for a full field.
 
 ### Keep the cavity while the wall keeps half of itself
 
-This was tried first. The outside was sampled against the cavity, and the cavity was cut again
-past half the wall. It lost because it takes the decision away from the user and still
+Sample the outside against the cavity, and cut the cavity again where a detail sinks past
+half the wall. It lost because it takes the decision away from the user and still
 re-hollows a deep cut.
 
 ### The option that won, and what it costs

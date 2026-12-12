@@ -3,7 +3,9 @@ use core_geometry::{Scalar, Vec3, cuboid, signed_volume, transform_mesh};
 
 use super::*;
 use crate::apply::apply;
-use crate::fixtures::{SIDE_MM, cavity_faces_outside, cube, cubes_with_plug, sheet_of, walled};
+use crate::fixtures::{
+    SIDE_MM, cavity_faces_outside, cavity_mm3_of, cube, cubes_with_plug, hollowing, sheet_of,
+};
 use crate::hollow::CavityThrough;
 
 /// What f32 sums over a cube's faces drift by, mm³.
@@ -159,16 +161,12 @@ fn two_hollowed(hollow: [bool; 2], open_floor: bool) -> (Document, Scalar) {
     let mut document = two_cubes(-5.0);
     for (id, hollow) in [FIRST, SECOND].into_iter().zip(hollow) {
         if hollow {
-            apply(&mut document, &walled(id, open_floor), Cancel::never())
+            let edit = hollowing(id, core_volume::HollowMode::Internal, open_floor);
+            apply(&mut document, &edit, Cancel::never())
                 .expect("a 10 mm cube has room for a 2 mm wall");
         }
     }
-    let (state, _) = document.object(FIRST).expect("the first cube");
-    let cavity_mm3 = state
-        .hollow
-        .built
-        .as_ref()
-        .map_or(0.0, |built| built.cavity_mm3);
+    let cavity_mm3 = cavity_mm3_of(&document, FIRST).unwrap_or(0.0);
     (document, cavity_mm3)
 }
 
@@ -186,9 +184,7 @@ fn combined_hollowed(
     let [(id, Role::Combined)] = applied.added[..] else {
         panic!("one combined object, got {:?}", applied.added);
     };
-    let (state, _) = document.object(id).expect("the result is on the plate");
-    let left_mm3 = state.hollow.built.as_ref().map(|built| built.cavity_mm3);
-    (cavity, id, left_mm3)
+    (cavity, id, cavity_mm3_of(document, id))
 }
 
 #[test]
@@ -261,5 +257,25 @@ fn a_hollow_open_through_its_floor_is_hollowed_again() {
     assert!(
         left_mm3.is_some_and(|left| left > 0.0),
         "the union is hollow"
+    );
+}
+
+#[test]
+fn two_solid_models_joined_keep_the_first_ones_own_hollow_numbers() {
+    let (mut document, _) = two_hollowed([false, false], false);
+    let Edit::Hollow { settings, .. } = hollowing(FIRST, core_volume::HollowMode::Internal, false)
+    else {
+        unreachable!("hollowing is a hollow edit");
+    };
+    document.set_own_hollow(FIRST, Some(settings.clone()));
+
+    let (cavity, id, _) = combined_hollowed(&mut document, Op::Union);
+
+    assert_eq!(cavity, None, "neither was hollow");
+    let (state, _) = document.object(id).expect("the result");
+    assert_eq!(
+        state.own_hollow,
+        Some(settings),
+        "the first cube's numbers come along"
     );
 }

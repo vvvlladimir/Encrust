@@ -1,6 +1,7 @@
 //! A shell kept under a model whose outside a relief or a label remade: its cavity carried
 //! over as it was cut and opened where the outside cuts into it, never cut again (ADR 0486).
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use core_geometry::{
@@ -40,14 +41,7 @@ pub fn kept_under(
     if !keeps {
         return Ok(None);
     }
-    let mut mesh = surface.clone();
-    let cavity = mesh.faces.len()..mesh.faces.len() + shell.cavity.len();
-    let inside = faces_of(
-        &shell.mesh,
-        shell.cavity.start..shell.mesh.faces.len(),
-        false,
-    );
-    mesh.append(&transform_mesh(&inside, resurfacing.carry));
+    let (mesh, cavity) = appended(surface, &[(shell, resurfacing.carry)]);
     let kept = Shell {
         mesh: Arc::new(mesh),
         cavity,
@@ -56,12 +50,33 @@ pub fn kept_under(
         ..shell.clone()
     };
     let opened = opened((surface, bvh), kept, cancel)?;
-    // An opened cavity bounds nothing of its own: it is what the outside holds and prints not.
-    let cavity_mm3 = signed_volume(surface) - signed_volume(&opened.mesh);
     Ok(Some(Shell {
-        cavity_mm3,
+        cavity_mm3: cavity_mm3(surface, &opened.mesh),
         ..opened
     }))
+}
+
+/// `outside` with the cavity of every one of `hollow`, where it stands, appended, then every
+/// infill; with the cavities' range.
+pub(crate) fn appended(outside: &Mesh, hollow: &[(&Shell, Transform)]) -> (Mesh, Range<usize>) {
+    let placed = |range: fn(&Shell) -> Range<usize>| {
+        (hollow.iter()).map(move |(shell, at)| {
+            transform_mesh(&faces_of(&shell.mesh, range(shell), false), *at)
+        })
+    };
+    let mut mesh = outside.clone();
+    let start = mesh.faces.len();
+    placed(|shell| shell.cavity.clone()).for_each(|cavity| mesh.append(&cavity));
+    let end = mesh.faces.len();
+    placed(|shell| shell.cavity.end..shell.mesh.faces.len())
+        .for_each(|infill| mesh.append(&infill));
+    (mesh, start..end)
+}
+
+/// The cavity `shell`, `outside` with its cavities, holds: an opened one bounds nothing of its
+/// own, so it is what the outside holds and prints not.
+pub(crate) fn cavity_mm3(outside: &Mesh, shell: &Mesh) -> Scalar {
+    signed_volume(outside) - signed_volume(shell)
 }
 
 /// `kept`, the outside with the cavity appended, taken out exactly where the outside cuts into

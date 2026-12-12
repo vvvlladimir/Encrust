@@ -87,7 +87,7 @@ fn run(
             piece,
             voxel_mm: None,
             hollowed,
-            numbers_of: Some(0),
+            numbers_of: 0,
         })),
         Err(error) => StampOutcome::Failed(refused(error)),
     }

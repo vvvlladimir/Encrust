@@ -722,3 +722,26 @@ fn a_support_hole_carried_onto_a_pressed_surface_keeps_the_lift_its_supports_gav
         "the 0.25 mm measured on the supports, doubled, not one measured on the model, got {lift_mm}"
     );
 }
+
+#[test]
+fn a_hollow_stands_as_its_clone_and_not_as_one_rebuilt_or_cut_since() {
+    let mut hollow = ModelHollow::default();
+    hollow.take(shell(Mat3::IDENTITY, HollowSettings::default()));
+    let took = hollow.clone();
+
+    let mut rebuilt = took.clone();
+    rebuilt.take(shell(Mat3::IDENTITY, HollowSettings::default()));
+    let mut blocked = took.clone();
+    blocked.place_blocker(
+        ModelHollow::blocker_at(Vec3::ZERO, 4.0, Transform::default())
+            .expect("the placement inverts"),
+    );
+
+    assert!(hollow.stands_as(&took), "the same shell and cuts");
+    assert!(!rebuilt.stands_as(&took), "a shell built again is another");
+    assert!(!blocked.stands_as(&took), "a blocker put on since");
+    assert!(
+        !ModelHollow::default().stands_as(&took),
+        "a solid is not a hollow"
+    );
+}

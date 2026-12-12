@@ -21,8 +21,9 @@ pub struct Made {
     pub piece: Piece,
     pub voxel_mm: Option<Scalar>,
     pub hollowed: Rehollowed,
-    /// The model whose own hollow numbers the result keeps: the first hollow one it keeps.
-    pub numbers_of: Option<usize>,
+    /// The model whose own hollow numbers the result keeps: the first hollow one it keeps, or
+    /// the first where none is hollow.
+    pub numbers_of: usize,
 }
 
 /// `placed`, models where they stand on the plate, combined by `op`, the first being what a
@@ -81,7 +82,7 @@ fn carried_into(
     (op, sampled): (Boolean, bool),
     cancel: Cancel<'_>,
     id: ObjectId,
-) -> Result<(Rehollowed, Option<usize>), ApplyError> {
+) -> Result<(Rehollowed, usize), ApplyError> {
     let source = &piece.mesh;
     let bvh = Bvh::build(source);
     let kept = || (hollows.iter().enumerate()).filter(|(index, _)| op.keeps(*index));
@@ -96,7 +97,7 @@ fn carried_into(
             hollow: carried,
             through: None,
         };
-        return Ok((solid, None));
+        return Ok((solid, 0));
     };
     let operands: Vec<Operand<'_>> = (placed.iter().zip(hollows))
         .map(|(outside, (hollow, at))| Operand {
@@ -116,7 +117,7 @@ fn carried_into(
         keep,
         (cancel, id),
     )?;
-    Ok((hollowed, Some(index)))
+    Ok((hollowed, index))
 }
 
 /// Replaces `ids` by the one object `op` makes of them, at the first's place; the plugs laid for
@@ -160,7 +161,7 @@ pub(crate) fn apply_combine(
     }
     let cavity = made.hollowed.through;
     if let Some(&(combined, _)) = added.first() {
-        let own = made.numbers_of.and_then(|index| owns[index].clone());
+        let own = owns.get(made.numbers_of).cloned().flatten();
         document.set_own_hollow(combined, own);
         made.hollowed.lay_on(document, combined);
     }
