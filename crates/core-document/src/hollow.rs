@@ -179,7 +179,7 @@ pub(crate) fn apply_hollow(
 /// How a hollowed object's cavity came through an edit that remade its outside (ADR 0486).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CavityThrough {
-    /// Carried under the new outside as it was cut, however near or through the edit went.
+    /// Carried under the new outside as it was cut, opened where the edit cut through the wall.
     Kept,
     /// Cut again into the new outside: a mould or an open floor, which are one with it.
     CutAgain,
@@ -195,7 +195,8 @@ pub struct Rehollowed {
 }
 
 /// Carries `hollow` onto `source`, the surface that replaced its own with `carry` pressed in,
-/// standing at `transform`: the shell kept under it, or cut again where it cannot be.
+/// standing at `transform`: the shell kept under it and opened where it is cut into, or cut
+/// again where it cannot be kept.
 pub fn rehollowed(
     source: &Mesh,
     (hollow, carry): (&ModelHollow, Mat4),
@@ -218,7 +219,9 @@ pub fn rehollowed(
     });
     let shape = transform.unturned();
     let resurfacing = Resurfacing { carry, shape };
-    let (shell, through) = match kept_under(built, source, resurfacing, settings.clone()) {
+    let kept = kept_under(built, (source, &bvh), resurfacing, settings.clone(), cancel)
+        .map_err(|error| ApplyError::of_volume(id, error))?;
+    let (shell, through) = match kept {
         Some(kept) => (kept, CavityThrough::Kept),
         None => (
             shelled((source, &bvh), &settings, shape, cancel, id)?,

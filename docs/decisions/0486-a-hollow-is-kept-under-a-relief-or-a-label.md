@@ -13,15 +13,19 @@ field over the whole model, which is most of what hollowing costs. It also moves
 away from what the user sinks into the wall.
 
 A hollow is the model with its cavity appended wound inward (ADR 0059). The cavity stands a
-wall under the old outside. Where a detail reaches into the cavity, the positive winding rule
-already leaves that region empty, so the detail opens into the cavity.
+wall under the old outside. Where a detail cuts through the wall, the winding rule prints the
+opening. The appended cavity, though, still stretches across the cut as a skin. The view then
+shows the letters only as deep as the wall, and a drainage check reads the cavity as closed.
 
 ## Decision
 
 The cavity is the user's once cut. `core_volume::kept_under` carries the built cavity and its
-infill under the new outside, moved by the placement the edit pressed into the mesh. Nothing
-is measured and nothing is cut again, however deep the relief or the text goes, through the
-wall included. The cavity is cut again only where it cannot be carried:
+infill under the new outside, moved by the placement the edit pressed into the mesh. No wall
+is measured and no field is built, however deep the relief or the text goes. Where the outside
+crosses the cavity (`placed_crossings`), the shell is taken exactly as the outside less the
+cavity, through `ModelRead::shell`, as a drilled hole is (ADR 0322). A cut through the wall
+therefore opens the cavity with no skin across it. The cavity is cut again only where it
+cannot be carried:
 
 - a mould or an open floor, whose shell is one with the outside;
 - a move that changes the lengths on the plate.
@@ -34,10 +38,13 @@ cavity was kept or cut again.
 ## Consequences
 
 Text and a relief on a hollow model never build a field. The wall under a sunk detail is
-whatever the detail leaves of it, and a detail that cuts through opens into the cavity: that
-is the user's choice. The window no longer runs a second hollowing job after a press, so undo
-sees a single change. A press or a stamp that lands on a model hollowed meanwhile is dropped,
-as a resized one already is. A mould or an open floor still pays for a field.
+whatever the detail leaves of it, and that is the user's choice. A detail that cuts through
+opens the cavity exactly. That costs one exact difference, paid only when the outside reaches
+the cavity. Its shell no longer begins with its model byte for byte, so later drilling reads
+it whole rather than reusing the model's read (ADR 0412), as an open floor already does. The
+window no longer runs a second hollowing job after a press, so undo sees a single change. A
+press or a stamp that lands on a model hollowed meanwhile is dropped, as a resized one
+already is. A mould or an open floor still pays for a field.
 
 ## Alternatives considered
 
@@ -55,5 +62,7 @@ re-hollows a deep cut.
 ### The option that won, and what it costs
 
 Encrust no longer guards the wall under text or a relief: a cut through the wall prints as
-one. A mould or an open floor is still cut again, because its cavity is not separate from the
-outside.
+one. Opening the cavity exactly needs the engine to read the shell; where it refuses, the
+cavity stays appended. That still prints the opening by the winding rule, but the view keeps
+the skin. A mould or an open floor is still cut again, because its cavity is not separate
+from the outside.

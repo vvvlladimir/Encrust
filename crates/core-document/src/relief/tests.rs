@@ -7,7 +7,7 @@ use core_geometry::{Scalar, signed_volume};
 
 use super::*;
 use crate::apply::apply;
-use crate::fixtures::{SIDE_MM, cube, hollow_cube, hollow_cube_opened};
+use crate::fixtures::{SIDE_MM, cavity_faces_outside, cube, hollow_cube, hollow_cube_opened};
 use crate::hollow::CavityThrough;
 
 const CUBE: ObjectId = ObjectId(1);
@@ -201,7 +201,7 @@ fn a_hollow_cube_pressed_keeps_its_cavity_and_its_holes() {
 }
 
 #[test]
-fn a_relief_sunk_through_the_wall_keeps_the_cavity_as_it_was_cut() {
+fn a_relief_sunk_through_the_wall_opens_the_cavity_it_keeps() {
     let mut document = hollow_cube();
     let cavity_mm3 = document
         .object(CUBE)
@@ -233,6 +233,11 @@ fn a_relief_sunk_through_the_wall_keeps_the_cavity_as_it_was_cut() {
     let (state, _) = document.object(CUBE).expect("the cube stays on the plate");
     let built = state.hollow.built.as_ref().expect("the cube stays hollow");
     assert_eq!(built.cavity_mm3, cavity_mm3, "the cavity is the one cut");
+    assert_eq!(
+        cavity_faces_outside(&document, CUBE),
+        0,
+        "the relief opens the cavity, with no skin of it left across it"
+    );
 }
 
 #[test]

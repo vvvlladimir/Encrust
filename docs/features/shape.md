@@ -149,9 +149,10 @@ Part of [what Encrust can do](../features.md).
   presses nothing; with it off, nothing painted presses the whole model. The
   painting is saved with the project and cleared when the model is reshaped.
 - A hollowed model keeps its cavity, blockers, holes and channels through a press or text,
-  exactly as the cavity was cut. Text or a relief may go as deep as you like, through the
-  wall into the cavity included, and the model is not hollowed again. A mould, or a model
-  with an open floor, is hollowed again into the new surface. The supports are not kept.
+  exactly as the cavity was cut. Text or a relief may go as deep as you like, and the model is
+  not hollowed again. Text sunk through the wall cuts a real opening into the cavity, as a
+  drain hole does. A mould, or a model with an open floor, is hollowed again into the new
+  surface. The supports are not kept.
 - **Text:** click a model to write there, **raised** out of the surface or **sunk** into
   it, several lines if you like. Pick the **font** from the ones installed on your computer
   or the built-in IBM Plex Sans — type in the font field to find one by name — and set the

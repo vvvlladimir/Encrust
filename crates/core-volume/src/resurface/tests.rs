@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use core_geometry::{Mat3, Mat4, Mesh, Quat, Scalar, Vec3, cuboid};
+use core_geometry::{Bvh, Mat3, Mat4, Mesh, Quat, Scalar, Vec3, cuboid, signed_volume};
 
 use super::*;
 use crate::fixtures::{joined, sealed};
@@ -38,9 +38,29 @@ fn standing() -> Resurfacing {
     }
 }
 
+fn kept_by(shell: &Shell, surface: &Mesh, resurfacing: Resurfacing) -> Option<Shell> {
+    kept_asked(shell, surface, resurfacing, shell.settings.clone())
+}
+
+fn kept_asked(
+    shell: &Shell,
+    surface: &Mesh,
+    resurfacing: Resurfacing,
+    settings: HollowSettings,
+) -> Option<Shell> {
+    let bvh = Bvh::build(surface);
+    kept_under(
+        shell,
+        (surface, &bvh),
+        resurfacing,
+        settings,
+        Cancel::never(),
+    )
+    .expect("a run never stopped is not cancelled")
+}
+
 fn kept(surface: &Mesh, resurfacing: Resurfacing) -> Option<Shell> {
-    let shell = cube_shell(Mat3::IDENTITY);
-    kept_under(&shell, surface, resurfacing, shell.settings.clone())
+    kept_by(&cube_shell(Mat3::IDENTITY), surface, resurfacing)
 }
 
 #[test]
@@ -64,8 +84,8 @@ fn a_raised_detail_keeps_the_cavity_as_it_was_after_the_new_outside() {
 }
 
 #[test]
-fn a_detail_sunk_into_the_wall_or_through_it_keeps_the_cavity_where_it_was() {
-    for depth_mm in [0.6, 1.5, 3.0] {
+fn a_detail_sunk_into_the_wall_keeps_the_cavity_where_it_was() {
+    for depth_mm in [0.6, 1.5] {
         let kept = kept(&sunk(depth_mm), standing())
             .unwrap_or_else(|| panic!("{depth_mm} mm sunk keeps the cavity"));
         let cavity = &kept.mesh.vertices[sunk(depth_mm).vertices.len()..];
@@ -80,6 +100,35 @@ fn a_detail_sunk_into_the_wall_or_through_it_keeps_the_cavity_where_it_was() {
 }
 
 #[test]
+fn a_detail_cut_through_the_wall_opens_the_cavity_exactly() {
+    // The top comes down to 17 mm, under the cavity's 18 mm ceiling: an open cup is left.
+    let surface = sunk(3.0);
+
+    let kept = kept(&surface, standing()).expect("a cut through the wall keeps the cavity");
+
+    let top = kept
+        .mesh
+        .vertices
+        .iter()
+        .map(|at| at.z)
+        .fold(Scalar::MIN, Scalar::max);
+    assert!(
+        top <= 17.0 + 1e-4,
+        "nothing stands over the cut, got {top} mm"
+    );
+    let cup = 20.0 * 20.0 * 17.0 - 16.0 * 16.0 * 15.0;
+    let volume = signed_volume(&kept.mesh);
+    assert!(
+        (volume - cup).abs() < 1e-2,
+        "a 20 by 20 by 17 mm block less a 16 by 16 by 15 mm cavity is {cup} mm³, got {volume}"
+    );
+    assert!(
+        !kept.cavity.is_empty(),
+        "the cavity's own faces are still named"
+    );
+}
+
+#[test]
 fn a_mould_or_an_open_floor_is_cut_again() {
     let surface = cuboid(Vec3::ZERO, Vec3::splat(SIDE_MM));
     let shell = cube_shell(Mat3::IDENTITY);
@@ -91,8 +140,8 @@ fn a_mould_or_an_open_floor_is_cut_again() {
         open_toward: Some(Vec3::NEG_Z),
         ..shell.settings.clone()
     };
-    assert!(kept_under(&shell, &surface, standing(), mould).is_none());
-    assert!(kept_under(&shell, &surface, standing(), open).is_none());
+    assert!(kept_asked(&shell, &surface, standing(), mould).is_none());
+    assert!(kept_asked(&shell, &surface, standing(), open).is_none());
 }
 
 #[test]
@@ -105,8 +154,8 @@ fn a_size_pressed_into_the_mesh_carries_the_cavity_with_it() {
         shape: Mat3::IDENTITY,
     };
 
-    let kept = kept_under(&shell, &surface, pressed, shell.settings.clone())
-        .expect("the doubling is pressed in, not added to it");
+    let kept =
+        kept_by(&shell, &surface, pressed).expect("the doubling is pressed in, not added to it");
 
     let cavity = &kept.mesh.vertices[surface.vertices.len()..];
     let low = cavity.iter().fold(Vec3::INFINITY, |low, at| low.min(*at));

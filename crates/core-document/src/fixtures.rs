@@ -57,6 +57,30 @@ pub fn hollow_cube_opened(open_floor: bool) -> crate::Document {
     document
 }
 
+/// How many faces of object `id`'s cavity stand outside its model, off its surface: a skin left
+/// across a cut through the wall, which an opened cavity has none of.
+pub fn cavity_faces_outside(document: &crate::Document, id: ObjectId) -> usize {
+    // Further off the model than the engine's rounding leaves the rim of an opening.
+    const OFF_MM: f32 = 1e-3;
+    let (state, meshes) = document.object(id).expect("the object is on the plate");
+    let (Some(built), Some(shell)) = (&state.hollow.built, &meshes.shell) else {
+        return 0;
+    };
+    let bvh = core_geometry::Bvh::build(&meshes.source);
+    shell.faces[built.cavity_faces.clone()]
+        .iter()
+        .filter(|face| {
+            let middle = face
+                .iter()
+                .map(|at| shell.vertices[*at as usize])
+                .sum::<Vec3>()
+                / 3.0;
+            bvh.closest_within(middle, OFF_MM).is_none()
+                && core_geometry::winding_number(&meshes.source, middle) < 0.5
+        })
+        .count()
+}
+
 /// The top face alone of a cube `side_mm` on a side standing at the origin: a sheet that
 /// encloses nothing.
 pub fn sheet_of(side_mm: f32) -> Mesh {

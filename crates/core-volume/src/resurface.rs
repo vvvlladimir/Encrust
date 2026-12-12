@@ -1,11 +1,14 @@
 //! A shell kept under a model whose outside a relief or a label remade: its cavity carried
-//! over as it was cut, never cut again for it (ADR 0486).
+//! over as it was cut and opened where the outside cuts into it, never cut again (ADR 0486).
 
 use std::sync::Arc;
 
-use core_geometry::{Mat3, Mat4, Mesh, Scalar};
+use core_geometry::{Bvh, Mat3, Mat4, Mesh, PlacedMesh, Scalar, Transform, placed_crossings};
 
-use crate::model_read::faces_of;
+use crate::cancel::Cancel;
+use crate::drilled::cavity_last;
+use crate::error::VolumeError;
+use crate::model_read::{ModelRead, faces_of};
 use crate::{HollowMode, HollowSettings, Shell};
 
 /// How far apart two placements may measure the same length and keep one wall: what a turn
@@ -21,14 +24,15 @@ pub struct Resurfacing {
     pub shape: Mat3,
 }
 
-/// `shell`'s cavity under `surface`, the new outside in own space, however near it comes or
-/// through; `None` for a mould, an open floor or a carry that changes the plate's lengths.
+/// `shell`'s cavity under `surface`, the new outside in own space with its `bvh`, opened where
+/// the outside cuts into it; `None` for a mould, an open floor or a carry that changes lengths.
 pub fn kept_under(
     shell: &Shell,
-    surface: &Mesh,
+    (surface, bvh): (&Mesh, &Bvh),
     resurfacing: Resurfacing,
     settings: HollowSettings,
-) -> Option<Shell> {
+    cancel: Cancel<'_>,
+) -> Result<Option<Shell>, VolumeError> {
     let carry = Mat3::from_mat4(resurfacing.carry);
     let keeps = settings.mode == HollowMode::Internal
         && shell.settings.mode == HollowMode::Internal
@@ -38,18 +42,64 @@ pub fn kept_under(
         && shell.cavity.end <= shell.mesh.faces.len()
         && same_lengths(resurfacing.shape * carry, shell.shape);
     if !keeps {
-        return None;
+        return Ok(None);
     }
     let mut mesh = surface.clone();
     let cavity = mesh.faces.len()..mesh.faces.len() + shell.cavity.len();
     mesh.append(&carried(shell, resurfacing.carry));
-    Some(Shell {
+    let kept = Shell {
         mesh: Arc::new(mesh),
         cavity,
         shape: resurfacing.shape,
         settings,
         ..shell.clone()
+    };
+    opened((surface, bvh), kept, cancel).map(Some)
+}
+
+/// `kept`, the outside with the cavity appended, taken out exactly where the outside cuts into
+/// the cavity, so a cut through the wall opens it as a drilled hole does (ADR 0322).
+fn opened(
+    (surface, bvh): (&Mesh, &Bvh),
+    kept: Shell,
+    cancel: Cancel<'_>,
+) -> Result<Shell, VolumeError> {
+    if !cuts_into((surface, bvh), &kept) {
+        return Ok(kept);
+    }
+    let read = ModelRead::of_shell(&kept.mesh, &kept.cavity);
+    let solid = read.shell(&kept.mesh, &kept.cavity, cancel);
+    if cancel.asked() {
+        return Err(VolumeError::Cancelled);
+    }
+    // A shell the engine refuses still prints opened by the winding rule; only its view does not.
+    let Some(solid) = solid else {
+        return Ok(kept);
+    };
+    let (mesh, cavity) = cavity_last(solid.mesh(), &kept.mesh, kept.cavity.clone());
+    Ok(Shell {
+        mesh: Arc::new(mesh),
+        cavity,
+        ..kept
     })
+}
+
+/// Whether the outside crosses the cavity `kept` appends to it anywhere.
+fn cuts_into((surface, bvh): (&Mesh, &Bvh), kept: &Shell) -> bool {
+    let cavity = faces_of(&kept.mesh, kept.cavity.clone(), false);
+    let cavity_bvh = Bvh::build(&cavity);
+    let placed = |mesh, bvh| {
+        Some(PlacedMesh {
+            mesh,
+            bvh,
+            transform: Transform::default(),
+            bounds_mm: Mesh::aabb(mesh)?,
+        })
+    };
+    let (Some(outside), Some(inside)) = (placed(surface, bvh), placed(&cavity, &cavity_bvh)) else {
+        return false;
+    };
+    !placed_crossings(&outside, &inside).is_empty()
 }
 
 /// Whether `moved` measures every length as `shape` did, whatever it turns.

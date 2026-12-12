@@ -3,7 +3,7 @@ use core_geometry::{Scalar, Vec3, cuboid, signed_volume, transform_mesh};
 
 use super::*;
 use crate::apply::apply;
-use crate::fixtures::{SIDE_MM, cube, hollow_cube};
+use crate::fixtures::{SIDE_MM, cavity_faces_outside, cube, hollow_cube};
 use crate::hollow::CavityThrough;
 
 const CUBE: ObjectId = ObjectId(1);
@@ -180,7 +180,7 @@ fn a_raised_label_keeps_the_hollow_and_its_numbers() {
 }
 
 #[test]
-fn a_label_sunk_through_the_wall_keeps_the_cavity_as_it_was_cut() {
+fn a_label_cut_through_the_wall_opens_the_cavity_it_keeps() {
     let before = hollow_cube();
     let cavity_mm3 = before
         .object(CUBE)
@@ -200,4 +200,9 @@ fn a_label_sunk_through_the_wall_keeps_the_cavity_as_it_was_cut() {
     let built = state.hollow.built.as_ref().expect("it stays hollow");
     assert_eq!(built.cavity_mm3, cavity_mm3, "the cavity is the one cut");
     assert!(meshes.shell.is_some());
+    assert_eq!(
+        cavity_faces_outside(&document, id),
+        0,
+        "the letters open the cavity, with no skin of it left across them"
+    );
 }

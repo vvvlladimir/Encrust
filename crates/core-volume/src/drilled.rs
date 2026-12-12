@@ -139,7 +139,11 @@ impl Drilled {
 
 /// `drilled` laid out as `source` is: its own faces, then those on `source`'s `cavity`, then
 /// those on the infill after it; with the cavity's range.
-fn cavity_last(drilled: Mesh, source: &Mesh, cavity: Range<usize>) -> (Mesh, Range<usize>) {
+pub(crate) fn cavity_last(
+    drilled: Mesh,
+    source: &Mesh,
+    cavity: Range<usize>,
+) -> (Mesh, Range<usize>) {
     let bvh = Bvh::build(source);
     let part: Vec<u8> = drilled
         .faces
