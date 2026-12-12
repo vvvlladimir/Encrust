@@ -9,6 +9,7 @@ mod ids;
 mod link;
 mod merge;
 mod piece;
+mod plugs_laid;
 mod precision;
 mod restore;
 
@@ -19,6 +20,7 @@ pub use ids::{ObjectId, assign as assign_ids};
 pub use link::{Link, follow_profiles, is_built_to, link_groups, link_of, own_carried, renamed};
 pub use merge::{insert, join_groups, regroup};
 pub use piece::{PieceRole, english_title};
+pub use plugs_laid::PlugsLaid;
 pub use precision::PartsPrecision;
 pub use restore::{hollow_of, supports_of, supports_without_drilled};
 
@@ -366,6 +368,9 @@ pub struct ObjectState {
     /// Which model of the file, by its place among them, this one is a plug for (ADR 0313).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plug_of: Option<u32>,
+    /// What its plugs were cut for; a file without it has them all cut again (ADR 0490).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugs_laid: Option<PlugsLaid>,
     /// The faces the Relief brush painted, the only ones a texture is pressed into while
     /// any are (ADR 0318). A file without it reads as a model with none.
     #[serde(default, skip_serializing_if = "Region::is_empty")]

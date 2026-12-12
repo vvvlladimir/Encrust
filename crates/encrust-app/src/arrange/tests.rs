@@ -9,13 +9,7 @@ fn cuboid(size: Vec3) -> Mesh {
 }
 
 fn plate() -> BuildPlate {
-    BuildPlate {
-        name: None,
-        x_mm: 150.0,
-        y_mm: 80.0,
-        z_mm: 165.0,
-        ..BuildPlate::default()
-    }
+    crate::scene::fixtures::plate_150_by_80()
 }
 
 /// Three boxes stacked on the same spot, which is what dropping three files gives.
@@ -178,10 +172,7 @@ fn clearing_the_way_moves_what_is_past_the_plate_and_leaves_the_rest() {
         (Vec3::new(20.0, 20.0, 0.0), Vec3::new(40.0, 40.0, 10.0)),
         (Vec3::new(140.0, 20.0, 0.0), Vec3::new(160.0, 40.0, 10.0)),
     ]);
-    let plate = BuildPlate {
-        name: Some("a printer".to_owned()),
-        ..BuildPlate::default()
-    };
+    let plate = printer_plate();
     let status = clear_the_way(&mut scene, &plate, Some(Vec::new()), 3.0);
     assert!(!status.is_error());
     let bounds: Vec<Aabb> = scene
@@ -235,7 +226,7 @@ fn clearing_the_way_parts_a_meeting_by_moving_one_model() {
 fn printer_plate() -> BuildPlate {
     BuildPlate {
         name: Some("a printer".to_owned()),
-        ..BuildPlate::default()
+        ..plate()
     }
 }
 
@@ -328,12 +319,12 @@ fn a_smaller_plate_moves_only_what_it_no_longer_holds() {
 
 #[test]
 fn taking_the_printer_away_leaves_every_model_where_it_stands() {
-    // The stand-in plate is 150 by 80 mm: the box past it stays, as nothing is astray of it.
+    // The box stands past a 150 by 80 mm plate, and nothing is astray of a stand-in.
     let mut scene = crate::scene::fixtures::scene_of_boxes(&[(
         Vec3::new(170.0, 20.0, 0.0),
         Vec3::new(190.0, 40.0, 10.0),
     )]);
-    onto_the_plate(&mut scene, &BuildPlate::default()).expect("boxes have footprints");
+    onto_the_plate(&mut scene, &plate()).expect("boxes have footprints");
     let bounds = scene.objects()[0]
         .world_bounds()
         .expect("the box has bounds");
@@ -373,7 +364,7 @@ fn a_clearing_in_a_named_room_moves_what_is_past_even_the_stand_in_plate() {
     ];
     let mut by_button = crate::scene::fixtures::scene_of_boxes(&boxes);
     let mut by_edit = crate::scene::fixtures::scene_of_boxes(&boxes);
-    let plate = BuildPlate::default();
+    let plate = plate();
     clear_the_way(&mut by_button, &plate, Some(Vec::new()), 3.0);
     let edit = core_edit::Edit::ClearTheWay {
         room: Room {

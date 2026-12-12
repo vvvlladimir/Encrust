@@ -107,7 +107,7 @@ mod tests {
 
     /// A 150 × 80 × 165 mm plate with a 5 mm inset along its low X edge.
     fn plate() -> BuildPlate {
-        let mut plate = BuildPlate::default();
+        let mut plate = crate::scene::fixtures::plate_150_by_80();
         plate.inset.min_x_mm = 5.0;
         plate
     }

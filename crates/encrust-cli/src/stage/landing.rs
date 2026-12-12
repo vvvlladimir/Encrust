@@ -2,9 +2,8 @@
 //! beside their model, and what a printer's plate no longer holds back on it (ADR 0489).
 
 use anyhow::{Context, Result};
-use core_document::area_of;
+use core_document::{area_of, landing_mm};
 use core_edit::{Edit, ObjectId, Room};
-use core_geometry::{center_over_area, drop_to_plate};
 use printer_profiles::{Catalogue, PrinterProfile, STANDARD_PRINTER};
 
 use super::document::{Staging, said};
@@ -47,8 +46,7 @@ pub(super) fn landed(
         for &object in &objects {
             let bounds = (staging.mesh(object).and_then(|mesh| mesh.aabb()))
                 .context("mesh has no vertices")?;
-            let by_mm =
-                center_over_area(&bounds, area.low_mm, area.high_mm) + drop_to_plate(&bounds);
+            let by_mm = landing_mm(&bounds, area);
             let edit = Edit::Move { object, by_mm };
             staging.apply(&edit, object, watch.stop).map_err(said)?;
         }

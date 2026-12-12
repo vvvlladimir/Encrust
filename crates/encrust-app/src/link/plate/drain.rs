@@ -7,8 +7,9 @@ use core_geometry::Vec3;
 use core_volume::{HoleKind, HoleSize};
 
 use super::no_object;
-use crate::drain::{DrainTool, PlugsLaid};
+use crate::drain::DrainTool;
 use crate::panels::Window;
+use core_engine::project::PlugsLaid;
 
 /// Drills the holes at `at_mm` at once; with `auto` starts the Drain search on `object`
 /// alone and answers it, else `None`.

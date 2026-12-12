@@ -4,9 +4,10 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, anyhow};
-use core_document::{ApplyError, Report, degrees_of, euler_degrees, lift_by};
+use core_document::{ApplyError, Report, degrees_of, euler_degrees, landing_mm, lift_by};
 use core_edit::{Edit, ObjectId, OrientAim};
-use core_geometry::{Quat, Vec2, Vec3, center_over_area, drop_to_plate};
+use core_geometry::{Quat, Vec2, Vec3, drop_to_plate};
+use core_plate::PlateArea;
 use printer_profiles::{Catalogue, PrinterProfile};
 
 use super::document::{Staging, said};
@@ -330,8 +331,11 @@ pub(super) fn centre(
     let bounds =
         (staging.mesh(object).and_then(|mesh| mesh.aabb())).context("mesh has no vertices")?;
     let [low, high] = printer.map_or([[0.0; 2]; 2], PrinterProfile::usable_area_mm);
-    let by_mm = center_over_area(&bounds, Vec2::from_array(low), Vec2::from_array(high))
-        + drop_to_plate(&bounds);
+    let area = PlateArea {
+        low_mm: Vec2::from_array(low),
+        high_mm: Vec2::from_array(high),
+    };
+    let by_mm = landing_mm(&bounds, area);
     let edit = Edit::Move { object, by_mm };
     staging.apply(&edit, object, watch.stop).map_err(said)?;
     Ok(())

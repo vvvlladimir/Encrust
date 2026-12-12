@@ -7,8 +7,9 @@ use core_geometry::{Aabb, Bvh, Mesh, MeshDiagnostics, Region, Vec3, center_of_ma
 use core_supports::ModelSupports;
 use core_volume::ModelHollow;
 
-use crate::drain::{PlugsLaid, Traps};
+use crate::drain::Traps;
 use crate::drilling::PrintedSupports;
+use core_engine::project::PlugsLaid;
 
 #[cfg(test)]
 pub mod fixtures;

@@ -349,3 +349,25 @@ fn a_second_grid_never_lands_on_the_first() {
     assert_eq!(all.len(), 19, "ten cells, then nine more");
     none_meet(&all);
 }
+
+#[test]
+fn a_model_lands_standing_on_the_plate_over_the_middle_of_the_usable_area() {
+    let floating = Aabb::new(
+        core_geometry::Vec3::new(10.0, 10.0, 5.0),
+        core_geometry::Vec3::new(30.0, 20.0, 15.0),
+    );
+
+    let by_mm = super::landing_mm(&floating, super::area_of(&room()));
+
+    let landed = Aabb::new(floating.mins + by_mm, floating.maxs + by_mm);
+    let middle = (landed.mins + landed.maxs) / 2.0;
+    assert!(
+        (middle.x - 75.0).abs() < TOL_MM && (middle.y - 40.0).abs() < TOL_MM,
+        "its middle is over (75, 40), the middle of 150 × 80 mm, got {middle}"
+    );
+    assert!(
+        landed.mins.z.abs() < TOL_MM,
+        "it stands at z = 0, got {}",
+        landed.mins.z
+    );
+}

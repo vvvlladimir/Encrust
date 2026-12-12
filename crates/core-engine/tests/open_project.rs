@@ -70,6 +70,7 @@ fn object(name: &str, mesh: &Mesh, transform: Transform) -> ObjectState {
         own_supports: Vec::new(),
         own_raft: None,
         plug_of: None,
+        plugs_laid: None,
         relief_painted: Region::default(),
         shown_painted: Region::default(),
     }

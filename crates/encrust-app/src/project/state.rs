@@ -171,6 +171,7 @@ fn object_state(scene: &Scene, object: &SceneObject) -> ObjectState {
             .plug_of
             .and_then(|model| scene.objects().iter().position(|other| other.id == model))
             .and_then(|index| u32::try_from(index).ok()),
+        plugs_laid: object.plugs_laid.clone(),
         relief_painted: object.relief_painted.clone(),
         shown_painted: object.shown_painted.clone(),
         own_supports: object

@@ -27,15 +27,17 @@ whichever rule the path it took had.
   holds only storage: which models stand on a plate, their supports, a copy, a mirror, a move.
   `place_by` turns an edit into its function, so an edit the window link receives runs the
   call the command line runs. The window's one input of its own is a plate with no printer
-  named, a stand-in nothing is counted astray of: its `Room` says `stand_in`.
+  named, a stand-in nothing is counted astray of: its `Room` says `stand_in`. The stand-in is
+  the standard printer's plate, which the command line takes without a printer, so a model
+  lands at the same spot in both.
 - `Edit` gains `MakeRoom`, `ClearTheWay`, `OntoThePlate`, `Copy` (mirrored or not) and `Array`,
   each taking a `Room`: the usable area and the clearance. `MakeRoom` may name what is not on
   the plate yet, `unplaced`, so that models opened together land one after another, as the
   window opens them; everything else stands in the way, so a list left short never lands a
   model on another.
 - The command line does what the window does:
-  - every model it opens from a file lands over the middle of the usable area and then on the
-    free room nearest; models it combines are joined where their files put them, and the one
+  - every model it opens from a file lands over the middle of the usable area, by the
+    `landing_mm` the window's import calls too, and then on the free room nearest; models it combines are joined where their files put them, and the one
     they make is centred where `--center` asks;
   - `--copies` makes `Copy` edits;
   - a recipe's `only_in_the_way` is `ClearTheWay`;
@@ -54,6 +56,7 @@ whichever rule the path it took had.
 - A placing edit on the document is all or none; in the window an error after a copy was made
   leaves it, for undo to take back.
 - The tests' panel names a usable area the size of its display, so a model lands on it.
+- The window with no printer draws the standard printer's plate, no longer a 150 × 80 mm one.
 - Reopen if a front end needs a placement the window does not offer.
 
 ## Alternatives considered

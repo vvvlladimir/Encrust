@@ -33,7 +33,8 @@ pub use combine::{Made, combined, combined_hollow};
 pub use cut::{CutAsked, CutModel, axis_normal, cut, joinable_cut, pieces};
 pub use document::{Document, ImportedModel};
 pub use drain::{
-    SearchAsked, channel_in, drains_proven, hole_near, holes_in_raft, plate_under, spaced_plugs,
+    SearchAsked, channel_in, drains_proven, hole_near, holes_in_raft, numbered_beside, plate_under,
+    plugs_asked, plugs_renumbered, plugs_still_holding, spaced_plugs,
 };
 pub use error::ApplyError;
 pub use hollow::{
@@ -58,8 +59,8 @@ pub use plate_contents::mirrored;
 pub use relief::{ReliefAsked, Relieved, press_picture, read_picture, relieved};
 pub use repair::{HandMended, MendAsked, mended, repair_settings, repaired};
 pub use room::{
-    Placed, PlacingPlate, area_of, arrange_on, array_on, clear_the_way_on, copy_on, make_room_on,
-    meeting_of, onto_the_plate, place_by,
+    Placed, PlacingPlate, area_of, arrange_on, array_on, clear_the_way_on, copy_on, landing_mm,
+    make_room_on, meeting_of, onto_the_plate, place_by,
 };
 pub use split::{part_off_at, part_settings};
 pub use supports::{standing_meshes, support_near};

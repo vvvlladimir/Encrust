@@ -4,7 +4,7 @@ use std::sync::Arc;
 use core_edit::ObjectId;
 use core_engine::project::{
     BuiltCavity, Group, HollowState, Manifest, ModelMeshes, ObjectHollowState, ObjectState,
-    ObjectSupportState, Project, Summary, SupportState, assign_ids,
+    ObjectSupportState, PieceRole, PlugsLaid, Project, Summary, SupportState, assign_ids,
 };
 use core_engine::{Model, object_model, plate_models};
 use core_geometry::{Mesh, Orientation, Region, Transform, diagnose};
@@ -321,16 +321,16 @@ impl Document {
         }
     }
 
-    /// Lays `plugs` (plate coordinates) as new objects on `id`'s plate in place of those laid
-    /// before; answers their ids and those taken off, or `None` if `id` is not on the plate.
-    pub(crate) fn lay_plugs(
+    /// Adds `plugs` (plate coordinates) as new objects on `id`'s plate beside those it keeps,
+    /// all of them cut for `laid`; answers their ids, or `None` if `id` is not on the plate.
+    pub(crate) fn add_plugs(
         &mut self,
         id: ObjectId,
         plugs: Vec<Piece>,
-    ) -> Option<(Vec<ObjectId>, Added)> {
-        self.index_of(id)?;
-        let removed = self.take_plugs_of(id);
+        laid: PlugsLaid,
+    ) -> Option<Added> {
         let index = self.index_of(id)?;
+        self.project.manifest.objects[index].plugs_laid = Some(laid);
         let old = self.project.manifest.objects[index].clone();
         let mut added = Vec::with_capacity(plugs.len());
         for piece in plugs {
@@ -346,7 +346,30 @@ impl Document {
             let end = self.project.manifest.objects.len();
             self.put_at(end, state, meshes);
         }
-        Some((removed, added))
+        Some(added)
+    }
+
+    /// Each plug laid for object `id` by the number of the hole it answers.
+    pub(crate) fn plugs_of(&self, id: ObjectId) -> Vec<(usize, ObjectId)> {
+        let named = self
+            .index_of(id)
+            .and_then(|index| u32::try_from(index).ok());
+        (self.project.manifest.objects.iter())
+            .filter(|object| object.plug_of.is_some() && object.plug_of == named)
+            .filter_map(|object| match object.roles.last() {
+                Some(PieceRole::Plug(number)) => Some((*number, object.id)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Names plug `id` after hole `number`.
+    pub(crate) fn renumber_plug(&mut self, id: ObjectId, number: usize) {
+        if let Some(index) = self.index_of(id)
+            && let Some(last) = self.project.manifest.objects[index].roles.last_mut()
+        {
+            *last = PieceRole::Plug(number);
+        }
     }
 
     /// Takes the plugs laid for object `id` off the plate, answering their ids.
@@ -377,6 +400,7 @@ impl Document {
         let mut state = self.project.manifest.objects[index].clone();
         let meshes = self.project.models[index].clone();
         state.id = ObjectId(self.next_id);
+        state.plugs_laid = None;
         self.next_id += 1;
         changed(&mut state);
         let copy = state.id;
@@ -472,6 +496,7 @@ fn bare_object(
         own_supports: Vec::new(),
         own_raft: None,
         plug_of: None,
+        plugs_laid: None,
         relief_painted: Region::default(),
         shown_painted: Region::default(),
     }

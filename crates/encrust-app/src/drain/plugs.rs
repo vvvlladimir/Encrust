@@ -1,8 +1,10 @@
 use std::sync::{Arc, Weak};
 
+use core_document::plugs_asked;
+use core_engine::project::PlugsLaid;
 use core_geometry::{Mesh, Scalar};
 use core_plate::PlateArea;
-use core_volume::{DrainHole, ModelRead, PlugSource, Plugs, Step, plug_wall_mm};
+use core_volume::{ModelRead, PlugSource, Plugs, Step};
 
 use super::DrainTool;
 use crate::drilling::{ModelReads, least_along};
@@ -12,15 +14,6 @@ use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::status::Status;
 
 use kept::{replace, still_holding};
-
-/// What one model's plugs were last laid for, in its own space: they are laid again
-/// whenever it changes (ADR 0313). The default is laid for nothing, a model's first word.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct PlugsLaid {
-    holes: Vec<DrainHole>,
-    wall_mm: Option<Scalar>,
-    gap_mm: Scalar,
-}
 
 /// The plugs being cut for one model, and what they are cut for.
 #[derive(Debug)]
@@ -312,15 +305,8 @@ impl DrainTool {
 
     /// The plugs `object` asks for now: one a hole as it is cut.
     fn plugs_for(&self, object: &SceneObject, drift_mm: Scalar) -> PlugsLaid {
-        let least = object.transform.least_scale();
-        PlugsLaid {
-            holes: object.hollow.cut().0.to_vec(),
-            wall_mm: object
-                .hollow
-                .asked()
-                .and_then(|asked| plug_wall_mm(asked.mode, asked.thickness_mm / least)),
-            gap_mm: (self.plug_gap_for(object) - drift_mm) / least,
-        }
+        let gap_mm = self.plug_gap_for(object) - drift_mm;
+        plugs_asked(&object.hollow, object.transform.least_scale(), gap_mm)
     }
 }
 

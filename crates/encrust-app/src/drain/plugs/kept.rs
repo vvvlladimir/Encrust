@@ -1,13 +1,12 @@
 //! Which plugs laid before still hold, and the laying of the rest beside their model on free
 //! room (ADR 0488).
 
-use core_document::spaced_plugs;
-use core_engine::project::PieceRole;
+use core_document::{numbered_beside, plugs_renumbered, plugs_still_holding, spaced_plugs};
+use core_engine::project::{PieceRole, PlugsLaid};
 use core_geometry::{FastMap, Mesh};
 use core_plate::PlateArea;
-use core_volume::{DrainHole, laid_beside, plugs_kept};
+use core_volume::DrainHole;
 
-use super::PlugsLaid;
 use crate::arrange::footprints_on;
 use crate::landing::place;
 use crate::scene::{ModelName, ObjectId, Scene, SceneObject};
@@ -28,16 +27,10 @@ pub(super) fn still_holding(
     object: &SceneObject,
     wanted: &PlugsLaid,
 ) -> Vec<Option<usize>> {
-    let Some(laid) = (object.plugs_laid.as_ref())
-        .filter(|laid| laid.wall_mm == wanted.wall_mm && laid.gap_mm == wanted.gap_mm)
-    else {
-        return vec![None; wanted.holes.len()];
-    };
     let standing = plug_numbers(scene, object.id);
-    plugs_kept(&laid.holes, &wanted.holes, wanted.wall_mm)
-        .into_iter()
-        .map(|kept| kept.filter(|before| standing.contains_key(&(before + 1))))
-        .collect()
+    plugs_still_holding(object.plugs_laid.as_ref(), wanted, |number| {
+        standing.contains_key(&number)
+    })
 }
 
 /// Each plug laid for model `id`, by its number.
@@ -61,9 +54,7 @@ pub(super) fn replace(
     area: PlateArea,
 ) -> usize {
     let standing = plug_numbers(scene, id);
-    let renumbered: FastMap<ObjectId, usize> = (kept.iter().enumerate())
-        .filter_map(|(hole, kept)| Some((*standing.get(&((*kept)? + 1))?, hole + 1)))
-        .collect();
+    let renumbered = plugs_renumbered(kept, |number| standing.get(&number).copied());
     let selection = scene.selection().to_vec();
     for plug in standing.into_values() {
         match renumbered.get(&plug) {
@@ -77,12 +68,8 @@ pub(super) fn replace(
     });
     let mut crowded = 0;
     if let Some((beside, transform, name, plate)) = found {
-        // `laid_beside` leaves out an empty plug, so each is numbered after its own hole.
-        let numbers = (1..).zip(made).filter(|(_, plug)| !plug.is_empty());
-        let laid = numbers
-            .map(|(number, _)| number)
-            .zip(laid_beside(made, holes, transform, beside));
-        crowded = lay_out(scene, id, plate, &name, laid, area);
+        let laid = numbered_beside(made, holes, transform, beside);
+        crowded = lay_out(scene, id, plate, &name, laid.into_iter(), area);
     }
     scene.select_many(&selection);
     crowded

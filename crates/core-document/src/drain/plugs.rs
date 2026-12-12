@@ -1,14 +1,14 @@
-//! Plugs laid beside an object for its drain holes (ADR 0313, 0321).
+//! Plugs laid beside an object for its drain holes (ADR 0313, 0321, 0490).
 
 use std::sync::Arc;
 
 use core_edit::ObjectId;
-use core_engine::project::{PieceRole, hollow_of};
-use core_geometry::{Bvh, Mesh, Scalar, Transform, Vec2, transform_mesh};
+use core_engine::project::{PieceRole, PlugsLaid, hollow_of};
+use core_geometry::{Aabb, Bvh, FastMap, Mesh, Scalar, Transform, Vec2, transform_mesh};
 use core_plate::{ArrangeSettings, Footprint, PlateArea, place};
 use core_volume::{
-    Cancel, DrainHole, ModelRead, PLUG_SPACING_MM, Plugs, VolumeError, laid_beside, plug_wall_mm,
-    plugs,
+    Cancel, DrainHole, ModelHollow, ModelRead, PLUG_SPACING_MM, laid_beside, plug_wall_mm,
+    plugs_kept, plugs_of_some,
 };
 
 use crate::apply::{Applied, Report};
@@ -16,26 +16,6 @@ use crate::arrange::{NoFootprint, footprints_of, no_footprint, standing_of, supp
 use crate::document::Document;
 use crate::error::ApplyError;
 use crate::piece::{Piece, Role};
-
-/// A plug for each of `holes`, as they are cut, out of the solid `mesh`: `wall_mm` long where
-/// there is a wall, `gap_mm` narrower a side.
-pub(crate) fn plugs_cut(
-    mesh: &Mesh,
-    holes: &[DrainHole],
-    (wall_mm, gap_mm): (Option<Scalar>, Scalar),
-    cancel: Cancel<'_>,
-) -> Result<Plugs, VolumeError> {
-    let read = ModelRead::new(Arc::new(mesh.clone()));
-    plugs(
-        &mut None,
-        &read,
-        &Bvh::build(mesh),
-        holes,
-        wall_mm,
-        gap_mm,
-        cancel,
-    )
-}
 
 /// `plugs`, plate mm, each moved to the nearest spot clear of `taken` and of one another in
 /// `area`, and how many fit nowhere there, set aside past its edge.
@@ -71,6 +51,34 @@ pub fn spaced_plugs(
     (spaced, placed.left_out.len())
 }
 
+/// Each plug `kept` keeps, found by its number in `standing`, by the number of the hole it
+/// now answers.
+pub fn plugs_renumbered(
+    kept: &[Option<usize>],
+    standing: impl Fn(usize) -> Option<ObjectId>,
+) -> FastMap<ObjectId, usize> {
+    (kept.iter().enumerate())
+        .filter_map(|(hole, kept)| Some((standing((*kept)? + 1)?, hole + 1)))
+        .collect()
+}
+
+/// The plugs `made` for `holes` of a model standing at `transform` within `beside`, plate mm,
+/// in a row past it, each numbered after its hole; an empty one, as a kept one is, is left out.
+pub fn numbered_beside(
+    made: &[Mesh],
+    holes: &[DrainHole],
+    transform: Transform,
+    beside: Aabb,
+) -> Vec<(usize, Mesh)> {
+    let numbers = (1..)
+        .zip(made)
+        .filter(|(_, plug)| !plug.is_empty())
+        .map(|(number, _)| number);
+    numbers
+        .zip(laid_beside(made, holes, transform, beside))
+        .collect()
+}
+
 /// What each printable object of the active plate covers with its supports and raft.
 fn footprints(document: &Document) -> Result<Vec<Footprint>, ApplyError> {
     let ids = document.printable();
@@ -80,36 +88,90 @@ fn footprints(document: &Document) -> Result<Vec<Footprint>, ApplyError> {
         .map_err(|NoFootprint(index)| no_footprint(&ids, index))
 }
 
-/// The plugs of object `id`'s holes, `gap_mm` narrower a side, each numbered after its hole and
-/// laid in a row past the object, and how many came out closed.
-fn numbered_plugs(
+/// The plugs a model of `hollow` standing scaled by `least_scale` asks for, `gap_mm` narrower
+/// a side on the plate: one a hole as it is cut, in its own space.
+pub fn plugs_asked(hollow: &ModelHollow, least_scale: Scalar, gap_mm: Scalar) -> PlugsLaid {
+    PlugsLaid {
+        holes: hollow.cut().0.to_vec(),
+        wall_mm: (hollow.asked())
+            .and_then(|asked| plug_wall_mm(asked.mode, asked.thickness_mm / least_scale)),
+        gap_mm: gap_mm / least_scale,
+    }
+}
+
+/// For each hole `wanted` asks for, the number less one of the plug `laid` cut that still holds
+/// and `stands`, so is kept where it stands rather than cut again (ADR 0490).
+pub fn plugs_still_holding(
+    laid: Option<&PlugsLaid>,
+    wanted: &PlugsLaid,
+    stands: impl Fn(usize) -> bool,
+) -> Vec<Option<usize>> {
+    // Exact: the same numbers asked again come out of the same sums, bit for bit.
+    let Some(laid) =
+        laid.filter(|laid| (laid.wall_mm, laid.gap_mm) == (wanted.wall_mm, wanted.gap_mm))
+    else {
+        return vec![None; wanted.holes.len()];
+    };
+    plugs_kept(&laid.holes, &wanted.holes, wanted.wall_mm)
+        .into_iter()
+        .map(|kept| kept.filter(|before| stands(before + 1)))
+        .collect()
+}
+
+/// The plugs object `id` asks for at `gap_mm`, which of those standing are kept, and those cut
+/// for the rest, each numbered after its hole and laid in a row past the object.
+fn plugs_wanted(
     document: &Document,
     id: ObjectId,
     gap_mm: Scalar,
     cancel: Cancel<'_>,
-) -> Result<(Vec<(usize, Mesh)>, usize), ApplyError> {
+) -> Result<Wanted, ApplyError> {
     let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
     let transform = state.transform;
     let hollow = hollow_of(&state.hollow, meshes);
-    let least = transform.least_scale();
-    let wall_mm =
-        (hollow.asked()).and_then(|asked| plug_wall_mm(asked.mode, asked.thickness_mm / least));
-    let holes = hollow.cut().0;
-    let made = plugs_cut(&meshes.source, holes, (wall_mm, gap_mm / least), cancel)
-        .map_err(|error| ApplyError::of_volume(id, error))?;
+    let asked = plugs_asked(&hollow, transform.least_scale(), gap_mm);
+    let plugs = document.plugs_of(id);
+    let standing: FastMap<usize, ObjectId> = plugs.iter().copied().collect();
+    let kept = plugs_still_holding(state.plugs_laid.as_ref(), &asked, |number| {
+        standing.contains_key(&number)
+    });
+    let cut: Vec<bool> = kept.iter().map(Option::is_none).collect();
+    let read = ModelRead::new(Arc::clone(&meshes.source));
+    let on = (&read, &Bvh::build(&meshes.source));
+    let made = plugs_of_some(
+        &mut None,
+        on,
+        (&asked.holes, &cut),
+        asked.wall_mm,
+        asked.gap_mm,
+        cancel,
+    )
+    .map_err(|error| ApplyError::of_volume(id, error))?;
     let beside =
         (transform_mesh(meshes.printed(), transform).aabb()).ok_or(ApplyError::NoSurface(id))?;
-    // `laid_beside` leaves out an empty plug, so each is numbered after its own hole.
-    let numbers = (1..)
-        .zip(&made.meshes)
-        .filter(|(_, plug)| !plug.is_empty())
-        .map(|(number, _)| number);
-    let laid = laid_beside(&made.meshes, holes, transform, beside);
-    Ok((numbers.zip(laid).collect(), made.closed))
+    Ok(Wanted {
+        standing: plugs.into_iter().map(|(_, plug)| plug).collect(),
+        kept: plugs_renumbered(&kept, |number| standing.get(&number).copied()),
+        cut: numbered_beside(&made.meshes, &asked.holes, transform, beside),
+        closed: made.closed,
+        asked,
+    })
 }
 
-/// Lays a plug `gap_mm` narrower a side than each hole of object `id` in place of those laid
-/// before: in a row past it, or at the nearest clear spot of `area_mm` (corner, size).
+/// What a `Plugs` edit asks of one object before anything on the plate changes.
+struct Wanted {
+    asked: PlugsLaid,
+    /// Every plug standing for the object before, in the file's order.
+    standing: Vec<ObjectId>,
+    /// The plugs standing that still hold, by the number of the hole each now answers.
+    kept: FastMap<ObjectId, usize>,
+    cut: Vec<(usize, Mesh)>,
+    closed: usize,
+}
+
+/// Lays a plug `gap_mm` narrower a side than each hole of object `id`, keeping those laid
+/// before that still hold: the rest in a row past it, or at the nearest clear spot of
+/// `area_mm` (corner, size).
 pub(crate) fn apply_plugs(
     document: &mut Document,
     id: ObjectId,
@@ -117,35 +179,39 @@ pub(crate) fn apply_plugs(
     area_mm: Option<([Scalar; 2], [Scalar; 2])>,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
-    let (numbered, closed) = numbered_plugs(document, id, gap_mm, cancel)?;
-    let (removed, _) = document
-        .lay_plugs(id, Vec::new())
-        .ok_or(ApplyError::NoObject(id))?;
-    let (numbered, crowded) = match area_mm {
+    let wanted = plugs_wanted(document, id, gap_mm, cancel)?;
+    let mut removed = Vec::new();
+    for plug in wanted.standing {
+        match wanted.kept.get(&plug) {
+            Some(&number) => document.renumber_plug(plug, number),
+            None => removed.extend(document.remove(plug)),
+        }
+    }
+    let (cut, crowded) = match area_mm {
         Some((low_mm, size_mm)) => {
             let low_mm = Vec2::from_array(low_mm);
             let area = PlateArea {
                 low_mm,
                 high_mm: low_mm + Vec2::from_array(size_mm),
             };
-            spaced_plugs(numbered, &footprints(document)?, area)
+            spaced_plugs(wanted.cut, &footprints(document)?, area)
         }
-        None => (numbered, 0),
+        None => (wanted.cut, 0),
     };
-    let pieces: Vec<Piece> = numbered
+    let pieces: Vec<Piece> = cut
         .into_iter()
         .map(|(number, mesh)| Piece::sound(Role::Made(PieceRole::Plug(number)), mesh))
         .collect();
-    let plugs = pieces.len();
-    let (_, added) = document
-        .lay_plugs(id, pieces)
+    let plugs = wanted.kept.len() + pieces.len();
+    let added = document
+        .add_plugs(id, pieces, wanted.asked)
         .ok_or(ApplyError::NoObject(id))?;
     Ok(Applied {
         removed,
         added,
         report: Report::Plugged {
             plugs,
-            closed,
+            closed: wanted.closed,
             crowded,
         },
     })

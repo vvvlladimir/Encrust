@@ -258,8 +258,8 @@ Part of [what Encrust can do](../features.md).
   there is room left on it; where there is none, it stands past the plate's right edge and
   the window says so. Each plug is numbered after its hole. Adding or clearing a hole cuts
   only the plugs it changes: the others stay where they stand, arranged or moved by hand, and
-  are numbered again where a hole before them went. Changing the wall or the gap makes every
-  plug again. A plug is what the hole took out of the wall, narrower all round by the gap you
+  are numbered again where a hole before them went, on the command line and for an agent too,
+  and a saved project remembers it. Changing the wall or the gap makes every plug again. A plug is what the hole took out of the wall, narrower all round by the gap you
   set (0.15 mm by default): the very piece of the model it took, so a hole over a cone's tip
   or an edge gives that tip or edge, and it closes flush. A hole drilled over an earlier one
   takes a plug with that hole through it, which the earlier hole's own plug closes; one

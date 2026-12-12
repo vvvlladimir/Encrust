@@ -21,7 +21,8 @@ whole-surface fill is Cmd-Shift-click.
   on supports; nought, or **On the plate**, hands it back to the support profile's lift. On
   the command line, `--lift`; `--center` stands it in the same middle. A model opened from a
   file starts there too, or, where another model stands there, on the free room nearest it,
-  in the window, on the command line and for an agent alike.
+  in the window, on the command line and for an agent alike. With no printer chosen, the
+  window's plate is the standard printer's, the one the command line places on.
 
 **Prepare for print:** from its row over the plate card — the recipe and the run — and in
 the Edit menu, for the picked models or the whole plate, it runs the steps of the recipe

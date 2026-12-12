@@ -2,7 +2,7 @@
 //! another, where a copy and a grid of copies go (ADR 0488, 0489, `docs/design/arranging.md`).
 
 use core_edit::Room;
-use core_geometry::{Scalar, Vec2, Vec3};
+use core_geometry::{Aabb, Scalar, Vec2, Vec3, center_over_area, drop_to_plate};
 use core_plate::{ArrangeSettings, Body, BodyKind, PlateArea, crossings, in_the_way};
 
 use crate::arrange::{NoFootprint, Spread, Standing, make_room, spread, standing_rect};
@@ -23,6 +23,12 @@ pub fn area_of(room: &Room) -> PlateArea {
         low_mm,
         high_mm: low_mm + Vec2::from_array(room.plate_mm),
     }
+}
+
+/// How far `bounds` move to stand on the plate over the middle of `area`: where a model
+/// opened lands before it looks for free room, in every front end (ADR 0481, 0489).
+pub fn landing_mm(bounds: &Aabb, area: PlateArea) -> Vec3 {
+    center_over_area(bounds, area.low_mm, area.high_mm) + drop_to_plate(bounds)
 }
 
 /// Packing at `room`'s clearance, the rest as packing assumes.

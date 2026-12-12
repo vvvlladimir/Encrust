@@ -5,7 +5,22 @@ use std::sync::Arc;
 use core_geometry::{Bvh, Mesh, Transform, Vec3, cuboid, diagnose};
 use core_volume::{Cancel, HoleSize, HollowSettings, ModelHollow, Shell, hollow};
 
+use printer_profiles::{FrontEdge, PlateInset};
+
 use super::{ImportSummary, Imported, Scene};
+use crate::plate::BuildPlate;
+
+/// A 150 × 80 × 165 mm plate no printer names, with no inset, its front along -Y.
+pub fn plate_150_by_80() -> BuildPlate {
+    BuildPlate {
+        name: None,
+        x_mm: 150.0,
+        y_mm: 80.0,
+        z_mm: 165.0,
+        front_edge: FrontEdge::MinY,
+        inset: PlateInset::default(),
+    }
+}
 
 /// A plate of boxes, each from its low to its high corner, plate millimetres.
 pub fn scene_of_boxes(boxes: &[(Vec3, Vec3)]) -> Scene {

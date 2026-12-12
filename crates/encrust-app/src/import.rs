@@ -2,8 +2,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
+use core_document::landing_mm;
 use core_geometry::{
-    DEFAULT_WELD_TOLERANCE, Heightmap, Transform, Welded, diagnose, drop_to_plate, orient_outward,
+    DEFAULT_WELD_TOLERANCE, Heightmap, Transform, Welded, diagnose, orient_outward,
     remove_duplicate_faces, weld,
 };
 use core_mesh_io::{Loaded, ModelFile, loader_for_extension};
@@ -179,7 +180,7 @@ pub fn prepare(
     let bounds = mesh
         .aabb()
         .with_context(|| tr!("import-no-vertices", name = name.clone()))?;
-    let placement = drop_to_plate(&bounds) + plate.centring(&bounds);
+    let placement = landing_mm(&bounds, plate.plate_area());
 
     stage(ImportStage::Indexing);
     Ok(Imported {
@@ -246,7 +247,7 @@ fn mapped(
 pub fn recenter(scene: &mut Scene, plate: &BuildPlate, index: usize) -> Option<()> {
     let object = scene.objects_mut().get_mut(index)?;
     let bounds = object.world_bounds()?;
-    object.transform.translation += drop_to_plate(&bounds) + plate.centring(&bounds);
+    object.transform.translation += landing_mm(&bounds, plate.plate_area());
     Some(())
 }
 
