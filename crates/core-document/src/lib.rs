@@ -30,15 +30,17 @@ pub use arrange::{
     NoFootprint, Spread, Standing, footprint_of, footprints_of, make_room, spread, standing_rect,
     turn_to_fit, turned_by,
 };
-pub use combine::combined;
+pub use combine::{Made, combined, combined_hollow};
 pub use cut::{CutAsked, CutModel, axis_normal, cut, joinable_cut, pieces};
 pub use document::{Document, ImportedModel};
 pub use drain::{
     SearchAsked, channel_in, drains_proven, hole_near, holes_in_raft, plate_under, spaced_plugs,
 };
 pub use error::ApplyError;
-pub use hollow::{NoRoom, blockers_along, settings_of, shell_from, shelled};
-pub use label::{LabelAsked, Lettering, label_prisms, labelled};
+pub use hollow::{
+    CavityThrough, NoRoom, Rehollowed, blockers_along, rehollowed, settings_of, shell_from, shelled,
+};
+pub use label::{LabelAsked, Lettering, label_prisms, stamped};
 pub use line_cut::{LineAsked, cut_along_line, joinable_line, line_pieces};
 pub use orient::{
     Body, Ranked, kept_clear, lifted, orient_plan, placed_by, preset_of, supported_settings,

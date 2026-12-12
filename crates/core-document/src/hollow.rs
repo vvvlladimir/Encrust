@@ -7,7 +7,8 @@ use core_engine::project::{BuiltCavity, HollowState, ModelMeshes, ObjectState, h
 use core_geometry::{Bvh, Mat3, Mesh, Scalar, Transform, Vec3};
 use core_volume::{
     BLOCKER_REACH_MM, Blocker, BlockerSize, Cancel, HollowMode, HollowSettings, Hollowed,
-    ModelHollow, Shell, blocker_under, carve, cavity_field, plate_down, rod_on,
+    ModelHollow, Resurfacing, Shell, VolumeError, blocker_under, carve, cavity_field, kept_under,
+    plate_down, rod_on,
 };
 
 use crate::apply::{Applied, Report};
@@ -175,48 +176,94 @@ pub(crate) fn apply_hollow(
     })
 }
 
-/// An object's hollow carried onto a new surface: its blockers, its cuts and, where it was
-/// hollowed, its shell built again.
-pub(crate) struct Rehollowed {
-    carried: ModelHollow,
-    shell: Option<Shell>,
+/// How a hollowed object's cavity came through an edit that remade its outside (ADR 0486).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CavityThrough {
+    /// Carried under the new outside as it was cut, opened where the edit cut through the wall.
+    Kept,
+    /// Cut again into the new outside: a mould or an open floor, which are one with it, or a
+    /// model resized since it was hollowed.
+    CutAgain,
 }
 
-/// Carries `hollow`, of a surface replaced by `source` sized by `sizing`, onto `source` standing
-/// at `transform` and hollows it again as built, as the window's Relief tool does.
-pub(crate) fn rehollowed(
+/// An object's hollow carried onto a new surface: its blockers, its cuts and, where it was
+/// hollowed, its shell kept under it or built again.
+#[derive(Debug, Clone)]
+pub struct Rehollowed {
+    pub hollow: ModelHollow,
+    /// What became of the cavity; `None` for an object that was solid.
+    pub through: Option<CavityThrough>,
+}
+
+/// Carries `hollow` onto `source`, the surface that replaced its own with `carry` pressed in,
+/// standing at `transform`: the shell kept under it and opened where it is cut into, or cut
+/// again where it cannot be kept.
+pub fn rehollowed(
     source: &Mesh,
-    (hollow, sizing): (&ModelHollow, Mat3),
+    (hollow, carry): (&ModelHollow, Transform),
     transform: Transform,
     cancel: Cancel<'_>,
     id: ObjectId,
 ) -> Result<Rehollowed, ApplyError> {
     let bvh = Bvh::build(source);
-    let carried = hollow.carried_onto(source, &bvh, sizing);
-    let shell = match hollow.asked() {
-        Some(asked) => {
-            let settings = carried.asking(asked);
-            Some(shelled(
-                (source, &bvh),
-                &settings,
-                transform.unturned(),
-                cancel,
-                id,
-            )?)
-        }
-        None => None,
+    let carried = hollow.carried_onto(source, &bvh, carry);
+    let Some(built) = hollow.built() else {
+        return Ok(Rehollowed {
+            hollow: carried,
+            through: None,
+        });
     };
-    Ok(Rehollowed { carried, shell })
+    let resurfacing = Resurfacing {
+        carry,
+        shape: transform.unturned(),
+    };
+    let keep = |settings| kept_under(built, (source, &bvh), resurfacing, settings, cancel);
+    walled(
+        (source, &bvh),
+        (carried, built),
+        transform,
+        keep,
+        (cancel, id),
+    )
+}
+
+/// `carried`, a hollow whose shell was `built`, given a shell under `source` standing at
+/// `transform`: the one `keep` carries to the settings it is handed, or one cut again.
+pub(crate) fn walled(
+    (source, bvh): (&Mesh, &Bvh),
+    (mut carried, built): (ModelHollow, &Shell),
+    transform: Transform,
+    keep: impl FnOnce(HollowSettings) -> Result<Option<Shell>, VolumeError>,
+    (cancel, id): (Cancel<'_>, ObjectId),
+) -> Result<Rehollowed, ApplyError> {
+    // An open floor faces the plate the model now stands on.
+    let settings = carried.asking(&HollowSettings {
+        open_toward: built.settings.open_toward.map(|_| plate_down(transform)),
+        ..built.settings.clone()
+    });
+    let kept = keep(settings.clone()).map_err(|error| ApplyError::of_volume(id, error))?;
+    let (shell, through) = match kept {
+        Some(kept) => (kept, CavityThrough::Kept),
+        None => (
+            shelled((source, bvh), &settings, transform.unturned(), cancel, id)?,
+            CavityThrough::CutAgain,
+        ),
+    };
+    carried.take(shell);
+    Ok(Rehollowed {
+        hollow: carried,
+        through: Some(through),
+    })
 }
 
 impl Rehollowed {
     /// Gives object `id` this hollow; its supports stay.
     pub(crate) fn lay_on(self, document: &mut Document, id: ObjectId) {
-        let carried = self.carried;
-        document.set_blockers(id, carried.blockers().to_vec());
-        document.set_cuts(id, carried.drains().to_vec(), carried.channels().to_vec());
-        if let Some(shell) = self.shell {
-            document.set_built(id, BuiltCavity::of(&shell), shell.mesh);
+        let hollow = self.hollow;
+        document.set_blockers(id, hollow.blockers().to_vec());
+        document.set_cuts(id, hollow.drains().to_vec(), hollow.channels().to_vec());
+        if let Some(shell) = hollow.built() {
+            document.set_built(id, BuiltCavity::of(shell), Arc::clone(&shell.mesh));
         }
     }
 }

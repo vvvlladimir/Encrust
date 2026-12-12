@@ -179,6 +179,17 @@ fn drain_at(text: &str) -> Result<DrainAt, String> {
     }
 }
 
+/// What became of a hollow model's cavity under an edit that remade its outside, said whole.
+pub(crate) fn cavity_through(cavity: core_document::CavityThrough) -> &'static str {
+    match cavity {
+        core_document::CavityThrough::Kept => "the cavity was kept as it was cut",
+        core_document::CavityThrough::CutAgain => {
+            "the cavity was cut again, because the model is a mould, has an open floor or was \
+             resized after it was hollowed"
+        }
+    }
+}
+
 /// A polyline of points separated by colons.
 pub(crate) fn polyline(text: &str) -> Result<Vec<Vec3>, String> {
     text.split(':').map(point).collect()

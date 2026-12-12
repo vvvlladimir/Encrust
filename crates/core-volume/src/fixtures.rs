@@ -1,7 +1,29 @@
-use core_geometry::{Bvh, Mesh, Scalar, Transform, Vec3, cuboid};
+use std::sync::Arc;
+
+use core_geometry::{Bvh, Mat3, Mesh, Scalar, Transform, Vec3, cuboid};
 
 use crate::drain::inward;
-use crate::{Boolean, HoleSize, ModelHollow, combine_exact};
+use crate::{Boolean, HoleSize, HollowSettings, ModelHollow, Shell, combine_exact};
+
+/// The side of [`cube_shell`]'s cube and its wall, mm.
+pub(crate) const SHELL_SIDE_MM: Scalar = 20.0;
+pub(crate) const SHELL_WALL_MM: Scalar = 2.0;
+
+/// A 20 mm cube with a 2 mm wall about a 16 mm cubic cavity, as a run would keep it.
+pub(crate) fn cube_shell(shape: Mat3) -> Shell {
+    let (side, wall) = (SHELL_SIDE_MM, SHELL_WALL_MM);
+    let faces = cuboid(Vec3::ZERO, Vec3::splat(side)).faces.len();
+    let cavity = (Vec3::splat(wall), Vec3::splat(side - wall));
+    Shell {
+        mesh: Arc::new(sealed((Vec3::ZERO, Vec3::splat(side)), &[cavity])),
+        cavity: faces..2 * faces,
+        cavity_mm3: (side - 2.0 * wall).powi(3),
+        voxel_mm: 0.1,
+        coarsened: false,
+        shape,
+        settings: HollowSettings::for_wall(wall),
+    }
+}
 
 /// The box from `outer.0` to `outer.1` with each box of `cavities` sealed in it, wound inward
 /// as a hollowed model carries its cavity.

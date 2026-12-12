@@ -12,6 +12,7 @@ use super::document::{Staging, said};
 use super::joint;
 use super::placed::centre;
 use crate::exit::Stop;
+use crate::hollowing::cavity_through;
 use crate::modelling::{ModelArgs, Op};
 use crate::parts_loops::{self, Drawn};
 use crate::pipeline::Watch;
@@ -90,17 +91,18 @@ fn combine(staging: &mut Staging, op: Op, (talk, stop): (bool, &Stop)) -> Result
             other => said(other),
         })
         .context("combining the models")?;
-    if talk {
-        match applied.report {
-            Report::Combined { voxel_mm: None } => println!("Combined {} models\n", objects.len()),
-            Report::Combined {
-                voxel_mm: Some(voxel_mm),
-            } => println!(
-                "Combined {} models on a {voxel_mm:.2} mm lattice, as one is not a closed solid\n",
+    if talk && let Report::Combined { voxel_mm, cavity } = applied.report {
+        match voxel_mm {
+            None => println!("Combined {} models", objects.len()),
+            Some(voxel_mm) => println!(
+                "Combined {} models on a {voxel_mm:.2} mm lattice, as one is not a closed solid",
                 objects.len()
             ),
-            _ => {}
         }
+        if let Some(cavity) = cavity {
+            println!("{}", cavity_through(cavity));
+        }
+        println!();
     }
     Ok(())
 }
@@ -124,7 +126,7 @@ fn label(
         angle_deg: args.label_angle,
         font: args.label_font.clone(),
     };
-    (staging.apply(&edit, object, stop))
+    let applied = (staging.apply(&edit, object, stop))
         .map_err(|error| match error {
             ApplyError::NoSurface(_) => anyhow!("the model has no surface near --label-at"),
             ApplyError::NotSolid(_) => anyhow!("the model is not a closed solid"),
@@ -135,7 +137,14 @@ fn label(
         })
         .context("writing the label")?;
     if talk {
-        println!("Labelled with {text:?} at {at_mm}\n");
+        println!("Labelled with {text:?} at {at_mm}");
+        if let Report::Labelled {
+            cavity: Some(cavity),
+        } = applied.report
+        {
+            println!("{}", cavity_through(cavity));
+        }
+        println!();
     }
     Ok(())
 }

@@ -208,10 +208,15 @@ impl Document {
         shell: Arc<Mesh>,
         settings: HollowState,
     ) {
-        if let Some(index) = self.index_of(id) {
-            self.project.manifest.objects[index].own_hollow = Some(settings);
-        }
+        self.set_own_hollow(id, Some(settings));
         self.set_built(id, built, shell);
+    }
+
+    /// Gives object `id` the hollow numbers it keeps as its own, `None` for the plate's.
+    pub(crate) fn set_own_hollow(&mut self, id: ObjectId, settings: Option<HollowState>) {
+        if let Some(index) = self.index_of(id) {
+            self.project.manifest.objects[index].own_hollow = settings;
+        }
     }
 
     /// Stands `shell` on object `id`, built as `built` records; the numbers it keeps as its own

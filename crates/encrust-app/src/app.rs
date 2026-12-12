@@ -263,21 +263,14 @@ impl SlicerApp {
     }
 
     /// Takes the pockets of the last drainage check off a plate that has been hollowed
-    /// again: the cavity they stood in is a new mesh, and nothing is checked until the
-    /// Drain panel is asked to. See ADR 0198.
-    /// Cuts the cavity again into a model a relief was pressed into, so a press keeps its
-    /// hollow. Says whether a run was started.
-    fn hollow_what_a_press_opened(&mut self) -> bool {
-        let unhollowed = &mut self.tools.relief.unhollowed;
-        if unhollowed.is_empty() || !self.tools.hollow.again(&self.doc.scene, unhollowed) {
-            return false;
-        }
-        unhollowed.clear();
-        self.tools.hollow.job.is_some()
-    }
-
+    /// again, or had a cavity carried onto a new surface: the cavity they stood in is a new
+    /// mesh, and nothing is checked until the Drain panel is asked to. See ADR 0198.
     fn forget_what_an_old_check_found(&mut self) {
-        if !self.tools.hollow.take_hollowed() {
+        let tools = &mut self.tools;
+        let reshelled = tools.relief.take_reshelled()
+            | tools.text.take_reshelled()
+            | tools.boolean.take_reshelled();
+        if !(tools.hollow.take_hollowed() | reshelled) {
             return;
         }
         for object in self.doc.scene.objects_mut() {
@@ -471,7 +464,7 @@ impl eframe::App for SlicerApp {
         #[cfg(not(target_os = "macos"))]
         let _ = frame;
         self.take_files(ui.ctx());
-        let mut working = self.poll_jobs(ui.ctx()) | self.hollow_what_a_press_opened();
+        let mut working = self.poll_jobs(ui.ctx());
         self.machine.agents.poll();
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(mut link) = self.link.take() {

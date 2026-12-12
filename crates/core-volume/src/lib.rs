@@ -7,6 +7,7 @@
 mod boolean;
 mod build;
 mod cancel;
+mod combined_shell;
 mod csg;
 mod drain;
 mod drilled;
@@ -26,6 +27,7 @@ mod plug;
 mod relief;
 mod repair;
 mod resin;
+mod resurface;
 mod scatter;
 mod sdf;
 mod shells;
@@ -36,6 +38,7 @@ mod sweep;
 pub use boolean::{Boolean, Combined, combine, combine_exact, combine_exact_toward};
 pub use build::{FieldSettings, build};
 pub use cancel::{Cancel, Progress, Step};
+pub use combined_shell::{Operand, Outside, combined_shell};
 pub use core_csg::CsgError;
 pub use csg::{difference, intersection, offset, shell, union};
 pub use drain::{
@@ -74,6 +77,7 @@ pub use resin::{
     MIN_SAVED_MM3, MIN_SAVED_SHARE, holds_resin, hollowing_saves_mm3, placed_volume_and_area,
     raw_saving_mm3,
 };
+pub use resurface::{Resurfacing, kept_under};
 pub use sdf::Sdf;
 pub use sign::SignMode;
 pub use stack::{Panel, StackField};

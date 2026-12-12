@@ -13,6 +13,7 @@ use super::document::{Staging, said};
 use super::{Found, Shaping};
 use crate::args::ImportArgs;
 use crate::edits::{mend_asked, refused};
+use crate::hollowing::cavity_through;
 use crate::pipeline::{Watch, repair_refused, with_bar};
 use crate::report::{ImportReport, Wrapped};
 
@@ -161,6 +162,7 @@ fn relief(staging: &mut Staging, object: ObjectId, args: &ImportArgs, watch: &Wa
         && let Report::Relieved {
             voxel_mm,
             coarsened,
+            cavity,
         } = applied.report
     {
         let lattice = match coarsened {
@@ -170,11 +172,15 @@ fn relief(staging: &mut Staging, object: ObjectId, args: &ImportArgs, watch: &Wa
         let became = staging.mesh(object).map_or(0, |mesh| mesh.faces.len());
         println!(
             "Relief: {depth_mm} mm of {} tiled every {} mm pressed in on a {lattice}, {faces} \
-             faces became {became}, took {:.1}s\n",
+             faces became {became}, took {:.1}s",
             image.display(),
             args.relief_tile,
             started.elapsed().as_secs_f32()
         );
+        if let Some(cavity) = cavity {
+            println!("{}", cavity_through(cavity));
+        }
+        println!();
     }
     Ok(())
 }

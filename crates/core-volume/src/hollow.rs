@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use std::ops::Range;
 
 use core_geometry::{
-    Bvh, Mat3, Mesh, Scalar, Transform, Vec3, glam::IVec3, signed_volume, smallest_scale,
+    Bvh, Mat3, Mat4, Mesh, Scalar, Transform, Vec3, glam::IVec3, signed_volume, smallest_scale,
 };
 
 use serde::{Deserialize, Serialize};
@@ -149,13 +149,13 @@ impl Blocker {
         Self { wall_mm, ..self }
     }
 
-    /// This blocker carried by `shape`, its sizes by `least`, the least scale it holds; its
+    /// This blocker carried by `carry`, its sizes by `least`, the least scale it holds; its
     /// wall is already in plate millimetres.
     #[must_use]
-    pub fn scaled(&self, shape: Mat3, least: Scalar) -> Self {
+    pub fn carried(&self, carry: Mat4, least: Scalar) -> Self {
         Self::rod(
-            shape * self.from,
-            shape * self.to,
+            carry.transform_point3(self.from),
+            carry.transform_point3(self.to),
             self.core_mm * least,
             self.radius_mm * least,
         )
@@ -405,7 +405,7 @@ pub fn carve(
     let blockers: Vec<Blocker> = settings
         .blockers
         .iter()
-        .map(|blocker| blocker.scaled(field.shape, smallest))
+        .map(|blocker| blocker.carried(Mat4::from_mat3(field.shape), smallest))
         .collect();
 
     let mut hollowed = match field.mode {
