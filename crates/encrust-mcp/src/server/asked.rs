@@ -183,7 +183,10 @@ fn plate_alike(recipe: &Recipe, earlier: &Recipe) -> bool {
     // `arrange` is an edit of its own, asked after the rest; only a combination is not.
     let joined = |modelling: Option<&Modelling>| modelling.and_then(|m| m.combine.clone());
     let weld = |recipe: &Recipe| recipe.mend.as_ref().and_then(|m| m.weld_tolerance_mm);
-    let copies = |recipe: &Recipe| recipe.modelling.as_ref().and_then(|m| m.copies);
+    let copies = |recipe: &Recipe| {
+        let modelling = recipe.modelling.as_ref();
+        modelling.map_or((None, None, None), |m| (m.copies, m.mirror_copy, m.array))
+    };
     let lift = |recipe: &Recipe| recipe.supports.as_ref().and_then(|s| s.lift_mm);
     !recipe.scoped()
         && !earlier.scoped()

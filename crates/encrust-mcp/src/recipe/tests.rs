@@ -283,7 +283,7 @@ fn the_modelling_and_a_relief_become_the_command_lines_flags_with_the_others_aft
             mirror: Some(shape::Axis::Y),
             move_mm: Some([0.0, -3.0, 0.0]),
             copies: Some(2),
-            objects: Vec::new(),
+            ..Modelling::default()
         }),
         relief: Some(Relief {
             depth_mm: -0.4,
@@ -793,4 +793,27 @@ fn a_cut_along_a_loop_is_its_flags_and_its_edit() {
     assert_eq!(line.shape, core_edit::LineShape::Loop);
     assert_eq!((keep, lay_flat), (core_edit::Keep::Above, true));
     assert_eq!(joints.kind, Some(core_edit::JointKind::Pins));
+}
+
+#[test]
+fn a_mirrored_copy_and_a_grid_become_their_flags() {
+    let recipe = Recipe {
+        modelling: Some(Modelling {
+            mirror_copy: Some(shape::Axis::X),
+            array: Some([3, 2]),
+            ..Modelling::default()
+        }),
+        ..plain()
+    };
+    let flags = recipe.flags();
+    for flag in ["--mirror-copy=x", "--array=3x2"] {
+        assert!(
+            flags.iter().any(|given| given == flag),
+            "{flag} is missing from {flags:?}"
+        );
+    }
+    assert!(
+        recipe.makes_pieces(),
+        "a copy is one more object on the plate"
+    );
 }

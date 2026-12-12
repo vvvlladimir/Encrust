@@ -73,13 +73,14 @@ pub fn edits_of(
                 plate_mm,
                 clearance_mm,
             };
-            vec![match only_in_the_way {
-                true => Edit::ClearTheWay { room },
-                false => Edit::Arrange {
+            vec![if only_in_the_way {
+                Edit::ClearTheWay { room }
+            } else {
+                Edit::Arrange {
                     low_mm,
                     plate_mm,
                     clearance_mm,
-                },
+                }
             }]
         }
         StepKind::Check | StepKind::Save | StepKind::Gate | StepKind::Pause => {

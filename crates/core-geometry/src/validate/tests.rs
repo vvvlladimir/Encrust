@@ -240,3 +240,14 @@ fn each_loop_of_open_edges_is_one_hole() {
     assert_eq!(diagnose(&open_top).holes, 1);
     assert_eq!(diagnose(&without(&open_top, false)).holes, 2);
 }
+
+#[test]
+fn a_cube_moved_off_the_origin_keeps_its_volume() {
+    let moved = crate::Transform::from_translation(Vec3::new(103.77, 55.93, 0.0));
+    let cube = crate::transform_mesh(&crate::cuboid(Vec3::ZERO, Vec3::splat(10.0)), moved);
+    let volume = signed_volume(&cube);
+    assert!(
+        (volume - 1000.0).abs() < 1e-3,
+        "a 10 mm cube is 1000 mm^3 wherever it stands, got {volume}"
+    );
+}

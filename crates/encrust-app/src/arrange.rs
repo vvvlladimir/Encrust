@@ -87,17 +87,18 @@ pub fn clear_the_way(
 /// Stands each of `moving` where it is if clear, else on the free place nearest it, the rest
 /// left (ADR 0486); answers a line for what moved and one for what turned, where any did.
 pub fn make_room_for(scene: &mut Scene, plate: &BuildPlate, moving: &[ObjectId]) -> Vec<String> {
-    make_room_at(scene, plate, moving, clearance_mm())
+    make_room_at(scene, plate, (moving, None), clearance_mm())
 }
 
-/// [`make_room_for`] keeping `clearance_mm` apart.
+/// [`make_room_for`] keeping `clearance_mm` apart, among `among` alone where given, as
+/// `Edit::MakeRoom` asks.
 pub fn make_room_at(
     scene: &mut Scene,
     plate: &BuildPlate,
-    moving: &[ObjectId],
+    moving: (&[ObjectId], Option<&[ObjectId]>),
     clearance_mm: Scalar,
 ) -> Vec<String> {
-    let moved = make_room_on(scene, plate, scene.active_plate(), moving, clearance_mm);
+    let moved = make_room_on(scene, (plate, scene.active_plate()), moving, clearance_mm);
     moved_lines(moved)
 }
 
@@ -121,7 +122,7 @@ pub fn copies_of(
             scene.mirror(*copy, axis);
         }
     }
-    make_room_at(scene, plate, &copies, clearance_mm);
+    make_room_at(scene, plate, (&copies, None), clearance_mm);
     copies
 }
 
@@ -134,7 +135,8 @@ pub fn onto_the_plate(scene: &mut Scene, plate: &BuildPlate) -> Vec<String> {
             .map(|one| one.id)
             .collect();
         if !astray.is_empty() {
-            let (slid, turned) = make_room_on(scene, plate, number, &astray, clearance_mm());
+            let moving = (&astray[..], None);
+            let (slid, turned) = make_room_on(scene, (plate, number), moving, clearance_mm());
             moved = (moved.0 + slid, moved.1 + turned);
         }
     }
@@ -151,12 +153,16 @@ fn moved_lines((moved, turned): (usize, usize)) -> Vec<String> {
 /// [`make_room_for`] among the models of plate `number`: how many moved, how many turned.
 fn make_room_on(
     scene: &mut Scene,
-    plate: &BuildPlate,
-    number: u32,
-    moving: &[ObjectId],
+    (plate, number): (&BuildPlate, u32),
+    (moving, among): (&[ObjectId], Option<&[ObjectId]>),
     clearance_mm: Scalar,
 ) -> (usize, usize) {
-    let ids: Vec<ObjectId> = scene.printable(number).map(|object| object.id).collect();
+    let on_plate =
+        |id: &ObjectId| among.is_none_or(|among| among.contains(id) || moving.contains(id));
+    let ids: Vec<ObjectId> = (scene.printable(number))
+        .map(|object| object.id)
+        .filter(on_plate)
+        .collect();
     let moving: Vec<usize> = (moving.iter())
         .filter_map(|id| ids.iter().position(|owner| owner == id))
         .collect();

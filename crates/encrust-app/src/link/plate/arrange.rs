@@ -30,8 +30,17 @@ pub(super) fn start_arrange(window: &mut Window, edit: &Edit) -> Result<Option<O
     let plate = plate_of(window, &room);
     let scene = &mut window.doc.scene;
     let status = match *edit {
-        Edit::MakeRoom { ref objects, .. } => {
-            make_room_at(scene, &plate, objects, room.clearance_mm);
+        Edit::MakeRoom {
+            ref objects,
+            ref among,
+            ..
+        } => {
+            make_room_at(
+                scene,
+                &plate,
+                (objects, among.as_deref()),
+                room.clearance_mm,
+            );
             return Ok(None);
         }
         Edit::ClearTheWay { .. } => {

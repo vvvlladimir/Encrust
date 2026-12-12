@@ -133,7 +133,7 @@ pub enum Report {
         plugs: usize,
         /// Holes the gap closed at the mouth, which got none.
         closed: usize,
-        /// Plugs that fit nowhere on the plate, left where they were laid.
+        /// Plugs that found no room on the plate, set aside past its right edge.
         crowded: usize,
     },
     /// Supports were stood under an object.
@@ -314,7 +314,11 @@ pub fn apply(
             };
             apply_arrange(document, &room, cancel)
         }
-        Edit::MakeRoom { ref objects, room } => apply_make_room(document, objects, &room, cancel),
+        Edit::MakeRoom {
+            ref objects,
+            ref among,
+            room,
+        } => apply_make_room(document, (objects, among.as_deref()), &room, cancel),
         Edit::ClearTheWay { room } => apply_clear_the_way(document, &room, cancel),
         Edit::Copy {
             object,

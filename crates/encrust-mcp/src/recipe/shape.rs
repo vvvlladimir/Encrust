@@ -92,6 +92,13 @@ pub struct Modelling {
     /// Prints this many more of the model as prepared, as `--copies`; `arrange` spreads them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub copies: Option<u32>,
+    /// Lays a copy beside the model mirrored across this axis of its own, on the free room
+    /// nearest, as `--mirror-copy`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror_copy: Option<Axis>,
+    /// Lays the model out as a grid of `[columns, rows]` cells, it in the first, as `--array`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub array: Option<[usize; 2]>,
     /// The ids of the job's objects this shapes, as the check's `models[].id` lists them; the
     /// others keep what they had. Empty shapes every one, replacing what each was given.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -230,6 +237,12 @@ impl Modelling {
         }
         if let Some(copies) = self.copies {
             flags.push(format!("--copies={copies}"));
+        }
+        if let Some(axis) = self.mirror_copy {
+            flags.push(format!("--mirror-copy={}", kebab(&axis)));
+        }
+        if let Some([columns, rows]) = self.array {
+            flags.push(format!("--array={columns}x{rows}"));
         }
     }
 }

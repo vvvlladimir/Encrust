@@ -5,9 +5,9 @@ use serde_json::Value;
 
 use crate::support::*;
 
-/// A 16 mm cube drawn 5 mm over the plate, exported with `extra` into `file`.
+/// A 16 mm cube lifted 5 mm over the plate, exported with `extra` into `file`.
 fn exported(file: &str, extra: &[&str]) -> (Value, std::path::PathBuf) {
-    let model = write_boxes_stl(file, &[([0.0, 0.0, 5.0], [16.0, 16.0, 21.0])]);
+    let model = write_box_stl(file, 16.0, 12, 0);
     let panel = test_panel();
     let out = output_file(file);
     let mut args = vec![
@@ -15,6 +15,8 @@ fn exported(file: &str, extra: &[&str]) -> (Value, std::path::PathBuf) {
         model.to_str().expect("a temp path is UTF-8"),
         "--profile",
         panel.to_str().expect("a temp path is UTF-8"),
+        "--lift",
+        "5",
         "-o",
         out.to_str().expect("a temp path is UTF-8"),
         "--json",

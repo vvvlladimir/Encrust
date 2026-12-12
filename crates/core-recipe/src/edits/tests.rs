@@ -198,10 +198,7 @@ fn arrange_takes_the_usable_area_and_the_spacing() {
 fn an_arrange_step_for_only_what_is_in_the_way_clears_the_way() {
     let in_the_way = settings(&[("only_in_the_way", Resolved::Bool(true))]);
     let asked = edits(StepKind::Arrange, &in_the_way).expect("clearing is an edit");
-    assert!(
-        matches!(asked[..], [Edit::ClearTheWay { .. }]),
-        "{asked:?}"
-    );
+    assert!(matches!(asked[..], [Edit::ClearTheWay { .. }]), "{asked:?}");
 }
 
 #[test]

@@ -16,9 +16,15 @@ pub fn lay_out_array(
     (grid, clearance_mm): ((usize, usize), Scalar),
 ) -> Vec<ObjectId> {
     let alone = scene.printable(scene.active_plate()).count() == 1;
-    let Some(cells) = (scene.get(id))
-        .and_then(|object| array_cells(&standing_of(object), grid, plate.plate_area(), clearance_mm, alone))
-    else {
+    let Some(cells) = (scene.get(id)).and_then(|object| {
+        array_cells(
+            &standing_of(object),
+            grid,
+            plate.plate_area(),
+            clearance_mm,
+            alone,
+        )
+    }) else {
         return Vec::new();
     };
     if let Some(object) = scene.get_mut(id) {
@@ -27,7 +33,7 @@ pub fn lay_out_array(
     let copies: Vec<ObjectId> = (cells.copies_mm.iter())
         .filter_map(|by_mm| scene.duplicate(id, *by_mm))
         .collect();
-    make_room_at(scene, plate, &copies, clearance_mm);
+    make_room_at(scene, plate, (&copies, None), clearance_mm);
     copies
 }
 

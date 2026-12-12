@@ -26,11 +26,11 @@ pub fn astray_ids(document: &Document, room: &Room) -> Result<Vec<ObjectId>, App
 /// Stands each of `objects` on the free room nearest it, the rest of the plate staying.
 pub(crate) fn apply_make_room(
     document: &mut Document,
-    objects: &[ObjectId],
+    (objects, among): (&[ObjectId], Option<&[ObjectId]>),
     room: &Room,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
-    let report = made_room(document, objects, room, cancel)?;
+    let report = made_room(document, (objects, among), room, cancel)?;
     Ok(placed_only(report))
 }
 
@@ -75,7 +75,7 @@ pub(crate) fn apply_copy(
     if let Some(axis) = mirror {
         apply(document, &Edit::Mirror { object: copy, axis }, cancel)?;
     }
-    let report = made_room(document, &[copy], room, cancel)?;
+    let report = made_room(document, (&[copy], None), room, cancel)?;
     Ok(Applied {
         removed: Vec::new(),
         added: vec![(copy, Role::Copy)],
@@ -111,7 +111,7 @@ pub(crate) fn apply_array(
     let copies = (cells.copies_mm.iter())
         .map(|by_mm| copied(document, object, *by_mm))
         .collect::<Result<Vec<_>, _>>()?;
-    let report = made_room(document, &copies, room, cancel)?;
+    let report = made_room(document, (&copies, None), room, cancel)?;
     Ok(Applied {
         removed: Vec::new(),
         added: copies.into_iter().map(|copy| (copy, Role::Copy)).collect(),
@@ -133,14 +133,17 @@ fn copied(
         .ok_or(ApplyError::NoObject(object))
 }
 
-/// [`apply_make_room`]'s work, answering what moved.
+/// [`apply_make_room`]'s work among `among` and `objects`, every object where `among` is
+/// unset, answering what moved.
 fn made_room(
     document: &mut Document,
-    objects: &[ObjectId],
+    (objects, among): (&[ObjectId], Option<&[ObjectId]>),
     room: &Room,
     cancel: Cancel<'_>,
 ) -> Result<Report, ApplyError> {
-    let ids = document.printable();
+    let on_plate =
+        |id: &ObjectId| among.is_none_or(|among| among.contains(id) || objects.contains(id));
+    let ids: Vec<ObjectId> = document.printable().into_iter().filter(on_plate).collect();
     let moving: Vec<usize> = (objects.iter())
         .filter_map(|id| ids.iter().position(|one| one == id))
         .collect();

@@ -116,8 +116,10 @@ in the window's Prepare for print too.
 kind, sizes, profile, side and places as the Cut tool sets them, or the halves left
 standing as cut — split it into its parts or cut a part off, before it is sliced.
 
-**Placing:** mirror a model, move it by a distance, lift it off the plate, print copies of it
-beside it, and lay several saved projects on one plate, spread apart by `--arrange`.
+**Placing:** a model opened from a file lands as the window opens it, in the middle of the
+plate or on the free room nearest. Mirror a model, move it by a distance, lift it off the plate,
+print copies of it, a mirrored copy or a grid of copies as the window lays them, and lay several
+saved projects on one plate, spread apart by `--arrange`.
 
 **Objects by id:** `encrust inspect plate.encrust` lists every object of a saved plate by its
 id, and every report names each model's id. Flags shape every object of the plate — both

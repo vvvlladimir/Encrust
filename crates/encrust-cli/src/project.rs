@@ -410,7 +410,7 @@ pub fn shaped_by_flags(job: &JobArgs, arrange: bool) -> bool {
         || !crate::edits::mend_asked(import).is_empty()
         || import.relief.is_some()
         || transform.places()
-        || transform.placing.copies.is_some()
+        || transform.placing.copies_it()
         || job.hollow.wanted()
         || job.hollow.cutting()
         || job.supports.supports.is_some()

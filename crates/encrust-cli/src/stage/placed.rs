@@ -126,8 +126,8 @@ fn place(
     Ok(())
 }
 
-/// Puts each entry's `--copies` beside each of its objects, then on the free room nearest, as
-/// the window's Duplicate does; `--arrange` spreads them after where asked.
+/// Each entry's `--copies`, `--mirror-copy` and `--array` of its objects, as the window's
+/// Duplicate, mirrored copy and Array make them; `--arrange` spreads them after where asked.
 pub(super) fn copied(
     staging: &mut Staging,
     entries: &[(PathBuf, Shaping)],
@@ -135,10 +135,10 @@ pub(super) fn copied(
     watch: &Watch,
 ) -> Result<()> {
     for (entry, (_, shaping)) in entries.iter().enumerate() {
-        let copies = shaping.import.transform.placing.copies.unwrap_or(0);
-        if copies > 0 {
+        let placing = &shaping.import.transform.placing;
+        if placing.copies_it() {
             let objects = staging.targets(entry);
-            super::landing::copied(staging, (&objects, copies), printer, watch)?;
+            super::landing::copied(staging, (&objects, placing), printer, watch)?;
         }
     }
     Ok(())

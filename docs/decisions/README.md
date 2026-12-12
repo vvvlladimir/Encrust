@@ -390,6 +390,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0088](0088-the-plate-is-packed-as-a-bitmap.md) | The plate is packed as a bitmap into the corner, and the block centred | Accepted; amended by 0256, 0486 |
 | [0256](0256-a-footprint-carries-the-supports-and-the-raft.md) | Pack a model with its supports and its raft | Accepted; amended by 0486 |
 | [0486](0486-a-model-lands-on-free-room-and-arrange-scores-its-places.md) | Land a model on free room, keep the plugs laid, and let Arrange score its places | Proposed |
+| [0487](0487-every-front-end-places-models-by-one-core-call.md) | Place models by one core call from the window, the command line and the agents | Proposed |
 | [0392](0392-models-meeting-on-the-plate.md) | Warn of models that meet on the plate, by their faces and by winding, and of supports past it | Proposed; amended by 0472 |
 | [0472](0472-bodies-meet-where-they-share-room.md) | Take two bodies to meet only where they share room | Proposed |
 | [0393](0393-check-warns-of-a-sealed-cavity-and-a-solid-model-worth-hollowing.md) | Warn of a cavity with no drain hole and of a solid model worth hollowing | Proposed; amended by 0414 |

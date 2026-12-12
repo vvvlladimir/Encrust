@@ -137,10 +137,18 @@ pub(crate) fn balanced(group: &[EdgeUse], degenerate: &[bool]) -> bool {
 /// Meaningful only on a closed mesh; on an open one the result depends on where the
 /// hole is. Six times, because dividing once at the end keeps the sum exact for longer.
 pub fn signed_volume_x6(mesh: &Mesh) -> Scalar {
-    // Summed in f64: two million f32 terms drift by most of a percent.
+    // In f64 about a vertex of the mesh: f32 terms far from the origin cancel to noise, and two
+    // million of them drift by most of a percent.
+    let origin = mesh
+        .vertices
+        .first()
+        .map_or(glam::DVec3::ZERO, |vertex| vertex.as_dvec3());
     let sum: f64 = mesh
         .triangles()
-        .map(|t| f64::from(t.a.dot(t.b.cross(t.c))))
+        .map(|t| {
+            let [a, b, c] = [t.a, t.b, t.c].map(|corner| corner.as_dvec3() - origin);
+            a.dot(b.cross(c))
+        })
         .sum();
     sum as Scalar
 }

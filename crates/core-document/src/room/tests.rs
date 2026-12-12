@@ -19,8 +19,8 @@ fn room() -> Room {
     }
 }
 
-fn applied(document: &mut Document, edit: Edit) -> Applied {
-    apply(document, &edit, Cancel::never()).expect("a plate of cubes takes a placing edit")
+fn applied(document: &mut Document, edit: &Edit) -> Applied {
+    apply(document, edit, Cancel::never()).expect("a plate of cubes takes a placing edit")
 }
 
 fn bounds_of(document: &Document, id: ObjectId) -> Aabb {
@@ -44,8 +44,9 @@ fn making_room_moves_only_the_objects_named() {
 
     let report = applied(
         &mut document,
-        Edit::MakeRoom {
+        &Edit::MakeRoom {
             objects,
+            among: None,
             room: room(),
         },
     )
@@ -68,7 +69,7 @@ fn making_room_moves_only_the_objects_named() {
 fn clearing_the_way_parts_two_cubes_that_meet() {
     let mut document = heap(2, 10.0);
 
-    let report = applied(&mut document, Edit::ClearTheWay { room: room() }).report;
+    let report = applied(&mut document, &Edit::ClearTheWay { room: room() }).report;
 
     let gap = apart_mm(
         &bounds_of(&document, ObjectId(1)),
@@ -93,7 +94,7 @@ fn clearing_a_plate_with_no_free_room_packs_it_whole() {
         let by_mm = core_geometry::Vec3::new(30.0, 0.0, 0.0);
         applied(
             &mut document,
-            Edit::Move {
+            &Edit::Move {
                 object: ObjectId(id),
                 by_mm,
             },
@@ -104,7 +105,7 @@ fn clearing_a_plate_with_no_free_room_packs_it_whole() {
         ..room()
     };
 
-    let report = applied(&mut document, Edit::ClearTheWay { room: tight }).report;
+    let report = applied(&mut document, &Edit::ClearTheWay { room: tight }).report;
 
     assert!(
         matches!(report, Report::MadeRoom { packed: true, .. }),
@@ -129,7 +130,7 @@ fn a_copy_stands_to_the_right_of_its_model_the_clearance_clear() {
         room: room(),
     };
 
-    let added = applied(&mut document, edit).added;
+    let added = applied(&mut document, &edit).added;
 
     let [(copy, _)] = added[..] else {
         panic!("one copy is added, got {added:?}");
@@ -156,7 +157,7 @@ fn a_grid_that_fits_is_spread_evenly_over_the_middle_of_the_plate() {
         room: room(),
     };
 
-    let added = applied(&mut document, edit).added;
+    let added = applied(&mut document, &edit).added;
 
     assert_eq!(added.len(), 2, "three cells are the model and two copies");
     let mut xs: Vec<Scalar> = std::iter::once(ObjectId(1))
@@ -212,9 +213,45 @@ fn a_copy_of_an_object_with_no_surface_is_refused() {
 fn only_what_reaches_past_the_usable_area_is_astray() {
     let mut document = heap(2, 10.0);
     let by_mm = core_geometry::Vec3::new(145.0, 0.0, 0.0);
-    applied(&mut document, Edit::Move { object: ObjectId(2), by_mm });
+    applied(
+        &mut document,
+        &Edit::Move {
+            object: ObjectId(2),
+            by_mm,
+        },
+    );
 
     let astray = super::astray_ids(&document, &room()).expect("cubes stand");
 
-    assert_eq!(astray, vec![ObjectId(2)], "the cube at 145..155 mm runs past 150 mm");
+    assert_eq!(
+        astray,
+        vec![ObjectId(2)],
+        "the cube at 145..155 mm runs past 150 mm"
+    );
+}
+
+#[test]
+fn making_room_among_some_leaves_the_rest_out_of_the_way() {
+    // Three cubes at the origin: the second lands clear of the first alone, the third not yet
+    // on the plate.
+    let mut document = heap(3, 10.0);
+    let edit = Edit::MakeRoom {
+        objects: vec![ObjectId(2)],
+        among: Some(vec![ObjectId(1)]),
+        room: room(),
+    };
+
+    applied(&mut document, &edit);
+
+    let third = bounds_of(&document, ObjectId(3));
+    assert_eq!(
+        third,
+        bounds_of(&document, ObjectId(1)),
+        "the third is not moved"
+    );
+    let gap = apart_mm(&third, &bounds_of(&document, ObjectId(2)));
+    assert!(
+        gap >= 3.0 - TOL_MM,
+        "the second keeps 3 mm off the first, got {gap}"
+    );
 }

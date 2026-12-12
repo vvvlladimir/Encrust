@@ -8,14 +8,15 @@ use serde_json::Value;
 
 use crate::support::*;
 
-/// A box 4 x 4 mm, standing on nothing from 5 mm up and centred at (14, 15), beside a
-/// block on the plate that holds the stack up.
+/// A box 4 x 4 mm, standing on nothing from 5 mm up and centred at (15, 15.5), beside a
+/// block on the plate that holds the stack up: the two over the middle of the test panel, so
+/// they land where they are drawn.
 fn island_beside_a_block(name: &str) -> PathBuf {
     write_boxes_stl(
         name,
         &[
-            ([2.0, 2.0, 0.0], [8.0, 8.0, 10.0]),
-            ([12.0, 13.0, 5.0], [16.0, 17.0, 8.0]),
+            ([3.0, 2.5, 0.0], [9.0, 8.5, 10.0]),
+            ([13.0, 13.5, 5.0], [17.0, 17.5, 8.0]),
         ],
     )
 }
@@ -115,9 +116,13 @@ fn a_sealed_cavity_is_located_inside_the_hollowed_cube() {
     assert_eq!(trapped.len(), 1, "one sealed cavity: {trapped:?}");
     let pocket = &trapped[0];
     let at = point(&pocket["at_mm"]);
+    // The cube lands over the middle of the 20 mm plate, at 2..18 mm across.
+    let inside = [(4.0, 16.0), (4.0, 16.0), (2.0, 14.0)];
     assert!(
-        at.iter().all(|axis| (2.0..=14.0).contains(axis)),
-        "the hole goes inside the cavity, 2..14 mm on every axis, found {at:?}"
+        at.iter()
+            .zip(inside)
+            .all(|(axis, (low, high))| (low..=high).contains(axis)),
+        "the hole goes inside the cavity, 4..16 mm across and 2..14 mm up, found {at:?}"
     );
     let volume = pocket["volume_mm3"]
         .as_f64()
@@ -133,8 +138,8 @@ fn a_sealed_cavity_is_located_inside_the_hollowed_cube() {
         point(&pocket["bounds_mm"]["max"]),
     );
     assert!(
-        near(min, [2.0; 3], 0.2) && near(max, [14.0; 3], 0.2),
-        "the pocket's box is the cavity's, 2..14 mm, found {min:?}..{max:?}"
+        near(min, [4.0, 4.0, 2.0], 0.2) && near(max, [16.0, 16.0, 14.0], 0.2),
+        "the pocket's box is the cavity's, found {min:?}..{max:?}"
     );
 }
 
@@ -146,8 +151,8 @@ fn an_island_is_located_at_its_plate_point_whichever_way_the_panel_is_mirrored()
     ] {
         let island = island_of(&slice_island(name, &panel)["cured"]);
         assert!(
-            near(island, [14.0, 15.0, 5.0], 0.1),
-            "{name}: the island cures over (14, 15) mm from the floor at 5 mm, found {island:?}"
+            near(island, [15.0, 15.5, 5.0], 0.1),
+            "{name}: the island cures over (15, 15.5) mm from the floor at 5 mm, found {island:?}"
         );
     }
 }
@@ -167,20 +172,20 @@ fn an_estimate_locates_the_risks_it_counts() {
 
     let island = island_of(&report["print"]["cured"]);
     assert!(
-        near(island, [14.0, 15.0, 5.0], 0.1),
-        "the island cures over (14, 15) mm from the floor at 5 mm, found {island:?}"
+        near(island, [15.0, 15.5, 5.0], 0.1),
+        "the island cures over (15, 15.5) mm from the floor at 5 mm, found {island:?}"
     );
 }
 
 #[test]
 fn contacts_nothing_can_stand_under_are_located_under_what_they_hold() {
-    // A 10 mm slab 2 mm over the middle of a 40 mm block, by a profile that may not stand
+    // A 10 mm slab 2 mm over the middle of a 20 mm block, by a profile that may not stand
     // on the model: nothing can reach the plate from under the slab.
     let model = write_boxes_stl(
         "located-unheld",
         &[
-            ([0.0, 0.0, 0.0], [40.0, 40.0, 5.0]),
-            ([15.0, 15.0, 7.0], [25.0, 25.0, 9.0]),
+            ([0.0, 0.0, 0.0], [20.0, 20.0, 5.0]),
+            ([5.0, 5.0, 7.0], [15.0, 15.0, 9.0]),
         ],
     );
     let profile = std::env::temp_dir().join("encrust-cli-tests/no-landing-on-the-model.toml");
@@ -216,8 +221,8 @@ fn contacts_nothing_can_stand_under_are_located_under_what_they_hold() {
     for contact in unheld {
         let [x, y, _] = point(contact);
         assert!(
-            (15.0..=25.0).contains(&x) && (15.0..=25.0).contains(&y),
-            "a contact with no room lies under the slab, 15..25 mm across, found {contact}"
+            (5.0..=15.0).contains(&x) && (5.0..=15.0).contains(&y),
+            "a contact with no room lies under the slab, 5..15 mm across, found {contact}"
         );
     }
     let why = supports["no_room_why"]

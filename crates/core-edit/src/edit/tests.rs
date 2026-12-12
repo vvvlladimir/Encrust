@@ -327,6 +327,7 @@ fn the_placing_edits_written_by_hand_read_with_the_window_clearance() {
         made,
         Edit::MakeRoom {
             objects: vec![ObjectId(2), ObjectId(3)],
+            among: None,
             room
         }
     );

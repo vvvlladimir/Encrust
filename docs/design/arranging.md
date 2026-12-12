@@ -29,6 +29,11 @@ Why bitmaps rather than no-fit polygons: `docs/decisions/0088`; the score and th
 goes to the free cell nearest where it stands brought inside the area, searched ring by ring
 outwards from there, inside the margin first and then flush. Import, copies, Array, a printer change, plugs and Move to free space go through it.
 
+What the window, the command line and the agents do with it is one set of rules in
+`core_document`'s `room.rs`: what is astray or meets another, clearing the way, a copy beside
+its model and a grid of copies, reached by the edits `MakeRoom`, `ClearTheWay`, `Copy` and
+`Array` (ADR 0487).
+
 What finds no room, by packing or by `place`, is set aside: `place` again, on a strip past the
 plate's right edge as deep as the plate and wide enough for all of it, clear of what already
 stands there. Nothing is left on another model.

@@ -16,7 +16,7 @@ fn cured_mm3(output: &Output) -> f64 {
 }
 
 #[test]
-fn two_models_arranged_stand_apart_and_cure_twice_one() {
+fn two_models_opened_stand_apart_and_cure_twice_one() {
     let a = write_box_stl("arrange-a", 10.0, 12, 0);
     let b = write_box_stl("arrange-b", 10.0, 12, 0);
     let (a, b) = (a.to_str().unwrap(), b.to_str().unwrap());
@@ -39,15 +39,12 @@ fn two_models_arranged_stand_apart_and_cure_twice_one() {
         )
     };
 
-    // Two 10 mm cubes are 2000 mm3; left where their files put them they are the same
-    // cube twice, which cures 1000. Anti-aliased edges cost a fraction of a pixel row.
-    let apart = cured_mm3(&run(&["--arrange"]));
-    let stacked = cured_mm3(&run(&[]));
-    assert!((apart - 2000.0).abs() < 40.0, "arranged: {apart}");
-    assert!(
-        (stacked - 1000.0).abs() < 20.0,
-        "on top of each other: {stacked}"
-    );
+    // Two 10 mm cubes are 2000 mm3: each opened on free room, they stand apart arranged or
+    // not. Anti-aliased edges cost a fraction of a pixel row.
+    let arranged = cured_mm3(&run(&["--arrange"]));
+    let landed = cured_mm3(&run(&[]));
+    assert!((arranged - 2000.0).abs() < 40.0, "arranged: {arranged}");
+    assert!((landed - 2000.0).abs() < 40.0, "landed apart: {landed}");
     assert_eq!(
         json(&run(&["--arrange"]))["models"]
             .as_array()
@@ -410,13 +407,18 @@ fn plate_and_all_plates_are_for_a_project_only() {
 
 #[test]
 fn two_models_standing_into_each_other_are_named_and_fail_strict() {
-    let left = write_boxes_stl("meeting-left", &[([10.0, 10.0, 0.0], [20.0, 20.0, 10.0])]);
-    let right = write_boxes_stl("meeting-right", &[([15.0, 12.0, 0.0], [25.0, 18.0, 10.0])]);
-    let apart = write_boxes_stl("meeting-apart", &[([40.0, 10.0, 0.0], [50.0, 20.0, 10.0])]);
+    let box_of = |name: &str, size: [f32; 3]| write_boxes_stl(name, &[([0.0; 3], size)]);
+    let left = box_of("meeting-left", [10.0, 10.0, 10.0]);
+    box_of("meeting-right", [10.0, 6.0, 10.0]);
+    box_of("meeting-apart", [10.0, 10.0, 10.0]);
+    // Models land apart; the plate file stands them back into each other by their middles.
+    let plate = left.with_file_name("meeting.toml");
+    let body = "[[model]]\npath = \"meeting-left.stl\"\nposition = [15, 15]\n\
+                [[model]]\npath = \"meeting-right.stl\"\nposition = [20, 15]\n\
+                [[model]]\npath = \"meeting-apart.stl\"\nposition = [45, 15]\n";
+    fs::write(&plate, body).expect("write the plate file");
     let output = estimate(&[
-        left.to_str().unwrap(),
-        right.to_str().unwrap(),
-        apart.to_str().unwrap(),
+        plate.to_str().unwrap(),
         "--profile",
         shipped_profile().to_str().unwrap(),
         "--strict",

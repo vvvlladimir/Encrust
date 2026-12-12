@@ -227,6 +227,9 @@ pub enum Edit {
     /// lands an import or a copy (ADR 0487).
     MakeRoom {
         objects: Vec<ObjectId>,
+        /// What already stands on the plate, the rest not yet there; every object where unset.
+        #[serde(default)]
+        among: Option<Vec<ObjectId>>,
         #[serde(flatten)]
         room: Room,
     },

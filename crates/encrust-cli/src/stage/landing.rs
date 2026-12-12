@@ -10,6 +10,7 @@ use printer_profiles::{Catalogue, PrinterProfile, STANDARD_PRINTER};
 use super::document::{Staging, said};
 use super::finished::usable_area;
 use crate::pipeline::Watch;
+use crate::placing::PlacingArgs;
 
 /// The usable area of `printer`, the standard printer's where none is named, as the window
 /// stands models on it, its clearance apart.
@@ -28,7 +29,7 @@ pub(super) fn room_of(printer: Option<&PrinterProfile>) -> Result<Room> {
 }
 
 /// Each of `entries` objects in turn stood over the middle of the usable area, then on the free
-/// room nearest there, as the window opens a model.
+/// room nearest there among those landed before, as the window opens one model after another.
 pub(super) fn landed(
     staging: &mut Staging,
     entries: usize,
@@ -37,6 +38,7 @@ pub(super) fn landed(
 ) -> Result<()> {
     let room = room_of(printer)?;
     let area = area_of(&room);
+    let mut landed = Vec::new();
     for entry in 0..entries {
         let objects = staging.targets(entry);
         for &object in &objects {
@@ -47,7 +49,8 @@ pub(super) fn landed(
             let edit = Edit::Move { object, by_mm };
             staging.apply(&edit, object, watch.stop).map_err(said)?;
         }
-        make_room(staging, objects, room, watch)?;
+        landed.extend_from_slice(&objects);
+        make_room(staging, (objects, Some(landed.clone())), room, watch)?;
     }
     Ok(())
 }
@@ -61,26 +64,38 @@ pub(super) fn onto_the_plate(
 ) -> Result<()> {
     let room = room_of(printer)?;
     let astray = staging.astray(&room).map_err(said)?;
-    make_room(staging, astray, room, watch)
+    make_room(staging, (astray, None), room, watch)
 }
 
-/// `copies` copies of each of `objects`, each beside it and then on the free room nearest, as
-/// the window's Duplicate makes them.
+/// Of each of `objects`, the copies, mirrored copy and grid `placing` asks, each beside it and
+/// then on the free room nearest, as the window's Duplicate, mirrored copy and Array make them.
 pub(super) fn copied(
     staging: &mut Staging,
-    (objects, copies): (&[ObjectId], u32),
+    (objects, placing): (&[ObjectId], &PlacingArgs),
     printer: Option<&PrinterProfile>,
     watch: &Watch,
 ) -> Result<()> {
     let room = room_of(printer)?;
     for &object in objects {
-        for _ in 0..copies {
-            let edit = Edit::Copy {
+        let copies = (0..placing.copies.unwrap_or(0)).map(|_| None);
+        let mirrored = placing.mirror_copy.map(|axis| Some(axis.into()));
+        let mut edits: Vec<Edit> = (copies.chain(mirrored))
+            .map(|mirror| Edit::Copy {
                 object,
-                mirror: None,
+                mirror,
                 room,
-            };
-            staging.apply(&edit, object, watch.stop).map_err(said)?;
+            })
+            .collect();
+        if let Some((columns, rows)) = placing.array {
+            edits.push(Edit::Array {
+                object,
+                columns,
+                rows,
+                room,
+            });
+        }
+        for edit in &edits {
+            staging.apply(edit, object, watch.stop).map_err(said)?;
         }
     }
     Ok(())
@@ -88,14 +103,18 @@ pub(super) fn copied(
 
 fn make_room(
     staging: &mut Staging,
-    objects: Vec<ObjectId>,
+    (objects, among): (Vec<ObjectId>, Option<Vec<ObjectId>>),
     room: Room,
     watch: &Watch,
 ) -> Result<()> {
     let Some(&first) = objects.first() else {
         return Ok(());
     };
-    let edit = Edit::MakeRoom { objects, room };
+    let edit = Edit::MakeRoom {
+        objects,
+        among,
+        room,
+    };
     staging.apply(&edit, first, watch.stop).map_err(said)?;
     Ok(())
 }
