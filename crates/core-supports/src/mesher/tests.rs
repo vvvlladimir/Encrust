@@ -596,7 +596,7 @@ fn a_neck_shortened_over_the_plate_stops_where_the_body_begins() {
 #[test]
 fn a_low_trunk_leaning_onto_its_foot_ends_above_the_plate() {
     // A contact 2 mm up with its foot 1.5 mm aside on a 0.5 mm pad: the trunk leans about 40
-    // degrees, and its last ring, square to that lean, dips a radius times its sine.
+    // degrees, and its end must stay out of the plate.
     let mut profile = profile();
     profile.bottom.platform_thickness_mm = 0.5;
     let mut trees = column_on_plate(2.0, &profile);
@@ -611,6 +611,94 @@ fn a_low_trunk_leaning_onto_its_foot_ends_above_the_plate() {
         lowest >= -1e-4,
         "a support ends on the plate, and this one reaches {lowest} mm"
     );
+}
+
+/// The vertices of the lower end of `tree`'s trunk as drawn: its last ring and the centre of
+/// the disc closing it.
+fn trunk_end(tree: &SupportTree, profile: &SupportProfile) -> Vec<Vec3> {
+    let model = Mesh::default();
+    let bvh = core_geometry::Bvh::build(&model);
+    let placed = Placed::new(&model, &bvh, Transform::default());
+    let trunk = bodies(tree, Profiles::single(profile), &placed)
+        .pop()
+        .expect("every tree has a trunk");
+    let mut mesh = Mesh::default();
+    sweep(&mut mesh, &trunk.tube);
+    let end = trunk.tube.sides + 1;
+    mesh.vertices.split_off(mesh.vertices.len() - end)
+}
+
+fn assert_level(end: &[Vec3], floor_z: Scalar) {
+    for vertex in end {
+        assert!(
+            (vertex.z - floor_z).abs() < 1e-3,
+            "the end lies flat {floor_z} mm up, all of it, got {vertex}"
+        );
+    }
+}
+
+/// A lone tip 2 mm up with its foot dragged 1.5 mm aside, so it leans well past 45°.
+fn low_tip_leaning(profile: &SupportProfile) -> SupportTree {
+    let mut trees = column_on_plate(2.0, profile);
+    trees[0].move_landing(Vec3::new(11.5, 10.0, 0.0));
+    trees.remove(0)
+}
+
+#[test]
+fn a_low_leaning_head_ends_level_inside_its_pad() {
+    let profile = profile();
+    let floor_z = profile.footing_height_mm() * (1.0 - FOOT_BITE);
+    assert_level(&trunk_end(&low_tip_leaning(&profile), &profile), floor_z);
+}
+
+#[test]
+fn a_low_leaning_head_ends_level_inside_the_raft() {
+    let mut profile = profile();
+    profile.raft.enabled = true;
+    let floor_z = profile.footing_height_mm() * (1.0 - FOOT_BITE);
+    assert_level(&trunk_end(&low_tip_leaning(&profile), &profile), floor_z);
+}
+
+#[test]
+fn a_leaning_head_run_into_the_plate_ends_level_on_it() {
+    // A head along a 45° face run into the plate at its neck, beside the contact.
+    let profile = profile();
+    let tip = TreeNode {
+        position: Vec3::new(0.0, 0.0, 0.6),
+        radius_mm: profile.pillar_radius_mm(),
+        parent: None,
+        point: Some(0),
+        head: None,
+    };
+    let mut landing = Landing::on_part(Vec3::new(0.6, 0.0, 0.0));
+    landing.on_model = false;
+    landing.in_plate = true;
+    let tree = SupportTree::new(vec![tip], 0, landing);
+    assert_level(&trunk_end(&tree, &profile), 0.0);
+}
+
+#[test]
+fn a_low_leaning_trunk_is_sound_beside_a_part_under_its_level() {
+    // A speck of a part on the plate where the trunk ran on, unfolded, under its pad's top.
+    let profile = profile();
+    let tree = low_tip_leaning(&profile);
+    let model = Mesh::default();
+    let bvh = core_geometry::Bvh::build(&model);
+    let placed = Placed::new(&model, &bvh, Transform::default());
+    let tube = bodies(&tree, Profiles::single(&profile), &placed)
+        .pop()
+        .expect("every tree has a trunk")
+        .tube;
+    let floor_z = tube.floor_z.expect("a trunk on a pad is cut on a level");
+    let level_mm = tube::along_to_level_mm(tube.top, tube.direction, floor_z);
+    let end_mm = tube.rings.last().expect("a trunk has rings").along_mm;
+    let under = tube.top + tube.direction * (level_mm + end_mm) / 2.0;
+    assert!(
+        under.z < floor_z - 0.1,
+        "{under} lies under the level {floor_z} mm up"
+    );
+    let speck = box_mesh(under - Vec3::splat(0.02), under + Vec3::splat(0.02));
+    assert!(is_sound(&speck, &tree));
 }
 
 #[test]

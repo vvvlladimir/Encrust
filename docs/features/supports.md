@@ -86,7 +86,10 @@ Part of [what Encrust can do](../features.md).
   nowhere to come down, is not placed, by Grow or by a click. A tip on a curved or faceted underside
   that rises a little under its rim is seated there, not counted. A part from the pad's
   height and 0.2 mm over the plate stands on its own pad, its head cut short and straight, with
-  no bulge at its neck or fillet round it, and a leaning trunk's fillet rings its axis; one lower than that stands on its head alone, run into the plate. A pad beside a part that cannot be moved aside is cut back on that side.
+  no bulge at its neck or fillet round it, and a leaning trunk's fillet rings its axis; one
+  lower than that stands on its head alone, run into the plate. A leaning support meets its pad,
+  the raft or the plate with all of its end, cut level, never a rim in the air. A pad beside a
+  part that cannot be moved aside is cut back on that side.
   Every support is checked once more as it is drawn, down to a rib thinner than itself; a
   merged one whose trunk meets the part is split into its two halves, each grown again.
 - A tip that has no room leans until it finds some, as far as a 25 mm strut at 45° reaches.

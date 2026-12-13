@@ -276,7 +276,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0438](0438-a-carried-small-pillar-is-grown-again-from-its-contact.md) | A carried small pillar is grown again from its contact | Proposed |
 | [0439](0439-growth-stands-beside-frozen-supports-and-counts-what-each-trunk-carries.md) | Growth stands beside frozen supports, counts what each trunk carries, and frozen supports follow their model | Proposed |
 | [0440](0440-picked-supports-merge-into-one-tree-by-the-growth-rule.md) | Merge picked supports into one tree by the rule growth joins two fronts by | Proposed |
-| [0327](0327-a-pad-is-tested-from-its-middle-and-cut-back.md) | Test a pad from its middle out, and cut it back where it cannot move | Accepted |
+| [0327](0327-a-pad-is-tested-from-its-middle-and-cut-back.md) | Test a pad from its middle out, and cut it back where it cannot move | Accepted; amended by 0492 |
 | [0328](0328-bracing-is-zoned-and-starts-from-a-preset.md) | Zone the bracing up a pair, prop a free top, and start from a preset | Accepted |
 | [0329](0329-every-island-is-touched-where-it-begins.md) | Touch every island where it begins, and hold a contact inside the part on its underside | Accepted |
 | [0330](0330-a-line-of-supports-is-drawn-from-the-last-one-placed.md) | Draw a line of supports from the last one placed, along the chord taken to the surface | Accepted |
@@ -292,7 +292,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0339](0339-only-a-tip-meets-the-model-square-on-and-seated.md) | Let only a tip meet the model: a half ball seated on its face, its head square on or behind a pin | Accepted |
 | [0340](0340-a-contact-a-head-cannot-reach-is-held-by-a-small-pillar.md) | Hold a contact a head cannot reach, and a short run between faces, by a small pillar square on both | Accepted |
 | [0341](0341-supports-are-drawn-round-filleted-and-shaded-smooth.md) | Draw supports round and filleted on twelve sides, end a buried strut flat, and shade them smooth | Accepted |
-| [0342](0342-support-trees-grow-off-the-drawing-thread-on-every-core.md) | Grow and mesh support trees off the drawing thread, on every core, keeping each model's clearance answers | Accepted |
+| [0342](0342-support-trees-grow-off-the-drawing-thread-on-every-core.md) | Grow and mesh support trees off the drawing thread, on every core, keeping each model's clearance answers | Accepted; amended by 0492 |
 | [0255](0255-a-small-pillar-has-a-longest-run.md) | Thin a support between two surfaces only up to a longest run | Accepted; amended by 0340 |
 
 ### Volume: hollowing, infill and relief
@@ -576,6 +576,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0485](0485-the-supports-panel-acts-on-what-is-picked.md) | The Supports panel acts on what is picked, never on the plate unasked | Proposed |
 | [0486](0486-a-hollow-is-kept-under-a-relief-or-a-label.md) | Keep a hollow as it was cut under a relief or a label | Proposed |
 | [0487](0487-a-combination-carries-the-hollows-it-keeps.md) | Carry the cavities of hollow models into what a combination makes | Proposed |
+| [0491](0491-a-leaning-support-ends-level-on-what-it-stands-on.md) | End a leaning support level on what it stands on | Proposed |
+| [0492](0492-a-model-keeps-what-its-pads-looked-out-and-found.md) | Keep what a model's pads looked out and found, beside its clearance answers | Proposed |
 
 ### Replaced outright
 

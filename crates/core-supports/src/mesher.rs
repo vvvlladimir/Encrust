@@ -13,7 +13,10 @@ use crate::tree::{SupportTree, TreeNode};
 
 mod tube;
 
-use tube::{RING_EPSILON_MM, Ring, Tube, empty_tube, push, round_off, sweep};
+use tube::{
+    RING_EPSILON_MM, Ring, Tube, along_to_level_mm, empty_tube, push, round_off, sweep,
+    under_level_mm,
+};
 
 mod foot;
 mod head;
@@ -327,6 +330,7 @@ fn brace(from: Vec3, to: Vec3, radius_mm: Scalar, profile: &SupportProfile) -> T
         sides: profile.facets as usize,
         apex: None,
         tail: None,
+        floor_z: None,
     }
 }
 
@@ -367,11 +371,12 @@ fn strut(
         sides: profile.facets as usize,
         apex: Some(apex_of(&nodes[child], direction, profile, style, length)),
         tail: Some(tail),
+        floor_z: None,
     }
 }
 
 /// The head of the tip `node` run whole towards `plate`, where it meets the plate, and cut off
-/// flat there: what a part lower than a pad stands on (ADR 0427).
+/// level there: what a part lower than a pad stands on (ADR 0427, 0491).
 fn into_plate(node: &TreeNode, plate: Vec3, profile: &SupportProfile, style: Style) -> Tube {
     let offset = plate - node.position;
     let length = offset.length();
@@ -382,9 +387,15 @@ fn into_plate(node: &TreeNode, plate: Vec3, profile: &SupportProfile, style: Sty
     let whole_mm = length.max(profile.top.length_mm);
     let mut rings = Vec::with_capacity(8);
     head(&mut rings, node, direction, profile, style, whole_mm);
-    let cut_mm = radius_at(&rings, length);
-    rings.retain(|ring| ring.along_mm < length - RING_EPSILON_MM);
-    push(&mut rings, length, cut_mm);
+    // Run on by the widest ring's rise, so whatever ring the cut lands on is all under the plate.
+    let widest_mm = rings
+        .iter()
+        .map(|ring| ring.radius_mm)
+        .fold(0.0, Scalar::max);
+    let end_mm = length + under_level_mm(direction, widest_mm);
+    let cut_mm = radius_at(&rings, end_mm);
+    rings.retain(|ring| ring.along_mm < end_mm - RING_EPSILON_MM);
+    push(&mut rings, end_mm, cut_mm);
     Tube {
         top: node.position,
         direction,
@@ -392,6 +403,7 @@ fn into_plate(node: &TreeNode, plate: Vec3, profile: &SupportProfile, style: Sty
         sides: profile.facets as usize,
         apex: Some(apex_of(node, direction, profile, style, whole_mm)),
         tail: None,
+        floor_z: Some(plate.z),
     }
 }
 
@@ -421,14 +433,6 @@ fn trunk(tree: &SupportTree, profile: &SupportProfile, style: Style) -> Tube {
     let top = root.position;
     let base_mm = trunk_base_mm(tree, profile, style);
 
-    // Into the foot far enough to overlap it, and no further: a trunk run all the way to
-    // the plate shows through the bottom of the pad.
-    let into_foot = if landing.on_model {
-        0.0
-    } else {
-        profile.footing_height_mm() * FOOT_BITE
-    };
-
     // Aimed at the foot rather than straight down: a foot dragged out from under its tip
     // leans the trunk: a foot can be put by hand, and then it is not under its tip.
     let offset = trunk_bottom(tree, profile) - top;
@@ -448,10 +452,11 @@ fn trunk(tree: &SupportTree, profile: &SupportProfile, style: Style) -> Tube {
         };
     }
     head(&mut rings, root, direction, profile, style, length);
+    let floor_z = floor_z(landing, profile);
     let end = TrunkEnd {
         length,
         base_mm,
-        into_foot,
+        level_mm: floor_z.map_or(length, |floor_z| along_to_level_mm(top, direction, floor_z)),
         direction,
     };
     let tail_mm = end.close(&mut rings, landing, profile, style);
@@ -462,15 +467,23 @@ fn trunk(tree: &SupportTree, profile: &SupportProfile, style: Style) -> Tube {
         sides: profile.facets as usize,
         apex: Some(apex_of(root, direction, profile, style, length)),
         tail: tail_mm.map(|along| top + direction * along),
+        floor_z,
     }
 }
 
-/// Where a trunk ends, millimetres along it: its length, its base's radius, how far it runs
-/// on into the foot, and which way it runs.
+/// The level a trunk on the plate is cut on, mm: into its foot or raft far enough to overlap
+/// it and no further, since one run to the plate shows through the pad's bottom.
+fn floor_z(landing: Landing, profile: &SupportProfile) -> Option<Scalar> {
+    (!landing.on_model)
+        .then(|| landing.pillar_bottom_z(profile) - profile.footing_height_mm() * FOOT_BITE)
+}
+
+/// Where a trunk ends, millimetres along it: its length, its base's radius, where its axis
+/// meets the level it is cut on, and which way it runs.
 struct TrunkEnd {
     length: Scalar,
     base_mm: Scalar,
-    into_foot: Scalar,
+    level_mm: Scalar,
     direction: Vec3,
 }
 
@@ -505,24 +518,16 @@ impl TrunkEnd {
         let end_mm = if landing.on_support {
             self.length
         } else {
-            self.foot_end_mm()
+            self.level_end_mm()
         };
-        if end_mm < self.length {
-            let radius_mm = radius_at(rings, end_mm);
-            rings.retain(|ring| ring.along_mm < end_mm - RING_EPSILON_MM);
-            push(rings, end_mm, radius_mm);
-        } else {
-            push(rings, end_mm, self.base_mm);
-        }
+        push(rings, end_mm, self.base_mm);
         None
     }
 
-    /// How far along a trunk on a foot ends: where the low rim of its last ring, square to a
-    /// lean and so a radius times its sine under its centre, is as deep as a straight one's.
-    fn foot_end_mm(&self) -> Scalar {
-        let cos = (-self.direction.z).max(Scalar::EPSILON);
-        let sin = self.direction.truncate().length();
-        (self.length + (self.into_foot - self.base_mm * sin) / cos).max(0.0)
+    /// How far along a trunk on a foot ends: where all of its last ring is under the level it
+    /// is cut on, so a leaning one meets it all round (ADR 0491).
+    fn level_end_mm(&self) -> Scalar {
+        self.level_mm + under_level_mm(self.direction, self.base_mm)
     }
 }
 

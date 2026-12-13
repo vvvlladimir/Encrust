@@ -1,6 +1,6 @@
 use super::foot::trunk_bottom;
 use super::head::ground_normal;
-use super::tube::{RING_EPSILON_MM, Ring, Tube};
+use super::tube::{RING_EPSILON_MM, Ring, Tube, along_to_level_mm};
 use super::{Style, drawn, strut, trunk};
 use crate::clear::{Beam, clear};
 use crate::column::{SURFACE_EPSILON_MM, face_normal, seat_mm};
@@ -156,9 +156,14 @@ pub(super) fn body_clear(placed: &Placed, body: &Body) -> bool {
         return true;
     };
     let start = first.along_mm.max(0.0);
+    // Only to where the axis meets the level its end is folded onto: past it, all is under
+    // that level, in the pad, the raft or the plate (ADR 0491).
+    let drawn_mm = body.tube.floor_z.map_or(last.along_mm, |floor_z| {
+        along_to_level_mm(body.tube.top, body.tube.direction, floor_z).min(last.along_mm)
+    });
     let end = body
         .meets_bottom
-        .map_or(last.along_mm, |(_, face_mm)| face_mm.min(last.along_mm));
+        .map_or(drawn_mm, |(_, face_mm)| face_mm.min(drawn_mm));
     let from_mm = match body.meets_top {
         Some(face) => match leaves(rings, body.tube.direction, face, (start, end), body.seat_mm) {
             Some(along) => along,

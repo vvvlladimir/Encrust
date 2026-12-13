@@ -153,6 +153,43 @@ fn branching(c: &mut Criterion) {
             )
         });
     });
+    let seated_placed = Placed::new(&seated, &seated_bvh, Transform::default());
+    let seated_trees = grow(&seated_tips, &seated_placed, Profiles::single(&profile));
+    println!(
+        "branching/40 mm ball, on the plate: {} tips on {} trunks, {:.3} mm3",
+        seated_tips.len(),
+        seated_trees.len(),
+        signed_volume(&mesh_trees(
+            &seated_trees,
+            &seated_placed,
+            Profiles::single(&profile)
+        )),
+    );
+    // As the window does it: the answers of the first growth kept for the second.
+    let mut seated_added = seated_tips.clone();
+    seated_added.push(*seated_tips.last().expect("a ball has an underside to hold"));
+    seated_added.last_mut().expect("just pushed").point = seated_tips.len();
+    c.bench_function("regrow/40 mm ball, on the plate, one tip added", |b| {
+        b.iter_batched(
+            || {
+                let kept = Clearances::default();
+                grow(
+                    &seated_tips,
+                    &seated_placed.remembering(&kept),
+                    Profiles::single(&profile),
+                );
+                kept
+            },
+            |kept| {
+                grow(
+                    &seated_added,
+                    &seated_placed.remembering(&kept),
+                    Profiles::single(&profile),
+                )
+            },
+            criterion::BatchSize::LargeInput,
+        );
+    });
 
     let merged = grow(
         &tips,

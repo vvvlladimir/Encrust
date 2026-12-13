@@ -61,12 +61,12 @@ itself would report the contact's own face at zero distance.
 
 Less than `MIN_PILLAR_HEIGHT_MM` (0.2 mm) of room means no column; exactly that much stands.
 A contact under the foot and that pillar runs its head straight down into the plate instead,
-whichever way its face leans: cut flat there,
-no foot, `in_plate` set (ADR 0427). A lone tip whose pillar is shorter than its head is drawn as
-one tube from its contact, with no joint at its neck, so nothing stands on it. A trunk leaning
-onto its foot ends where the low rim of its last ring is as deep in the pad as a straight
-one's. A point under the plate is kept — the model may move up —
-and the inspector reports standing against placed.
+whichever way its face leans: cut level there, no foot, `in_plate` set (ADR 0427). A lone tip
+whose pillar is shorter than its head is drawn as one tube from its contact, with no joint at
+its neck, so nothing stands on it. A trunk on the plate runs on until all of its last ring is
+under its foot's top less the bite, and is cut level there, so a leaning one meets pad, raft or
+plate all round (ADR 0491). A point under the plate is kept — the model may move up — and the
+inspector reports standing against placed.
 
 A front that cannot stand, nor lean within a merge's reach, searches further before it
 is run onto the model: out to where a 25 mm strut at the profile's lean ends, every
@@ -496,8 +496,8 @@ no gridded trunk is leant towards a neighbour.
 **Keeping out of the model.** Every body — each strut of a merge, the trunk under every
 landing — is swept as a beam of its own radius plus `clearance_mm` and tested with nine
 rays: its axis and eight on the ring (ADR 0077). A foot on the plate is tested from its
-middle out instead, 48 rays across the plate at three heights, so a toe standing inside
-it is found too (ADR 0327). A first hit on a back face is a body that set off inside
+middle out instead, 32 rays across the plate at three heights, so a toe standing inside
+it is found too (ADR 0327, 0492). A first hit on a back face is a body that set off inside
 the solid, which a forward ray otherwise reports as clear air out to the far wall. Where a
 body belongs in the surface it is exempt: the head at a tip is swept on its own (ADR
 0339), the top of a trunk under it bare, and a landing stops the beam `(radius + clearance) · tan(slope)` above the
@@ -766,8 +766,8 @@ its hierarchy, its placement and this patch — travel together as `Placed`.
 
 ## In the window
 
-The trees are grown and meshed on a worker, against the clearance answers the model kept
-from its last growth; until they land the supports drawn last stay, and slicing and the
+The trees are grown and meshed on a worker, against the clearance and pad answers the model
+kept from its last growth (ADR 0492); until they land the supports drawn last stay, and slicing and the
 preview wait (ADR 0342).
 Supports are drawn as a second mesh per object with an identity transform — they are
 already in plate coordinates — in a cooler, darker colour; a painted patch is drawn the

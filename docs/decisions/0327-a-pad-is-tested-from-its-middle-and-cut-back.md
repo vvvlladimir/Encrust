@@ -1,6 +1,6 @@
 # 0327. Test a pad from its middle out, and cut it back where it cannot move
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0492
 - **Date:** 2026-10-24
 
 ## Context

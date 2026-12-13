@@ -30,6 +30,9 @@ pub struct Tube {
     pub apex: Option<Vec3>,
     /// The pole of a rounded bottom, for a tube that ends at a joint.
     pub tail: Option<Vec3>,
+    /// Height of the level its lower end is cut on, mm: the top of its foot or raft less the
+    /// bite, or the plate (ADR 0491).
+    pub floor_z: Option<Scalar>,
 }
 
 /// A tube with nothing in it, for a strut of no length.
@@ -41,7 +44,24 @@ pub fn empty_tube(top: Vec3) -> Tube {
         sides: 3,
         apex: None,
         tail: None,
+        floor_z: None,
     }
+}
+
+/// How far past where its axis meets a level a tube running `direction` runs on for all of its
+/// last ring of `radius_mm` to be under that level, mm.
+pub fn under_level_mm(direction: Vec3, radius_mm: Scalar) -> Scalar {
+    radius_mm * direction.truncate().length() / descent(direction)
+}
+
+/// How far along a tube from `top` running `direction` its axis meets the level `floor_z`, mm.
+pub fn along_to_level_mm(top: Vec3, direction: Vec3, floor_z: Scalar) -> Scalar {
+    (top.z - floor_z) / descent(direction)
+}
+
+/// How much height a tube running `direction` loses per mm along it, kept off zero.
+pub fn descent(direction: Vec3) -> Scalar {
+    (-direction.z).max(Scalar::EPSILON)
 }
 
 /// The rings of a dome a tube of `radius_mm` starts under, down to its full width at the
@@ -167,6 +187,22 @@ pub fn sweep(mesh: &mut Mesh, tube: &Tube) {
             ring_at(last, facet + 1),
             ring_at(last, facet),
         ]);
+    }
+    cut_level(&mut mesh.vertices[first as usize..], tube);
+}
+
+/// Lays `tube`'s end, drawn as `vertices`, in its `floor_z`: each vertex under it slides back
+/// up the axis, staying on the wall, so the end is the wall's own section there.
+fn cut_level(vertices: &mut [Vec3], tube: &Tube) {
+    let Some(floor_z) = tube.floor_z else {
+        return;
+    };
+    let down = descent(tube.direction);
+    if down <= Scalar::EPSILON {
+        return;
+    }
+    for vertex in vertices.iter_mut().filter(|vertex| vertex.z < floor_z) {
+        *vertex -= tube.direction * ((floor_z - vertex.z) / down);
     }
 }
 
