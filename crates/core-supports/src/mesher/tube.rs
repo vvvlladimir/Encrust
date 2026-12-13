@@ -30,8 +30,8 @@ pub struct Tube {
     pub apex: Option<Vec3>,
     /// The pole of a rounded bottom, for a tube that ends at a joint.
     pub tail: Option<Vec3>,
-    /// Height of the level its lower end is cut on, mm: what runs below slides up its own
-    /// axis onto it, so a leaning end meets what it stands on all round (ADR 0488).
+    /// Height of the level its lower end is cut on, mm: the top of its foot or raft less the
+    /// bite, or the plate (ADR 0491).
     pub floor_z: Option<Scalar>,
 }
 
@@ -48,8 +48,8 @@ pub fn empty_tube(top: Vec3) -> Tube {
     }
 }
 
-/// How far past where its axis meets a level a tube running `direction` must go for its whole
-/// last ring of `radius_mm` to be under it, mm: the ring's high rim rides a radius times the tangent.
+/// How far past where its axis meets a level a tube running `direction` runs on for all of its
+/// last ring of `radius_mm` to be under that level, mm.
 pub fn under_level_mm(direction: Vec3, radius_mm: Scalar) -> Scalar {
     radius_mm * direction.truncate().length() / descent(direction)
 }
@@ -183,24 +183,21 @@ pub fn sweep(mesh: &mut Mesh, tube: &Tube) {
             ring_at(last, facet),
         ]);
     }
-    if let Some(floor_z) = tube.floor_z {
-        cut_level(
-            &mut mesh.vertices[first as usize..],
-            tube.direction,
-            floor_z,
-        );
-    }
+    cut_level(&mut mesh.vertices[first as usize..], tube);
 }
 
-/// Slides every vertex under `floor_z` back along `direction` onto it: on a straight run that
-/// keeps it on the tube's wall, so the end becomes the wall's own section at that level.
-fn cut_level(vertices: &mut [Vec3], direction: Vec3, floor_z: Scalar) {
-    let down = -direction.z;
-    if down < Scalar::EPSILON {
+/// Lays `tube`'s end, drawn as `vertices`, in its `floor_z`: each vertex under it slides back
+/// up the axis, staying on the wall, so the end is the wall's own section there.
+fn cut_level(vertices: &mut [Vec3], tube: &Tube) {
+    let Some(floor_z) = tube.floor_z else {
+        return;
+    };
+    let down = descent(tube.direction);
+    if down <= Scalar::EPSILON {
         return;
     }
     for vertex in vertices.iter_mut().filter(|vertex| vertex.z < floor_z) {
-        *vertex -= direction * ((floor_z - vertex.z) / down);
+        *vertex -= tube.direction * ((floor_z - vertex.z) / down);
     }
 }
 

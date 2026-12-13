@@ -1,4 +1,4 @@
-# 0488. End a leaning support level on what it stands on
+# 0491. End a leaning support level on what it stands on
 
 - **Status:** Proposed
 - **Date:** 2026-12-13
@@ -20,7 +20,8 @@ foot or raft less the bite, or the plate for a head run into it. The tube runs o
 whole last ring is under that level, a radius times the lean's tangent past its axis, and
 `sweep` slides every vertex under it back up its own axis onto it. On a straight run that keeps
 a vertex on the wall, so the end is the wall's own section, an ellipse lying in the level.
-The soundness check stops where the axis meets the level; nothing past it is drawn.
+The soundness check still runs to the end as unfolded: what it adds lies under the level,
+where no model is.
 
 A plumb trunk is cut where it ended before, so nothing changes for it.
 

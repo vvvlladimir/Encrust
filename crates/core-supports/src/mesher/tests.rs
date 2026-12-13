@@ -596,7 +596,7 @@ fn a_neck_shortened_over_the_plate_stops_where_the_body_begins() {
 #[test]
 fn a_low_trunk_leaning_onto_its_foot_ends_above_the_plate() {
     // A contact 2 mm up with its foot 1.5 mm aside on a 0.5 mm pad: the trunk leans about 40
-    // degrees, and its last ring, square to that lean, dips a radius times its sine.
+    // degrees, and its end must stay out of the plate.
     let mut profile = profile();
     profile.bottom.platform_thickness_mm = 0.5;
     let mut trees = column_on_plate(2.0, &profile);
@@ -613,21 +613,13 @@ fn a_low_trunk_leaning_onto_its_foot_ends_above_the_plate() {
     );
 }
 
-/// The vertices of the lower end of a lone tip at `contact` standing on `landing`, as drawn:
-/// its last ring and the centre of the disc closing it.
-fn lone_tip_end(contact: Vec3, landing: Landing, profile: &SupportProfile) -> Vec<Vec3> {
-    let tip = TreeNode {
-        position: contact,
-        radius_mm: profile.pillar_radius_mm(),
-        parent: None,
-        point: Some(0),
-        head: None,
-    };
-    let tree = SupportTree::new(vec![tip], 0, landing);
+/// The vertices of the lower end of `tree`'s trunk as drawn: its last ring and the centre of
+/// the disc closing it.
+fn trunk_end(tree: &SupportTree, profile: &SupportProfile) -> Vec<Vec3> {
     let model = Mesh::default();
     let bvh = core_geometry::Bvh::build(&model);
     let placed = Placed::new(&model, &bvh, Transform::default());
-    let trunk = bodies(&tree, Profiles::single(profile), &placed)
+    let trunk = bodies(tree, Profiles::single(profile), &placed)
         .pop()
         .expect("every tree has a trunk");
     let mut mesh = Mesh::default();
@@ -645,40 +637,44 @@ fn assert_level(end: &[Vec3], floor_z: Scalar) {
     }
 }
 
-/// A landing on the plate 1.5 mm aside from a contact 2 mm up, so a lone tip leans about 40°.
-fn aside_on_plate() -> (Vec3, Landing) {
-    let mut landing = Landing::on_part(Vec3::new(1.5, 0.0, 0.0));
-    landing.on_model = false;
-    (Vec3::new(0.0, 0.0, 2.0), landing)
+/// A lone tip 2 mm up with its foot dragged 1.5 mm aside, so it leans well past 45°.
+fn low_tip_leaning(profile: &SupportProfile) -> SupportTree {
+    let mut trees = column_on_plate(2.0, profile);
+    trees[0].move_landing(Vec3::new(11.5, 10.0, 0.0));
+    trees.remove(0)
 }
 
 #[test]
 fn a_low_leaning_head_ends_level_inside_its_pad() {
     let profile = profile();
-    let (contact, landing) = aside_on_plate();
     let floor_z = profile.footing_height_mm() * (1.0 - FOOT_BITE);
-    assert_level(&lone_tip_end(contact, landing, &profile), floor_z);
+    assert_level(&trunk_end(&low_tip_leaning(&profile), &profile), floor_z);
 }
 
 #[test]
 fn a_low_leaning_head_ends_level_inside_the_raft() {
     let mut profile = profile();
     profile.raft.enabled = true;
-    let (contact, landing) = aside_on_plate();
     let floor_z = profile.footing_height_mm() * (1.0 - FOOT_BITE);
-    assert_level(&lone_tip_end(contact, landing, &profile), floor_z);
+    assert_level(&trunk_end(&low_tip_leaning(&profile), &profile), floor_z);
 }
 
 #[test]
 fn a_leaning_head_run_into_the_plate_ends_level_on_it() {
+    // A head along a 45° face run into the plate at its neck, beside the contact.
     let profile = profile();
+    let tip = TreeNode {
+        position: Vec3::new(0.0, 0.0, 0.6),
+        radius_mm: profile.pillar_radius_mm(),
+        parent: None,
+        point: Some(0),
+        head: None,
+    };
     let mut landing = Landing::on_part(Vec3::new(0.6, 0.0, 0.0));
     landing.on_model = false;
     landing.in_plate = true;
-    assert_level(
-        &lone_tip_end(Vec3::new(0.0, 0.0, 0.6), landing, &profile),
-        0.0,
-    );
+    let tree = SupportTree::new(vec![tip], 0, landing);
+    assert_level(&trunk_end(&tree, &profile), 0.0);
 }
 
 #[test]

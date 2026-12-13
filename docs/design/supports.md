@@ -61,12 +61,12 @@ itself would report the contact's own face at zero distance.
 
 Less than `MIN_PILLAR_HEIGHT_MM` (0.2 mm) of room means no column; exactly that much stands.
 A contact under the foot and that pillar runs its head straight down into the plate instead,
-whichever way its face leans: cut level there,
-no foot, `in_plate` set (ADR 0427). A lone tip whose pillar is shorter than its head is drawn as
-one tube from its contact, with no joint at its neck, so nothing stands on it. A trunk on the
-plate runs on until all of its last ring is under its foot's top less the bite, and is cut level
-there, so a leaning one meets pad, raft or plate all round (ADR 0488). A point under the plate is kept — the model may move up —
-and the inspector reports standing against placed.
+whichever way its face leans: cut level there, no foot, `in_plate` set (ADR 0427). A lone tip
+whose pillar is shorter than its head is drawn as one tube from its contact, with no joint at
+its neck, so nothing stands on it. A trunk on the plate runs on until all of its last ring is
+under its foot's top less the bite, and is cut level there, so a leaning one meets pad, raft or
+plate all round (ADR 0491). A point under the plate is kept — the model may move up — and the
+inspector reports standing against placed.
 
 A front that cannot stand, nor lean within a merge's reach, searches further before it
 is run onto the model: out to where a 25 mm strut at the profile's lean ends, every
