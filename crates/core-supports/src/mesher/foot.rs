@@ -122,6 +122,7 @@ pub(super) fn foot(tree: &SupportTree, profile: &SupportProfile, style: Style) -
         sides: shape.sides(facets) as usize,
         apex: None,
         tail: None,
+        floor_z: None,
     })
 }
 
@@ -192,6 +193,7 @@ pub(super) fn flare(tree: &SupportTree, profile: &SupportProfile, style: Style) 
         sides: profile.facets as usize,
         apex: None,
         tail: None,
+        floor_z: None,
     })
 }
 

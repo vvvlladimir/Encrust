@@ -1,6 +1,6 @@
 use super::foot::trunk_bottom;
 use super::head::ground_normal;
-use super::tube::{RING_EPSILON_MM, Ring, Tube};
+use super::tube::{RING_EPSILON_MM, Ring, Tube, descent};
 use super::{Style, drawn, strut, trunk};
 use crate::clear::{Beam, clear};
 use crate::column::{SURFACE_EPSILON_MM, face_normal, seat_mm};
@@ -158,7 +158,8 @@ pub(super) fn body_clear(placed: &Placed, body: &Body) -> bool {
     let start = first.along_mm.max(0.0);
     let end = body
         .meets_bottom
-        .map_or(last.along_mm, |(_, face_mm)| face_mm.min(last.along_mm));
+        .map_or(last.along_mm, |(_, face_mm)| face_mm.min(last.along_mm))
+        .min(level_mm(&body.tube));
     let from_mm = match body.meets_top {
         Some(face) => match leaves(rings, body.tube.direction, face, (start, end), body.seat_mm) {
             Some(along) => along,
@@ -189,6 +190,13 @@ pub(super) fn body_clear(placed: &Placed, body: &Body) -> bool {
             to_radius_mm: (radius_at(rings, pair[1]) - GRAZE_MM).max(0.0),
         };
         pair[1] - pair[0] < RING_EPSILON_MM || clear(placed, &beam)
+    })
+}
+
+/// How far down its axis `tube` meets the level its end is cut on, mm; what runs past is not drawn.
+fn level_mm(tube: &Tube) -> Scalar {
+    tube.floor_z.map_or(Scalar::INFINITY, |floor_z| {
+        (tube.top.z - floor_z) / descent(tube.direction)
     })
 }
 

@@ -613,6 +613,74 @@ fn a_low_trunk_leaning_onto_its_foot_ends_above_the_plate() {
     );
 }
 
+/// The vertices of the lower end of a lone tip at `contact` standing on `landing`, as drawn:
+/// its last ring and the centre of the disc closing it.
+fn lone_tip_end(contact: Vec3, landing: Landing, profile: &SupportProfile) -> Vec<Vec3> {
+    let tip = TreeNode {
+        position: contact,
+        radius_mm: profile.pillar_radius_mm(),
+        parent: None,
+        point: Some(0),
+        head: None,
+    };
+    let tree = SupportTree::new(vec![tip], 0, landing);
+    let model = Mesh::default();
+    let bvh = core_geometry::Bvh::build(&model);
+    let placed = Placed::new(&model, &bvh, Transform::default());
+    let trunk = bodies(&tree, Profiles::single(profile), &placed)
+        .pop()
+        .expect("every tree has a trunk");
+    let mut mesh = Mesh::default();
+    sweep(&mut mesh, &trunk.tube);
+    let end = trunk.tube.sides + 1;
+    mesh.vertices.split_off(mesh.vertices.len() - end)
+}
+
+fn assert_level(end: &[Vec3], floor_z: Scalar) {
+    for vertex in end {
+        assert!(
+            (vertex.z - floor_z).abs() < 1e-3,
+            "the end lies flat {floor_z} mm up, all of it, got {vertex}"
+        );
+    }
+}
+
+/// A landing on the plate 1.5 mm aside from a contact 2 mm up, so a lone tip leans about 40°.
+fn aside_on_plate() -> (Vec3, Landing) {
+    let mut landing = Landing::on_part(Vec3::new(1.5, 0.0, 0.0));
+    landing.on_model = false;
+    (Vec3::new(0.0, 0.0, 2.0), landing)
+}
+
+#[test]
+fn a_low_leaning_head_ends_level_inside_its_pad() {
+    let profile = profile();
+    let (contact, landing) = aside_on_plate();
+    let floor_z = profile.footing_height_mm() * (1.0 - FOOT_BITE);
+    assert_level(&lone_tip_end(contact, landing, &profile), floor_z);
+}
+
+#[test]
+fn a_low_leaning_head_ends_level_inside_the_raft() {
+    let mut profile = profile();
+    profile.raft.enabled = true;
+    let (contact, landing) = aside_on_plate();
+    let floor_z = profile.footing_height_mm() * (1.0 - FOOT_BITE);
+    assert_level(&lone_tip_end(contact, landing, &profile), floor_z);
+}
+
+#[test]
+fn a_leaning_head_run_into_the_plate_ends_level_on_it() {
+    let profile = profile();
+    let mut landing = Landing::on_part(Vec3::new(0.6, 0.0, 0.0));
+    landing.on_model = false;
+    landing.in_plate = true;
+    assert_level(
+        &lone_tip_end(Vec3::new(0.0, 0.0, 0.6), landing, &profile),
+        0.0,
+    );
+}
+
 #[test]
 fn branching_uses_less_material_than_two_columns() {
     let profile = profile();

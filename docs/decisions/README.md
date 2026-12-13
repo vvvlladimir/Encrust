@@ -576,6 +576,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0485](0485-the-supports-panel-acts-on-what-is-picked.md) | The Supports panel acts on what is picked, never on the plate unasked | Proposed |
 | [0486](0486-a-hollow-is-kept-under-a-relief-or-a-label.md) | Keep a hollow as it was cut under a relief or a label | Proposed |
 | [0487](0487-a-combination-carries-the-hollows-it-keeps.md) | Carry the cavities of hollow models into what a combination makes | Proposed |
+| [0488](0488-a-leaning-support-ends-level-on-what-it-stands-on.md) | End a leaning support level on what it stands on | Proposed |
 
 ### Replaced outright
 
