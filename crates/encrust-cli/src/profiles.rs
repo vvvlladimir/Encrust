@@ -8,8 +8,8 @@ use core_engine::SupportPlan;
 use core_engine::project::{DrainState, HollowState};
 use core_format::OpenFile;
 use printer_profiles::{
-    Catalogue, ForeignResin, Kind, LimitBreach, MaterialProfile, PrinterProfile, Stray,
-    SupportProfile,
+    Catalogue, ForeignResin, Kind, LimitBreach, MaterialProfile, PrinterProfile, ProfileError,
+    Stray, SupportProfile,
 };
 use serde::Serialize;
 
@@ -233,6 +233,7 @@ pub fn show(id: &str, kind: Option<Kind>) -> Result<(Kind, String)> {
 /// Takes the profile file at `path` into the user's catalogue as `kind`, under an id of
 /// its own; a resin is set up on `printer`. Answers the new id.
 pub fn import(path: &Path, kind: Kind, printer: Option<&str>) -> Result<String> {
+    printer_profiles::check_import_file(kind, path)?;
     let text =
         std::fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
     if printer.is_some() && kind != Kind::Resin {
@@ -268,6 +269,13 @@ pub fn import_sliced(path: &Path, printer: Option<&str>) -> Result<(String, Stri
             "{} is a profile file; say what it holds with --kind",
             path.display()
         );
+    }
+    if !core_pipeline::reads_sliced_file(path) {
+        return Err(ProfileError::UnknownFormat {
+            path: path.to_owned(),
+            kind: Kind::Resin,
+        }
+        .into());
     }
     let file =
         std::fs::File::open(path).with_context(|| format!("cannot open {}", path.display()))?;

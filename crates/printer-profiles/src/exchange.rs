@@ -40,9 +40,16 @@ impl Catalogue {
         printer: Option<&str>,
     ) -> Result<String, ProfileError> {
         match kind {
-            Kind::Printer => self.import_printer(PrinterProfile::from_toml_str(text, path)?),
-            Kind::Resin => self.import_resin(MaterialProfile::from_toml_str(text, path)?, printer),
-            Kind::Support => self.import_support(SupportProfile::from_toml_str(text, path)?),
+            Kind::Printer => {
+                self.import_printer(read_as(kind, text, path, PrinterProfile::from_toml_str)?)
+            }
+            Kind::Resin => self.import_resin(
+                read_as(kind, text, path, MaterialProfile::from_toml_str)?,
+                printer,
+            ),
+            Kind::Support => {
+                self.import_support(read_as(kind, text, path, SupportProfile::from_toml_str)?)
+            }
             // No automatic profile is ever added, so none is taken in either; a recipe is
             // checked by `core-recipe` first and kept through `Catalogue::save_recipe`.
             Kind::Hollow | Kind::Drain | Kind::Auto | Kind::Recipe => Err(ProfileError::Unknown {
@@ -160,6 +167,42 @@ impl Catalogue {
                 id: id.to_owned(),
             })
     }
+}
+
+/// Refuses, before it is read, a file a profile of `kind` is not imported from: anything but
+/// the `.toml` Encrust writes. A resin's other sources are told apart before this.
+pub fn check_import_file(kind: Kind, path: &Path) -> Result<(), ProfileError> {
+    match path.extension().and_then(|extension| extension.to_str()) {
+        Some(extension) if extension.eq_ignore_ascii_case("toml") => Ok(()),
+        _ => Err(ProfileError::UnknownFormat {
+            path: path.to_owned(),
+            kind,
+        }),
+    }
+}
+
+/// `text` read by `read` as a profile of `kind`, or, where it is a printer or a resin
+/// instead, an error saying which.
+fn read_as<T>(
+    kind: Kind,
+    text: &str,
+    path: &Path,
+    read: fn(&str, &Path) -> Result<T, ProfileError>,
+) -> Result<T, ProfileError> {
+    read(text, path).map_err(|error| {
+        let holds = if PrinterProfile::from_toml_str(text, path).is_ok() {
+            Kind::Printer
+        } else if MaterialProfile::from_toml_str(text, path).is_ok() {
+            Kind::Resin
+        } else {
+            return error;
+        };
+        ProfileError::WrongKind {
+            path: path.to_owned(),
+            holds,
+            wanted: kind,
+        }
+    })
 }
 
 /// The file stem `name` makes, numbered past the ones `taken` already claims.

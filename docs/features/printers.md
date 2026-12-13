@@ -74,6 +74,8 @@ encrypted profile, and a bundle of several materials in one file, cannot be read
   nothing replaces, is deleted with them after a question that names it. The note can be
   put away for the session; it comes back if another file breaks.
 - Export and import any profile as a file. An import never overwrites one you already have.
+  A file Encrust cannot read is refused with what that profile is imported from, and a
+  printer imported as a resin, or the other way round, is named for what it holds.
 - Profile forms have undo.
 - A project names its printer and resin by id, so it opens with your own profiles. When you
   have its printer among your machines, the plate, the layers and the send target all switch

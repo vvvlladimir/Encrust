@@ -232,6 +232,58 @@ fn a_file_that_is_not_a_profile_is_refused() {
 }
 
 #[test]
+fn a_file_not_written_as_toml_is_refused_before_it_is_read() {
+    let refused = check_import_file(Kind::Printer, Path::new("machines.bin"));
+    assert!(
+        matches!(
+            refused,
+            Err(ProfileError::UnknownFormat {
+                kind: Kind::Printer,
+                ..
+            })
+        ),
+        "{refused:?}"
+    );
+    assert!(check_import_file(Kind::Resin, Path::new("grey.TOML")).is_ok());
+}
+
+#[test]
+fn a_profile_of_the_other_kind_is_named_for_what_it_holds() {
+    let mut catalogue = writable("other-kind");
+    let resin = MaterialProfile::default()
+        .to_toml_string(Path::new("grey.toml"))
+        .expect("the default resin writes out");
+    let printer = catalogue
+        .export(Kind::Printer, SATURN)
+        .expect("the Saturn ships");
+
+    let as_printer = catalogue.import(Kind::Printer, &resin, Path::new("grey.toml"), None);
+    assert!(
+        matches!(
+            as_printer,
+            Err(ProfileError::WrongKind {
+                holds: Kind::Resin,
+                wanted: Kind::Printer,
+                ..
+            })
+        ),
+        "{as_printer:?}"
+    );
+    let as_resin = catalogue.import(Kind::Resin, &printer, Path::new("saturn.toml"), None);
+    assert!(
+        matches!(
+            as_resin,
+            Err(ProfileError::WrongKind {
+                holds: Kind::Printer,
+                wanted: Kind::Resin,
+                ..
+            })
+        ),
+        "{as_resin:?}"
+    );
+}
+
+#[test]
 fn exporting_what_is_not_there_names_it() {
     let catalogue = writable("missing");
     let missing = catalogue.export(Kind::Hollow, "nothing");

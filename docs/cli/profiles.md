@@ -45,6 +45,9 @@ without one needs `--printer ID`. Where each value comes from is in
 encrust profiles import "My resin.cfgx"
 ```
 
+Any other file is refused with what the profile is imported from; a `.toml` given the wrong
+`--kind` is refused naming the kind it holds.
+
 `profiles new-resin` makes a resin of yours from the numbers on its bottle or its maker's
 page, set up on one printer, as the window's **New resin** does: `--printer ID`, `--name`,
 `--exposure S`, `--bottom-exposure S` and `--bottom-layers N`, and where stated

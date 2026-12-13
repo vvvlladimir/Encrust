@@ -31,14 +31,14 @@ pub fn import_file(
         foreign_resin(catalogue, file, printer)
     } else if kind == Kind::Resin && core_pipeline::reads_sliced_file(path) {
         resin_of_sliced(catalogue, file, printer)
-    } else if kind == Kind::Recipe {
-        file.text()
-            .map_err(anyhow::Error::new)
-            .and_then(|text| import_recipe(catalogue, &text))
     } else {
-        file.text()
+        printer_profiles::check_import_file(kind, path)
             .map_err(anyhow::Error::new)
-            .and_then(|text| Ok(import(catalogue, kind, &text, path, printer)?))
+            .and_then(|()| Ok(file.text()?))
+            .and_then(|text| match kind {
+                Kind::Recipe => import_recipe(catalogue, &text),
+                _ => Ok(import(catalogue, kind, &text, path, printer)?),
+            })
     }
     .with_context(|| tr!("exchange-cannot-import", path = path.display().to_string()));
     let done = tr!("exchange-imported", path = path.display().to_string());

@@ -6,7 +6,7 @@ mod material_ini;
 
 use std::path::Path;
 
-use crate::{MaterialProfile, ProfileError};
+use crate::{Kind, MaterialProfile, ProfileError};
 
 /// A resin another program exported, and the machine it was set up for there.
 #[derive(Debug, Clone, PartialEq)]
@@ -20,6 +20,9 @@ pub struct ForeignResin {
 }
 
 impl ForeignResin {
+    /// The extensions of the profiles this reads.
+    pub const EXTENSIONS: [&str; 2] = ["cfgx", "ini"];
+
     /// Whether `path` is named as a profile this reads: a `.cfgx` or an `.ini`.
     pub fn reads(path: &Path) -> bool {
         Format::of(path).is_some()
@@ -34,6 +37,7 @@ impl ForeignResin {
             None => {
                 return Err(ProfileError::UnknownFormat {
                     path: path.to_owned(),
+                    kind: Kind::Resin,
                 });
             }
         };
@@ -66,4 +70,17 @@ impl Format {
 fn named(name: &str) -> Option<String> {
     let name = name.trim();
     (!name.is_empty()).then(|| name.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_extension_it_names_is_one_it_reads() {
+        for extension in ForeignResin::EXTENSIONS {
+            let name = format!("resin.{extension}");
+            assert!(ForeignResin::reads(Path::new(&name)), "{name}");
+        }
+    }
 }

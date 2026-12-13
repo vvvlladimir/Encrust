@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use crate::Kind;
+
 /// Why a profile could not be loaded.
 #[derive(Debug, thiserror::Error)]
 pub enum ProfileError {
@@ -24,8 +26,15 @@ pub enum ProfileError {
         source: serde_json::Error,
     },
 
-    #[error("{path} is not a resin profile this can read: use a .cfgx or an .ini")]
-    UnknownFormat { path: PathBuf },
+    #[error("{path} is not a file Encrust can import as a {}: {}", kind.label(), imported_from(*kind))]
+    UnknownFormat { path: PathBuf, kind: Kind },
+
+    #[error("{path} holds a {}, not a {}: import it as a {0}", holds.label(), wanted.label())]
+    WrongKind {
+        path: PathBuf,
+        holds: Kind,
+        wanted: Kind,
+    },
 
     #[error("{path} states no {key}, so it holds no resin")]
     MissingSetting { path: PathBuf, key: &'static str },
@@ -103,4 +112,18 @@ pub enum ProfileError {
         #[source]
         source: serde_json::Error,
     },
+}
+
+/// What a profile of `kind` is imported from, as the refusal of any other file says it.
+fn imported_from(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Printer => {
+            "a printer comes from a .toml Encrust exported, or is picked from the printers it ships"
+        }
+        Kind::Resin => {
+            "a resin comes from a .toml Encrust exported, a .cfgx or .ini resin profile, or a \
+             sliced file printed with it"
+        }
+        _ => "it comes from a .toml Encrust exported",
+    }
 }

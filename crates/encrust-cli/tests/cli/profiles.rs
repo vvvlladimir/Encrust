@@ -393,6 +393,26 @@ fn a_profile_file_without_a_kind_is_told_to_say_what_it_holds() {
     assert!(stderr(&refused).contains("--kind"), "{}", stderr(&refused));
 }
 
+#[test]
+fn a_file_of_no_format_encrust_reads_is_refused_for_what_it_was_imported_as() {
+    let dir = resin_dir("import-unknown");
+    let file = dir.join("machines.bin");
+    std::fs::write(&file, [0x93, 0x01, 0xff]).expect("the directory is writable");
+    let path = file.to_str().unwrap();
+
+    let resin = encrust_with_profiles(&dir, &["profiles", "import", path]);
+    assert_eq!(resin.status.code(), Some(1));
+    assert!(stderr(&resin).contains("as a resin"), "{}", stderr(&resin));
+
+    let printer = encrust_with_profiles(&dir, &["profiles", "import", "--kind=printer", path]);
+    assert_eq!(printer.status.code(), Some(1));
+    assert!(
+        stderr(&printer).contains("as a printer"),
+        "{}",
+        stderr(&printer)
+    );
+}
+
 fn foreign_resin(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../printer-profiles/tests/fixtures")

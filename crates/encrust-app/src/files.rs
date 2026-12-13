@@ -87,11 +87,13 @@ impl Handed {
     }
 }
 
+/// A resin's own file: ours, or one another program exported.
+const RESIN_FILES: [&str; 1 + printer_profiles::ForeignResin::EXTENSIONS.len()] =
+    joined(["toml"], printer_profiles::ForeignResin::EXTENSIONS);
+
 /// What a resin is taken from: its own file, or any sliced file a reader claims.
-const RESIN_SOURCES: [&str; 17] = [
-    "toml", "cfgx", "ini", "goo", "ctb", "cbddlp", "photon", "pwmx", "pwmo", "pwms", "pws", "sl1",
-    "sl1s", "zip", "cxdlp", "svgx", "cws",
-];
+const RESIN_SOURCES: [&str; RESIN_FILES.len() + crate::sliced::EXTENSIONS.len()] =
+    joined(RESIN_FILES, crate::sliced::EXTENSIONS);
 
 /// What a dialog is asking for, which is also where its answer goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -379,6 +381,17 @@ mod tests {
                 core_pipeline::reads_sliced_file(Path::new(&name)),
                 "{name} is offered, so a reader must claim it"
             );
+        }
+    }
+
+    #[test]
+    fn every_container_a_reader_claims_gives_its_resin() {
+        for extension in crate::sliced::EXTENSIONS {
+            let name = format!("resin.{extension}");
+            assert!(Wanted::ResinProfile.takes(Path::new(&name)), "{name}");
+        }
+        for name in ["resin.toml", "resin.cfgx", "resin.ini"] {
+            assert!(Wanted::ResinProfile.takes(Path::new(name)), "{name}");
         }
     }
 
