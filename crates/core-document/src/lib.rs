@@ -33,8 +33,8 @@ pub use combine::{Made, combined, combined_hollow};
 pub use cut::{CutAsked, CutModel, axis_normal, cut, joinable_cut, pieces};
 pub use document::{Document, ImportedModel};
 pub use drain::{
-    SearchAsked, channel_in, drains_proven, hole_near, holes_in_raft, numbered_beside, plate_under,
-    plugs_asked, plugs_renumbered, plugs_still_holding, spaced_plugs,
+    PlugsLaidOut, PlugsPlate, SearchAsked, channel_in, drains_proven, hole_near, holes_in_raft,
+    lay_plugs, plate_under, plugs_asked, plugs_holding,
 };
 pub use error::ApplyError;
 pub use hollow::{

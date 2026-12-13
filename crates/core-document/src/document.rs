@@ -22,9 +22,6 @@ pub struct ImportedModel {
     pub summary: Summary,
 }
 
-/// Each object an edit made, with what it is to the one it came from.
-type Added = Vec<(ObjectId, Role)>;
-
 /// The plate as `.encrust` holds it, every object with an id of its own.
 #[derive(Debug, Clone)]
 pub struct Document {

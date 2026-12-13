@@ -271,16 +271,20 @@ fn a_plug_with_no_room_on_the_plate_is_said_to_have_none() {
 #[test]
 fn a_plug_is_numbered_after_its_hole_when_an_earlier_one_has_none() {
     let (mut scene, id, _) = a_block_with_holes(&[3.0, 7.0]);
-    let holes = scene.get(id).expect("the block").hollow.cut().0.to_vec();
+    let wanted = PlugsLaid {
+        holes: scene.get(id).expect("the block").hollow.cut().0.to_vec(),
+        ..PlugsLaid::default()
+    };
     let made = [Mesh::default(), cuboid(Vec3::ZERO, Vec3::ONE)];
     let kept = [None, None];
     replace(
         &mut scene,
         id,
-        (&holes, &kept),
+        (&wanted, &kept),
         &made,
         PlateArea::whole(Vec2::new(200.0, 120.0)),
-    );
+    )
+    .expect("the block stands");
 
     let plugs = plugs_of(&scene, id);
     assert_eq!(plugs.len(), 1, "the empty plug is not laid");

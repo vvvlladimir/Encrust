@@ -19,10 +19,12 @@ were cut for.
   plugs were last cut for (`core_engine::project::PlugsLaid`). It is written only when known;
   a file without it reads as unknown, and the next `Plugs` edit cuts every plug again. The
   manifest version stays 7, as an absent field reads as before.
-- `core_document::plugs_asked` says what a model asks for now, and `plugs_still_holding` which
-  standing plug answers each hole, by `core_volume::plugs_kept`. The window and the `Plugs`
-  edit both call them. The edit keeps a plug that still holds where it stands, renumbered after
-  its hole, cuts only the rest, lays those on free room, and records what they were cut for.
+- `core_document::plugs_asked` says what a model asks for now, and `plugs_holding` which
+  standing plug answers each hole, by `core_volume::plugs_kept`. `lay_plugs` keeps a plug that
+  still holds where it stands, renumbered after its hole, takes off the rest, lays those cut
+  again on free room of the model's own plate, and records what they were cut for.
+- Both doors call these on a `PlugsPlate`, the trait of what holds the plugs, as ADR 0489 does
+  for placing: the document for the `Plugs` edit, the window's scene for its background cut.
 - The window writes its record into the project it saves and opens a project as before: the
   plugs standing are the ones it has (ADR 0313).
 - A copy of a model has no record, as it has no plugs.

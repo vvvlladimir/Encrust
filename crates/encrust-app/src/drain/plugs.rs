@@ -1,6 +1,6 @@
 use std::sync::{Arc, Weak};
 
-use core_document::plugs_asked;
+use core_document::{plugs_asked, plugs_holding};
 use core_engine::project::PlugsLaid;
 use core_geometry::{Mesh, Scalar};
 use core_plate::PlateArea;
@@ -13,7 +13,7 @@ use crate::job::{PlugsJob, PlugsRequest, spawn_plugs};
 use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::status::Status;
 
-use kept::{replace, still_holding};
+use plate::replace;
 
 /// The plugs being cut for one model, and what they are cut for.
 #[derive(Debug)]
@@ -179,7 +179,7 @@ impl DrainTool {
             .take_if(|read| read.model == id && read.mesh.as_ptr() == Arc::as_ptr(&object.mesh))
             .map(|read| read.source);
         let read = reads.of(&object.mesh);
-        let kept = still_holding(scene, object, &wanted);
+        let kept = plugs_holding(scene, id, object.plugs_laid.as_ref(), &wanted);
         let job = spawn_plugs(PlugsRequest {
             read: Arc::clone(&read),
             bvh: Arc::clone(&object.bvh),
@@ -239,8 +239,15 @@ impl DrainTool {
         let id = ended.model;
         match &ended.made {
             Ok(made) => {
-                let asked = (&ended.wanted.holes[..], &ended.kept[..]);
-                let crowded = replace(scene, id, asked, &made.meshes, area);
+                let asked = (&ended.wanted, &ended.kept[..]);
+                let crowded = match replace(scene, id, asked, &made.meshes, area) {
+                    Ok(crowded) => crowded,
+                    Err(error) => {
+                        let error = anyhow::Error::new(error).context(tr!("drain-plugs-failed"));
+                        *status = Status::failed(&error);
+                        0
+                    }
+                };
                 let notes: Vec<String> = [
                     (
                         made.sampled,
@@ -317,7 +324,7 @@ fn take_away(scene: &mut Scene, id: ObjectId) {
     scene.select_many(&selection);
 }
 
-mod kept;
+mod plate;
 mod ready;
 
 pub use ready::land_ended;

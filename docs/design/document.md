@@ -167,11 +167,12 @@ found and chose, which `--json` lists.
 adds one channel to its `ModelHollow`, as `--channel` lays it (`Report::Channelled`).
 
 `Plugs { object, gap_mm, plate_mm, low_mm }` keeps each plug laid before that still holds
-(`plugs_still_holding` against the object's `plugs_laid`, ADR 0490), renumbered after its hole,
+(`plugs_holding` against the object's `plugs_laid`, ADR 0490), renumbered after its hole,
 and cuts one for each other hole as it is cut, the CLI's `--drain-plugs` call. The new ones are
 objects named by `Role::Plug(n)` and marked `plug_of` it, in a row past its right-hand side
-(`laid_beside`), or with `plate_mm` at the nearest free spot of that area (`spaced_plugs`), as
-the window's tool lays them; `removed` names the plugs that no longer hold (`Report::Plugged`). `gap_mm` is the final gap in plate mm,
+(`laid_beside`), or with `plate_mm` at the nearest free spot of that area on its own plate, by
+`lay_plugs`, which the window's tool calls on its scene through `PlugsPlate`; `removed` names
+the plugs that no longer hold (`Report::Plugged`). `gap_mm` is the final gap in plate mm,
 no resin drift added or taken off here; the window stores the gap plus its resin's drift, which
 its tool takes off again, and `edits_of` takes the drift off the default (ADR 0457). The window
 starts its plugs job. The search reads the analysis step (ADR 0457).

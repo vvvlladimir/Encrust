@@ -143,11 +143,12 @@ pub(crate) fn room_of(plate: &BuildPlate, clearance_mm: Scalar) -> Room {
     }
 }
 
-/// What the models on plate `number` cover with their supports and rafts, as packing sees it;
-/// a model that covers nothing is left out.
-pub(crate) fn footprints_on(scene: &Scene, number: u32) -> Vec<Footprint> {
+/// What the models on plate `number` but `leaving` cover with their supports and rafts, as
+/// packing sees it; a model that covers nothing is left out.
+pub(crate) fn footprints_on(scene: &Scene, number: u32, leaving: &[ObjectId]) -> Vec<Footprint> {
     let cell_mm = ArrangeSettings::default().cell_mm;
     (scene.printable(number))
+        .filter(|object| !leaving.contains(&object.id))
         .filter_map(|object| footprint_of(&standing_of(object), cell_mm))
         .collect()
 }
