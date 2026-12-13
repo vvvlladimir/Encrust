@@ -610,6 +610,24 @@ fn an_arrange_of_a_model_with_no_surface_is_refused() {
 }
 
 #[test]
+fn a_copy_of_a_model_with_no_surface_is_refused_as_the_command_line_refuses_it() {
+    let file = scratch("copy-empty");
+    let mut bench = Bench::new(file.clone());
+    let mesh = core_geometry::Mesh::default();
+    let summary = ImportSummary::made(diagnose(&mesh));
+    let imported = Imported::new("none", Arc::new(mesh), Transform::default(), summary);
+    let id = bench.doc.scene.insert(imported);
+    bench.run_to_end();
+    let version = bench.doc.history.plate_version();
+    let copy = json!({"base_version": version,
+        "apply": [{"edit": "copy", "object": id.0, "plate_mm": [100.0, 100.0]}]});
+
+    let reply = bench.hand_over_running(&file, asking(&file, copy));
+
+    assert_eq!(reply["applied"], false, "{reply}");
+}
+
+#[test]
 fn supports_at_a_point_alone_stand_one_contact_on_the_surface_and_keep_the_id() {
     let file = scratch("supports-at");
     let mut bench = Bench::new(file.clone());

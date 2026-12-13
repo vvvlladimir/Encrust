@@ -22,9 +22,6 @@ pub struct ImportedModel {
     pub summary: Summary,
 }
 
-/// Each object an edit made, with what it is to the one it came from.
-type Added = Vec<(ObjectId, Role)>;
-
 /// The plate as `.encrust` holds it, every object with an id of its own.
 #[derive(Debug, Clone)]
 pub struct Document {
@@ -138,11 +135,29 @@ impl Document {
 
     /// Every object of the active plate that is not hidden, in plate order.
     pub fn printable(&self) -> Vec<ObjectId> {
-        let active = self.project.manifest.active_plate;
+        self.printable_on(self.project.manifest.active_plate)
+    }
+
+    /// Every object of plate `plate` that is not hidden, in plate order.
+    pub fn printable_on(&self, plate: u32) -> Vec<ObjectId> {
         (self.project.manifest.objects.iter())
-            .filter(|object| object.visible && object.plate == active)
+            .filter(|object| object.visible && object.plate == plate)
             .map(|object| object.id)
             .collect()
+    }
+
+    /// How many plates the document holds: those named, and every one an object stands on.
+    pub fn plate_count(&self) -> u32 {
+        let manifest = &self.project.manifest;
+        let named = u32::try_from(manifest.plates.len()).unwrap_or(u32::MAX);
+        (manifest.objects.iter())
+            .map(|object| object.plate + 1)
+            .fold(named.max(manifest.active_plate + 1), u32::max)
+    }
+
+    /// The plate being edited.
+    pub fn active_plate(&self) -> u32 {
+        self.project.manifest.active_plate
     }
 
     /// Puts `pieces` where object `id` stood, on its plate, each a new object named after
@@ -182,7 +197,7 @@ impl Document {
     }
 
     /// Gives object `id` the surface `mesh`, taking off its supports, cavity and painted
-    /// regions; its plugs stay. Nothing changes when `id` is not on the plate.
+    /// regions; its plugs stand but are cut again when next asked for.
     pub(crate) fn reshape(&mut self, id: ObjectId, mesh: Mesh) {
         let Some(index) = self.index_of(id) else {
             return;
@@ -193,6 +208,7 @@ impl Document {
         state.hollow = ObjectHollowState::default();
         state.relief_painted = Region::default();
         state.shown_painted = Region::default();
+        state.plugs_laid = None;
         self.project.models[index] = ModelMeshes {
             source: Arc::new(mesh),
             shell: None,
@@ -303,51 +319,6 @@ impl Document {
         }
     }
 
-    /// Lays `plugs` (plate coordinates) as new objects on `id`'s plate in place of those laid
-    /// before; answers their ids and those taken off, or `None` if `id` is not on the plate.
-    pub(crate) fn lay_plugs(
-        &mut self,
-        id: ObjectId,
-        plugs: Vec<Piece>,
-    ) -> Option<(Vec<ObjectId>, Added)> {
-        self.index_of(id)?;
-        let removed = self.take_plugs_of(id);
-        let index = self.index_of(id)?;
-        let old = self.project.manifest.objects[index].clone();
-        let mut added = Vec::with_capacity(plugs.len());
-        for piece in plugs {
-            let plug = ObjectId(self.next_id);
-            self.next_id += 1;
-            added.push((plug, piece.role));
-            let mut state = new_object(plug, &old, &piece);
-            state.plug_of = u32::try_from(index).ok();
-            let meshes = ModelMeshes {
-                source: Arc::new(piece.mesh),
-                shell: None,
-            };
-            let end = self.project.manifest.objects.len();
-            self.put_at(end, state, meshes);
-        }
-        Some((removed, added))
-    }
-
-    /// Takes the plugs laid for object `id` off the plate, answering their ids.
-    pub(crate) fn take_plugs_of(&mut self, id: ObjectId) -> Vec<ObjectId> {
-        let named = self
-            .index_of(id)
-            .and_then(|index| u32::try_from(index).ok());
-        let plugs: Vec<ObjectId> = (self.project.manifest.objects.iter())
-            .filter(|object| object.plug_of.is_some() && object.plug_of == named)
-            .map(|object| object.id)
-            .collect();
-        for plug in &plugs {
-            if let Some(index) = self.index_of(*plug) {
-                self.take_at(index);
-            }
-        }
-        plugs
-    }
-
     /// Puts a copy of object `id` and its meshes right after it under a new id, `changed`
     /// first; answers the new id, or `None` when `id` is not on the plate.
     pub(crate) fn copy_after(
@@ -359,6 +330,7 @@ impl Document {
         let mut state = self.project.manifest.objects[index].clone();
         let meshes = self.project.models[index].clone();
         state.id = ObjectId(self.next_id);
+        state.plugs_laid = None;
         self.next_id += 1;
         changed(&mut state);
         let copy = state.id;
@@ -454,10 +426,13 @@ fn bare_object(
         own_supports: Vec::new(),
         own_raft: None,
         plug_of: None,
+        plugs_laid: None,
         relief_painted: Region::default(),
         shown_painted: Region::default(),
     }
 }
+
+mod plugs;
 
 #[cfg(test)]
 mod tests;

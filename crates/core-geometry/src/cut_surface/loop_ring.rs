@@ -61,7 +61,8 @@ impl LoopRing {
         }
         let centre = corners.iter().sum::<Vec3>() / count as Scalar;
         let area = loop_vector_area(&corners);
-        if area.length() < FLAT_SHARE * perimeter * perimeter {
+        // Points that all fall together have no perimeter, and no area to compare with it.
+        if perimeter <= 0.0 || area.length() < FLAT_SHARE * perimeter * perimeter {
             return Err(CutLineError::FlatLoop);
         }
         let mut normal = area.normalize();

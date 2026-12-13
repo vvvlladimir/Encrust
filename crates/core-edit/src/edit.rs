@@ -8,7 +8,7 @@ use core_volume::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::PartCuts;
+use crate::{PartCuts, Room};
 use std::path::PathBuf;
 
 /// The supports profile that sizes each support by what it holds, as `--supports auto`.
@@ -216,12 +216,48 @@ pub enum Edit {
     /// Spreads every printable object of the active plate, with its supports, `clearance_mm`
     /// apart over the usable area, turning one no slide fits as the window does.
     Arrange {
-        /// The usable area's corner: the plate less its inset, mm.
+        #[serde(flatten)]
+        room: Room,
+    },
+    /// Stands each of `objects` on the free room nearest it, the rest staying, as the window
+    /// lands an import or a copy (ADR 0489).
+    MakeRoom {
+        objects: Vec<ObjectId>,
+        /// Objects not on the plate yet, which neither move nor stand in the way.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        unplaced: Vec<ObjectId>,
+        #[serde(flatten)]
+        room: Room,
+    },
+    /// Moves only what stands past the usable area or meets another, the least it takes, else
+    /// packs the plate, as the window's Move to free space does.
+    ClearTheWay {
+        #[serde(flatten)]
+        room: Room,
+    },
+    /// Brings what each plate stands past the usable area back onto it, each to the free room
+    /// nearest, the rest staying, as the window does when the printer changes.
+    OntoThePlate {
+        #[serde(flatten)]
+        room: Room,
+    },
+    /// Puts a copy of `object` beside it, mirrored across `mirror` where set, then on the free
+    /// room nearest, as the window's Duplicate and mirrored copy do.
+    Copy {
+        object: ObjectId,
         #[serde(default)]
-        low_mm: [Scalar; 2],
-        /// The usable area's size from `low_mm`, mm.
-        plate_mm: [Scalar; 2],
-        clearance_mm: Scalar,
+        mirror: Option<Axis>,
+        #[serde(flatten)]
+        room: Room,
+    },
+    /// Lays `columns` by `rows` cells of `object` with its supports, it in the first, as the
+    /// window's Array does.
+    Array {
+        object: ObjectId,
+        columns: usize,
+        rows: usize,
+        #[serde(flatten)]
+        room: Room,
     },
     /// Stands `object` the way it prints best for `goal`, the `pick`th best from 0, on the
     /// usable area `plate_mm` across from `low_mm` as `Arrange` takes them.
@@ -293,8 +329,10 @@ impl Edit {
     /// The object the edit acts on, a combination's first; `None` for an arrange of the plate.
     pub fn object(&self) -> Option<ObjectId> {
         match self {
-            Self::Combine { objects, .. } => objects.first().copied(),
-            Self::Arrange { .. } => None,
+            Self::Combine { objects, .. } | Self::MakeRoom { objects, .. } => {
+                objects.first().copied()
+            }
+            Self::Arrange { .. } | Self::ClearTheWay { .. } | Self::OntoThePlate { .. } => None,
             Self::Cut { object, .. }
             | Self::CutAlong { object, .. }
             | Self::Parts { object, .. }
@@ -303,6 +341,8 @@ impl Edit {
             | Self::Scale { object, .. }
             | Self::Delete { object }
             | Self::Duplicate { object, .. }
+            | Self::Copy { object, .. }
+            | Self::Array { object, .. }
             | Self::Mirror { object, .. }
             | Self::Split { object, .. }
             | Self::PartOff { object, .. }
@@ -317,6 +357,19 @@ impl Edit {
             | Self::Orient { object, .. }
             | Self::Supports { object, .. }
             | Self::MergeSupports { object, .. } => Some(*object),
+        }
+    }
+
+    /// The usable area and clearance a placing edit works in; `None` for every other edit.
+    pub fn room(&self) -> Option<Room> {
+        match *self {
+            Self::Arrange { room }
+            | Self::MakeRoom { room, .. }
+            | Self::ClearTheWay { room }
+            | Self::OntoThePlate { room }
+            | Self::Copy { room, .. }
+            | Self::Array { room, .. } => Some(room),
+            _ => None,
         }
     }
 }

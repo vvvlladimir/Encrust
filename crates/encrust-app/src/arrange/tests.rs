@@ -9,13 +9,7 @@ fn cuboid(size: Vec3) -> Mesh {
 }
 
 fn plate() -> BuildPlate {
-    BuildPlate {
-        name: None,
-        x_mm: 150.0,
-        y_mm: 80.0,
-        z_mm: 165.0,
-        ..BuildPlate::default()
-    }
+    crate::scene::fixtures::plate_150_by_80()
 }
 
 /// Three boxes stacked on the same spot, which is what dropping three files gives.
@@ -142,7 +136,7 @@ fn an_empty_plate_is_not_a_failure() {
 }
 
 #[test]
-fn a_model_too_big_for_the_plate_is_reported_rather_than_moved() {
+fn a_model_too_big_for_the_plate_is_reported_and_set_aside_past_it() {
     let mut scene = Scene::default();
     let mesh = Arc::new(cuboid(Vec3::new(300.0, 20.0, 10.0)));
     scene.insert(Imported::new(
@@ -163,7 +157,13 @@ fn a_model_too_big_for_the_plate_is_reported_rather_than_moved() {
 
     let status = arrange_plate(&mut scene, &plate(), 3.0);
     assert!(!status.is_error(), "not fitting is news, not a failure");
-    assert_eq!(scene.objects()[0].transform.translation, Vec3::ZERO);
+    let bounds = scene.objects()[0]
+        .world_bounds()
+        .expect("a slab has bounds");
+    assert!(
+        bounds.mins.x >= 150.0,
+        "past the 150 mm plate's right edge, got {bounds:?}"
+    );
 }
 
 #[test]
@@ -172,11 +172,8 @@ fn clearing_the_way_moves_what_is_past_the_plate_and_leaves_the_rest() {
         (Vec3::new(20.0, 20.0, 0.0), Vec3::new(40.0, 40.0, 10.0)),
         (Vec3::new(140.0, 20.0, 0.0), Vec3::new(160.0, 40.0, 10.0)),
     ]);
-    let plate = BuildPlate {
-        name: Some("a printer".to_owned()),
-        ..BuildPlate::default()
-    };
-    let status = clear_the_way(&mut scene, &plate, &[], 3.0);
+    let plate = printer_plate();
+    let status = clear_the_way(&mut scene, &plate, Some(Vec::new()), 3.0);
     assert!(!status.is_error());
     let bounds: Vec<Aabb> = scene
         .objects()
@@ -202,7 +199,12 @@ fn clearing_the_way_parts_a_meeting_by_moving_one_model() {
         (Vec3::new(45.0, 25.0, 0.0), Vec3::new(55.0, 35.0, 10.0)),
     ]);
     let ids: Vec<ObjectId> = scene.objects().iter().map(|object| object.id).collect();
-    clear_the_way(&mut scene, &BuildPlate::default(), &[[ids[0], ids[1]]], 3.0);
+    clear_the_way(
+        &mut scene,
+        &BuildPlate::default(),
+        Some(vec![[ids[0], ids[1]]]),
+        3.0,
+    );
     let bounds: Vec<Aabb> = scene
         .objects()
         .iter()
@@ -224,7 +226,7 @@ fn clearing_the_way_parts_a_meeting_by_moving_one_model() {
 fn printer_plate() -> BuildPlate {
     BuildPlate {
         name: Some("a printer".to_owned()),
-        ..BuildPlate::default()
+        ..plate()
     }
 }
 
@@ -243,7 +245,7 @@ fn clearing_the_way_turns_a_model_deeper_than_the_plate_onto_it() {
         Vec3::new(40.0, 90.0, 10.0),
     )]);
     let plate = printer_plate();
-    let status = clear_the_way(&mut scene, &plate, &[], 3.0);
+    let status = clear_the_way(&mut scene, &plate, Some(Vec::new()), 3.0);
     let object = &scene.objects()[0];
     let bounds = object.world_bounds().expect("a box has bounds");
     assert!(inside_the_plate(&bounds, &plate), "got {bounds:?}");
@@ -277,7 +279,7 @@ fn clearing_the_way_lays_out_the_plate_where_no_clear_place_is_left() {
         (Vec3::new(140.0, 5.0, 0.0), Vec3::new(210.0, 75.0, 10.0)),
     ]);
     let plate = printer_plate();
-    clear_the_way(&mut scene, &plate, &[], 3.0);
+    clear_the_way(&mut scene, &plate, Some(Vec::new()), 3.0);
     let bounds: Vec<Aabb> = scene
         .objects()
         .iter()
@@ -288,4 +290,95 @@ fn clearing_the_way_lays_out_the_plate_where_no_clear_place_is_left() {
         "got {bounds:?}"
     );
     assert!(!overlap(&bounds[0], &bounds[1]), "got {bounds:?}");
+}
+
+#[test]
+fn a_smaller_plate_moves_only_what_it_no_longer_holds() {
+    // #295: the first box fits the 150 by 80 mm plate where it is, the second stands past it.
+    let mut scene = crate::scene::fixtures::scene_of_boxes(&[
+        (Vec3::new(20.0, 20.0, 0.0), Vec3::new(40.0, 40.0, 10.0)),
+        (Vec3::new(170.0, 20.0, 0.0), Vec3::new(190.0, 40.0, 10.0)),
+    ]);
+    let plate = printer_plate();
+    onto_the_plate(&mut scene, &plate).expect("boxes have footprints");
+    let bounds: Vec<Aabb> = (scene.objects().iter())
+        .filter_map(|object| object.world_bounds())
+        .collect();
+    assert_eq!(
+        bounds[0].mins,
+        Vec3::new(20.0, 20.0, 0.0),
+        "the first stays put"
+    );
+    assert!(inside_the_plate(&bounds[1], &plate), "got {:?}", bounds[1]);
+    assert!(
+        (bounds[1].maxs.x - 148.0).abs() <= 1.0,
+        "the second comes in only to the 2 mm margin, got {}",
+        bounds[1].maxs.x
+    );
+}
+
+#[test]
+fn taking_the_printer_away_leaves_every_model_where_it_stands() {
+    // The box stands past a 150 by 80 mm plate, and nothing is astray of a stand-in.
+    let mut scene = crate::scene::fixtures::scene_of_boxes(&[(
+        Vec3::new(170.0, 20.0, 0.0),
+        Vec3::new(190.0, 40.0, 10.0),
+    )]);
+    onto_the_plate(&mut scene, &plate()).expect("boxes have footprints");
+    let bounds = scene.objects()[0]
+        .world_bounds()
+        .expect("the box has bounds");
+    assert_eq!(bounds.mins, Vec3::new(170.0, 20.0, 0.0), "got {bounds:?}");
+}
+
+#[test]
+fn a_model_landing_on_another_moves_to_free_room_and_the_other_stays() {
+    let mut scene = crate::scene::fixtures::scene_of_boxes(&[
+        (Vec3::new(65.0, 30.0, 0.0), Vec3::new(85.0, 50.0, 10.0)),
+        (Vec3::new(65.0, 30.0, 0.0), Vec3::new(85.0, 50.0, 10.0)),
+    ]);
+    let ids: Vec<ObjectId> = scene.objects().iter().map(|object| object.id).collect();
+    make_room_for(&mut scene, &plate(), &ids[1..]).expect("boxes have footprints");
+    let bounds: Vec<Aabb> = (scene.objects().iter())
+        .filter_map(|object| object.world_bounds())
+        .collect();
+    assert_eq!(
+        bounds[0].mins,
+        Vec3::new(65.0, 30.0, 0.0),
+        "what stood there stays"
+    );
+    assert!(!overlap(&bounds[0], &bounds[1]), "got {bounds:?}");
+    let moved = bounds[1].mins - Vec3::new(65.0, 30.0, 0.0);
+    assert!(
+        moved.length() <= 24.0,
+        "beside it, 20 mm and 3 mm off with a cell for rounding, moved {moved}"
+    );
+}
+
+#[test]
+fn a_clearing_in_a_named_room_moves_what_is_past_even_the_stand_in_plate() {
+    // The agents' edit names its room, so a plate with no printer behind it still counts.
+    let boxes = [
+        (Vec3::new(20.0, 20.0, 0.0), Vec3::new(40.0, 40.0, 10.0)),
+        (Vec3::new(140.0, 20.0, 0.0), Vec3::new(160.0, 40.0, 10.0)),
+    ];
+    let mut by_button = crate::scene::fixtures::scene_of_boxes(&boxes);
+    let mut by_edit = crate::scene::fixtures::scene_of_boxes(&boxes);
+    let plate = plate();
+    clear_the_way(&mut by_button, &plate, Some(Vec::new()), 3.0);
+    let edit = core_edit::Edit::ClearTheWay {
+        room: Room {
+            stand_in: false,
+            ..room_of(&plate, 3.0)
+        },
+    };
+    let cleared = core_document::place_by(&mut ScenePlate::active(&mut by_edit), &edit);
+    assert!(matches!(cleared, Some(Ok(_))), "{cleared:?}");
+    let far_edge = |scene: &Scene| (scene.objects()[1].world_bounds()).map(|bounds| bounds.maxs.x);
+    assert_eq!(far_edge(&by_button), Some(160.0), "the button leaves it");
+    let moved = far_edge(&by_edit).expect("the box has bounds");
+    assert!(
+        (moved - 148.0).abs() < 1e-3,
+        "the edit brings it to the 150 mm plate less its 2 mm margin, got {moved}"
+    );
 }

@@ -1,6 +1,7 @@
 # 0313. A hole takes a shape and a plug, and a shell can open its floor
 
-- **Status:** Accepted; the plug's shape superseded by 0321
+- **Status:** Accepted; the plug's shape superseded by 0321, plugs that still hold kept by 0488
+  and 0490
 - **Date:** 2026-10-19
 
 ## Context

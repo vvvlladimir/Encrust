@@ -4,13 +4,14 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, anyhow};
-use core_document::{ApplyError, Report, degrees_of, euler_degrees, lift_by};
+use core_document::{ApplyError, Report, area_of, degrees_of, euler_degrees, landing_mm, lift_by};
 use core_edit::{Edit, ObjectId, OrientAim};
-use core_geometry::{Quat, Vec2, Vec3, center_over_area, drop_to_plate};
+use core_geometry::{Quat, Vec2, Vec3, drop_to_plate};
 use printer_profiles::{Catalogue, PrinterProfile};
 
 use super::document::{Staging, said};
 use super::finished::usable_area;
+use super::landing::room_of;
 use super::{Found, Shaping};
 use crate::args::{Goal, OrientPick, TransformArgs};
 use crate::pipeline::{OrientChoice, OrientSummary, Watch, with_bar};
@@ -126,33 +127,23 @@ fn place(
     Ok(())
 }
 
-/// Puts each entry's `--copies` beside each of its objects, in a row along X, each as far on as
-/// the object and its supports are wide plus a gap; `--arrange` spreads them after.
+/// Each entry's `--copies`, `--mirror-copy` and `--array` of its objects, as the window's
+/// Duplicate, mirrored copy and Array make them; `--arrange` spreads them after where asked.
 pub(super) fn copied(
     staging: &mut Staging,
     entries: &[(PathBuf, Shaping)],
+    printer: Option<&PrinterProfile>,
     watch: &Watch,
 ) -> Result<()> {
     for (entry, (_, shaping)) in entries.iter().enumerate() {
-        let copies = shaping.import.transform.placing.copies.unwrap_or(0);
-        for id in staging.targets(entry) {
-            let width_mm =
-                (staging.standing_bounds(id)).map_or(0.0, |bounds| bounds.maxs.x - bounds.mins.x);
-            for copy in 1..=copies {
-                let offset_mm = Vec3::new((width_mm + COPY_GAP_MM) * copy as f32, 0.0, 0.0);
-                let edit = Edit::Duplicate {
-                    object: id,
-                    offset_mm,
-                };
-                staging.apply(&edit, id, watch.stop).map_err(said)?;
-            }
+        let placing = &shaping.import.transform.placing;
+        if placing.copies_it() {
+            let objects = staging.targets(entry);
+            super::landing::copied(staging, (&objects, placing), printer, watch)?;
         }
     }
     Ok(())
 }
-
-/// Gap between a model and its copies, mm, before an arrange spreads them.
-const COPY_GAP_MM: f32 = 5.0;
 
 /// Moves the object so the middle of its footprint is over a plate file's `position` and its
 /// lowest point is on the plate.
@@ -330,7 +321,7 @@ fn keeps_face_down(rotation: Quat) -> bool {
 }
 
 /// Moves the object over the middle of `printer`'s plate inside its inset, as the maker's
-/// slicer centres a part (ADR 0481); over the origin with no printer.
+/// slicer centres a part (ADR 0481); the standard printer's with none (ADR 0489).
 pub(super) fn centre(
     staging: &mut Staging,
     object: ObjectId,
@@ -339,9 +330,7 @@ pub(super) fn centre(
 ) -> Result<()> {
     let bounds =
         (staging.mesh(object).and_then(|mesh| mesh.aabb())).context("mesh has no vertices")?;
-    let [low, high] = printer.map_or([[0.0; 2]; 2], PrinterProfile::usable_area_mm);
-    let by_mm = center_over_area(&bounds, Vec2::from_array(low), Vec2::from_array(high))
-        + drop_to_plate(&bounds);
+    let by_mm = landing_mm(&bounds, area_of(&room_of(printer)?));
     let edit = Edit::Move { object, by_mm };
     staging.apply(&edit, object, watch.stop).map_err(said)?;
     Ok(())

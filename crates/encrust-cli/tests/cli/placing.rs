@@ -1,5 +1,5 @@
-//! `--mirror`, `--move` and `--copies`: the window's Position moves, each an edit of the
-//! project written (ADR 0459).
+//! `--mirror`, `--move`, `--copies`, `--mirror-copy` and `--array`: the window's Position
+//! moves, Duplicate and Array, each an edit of the project written (ADR 0459, 0489).
 
 use core_engine::project::{Project, load};
 use core_geometry::Transform;
@@ -27,22 +27,52 @@ fn transforms(project: &Project) -> Vec<Transform> {
         .collect()
 }
 
-#[test]
-fn copies_stand_in_a_row_beside_the_model_each_clear_of_the_last() {
-    let project = placed("copied-cube", &["--copies", "2"]);
-    let mut at: Vec<f32> = transforms(&project)
-        .iter()
-        .map(|transform| transform.translation.x)
+/// Asserts no two of the 10 mm cubes `project` stands, unturned, share room.
+fn none_meet(project: &Project) {
+    let corners: Vec<[f32; 2]> = (transforms(project).iter())
+        .map(|transform| [transform.translation.x, transform.translation.y])
         .collect();
-    // A copy is put right after the model it copies, so the row is read in plate order.
-    at.sort_by(f32::total_cmp);
-    assert_eq!(at.len(), 3, "the cube and two copies");
-    for pair in at.windows(2) {
-        assert!(
-            pair[1] - pair[0] >= 10.0,
-            "each copy a 10 mm cube's width or more on, got {at:?}"
-        );
+    for (index, one) in corners.iter().enumerate() {
+        for other in &corners[index + 1..] {
+            let apart = (one[0] - other[0]).abs().max((one[1] - other[1]).abs());
+            assert!(apart >= 10.0, "two cubes meet: {corners:?}");
+        }
     }
+}
+
+#[test]
+fn copies_stand_on_free_room_each_clear_of_the_others() {
+    let project = placed("copied-cube", &["--copies", "2"]);
+    assert_eq!(transforms(&project).len(), 3, "the cube and two copies");
+    none_meet(&project);
+}
+
+#[test]
+fn a_mirrored_copy_stands_beside_the_model_turned_inside_out() {
+    let project = placed("mirror-copied-cube", &["--mirror-copy", "x"]);
+    let scales: Vec<f32> = (transforms(&project).iter())
+        .map(|transform| transform.scale.x)
+        .collect();
+    assert_eq!(scales.len(), 2, "the cube and its mirrored copy");
+    assert!(
+        scales[0] > 0.0 && scales[1] < 0.0,
+        "only the copy is mirrored across X, got {scales:?}"
+    );
+}
+
+#[test]
+fn an_array_lays_a_grid_of_the_model_the_model_in_it() {
+    let project = placed("arrayed-cube", &["--array", "3x2"]);
+    assert_eq!(transforms(&project).len(), 6, "three columns of two rows");
+    none_meet(&project);
+}
+
+#[test]
+fn an_array_of_no_cells_is_refused() {
+    let cube = write_box_stl("arrayed-nothing", 10.0, 12, 0);
+    let output = estimate(&[cube.to_str().expect("a UTF-8 path"), "--array", "0x2"]);
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("--array"), "{}", stderr(&output));
 }
 
 #[test]
@@ -68,21 +98,32 @@ fn a_mirror_turns_the_model_inside_out_across_its_axis() {
     );
 }
 
-#[test]
-fn the_standard_machine_centres_a_model_on_the_standard_printers_plate() {
+/// Asserts the 10 mm cube `project` stands is centred over the standard printer's plate.
+fn centred_on_the_standard_plate(project: &Project) {
     let catalogue = printer_profiles::Catalogue::bundled().expect("the shipped catalogue reads");
     let plate = (catalogue.printer(printer_profiles::STANDARD_PRINTER))
         .expect("the standard printer ships")
         .profile
         .build_volume;
-    let project = placed("standard-cube", &["--standard-machine", "--center"]);
     // The cube's file stands it from its origin, so its middle is 5 mm on from its translation.
-    let at = transforms(&project)[0].translation + core_geometry::Vec3::new(5.0, 5.0, 0.0);
+    let at = transforms(project)[0].translation + core_geometry::Vec3::new(5.0, 5.0, 0.0);
     let middle = (plate.x / 2.0, plate.y / 2.0);
     assert!(
         (at.x - middle.0).abs() < 0.5 && (at.y - middle.1).abs() < 0.5,
         "the cube's middle over the plate's, {middle:?} mm, got {at:?}"
     );
+}
+
+#[test]
+fn the_standard_machine_centres_a_model_on_the_standard_printers_plate() {
+    let project = placed("standard-cube", &["--standard-machine", "--center"]);
+    centred_on_the_standard_plate(&project);
+}
+
+#[test]
+fn with_no_printer_centring_stands_a_model_on_the_standard_printers_plate() {
+    let project = placed("unprinted-cube", &["--center"]);
+    centred_on_the_standard_plate(&project);
 }
 
 #[test]

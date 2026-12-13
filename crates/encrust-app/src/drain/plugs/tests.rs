@@ -1,11 +1,12 @@
 use crate::scene::fixtures::drained;
 use std::sync::Arc;
 
-use core_geometry::{Transform, Vec3, cuboid, diagnose};
+use core_engine::project::PieceRole;
+use core_geometry::{Aabb, Transform, Vec2, Vec3, cuboid, diagnose};
 
 use super::*;
 use crate::drilling::{Drilling, ModelReads};
-use crate::scene::{ImportSummary, Imported};
+use crate::scene::{ImportSummary, Imported, ModelName};
 
 fn a_block_with_holes(at: &[Scalar]) -> (Scene, ObjectId, DrainTool) {
     let mesh = cuboid(Vec3::ZERO, Vec3::splat(10.0));
@@ -43,7 +44,12 @@ fn lay(tool: &mut DrainTool, scene: &mut Scene, status: &mut Status) {
         }
         let ended = tool.poll_plugs();
         for ended in &ended {
-            DrainTool::land_plugs(scene, ended, Vec2::new(200.0, 120.0), status);
+            DrainTool::land_plugs(
+                scene,
+                ended,
+                PlateArea::whole(Vec2::new(200.0, 120.0)),
+                status,
+            );
         }
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
@@ -208,6 +214,37 @@ fn a_model_at_the_edge_of_the_plate_gets_its_plug_on_the_plate() {
 }
 
 #[test]
+fn plugs_keep_out_of_the_plate_inset_as_every_placing_does() {
+    let (mut scene, id, mut tool) = a_block_with_holes(&[3.0]);
+    let plate = crate::plate::BuildPlate {
+        name: Some("inset".to_owned()),
+        x_mm: 200.0,
+        y_mm: 120.0,
+        inset: printer_profiles::PlateInset {
+            min_x_mm: 40.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    tool.lay_plugs(&mut scene, 0.0, true, 0, &mut ModelReads::default());
+    while tool.laying_plugs() {
+        for ended in tool.poll_plugs() {
+            let area = super::ready::plug_area(&plate);
+            DrainTool::land_plugs(&mut scene, &ended, area, &mut Status::default());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+
+    let plug = plugs_of(&scene, id)[0]
+        .world_bounds()
+        .expect("a plug has bounds");
+    assert!(
+        plug.mins.x >= 40.0 - 1e-4,
+        "the plug stands past the 40 mm inset, got {plug:?}"
+    );
+}
+
+#[test]
 fn a_plug_with_no_room_on_the_plate_is_said_to_have_none() {
     let (mut scene, id, mut tool) = a_block_with_holes(&[3.0]);
     let mut status = Status::default();
@@ -215,7 +252,12 @@ fn a_plug_with_no_room_on_the_plate_is_said_to_have_none() {
     while tool.laying_plugs() {
         for ended in tool.poll_plugs() {
             // A plate no wider than the block leaves no room beside it.
-            DrainTool::land_plugs(&mut scene, &ended, Vec2::new(10.0, 10.0), &mut status);
+            DrainTool::land_plugs(
+                &mut scene,
+                &ended,
+                PlateArea::whole(Vec2::new(10.0, 10.0)),
+                &mut status,
+            );
         }
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
@@ -229,9 +271,20 @@ fn a_plug_with_no_room_on_the_plate_is_said_to_have_none() {
 #[test]
 fn a_plug_is_numbered_after_its_hole_when_an_earlier_one_has_none() {
     let (mut scene, id, _) = a_block_with_holes(&[3.0, 7.0]);
-    let holes = scene.get(id).expect("the block").hollow.cut().0.to_vec();
+    let wanted = PlugsLaid {
+        holes: scene.get(id).expect("the block").hollow.cut().0.to_vec(),
+        ..PlugsLaid::default()
+    };
     let made = [Mesh::default(), cuboid(Vec3::ZERO, Vec3::ONE)];
-    replace(&mut scene, id, &holes, &made, Vec2::new(200.0, 120.0));
+    let kept = [None, None];
+    replace(
+        &mut scene,
+        id,
+        (&wanted, &kept),
+        &made,
+        PlateArea::whole(Vec2::new(200.0, 120.0)),
+    )
+    .expect("the block stands");
 
     let plugs = plugs_of(&scene, id);
     assert_eq!(plugs.len(), 1, "the empty plug is not laid");
@@ -257,7 +310,7 @@ fn plugs_started_again_after_a_stale_cut_land_in_the_edit_that_asked_for_them() 
             DrainTool::land_plugs(
                 &mut scene,
                 &ended,
-                Vec2::new(200.0, 120.0),
+                PlateArea::whole(Vec2::new(200.0, 120.0)),
                 &mut Status::default(),
             );
         }
@@ -513,4 +566,33 @@ fn plugs_given_up_are_not_cut_again_for_the_same_holes() {
     tool.lay_plugs(&mut scene, 0.0, true, 0, &mut ModelReads::default());
     assert!(!tool.laying_plugs(), "and not started again");
     assert!(plugs_of(&scene, id).is_empty(), "nothing is laid");
+}
+
+#[test]
+fn a_hole_added_keeps_the_plugs_laid_where_they_were_moved() {
+    let (mut scene, id, mut tool) = a_block_with_holes(&[2.0]);
+    lay(&mut tool, &mut scene, &mut Status::default());
+    let first = plugs_of(&scene, id)[0].id;
+    let moved = Vec3::new(60.0, 40.0, 0.0);
+    scene
+        .get_mut(first)
+        .expect("the plug is laid")
+        .transform
+        .translation += moved;
+    let stood = scene.get(first).and_then(SceneObject::world_bounds);
+
+    drill(&mut scene, id, &tool, &[8.0]);
+    lay(&mut tool, &mut scene, &mut Status::default());
+
+    let plugs = plugs_of(&scene, id);
+    assert_eq!(plugs.len(), 2, "one plug a hole");
+    let kept = scene
+        .get(first)
+        .expect("the first plug is kept, not cut again");
+    assert_eq!(
+        kept.world_bounds(),
+        stood,
+        "and stands where it was moved to"
+    );
+    assert_eq!(kept.name.roles.last(), Some(&PieceRole::Plug(1)));
 }

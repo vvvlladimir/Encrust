@@ -111,6 +111,11 @@ impl Meeting {
         self.current(scene).iter().map(|met| met.ids).collect()
     }
 
+    /// [`Self::pairs`] where the answer stands for the plate, `None` while it is searched again.
+    pub fn found(&self, scene: &Scene) -> Option<Vec<[ObjectId; 2]>> {
+        self.stands(scene).then(|| self.pairs(scene))
+    }
+
     /// The models `id` meets, while the answer stands for the plate.
     pub fn met_by(&self, scene: &Scene, id: ObjectId) -> Vec<ObjectId> {
         let other = |met: &Met| match met.ids {

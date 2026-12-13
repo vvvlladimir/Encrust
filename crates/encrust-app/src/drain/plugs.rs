@@ -1,27 +1,19 @@
 use std::sync::{Arc, Weak};
 
-use core_document::spaced_plugs;
-use core_engine::project::PieceRole;
-use core_geometry::{Aabb, Mesh, Scalar, Vec2};
-use core_plate::Rect;
-use core_volume::{DrainHole, ModelRead, PlugSource, Plugs, Step, laid_beside, plug_wall_mm};
+use core_document::{plugs_asked, plugs_holding};
+use core_engine::project::PlugsLaid;
+use core_geometry::{Mesh, Scalar};
+use core_plate::PlateArea;
+use core_volume::{ModelRead, PlugSource, Plugs, Step};
 
 use super::DrainTool;
 use crate::drilling::{ModelReads, least_along};
 use crate::i18n::tr;
 use crate::job::{PlugsJob, PlugsRequest, spawn_plugs};
-use crate::landing::place;
-use crate::scene::{ModelName, ObjectId, Scene, SceneObject};
+use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::status::Status;
 
-/// What one model's plugs were last laid for, in its own space: they are laid again
-/// whenever it changes (ADR 0313). The default is laid for nothing, a model's first word.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct PlugsLaid {
-    holes: Vec<DrainHole>,
-    wall_mm: Option<Scalar>,
-    gap_mm: Scalar,
-}
+use plate::replace;
 
 /// The plugs being cut for one model, and what they are cut for.
 #[derive(Debug)]
@@ -30,6 +22,8 @@ pub struct Laying {
     /// The mesh they are cut from, not held so a model replaced meanwhile is let go.
     mesh: Weak<Mesh>,
     wanted: PlugsLaid,
+    /// For each hole wanted, the hole laid before whose plug still holds and is kept.
+    kept: Vec<Option<usize>>,
     /// The model asks for other plugs now: these are thrown away when they land, and the
     /// next cut starts then rather than beside this one, which cannot be stopped.
     stale: bool,
@@ -55,6 +49,8 @@ pub struct Ended {
     /// The mesh they were cut from, as in [`Laying`], so held ones go stale with it.
     mesh: Weak<Mesh>,
     wanted: PlugsLaid,
+    /// As in [`Laying`]: the plugs laid before that stay, by the hole they now answer.
+    kept: Vec<Option<usize>>,
     asked_by: u64,
     made: Result<Plugs, String>,
 }
@@ -183,11 +179,13 @@ impl DrainTool {
             .take_if(|read| read.model == id && read.mesh.as_ptr() == Arc::as_ptr(&object.mesh))
             .map(|read| read.source);
         let read = reads.of(&object.mesh);
+        let kept = plugs_holding(scene, id, object.plugs_laid.as_ref(), &wanted);
         let job = spawn_plugs(PlugsRequest {
             read: Arc::clone(&read),
             bvh: Arc::clone(&object.bvh),
             source,
             holes: wanted.holes.clone(),
+            cut: kept.iter().map(Option::is_none).collect(),
             wall_mm: wanted.wall_mm,
             gap_mm: wanted.gap_mm,
         });
@@ -195,6 +193,7 @@ impl DrainTool {
             model: id,
             mesh: Arc::downgrade(&object.mesh),
             wanted,
+            kept,
             stale: false,
             asked_by,
             read,
@@ -225,6 +224,7 @@ impl DrainTool {
                     model: laying.model,
                     mesh: laying.mesh,
                     wanted: laying.wanted,
+                    kept: laying.kept,
                     asked_by: laying.asked_by,
                     made,
                 });
@@ -233,20 +233,28 @@ impl DrainTool {
         ended
     }
 
-    /// Lays the plugs `ended` cut in place of the ones laid before, on a plate `plate_mm`
-    /// across, and says so where a plug is only sampled, missing or off the free plate.
-    pub fn land_plugs(scene: &mut Scene, ended: &Ended, plate_mm: Vec2, status: &mut Status) {
+    /// Lays the plugs `ended` cut in place of the ones laid before, on the usable `area`, and
+    /// says so where a plug is only sampled, missing or off the free plate.
+    pub fn land_plugs(scene: &mut Scene, ended: &Ended, area: PlateArea, status: &mut Status) {
         let id = ended.model;
         match &ended.made {
             Ok(made) => {
-                let crowded = replace(scene, id, &ended.wanted.holes, &made.meshes, plate_mm);
+                let asked = (&ended.wanted, &ended.kept[..]);
+                let crowded = match replace(scene, id, asked, &made.meshes, area) {
+                    Ok(crowded) => crowded,
+                    Err(error) => {
+                        let error = anyhow::Error::new(error).context(tr!("drain-plugs-failed"));
+                        *status = Status::failed(&error);
+                        0
+                    }
+                };
                 let notes: Vec<String> = [
                     (
                         made.sampled,
                         tr!("drain-plugs-sampled", count = made.sampled),
                     ),
                     (made.closed, tr!("drain-plugs-closed", count = made.closed)),
-                    (crowded, tr!("drain-plugs-crowded", count = crowded)),
+                    (crowded, tr!("drain-plugs-aside", count = crowded)),
                 ]
                 .into_iter()
                 .filter(|(count, _)| *count > 0)
@@ -271,8 +279,8 @@ impl DrainTool {
         !self.laying.is_empty() || !self.held.is_empty()
     }
 
-    /// How many plugs are being cut, one a hole of every model whose cut is under way, and
-    /// the step and share of the cut least far along; `None` while none is.
+    /// How many plugs are being cut, one a hole not kept, and the step and share of the cut
+    /// least far along; `None` while none is.
     pub fn plugs_progress(&self) -> Option<(usize, Step, f32)> {
         let (step, share) = least_along(
             self.laying
@@ -282,7 +290,7 @@ impl DrainTool {
         let count = self
             .laying
             .iter()
-            .map(|laying| laying.wanted.holes.len())
+            .map(|laying| laying.kept.iter().filter(|kept| kept.is_none()).count())
             .sum();
         Some((count, step, share))
     }
@@ -304,15 +312,8 @@ impl DrainTool {
 
     /// The plugs `object` asks for now: one a hole as it is cut.
     fn plugs_for(&self, object: &SceneObject, drift_mm: Scalar) -> PlugsLaid {
-        let least = object.transform.least_scale();
-        PlugsLaid {
-            holes: object.hollow.cut().0.to_vec(),
-            wall_mm: object
-                .hollow
-                .asked()
-                .and_then(|asked| plug_wall_mm(asked.mode, asked.thickness_mm / least)),
-            gap_mm: (self.plug_gap_for(object) - drift_mm) / least,
-        }
+        let gap_mm = self.plug_gap_for(object) - drift_mm;
+        plugs_asked(&object.hollow, object.transform.least_scale(), gap_mm)
     }
 }
 
@@ -323,71 +324,7 @@ fn take_away(scene: &mut Scene, id: ObjectId) {
     scene.select_many(&selection);
 }
 
-/// Takes away the plugs laid for model `id` and lays `made`, cut for its `holes`, on a plate
-/// `plate_mm` across, leaving the selection where it was. Answers how many found no room.
-fn replace(
-    scene: &mut Scene,
-    id: ObjectId,
-    holes: &[DrainHole],
-    made: &[Mesh],
-    plate_mm: Vec2,
-) -> usize {
-    take_away(scene, id);
-    let selection = scene.selection().to_vec();
-    let found = scene.get(id).and_then(|object| {
-        let beside = object.world_bounds()?;
-        Some((beside, object.transform, object.name.clone(), object.plate))
-    });
-    let mut crowded = 0;
-    if let Some((beside, transform, name, plate)) = found {
-        // `laid_beside` leaves out an empty plug, so each is numbered after its own hole.
-        let numbers = (1..).zip(made).filter(|(_, plug)| !plug.is_empty());
-        let laid = numbers
-            .map(|(number, _)| number)
-            .zip(laid_beside(made, holes, transform, beside));
-        crowded = lay_out(scene, id, plate, &name, laid, plate_mm);
-    }
-    scene.select_many(&selection);
-    crowded
-}
-
-/// Puts `plugs`, numbered and already in plate coordinates, on `plate`, each marked as a plug
-/// of `model` and moved to the nearest spot clear of what stands there, inside the plate
-/// where it fits. Answers how many fit nowhere and were left where they were laid.
-fn lay_out(
-    scene: &mut Scene,
-    model: ObjectId,
-    plate: u32,
-    name: &ModelName,
-    plugs: impl Iterator<Item = (usize, Mesh)>,
-    plate_mm: Vec2,
-) -> usize {
-    let (spaced, crowded) = spaced_plugs(plugs, &covered(scene, plate), (Vec2::ZERO, plate_mm));
-    for (number, plug) in spaced {
-        let (id, _) = place(scene, plate, name.then(Some(PieceRole::Plug(number))), plug);
-        if let Some(plug) = scene.get_mut(id) {
-            plug.plug_of = Some(model);
-        }
-    }
-    crowded
-}
-
-/// What the models on `plate`, their supports and their rafts cover across it.
-fn covered(scene: &Scene, plate: u32) -> Vec<Rect> {
-    let rect = |bounds: Aabb| Rect {
-        min: bounds.mins.truncate(),
-        max: bounds.maxs.truncate(),
-    };
-    scene
-        .printable(plate)
-        .flat_map(|object| {
-            let supports = (object.supports.drawn_every()).filter_map(|group| group.mesh.aabb());
-            object.world_bounds().into_iter().chain(supports)
-        })
-        .map(rect)
-        .collect()
-}
-
+mod plate;
 mod ready;
 
 pub use ready::land_ended;

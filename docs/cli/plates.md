@@ -2,15 +2,23 @@
 
 Part of [the command line](../cli.md).
 
-Several models go on one plate. `--arrange` spreads them over the usable plate last, once each
-stands on its supports, biggest first with their supports' footprint, and turns one longer
-than the plate about the vertical by the least that fits it (ADR 0418, 0458); one that finds no
-room is warned of and stands where it was. Without it each stands where its file put it.
+Several models go on one plate. Each model opened from a file lands as the window opens it:
+over the middle of the usable plate, then on the free room nearest, one after another
+(ADR 0489). So a plate point a flag takes, `--cut`, `--drain-at` or `--mark`, is where the
+model landed, which the report gives; `--move` and a plate file's `position` place it after.
+`--arrange` spreads them over the usable plate last, the standard printer's where none is named,
+once each stands on its supports, biggest first with their supports' footprint, into as small a
+pile as it finds, a quarter turn about the vertical where that packs tighter, and turns one longer
+than the plate by the least that fits it (ADR 0418, 0458, 0488); one that finds no room is warned
+of and stands past the plate's right edge, clear of the rest.
 `--rotate` and `--scale` turn and size a model about its centre of mass and stand it on the
 plate, as the window's Position panel does; `--mirror x|y|z` mirrors it where its middle stays,
-`--move X,Y,Z` moves it by that much once placed, and `--copies N` prints N more of it as
-prepared, in a row beside it for `--arrange` to spread (ADR 0459). `--center` and a `--drain-at` point aim at one model, so they
-are refused for several; `--drain-at auto` drains each model on its own:
+`--move X,Y,Z` moves it by that much once placed. As the window's Duplicate, mirrored copy and
+Array make them, `--copies N` prints N more of it, each beside it and then on the free room
+nearest; `--mirror-copy x|y|z` lays a mirrored copy so; `--array 3x2` lays a grid of 3 columns
+and 2 rows, the model in the first cell (ADR 0459, 0489). `--center` and a `--drain-at` point
+aim at one model, so they are refused for several; `--drain-at auto` drains each model on its
+own:
 
 ```sh
 encrust slice a.stl b.stl c.stl \
@@ -153,10 +161,18 @@ the plate's active group's where unset, and a contact at the surface nearest eac
 `{"at_mm": [x, y, z], "radius_mm": r}`, marks the side meant to be seen, as `--shown-at`; the side painted shown in the file is read only
 with `clean_surface` or strokes, as the window's Clean surface reads it; `anew` takes every support
 of the object away first, so none stands from an earlier pose;
-`arrange` (`plate_mm`, `[x, y]`, `clearance_mm` and optional `low_mm`, `[x, y]`, 0) spreads every
+`arrange` (`plate_mm`, `[x, y]`, `clearance_mm` and optional `low_mm`, `[x, y]`, 0, and
+`stand_in`, false: a plate no printer stands behind, so nothing is past it) spreads every
 visible object of the active plate over the usable area that size from that corner (the plate less
 its inset), each with its supports, turning one no slide fits, as the window's
-Arrange does; objects with no room are left where they are and named in the report.
+Arrange does; objects with no room are set aside past the plate's right edge and named in the
+report. The other placing edits take the area as `arrange` does and run
+the call the window runs (ADR 0489): `make-room` (`objects`, optional `unplaced`) stands each of
+`objects` on the free room nearest it, the rest staying, `unplaced` not on the plate yet so
+neither moving nor in the way; `clear-the-way` moves only what stands past the area or meets
+another, else spreads the plate; `onto-the-plate` brings what each plate stands past the area
+back onto it; `copy` (`object`, optional `mirror`, `x`, `y` or `z`) lays a copy beside it, then
+on free room; `array` (`object`, `columns`, `rows`) lays a grid, the model in the first cell.
 
 ```sh
 echo '[{"edit": "cut", "object": 1, "axis": "z", "at_mm": 15, "lay_flat": true}]' > cut.json

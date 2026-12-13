@@ -165,10 +165,12 @@ fn wrapping_two_crossing_boxes_leaves_one_shell_crossing_nothing() {
         "got {text}"
     );
     assert_eq!(field(&text, "crossings"), "0 pairs of faces");
-    assert_eq!(
-        field(&text, "volume"),
-        "1790.000 mm^3",
-        "2000 less the 210 they share"
+    let volume: f32 =
+        (field(&text, "volume").trim_end_matches(" mm^3").parse()).expect("the volume is a number");
+    // The union is wrapped where the model landed, its corners a rounding off the grid.
+    assert!(
+        (volume - 1790.0).abs() < 0.01,
+        "2000 less the 210 they share, got {volume}"
     );
 }
 

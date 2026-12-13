@@ -215,6 +215,9 @@ impl Recipe {
                 || m.part_off_at_mm.is_some()
                 || m.combine.is_some()
                 || m.copies.is_some_and(|copies| copies > 0)
+                || m.mirror_copy.is_some()
+                || m.array
+                    .is_some_and(|[columns, rows]| columns.get() * rows.get() > 1)
         })
     }
 

@@ -91,8 +91,8 @@ each run but the last is `--stage-only`. A new job keeps the points a client giv
 object's own frame, carried there by the latest check's `frame`, and checks with
 `--points-in-object`, so a point stays on its object whatever moves it (ADR 0465).
 `set_shape` — scale, combine with other models, label in a font, cut with a sized joint or
-upright, split, part off, arrange, mirror, move, copies, relief — `set_repair` — the repair, its
-seam, shell and weld limits, faces flipped or dropped and shells dropped by number, bridges —
+upright, split, part off, arrange, mirror, move, copies, a mirrored copy, a grid, relief —
+`set_repair` — the repair, its seam, shell and weld limits, faces flipped or dropped and shells dropped by number, bridges —
 and `set_slicing` — layer height, adaptive layers, exposure bands, anti-aliasing, greys, blur,
 islands removed, and `print`, exposure, motion and waits over the resin's — reach the rest of
 the command line's flags; `fix_issues` runs Check's answers as `--support-islands`,

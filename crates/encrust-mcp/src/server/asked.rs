@@ -1,7 +1,7 @@
 //! What a revision asks of the plate beyond the one before it, as edits of the job's model
 //! (ADR 0456): mended, repaired, pressed, sized, turned, labelled, split, cut, then finished.
 
-use core_edit::{Drift, Edit, ObjectId, OrientAim, bridge_edges};
+use core_edit::{Drift, Edit, ObjectId, OrientAim, Room, bridge_edges};
 use serde_json::{Value, json};
 
 use crate::recipe::{Goal, Mend, Modelling, Pose, Recipe, Relief, Repair};
@@ -84,9 +84,7 @@ pub fn asked_after_check(
     if arrange_asked(recipe, earlier, &asked) {
         let (low_mm, plate_mm) = area_mm?;
         asked.push(Edit::Arrange {
-            low_mm,
-            plate_mm,
-            clearance_mm: core_edit::defaults::arrange_clearance_mm(),
+            room: Room::of(low_mm, plate_mm),
         });
     }
     Some(asked)
@@ -183,7 +181,10 @@ fn plate_alike(recipe: &Recipe, earlier: &Recipe) -> bool {
     // `arrange` is an edit of its own, asked after the rest; only a combination is not.
     let joined = |modelling: Option<&Modelling>| modelling.and_then(|m| m.combine.clone());
     let weld = |recipe: &Recipe| recipe.mend.as_ref().and_then(|m| m.weld_tolerance_mm);
-    let copies = |recipe: &Recipe| recipe.modelling.as_ref().and_then(|m| m.copies);
+    let copies = |recipe: &Recipe| {
+        let modelling = recipe.modelling.as_ref();
+        modelling.map_or((None, None, None), |m| (m.copies, m.mirror_copy, m.array))
+    };
     let lift = |recipe: &Recipe| recipe.supports.as_ref().and_then(|s| s.lift_mm);
     !recipe.scoped()
         && !earlier.scoped()

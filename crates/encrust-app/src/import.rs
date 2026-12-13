@@ -2,12 +2,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
+use core_document::landing_mm;
 use core_geometry::{
-    DEFAULT_WELD_TOLERANCE, Heightmap, Transform, Welded, diagnose, drop_to_plate, orient_outward,
+    DEFAULT_WELD_TOLERANCE, Heightmap, Transform, Welded, diagnose, orient_outward,
     remove_duplicate_faces, weld,
 };
 use core_mesh_io::{Loaded, ModelFile, loader_for_extension};
 
+use crate::arrange::make_room_for;
 use crate::camera::OrbitCamera;
 use crate::files::{self, Handed, Wanted};
 use crate::i18n::tr;
@@ -78,9 +80,8 @@ impl Imports {
         })
     }
 
-    /// Puts every import that has finished into the scene and points the camera at what
-    /// arrived. Returns whether one is still running, which is what tells the window to
-    /// keep repainting.
+    /// Puts every finished import on free room and points the camera at it; answers whether one
+    /// still runs, which keeps the window repainting.
     pub fn poll(
         &mut self,
         scene: &mut Scene,
@@ -104,8 +105,13 @@ impl Imports {
                         let parts = vec![(Arc::clone(&imported.mesh), imported.transform)];
                         self.opened.push((path.clone(), parts));
                     }
-                    scene.insert(*imported);
-                    *status = Status::Info(tr!("status-opened", path = path.display().to_string()));
+                    let id = scene.insert(*imported);
+                    *status = match make_room_for(scene, plate, &[id]) {
+                        Ok(_) => {
+                            Status::Info(tr!("status-opened", path = path.display().to_string()))
+                        }
+                        Err(refused) => refused,
+                    };
                     frame_view(scene, plate, camera);
                 }
                 ImportOutcome::Failed(message) => *status = Status::Error(message),
@@ -124,7 +130,7 @@ pub fn open_dialog(window: &mut crate::panels::Window) {
 }
 
 /// Loads a mesh, makes the repairs that change nothing it encloses, and stands it on the
-/// middle of the plate.
+/// middle of the plate, which landing moves clear of what is there.
 ///
 /// The repair order matches the CLI's: weld first, because on an unwelded mesh every edge
 /// looks like a boundary and neither the orientation fix nor the diagnostics mean
@@ -174,7 +180,7 @@ pub fn prepare(
     let bounds = mesh
         .aabb()
         .with_context(|| tr!("import-no-vertices", name = name.clone()))?;
-    let placement = drop_to_plate(&bounds) + plate.centring(&bounds);
+    let placement = landing_mm(&bounds, plate.plate_area());
 
     stage(ImportStage::Indexing);
     Ok(Imported {
@@ -241,7 +247,7 @@ fn mapped(
 pub fn recenter(scene: &mut Scene, plate: &BuildPlate, index: usize) -> Option<()> {
     let object = scene.objects_mut().get_mut(index)?;
     let bounds = object.world_bounds()?;
-    object.transform.translation += drop_to_plate(&bounds) + plate.centring(&bounds);
+    object.transform.translation += landing_mm(&bounds, plate.plate_area());
     Some(())
 }
 

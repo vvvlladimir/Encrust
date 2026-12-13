@@ -380,18 +380,6 @@ fn plugs_for_two_holes_are_two_objects_naming_the_cube() {
         );
         assert!(!meshes.source.is_empty());
     }
-    let again = apply(&mut document, &edit, Cancel::never()).expect("laid again");
-    assert_eq!(
-        again.added.len(),
-        2,
-        "plugs laid again replace those before"
-    );
-    let before: Vec<ObjectId> = applied.added.iter().map(|(id, _)| *id).collect();
-    assert_eq!(
-        again.removed, before,
-        "the plugs laid before are reported gone"
-    );
-    assert!(document.object(before[0]).is_none());
 }
 
 fn plugs_edit() -> Edit {
@@ -562,3 +550,5 @@ fn a_channel_of_one_point_cannot_be_drilled() {
 
     assert!(matches!(error, ApplyError::Failed { object, .. } if object == CUBE));
 }
+
+mod kept_plugs;

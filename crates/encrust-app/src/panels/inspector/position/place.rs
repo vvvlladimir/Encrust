@@ -1,10 +1,10 @@
 //! The Select card's Place and Auto-orient sections: where the picked model stands and
 //! which way up, short of typing it.
 
-use core_geometry::Vec3;
 use core_plate::{OrientGoal, OrientPreset};
 
 use super::{MAX_LIFT_MM, POSITION_DRAG};
+use crate::arrange::copies_of;
 use crate::i18n::tr;
 use crate::panels::Window;
 use crate::plate::BuildPlate;
@@ -12,9 +12,7 @@ use crate::scene::{Axis, ObjectId, Scene};
 use crate::ui::{
     Segment, Segmented, describe, icon, kept, nested, number_row, secondary_button, section, switch,
 };
-
-/// The gap between a model and the mirrored copy stood beside it, millimetres.
-const COPY_GAP_MM: f32 = 5.0;
+use core_edit::defaults::arrange_clearance_mm;
 
 /// The tilt a limit starts at, and the most it takes, degrees: 180 is any way at all.
 const TILT_DEG: f32 = 30.0;
@@ -36,7 +34,7 @@ pub(super) fn place(ui: &mut egui::Ui, window: &mut Window, id: ObjectId) {
             }
         });
         lay_on_face(ui, window);
-        mirror(ui, &mut window.doc.scene, copy);
+        mirror(ui, window, copy);
         switch(ui, &mut copy, &tr!("position-mirror-copy"));
         lift(ui, &mut window.doc.scene, id);
     });
@@ -84,9 +82,10 @@ fn centre(scene: &mut Scene, plate: &BuildPlate, id: ObjectId) {
     }
 }
 
-/// Every flip works on the whole selection, so a plate of four does not need the same
-/// button pressed four times; with `copy` it flips a copy stood beside each instead.
-fn mirror(ui: &mut egui::Ui, scene: &mut Scene, copy: bool) {
+/// Every flip works on the whole selection; with `copy` it flips a copy stood beside each
+/// instead, on the free room nearest where beside is taken.
+fn mirror(ui: &mut egui::Ui, window: &mut Window, copy: bool) {
+    let scene = &mut window.doc.scene;
     let picked = scene.selection().to_vec();
     let mut flipped = None;
     ui.columns(Axis::ALL.len(), |columns| {
@@ -98,26 +97,20 @@ fn mirror(ui: &mut egui::Ui, scene: &mut Scene, copy: bool) {
             }
         }
     });
-    if let Some(axis) = flipped {
-        let flipped = if copy { copies(scene, &picked) } else { picked };
-        for id in &flipped {
+    let Some(axis) = flipped else {
+        return;
+    };
+    if copy {
+        let asked = (Some(axis), arrange_clearance_mm());
+        match copies_of(scene, &window.doc.plate, &picked, asked) {
+            Ok(copies) => scene.select_many(&copies),
+            Err(refused) => window.machine.status = refused,
+        }
+    } else {
+        for id in &picked {
             scene.mirror(*id, axis);
         }
     }
-}
-
-/// A copy of each of `ids` stood clear of it to the right, all of them selected.
-fn copies(scene: &mut Scene, ids: &[ObjectId]) -> Vec<ObjectId> {
-    let copied: Vec<ObjectId> = ids
-        .iter()
-        .filter_map(|id| {
-            let bounds = scene.get(*id)?.world_bounds()?;
-            let width = bounds.maxs.x - bounds.mins.x;
-            scene.duplicate(*id, Vec3::new(width + COPY_GAP_MM, 0.0, 0.0))
-        })
-        .collect();
-    scene.select_many(&copied);
-    copied
 }
 
 /// How high the model stands over the plate, a millimetre a press. The height typed is the

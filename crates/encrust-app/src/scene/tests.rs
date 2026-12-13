@@ -1,7 +1,7 @@
 use super::import_summary::ImportSummary;
 use super::object::SceneObject;
 use super::*;
-use core_geometry::{Mesh, Orientation, Quat, Transform, Vec2, Vec3};
+use core_geometry::{Mesh, Orientation, Quat, Transform, Vec3};
 use std::f32::consts::FRAC_PI_2;
 use std::sync::Arc;
 
@@ -548,63 +548,6 @@ fn a_copy_carries_the_supports_of_what_it_was_copied_from() {
     let copied = scene.get(copy).expect("the copy is on the plate");
     assert_eq!(copied.supports.point_count(), 1);
     assert_eq!(copied.transform.translation, Vec3::new(10.0, 0.0, 0.0));
-}
-
-#[test]
-fn an_array_lays_out_every_cell_but_the_one_already_filled() {
-    let (mut scene, id) = scene_with_cube();
-    let copies = scene.array(id, 3, 2, 1.0, Vec2::new(100.0, 100.0));
-
-    assert_eq!(copies.len(), 5, "six cells, one of them the original");
-    assert_eq!(scene.objects().len(), 6);
-
-    // The unit cube with a 1 mm gap steps 2 mm, so the far corner stands at (4, 2).
-    let last = scene.get(copies[4]).expect("the last copy is on the plate");
-    assert_eq!(last.transform.translation, Vec3::new(4.0, 2.0, 0.0));
-}
-
-#[test]
-fn an_array_that_would_run_off_the_plate_is_slid_back_onto_it() {
-    let (mut scene, id) = scene_with_cube();
-    scene.objects_mut()[0].transform.translation = Vec3::new(8.0, 0.0, 0.0);
-
-    let copies = scene.array(id, 3, 1, 1.0, Vec2::new(10.0, 10.0));
-
-    // Three unit cubes two millimetres apart span 5 mm, so the grid starts at 5 mm.
-    let left = scene.get(id).expect("the original is on the plate");
-    assert_eq!(left.transform.translation, Vec3::new(5.0, 0.0, 0.0));
-    let right = scene.get(copies[1]).expect("the far copy is on the plate");
-    assert_eq!(right.transform.translation, Vec3::new(9.0, 0.0, 0.0));
-    for object in scene.objects() {
-        let bounds = object.world_bounds().expect("a cube has vertices");
-        assert!(bounds.maxs.x <= 10.0, "{bounds:?} hangs off the plate");
-    }
-}
-
-#[test]
-fn an_array_with_no_room_on_the_plate_starts_at_its_near_corner() {
-    let (mut scene, id) = scene_with_cube();
-    scene.objects_mut()[0].transform.translation = Vec3::new(3.0, 3.0, 0.0);
-
-    scene.array(id, 5, 1, 1.0, Vec2::new(4.0, 4.0));
-
-    let left = scene.get(id).expect("the original is on the plate");
-    assert_eq!(
-        left.transform.translation,
-        Vec3::new(0.0, 3.0, 0.0),
-        "a grid that cannot fit still starts on the plate"
-    );
-}
-
-#[test]
-fn an_array_of_something_that_is_not_there_lays_out_nothing() {
-    let (mut scene, id) = scene_with_cube();
-    scene.remove(id);
-    assert!(
-        scene
-            .array(id, 2, 2, 1.0, Vec2::new(100.0, 100.0))
-            .is_empty()
-    );
 }
 
 #[test]

@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use core_document::{Document, apply};
-use core_edit::Edit;
+use core_edit::{Edit, Room};
 use core_engine::project::{
     Manifest, ModelMeshes, ObjectState, Project, english_title, follow_profiles, insert,
     link_groups, load,
@@ -96,9 +96,7 @@ pub fn laid_together(paths: &[PathBuf], arranged: Option<&JobArgs>) -> Result<Pr
     let printer = machine(&laid.manifest, job)?.printer;
     let (low_mm, plate_mm) = crate::stage::usable_area(&printer);
     let spread = Edit::Arrange {
-        low_mm,
-        plate_mm,
-        clearance_mm: core_edit::defaults::arrange_clearance_mm(),
+        room: Room::of(low_mm, plate_mm),
     };
     let mut document = Document::from_project(laid);
     apply(&mut document, &spread, Cancel::never()).context("arranging the projects")?;
@@ -410,7 +408,7 @@ pub fn shaped_by_flags(job: &JobArgs, arrange: bool) -> bool {
         || !crate::edits::mend_asked(import).is_empty()
         || import.relief.is_some()
         || transform.places()
-        || transform.placing.copies.is_some()
+        || transform.placing.copies_it()
         || job.hollow.wanted()
         || job.hollow.cutting()
         || job.supports.supports.is_some()

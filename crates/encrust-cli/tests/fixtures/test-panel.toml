@@ -20,3 +20,10 @@ grey_min = 127
 x = 40.0
 y = 40.0
 z = 50.0
+
+# What a model lands on: the display's 20 mm, the rest of the volume left for one moved off it.
+[plate_inset]
+min_x_mm = 0.0
+max_x_mm = 20.0
+min_y_mm = 0.0
+max_y_mm = 20.0

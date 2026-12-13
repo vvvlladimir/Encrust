@@ -1,4 +1,4 @@
-use core_edit::{Edit, ObjectId, OrientAim};
+use core_edit::{Edit, ObjectId, OrientAim, Room};
 use core_engine::PREPARE_REPAIR;
 use core_geometry::{Aabb, Scalar, Vec3};
 use core_volume::{HoleKind, HollowMode, PLUG_GAP_MM};
@@ -187,20 +187,23 @@ fn arrange_takes_the_usable_area_and_the_spacing() {
     assert_eq!(
         got,
         vec![Edit::Arrange {
-            low_mm: [5.0, 3.0],
-            plate_mm: [200.0, 120.0],
-            clearance_mm: 6.0
+            room: Room {
+                clearance_mm: 6.0,
+                ..Room::of([5.0, 3.0], [200.0, 120.0])
+            },
         }]
     );
 }
 
 #[test]
-fn steps_with_no_edit_say_so() {
+fn an_arrange_step_for_only_what_is_in_the_way_clears_the_way() {
     let in_the_way = settings(&[("only_in_the_way", Resolved::Bool(true))]);
-    assert_eq!(
-        edits(StepKind::Arrange, &in_the_way),
-        Err(NotAnEdit(StepKind::Arrange))
-    );
+    let asked = edits(StepKind::Arrange, &in_the_way).expect("clearing is an edit");
+    assert!(matches!(asked[..], [Edit::ClearTheWay { .. }]), "{asked:?}");
+}
+
+#[test]
+fn steps_with_no_edit_say_so() {
     for kind in [
         StepKind::Check,
         StepKind::Save,

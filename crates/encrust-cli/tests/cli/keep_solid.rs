@@ -3,6 +3,9 @@
 use crate::hollowing::hollow_cube;
 use crate::support::*;
 
+/// The middle of the 16 mm cube's lid, the cube landed over the middle of the test panel.
+const LID: &str = "10,10,16";
+
 /// The resin a 16 mm cube with a 3 mm wall and `extra` saves, cubic millimetres.
 fn saved_mm3(name: &str, extra: &[&str]) -> f32 {
     let mut args = vec!["--hollow", "3"];
@@ -19,7 +22,7 @@ fn a_blocker_of_a_set_size_reaches_that_far_past_the_wall() {
     let open = saved_mm3("solid-open", &[]);
     let kept = saved_mm3(
         "solid-sized",
-        &["--keep-solid", "8,8,16", "--keep-solid-size", "3"],
+        &["--keep-solid", LID, "--keep-solid-size", "3"],
     );
 
     // A ball of 3 + 3 about the top's middle dips 3 mm into the cavity under the 3 mm lid:
@@ -34,7 +37,7 @@ fn a_blocker_of_a_set_size_reaches_that_far_past_the_wall() {
 
 #[test]
 fn a_fitted_blocker_fills_the_cube_it_lands_on() {
-    let kept = saved_mm3("solid-fitted", &["--keep-solid", "8,8,16"]);
+    let kept = saved_mm3("solid-fitted", &["--keep-solid", LID]);
 
     assert!(
         kept < 10.0,
@@ -84,7 +87,7 @@ fn keeping_solid_with_no_shell_or_a_size_with_no_point_is_refused() {
     let out = output_dir("solid-refused");
     let panel = test_panel();
     for (flags, named) in [
-        (&["--keep-solid", "8,8,16"][..], "--keep-solid"),
+        (&["--keep-solid", LID][..], "--keep-solid"),
         (&["--keep-solid-under", "4"][..], "--keep-solid-under"),
         (
             &["--hollow", "3", "--keep-solid-under", "0"][..],
@@ -99,7 +102,7 @@ fn keeping_solid_with_no_shell_or_a_size_with_no_point_is_refused() {
                 "--hollow",
                 "3",
                 "--keep-solid",
-                "8,8,16",
+                LID,
                 "--keep-solid-size",
                 "0",
             ][..],

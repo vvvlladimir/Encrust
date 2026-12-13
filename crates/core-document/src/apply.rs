@@ -4,7 +4,6 @@ use core_geometry::{Mesh, Scalar, Transform, Vec3};
 use core_joint::{Fit, JointError};
 use core_volume::Cancel;
 
-use crate::arrange::apply_arrange;
 use crate::combine::apply_combine;
 use crate::cut::{CutAsked, CutModel, cut, pieces};
 use crate::document::Document;
@@ -20,6 +19,7 @@ use crate::placement::{moved, sized_to, turned_to};
 use crate::plate_contents::{delete, duplicate, mirrored};
 use crate::relief::{ReliefAsked, apply_relief};
 use crate::repair::{HandMended, MendAsked, apply_mend, apply_repair};
+use crate::room::apply_placing;
 use crate::split::{apply_part_off, apply_split};
 use crate::supports::{SupportsAsked, apply_merge, apply_supports, stand_at};
 
@@ -139,7 +139,7 @@ pub enum Report {
         plugs: usize,
         /// Holes the gap closed at the mouth, which got none.
         closed: usize,
-        /// Plugs that fit nowhere on the plate, left where they were laid.
+        /// Plugs that found no room on the plate, set aside past its right edge.
         crowded: usize,
     },
     /// Supports were stood under an object.
@@ -163,7 +163,7 @@ pub enum Report {
     Arranged {
         /// Objects standing clear of one another on the plate.
         placed: usize,
-        /// Objects that found no room, left where they were.
+        /// Objects that found no room, set aside past the plate where there was room there.
         left_out: Vec<ObjectId>,
     },
     /// An object was stood the way it prints best.
@@ -180,6 +180,17 @@ pub enum Report {
     },
     /// An object was deleted or copied.
     Contents,
+    /// Objects were stood on free room, copied there, or the plate cleared.
+    MadeRoom {
+        /// Objects moved or turned, on the plate or set aside past it.
+        moved: usize,
+        /// Objects turned to fit the plate.
+        turned: usize,
+        /// Whether clearing took packing the whole plate.
+        packed: bool,
+        /// Objects that found no room on the plate, set aside past it where there was room.
+        left_out: Vec<ObjectId>,
+    },
 }
 
 /// Carries out an edit that remakes or builds on an object's surface: a repair, a relief, a
@@ -297,11 +308,12 @@ pub fn apply(
         | Edit::Plugs { .. }
         | Edit::Supports { .. }
         | Edit::MergeSupports { .. } => apply_to_the_surface(document, edit, cancel),
-        Edit::Arrange {
-            low_mm,
-            plate_mm,
-            clearance_mm,
-        } => apply_arrange(document, (low_mm, plate_mm), clearance_mm, cancel),
+        Edit::Arrange { .. }
+        | Edit::MakeRoom { .. }
+        | Edit::ClearTheWay { .. }
+        | Edit::OntoThePlate { .. }
+        | Edit::Copy { .. }
+        | Edit::Array { .. } => apply_placing(document, edit, cancel),
         Edit::Orient { object, .. } => {
             let asked = OrientAsked::of(edit).ok_or(ApplyError::NoObject(object))?;
             apply_orient(document, object, &asked, cancel)

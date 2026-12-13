@@ -1,169 +1,138 @@
-//! Plugs laid beside an object for its drain holes (ADR 0313, 0321).
+//! Plugs laid beside an object for its drain holes (ADR 0313, 0321, 0490).
 
 use std::sync::Arc;
 
 use core_edit::ObjectId;
-use core_engine::project::{PieceRole, hollow_of};
-use core_geometry::{Bvh, Mesh, Scalar, Transform, Vec2, transform_mesh};
-use core_plate::{ArrangeSettings, Rect, nearest_free};
+use core_engine::project::{PlugsLaid, hollow_of};
+use core_geometry::{Aabb, Bvh, Mesh, Scalar, Transform, Vec2, transform_mesh};
+use core_plate::{ArrangeSettings, Footprint, PlateArea, place};
 use core_volume::{
-    Cancel, DrainHole, ModelRead, PLUG_SPACING_MM, Plugs, VolumeError, laid_beside, plug_wall_mm,
-    plugs,
+    Cancel, DrainHole, ModelHollow, ModelRead, PLUG_SPACING_MM, laid_beside, plug_wall_mm,
+    plugs_kept, plugs_of_some,
 };
 
 use crate::apply::{Applied, Report};
-use crate::arrange::{Standing, standing_rect};
 use crate::document::Document;
 use crate::error::ApplyError;
-use crate::piece::{Piece, Role};
-use crate::supports::standing_meshes;
 
-/// A plug for each of `holes`, as they are cut, out of the solid `mesh`: `wall_mm` long where
-/// there is a wall, `gap_mm` narrower a side.
-pub(crate) fn plugs_cut(
-    mesh: &Mesh,
-    holes: &[DrainHole],
-    (wall_mm, gap_mm): (Option<Scalar>, Scalar),
-    cancel: Cancel<'_>,
-) -> Result<Plugs, VolumeError> {
-    let read = ModelRead::new(Arc::new(mesh.clone()));
-    plugs(
-        &mut None,
-        &read,
-        &Bvh::build(mesh),
-        holes,
-        wall_mm,
-        gap_mm,
-        cancel,
-    )
-}
+mod laying;
 
-/// `plugs`, plate mm, each moved to the nearest spot clear of `taken` and of one another in the
-/// area `size_mm` across from `low_mm`, and how many fit nowhere, left where they were.
-pub fn spaced_plugs(
+pub use laying::{PlugsLaidOut, PlugsPlate, lay_plugs, plugs_holding};
+
+/// `plugs`, plate mm, each moved to the nearest spot clear of `taken` and of one another in
+/// `area`, and how many fit nowhere there, set aside past its edge.
+fn spaced_plugs(
     plugs: impl IntoIterator<Item = (usize, Mesh)>,
-    taken: &[Rect],
-    (low_mm, size_mm): (Vec2, Vec2),
+    taken: &[Footprint],
+    area: PlateArea,
 ) -> (Vec<(usize, Mesh)>, usize) {
     let settings = ArrangeSettings {
         clearance_mm: PLUG_SPACING_MM,
         ..ArrangeSettings::default()
     };
-    let mut taken: Vec<Rect> = taken
-        .iter()
-        .map(|rect| Rect {
-            min: rect.min - low_mm,
-            max: rect.max - low_mm,
+    let mut footprints = taken.to_vec();
+    let mut laid = Vec::new();
+    for (number, plug) in plugs {
+        if let Some(footprint) = Footprint::of(&plug, Transform::default(), settings.cell_mm) {
+            footprints.push(footprint);
+            laid.push((number, plug));
+        }
+    }
+    let moving: Vec<usize> = (taken.len()..footprints.len()).collect();
+    let placed = place(&footprints, &moving, area, &settings);
+    let mut shifts = vec![Vec2::ZERO; laid.len()];
+    for one in placed.placed.iter().chain(&placed.aside) {
+        shifts[one.index - taken.len()] = one.offset_mm;
+    }
+    let spaced = (laid.into_iter().zip(shifts))
+        .map(|((number, plug), shift)| {
+            let moved = Transform::from_translation(shift.extend(0.0));
+            (number, transform_mesh(&plug, moved))
         })
         .collect();
-    let mut crowded = 0;
-    let mut spaced = Vec::new();
-    for (number, plug) in plugs {
-        let Some(bounds) = plug.aabb() else {
-            continue;
-        };
-        let (min, max) = (
-            bounds.mins.truncate() - low_mm,
-            bounds.maxs.truncate() - low_mm,
-        );
-        let toward = (min + max) / 2.0;
-        let at = nearest_free(max - min, &taken, toward, size_mm, &settings).unwrap_or_else(|| {
-            crowded += 1;
-            toward
-        });
-        let shift = at - toward;
-        taken.push(Rect {
-            min: min + shift,
-            max: max + shift,
-        });
-        let moved = transform_mesh(&plug, Transform::from_translation(shift.extend(0.0)));
-        spaced.push((number, moved));
-    }
-    (spaced, crowded)
+    (spaced, placed.left_out.len())
 }
 
-/// What each printable object of the active plate covers with its supports and raft.
-fn footprints(document: &Document) -> Vec<Rect> {
-    let mut covered = Vec::new();
-    for id in document.printable() {
-        let Some((state, meshes)) = document.object(id) else {
-            continue;
-        };
-        let supports = standing_meshes(document, id);
-        let standing = Standing {
-            mesh: meshes.printed(),
-            transform: state.transform,
-            supports: supports.iter().map(|mesh| &**mesh).collect(),
-            moved: Transform::default(),
-        };
-        covered.extend(standing_rect(&standing));
-    }
-    covered
-}
-
-/// The plugs of object `id`'s holes, `gap_mm` narrower a side, each numbered after its hole and
-/// laid in a row past the object, and how many came out closed.
-fn numbered_plugs(
-    document: &Document,
-    id: ObjectId,
-    gap_mm: Scalar,
-    cancel: Cancel<'_>,
-) -> Result<(Vec<(usize, Mesh)>, usize), ApplyError> {
-    let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
-    let transform = state.transform;
-    let hollow = hollow_of(&state.hollow, meshes);
-    let least = transform.least_scale();
-    let wall_mm =
-        (hollow.asked()).and_then(|asked| plug_wall_mm(asked.mode, asked.thickness_mm / least));
-    let holes = hollow.cut().0;
-    let made = plugs_cut(&meshes.source, holes, (wall_mm, gap_mm / least), cancel)
-        .map_err(|error| ApplyError::of_volume(id, error))?;
-    let beside =
-        (transform_mesh(meshes.printed(), transform).aabb()).ok_or(ApplyError::NoSurface(id))?;
-    // `laid_beside` leaves out an empty plug, so each is numbered after its own hole.
+/// The plugs `made` for `holes` of a model standing at `transform` within `beside`, plate mm,
+/// in a row past it, each numbered after its hole; an empty one, as a kept one is, is left out.
+fn numbered_beside(
+    made: &[Mesh],
+    holes: &[DrainHole],
+    transform: Transform,
+    beside: Aabb,
+) -> Vec<(usize, Mesh)> {
     let numbers = (1..)
-        .zip(&made.meshes)
+        .zip(made)
         .filter(|(_, plug)| !plug.is_empty())
         .map(|(number, _)| number);
-    let laid = laid_beside(&made.meshes, holes, transform, beside);
-    Ok((numbers.zip(laid).collect(), made.closed))
+    numbers
+        .zip(laid_beside(made, holes, transform, beside))
+        .collect()
 }
 
-/// Lays a plug `gap_mm` narrower a side than each hole of object `id` in place of those laid
-/// before: in a row past it, or at the nearest clear spot of `area_mm` (corner, size).
+/// The plugs a model of `hollow` standing scaled by `least_scale` asks for, `gap_mm` narrower
+/// a side on the plate: one a hole as it is cut, in its own space.
+pub fn plugs_asked(hollow: &ModelHollow, least_scale: Scalar, gap_mm: Scalar) -> PlugsLaid {
+    PlugsLaid {
+        holes: hollow.cut().0.to_vec(),
+        wall_mm: (hollow.asked())
+            .and_then(|asked| plug_wall_mm(asked.mode, asked.thickness_mm / least_scale)),
+        gap_mm: gap_mm / least_scale,
+    }
+}
+
+/// For each hole `wanted` asks for, the number less one of the plug `laid` cut that still holds
+/// and `stands`, so is kept where it stands rather than cut again (ADR 0490).
+fn plugs_still_holding(
+    laid: Option<&PlugsLaid>,
+    wanted: &PlugsLaid,
+    stands: impl Fn(usize) -> bool,
+) -> Vec<Option<usize>> {
+    // Exact: the same numbers asked again come out of the same sums, bit for bit.
+    let Some(laid) =
+        laid.filter(|laid| (laid.wall_mm, laid.gap_mm) == (wanted.wall_mm, wanted.gap_mm))
+    else {
+        return vec![None; wanted.holes.len()];
+    };
+    plugs_kept(&laid.holes, &wanted.holes, wanted.wall_mm)
+        .into_iter()
+        .map(|kept| kept.filter(|before| stands(before + 1)))
+        .collect()
+}
+
+/// Lays a plug `gap_mm` narrower a side than each hole of object `id`, keeping those laid
+/// before that still hold: the rest in a row past it, or at the nearest clear spot of
+/// `area`.
 pub(crate) fn apply_plugs(
     document: &mut Document,
     id: ObjectId,
     gap_mm: Scalar,
-    area_mm: Option<([Scalar; 2], [Scalar; 2])>,
+    area: Option<PlateArea>,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
-    let (numbered, closed) = numbered_plugs(document, id, gap_mm, cancel)?;
-    let (removed, _) = document
-        .lay_plugs(id, Vec::new())
-        .ok_or(ApplyError::NoObject(id))?;
-    let (numbered, crowded) = match area_mm {
-        Some((low_mm, size_mm)) => {
-            let area = (Vec2::from_array(low_mm), Vec2::from_array(size_mm));
-            spaced_plugs(numbered, &footprints(document), area)
-        }
-        None => (numbered, 0),
-    };
-    let pieces: Vec<Piece> = numbered
-        .into_iter()
-        .map(|(number, mesh)| Piece::sound(Role::Made(PieceRole::Plug(number)), mesh))
-        .collect();
-    let plugs = pieces.len();
-    let (_, added) = document
-        .lay_plugs(id, pieces)
-        .ok_or(ApplyError::NoObject(id))?;
+    let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
+    let hollow = hollow_of(&state.hollow, meshes);
+    let wanted = plugs_asked(&hollow, state.transform.least_scale(), gap_mm);
+    let kept = plugs_holding(document, id, state.plugs_laid.as_ref(), &wanted);
+    let cut: Vec<bool> = kept.iter().map(Option::is_none).collect();
+    let read = ModelRead::new(Arc::clone(&meshes.source));
+    let made = plugs_of_some(
+        &mut None,
+        (&read, &Bvh::build(&meshes.source)),
+        (&wanted.holes, &cut),
+        wanted.wall_mm,
+        wanted.gap_mm,
+        cancel,
+    )
+    .map_err(|error| ApplyError::of_volume(id, error))?;
+    let laid = lay_plugs(document, id, (&wanted, &kept), &made.meshes, area)?;
     Ok(Applied {
-        removed,
-        added,
+        removed: laid.removed,
+        added: laid.added,
         report: Report::Plugged {
-            plugs,
-            closed,
-            crowded,
+            plugs: laid.plugs,
+            closed: made.closed,
+            crowded: laid.crowded,
         },
     })
 }

@@ -157,6 +157,7 @@ pub(super) fn object(index: usize) -> ObjectState {
         },
         own_raft: None,
         plug_of: None,
+        plugs_laid: None,
         relief_painted: marked(&[0]),
         shown_painted: marked(&[1, 2]),
     }

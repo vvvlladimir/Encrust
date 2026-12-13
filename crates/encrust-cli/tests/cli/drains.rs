@@ -128,9 +128,11 @@ fn no_drain_vent_without_auto_is_refused() {
 
 #[test]
 fn a_trapped_point_the_report_gives_drains_the_pocket_fed_back_to_drain_at() {
-    // Drawn 2 mm over the plate, so the supports stand it where it is.
-    let model = write_boxes_stl("drain-round-trip", &[([0.0, 0.0, 2.0], [20.0, 20.0, 9.0])]);
+    // Lifted 2 mm over the plate, so the supports stand it there.
+    let model = write_boxes_stl("drain-round-trip", &[([0.0; 3], [20.0, 20.0, 7.0])]);
     let shaped = [
+        "--lift",
+        "2",
         "--hollow",
         "2",
         "--supports",
@@ -146,7 +148,7 @@ fn a_trapped_point_the_report_gives_drains_the_pocket_fed_back_to_drain_at() {
     let lifted_mm = found["supports"]["lifted_mm"].as_f64().expect("a lift");
     assert!(
         (lifted_mm - 2.0).abs() < 1e-4,
-        "the box stands where it was drawn, 2 mm up, got {lifted_mm}"
+        "the box stands where it was lifted, 2 mm up, got {lifted_mm}"
     );
     let at: Vec<String> = found["slicing"]["trapped"][0]["at_mm"]
         .as_array()
@@ -199,8 +201,10 @@ fn a_profile_that_lifts_nothing_keeps_the_drain_off_the_face_on_the_plate() {
 
 #[test]
 fn an_auto_drain_into_a_thin_cavity_leaves_the_top_whole() {
-    let model = write_boxes_stl("auto-drains-thin", &[([0.0, 0.0, 2.0], [16.0, 16.0, 6.0])]);
+    let model = write_boxes_stl("auto-drains-thin", &[([0.0; 3], [16.0, 16.0, 4.0])]);
     let shaped = [
+        "--lift",
+        "2",
         "--hollow",
         "1.5",
         "--supports",
@@ -236,12 +240,13 @@ fn an_auto_drain_into_a_thin_cavity_leaves_the_top_whole() {
 #[test]
 fn auto_drains_of_a_cut_are_reported_where_its_spread_halves_stand() {
     let model = write_box_stl("auto-drains-cut", 30.0, 12, 0);
+    let through_the_middle = format!("x:{}", STANDARD_MIDDLE_MM[0]);
     let output = encrust(&[
         "estimate",
         model.to_str().unwrap(),
         "--standard-machine",
         "--cut",
-        "x:15",
+        &through_the_middle,
         "--arrange",
         "--hollow",
         "2",

@@ -1,6 +1,6 @@
 //! A plate step's resolved settings as the edits that carry it out (`docs/design/recipes.md`).
 
-use core_edit::{AUTO, Edit, ObjectId, OrientAim};
+use core_edit::{AUTO, Edit, ObjectId, OrientAim, Room};
 use core_engine::PREPARE_REPAIR;
 use core_engine::project::HollowState;
 use core_geometry::{Aabb, MendMethod, Scalar, Vec3};
@@ -65,17 +65,17 @@ pub fn edits_of(
             clean_surface: false,
             anew: false,
         }],
-        // Sliding clear only what is in the way is the window's, with no edit yet.
         StepKind::Arrange => {
             let (clearance_mm, only_in_the_way) = arrange_of(settings);
-            if only_in_the_way {
-                return Err(NotAnEdit(kind));
-            }
             let (low_mm, plate_mm) = area_mm;
-            vec![Edit::Arrange {
-                low_mm,
-                plate_mm,
+            let room = Room {
                 clearance_mm,
+                ..Room::of(low_mm, plate_mm)
+            };
+            vec![if only_in_the_way {
+                Edit::ClearTheWay { room }
+            } else {
+                Edit::Arrange { room }
             }]
         }
         StepKind::Check | StepKind::Save | StepKind::Gate | StepKind::Pause => {
@@ -85,7 +85,7 @@ pub fn edits_of(
 }
 
 /// The arrange step's spacing in mm and whether it clears only what is in the way.
-pub fn arrange_of(settings: &ResolvedSettings) -> (Scalar, bool) {
+fn arrange_of(settings: &ResolvedSettings) -> (Scalar, bool) {
     (
         number(settings, "spacing_mm").unwrap_or(ArrangeSettings::default().clearance_mm),
         flag(settings, "only_in_the_way").unwrap_or(false),

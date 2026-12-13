@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use core_geometry::{Bvh, Scalar};
-use core_volume::{Cancel, DrainHole, ModelRead, PlugSource, Plugs, Progress, plugs};
+use core_volume::{Cancel, DrainHole, ModelRead, PlugSource, Plugs, Progress, plugs_of_some};
 
 use crate::i18n::tr;
 use crate::job::{Worker, pooled};
@@ -15,6 +15,8 @@ pub struct PlugsRequest {
     /// The model as read round its last holes, which is most of the cost of a cut.
     pub source: Option<PlugSource>,
     pub holes: Vec<DrainHole>,
+    /// Which of `holes` to cut; the rest keep the plugs laid before.
+    pub cut: Vec<bool>,
     pub wall_mm: Option<Scalar>,
     pub gap_mm: Scalar,
 }
@@ -39,11 +41,10 @@ pub fn spawn_plugs(request: PlugsRequest) -> PlugsJob {
 fn cut(request: PlugsRequest, stop: &AtomicBool, progress: &Progress) -> PlugsOutcome {
     let asked = || stop.load(Relaxed);
     let mut source = request.source;
-    let made = plugs(
+    let made = plugs_of_some(
         &mut source,
-        &request.read,
-        &request.bvh,
-        &request.holes,
+        (&request.read, &request.bvh),
+        (&request.holes, &request.cut),
         request.wall_mm,
         request.gap_mm,
         Cancel::when(&asked).reporting(progress),

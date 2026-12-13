@@ -190,8 +190,8 @@ impl Run {
                 self.step = Step::Arrange;
                 let said = match only_in_the_way {
                     true => {
-                        let pairs = doc.meeting.pairs(&doc.scene);
-                        clear_the_way(&mut doc.scene, &doc.plate, &pairs, *spacing_mm)
+                        let found = doc.meeting.found(&doc.scene);
+                        clear_the_way(&mut doc.scene, &doc.plate, found, *spacing_mm)
                     }
                     false => arrange_plate(&mut doc.scene, &doc.plate, *spacing_mm),
                 };

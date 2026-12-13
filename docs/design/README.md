@@ -24,6 +24,7 @@ another**, that is an ADR and belongs in `docs/decisions/`.
 | [distance-queries.md](distance-queries.md) | The nearest point on a mesh, and the winding number that signs it |
 | [surface-path.md](surface-path.md) | The shortest walk over a surface between two of its points |
 | [volume.md](volume.md) | The distance field, its sparse storage, the CSG operators and extraction |
+| [arranging.md](arranging.md) | Packing the plate, and a model placed on the free room nearest it |
 | [hollowing.md](hollowing.md) | The three hollow modes, the blockers, and the lattices that fill a cavity |
 | [recipes.md](recipes.md) | A recipe's file, its steps and their order, the variables and the condition language |
 | [cli-on-document.md](cli-on-document.md) | Each command-line flag as an edit of the document |

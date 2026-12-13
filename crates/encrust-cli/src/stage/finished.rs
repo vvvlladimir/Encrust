@@ -298,13 +298,13 @@ fn plugged(
     if !args.plugs {
         return Ok(());
     }
-    let area = printer.map(usable_area);
+    let room = super::landing::room_of(printer)?;
     let gap_mm = args.plug_gap_mm - drift_mm;
     let edit = Edit::Plugs {
         object: id,
         gap_mm,
-        plate_mm: area.map(|(_, size)| size),
-        low_mm: area.map_or([0.0, 0.0], |(low, _)| low),
+        plate_mm: Some(room.plate_mm),
+        low_mm: room.low_mm,
     };
     let applied = staging
         .apply(&edit, id, watch.stop)
@@ -314,8 +314,8 @@ fn plugged(
         return Ok(());
     };
     if crowded > 0 {
-        bail!(
-            "the plugs for {} run off the plate or onto another model; give it room or leave out --drain-plugs",
+        tracing::warn!(
+            "{crowded} plugs for {} find no free room on the plate and stand past its right edge",
             path.display()
         );
     }

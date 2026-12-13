@@ -2,6 +2,7 @@
 //! offset each. See `docs/design/orientation.md`.
 
 mod arrange;
+mod aside;
 mod candidates;
 mod crossings;
 mod cups;
@@ -10,14 +11,16 @@ mod error;
 mod fit;
 mod low_points;
 mod mask;
+mod occupied;
 mod orient;
+mod place;
 mod plate_fit;
 mod policy;
 mod printed;
+mod rect;
 mod score;
 mod section;
 mod select;
-mod spot;
 mod turn;
 mod watch;
 
@@ -27,10 +30,11 @@ pub use crossings::{Body, BodyKind, Meeting, crossings};
 pub use error::PlateError;
 pub use mask::Footprint;
 pub use orient::{OrientSettings, Oriented, finalists, orient, orient_printed, rotation_for};
+pub use place::{in_the_way, place};
 pub use plate_fit::PlateFit;
 pub use policy::{Asked, Noise, Readings, Ruling, rank, rulings};
 pub use printed::Printed;
+pub use rect::Rect;
 pub use score::{LOOKS_UP, OrientGoal, OrientPreset, Score};
-pub use spot::{Cleared, Rect, move_clear, nearest_free};
 pub use turn::turned_onto;
 pub use watch::{Phase, Pieces, Watch};

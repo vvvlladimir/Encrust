@@ -254,11 +254,11 @@ fn in_the_way(ui: &mut egui::Ui, window: &mut Window, issues: &[PlateIssue]) {
         return;
     };
     let doc = &mut *window.doc;
-    let gap_mm = window.tools.array.gap_mm;
+    let gap_mm = core_edit::defaults::arrange_clearance_mm();
     match fixes[pressed] {
         WayFix::Place => {
-            let pairs = doc.meeting.pairs(&doc.scene);
-            let said = clear_the_way(&mut doc.scene, &doc.plate, &pairs, gap_mm);
+            let found = doc.meeting.found(&doc.scene);
+            let said = clear_the_way(&mut doc.scene, &doc.plate, found, gap_mm);
             report(window, IssueKind::InTheWay, said);
         }
         WayFix::Fit => {

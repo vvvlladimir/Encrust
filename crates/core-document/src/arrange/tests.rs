@@ -1,42 +1,23 @@
 use std::sync::Arc;
 
-use core_edit::{Edit, ObjectId};
+use core_edit::{Edit, ObjectId, Room};
 use core_engine::project::ObjectSupportState;
 use core_geometry::{Aabb, BoundingVolume, Mesh, Transform, Vec3, transform_mesh};
 use core_volume::Cancel;
 
 use super::*;
-use crate::apply::apply;
-use crate::fixtures::cube;
+use crate::apply::{Applied, Report, apply};
+use crate::fixtures::{cube, heap};
 
 /// What a clearance of 2 mm may be short of, mm.
 const GAP_TOL_MM: Scalar = 1e-3;
 
-/// `count` cubes `side_mm` on a side, every one at the origin, ids from 1.
-fn heap(count: u64, side_mm: Scalar) -> Document {
-    let mut project = crate::fixtures::cube_of(side_mm);
-    let (state, meshes) = (
-        project.manifest.objects[0].clone(),
-        project.models[0].clone(),
-    );
-    for id in 2..=count {
-        project
-            .manifest
-            .objects
-            .push(core_engine::project::ObjectState {
-                id: ObjectId(id),
-                ..state.clone()
-            });
-        project.models.push(meshes.clone());
-    }
-    Document::from_project(project)
-}
-
 fn arrange_on(document: &mut Document, plate_mm: Scalar) -> Applied {
     let edit = Edit::Arrange {
-        low_mm: [0.0, 0.0],
-        plate_mm: [plate_mm, plate_mm],
-        clearance_mm: 2.0,
+        room: Room {
+            clearance_mm: 2.0,
+            ..Room::of([0.0, 0.0], [plate_mm, plate_mm])
+        },
     };
     apply(document, &edit, Cancel::never()).expect("a plate of cubes arranges")
 }
@@ -119,9 +100,10 @@ fn an_object_with_no_surface_is_refused_by_id() {
     let mut document = Document::from_project(project);
 
     let edit = Edit::Arrange {
-        low_mm: [0.0, 0.0],
-        plate_mm: [100.0, 100.0],
-        clearance_mm: 2.0,
+        room: Room {
+            clearance_mm: 2.0,
+            ..Room::of([0.0, 0.0], [100.0, 100.0])
+        },
     };
     let error = apply(&mut document, &edit, Cancel::never()).expect_err("nothing to pack");
 
@@ -141,9 +123,10 @@ fn a_cube_longer_than_the_plate_across_is_turned_onto_it() {
     let mut document = Document::from_project(project);
 
     let edit = Edit::Arrange {
-        low_mm: [0.0, 0.0],
-        plate_mm: [100.0, 140.0],
-        clearance_mm: 2.0,
+        room: Room {
+            clearance_mm: 2.0,
+            ..Room::of([0.0, 0.0], [100.0, 140.0])
+        },
     };
     apply(&mut document, &edit, Cancel::never()).expect("it can be turned to fit");
 
@@ -155,7 +138,7 @@ fn a_cube_longer_than_the_plate_across_is_turned_onto_it() {
 }
 
 #[test]
-fn lifted_cubes_keep_their_supports_clear_of_each_other() {
+fn lifted_cubes_keep_clear_of_each_other_and_of_the_others_supports() {
     let mut document = heap(2, 10.0);
     for id in 1..=2 {
         let lifted = document
@@ -179,31 +162,36 @@ fn lifted_cubes_keep_their_supports_clear_of_each_other() {
 
     arrange_on(&mut document, 100.0);
 
-    let boxes: Vec<Aabb> = (1..=2)
+    // Supports may overlap supports (ADR 0488); a cube keeps clear of the other cube and of
+    // everything under it.
+    let (cubes, standing): (Vec<Aabb>, Vec<Aabb>) = (1..=2)
         .map(|id| {
             let cube = bounds_of(&document, id);
             let stood = crate::supports::standing_meshes(&document, ObjectId(id));
             assert!(!stood.is_empty(), "cube {id} stands on supports");
-            stood
-                .iter()
+            let all = (stood.iter())
                 .filter_map(|mesh| core_geometry::placed_aabb(mesh, Transform::default()))
-                .fold(cube, |all, one| all.merged(&one))
+                .fold(cube, |all, one| all.merged(&one));
+            (cube, all)
         })
-        .collect();
-    let gap = apart_mm(&boxes[0], &boxes[1]);
-    assert!(
-        gap >= 2.0 - GAP_TOL_MM,
-        "cubes and supports keep 2 mm apart within 1e-3, got {gap}"
-    );
+        .unzip();
+    for (cube, other) in [(0, 1), (1, 0)] {
+        let gap = apart_mm(&cubes[cube], &standing[other]);
+        assert!(
+            gap >= 2.0 - GAP_TOL_MM,
+            "cube {cube} keeps 2 mm off the other and its supports within 1e-3, got {gap}"
+        );
+    }
 }
 
 #[test]
 fn cubes_stay_inside_an_area_that_starts_off_the_corner() {
     let mut document = heap(2, 10.0);
     let edit = Edit::Arrange {
-        low_mm: [60.0, 20.0],
-        plate_mm: [30.0, 50.0],
-        clearance_mm: 2.0,
+        room: Room {
+            clearance_mm: 2.0,
+            ..Room::of([60.0, 20.0], [30.0, 50.0])
+        },
     };
     apply(&mut document, &edit, Cancel::never()).expect("a plate of cubes arranges");
 

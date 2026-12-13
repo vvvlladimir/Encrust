@@ -43,6 +43,13 @@ impl Mask {
             .sum()
     }
 
+    /// The cells set in this mask or in `other`, a mask of the same size.
+    pub fn count_with(&self, other: &Mask) -> usize {
+        (self.words.iter().zip(&other.words))
+            .map(|(a, b)| (a | b).count_ones() as usize)
+            .sum()
+    }
+
     pub fn set(&mut self, x: usize, y: usize) {
         if x >= self.width || y >= self.height {
             return;
@@ -63,15 +70,19 @@ impl Mask {
         if at_x + self.width > other.width || at_y + self.height > other.height {
             return true;
         }
-        let mut row = Vec::with_capacity(other.stride);
-        for y in 0..self.height {
-            self.shifted_row(y, at_x, other.stride, &mut row);
+        let (word_shift, bit_shift) = (at_x / BITS, at_x % BITS);
+        (0..self.height).any(|y| {
             let target = &other.words[(at_y + y) * other.stride..][..other.stride];
-            if row.iter().zip(target).any(|(a, b)| a & b != 0) {
-                return true;
-            }
-        }
-        false
+            let source = &self.words[y * self.stride..][..self.stride];
+            source.iter().enumerate().any(|(word, &bits)| {
+                if bits == 0 {
+                    return false;
+                }
+                let [low, high] = shifted_word(bits, bit_shift);
+                let meets = |at: usize, bits: u64| target.get(at).map_or(0, |t| t & bits);
+                meets(word + word_shift, low) | meets(word + word_shift + 1, high) != 0
+            })
+        })
     }
 
     /// Ors this mask into `other` with its corner at `(at_x, at_y)`.
@@ -111,6 +122,20 @@ impl Mask {
         grown
     }
 
+    /// The mask turned a quarter counter-clockwise about its middle: cell `(x, y)` lands on
+    /// `(height - 1 - y, x)`.
+    pub fn quarter_turned(&self) -> Mask {
+        let mut turned = Mask::empty(self.height, self.width);
+        for y in 0..self.height {
+            for x in 0..self.width {
+                if self.get(x, y) {
+                    turned.set(self.height - 1 - y, x);
+                }
+            }
+        }
+        turned
+    }
+
     /// One row of this mask shifted right by `at_x` bits, written into `out` as `stride`
     /// words. A row crosses word boundaries, so the shift carries between words.
     fn shifted_row(&self, y: usize, at_x: usize, stride: usize, out: &mut Vec<u64>) {
@@ -124,25 +149,36 @@ impl Mask {
             if source == 0 {
                 continue;
             }
-            if let Some(slot) = out.get_mut(word + word_shift) {
-                *slot |= source << bit_shift;
-            }
-            // The part of the word pushed past its end lands in the next one. Shifting a
-            // u64 by 64 is undefined in Rust, so a zero shift is the case to skip.
-            if bit_shift > 0
-                && let Some(slot) = out.get_mut(word + word_shift + 1)
-            {
-                *slot |= source >> (BITS - bit_shift);
+            let [low, high] = shifted_word(source, bit_shift);
+            for (at, bits) in [(word + word_shift, low), (word + word_shift + 1, high)] {
+                if let Some(slot) = out.get_mut(at) {
+                    *slot |= bits;
+                }
             }
         }
     }
 }
 
+/// `bits` shifted up by `bit_shift` < 64: what stays in its word, and what carries into the next.
+#[inline]
+fn shifted_word(bits: u64, bit_shift: usize) -> [u64; 2] {
+    // Shifting a u64 by 64 is undefined, and a zero shift carries nothing.
+    let carried = if bit_shift > 0 {
+        bits >> (BITS - bit_shift)
+    } else {
+        0
+    };
+    [bits << bit_shift, carried]
+}
+
 /// The shadow a model casts on the plate, in cells of `cell_mm`, with the corner the
-/// cells start at.
+/// cells start at: the model and its supports apart, since supports may overlap supports.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Footprint {
+    /// What the model itself covers.
     pub mask: Mask,
+    /// What its supports and raft cover, on the same cells; `None` without any.
+    pub supports: Option<Mask>,
     /// Where cell (0, 0) starts, in plate millimetres.
     pub corner_mm: Vec2,
     pub cell_mm: Scalar,
@@ -152,62 +188,103 @@ impl Footprint {
     /// Rasterises where a placed model stands on the plate. Edges are walked too, so a sliver
     /// thinner than a cell still marks its cells: the mask must cover.
     pub fn of(mesh: &Mesh, transform: Transform, cell_mm: Scalar) -> Option<Self> {
-        Self::of_parts(&[(mesh, transform)], cell_mm)
+        Self::standing((mesh, transform), &[], cell_mm)
     }
 
-    /// Rasterises where several placed meshes stand together, as one footprint: a model
-    /// with its supports and its raft, which are carried as one.
-    pub fn of_parts(parts: &[(&Mesh, Transform)], cell_mm: Scalar) -> Option<Self> {
-        if cell_mm <= 0.0 {
+    /// Rasterises where a placed model stands with its supports and raft, which are carried
+    /// with it but kept on a mask of their own.
+    pub fn standing(
+        model: (&Mesh, Transform),
+        supports: &[(&Mesh, Transform)],
+        cell_mm: Scalar,
+    ) -> Option<Self> {
+        if cell_mm <= 0.0 || model.0.faces.is_empty() {
             return None;
         }
-        let placed: Vec<Vec<Vec2>> = parts
-            .iter()
-            .map(|(mesh, transform)| {
-                let matrix = transform.to_matrix();
-                mesh.vertices
-                    .iter()
-                    .map(|vertex| matrix.transform_point3(*vertex).truncate())
-                    .collect()
-            })
-            .collect();
-        if parts.iter().all(|(mesh, _)| mesh.faces.is_empty()) {
-            return None;
-        }
-
-        let (mins, maxs) = placed.iter().flatten().fold(
-            (
-                Vec2::splat(Scalar::INFINITY),
-                Vec2::splat(Scalar::NEG_INFINITY),
-            ),
-            |(lo, hi), point| (lo.min(*point), hi.max(*point)),
-        );
+        let placed_model = placed(model);
+        let placed_supports: Vec<Vec<Vec2>> = supports.iter().map(|part| placed(*part)).collect();
+        let (mins, maxs) = std::iter::once(&placed_model)
+            .chain(&placed_supports)
+            .flatten()
+            .fold(
+                (
+                    Vec2::splat(Scalar::INFINITY),
+                    Vec2::splat(Scalar::NEG_INFINITY),
+                ),
+                |(lo, hi), point| (lo.min(*point), hi.max(*point)),
+            );
         let size = maxs - mins;
-        let mut mask = Mask::empty(
+        let empty = Mask::empty(
             ((size.x / cell_mm).ceil() as usize).max(1),
             ((size.y / cell_mm).ceil() as usize).max(1),
         );
-
-        for ((mesh, _), placed) in parts.iter().zip(&placed) {
-            for face in &mesh.faces {
-                let corners = [
-                    placed[face[0] as usize] - mins,
-                    placed[face[1] as usize] - mins,
-                    placed[face[2] as usize] - mins,
-                ];
-                fill(&mut mask, corners, cell_mm);
+        let mut mask = empty.clone();
+        rasterise(&mut mask, model.0, &placed_model, mins, cell_mm);
+        let supports = (supports.iter().any(|(mesh, _)| !mesh.faces.is_empty())).then(|| {
+            let mut covered = empty;
+            for ((mesh, _), placed) in supports.iter().zip(&placed_supports) {
+                rasterise(&mut covered, mesh, placed, mins, cell_mm);
             }
-        }
-
+            covered
+        });
         Some(Self {
             mask,
+            supports,
             corner_mm: mins,
             cell_mm,
         })
     }
 
+    /// The footprint turned a quarter counter-clockwise about the middle of its cells, as the
+    /// model is when turned so about the vertical through [`Self::middle_mm`].
+    #[must_use]
+    pub fn quarter_turned(&self) -> Self {
+        let mut turned = Self {
+            mask: self.mask.quarter_turned(),
+            supports: self.supports.as_ref().map(Mask::quarter_turned),
+            corner_mm: Vec2::ZERO,
+            cell_mm: self.cell_mm,
+        };
+        turned.corner_mm = self.middle_mm() - turned.size_mm() / 2.0;
+        turned
+    }
+
+    /// How far the cells reach across and deep, millimetres.
+    pub fn size_mm(&self) -> Vec2 {
+        Vec2::new(self.mask.width() as Scalar, self.mask.height() as Scalar) * self.cell_mm
+    }
+
+    /// The middle of the cells, plate millimetres.
+    pub fn middle_mm(&self) -> Vec2 {
+        self.corner_mm + self.size_mm() / 2.0
+    }
+
+    /// The cells the model or its supports cover.
     pub fn area_cells(&self) -> usize {
-        self.mask.count()
+        match &self.supports {
+            Some(supports) => self.mask.count_with(supports),
+            None => self.mask.count(),
+        }
+    }
+}
+
+/// Every vertex of `mesh` where `transform` places it, seen from above.
+fn placed((mesh, transform): (&Mesh, Transform)) -> Vec<Vec2> {
+    let matrix = transform.to_matrix();
+    (mesh.vertices.iter())
+        .map(|vertex| matrix.transform_point3(*vertex).truncate())
+        .collect()
+}
+
+/// Marks what `mesh`, its vertices at `placed`, covers on cells starting at `mins`.
+fn rasterise(mask: &mut Mask, mesh: &Mesh, placed: &[Vec2], mins: Vec2, cell_mm: Scalar) {
+    for face in &mesh.faces {
+        let corners = [
+            placed[face[0] as usize] - mins,
+            placed[face[1] as usize] - mins,
+            placed[face[2] as usize] - mins,
+        ];
+        fill(mask, corners, cell_mm);
     }
 }
 
@@ -277,17 +354,16 @@ mod tests {
     }
 
     #[test]
-    fn a_footprint_of_parts_covers_each_where_it_stands() {
+    fn a_standing_footprint_keeps_the_model_and_its_supports_apart() {
         let model = cuboid(Vec3::splat(4.0));
         let pad = Transform::from_translation(Vec3::new(-6.0, 0.0, 0.0));
-        let footprint = Footprint::of_parts(
-            &[
-                (&model, Transform::default()),
-                (&cuboid(Vec3::splat(2.0)), pad),
-            ],
+        let footprint = Footprint::standing(
+            (&model, Transform::default()),
+            &[(&cuboid(Vec3::splat(2.0)), pad)],
             1.0,
         )
         .expect("two boxes have a footprint");
+        let supports = footprint.supports.as_ref().expect("the pad is a support");
 
         assert_eq!(
             footprint.corner_mm,
@@ -295,11 +371,22 @@ mod tests {
             "from the pad's corner"
         );
         assert_eq!(footprint.mask.width(), 10, "-6 mm to 4 mm");
-        assert!(footprint.mask.get(1, 1), "the pad's cells are marked");
-        assert!(footprint.mask.get(8, 3), "the model's cells are marked");
         assert!(
-            !footprint.mask.get(4, 3),
+            supports.get(1, 1) && !footprint.mask.get(1, 1),
+            "the pad is a support"
+        );
+        assert!(
+            footprint.mask.get(8, 3) && !supports.get(8, 3),
+            "the model is the body"
+        );
+        assert!(
+            !footprint.mask.get(4, 3) && !supports.get(4, 3),
             "the gap between them, -2 to -1 mm and over the pad's height, is left free"
+        );
+        assert_eq!(
+            footprint.area_cells(),
+            footprint.mask.count() + supports.count(),
+            "both, apart, each counted once"
         );
     }
 
@@ -329,6 +416,29 @@ mod tests {
             "the edges are walked, got {} cells",
             footprint.area_cells()
         );
+    }
+
+    #[test]
+    fn a_quarter_turn_stands_a_wide_footprint_on_end_about_its_middle() {
+        let footprint = Footprint::of(
+            &cuboid(Vec3::new(10.0, 4.0, 2.0)),
+            Transform::default(),
+            1.0,
+        )
+        .expect("a box has a footprint");
+        let turned = footprint.quarter_turned();
+        assert_eq!((turned.mask.width(), turned.mask.height()), (4, 10));
+        assert_eq!(
+            turned.middle_mm(),
+            footprint.middle_mm(),
+            "turned about its middle"
+        );
+        assert_eq!(
+            turned.corner_mm,
+            Vec2::new(3.0, -3.0),
+            "middle (5, 2) less (2, 5)"
+        );
+        assert_eq!(turned.area_cells(), footprint.area_cells());
     }
 
     #[test]

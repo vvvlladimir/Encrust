@@ -5,6 +5,25 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+/// The middle of the standard printer's plate, mm: where a model opened on it lands.
+pub const STANDARD_MIDDLE_MM: [f32; 2] = [109.44, 61.44];
+
+/// The middle of the test panel's usable 20 mm, mm: where a model opened on it lands.
+pub const PANEL_MIDDLE_MM: f32 = 10.0;
+
+/// `at`, given from the low corner of a box `side_mm` across, as a flag's `x,y,z` once the box
+/// has landed over the middle of the standard printer's plate.
+pub fn on_standard(at: [f32; 3], side_mm: f32) -> String {
+    let [x, y] = STANDARD_MIDDLE_MM.map(|middle| middle - side_mm / 2.0);
+    format!("{},{},{}", at[0] + x, at[1] + y, at[2])
+}
+
+/// [`on_standard`] for a box landed over the middle of the test panel.
+pub fn on_panel(at: [f32; 3], side_mm: f32) -> String {
+    let low = PANEL_MIDDLE_MM - side_mm / 2.0;
+    format!("{},{},{}", at[0] + low, at[1] + low, at[2])
+}
+
 /// Binary STL of an axis-aligned box, three fresh vertices per triangle; `faces` selects triangles
 /// and `invert` reverses the winding of the first `invert` of them.
 pub fn write_box_stl(name: &str, size: f32, faces: usize, invert: usize) -> PathBuf {

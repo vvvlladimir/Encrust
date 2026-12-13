@@ -45,10 +45,12 @@ fn a_cube_becomes_one_greyscale_png_per_layer() {
 fn the_stack_sits_where_the_model_sits_on_the_plate() {
     let path = write_box_stl("raster-corner", 10.0, 12, 0);
     let out = output_dir("corner");
+    // Landed over the middle of the 20 mm panel, at 5..15 mm, then moved onto its corner.
     slice(&[
         path.to_str().unwrap(),
         "--profile",
         test_panel().to_str().unwrap(),
+        "--move=-5,-5,0",
         "--layer-height",
         "5",
         "-o",
@@ -188,14 +190,17 @@ fn a_blur_widens_the_grey_at_every_edge() {
 
 #[test]
 fn a_model_hanging_off_the_display_is_clipped_and_fails_strict() {
-    // The fixture panel is 20 mm wide and its build volume is 40, so this model passes
-    // the millimetre fit check and still runs off the display.
+    // The fixture panel is 20 mm wide and its build volume is 40, so this model, centred and
+    // moved to 0..30 mm, passes the millimetre fit check and still runs off the display.
     let path = write_box_stl("raster-oversized", 30.0, 12, 0);
     let out = output_dir("clipped");
     let output = slice(&[
         path.to_str().unwrap(),
         "--profile",
         test_panel().to_str().unwrap(),
+        "--center",
+        "--move",
+        "5,5,0",
         "--layer-height",
         "5",
         "--strict",
@@ -204,7 +209,10 @@ fn a_model_hanging_off_the_display_is_clipped_and_fails_strict() {
     ]);
     let text = stdout(&output);
 
-    assert_eq!(field(&text, "fits"), "Test panel: yes");
+    assert_eq!(
+        field(&text, "fits"),
+        "Test panel: yes, in the plate's inset in X by 10.000 mm, Y by 10.000 mm"
+    );
     assert_eq!(
         field(&text, "raster defect"),
         "6 layers clipped, up to 100.0 px past the panel"

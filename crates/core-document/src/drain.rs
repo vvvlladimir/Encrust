@@ -1,7 +1,7 @@
 //! Holes drilled where the user points, kept in the object's own space (`docs/design/document.md`).
 
-use core_edit::Edit;
 use core_edit::ObjectId;
+use core_edit::{Edit, Room};
 use core_engine::project::{hollow_of, supports_without_drilled};
 use core_geometry::Transform;
 use core_geometry::{Bvh, Mesh, Scalar, Vec3};
@@ -10,6 +10,7 @@ use core_volume::{Cancel, Channel, DrainHole, HoleKind, HoleSize, ModelHollow, d
 use crate::apply::{Applied, Report};
 use crate::document::Document;
 use crate::error::ApplyError;
+use crate::room::area_of;
 use crate::surface::surface_near;
 
 mod auto;
@@ -18,7 +19,7 @@ mod raft;
 
 pub use auto::{SearchAsked, drains_proven, plate_under};
 use plugs::apply_plugs;
-pub use plugs::spaced_plugs;
+pub use plugs::{PlugsLaidOut, PlugsPlate, lay_plugs, plugs_asked, plugs_holding};
 pub use raft::holes_in_raft;
 use raft::raft_holes;
 
@@ -99,8 +100,8 @@ pub(crate) fn apply_drains(
             plate_mm,
             low_mm,
         } => {
-            let area_mm = plate_mm.map(|plate| (low_mm, plate));
-            apply_plugs(document, object, gap_mm, area_mm, cancel)
+            let area = plate_mm.map(|plate_mm| area_of(&Room::of(low_mm, plate_mm)));
+            apply_plugs(document, object, gap_mm, area, cancel)
         }
         _ => Err(ApplyError::NoObject(asked_of)),
     }

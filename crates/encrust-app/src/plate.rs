@@ -2,12 +2,14 @@ mod resin;
 mod standing;
 
 pub use resin::{KeptResin, kept_resin};
-pub use standing::{Astray, astray, astray_now, bounds};
+pub use standing::{Astray, astray, bounds};
 
 use crate::i18n::tr;
 use core_geometry::{Aabb, Quat, Vec2, Vec3, center_over_area};
 use core_plate::PlateFit;
-use printer_profiles::{FrontEdge, PlateInset, PrinterProfile};
+use std::sync::LazyLock;
+
+use printer_profiles::{Catalogue, FrontEdge, PlateInset, PrinterProfile, STANDARD_PRINTER};
 
 /// The build volume the viewport draws and models are placed on, in millimetres.
 ///
@@ -31,18 +33,24 @@ pub struct BuildPlate {
 }
 
 impl Default for BuildPlate {
-    /// A mid-sized MSLA envelope, used until a printer profile is loaded.
+    /// The standard printer's plate under no name, used until a profile is loaded: the one the
+    /// command line places on without a printer (ADR 0489).
     fn default() -> Self {
-        Self {
-            name: None,
-            x_mm: 150.0,
-            y_mm: 80.0,
-            z_mm: 165.0,
-            front_edge: FrontEdge::MinY,
-            inset: PlateInset::default(),
-        }
+        STANDARD_PLATE.clone()
     }
 }
+
+/// Read once: the shipped catalogue is parsed whole to find it.
+static STANDARD_PLATE: LazyLock<BuildPlate> = LazyLock::new(|| {
+    let catalogue = Catalogue::bundled().unwrap_or_default();
+    let standard = catalogue
+        .printer(STANDARD_PRINTER)
+        .map(|entry| &entry.profile);
+    BuildPlate {
+        name: None,
+        ..BuildPlate::from_profile(standard.unwrap_or(&PrinterProfile::default()))
+    }
+});
 
 impl BuildPlate {
     pub fn from_profile(profile: &PrinterProfile) -> Self {
@@ -142,6 +150,22 @@ z = 100.0
     #[test]
     fn a_plate_without_a_profile_invites_one() {
         assert_eq!(BuildPlate::default().display_name(), "Select a printer");
+    }
+
+    #[test]
+    fn a_plate_without_a_profile_is_the_standard_printers_as_the_command_line_takes_it() {
+        let catalogue = Catalogue::bundled().expect("the shipped catalogue reads");
+        let standard = &catalogue
+            .printer(STANDARD_PRINTER)
+            .expect("it ships")
+            .profile;
+        let plate = BuildPlate::default();
+        assert_eq!(plate.name, None, "no printer is named");
+        assert_eq!(
+            plate.usable_area(),
+            BuildPlate::from_profile(standard).usable_area(),
+            "the stand-in is the standard printer's usable area"
+        );
     }
 
     #[test]

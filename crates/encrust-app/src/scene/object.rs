@@ -1,9 +1,10 @@
 use super::import_summary::{ImportSummary, Mapped};
 use super::support_surface::SupportShell;
 use super::{ModelName, ObjectId, Scene, Shaped, ShownPatch};
-use crate::drain::{PlugsLaid, Traps};
+use crate::drain::Traps;
 use crate::drilling::{PrintedSupports, SupportsUnder};
 use core_engine::project::HollowState;
+use core_engine::project::PlugsLaid;
 use core_geometry::{
     Aabb, Bvh, Mesh, Quat, Region, Scalar, Transform, Vec3, placed_aabb, signed_volume,
 };

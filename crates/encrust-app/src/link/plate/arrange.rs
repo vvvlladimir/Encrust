@@ -1,35 +1,36 @@
-//! The arrange edit as the window carries it out: the plate's models spread at once.
+//! The placing edits as the window carries them out: each made at once, by the core call the
+//! command line applies them by, on the scene (ADR 0489).
 
+use core_document::place_by;
 use core_edit::{Edit, ObjectId};
-use printer_profiles::PlateInset;
 
-use crate::arrange::arrange_plate;
+use crate::arrange::{ScenePlate, refused, status_of};
 use crate::panels::Window;
-use crate::plate::BuildPlate;
 
-/// Spreads the plate's models over the usable area `plate_mm` across from `low_mm` at once, answering `None`; refused
-/// where the window's Arrange ends in an error.
+/// Carries out an arrange, a clearing, a copy, a grid or a making of room at once, answering
+/// `None`; refused where the command line's edit is.
 pub(super) fn start_arrange(window: &mut Window, edit: &Edit) -> Result<Option<ObjectId>, String> {
-    let &Edit::Arrange {
-        low_mm,
-        plate_mm,
-        clearance_mm,
-    } = edit
-    else {
+    let doc = &mut *window.doc;
+    let found = doc.meeting.found(&doc.scene);
+    let mut on = ScenePlate::active(&mut doc.scene).meeting_found(found);
+    let Some(placed) = place_by(&mut on, edit) else {
         return Ok(None);
     };
-    let plate = BuildPlate {
-        x_mm: low_mm[0] + plate_mm[0],
-        y_mm: low_mm[1] + plate_mm[1],
-        inset: PlateInset {
-            min_x_mm: low_mm[0],
-            min_y_mm: low_mm[1],
-            ..PlateInset::default()
-        },
-        ..window.doc.plate.clone()
-    };
-    let status = arrange_plate(&mut window.doc.scene, &plate, clearance_mm);
-    let refused = status.is_error().then(|| status.text());
-    window.machine.status = status;
-    refused.map_or(Ok(None), Err)
+    match placed {
+        Ok(placed) => {
+            let says = matches!(
+                edit,
+                Edit::Arrange { .. } | Edit::ClearTheWay { .. } | Edit::OntoThePlate { .. }
+            );
+            if says {
+                window.machine.status = status_of(&placed);
+            }
+            Ok(None)
+        }
+        Err(error) => {
+            let said = error.to_string();
+            window.machine.status = refused(error);
+            Err(said)
+        }
+    }
 }
