@@ -17,8 +17,9 @@ growing again with one tip added took 148 ms, the same as growing from nothing.
 **`Clearances` keeps pads too.** Whether a pad stands clear, and how far it reaches in each
 sector, are kept under its base's bits, its radius, its height and its clearance, beside the
 beam answers, in the same shards, forgotten with them when the surface or placement changes.
-A shard keeps at most 8 192 pads' answers and 2 048 reaches, about 8 MB in all on top of
-0342's 20 MB.
+A shard keeps at most 7 168 pads' answers and 1 792 reaches, about 7 MB in all. Every bound,
+0342's beams' too, is 7/8 of a power of two: one more doubles its table, which put the
+beams at 39 MB, not the 20 MB 0342 states.
 
 A pad is looked round in 32 directions, not 48: the edge two sectors share is looked along
 once and read by both.

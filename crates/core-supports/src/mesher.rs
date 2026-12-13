@@ -14,7 +14,8 @@ use crate::tree::{SupportTree, TreeNode};
 mod tube;
 
 use tube::{
-    RING_EPSILON_MM, Ring, Tube, descent, empty_tube, push, round_off, sweep, under_level_mm,
+    RING_EPSILON_MM, Ring, Tube, along_to_level_mm, empty_tube, push, round_off, sweep,
+    under_level_mm,
 };
 
 mod foot;
@@ -455,7 +456,7 @@ fn trunk(tree: &SupportTree, profile: &SupportProfile, style: Style) -> Tube {
     let end = TrunkEnd {
         length,
         base_mm,
-        level_mm: floor_z.map_or(length, |floor_z| (top.z - floor_z) / descent(direction)),
+        level_mm: floor_z.map_or(length, |floor_z| along_to_level_mm(top, direction, floor_z)),
         direction,
     };
     let tail_mm = end.close(&mut rings, landing, profile, style);

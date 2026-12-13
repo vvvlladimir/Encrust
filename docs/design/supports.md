@@ -496,8 +496,8 @@ no gridded trunk is leant towards a neighbour.
 **Keeping out of the model.** Every body — each strut of a merge, the trunk under every
 landing — is swept as a beam of its own radius plus `clearance_mm` and tested with nine
 rays: its axis and eight on the ring (ADR 0077). A foot on the plate is tested from its
-middle out instead, 48 rays across the plate at three heights, so a toe standing inside
-it is found too (ADR 0327). A first hit on a back face is a body that set off inside
+middle out instead, 32 rays across the plate at three heights, so a toe standing inside
+it is found too (ADR 0327, 0492). A first hit on a back face is a body that set off inside
 the solid, which a forward ray otherwise reports as clear air out to the far wall. Where a
 body belongs in the surface it is exempt: the head at a tip is swept on its own (ADR
 0339), the top of a trunk under it bare, and a landing stops the beam `(radius + clearance) · tan(slope)` above the

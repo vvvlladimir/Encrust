@@ -3,7 +3,7 @@ use std::cell::Cell;
 use super::*;
 use crate::clear::clear;
 use crate::fixtures::{box_mesh, columns_on, profile, under_a_gap_over_a_bar};
-use crate::pad::{pad_clear, room_round};
+use crate::pad::{pad_clear, pad_key, room_round};
 use crate::{Profiles, SupportPoint, grow};
 use core_geometry::{Bvh, Transform, Vec3};
 
@@ -115,7 +115,7 @@ fn a_pad_asked_about_twice_is_looked_round_once() {
         looks.set(looks.get() + 1);
         true
     };
-    let beside = (Vec3::new(15.0, 5.0, 0.0), &profile);
+    let beside = pad_key(Vec3::new(15.0, 5.0, 0.0), &profile);
 
     assert!(kept.pad_clear(&placed, beside, look));
     assert!(kept.pad_clear(&placed, beside, look));
@@ -151,4 +151,19 @@ fn a_kept_pad_answers_as_a_fresh_look_does() {
             );
         }
     }
+}
+
+#[test]
+fn a_map_filled_to_its_bound_keeps_its_table() {
+    let slots = 1 << 11;
+    let mut answers = FastMap::default();
+    for key in 0..held_by(slots) as u32 {
+        answers.insert(key, true);
+    }
+    assert!(
+        answers.capacity() < slots,
+        "{} answers fit a table of {slots} slots, got room for {}",
+        held_by(slots),
+        answers.capacity()
+    );
 }

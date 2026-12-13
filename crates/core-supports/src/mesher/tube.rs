@@ -54,6 +54,11 @@ pub fn under_level_mm(direction: Vec3, radius_mm: Scalar) -> Scalar {
     radius_mm * direction.truncate().length() / descent(direction)
 }
 
+/// How far along a tube from `top` running `direction` its axis meets the level `floor_z`, mm.
+pub fn along_to_level_mm(top: Vec3, direction: Vec3, floor_z: Scalar) -> Scalar {
+    (top.z - floor_z) / descent(direction)
+}
+
 /// How much height a tube running `direction` loses per mm along it, kept off zero.
 pub fn descent(direction: Vec3) -> Scalar {
     (-direction.z).max(Scalar::EPSILON)

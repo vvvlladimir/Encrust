@@ -90,7 +90,7 @@ pub(crate) fn room_round(
 ) -> [Scalar; PAD_SECTORS] {
     let look = || looked_round(placed, base, profile);
     match placed.clearances {
-        Some(kept) => kept.pad_room(placed, (base, profile), look),
+        Some(kept) => kept.pad_room(placed, pad_key(base, profile), look),
         None => look(),
     }
 }
@@ -116,7 +116,7 @@ fn looked_round(placed: &Placed, base: Vec3, profile: &SupportProfile) -> [Scala
 pub(crate) fn pad_clear(placed: &Placed, base: Vec3, profile: &SupportProfile) -> bool {
     let look = || looked_clear(placed, base, profile);
     match placed.clearances {
-        Some(kept) => kept.pad_clear(placed, (base, profile), look),
+        Some(kept) => kept.pad_clear(placed, pad_key(base, profile), look),
         None => look(),
     }
 }
@@ -126,6 +126,21 @@ fn looked_clear(placed: &Placed, base: Vec3, profile: &SupportProfile) -> bool {
     let rim_mm = profile.base_radius_mm();
     let sole = Sole::at(placed, base, profile);
     (0..LOOKS).all(|look| sole.room_towards(placed, look_angle(look), profile) >= rim_mm)
+}
+
+/// What a pad's look depends on besides the model, as bits: what [`Sole::at`] and
+/// [`Sole::room_towards`] read, so a look is kept under all of it.
+pub(crate) type PadKey = [u32; 6];
+
+pub(crate) fn pad_key(base: Vec3, profile: &SupportProfile) -> PadKey {
+    [
+        base.x.to_bits(),
+        base.y.to_bits(),
+        base.z.to_bits(),
+        profile.base_radius_mm().to_bits(),
+        profile.bottom.platform_thickness_mm.to_bits(),
+        profile.clearance_mm.to_bits(),
+    ]
 }
 
 /// How many directions a pad is looked along: each sector's middle and the edge it shares

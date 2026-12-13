@@ -678,6 +678,30 @@ fn a_leaning_head_run_into_the_plate_ends_level_on_it() {
 }
 
 #[test]
+fn a_low_leaning_trunk_is_sound_beside_a_part_under_its_level() {
+    // A speck of a part on the plate where the trunk ran on, unfolded, under its pad's top.
+    let profile = profile();
+    let tree = low_tip_leaning(&profile);
+    let model = Mesh::default();
+    let bvh = core_geometry::Bvh::build(&model);
+    let placed = Placed::new(&model, &bvh, Transform::default());
+    let tube = bodies(&tree, Profiles::single(&profile), &placed)
+        .pop()
+        .expect("every tree has a trunk")
+        .tube;
+    let floor_z = tube.floor_z.expect("a trunk on a pad is cut on a level");
+    let level_mm = tube::along_to_level_mm(tube.top, tube.direction, floor_z);
+    let end_mm = tube.rings.last().expect("a trunk has rings").along_mm;
+    let under = tube.top + tube.direction * (level_mm + end_mm) / 2.0;
+    assert!(
+        under.z < floor_z - 0.1,
+        "{under} lies under the level {floor_z} mm up"
+    );
+    let speck = box_mesh(under - Vec3::splat(0.02), under + Vec3::splat(0.02));
+    assert!(is_sound(&speck, &tree));
+}
+
+#[test]
 fn branching_uses_less_material_than_two_columns() {
     let profile = profile();
     let straight = SupportProfile {

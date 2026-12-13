@@ -20,8 +20,8 @@ foot or raft less the bite, or the plate for a head run into it. The tube runs o
 whole last ring is under that level, a radius times the lean's tangent past its axis, and
 `sweep` slides every vertex under it back up its own axis onto it. On a straight run that keeps
 a vertex on the wall, so the end is the wall's own section, an ellipse lying in the level.
-The soundness check still runs to the end as unfolded: what it adds lies under the level,
-where no model is.
+The soundness check sweeps the tube only to where its axis meets the level: the run past it
+is not drawn, and on a steep lean reaches out beside the pad, where a part may stand.
 
 A plumb trunk is cut where it ended before, so nothing changes for it.
 
