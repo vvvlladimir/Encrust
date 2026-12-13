@@ -1,6 +1,6 @@
 # 0342. Grow and mesh support trees off the drawing thread, on every core, keeping each model's clearance answers
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0492
 - **Date:** 2026-10-24
 
 ## Context

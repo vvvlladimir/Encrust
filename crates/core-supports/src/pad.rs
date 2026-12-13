@@ -88,11 +88,25 @@ pub(crate) fn room_round(
     base: Vec3,
     profile: &SupportProfile,
 ) -> [Scalar; PAD_SECTORS] {
+    let look = || looked_round(placed, base, profile);
+    match placed.clearances {
+        Some(kept) => kept.pad_room(placed, (base, profile), look),
+        None => look(),
+    }
+}
+
+/// [`room_round`] looked for afresh.
+fn looked_round(placed: &Placed, base: Vec3, profile: &SupportProfile) -> [Scalar; PAD_SECTORS] {
     let rim_mm = profile.base_radius_mm();
     let sole = Sole::at(placed, base, profile);
+    let room: [Scalar; LOOKS] =
+        std::array::from_fn(|look| sole.room_towards(placed, look_angle(look), profile));
     std::array::from_fn(|sector| {
-        looks_of(sector)
-            .map(|angle| sole.room_towards(placed, angle, profile))
+        // A sector's edges are its neighbours' too: looked along once, read by both.
+        let middle = 2 * sector;
+        [middle + LOOKS - 1, middle, middle + 1]
+            .map(|look| room[look % LOOKS])
+            .into_iter()
             .fold(rim_mm, Scalar::min)
     })
 }
@@ -100,19 +114,27 @@ pub(crate) fn room_round(
 /// Whether a pad standing at `base` keeps its clearance from the model all round, asked
 /// the way [`room_round`] is and stopping at the first look that finds the model.
 pub(crate) fn pad_clear(placed: &Placed, base: Vec3, profile: &SupportProfile) -> bool {
-    let rim_mm = profile.base_radius_mm();
-    let sole = Sole::at(placed, base, profile);
-    (0..PAD_SECTORS)
-        .flat_map(looks_of)
-        .all(|angle| sole.room_towards(placed, angle, profile) >= rim_mm)
+    let look = || looked_clear(placed, base, profile);
+    match placed.clearances {
+        Some(kept) => kept.pad_clear(placed, (base, profile), look),
+        None => look(),
+    }
 }
 
-/// The directions sector `sector` is looked along, radians from +x: its two edges and its
-/// middle, so nothing between two looks pokes far into the pad.
-fn looks_of(sector: usize) -> impl Iterator<Item = Scalar> {
-    let middle = sector as Scalar * sector_angle();
-    let half = sector_angle() / 2.0;
-    [middle - half, middle, middle + half].into_iter()
+/// [`pad_clear`] looked for afresh.
+fn looked_clear(placed: &Placed, base: Vec3, profile: &SupportProfile) -> bool {
+    let rim_mm = profile.base_radius_mm();
+    let sole = Sole::at(placed, base, profile);
+    (0..LOOKS).all(|look| sole.room_towards(placed, look_angle(look), profile) >= rim_mm)
+}
+
+/// How many directions a pad is looked along: each sector's middle and the edge it shares
+/// with the next, so nothing between two looks pokes far into the pad.
+const LOOKS: usize = 2 * PAD_SECTORS;
+
+/// The direction of look `look`, radians from +x: even ones a sector's middle, odd ones an edge.
+fn look_angle(look: usize) -> Scalar {
+    look as Scalar * sector_angle() / 2.0
 }
 
 /// A pad at `base` looked out from at each of [`PAD_HEIGHTS`] through it; looks reach no further

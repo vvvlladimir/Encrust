@@ -292,7 +292,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0339](0339-only-a-tip-meets-the-model-square-on-and-seated.md) | Let only a tip meet the model: a half ball seated on its face, its head square on or behind a pin | Accepted |
 | [0340](0340-a-contact-a-head-cannot-reach-is-held-by-a-small-pillar.md) | Hold a contact a head cannot reach, and a short run between faces, by a small pillar square on both | Accepted |
 | [0341](0341-supports-are-drawn-round-filleted-and-shaded-smooth.md) | Draw supports round and filleted on twelve sides, end a buried strut flat, and shade them smooth | Accepted |
-| [0342](0342-support-trees-grow-off-the-drawing-thread-on-every-core.md) | Grow and mesh support trees off the drawing thread, on every core, keeping each model's clearance answers | Accepted |
+| [0342](0342-support-trees-grow-off-the-drawing-thread-on-every-core.md) | Grow and mesh support trees off the drawing thread, on every core, keeping each model's clearance answers | Accepted; amended by 0492 |
 | [0255](0255-a-small-pillar-has-a-longest-run.md) | Thin a support between two surfaces only up to a longest run | Accepted; amended by 0340 |
 
 ### Volume: hollowing, infill and relief
@@ -577,6 +577,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0486](0486-a-hollow-is-kept-under-a-relief-or-a-label.md) | Keep a hollow as it was cut under a relief or a label | Proposed |
 | [0487](0487-a-combination-carries-the-hollows-it-keeps.md) | Carry the cavities of hollow models into what a combination makes | Proposed |
 | [0491](0491-a-leaning-support-ends-level-on-what-it-stands-on.md) | End a leaning support level on what it stands on | Proposed |
+| [0492](0492-a-model-keeps-what-its-pads-looks-answered.md) | Keep what a model's pads looked out and found, beside its clearance answers | Proposed |
 
 ### Replaced outright
 

@@ -766,8 +766,8 @@ its hierarchy, its placement and this patch — travel together as `Placed`.
 
 ## In the window
 
-The trees are grown and meshed on a worker, against the clearance answers the model kept
-from its last growth; until they land the supports drawn last stay, and slicing and the
+The trees are grown and meshed on a worker, against the clearance and pad answers the model
+kept from its last growth (ADR 0492); until they land the supports drawn last stay, and slicing and the
 preview wait (ADR 0342).
 Supports are drawn as a second mesh per object with an identity transform — they are
 already in plate coordinates — in a cooler, darker colour; a painted patch is drawn the
