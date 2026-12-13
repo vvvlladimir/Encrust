@@ -3,21 +3,19 @@
 use std::sync::Arc;
 
 use core_edit::ObjectId;
-use core_engine::project::{ModelMeshes, PieceRole, PlugsLaid};
+use core_engine::project::{ModelMeshes, ObjectState, PieceRole, PlugsLaid};
 use core_geometry::{Aabb, Mesh, Transform, transform_mesh};
-use core_plate::{ArrangeSettings, Footprint};
+use core_plate::Footprint;
 
 use super::{Document, new_object};
-use crate::arrange::{footprint_of, standing_of, supports_of};
+use crate::arrange::{footprints_taken, standing_of, supports_of};
 use crate::drain::PlugsPlate;
 use crate::error::ApplyError;
 use crate::piece::{Piece, Role};
 
 impl PlugsPlate for Document {
     fn plugs_of(&self, model: ObjectId) -> Vec<(usize, ObjectId)> {
-        let named = (self.index_of(model)).and_then(|index| u32::try_from(index).ok());
-        (self.project.manifest.objects.iter())
-            .filter(|object| object.plug_of.is_some() && object.plug_of == named)
+        (self.plugs_laid_for(model))
             .filter_map(|object| match object.roles.last() {
                 Some(PieceRole::Plug(number)) => Some((*number, object.id)),
                 _ => None,
@@ -38,11 +36,7 @@ impl PlugsPlate for Document {
             .filter(|id| !leaving.contains(id))
             .collect();
         let supports = supports_of(self, &ids);
-        let standing = standing_of(self, &ids, &supports)?;
-        let cell_mm = ArrangeSettings::default().cell_mm;
-        Ok((standing.iter())
-            .filter_map(|one| footprint_of(one, cell_mm))
-            .collect())
+        Ok(footprints_taken(standing_of(self, &ids, &supports)?))
     }
 
     fn renumber(&mut self, plug: ObjectId, number: usize) {
@@ -88,16 +82,19 @@ impl PlugsPlate for Document {
 impl Document {
     /// Takes the plugs laid for object `id` off the plate, answering their ids.
     pub(crate) fn take_plugs_of(&mut self, id: ObjectId) -> Vec<ObjectId> {
-        let named = (self.index_of(id)).and_then(|index| u32::try_from(index).ok());
-        let plugs: Vec<ObjectId> = (self.project.manifest.objects.iter())
-            .filter(|object| object.plug_of.is_some() && object.plug_of == named)
-            .map(|object| object.id)
-            .collect();
+        let plugs: Vec<ObjectId> = self.plugs_laid_for(id).map(|object| object.id).collect();
         for plug in &plugs {
             if let Some(index) = self.index_of(*plug) {
                 self.take_at(index);
             }
         }
         plugs
+    }
+
+    /// The objects laid as plugs for object `model`.
+    fn plugs_laid_for(&self, model: ObjectId) -> impl Iterator<Item = &ObjectState> {
+        let named = (self.index_of(model)).and_then(|index| u32::try_from(index).ok());
+        (self.project.manifest.objects.iter())
+            .filter(move |object| object.plug_of.is_some() && object.plug_of == named)
     }
 }

@@ -93,6 +93,15 @@ pub fn footprint_of(one: &Standing<'_>, cell_mm: Scalar) -> Option<Footprint> {
     Footprint::standing((one.mesh, one.transform), &supports, cell_mm)
 }
 
+/// What each of `standing` covers as packing sees it, on the default cells; one covering
+/// nothing takes no room.
+pub fn footprints_taken<'a>(standing: impl IntoIterator<Item = Standing<'a>>) -> Vec<Footprint> {
+    let cell_mm = ArrangeSettings::default().cell_mm;
+    (standing.into_iter())
+        .filter_map(|one| footprint_of(&one, cell_mm))
+        .collect()
+}
+
 /// A plate spread over its area: each model's transform, how many it turned, and the packing.
 #[derive(Debug, Clone)]
 pub struct Spread {

@@ -2,7 +2,9 @@ use crate::aside::set_aside;
 use crate::mask::Footprint;
 use crate::occupied::Occupied;
 use crate::place::all_clear;
-use core_geometry::{Quat, Scalar, Transform, Vec2, Vec3};
+use crate::turn::turn_about;
+use core_geometry::{Scalar, Transform, Vec2};
+use std::f32::consts::FRAC_PI_2;
 
 /// What packing the plate is allowed to assume.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -187,7 +189,7 @@ fn placed_at(
         .map(|one| Placed {
             index: one.index,
             turn: if one.turns {
-                quarter_about(footprints[one.index].middle_mm())
+                turn_about(footprints[one.index].middle_mm(), FRAC_PI_2)
             } else {
                 Transform::default()
             },
@@ -306,13 +308,6 @@ fn best_fit(
         }
     }
     best
-}
-
-/// A quarter turn counter-clockwise about the vertical through `middle_mm`.
-fn quarter_about(middle_mm: Vec2) -> Transform {
-    let rotation = Quat::from_rotation_z(std::f32::consts::FRAC_PI_2);
-    let middle = middle_mm.extend(0.0);
-    Transform::from_scale_rotation_translation(Vec3::ONE, rotation, middle - rotation * middle)
 }
 
 #[cfg(test)]

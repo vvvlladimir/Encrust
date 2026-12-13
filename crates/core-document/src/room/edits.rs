@@ -32,6 +32,10 @@ impl PlacingPlate for DocumentPlate<'_, '_> {
         self.plate = number;
     }
 
+    fn plate_of(&self, id: ObjectId) -> Option<u32> {
+        self.document.object(id).map(|(state, _)| state.plate)
+    }
+
     fn printable(&self) -> Vec<ObjectId> {
         self.document.printable_on(self.plate)
     }

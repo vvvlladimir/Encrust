@@ -2,13 +2,13 @@
 //! (ADR 0418, 0488, 0489).
 
 use core_document::{
-    ApplyError, Placed, arrange_on, array_on, clear_the_way_on, copy_on, footprint_of,
+    ApplyError, Placed, arrange_on, array_on, clear_the_way_on, copy_on, footprints_taken,
     make_room_on, onto_the_plate as bring_back,
 };
 use core_edit::Room;
 use core_edit::defaults::arrange_clearance_mm;
 use core_geometry::Scalar;
-use core_plate::{ArrangeSettings, Footprint};
+use core_plate::Footprint;
 
 use crate::i18n::tr;
 use crate::plate::BuildPlate;
@@ -127,30 +127,34 @@ fn moved_lines(placed: &Placed) -> Vec<String> {
 pub(crate) fn refused(error: ApplyError) -> Status {
     match error {
         ApplyError::NoFootprint(_) | ApplyError::NoSurface(_) => {
-            Status::Error(tr!("arrange-no-footprint"))
+            Status::Error(tr!("placing-no-footprint"))
         }
-        error => Status::Error(tr!("arrange-failed", reason = error.to_string())),
+        error => Status::Error(tr!("placing-failed", reason = error.to_string())),
     }
 }
 
 /// The usable area of `plate`, models `clearance_mm` apart, a stand-in where no printer is named.
 pub(crate) fn room_of(plate: &BuildPlate, clearance_mm: Scalar) -> Room {
     let (low_mm, high_mm) = plate.usable_area();
+    let (low_mm, plate_mm) = (low_mm.to_array(), (high_mm - low_mm).to_array());
+    let room = match plate.name {
+        Some(_) => Room::of(low_mm, plate_mm),
+        None => Room::stand_in(low_mm, plate_mm),
+    };
     Room {
         clearance_mm,
-        stand_in: plate.name.is_none(),
-        ..Room::of(low_mm.to_array(), (high_mm - low_mm).to_array())
+        ..room
     }
 }
 
 /// What the models on plate `number` but `leaving` cover with their supports and rafts, as
 /// packing sees it; a model that covers nothing is left out.
 pub(crate) fn footprints_on(scene: &Scene, number: u32, leaving: &[ObjectId]) -> Vec<Footprint> {
-    let cell_mm = ArrangeSettings::default().cell_mm;
-    (scene.printable(number))
-        .filter(|object| !leaving.contains(&object.id))
-        .filter_map(|object| footprint_of(&standing_of(object), cell_mm))
-        .collect()
+    footprints_taken(
+        (scene.printable(number))
+            .filter(|object| !leaving.contains(&object.id))
+            .map(standing_of),
+    )
 }
 
 /// `status` with a line saying how many models were turned to fit, where any were.

@@ -1,5 +1,5 @@
 use super::*;
-use core_geometry::{Mesh, Transform, Vec3};
+use core_geometry::{Mesh, Quat, Transform, Vec3};
 
 /// Axis-aligned box, twelve triangles, spanning 0..size on every axis.
 fn cuboid(size: Vec3) -> Mesh {
@@ -123,7 +123,7 @@ fn what_does_not_fit_is_named_rather_than_stacked() {
 }
 
 #[test]
-fn a_model_wider_than_the_plate_is_left_where_it_is() {
+fn a_model_wider_than_the_plate_is_set_aside_past_it() {
     let footprints = heap(1, Vec3::new(200.0, 20.0, 10.0), 1.0);
     let arranged = arrange(
         &footprints,
@@ -132,17 +132,12 @@ fn a_model_wider_than_the_plate_is_left_where_it_is() {
     );
     assert!(arranged.placed.is_empty());
     assert_eq!(arranged.left_out, vec![0]);
-}
-
-#[test]
-fn a_part_wider_than_the_plate_is_left_out() {
-    let footprints = heap(1, Vec3::splat(4.0), 1.0);
-    let arranged = arrange(
-        &footprints,
-        PlateArea::whole(Vec2::new(3.0, 3.0)),
-        &ArrangeSettings::default(),
+    let (min, _) = rect(&footprints[0], arranged.aside[0].offset_mm);
+    assert!(
+        min.x > 150.0,
+        "set aside past the 150 mm edge, got x {}",
+        min.x
     );
-    assert_eq!(arranged.left_out, vec![0]);
 }
 
 #[test]

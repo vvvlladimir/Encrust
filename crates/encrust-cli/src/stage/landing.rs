@@ -11,17 +11,13 @@ use super::finished::usable_area;
 use crate::pipeline::Watch;
 use crate::placing::PlacingArgs;
 
-/// The usable area of `printer`, the standard printer's where none is named, as the window
-/// stands models on it, its clearance apart.
+/// The usable area of `printer`, the standard printer's standing in where none is named, as the
+/// window stands models on it, its clearance apart.
 pub(crate) fn room_of(printer: Option<&PrinterProfile>) -> Result<Room> {
-    let standard;
-    let printer = match printer {
-        Some(printer) => printer,
-        None => {
-            let catalogue = Catalogue::bundled().context("reading the shipped printers")?;
-            standard = catalogue.printer(STANDARD_PRINTER)?.profile.clone();
-            &standard
-        }
+    let Some(printer) = printer else {
+        let catalogue = Catalogue::bundled().context("reading the shipped printers")?;
+        let (low_mm, plate_mm) = usable_area(&catalogue.printer(STANDARD_PRINTER)?.profile);
+        return Ok(Room::stand_in(low_mm, plate_mm));
     };
     let (low_mm, plate_mm) = usable_area(printer);
     Ok(Room::of(low_mm, plate_mm))
@@ -121,4 +117,34 @@ fn make_room(
     };
     staging.apply(&edit, first, watch.stop).map_err(said)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn with_no_printer_named_the_standard_plate_stands_in_as_in_the_window() {
+        let catalogue = Catalogue::bundled().expect("the shipped printers read");
+        let standard = &catalogue
+            .printer(STANDARD_PRINTER)
+            .expect("it ships")
+            .profile;
+
+        let named = room_of(Some(standard)).expect("a named printer has room");
+        let unnamed = room_of(None).expect("the standard printer stands in");
+
+        assert!(
+            !named.stand_in,
+            "a named printer's plate counts what is past it"
+        );
+        assert!(
+            unnamed.stand_in,
+            "with none named, nothing counts as past the plate"
+        );
+        assert_eq!(
+            unnamed.plate_mm, named.plate_mm,
+            "the stand-in is the standard plate"
+        );
+    }
 }

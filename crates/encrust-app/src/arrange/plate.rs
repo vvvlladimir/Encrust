@@ -43,6 +43,10 @@ impl PlacingPlate for ScenePlate<'_> {
         self.found = None;
     }
 
+    fn plate_of(&self, id: ObjectId) -> Option<u32> {
+        self.scene.get(id).map(|object| object.plate)
+    }
+
     fn printable(&self) -> Vec<ObjectId> {
         (self.scene.printable(self.number))
             .map(|object| object.id)

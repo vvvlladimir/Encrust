@@ -102,12 +102,12 @@ fn plugs_still_holding(
 
 /// Lays a plug `gap_mm` narrower a side than each hole of object `id`, keeping those laid
 /// before that still hold: the rest in a row past it, or at the nearest clear spot of
-/// `area_mm` (corner, size).
+/// `area`.
 pub(crate) fn apply_plugs(
     document: &mut Document,
     id: ObjectId,
     gap_mm: Scalar,
-    area_mm: Option<([Scalar; 2], [Scalar; 2])>,
+    area: Option<PlateArea>,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
     let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
@@ -125,13 +125,6 @@ pub(crate) fn apply_plugs(
         cancel,
     )
     .map_err(|error| ApplyError::of_volume(id, error))?;
-    let area = area_mm.map(|(low_mm, size_mm)| {
-        let low_mm = Vec2::from_array(low_mm);
-        PlateArea {
-            low_mm,
-            high_mm: low_mm + Vec2::from_array(size_mm),
-        }
-    });
     let laid = lay_plugs(document, id, (&wanted, &kept), &made.meshes, area)?;
     Ok(Applied {
         removed: laid.removed,

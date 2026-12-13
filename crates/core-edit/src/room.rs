@@ -29,4 +29,12 @@ impl Room {
             stand_in: false,
         }
     }
+
+    /// The same, on a plate standing in for a printer not named, so nothing counts as past it.
+    pub fn stand_in(low_mm: [Scalar; 2], plate_mm: [Scalar; 2]) -> Self {
+        Self {
+            stand_in: true,
+            ..Self::of(low_mm, plate_mm)
+        }
+    }
 }

@@ -27,7 +27,7 @@ mod surface;
 
 pub use apply::{Applied, PartJoint, Report, apply};
 pub use arrange::{
-    NoFootprint, Spread, Standing, footprint_of, spread, standing_rect, turn_to_fit, turned_by,
+    NoFootprint, Spread, Standing, footprints_taken, spread, standing_rect, turn_to_fit, turned_by,
 };
 pub use combine::{Made, combined, combined_hollow};
 pub use cut::{CutAsked, CutModel, axis_normal, cut, joinable_cut, pieces};

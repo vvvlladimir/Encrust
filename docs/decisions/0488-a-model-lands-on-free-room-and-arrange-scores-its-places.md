@@ -35,7 +35,7 @@ Both run on the drawing thread when pressed, so the cost must stay well under a 
 - In the window, a change to a model's holes cuts only the plugs it changes. A plug laid before
   is kept, where it stands and renumbered after its hole, when its hole, the wall and the gap
   are the same and so are the earlier holes reaching it, since those are what it is cut from
-  (`core_volume::plugs_kept`). The command line lays plugs once and cuts them all.
+  (`core_volume::plugs_kept`). ADR 0490 keeps them in the core and the project too.
 - The window keeps one clearance, 3 mm, the command line's. The Array popup has no gap of its
   own, and neither does the project file. Array lays its grid over the middle of the plate, the
   model's supports included. The cells are spread evenly where they fit and stand the clearance

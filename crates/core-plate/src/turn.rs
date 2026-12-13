@@ -18,13 +18,14 @@ pub fn turned_onto(
         return None;
     }
     let turn = turn_onto(&outline(), area, settings).filter(|turn| *turn != 0.0)?;
-    let centre = ((rect.min + rect.max) / 2.0).extend(0.0);
-    let rotation = Quat::from_rotation_z(turn);
-    Some(Transform::from_scale_rotation_translation(
-        Vec3::ONE,
-        rotation,
-        centre - rotation * centre,
-    ))
+    Some(turn_about((rect.min + rect.max) / 2.0, turn))
+}
+
+/// A turn of `angle` radians counter-clockwise about the vertical through `middle_mm`.
+pub(crate) fn turn_about(middle_mm: Vec2, angle: Scalar) -> Transform {
+    let rotation = Quat::from_rotation_z(angle);
+    let middle = middle_mm.extend(0.0);
+    Transform::from_scale_rotation_translation(Vec3::ONE, rotation, middle - rotation * middle)
 }
 
 /// The least turn about the vertical, radians counter-clockwise, bringing `outline` (plate mm)

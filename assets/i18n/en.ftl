@@ -2910,10 +2910,11 @@ job-thread-stopped-repair = the repair thread stopped without finishing
 
 ## arrange.rs
 
-arrange-no-footprint = a model on the plate has no footprint to arrange
+# A placing the core refused (Arrange, Duplicate, Array, a printer change, an import).
+placing-no-footprint = a model on the plate covers nothing to place it by
 arrange-nothing = Nothing visible on the plate to arrange
-# A placing the core refused (Arrange, Duplicate, Array, a printer change, an import); the reason follows in English.
-arrange-failed = the models could not be arranged: { $reason }
+# A placing the core refused, as above; the reason follows in English.
+placing-failed = the models could not be placed: { $reason }
 arrange-done = Arranged { $count } models
 arrange-cleared =
     { $count ->

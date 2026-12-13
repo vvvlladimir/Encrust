@@ -371,3 +371,27 @@ fn a_model_lands_standing_on_the_plate_over_the_middle_of_the_usable_area() {
         landed.mins.z
     );
 }
+
+#[test]
+fn a_copy_of_a_model_on_another_plate_finds_room_on_that_plate() {
+    // Plate 0, edited, holds a cube at 20 mm; plate 1 one at 140..150 mm, its copy past the edge.
+    let mut document = cubes_on(&[(0, 20.0), (1, 140.0)], 10.0);
+    let edit = Edit::Copy {
+        object: ObjectId(2),
+        mirror: None,
+        room: room(),
+    };
+
+    let added = applied(&mut document, &edit).added;
+
+    let [(copy, _)] = added[..] else {
+        panic!("one copy is added, got {added:?}");
+    };
+    let (state, _) = document.object(copy).expect("the copy is on a plate");
+    assert_eq!(state.plate, 1, "the copy stands on its model's plate");
+    let far = bounds_of(&document, copy).maxs.x;
+    assert!(
+        far <= 150.0 + TOL_MM,
+        "the copy finds room inside 150 mm, got {far}"
+    );
+}

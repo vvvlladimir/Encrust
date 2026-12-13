@@ -18,6 +18,8 @@ pub trait PlacingPlate {
     fn plates(&self) -> u32;
     /// Makes plate `number` the one what follows works on.
     fn work_on(&mut self, number: u32);
+    /// The plate `id` stands on, `None` where it is not held.
+    fn plate_of(&self, id: ObjectId) -> Option<u32>;
     /// The printable objects of the plate worked on, in plate order.
     fn printable(&self) -> Vec<ObjectId>;
     /// The supports and raft standing under each of `ids`, as last built.
@@ -68,6 +70,12 @@ pub fn place_by<P: PlacingPlate + ?Sized>(
     edit: &Edit,
 ) -> Option<Result<Placed, ApplyError>> {
     let room = edit.room()?;
+    if let Some(object) = edit.object() {
+        match plate.plate_of(object) {
+            Some(number) => plate.work_on(number),
+            None => return Some(Err(ApplyError::NoObject(object))),
+        }
+    }
     Some(match *edit {
         Edit::MakeRoom {
             ref objects,
