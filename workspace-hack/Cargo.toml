@@ -58,6 +58,8 @@ zeroize = { version = "1", features = ["derive"] }
 zerovec = { version = "0.11", default-features = false, features = ["alloc", "derive", "yoke"] }
 
 [target.aarch64-apple-darwin.build-dependencies]
+cc = { version = "1", default-features = false, features = ["parallel"] }
+libc = { version = "0.2", features = ["extra_traits"] }
 syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", default-features = false, features = ["fold"] }
 tinystr = { version = "0.8", features = ["zerovec"] }
 yoke = { version = "0.8", default-features = false, features = ["derive"] }
@@ -88,8 +90,10 @@ zeroize = { version = "1", features = ["derive"] }
 zerovec = { version = "0.11", default-features = false, features = ["alloc", "derive", "yoke"] }
 
 [target.x86_64-unknown-linux-gnu.build-dependencies]
+cc = { version = "1", default-features = false, features = ["parallel"] }
 fastrand = { version = "2" }
 hashbrown = { version = "0.17", default-features = false, features = ["default-hasher", "inline-more"] }
+libc = { version = "0.2", features = ["extra_traits"] }
 memchr = { version = "2" }
 phf_shared = { version = "0.13", default-features = false, features = ["std"] }
 serde = { version = "1", features = ["alloc", "derive"] }
@@ -113,6 +117,8 @@ zeroize = { version = "1", features = ["derive"] }
 zerovec = { version = "0.11", default-features = false, features = ["alloc", "derive", "yoke"] }
 
 [target.x86_64-pc-windows-msvc.build-dependencies]
+cc = { version = "1", default-features = false, features = ["parallel"] }
+getrandom = { version = "0.4", default-features = false, features = ["std", "sys_rng"] }
 log = { version = "0.4", default-features = false, features = ["std"] }
 syn-7b89eefb6aaa9bf3 = { package = "syn", version = "3", default-features = false, features = ["fold"] }
 tinystr = { version = "0.8", features = ["zerovec"] }
