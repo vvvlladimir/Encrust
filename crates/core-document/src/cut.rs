@@ -83,10 +83,9 @@ impl CutAsked {
 }
 
 /// `model` cut by `asked`'s plane, its halves joined where both are kept. `id` names it in
-/// the error: a plane that misses it, as one with no direction does, or holes that cannot be
-/// taken out of it exactly.
+/// the error: a plane with no direction or missing it, or holes it cannot take exactly.
 pub fn cut(model: &CutModel, asked: &CutAsked, id: ObjectId) -> Result<CutJoined, ApplyError> {
-    let plane = asked.plane().ok_or(ApplyError::Missed(id))?;
+    let plane = asked.plane().ok_or(ApplyError::NoDirection(id))?;
     let (printed, solid) = model.placed(id)?;
     let joints = (asked.keep == Keep::Both).then_some(&asked.joints);
     cut_and_join(&printed, solid.as_ref(), plane, joints).ok_or(ApplyError::Missed(id))

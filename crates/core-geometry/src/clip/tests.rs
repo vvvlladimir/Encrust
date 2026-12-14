@@ -321,3 +321,10 @@ proptest::proptest! {
         }
     }
 }
+
+#[test]
+fn a_direction_turns_to_the_positive_side_of_the_axis_it_runs_nearest() {
+    let (axis, toward) = toward_nearest_axis(Vec3::new(0.2, -0.9, 0.3));
+    assert_eq!(axis, 1, "nearest Y");
+    assert_eq!(toward, Vec3::new(-0.2, 0.9, -0.3));
+}

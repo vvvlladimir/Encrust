@@ -51,7 +51,13 @@ fn a_box_cut_through_three_points_or_by_their_direction_leaves_one_wedge() {
     );
     let at = format!("1,0,1:{}", 8.0 / 2f64.sqrt());
     let square_to = cut_box("cut-leaning", &["--cut", &at]);
-    assert_eq!(square_to, through, "the same plane by its normal");
+    let same = (square_to.iter().flatten())
+        .zip(through.iter().flatten())
+        .all(|(a, b)| (a - b).abs() < 1e-4);
+    assert!(
+        same,
+        "the same plane by its normal: {square_to:?} and {through:?}"
+    );
 }
 
 #[test]
@@ -65,4 +71,17 @@ fn three_points_on_one_line_are_refused() {
     assert!(!output.status.success());
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(said.contains("lie on one line"), "{said}");
+}
+
+#[test]
+fn a_point_off_the_number_line_is_refused_as_not_a_number() {
+    let path = write_box_stl("model-cut-inf", 16.0, 12, 0);
+    let (output, _) = shaped(
+        "cut-inf-points",
+        &[&path],
+        &["--cut-plane", "inf,0,0 0,0,8 8,16,0", "--arrange"],
+    );
+    assert!(!output.status.success());
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(said.contains("not a number"), "{said}");
 }

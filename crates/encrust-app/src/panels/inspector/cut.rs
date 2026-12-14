@@ -147,7 +147,6 @@ fn tilt(ui: &mut egui::Ui, cut: &mut CutTool) {
     if toggle_button(ui, icon::SELECT, &label, cut.through.is_some()).clicked() {
         cut.toggle_through();
     }
-    describe(ui, &tr!("cut-through-note"));
 }
 
 /// What is kept of the halves, whether they lie flat, and the joints between them.

@@ -4,7 +4,7 @@
 use anyhow::{Context, Result, anyhow, bail};
 use core_document::{Applied, ApplyError, Report};
 use core_edit::{CutLine, Edit, ObjectId, PartCuts};
-use core_geometry::Vec3;
+use core_geometry::{Plane, Vec3};
 use core_joint::{Drift, Joints};
 use printer_profiles::PrinterProfile;
 
@@ -13,7 +13,7 @@ use super::joint;
 use super::placed::centre;
 use crate::exit::Stop;
 use crate::hollowing::cavity_through;
-use crate::modelling::{ModelArgs, Op, PlaneCut};
+use crate::modelling::{ModelArgs, Op};
 use crate::parts_loops::{self, Drawn};
 use crate::pipeline::Watch;
 
@@ -152,14 +152,14 @@ fn label(
 fn cut(
     staging: &mut Staging,
     object: ObjectId,
-    plane: PlaneCut,
+    plane: Plane,
     (args, joints): (&ModelArgs, &Joints),
     (talk, stop): (bool, &Stop),
 ) -> Result<()> {
     let edit = Edit::Cut {
         object,
         normal: plane.normal,
-        at_mm: plane.at_mm,
+        at_mm: plane.offset_mm(),
         keep: args.keep.into(),
         joints: joints.clone(),
         lay_flat: !args.cut_upright,

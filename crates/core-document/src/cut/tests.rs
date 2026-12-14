@@ -11,11 +11,12 @@ use core_edit::{Joints, Keep, ObjectId};
 const VOLUME_MM3: Scalar = 1e-2;
 const CUBE: ObjectId = ObjectId(1);
 
-fn cut_across(plane: Plane) -> Edit {
+/// A cut of the cube across the plane square to `normal`, `at_mm` along it from the origin.
+fn cut_across(normal: Vec3, at_mm: Scalar) -> Edit {
     Edit::Cut {
         object: CUBE,
-        normal: plane.normal,
-        at_mm: plane.offset_mm(),
+        normal,
+        at_mm,
         keep: Keep::Both,
         joints: Joints::default(),
         lay_flat: false,
@@ -46,7 +47,7 @@ fn a_cube_cut_aslant_through_a_corner_leaves_an_eighth_and_the_rest() {
     ];
     let plane = Plane::through(points).expect("three points off one line");
 
-    let volumes = volumes_after(&cut_across(plane));
+    let volumes = volumes_after(&cut_across(plane.normal, plane.offset_mm()));
 
     let whole = SIDE_MM.powi(3);
     let expected = [whole / 8.0, whole * 7.0 / 8.0];
@@ -60,18 +61,11 @@ fn a_cube_cut_aslant_through_a_corner_leaves_an_eighth_and_the_rest() {
 }
 
 #[test]
-fn a_cut_square_to_no_direction_misses_the_model() {
+fn a_cut_square_to_no_direction_is_refused_as_such() {
     let mut document = Document::from_project(cube());
-    let edit = Edit::Cut {
-        object: CUBE,
-        normal: Vec3::ZERO,
-        at_mm: 1.0,
-        keep: Keep::Both,
-        joints: Joints::default(),
-        lay_flat: false,
-    };
+    let edit = cut_across(Vec3::ZERO, 1.0);
 
     let error = apply(&mut document, &edit, Cancel::never()).expect_err("no plane to cut by");
 
-    assert_eq!(error, ApplyError::Missed(CUBE));
+    assert_eq!(error, ApplyError::NoDirection(CUBE));
 }

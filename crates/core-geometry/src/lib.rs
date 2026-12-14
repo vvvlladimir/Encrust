@@ -41,7 +41,7 @@ mod winding;
 pub use buckets::{Buckets, cell_of_point, cells_around};
 pub use bvh::Bvh;
 pub use canonical::in_canonical_order;
-pub use clip::{Cut, Plane, axes_across, cut, nearest_axis};
+pub use clip::{Cut, Plane, axes_across, cut, toward_nearest_axis};
 pub use closest::{
     ClosestPoint, closest_point, point_aabb_squared, point_triangle, segment_segment_squared,
 };

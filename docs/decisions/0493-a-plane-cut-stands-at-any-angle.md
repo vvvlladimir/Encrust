@@ -16,15 +16,15 @@ angle, and for one set through three points on the model (#303).
 
 - `Edit::Cut` holds `normal: Vec3` and `at_mm`, the plane's distance from the plate's origin
   along it. An edit written with `axis` reads as that axis's unit vector, so older edits,
-  recipes and links still read; a normal with no direction misses the model.
+  recipes and links still read; a normal with no direction is `ApplyError::NoDirection`.
 - `core_geometry::Plane::through` stands a plane through three points, refusing points on
   one line, its normal turned to the positive side of the plate axis it is nearest, Z on a
   tie, so "upper" means what it means for that axis's square cut.
 - The window keeps `axis` and `height_mm` and adds `tilt_deg`, two turns about the other two
   axes in turn (`Axis::others`), about the point where the plane crosses the line along its
   axis through the model's centre of mass. A project without it reads square.
-  `CutState::turn_to` sets axis and tilt from a normal, which is how three points picked in
-  the window become a plane.
+  `CutState::stand_on` sets axis, tilt and height from a plane, which is how three points
+  picked in the window become one.
 - The command line takes `--cut DX,DY,DZ:MM` beside `--cut x|y|z:MM`, and
   `--cut-plane "X,Y,Z X,Y,Z X,Y,Z"`; the server's `Cut` takes `axis` or `normal` with `at_mm`,
   or `through_mm`, each its flag.
@@ -37,6 +37,8 @@ angle, and for one set through three points on the model (#303).
   model's cavity, as a square one does.
 - The window's tilt is measured from its axis, so a plane past 45° off one axis is still
   shown on it; three points picked choose the nearest axis, keeping both tilts under 55°.
+- The offset is measured along the axis, not along the normal as #303 proposed: a tilt turns
+  the plane about a point that stays put, where along the normal it would swing.
 - Reopen if a tilt by dragging a handle in the view is wanted; it would set the same
   `tilt_deg`.
 

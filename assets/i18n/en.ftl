@@ -106,7 +106,6 @@ cut-through-picking = { $left ->
     [one] Click one more point
    *[other] Click { $left } more points
 }
-cut-through-note = Click three points on the model and the plane is set through them. A point snaps as it does in the Line mode; with Alt it stays where the click lands.
 cut-afterwards = Afterwards
 cut-lay-flat = Lay the halves flat
 cut-lay-flat-note = Each half stands on the face the cut left.

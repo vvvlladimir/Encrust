@@ -47,9 +47,7 @@ pub use plane::THROUGH_POINTS;
 #[derive(Debug, Default)]
 pub struct CutTool {
     /// What the panel is set to, in the shape a project writes it down in (ADR 0191),
-    /// joints included (ADR 0306). Its `height_mm` is where the plane crosses the line along
-    /// its axis through the model's centre of mass: across Z the height above the plate,
-    /// across X or Y the distance from that centre; the plane tilts about it (ADR 0493).
+    /// joints included (ADR 0306) and the plane's tilt (ADR 0493).
     pub state: CutState,
     /// The points of a plane through three picked so far, plate mm, while they are picked.
     pub through: Option<Vec<Vec3>>,

@@ -288,12 +288,12 @@ fn turning_the_plane_puts_it_through_the_middle_of_the_model() {
 
     tool.set_axis(Axis::Z, object);
     assert!(
-        (tool.pivot_mm(object).z - 25.0).abs() < 1e-4,
+        (tool.plane(object).point.z - 25.0).abs() < 1e-4,
         "20 mm up, 5 mm in"
     );
     tool.set_axis(Axis::Y, object);
     assert!(
-        (tool.pivot_mm(object).y - 5.0).abs() < 1e-4,
+        (tool.plane(object).point.y - 5.0).abs() < 1e-4,
         "the cube spans 0..10 in Y"
     );
 }
@@ -306,7 +306,7 @@ fn picking_a_model_puts_the_plane_halfway_up_it_once() {
 
     tool.centre_on(id, object);
     assert!(
-        (tool.pivot_mm(object).z - 15.0).abs() < 1e-4,
+        (tool.plane(object).point.z - 15.0).abs() < 1e-4,
         "half of a 30 mm tall box"
     );
     tool.state.height_mm = 4.0;

@@ -75,3 +75,56 @@ fn a_cut_written_before_the_tilt_reads_square() {
     assert_eq!(older.tilt_deg, [0.0; 2]);
     assert!((older.normal() - Vec3::X).length() < UNIT);
 }
+
+#[test]
+fn a_tilt_turned_to_its_own_normal_comes_back_as_it_was() {
+    for (axis, tilt_deg) in [
+        (Axis::Z, [20.0, -30.0]),
+        (Axis::X, [-10.0, 40.0]),
+        (Axis::Y, [35.0, 5.0]),
+    ] {
+        let set = tilted(axis, tilt_deg);
+        let mut turned = CutState::default();
+        turned.turn_to(set.normal());
+        assert_eq!(turned.axis, axis, "the normal stays nearest {axis:?}");
+        for (got, expected) in turned.tilt_deg.iter().zip(tilt_deg) {
+            assert!(
+                (got - expected).abs() < 1e-3,
+                "the tilt is {tilt_deg:?}°, got {:?}°",
+                turned.tilt_deg
+            );
+        }
+    }
+}
+
+#[test]
+fn a_plane_stood_on_comes_back_as_the_same_plane() {
+    let centre = Vec3::new(30.0, -12.0, 18.0);
+    let asked = Plane::through([
+        Vec3::new(35.0, -12.0, 0.0),
+        Vec3::new(30.0, -12.0, 5.0),
+        Vec3::new(35.0, 8.0, 0.0),
+    ])
+    .expect("three points off one line");
+    let mut state = CutState::default();
+    state.stand_on(asked, centre);
+    let plane = state.plane(centre);
+    assert!(
+        plane.normal.cross(asked.normal).length() < UNIT,
+        "square to {}, got {}",
+        asked.normal,
+        plane.normal
+    );
+    let off = plane.normal.dot(asked.point - plane.point);
+    assert!(off.abs() < 1e-4, "the asked point stands {off} mm off");
+}
+
+#[test]
+fn a_z_plane_is_measured_from_the_plate_and_an_x_plane_from_the_centre() {
+    let centre = Vec3::new(30.0, -12.0, 18.0);
+    let mut state = tilted(Axis::Z, [0.0; 2]);
+    state.height_mm = 4.0;
+    assert_eq!(state.pivot_mm(centre), Vec3::new(30.0, -12.0, 4.0));
+    state.axis = Axis::X;
+    assert_eq!(state.pivot_mm(centre), Vec3::new(34.0, -12.0, 18.0));
+}

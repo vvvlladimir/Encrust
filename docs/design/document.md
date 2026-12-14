@@ -43,11 +43,12 @@ Until the window's `Scene` is a `Document`, a front end runs an edit's steps rat
 `apply`: the window's Cut and `--cut` call `cut` and `pieces`, its Split and `--split` call
 `split` and `part_off_at`, the same calls `apply` runs.
 
-`Cut { object, axis, at_mm, keep, joints, lay_flat }` cuts the object's printed mesh, its
-drain holes taken out first, at `at_mm` along `axis` on the plate. The kept halves replace it
+`Cut { object, normal, at_mm, keep, joints, lay_flat }` cuts the object's printed mesh, its
+drain holes taken out first, across the plane square to `normal` at `at_mm` from the plate's
+origin along it; an older `axis` reads as its unit vector (ADR 0493). The kept halves replace it
 with no supports or cavity of their own; with `lay_flat` each lies on its cut face, except a
 lower half carrying pins or a key; loose dowels stand in a row beside the lower half. A plane
-that misses the object is `ApplyError::Missed`. The window runs the two steps on a worker,
+that misses the object is `ApplyError::Missed`, a normal of no length `NoDirection`. The window runs the two steps on a worker,
 `--cut` on a mesh it has not made an object yet; `--cut` always lays flat.
 
 `Move { object, by_mm }` adds to the translation. `Rotate { object, degrees }` sets the turn

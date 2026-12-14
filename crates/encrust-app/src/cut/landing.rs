@@ -1,7 +1,7 @@
 //! Putting what a cut, a split or a part cut off left on the plate in place of the model.
 
 use core_engine::project::{Axis, PieceRole};
-use core_geometry::{Scalar, Vec3, nearest_axis};
+use core_geometry::{Scalar, Vec3, toward_nearest_axis};
 use core_volume::PartedOff;
 
 use super::{Keep, Running, joint_notes};
@@ -60,11 +60,12 @@ impl Running {
 /// What a cut across the plane square to `normal`, `at_mm` along it, says it did: where it
 /// crossed its axis, or how far it was tilted off it.
 fn cut_done(name: String, normal: Vec3, at_mm: Scalar) -> String {
-    let axis = Axis::ALL[nearest_axis(normal)];
-    let along = normal.normalize_or_zero().dot(axis.unit());
-    let tilt_deg = along.abs().min(1.0).acos().to_degrees();
+    let unit = normal.normalize_or_zero();
+    let (nearest, toward) = toward_nearest_axis(unit);
+    let axis = Axis::ALL[nearest];
+    let tilt_deg = toward[nearest].min(1.0).acos().to_degrees();
     if tilt_deg < SQUARE_DEG {
-        let position = format!("{:.1}", at_mm * along.signum());
+        let position = format!("{:.1}", at_mm * toward.dot(unit));
         return tr!(
             "cut-done",
             name = name,

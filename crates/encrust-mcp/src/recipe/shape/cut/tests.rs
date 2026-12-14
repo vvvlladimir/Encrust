@@ -233,6 +233,8 @@ fn a_plane_named_twice_or_on_one_line_is_left_to_the_command_line() {
         serde_json::json!({"axis": "z", "normal": [0.0, 0.0, 1.0], "at_mm": 5.0}),
         serde_json::json!({"axis": "z"}),
         serde_json::json!({"through_mm": [[0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [2.0, 2.0, 2.0]]}),
+        serde_json::json!({"through_mm": [[8.0, 0.0, 0.0], [0.0, 0.0, 8.0], [8.0, 16.0, 0.0]], "at_mm": 5.0}),
+        serde_json::json!({}),
     ] {
         let cut = plane_cut(fields.clone());
         assert!(
@@ -241,4 +243,27 @@ fn a_plane_named_twice_or_on_one_line_is_left_to_the_command_line() {
             "{fields} is no edit"
         );
     }
+}
+
+#[test]
+fn a_position_with_no_direction_or_no_plane_at_all_still_reaches_the_command_line() {
+    let flags_of = |fields: serde_json::Value| {
+        let mut flags = Vec::new();
+        plane_cut(fields).push_flags(&mut flags);
+        flags
+    };
+    let through_and_at = flags_of(serde_json::json!({
+        "through_mm": [[8.0, 0.0, 0.0], [0.0, 0.0, 8.0], [8.0, 16.0, 0.0]],
+        "at_mm": 5.0,
+    }));
+    assert_eq!(
+        through_and_at,
+        ["--cut=:5", "--cut-plane=8,0,0 0,0,8 8,16,0"],
+        "two planes, which the command line refuses together"
+    );
+    assert_eq!(
+        flags_of(serde_json::json!({})),
+        ["--cut="],
+        "a cut naming no plane"
+    );
 }

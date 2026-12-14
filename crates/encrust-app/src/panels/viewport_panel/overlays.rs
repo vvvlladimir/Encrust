@@ -328,12 +328,8 @@ pub(super) fn draw_cut_plane(ui: &egui::Ui, window: &Window, viewport: egui::Rec
         return;
     };
     let tool = &window.tools.cut;
-    let (across, along) = match tool.state.axis {
-        crate::scene::Axis::X => (1, 2),
-        crate::scene::Axis::Y => (0, 2),
-        crate::scene::Axis::Z => (0, 1),
-    };
-    let (pivot, tilt) = (tool.pivot_mm(object), tool.state.tilt());
+    let [across, along] = tool.state.axis.others().map(|axis| axis as usize);
+    let (pivot, tilt) = (tool.plane(object).point, tool.state.tilt());
     let size = bounds.maxs - bounds.mins;
     let margin = (size.max_element() * CUT_PLANE_MARGIN).max(CUT_PLANE_MARGIN_MIN_MM);
     let (lo, hi) = (bounds.mins - margin, bounds.maxs + margin);

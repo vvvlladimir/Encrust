@@ -61,6 +61,7 @@ fn three_points_on_one_line_are_refused_and_picked_again() {
     let (scene, id) = scene_with(cuboid(Vec3::splat(10.0)), Transform::default());
     let object = scene.get(id).expect("the cube was just inserted");
     let mut tool = CutTool::default();
+    tool.centre_on(id, object);
     let before = tool.state.clone();
     tool.toggle_through();
 
@@ -77,4 +78,30 @@ fn three_points_on_one_line_are_refused_and_picked_again() {
         "picked again from the first"
     );
     assert_eq!(tool.state, before, "the plane stays where it was");
+}
+
+#[test]
+fn picking_starts_on_a_model_other_than_the_one_the_plane_was_on() {
+    let (mut scene, first) = scene_with(cuboid(Vec3::splat(10.0)), Transform::default());
+    let mesh = Arc::new(cuboid(Vec3::splat(10.0)));
+    let other = scene.insert(Imported::new(
+        "other".to_owned(),
+        Arc::clone(&mesh),
+        Transform::from_translation(Vec3::new(40.0, 0.0, 0.0)),
+        ImportSummary::made(diagnose(&mesh)),
+    ));
+    let mut tool = CutTool::default();
+    tool.centre_on(first, scene.get(first).expect("just inserted"));
+    tool.toggle_through();
+    let object = scene.get(other).expect("just inserted");
+
+    tool.pick_through(object, Vec3::new(45.0, 0.0, 0.0))
+        .expect("one point names no plane yet");
+    tool.centre_on(other, object);
+
+    assert_eq!(
+        tool.through.as_ref().map(Vec::len),
+        Some(1),
+        "the point stays when the panel centres on the model clicked"
+    );
 }

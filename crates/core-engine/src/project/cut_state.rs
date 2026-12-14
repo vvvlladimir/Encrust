@@ -1,7 +1,7 @@
 //! What the Cut tool is set to, kept with the project: its plane, the halves it keeps, its
 //! joint, and how its Line and Parts modes cut.
 
-use core_geometry::{LineShape, Quat, Scalar, Vec3, nearest_axis};
+use core_geometry::{LineShape, Plane, Quat, Scalar, Vec3, toward_nearest_axis};
 use core_joint::Joints;
 use core_volume::PartSettings;
 use serde::{Deserialize, Serialize};
@@ -12,9 +12,8 @@ use super::{Axis, Keep, PartsPrecision};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CutState {
     pub axis: Axis,
-    /// Where the plane crosses the line along `axis` through the model's centre of mass:
-    /// across Z, millimetres above the plate; across X or Y, millimetres from that centre.
-    /// Named for the Z cut it began as.
+    /// Where the plane crosses `axis`'s line through the centre of mass, mm: across Z above
+    /// the plate, across X or Y from that centre. Named for the Z cut it began as.
     pub height_mm: Scalar,
     /// The plane's turn off square to `axis` about that crossing, degrees: about each of
     /// `axis.others()` in turn. A file without it reads square (ADR 0493).
@@ -57,13 +56,43 @@ impl CutState {
         let Some(normal) = normal.try_normalize() else {
             return;
         };
-        let axis = Axis::ALL[nearest_axis(normal)];
+        let (nearest, normal) = toward_nearest_axis(normal);
+        let axis = Axis::ALL[nearest];
         let [first, then] = axis.others().map(Axis::unit);
-        let normal = normal * normal.dot(axis.unit()).signum();
         let first_rad = -normal.dot(then).clamp(-1.0, 1.0).asin();
         let then_rad = normal.dot(first).atan2(normal.dot(axis.unit()));
         self.axis = axis;
         self.tilt_deg = [first_rad, then_rad].map(Scalar::to_degrees);
+    }
+
+    /// The plane set for a model whose centre of mass is `centre`, plate mm.
+    pub fn plane(&self, centre: Vec3) -> Plane {
+        Plane {
+            point: self.pivot_mm(centre),
+            normal: self.normal(),
+        }
+    }
+
+    /// Where the plane crosses `axis`'s line through `centre` and tilts about, plate mm.
+    pub fn pivot_mm(&self, centre: Vec3) -> Vec3 {
+        self.axis_start(centre) + self.axis.unit() * self.height_mm
+    }
+
+    /// Stands the plane on `plane` for a model centred at `centre`: the axis it is nearest,
+    /// tilted onto it, crossing that axis's line where `plane` does.
+    pub fn stand_on(&mut self, plane: Plane, centre: Vec3) {
+        self.turn_to(plane.normal);
+        let normal = self.normal();
+        let start = self.axis_start(centre);
+        self.height_mm = normal.dot(plane.point - start) / normal.dot(self.axis.unit());
+    }
+
+    /// Where `height_mm` is measured from: the plate under `centre` across Z, else `centre`.
+    fn axis_start(&self, centre: Vec3) -> Vec3 {
+        match self.axis {
+            Axis::Z => centre.with_z(0.0),
+            Axis::X | Axis::Y => centre,
+        }
     }
 }
 

@@ -105,12 +105,12 @@ pub struct ModelArgs {
     /// Cut the model with a plane square to an axis or a direction, millimetres from the
     /// plate's origin along it: `z:10` is 10 mm over the plate, `1,0,1:10` leans 45° to X.
     #[arg(long, value_name = "AXIS|DX,DY,DZ:MM", value_parser = cut_at, allow_hyphen_values = true)]
-    pub cut: Option<PlaneCut>,
+    pub cut: Option<Plane>,
 
     /// Cut the model with the plane through three points: "X,Y,Z X,Y,Z X,Y,Z", plate
     /// millimetres.
     #[arg(long, value_name = "POINTS", value_parser = three_points, allow_hyphen_values = true)]
-    pub cut_plane: Option<PlaneCut>,
+    pub cut_plane: Option<Plane>,
 
     /// Cut off what a closed loop of points on the model closes round, along the loop itself
     /// and capped: "X,Y,Z X,Y,Z …", plate millimetres, walked over the surface.
@@ -191,7 +191,7 @@ impl ModelArgs {
     }
 
     /// The plane `--cut` or `--cut-plane` cuts across.
-    pub fn plane_cut(&self) -> Option<PlaneCut> {
+    pub fn plane_cut(&self) -> Option<Plane> {
         self.cut.or(self.cut_plane)
     }
 
@@ -221,13 +221,6 @@ impl ModelArgs {
     }
 }
 
-/// A plane cut asked for: square to `normal`, `at_mm` from the plate's origin along it.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PlaneCut {
-    pub normal: Vec3,
-    pub at_mm: Scalar,
-}
-
 /// A line of points on the plate, millimetres.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Points(pub Vec<Vec3>);
@@ -250,7 +243,7 @@ pub fn precision(text: &str) -> Result<PartsPrecision, String> {
 
 /// `axis:mm` or `dx,dy,dz:mm` as the direction a cut is square to and how far along it the
 /// plane stands from the plate's origin.
-fn cut_at(text: &str) -> Result<PlaneCut, String> {
+fn cut_at(text: &str) -> Result<Plane, String> {
     let (direction, at) = text.split_once(':').ok_or_else(|| {
         format!("a cut is AXIS:MM or DX,DY,DZ:MM, such as z:10 or 1,0,1:10, got {text:?}")
     })?;
@@ -267,21 +260,18 @@ fn cut_at(text: &str) -> Result<PlaneCut, String> {
         }
     };
     let at: Scalar = at.trim().parse().map_err(|error| format!("{error}"))?;
-    let normal = (normal.try_normalize())
-        .filter(|_| at.is_finite())
-        .ok_or_else(|| format!("{text:?} names no plane"))?;
-    Ok(PlaneCut { normal, at_mm: at })
+    (Plane::at(normal, at).filter(|_| at.is_finite()))
+        .ok_or_else(|| format!("{text:?} names no plane"))
 }
 
 /// Three points apart by spaces, each `x,y,z`, as the plane through them.
-fn three_points(text: &str) -> Result<PlaneCut, String> {
+fn three_points(text: &str) -> Result<Plane, String> {
     let Points(points) = points(text)?;
     let points: [Vec3; 3] = points
         .try_into()
         .map_err(|points: Vec<Vec3>| format!("a plane is three points, got {}", points.len()))?;
-    let plane = Plane::through(points).ok_or("the three points lie on one line")?;
-    Ok(PlaneCut {
-        normal: plane.normal,
-        at_mm: plane.offset_mm(),
-    })
+    if !points.iter().all(|point| point.is_finite()) {
+        return Err(format!("{text:?} holds a coordinate that is not a number"));
+    }
+    Plane::through(points).ok_or_else(|| "the three points lie on one line".to_owned())
 }

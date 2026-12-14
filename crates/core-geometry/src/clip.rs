@@ -1,5 +1,5 @@
 use crate::section::{closed_rings, fill_rings};
-use crate::{FastMap, Mesh, Scalar, Vec2, Vec3};
+use crate::{FastMap, Mesh, Scalar, Triangle, Vec2, Vec3};
 
 /// A vertex within this distance of the plane is on it, in millimetres. Closer than a
 /// tenth of a layer, and splitting the edge would give a triangle no rasteriser can see.
@@ -30,17 +30,15 @@ impl Plane {
     /// The plane through three points, its normal on the positive side of the plate axis it is
     /// nearest, as that axis's plane has it; `None` where they lie on one line.
     pub fn through([a, b, c]: [Vec3; 3]) -> Option<Self> {
-        let (ab, ac) = (b - a, c - a);
-        let longest = (ab.length_squared())
-            .max(ac.length_squared())
+        let longest = ((b - a).length_squared())
+            .max((c - a).length_squared())
             .max((c - b).length_squared());
-        let cross = ab.cross(ac);
+        let cross = Triangle::new(a, b, c).normal_unnormalized();
         let flat = cross.length() <= COLLINEAR * longest;
         let normal = cross.try_normalize().filter(|_| !flat)?;
-        let nearest = nearest_axis(normal);
         Some(Self {
             point: a,
-            normal: normal * normal[nearest].signum(),
+            normal: toward_nearest_axis(normal).1,
         })
     }
 
@@ -59,16 +57,17 @@ impl Plane {
     }
 }
 
-/// The index of the plate axis `direction` runs nearest, either way along it; Z on a tie,
-/// then X.
-pub fn nearest_axis(direction: Vec3) -> usize {
-    [0, 1].into_iter().fold(2, |best, axis| {
+/// The index of the plate axis `direction` runs nearest either way, Z on a tie, then X; and
+/// `direction` turned, if need be, to point along that axis's positive side.
+pub fn toward_nearest_axis(direction: Vec3) -> (usize, Vec3) {
+    let nearest = [0, 1].into_iter().fold(2, |best, axis| {
         if direction[axis].abs() > direction[best].abs() {
             axis
         } else {
             best
         }
-    })
+    });
+    (nearest, direction * direction[nearest].signum())
 }
 
 /// Two unit axes square to the unit `normal` and to each other, `u × v` along `normal`.

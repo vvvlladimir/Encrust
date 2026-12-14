@@ -5,7 +5,7 @@ use core_geometry::{Plane, Vec3};
 
 use super::CutTool;
 use crate::i18n::tr;
-use crate::scene::{Axis, SceneObject};
+use crate::scene::SceneObject;
 
 /// How many points stand a plane through them.
 pub const THROUGH_POINTS: usize = 3;
@@ -13,38 +13,7 @@ pub const THROUGH_POINTS: usize = 3;
 impl CutTool {
     /// The plane the tool is set to for one model, in plate coordinates.
     pub fn plane(&self, object: &SceneObject) -> Plane {
-        Plane {
-            point: self.pivot_mm(object),
-            normal: self.state.normal(),
-        }
-    }
-
-    /// Where the plane crosses the line along its axis through `object`'s centre of mass, and
-    /// tilts about, plate mm.
-    pub fn pivot_mm(&self, object: &SceneObject) -> Vec3 {
-        let (start, along) = self.axis_line(object);
-        start + along * self.state.height_mm
-    }
-
-    /// The line `height_mm` is measured along: up from the plate under the centre of mass
-    /// across Z, out from the centre itself across X or Y.
-    fn axis_line(&self, object: &SceneObject) -> (Vec3, Vec3) {
-        let centre = object.pivot().translation;
-        let along = self.state.axis.unit();
-        let start = match self.state.axis {
-            Axis::Z => centre.with_z(0.0),
-            Axis::X | Axis::Y => centre,
-        };
-        (start, along)
-    }
-
-    /// Stands the tool's plane on `plane` for `object`: the axis it is nearest, tilted onto
-    /// it, crossing that axis's line where `plane` does.
-    pub fn stand_on(&mut self, plane: Plane, object: &SceneObject) {
-        self.state.turn_to(plane.normal);
-        let normal = self.state.normal();
-        let (start, along) = self.axis_line(object);
-        self.state.height_mm = normal.dot(plane.point - start) / normal.dot(along);
+        self.state.plane(object.pivot().translation)
     }
 
     /// Starts picking a plane through three points, or gives it up.
@@ -55,23 +24,26 @@ impl CutTool {
         };
     }
 
-    /// Puts down the next point of a plane through three; the third stands the plane through
-    /// them, or, on one line with the others, is refused with why and the picking starts again.
+    /// Puts down the next point of a plane through three, starting afresh on another model; the
+    /// third stands the plane through them, or, on one line, is refused and picking restarts.
     pub fn pick_through(&mut self, object: &SceneObject, point: Vec3) -> Result<(), String> {
-        let Some(points) = self.through.as_mut() else {
+        let Some(mut points) = self.through.take() else {
             return Ok(());
         };
+        if self.centred_on != Some(object.id) {
+            self.centre_on(object.id, object);
+            points.clear();
+        }
         points.push(point);
         let Ok(three) = <[Vec3; THROUGH_POINTS]>::try_from(points.as_slice()) else {
+            self.through = Some(points);
             return Ok(());
         };
         let Some(plane) = Plane::through(three) else {
-            points.clear();
+            self.through = Some(Vec::new());
             return Err(tr!("cut-through-in-line"));
         };
-        self.through = None;
-        self.centred_on = Some(object.id);
-        self.stand_on(plane, object);
+        self.state.stand_on(plane, object.pivot().translation);
         Ok(())
     }
 }

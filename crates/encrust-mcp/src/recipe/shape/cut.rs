@@ -239,9 +239,8 @@ impl CutAlong {
 }
 
 impl Cut {
-    /// The cut as an edit of `object` on a plate, its halves laid on their cut faces unless
-    /// left upright, as `--cut` does (ADR 0456); none where a joint is asked and the resin's
-    /// `drift` is not known yet, or the plane is not one the command line takes.
+    /// The cut as an edit of `object`, laid flat unless upright (ADR 0456); none for a joint
+    /// while `drift` is unknown, or a plane the command line refuses.
     pub fn edit(&self, object: ObjectId, drift: Option<Drift>) -> Option<Edit> {
         let plane = self.plane()?;
         Some(Edit::Cut {
@@ -272,11 +271,16 @@ impl Cut {
             .at_mm
             .map(|at_mm| format!(":{at_mm}"))
             .unwrap_or_default();
-        if let Some(axis) = self.axis {
-            flags.push(format!("--cut={}{at}", kebab(&axis)));
+        let mut directions: Vec<String> = (self.axis.map(|axis| kebab(&axis)))
+            .into_iter()
+            .chain(self.normal.map(triple))
+            .collect();
+        // A position with no direction, or no plane at all, still goes for the CLI to refuse.
+        if directions.is_empty() && (self.at_mm.is_some() || self.through_mm.is_none()) {
+            directions.push(String::new());
         }
-        if let Some(normal) = self.normal {
-            flags.push(format!("--cut={}{at}", triple(normal)));
+        for direction in directions {
+            flags.push(format!("--cut={direction}{at}"));
         }
         if let Some(points) = self.through_mm {
             let points: Vec<String> = points.map(triple).into();

@@ -517,7 +517,7 @@ fn check_pieces(
 ) -> Result<()> {
     if model.plane_cut().is_some() && !model.cut_upright && !arrange {
         bail!(
-            "--cut lays the halves down where they would stand on each other; add --arrange or --cut-upright"
+            "--cut and --cut-plane lay the halves down where they would stand on each other; add --arrange or --cut-upright"
         );
     }
     let unknown = staging.unknown_only();
