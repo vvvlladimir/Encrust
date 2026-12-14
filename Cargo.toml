@@ -104,7 +104,7 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 ureq = { version = "3.4", default-features = false }
 md-5 = "0.11"
 # Each interface's own broadcast address for discovery; see docs/decisions/0262.
-if-addrs = "0.15"
+if-addrs = "0.16"
 
 # The update check is the one call that leaves the local network, so only `encrust-app`
 # turns TLS on; see docs/decisions/0172.
@@ -127,7 +127,7 @@ fluent-bundle = "0.16"
 fluent-syntax = "0.12"
 unic-langid = { version = "0.9", features = ["macros"] }
 sys-locale = "0.3"
-wgpu = "30.0"
+wgpu = "31.0"
 transform-gizmo-egui = "0.11"
 # Lighter copies of heavy models for the viewport, pure Rust so the web build keeps them (ADR 0259).
 meshoptimizer-rs = { version = "0.2", default-features = false, features = ["std"] }
