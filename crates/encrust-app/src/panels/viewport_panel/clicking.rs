@@ -97,7 +97,7 @@ fn click_cut(window: &mut Window, rect: egui::Rect, cursor: egui::Pos2, alt: boo
     let taken = if cut_spots::places(window) {
         cut_spots::click(window, rect, cursor, alt)
     } else if cut_through::picks_through(window) {
-        cut_through::pick_under_cursor(window, rect, cursor, alt);
+        cut_through::pick_under_cursor(window, rect, cursor);
         true
     } else if cut_line::draws_line(window) {
         cut_line::add_line_point_under_cursor(window, rect, cursor, alt);

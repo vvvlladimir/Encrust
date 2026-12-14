@@ -185,7 +185,6 @@ fn cut(window: &Window, keys: &Keys) -> Option<Vec<(String, String)>> {
         }
         CutMode::Plane if cut.through.is_some() => vec![
             (keys.click.clone(), tr!("hint-cut-through-point")),
-            (keys.click_with(&keys.alt), tr!("hint-cut-line-freely")),
             (tr!("hint-esc"), tr!("hint-cut-through-stop")),
         ],
         CutMode::Parts => {
