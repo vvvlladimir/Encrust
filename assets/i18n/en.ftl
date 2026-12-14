@@ -36,6 +36,7 @@ unit-times = ×
 value-deg = { $value }°
 value-ml = { $value } ml
 value-mm = { $value } mm
+value-mm-min = { $value } mm/min
 value-mm2 = { $value } mm²
 value-s = { $value } s
 value-um = { $value } µm
@@ -1760,12 +1761,8 @@ filter-profile = Profile
 
 resin-density = Density
 resin-layer-height = Layer height
-resin-retract = Retract
-resin-bottom-lift = Bottom lift
 resin-bottom-lift-speed = Bottom lift speed
 resin-bottom-retract-speed = Bottom retract speed
-resin-bottom-retract = Bottom retract
-resin-second-stage = Second stage
 resin-buffer = Buffer
 resin-buffer-help = A slow stretch the machine's firmware runs itself: over this height near the vat it moves at this speed, then waits before lighting the layer. Written into the file; the machine starts from its maker's numbers.
 resin-buffer-on = Use the buffer
@@ -1798,6 +1795,28 @@ limit-advised-from = Its maker advises { $low } { $unit } or more.
 limit-advised-up-to = Its maker advises { $high } { $unit } at most.
 limit-why-thin-layer = A thinner layer means more layers and a longer print.
 limit-why-few-bottom-layers = With fewer bottom layers the print may come off the plate.
+
+## panels/settings/resin/motion.rs
+
+# A group heading: the plate's move up off the film after each layer.
+motion-lift = Lift
+# A group heading: the plate's move back down to the film.
+motion-retract = Retract
+motion-bottom-lift = Bottom layers' lift
+motion-bottom-retract = Bottom layers' retract
+# A distance row under Lift or Retract: the stretch of the move nearest the film.
+motion-near-film = Near the film
+motion-near-film-speed = Speed near the film
+# A distance row under Lift: the stretch after the one near the film.
+motion-further-up = Further up
+motion-further-up-speed = Speed further up
+# A distance row under Retract: the stretch before the one near the film.
+motion-down = Down
+motion-down-speed = Speed down
+# Column headings over a motion group's boxes: how far a stretch runs, and how fast.
+motion-distance = Distance
+motion-speed = Speed
+motion-two-speeds-help = Each move runs in two stretches at two speeds. A lift is slow near the film and faster further up; a retract is fast on the way down and slow near the film. Set the second stretch (further up for a lift, near the film for a retract) to { $zero } and the move keeps one speed.
 
 ## panels/settings/compensation.rs
 

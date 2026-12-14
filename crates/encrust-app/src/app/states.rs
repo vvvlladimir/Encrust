@@ -8,7 +8,7 @@ use egui_kittest::{Harness, HarnessBuilder};
 
 use super::SlicerApp;
 use crate::files::Handed;
-use crate::ui::theme;
+use crate::ui::fixtures::dressed;
 
 /// The machine the panels are pictured with, so its volume and its fields are a real one.
 pub(super) const PRINTER: &str = "elegoo-saturn-4-ultra";
@@ -106,20 +106,7 @@ pub(super) fn drawn(
     builder: HarnessBuilder<SlicerApp>,
     app: SlicerApp,
 ) -> Harness<'static, SlicerApp> {
-    // The faces a context is given reach it a frame later, so the first frame only dresses
-    // it and draws nothing.
-    let mut dressed = false;
-    let mut harness = builder.build_ui_state(
-        move |ui, app: &mut SlicerApp| {
-            if dressed {
-                app.window().show(ui);
-            } else {
-                theme::apply(ui.ctx());
-                dressed = true;
-            }
-        },
-        app,
-    );
+    let mut harness = dressed(builder, app, |ui, app| app.window().show(ui));
     harness.run_steps(SETTLE_FRAMES);
     harness
 }

@@ -9,6 +9,9 @@ pub mod kept;
 pub mod theme;
 mod widgets;
 
+#[cfg(test)]
+pub(crate) use widgets::fixtures;
+
 pub use widgets::colour_field;
 pub use widgets::paragraph;
 pub use widgets::window_frame;
@@ -19,17 +22,18 @@ pub use widgets::{
 pub use widgets::{BindingPress, BindingRow, Recording, binding_row};
 pub use widgets::{CardLook, StepState, boxed, bullet, release_hero, steps, tag_label, theme_card};
 pub use widgets::{
-    Carried, FlowButton, Held, Inline, IssueHead, JobLine, ListRow, NoticeReply, RailButton,
-    Segment, Segmented, SquareLook, Stoppable, address_field, ago, answered_row, axis_label,
-    bar_pill, bare_switch, bin_button, blocked_hover, body_and_foot, card, card_foot, card_title,
-    carried_row, choice_row, compact_button, companion_button, companion_square, confirm_bin,
-    count_row, describe, described, describing, dialog, dialog_head, duration, empty_state,
-    field_label, field_note, filter_chip, flow_buttons, focus_ring, found_row, hairline, heading,
-    help_mark, hint, hint_bar, hint_bar_names, hover_mix, icon_button, icon_toggle, inline_button,
-    inset, is_renaming, issue_card, issue_line, issue_lines, issue_list, issue_row, job_notice,
-    limit_verdict, limited_row, list, list_row, message_notice, meta, mode_column, mode_group,
-    nested, notice, notice_card, notice_go, number_field, number_row, numbered_square, offered_row,
-    page_trail, palette_dialog, picker_row, picture_square, primary_button, primary_with_companion,
+    Carried, FlowButton, Held, Inline, IssueHead, JobLine, ListRow, NoticeReply, PairSide,
+    RailButton, Segment, Segmented, SquareLook, Stoppable, address_field, ago, answered_row,
+    axis_label, bar_pill, bare_switch, bin_button, blocked_hover, body_and_foot, card, card_foot,
+    card_title, carried_row, choice_row, compact_button, companion_button, companion_square,
+    confirm_bin, count_row, describe, described, describing, dialog, dialog_head, duration,
+    empty_state, field_label, field_note, filter_chip, flow_buttons, focus_ring, found_row,
+    group_columns, hairline, heading, help_mark, hint, hint_bar, hint_bar_names, hover_mix,
+    icon_button, icon_toggle, inline_button, inset, is_renaming, issue_card, issue_line,
+    issue_lines, issue_list, issue_row, job_notice, limit_verdict, limited_pair_row, limited_row,
+    list, list_row, message_notice, meta, mode_column, mode_group, nested, notice, notice_card,
+    notice_go, number_field, number_row, numbered_square, offered_row, page_trail, pair_head,
+    palette_dialog, picker_row, picture_square, primary_button, primary_with_companion,
     progress_bar, progress_bar_of, quiet_button, quiet_square, rail_button, readings, rename_box,
     row_name, search_button, secondary_button, section, section_with_action, section_with_actions,
     section_with_switch, spinner, start_rename, subheading, subheading_with_switch, summary_button,

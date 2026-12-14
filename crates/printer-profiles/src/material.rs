@@ -326,7 +326,7 @@ impl MaterialProfile {
                 lift_speed_mm_min: self.bottom_lift_speed_mm_min,
                 second_lift_mm: stage.bottom_lift_distance_mm,
                 second_lift_speed_mm_min: stage.bottom_lift_speed_mm_min,
-                retract_mm: self.bottom_lift_distance_mm,
+                retract_mm: self.bottom_retract_distance_mm(),
                 retract_speed_mm_min: self.bottom_retract_speed_mm_min,
                 second_retract_mm: stage.bottom_retract_distance_mm,
                 second_retract_speed_mm_min: stage.bottom_retract_speed_mm_min,

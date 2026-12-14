@@ -381,7 +381,7 @@ up and move down, each off at its end. A press on the heading unfolds it,
   a tick on the one in use, Add a machine with import and a delete `bin_button` at the
   foot) and gives the picked one tabs: Resins (filter chips, Import, Add a resin, a table,
   *Take off this machine* as a `confirm_button`, *Use this resin*; a resin's form names its
-  colour and opacity in one `colour_field`), Machine (blocks:
+  colour and opacity in one `colour_field`, its Motion as a group per move (lift, retract, then the bottom layers'), Distance and Speed named once over its columns, each stretch a `limited_pair_row` named by where the plate is, a second stretch's speed greyed out at 0 mm, the bottom retract's first distance a figure; on a printer with one speed the groups go unnamed, each row named by its move, and Compensation as `group_columns`), Machine (blocks:
   Machine, Display with the pixel size right-aligned under its fields and Mirror (Normal (LCD), Mirrored (LCD), DLP projector; what it does behind the question mark), Build volume) and
   Network (protocol, printers as rows with their live state, add by address, the ones found
   nearby as dashed rows with Add).

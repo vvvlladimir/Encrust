@@ -72,36 +72,36 @@ pub fn card_title(ui: &mut Ui, title: &str, aside: Option<&str>) {
 
 /// A heading inside a block: the group of fields under it belongs together.
 pub fn subheading(ui: &mut Ui, title: &str) {
-    ui.add_space(8.0);
-    paragraph(
-        ui,
-        RichText::new(title)
-            .font(theme::small())
-            .color(theme::colors().text_low),
-    );
-    ui.add_space(2.0);
+    subheading_rule(ui);
+    paragraph(ui, subheading_text(title));
 }
 
 /// A `subheading` carrying the switch that turns its group on. Returns whether it was
 /// flipped.
 pub fn subheading_with_switch(ui: &mut Ui, title: &str, on: &mut bool) -> bool {
-    ui.add_space(8.0);
-    let flipped = ui
-        .horizontal(|ui| {
-            paragraph(
-                ui,
-                RichText::new(title)
-                    .font(theme::small())
-                    .color(theme::colors().text_low),
-            );
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                crate::ui::widgets::bare_switch(ui, on, title).changed()
-            })
-            .inner
+    subheading_rule(ui);
+    ui.horizontal(|ui| {
+        paragraph(ui, subheading_text(title));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            crate::ui::widgets::bare_switch(ui, on, title).changed()
         })
-        .inner;
-    ui.add_space(2.0);
-    flipped
+        .inner
+    })
+    .inner
+}
+
+fn subheading_text(title: &str) -> RichText {
+    RichText::new(title)
+        .font(theme::subheading())
+        .color(theme::colors().text_mid)
+}
+
+/// The hairline over a subheading, parting its group from the fields before; the name
+/// stands nearer its own fields than the line.
+fn subheading_rule(ui: &mut Ui) {
+    ui.add_space(12.0);
+    super::hairline(ui);
+    ui.add_space(4.0);
 }
 
 /// A quiet aside: a unit, a count, a reason something is greyed out.

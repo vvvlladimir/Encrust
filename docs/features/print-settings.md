@@ -36,9 +36,13 @@ profiles' values again; a button at its foot takes them back at once. To change 
   PioNext Mini and Ultra: their masks carry no grey.
 
 ## Motion and waits
-- Lift distance and speed, retract speed, separate values for the bottom layers, and a
-  second, slower stage of each where the printer takes one. Opening a `.ctb`, `.fdg` or `.phz`
-  reads both stages back, and the bottom layers' own light-off delay.
+- Lift distance and speed, retract speed, separate values for the bottom layers, each
+  distance beside its speed. Where the printer takes two speeds, each move is set near the
+  film and away from it: a lift slow off the film then faster, a retract fast then slow near
+  the film; 0 mm leaves one speed and greys out the speed beside it. The bottom layers come down
+  as far as they went up.
+  Opening a `.ctb`, `.fdg` or `.phz` reads both speeds back, and the bottom layers' own
+  light-off delay.
 - A setting the printer's firmware runs itself is not offered either, and the file states
   the machine's default. On a tilting vat — the ELEGOO Saturn 4 Ultra, Saturn 4
   Ultra 16K and Mars 5 Ultra — there are no lift or retract settings, and the

@@ -354,16 +354,29 @@ pub(super) fn switched_card<R>(
     on: Option<&mut bool>,
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> R {
-    let inner = card_cell(ui, title, on, add);
+    let inner = card_cell(ui, title, on, theme::BLOCK_FIELDS_W, add);
     close_cards(ui);
     inner
 }
 
-/// A card's title and fields, open below for [`close_cards`].
+/// A form card made of groups of fields, given the form's whole width so `group_columns`
+/// can stand them side by side.
+pub(super) fn grouped_card<R>(
+    ui: &mut egui::Ui,
+    title: &str,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
+    let inner = card_cell(ui, title, None, f32::INFINITY, add);
+    close_cards(ui);
+    inner
+}
+
+/// A card's title and fields at most `fields_w` wide, open below for [`close_cards`].
 fn card_cell<R>(
     ui: &mut egui::Ui,
     title: &str,
     on: Option<&mut bool>,
+    fields_w: f32,
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> R {
     let id = ui.id().with(("form-card", title));
@@ -387,7 +400,7 @@ fn card_cell<R>(
             );
             ui.add_space(theme::BLOCK_GAP);
             ui.vertical(|ui| {
-                ui.set_width(ui.available_width().min(theme::BLOCK_FIELDS_W));
+                ui.set_width(ui.available_width().min(fields_w));
                 ui.spacing_mut().item_spacing.y = theme::ITEM_GAP;
                 crate::ui::describing(ui, id, add)
             })

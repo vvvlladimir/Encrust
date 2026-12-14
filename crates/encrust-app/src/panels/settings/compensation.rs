@@ -10,8 +10,8 @@ use egui::vec2;
 
 use crate::ui::theme::layout::settings_compensation::{CLOCK_W, SIZE_W};
 use crate::ui::{
-    axis_label, card, hint, icon, icon_button, number_row, primary_button, secondary_button,
-    subheading, subheading_with_switch, theme, unit_field,
+    axis_label, card, group_columns, hint, icon, icon_button, number_row, primary_button,
+    secondary_button, subheading, subheading_with_switch, theme, unit_field,
 };
 
 mod diagram;
@@ -27,8 +27,17 @@ const PCT_RANGE: std::ops::RangeInclusive<f32> = 50.0..=200.0;
 const LAYER_TIME_RANGE: std::ops::RangeInclusive<f32> = -600.0..=600.0;
 
 /// The rows of the Compensation card: each group under the switch that turns it on, and
-/// the clock. See `docs/design/compensation.md`.
+/// the clock, side by side where the form is wide. See `docs/design/compensation.md`.
 pub(super) fn rows(ui: &mut egui::Ui, values: &mut Compensation, calculators: &mut Calculators) {
+    group_columns(ui, 4, theme::GROUP_MIN_W, |ui, index| match index {
+        0 => shrinkage_group(ui, values, calculators),
+        1 => tolerance_group(ui, values),
+        2 => bottom_tolerance_group(ui, values),
+        _ => print_time_group(ui, values, calculators),
+    });
+}
+
+fn shrinkage_group(ui: &mut egui::Ui, values: &mut Compensation, calculators: &mut Calculators) {
     group(ui, &tr!("comp-shrinkage"), &mut values.shrinkage_on, |ui| {
         for (label, percent) in [
             ("X", &mut values.shrink_x_pct),
@@ -41,7 +50,9 @@ pub(super) fn rows(ui: &mut egui::Ui, values: &mut Compensation, calculators: &m
             calculators.open = Some(Calculator::Shrinkage);
         }
     });
+}
 
+fn tolerance_group(ui: &mut egui::Ui, values: &mut Compensation) {
     let (hole_mm, outer_mm) = (&mut values.hole_offset_mm, &mut values.outer_offset_mm);
     group(ui, &tr!("comp-tolerance"), &mut values.tolerance_on, |ui| {
         offsets(ui, hole_mm, outer_mm);
@@ -55,7 +66,9 @@ pub(super) fn rows(ui: &mut egui::Ui, values: &mut Compensation, calculators: &m
             3,
         );
     });
+}
 
+fn bottom_tolerance_group(ui: &mut egui::Ui, values: &mut Compensation) {
     let (hole_mm, outer_mm) = (
         &mut values.bottom_hole_offset_mm,
         &mut values.bottom_outer_offset_mm,
@@ -68,7 +81,9 @@ pub(super) fn rows(ui: &mut egui::Ui, values: &mut Compensation, calculators: &m
             offsets(ui, hole_mm, outer_mm);
         },
     );
+}
 
+fn print_time_group(ui: &mut egui::Ui, values: &mut Compensation, calculators: &mut Calculators) {
     subheading(ui, &tr!("comp-print-time"));
     number_row(
         ui,

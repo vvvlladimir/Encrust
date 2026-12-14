@@ -99,7 +99,7 @@ section heading 36, panel padding 12, item gap 8, the lines of a sheet 10 apart,
 panel 272, inspector 316 until dragged, top bar 44, layer strip 64, a chip 32. An icon button beside a bigger control is a square of its height: 40 beside a primary, 32 beside a picker or a box.
 The two side columns are the widths a drag on their edge leaves them at; everything else is
 fixed. A size one screen alone uses is a constant of `theme::layout`, a module per panel, so
-no panel writes a number of points. A card over the stage stands 8 from its edge and from the next card. A form block's title column is 180 wide beside at most 460 of fields; a window over
+no panel writes a number of points. A card over the stage stands 8 from its edge and from the next card. A form block's title column is 180 wide beside at most 460 of fields, or a row of its groups in a block made of them; a window over
 the plate is at most 1080 by 720, its title row 48 and its list 260; a table row is 36 and a
 two-line row 48. Rounding is one scale: controls 6 (`R_CONTROL`); what holds them is theirs plus
 its room and 1-point stroke, so corners nest — a sunken group 9, `GROUP_PAD` 2 in (`R_GROUP`), every
@@ -139,7 +139,7 @@ paints from tokens only.
 |---|---|
 | `section` | An inspector block: a caret and title that fold it, optional hint, body, hairline under it; rows spaced `ITEM_GAP` |
 | `section_with_action`, `section_with_actions` | A `section` with one icon button in its heading, such as a reset, or a few, left to right |
-| `subheading` | A group of fields inside a block, named in the quietest tone |
+| `subheading`, `group_columns` | A group of fields inside a block, its name in medium `text_mid` under a `hairline` that parts it from the group before, nearer its own fields than the line; a block's groups side by side, as many to a row as fit at the least width the block names (`GROUP_MIN_W`, 300, unless it names more) and evened over the rows, each at most 460, stacked when narrow |
 | `describe` | What a block or a setting is for, kept out of the panel and read from a question mark beside the block's title |
 | `nested` | What a switch reveals, set in under it with a rule down its left edge |
 | `list`, `list_row` | Rows a panel adds to — support groups, bands, holes — on one hairline |
@@ -216,9 +216,9 @@ paints from tokens only.
 | `number_field` | The one box a number is typed or dragged in: sunken, `FIELD_H` tall, the figure at its right |
 | `text_box` | The shape of every box text is typed in: `FIELD_H` tall, as a button is, the text centred in it |
 | `text_area`, `text_block` | Several lines typed into a full-width `sunken` box under its `field_label`; text shown to be read whole, in the code face on `base` in a hairline box as tall as the text, scrolling with what holds it |
-| `number_row`, `count_row` | The name on the left, a `FIELD_W` box on the right with the unit inside it after the figure, in a slot as wide as the widest short unit, so a column's figures stand on one line |
+| `number_row`, `count_row` | The name on the left, a `FIELD_W` box on the right with the unit inside it after the figure, in a slot as wide as the widest unit, so the figures of every box stand on one line |
 | `carried_row`, `offered_row` | A `number_row` the window changed for the user: its name in `warn` and a button that puts the old value back; or whose value does not fit where it goes, a button named by what would fit taking it, the value as typed until then |
-| `limited_row`, `limit_verdict` | A `number_row` held to a machine's limit (ADR 0368): its box takes only what the machine takes, a value that strays is boxed in `danger` with the span under it |
+| `limited_row`, `limited_pair_row`, `pair_head`, `limit_verdict` | A `number_row` held to a machine's limit (ADR 0368): its box takes only what the machine takes, a value that strays is boxed in `danger` with the span under it; a pair row holds two quantities of one thing — a distance and its speed — under column names given once by `pair_head`, each a held box, greyed out when the other leaves it nothing to set, or a figure the printer fixes |
 | `colour_field` | A `FIELD_H` swatch of a colour over a checkerboard; a click opens a picker: a saturation and value square, a hue strip, an opacity strip over the checkerboard, and the colour as `#RRGGBBAA` beside its opacity |
 | `text_row`, `address_field` | A named line of text; the box an IP address is typed in |
 | `condition_row`, `ConditionRow`, `field_error` | A named condition typed in the code face, a `text_row`'s shape, what it says while empty in the box; while it does not read, ringed in `danger` with why on one line under it, cut short and read whole on hover; at its right `BRACKETS_CURLY` listing, 340 wide and scrolling past 360, the names it can read under their headings, each by its meaning with the name at the right, a press adding it to the end; `field_error` that line alone, for an error a form shows elsewhere |

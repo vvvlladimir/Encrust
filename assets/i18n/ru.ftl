@@ -36,6 +36,7 @@ unit-times = ×
 value-deg = { $value }°
 value-ml = { $value } мл
 value-mm = { $value } мм
+value-mm-min = { $value } мм/мин
 value-mm2 = { $value } мм²
 value-s = { $value } с
 value-um = { $value } мкм
@@ -1768,12 +1769,8 @@ filter-profile = Профиль
 
 resin-density = Плотность
 resin-layer-height = Высота слоя
-resin-retract = Возврат
-resin-bottom-lift = Подъём нижних слоёв
 resin-bottom-lift-speed = Скорость подъёма нижних слоёв
 resin-bottom-retract-speed = Скорость возврата нижних слоёв
-resin-bottom-retract = Возврат нижних слоёв
-resin-second-stage = Вторая ступень
 resin-buffer = Буфер
 resin-buffer-help = Медленный участок хода, который прошивка принтера выполняет сама: на этой высоте у ванны платформа движется с этой скоростью, затем ждёт перед засветкой слоя. Записывается в файл; принтер начинает со значений производителя.
 resin-buffer-on = Использовать буфер
@@ -1806,6 +1803,22 @@ limit-advised-from = Производитель рекомендует от { $l
 limit-advised-up-to = Производитель рекомендует не больше { $high } { $unit }.
 limit-why-thin-layer = Чем тоньше слой, тем больше слоёв и дольше печать.
 limit-why-few-bottom-layers = С меньшим числом нижних слоёв модель может оторваться от платформы.
+
+## panels/settings/resin/motion.rs
+
+motion-lift = Подъём
+motion-retract = Возврат
+motion-bottom-lift = Подъём нижних слоёв
+motion-bottom-retract = Возврат нижних слоёв
+motion-near-film = У плёнки
+motion-near-film-speed = Скорость у плёнки
+motion-further-up = Дальше вверх
+motion-further-up-speed = Скорость дальше вверх
+motion-down = Вниз
+motion-down-speed = Скорость вниз
+motion-distance = Расстояние
+motion-speed = Скорость
+motion-two-speeds-help = Каждое движение идёт двумя участками на двух скоростях. Подъём идёт медленно у плёнки и быстрее дальше вверх, возврат — быстро на пути вниз и медленно у плёнки. Если второй участок (дальше вверх при подъёме, у плёнки при возврате) равен { $zero }, движение идёт на одной скорости.
 
 ## panels/settings/compensation.rs
 

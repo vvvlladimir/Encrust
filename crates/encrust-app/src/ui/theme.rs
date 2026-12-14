@@ -191,6 +191,8 @@ pub const SHEET_BAR_H: f32 = 6.0;
 pub const BLOCK_TITLE_W: f32 = 180.0;
 pub const BLOCK_FIELDS_W: f32 = 460.0;
 pub const BLOCK_GAP: f32 = 24.0;
+/// The narrowest a group of fields stands beside another: a row's name and its box.
+pub const GROUP_MIN_W: f32 = 300.0;
 /// A window over the plate: its title row, the screen it leaves either side, and the list
 /// down its left, which gives way to the page beside it in a small window.
 pub const DIALOG_HEAD_H: f32 = 48.0;
@@ -277,6 +279,11 @@ pub fn unit() -> FontId {
 /// A section heading in the inspector or on a floating card.
 pub fn section() -> FontId {
     FontId::new(12.5, FontFamily::Name(SEMIBOLD.into()))
+}
+
+/// The name over a group of fields inside a block.
+pub fn subheading() -> FontId {
+    FontId::new(12.0, FontFamily::Name(MEDIUM.into()))
 }
 
 /// The title of a form block, in the column beside its fields.

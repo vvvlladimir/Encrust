@@ -202,6 +202,10 @@ pub mod settings_printer_connection {
 pub mod settings_resin {
     /// A dropdown holding a currency or `kg`, points: room for the symbol and its caret.
     pub const SMALL_DROPDOWN_W: f32 = 64.0;
+    /// A motion row's two boxes, a distance at a speed, and the narrowest group that holds
+    /// the row's name beside them.
+    pub const MOTION_BOX_W: f32 = 116.0;
+    pub const MOTION_GROUP_MIN_W: f32 = 400.0;
 }
 
 /// `panels/settings/supports.rs`.

@@ -360,3 +360,23 @@ fn a_misspelled_tuning_key_is_rejected_rather_than_ignored() {
     let err = MaterialProfile::from_toml_str(&broken, path()).unwrap_err();
     assert!(matches!(err, ProfileError::Parse { .. }));
 }
+
+#[test]
+fn a_bottom_layer_comes_down_as_far_as_both_lifts_went_up() {
+    let resin = MaterialProfile {
+        bottom_lift_distance_mm: 5.0,
+        second_stage: SecondStage {
+            bottom_lift_distance_mm: 3.0,
+            bottom_retract_distance_mm: 1.0,
+            ..SecondStage::default()
+        },
+        ..MaterialProfile::default()
+    };
+    let peel = resin.peel(true);
+    assert!(
+        (peel.retract_mm + peel.second_retract_mm - 8.0).abs() < 1e-5,
+        "5 + 3 mm up, so 7 + 1 mm down, not {} + {}",
+        peel.retract_mm,
+        peel.second_retract_mm
+    );
+}

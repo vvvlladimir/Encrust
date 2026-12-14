@@ -1,7 +1,7 @@
 use std::ops::RangeInclusive;
 
-use egui::Ui;
 use egui::emath::Numeric;
+use egui::{Align, Layout, Ui, vec2};
 use printer_profiles::{Limit, Stray};
 
 use super::field::{Field, boxed_field, row};
@@ -21,6 +21,24 @@ pub struct Held<'a> {
 enum Why {
     ThinLayer,
     FewBottomLayers,
+}
+
+/// No bound, no advice.
+const FREE: Limit = Limit {
+    min: None,
+    max: None,
+    warn_min: None,
+    warn_max: None,
+};
+
+impl Held<'static> {
+    /// A setting no machine states a limit for.
+    pub fn free() -> Self {
+        Self {
+            limit: &FREE,
+            why: None,
+        }
+    }
 }
 
 impl<'a> Held<'a> {
@@ -68,21 +86,158 @@ pub fn limited_row<N: Numeric>(
     decimals: Option<usize>,
     held: Held<'_>,
 ) -> bool {
-    let fallback = range.start().to_f64() as f32..=range.end().to_f64() as f32;
-    let taken = held.limit.range(fallback);
-    let range = N::from_f64(f64::from(*taken.start()))..=N::from_f64(f64::from(*taken.end()));
-    let stray = held.limit.stray(value.to_f64() as f32);
-    let field = Field {
-        name: label,
-        unit,
-        width: theme::FIELD_W,
-        flagged: stray.is_some(),
-    };
     let changed = row(ui, label, |ui| {
-        boxed_field(ui, &field, value, speed, range, decimals)
+        held_box(
+            ui,
+            label,
+            theme::FIELD_W,
+            value,
+            unit,
+            speed,
+            range,
+            decimals,
+            held,
+        )
     });
     limit_verdict(ui, held, value.to_f64() as f32, unit, decimals);
     changed
+}
+
+/// One side of a `limited_pair_row`: a box held to a machine's limit, or a figure the
+/// printer or the other settings fix.
+pub enum PairSide<'a> {
+    Field {
+        /// What a screen reader calls the box.
+        name: String,
+        value: &'a mut f32,
+        unit: String,
+        step: f64,
+        range: RangeInclusive<f32>,
+        decimals: usize,
+        held: Held<'a>,
+        /// Greyed out and left alone: the other side leaves it nothing to do.
+        idle: bool,
+    },
+    Figure(String),
+}
+
+/// The names of a `limited_pair_row`'s two columns, once over its rows, each over its box.
+pub fn pair_head(ui: &mut Ui, [first, second]: [&str; 2], box_w: f32) {
+    ui.horizontal(|ui| {
+        ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+            for name in [second, first] {
+                pair_cell(ui, vec2(box_w, 0.0), |ui| hint(ui, name));
+            }
+        });
+    });
+}
+
+/// Two quantities of one thing on one row under a `pair_head` — a distance and its speed —
+/// each boxed `box_w` wide and held like a `limited_row`, the verdicts under the row.
+pub fn limited_pair_row(
+    ui: &mut Ui,
+    label: &str,
+    box_w: f32,
+    [first, second]: [PairSide<'_>; 2],
+) -> bool {
+    let mut sides = [first, second];
+    let changed = row(ui, label, |ui| {
+        let size = vec2(2.0 * box_w + ui.spacing().item_spacing.x, theme::FIELD_H);
+        // Laid left to right inside the right edge, so Tab goes distance then speed.
+        ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+            let [first, second] = &mut sides;
+            let first = pair_side(ui, first, box_w);
+            pair_side(ui, second, box_w) | first
+        })
+        .inner
+    });
+    for side in &sides {
+        if let PairSide::Field {
+            value,
+            unit,
+            decimals,
+            held,
+            idle: false,
+            ..
+        } = side
+        {
+            limit_verdict(ui, *held, **value, unit, Some(*decimals));
+        }
+    }
+    changed
+}
+
+/// One side of a pair row; an idle box is held to nothing, as it sets nothing.
+fn pair_side(ui: &mut Ui, side: &mut PairSide<'_>, box_w: f32) -> bool {
+    match side {
+        PairSide::Field {
+            name,
+            value,
+            unit,
+            step,
+            range,
+            decimals,
+            held,
+            idle,
+        } => {
+            ui.add_enabled_ui(!*idle, |ui| {
+                held_box(
+                    ui,
+                    name,
+                    box_w,
+                    *value,
+                    unit,
+                    *step,
+                    range.clone(),
+                    Some(*decimals),
+                    if *idle { Held::free() } else { *held },
+                )
+            })
+            .inner
+        }
+        PairSide::Figure(text) => {
+            pair_cell(ui, vec2(box_w, theme::FIELD_H), |ui| {
+                ui.label(egui::RichText::new(text.as_str()).font(theme::figures(13.0)));
+            });
+            false
+        }
+    }
+}
+
+/// A column of a pair row `size.x` wide and at least `size.y` tall, `add` laid from its
+/// left edge.
+fn pair_cell(ui: &mut Ui, size: egui::Vec2, add: impl FnOnce(&mut Ui)) {
+    ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+        ui.set_width(size.x);
+        ui.set_min_height(size.y);
+        add(ui);
+    });
+}
+
+/// A box `width` wide taking only what `held` lets the machine take, bordered in `danger`
+/// when its value strays.
+#[allow(clippy::too_many_arguments)]
+fn held_box<N: Numeric>(
+    ui: &mut Ui,
+    name: &str,
+    width: f32,
+    value: &mut N,
+    unit: &str,
+    speed: f64,
+    range: RangeInclusive<N>,
+    decimals: Option<usize>,
+    held: Held<'_>,
+) -> bool {
+    let fallback = range.start().to_f64() as f32..=range.end().to_f64() as f32;
+    let taken = held.limit.range(fallback);
+    let range = N::from_f64(f64::from(*taken.start()))..=N::from_f64(f64::from(*taken.end()));
+    let field = Field {
+        name,
+        unit,
+        width,
+        flagged: held.limit.stray(value.to_f64() as f32).is_some(),
+    };
+    boxed_field(ui, &field, value, speed, range, decimals)
 }
 
 /// Under a row drawn some other way, the span `value` strays from and why, if it strays.
@@ -142,6 +297,7 @@ fn verdict(
 
 #[cfg(test)]
 mod tests {
+    use crate::ui::fixtures::dressed;
     use egui::accesskit::Role;
     use egui_kittest::kittest::Queryable as _;
 
@@ -159,21 +315,11 @@ mod tests {
 
     /// The row on its own, holding `lift_mm`, after the theme has been put on.
     fn harness(lift_mm: f32) -> egui_kittest::Harness<'static, f32> {
-        let mut dressed = false;
-        let mut harness = egui_kittest::Harness::builder()
-            .with_size(egui::vec2(320.0, 120.0))
-            .build_ui_state(
-                move |ui, lift_mm: &mut f32| {
-                    if dressed {
-                        let held = Held::layer_height(&LIFT);
-                        limited_row(ui, "Lift", lift_mm, "mm", 0.1, 0.1..=100.0, Some(1), held);
-                    } else {
-                        theme::apply(ui.ctx());
-                        dressed = true;
-                    }
-                },
-                lift_mm,
-            );
+        let builder = egui_kittest::Harness::builder().with_size(egui::vec2(320.0, 120.0));
+        let mut harness = dressed(builder, lift_mm, |ui, lift_mm| {
+            let held = Held::layer_height(&LIFT);
+            limited_row(ui, "Lift", lift_mm, "mm", 0.1, 0.1..=100.0, Some(1), held);
+        });
         harness.run_steps(3);
         harness
     }
@@ -215,5 +361,56 @@ mod tests {
     fn a_value_inside_the_advice_says_nothing() {
         let harness = harness(10.0);
         assert!(harness.query_by_label_contains("advises").is_none());
+    }
+
+    #[test]
+    fn a_pair_row_states_under_it_the_span_its_stray_side_leaves() {
+        let builder = egui_kittest::Harness::builder().with_size(egui::vec2(420.0, 120.0));
+        let mut harness = dressed(builder, 20.0_f32, |ui, lift_mm| {
+            let sides = [
+                PairSide::Field {
+                    name: "Lift".to_owned(),
+                    value: lift_mm,
+                    unit: "mm".to_owned(),
+                    step: 0.1,
+                    range: 0.1..=100.0,
+                    decimals: 1,
+                    held: Held::unexplained(&LIFT),
+                    idle: false,
+                },
+                PairSide::Figure("60.0 mm/min".to_owned()),
+            ];
+            limited_pair_row(ui, "Lift", 96.0, sides);
+        });
+        harness.run_steps(3);
+        harness.get_by_role_and_label(Role::SpinButton, "Lift");
+        harness.get_by_label("60.0 mm/min");
+        harness.get_by_label("This machine takes 5.0–15.0 mm.");
+    }
+
+    #[test]
+    fn an_idle_side_states_no_span_however_far_it_strays() {
+        let builder = egui_kittest::Harness::builder().with_size(egui::vec2(420.0, 120.0));
+        let mut harness = dressed(builder, 20.0_f32, |ui, lift_mm| {
+            let sides = [
+                PairSide::Figure("0.00 mm".to_owned()),
+                PairSide::Field {
+                    name: "Speed".to_owned(),
+                    value: lift_mm,
+                    unit: "mm".to_owned(),
+                    step: 0.1,
+                    range: 0.1..=100.0,
+                    decimals: 1,
+                    held: Held::unexplained(&LIFT),
+                    idle: true,
+                },
+            ];
+            limited_pair_row(ui, "Further up", 96.0, sides);
+        });
+        harness.run_steps(3);
+        assert!(
+            harness.query_by_label_contains("takes").is_none(),
+            "a greyed-out box sets nothing, so it strays from nothing"
+        );
     }
 }

@@ -1,3 +1,4 @@
+mod columns;
 mod describe;
 mod dialog;
 mod frames;
@@ -6,6 +7,7 @@ mod progress;
 mod reading_rows;
 mod text;
 
+pub use columns::group_columns;
 pub use describe::{HELP_D, describe, described, describing, help_mark};
 pub use dialog::{dialog, dialog_head, palette_dialog};
 pub(super) use frames::sunken_group;

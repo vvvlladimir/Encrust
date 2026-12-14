@@ -14,7 +14,7 @@ use crate::i18n::tr;
 use crate::panels::Window;
 use crate::panels::edge_fields;
 use crate::panels::rest_fields;
-use crate::panels::settings::{compensation, form_card, name_row, report, settled};
+use crate::panels::settings::{compensation, form_card, grouped_card, name_row, report, settled};
 use crate::settings::{Node, ResinDraft, rename_resin};
 use crate::state::Machine;
 use crate::ui::theme::layout::settings_resin::SMALL_DROPDOWN_W;
@@ -64,7 +64,7 @@ pub fn form(ui: &mut egui::Ui, window: &mut Window) {
     {
         let values = &mut resin.draft.values.compensation;
         let calculators = &mut window.machine.settings.calculators;
-        form_card(ui, &tr!("resin-compensation"), |ui| {
+        grouped_card(ui, &tr!("resin-compensation"), |ui| {
             compensation::rows(ui, values, calculators)
         });
     }
@@ -121,7 +121,7 @@ fn cards(ui: &mut egui::Ui, resin: &mut ResinDraft, printer: &str, hold: &Machin
         });
     }
     if !locked.locks_motion() {
-        form_card(ui, &tr!("print-motion"), |ui| {
+        grouped_card(ui, &tr!("print-motion"), |ui| {
             describe(ui, &tr!("print-motion-help"));
             motion::rows(ui, values, locked, limits);
         });

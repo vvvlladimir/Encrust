@@ -11,6 +11,27 @@ pub fn context() -> Context {
     ctx
 }
 
+/// A harness drawing `add` over `state` in the window's fonts and tokens. The faces reach a
+/// context a frame later, so its first frame only dresses it.
+pub(crate) fn dressed<'a, S>(
+    builder: egui_kittest::HarnessBuilder<S>,
+    state: S,
+    mut add: impl FnMut(&mut Ui, &mut S) + 'a,
+) -> egui_kittest::Harness<'a, S> {
+    let mut dressed = false;
+    builder.build_ui_state(
+        move |ui, state: &mut S| {
+            if dressed {
+                add(ui, state);
+            } else {
+                theme::apply(ui.ctx());
+                dressed = true;
+            }
+        },
+        state,
+    )
+}
+
 /// One frame of `ctx` as `input` drives it, `add` drawing in its root.
 pub fn frame(ctx: &Context, input: RawInput, add: impl FnMut(&mut Ui)) {
     let mut add = add;

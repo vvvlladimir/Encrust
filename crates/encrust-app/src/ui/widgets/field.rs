@@ -105,15 +105,23 @@ pub(super) fn name_for_reader(ui: &Ui, id: egui::Id, name: &str) {
 const UNIT_PAD: f32 = 8.0;
 
 /// The units whose slot every box shares, so the figures of a column stand on one line
-/// whichever unit follows them; a longer unit widens its own box's slot.
-const SLOT_UNITS: [&str; 7] = [
+/// whichever unit follows them; a unit not among them widens its own box's slot.
+const SLOT_UNITS: [&str; 15] = [
+    "unit-deg",
+    "unit-g",
+    "unit-ml",
+    "unit-g-ml",
+    "unit-h",
+    "unit-m",
     "unit-mm",
     "unit-mm2",
     "unit-mm3",
+    "unit-mm-min",
+    "unit-percent",
     "unit-um",
-    "unit-deg",
-    "unit-times",
     "unit-px",
+    "unit-s",
+    "unit-times",
 ];
 
 /// How wide the unit's slot is in a box: the widest of `SLOT_UNITS`, or `unit` if wider.
@@ -272,6 +280,7 @@ fn borderless(style: &mut egui::Style, size: egui::Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::fixtures::dressed;
 
     #[test]
     fn a_unit_of_the_standard_brings_its_own_decimals() {
@@ -307,20 +316,10 @@ mod tests {
     fn a_figure_is_taken_when_the_box_is_left_and_not_at_each_key() {
         use egui_kittest::kittest::Queryable as _;
 
-        let mut dressed = false;
-        let mut harness = egui_kittest::Harness::builder()
-            .with_size(egui::vec2(320.0, 80.0))
-            .build_ui_state(
-                move |ui, diameter_mm: &mut f32| {
-                    if dressed {
-                        number_field(ui, "Diameter", diameter_mm, 0.05, 2.0..=50.0, Some(2), 80.0);
-                    } else {
-                        theme::apply(ui.ctx());
-                        dressed = true;
-                    }
-                },
-                20.7_f32,
-            );
+        let builder = egui_kittest::Harness::builder().with_size(egui::vec2(320.0, 80.0));
+        let mut harness = dressed(builder, 20.7_f32, |ui, diameter_mm| {
+            number_field(ui, "Diameter", diameter_mm, 0.05, 2.0..=50.0, Some(2), 80.0);
+        });
         harness.run_steps(3);
         harness.get_by_label("Diameter").click();
         harness.run_steps(3);
