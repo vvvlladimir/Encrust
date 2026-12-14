@@ -21,6 +21,7 @@ mod cut_line;
 mod cut_loops;
 mod cut_parts;
 mod cut_spots;
+mod cut_through;
 use bounds::draw_bounds;
 #[cfg(test)]
 use clicking::picks_the_model;
@@ -193,7 +194,10 @@ fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, poin
     }
     if *window.tool == Tool::Cut {
         match window.tools.cut.mode {
-            CutMode::Plane => draw_cut_plane(ui, window, rect),
+            CutMode::Plane => {
+                draw_cut_plane(ui, window, rect);
+                cut_through::draw_points(ui, window, rect);
+            }
             CutMode::Line => cut_line::draw_line(ui, window, rect),
             CutMode::Parts => {
                 draw_part_mark(ui, window, rect);

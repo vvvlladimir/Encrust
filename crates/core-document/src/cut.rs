@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use core_edit::{Axis, Edit, Keep, ObjectId};
+use core_edit::{Edit, Keep, ObjectId};
 use core_engine::project::PieceRole;
 use core_geometry::{Aabb, Mesh, Plane, Scalar, Transform, Vec3, transform_mesh};
 use core_joint::{CutJoined, Dowel, Joinable, Joined, JointKind, Joints, cut_and_join, joinable};
@@ -44,8 +44,9 @@ impl CutModel {
 /// How a cut asked for is set.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CutAsked {
-    pub axis: Axis,
-    /// Where the plane crosses `axis`, plate millimetres.
+    /// Square to the plane, on the side of the upper half; of any length but zero.
+    pub normal: Vec3,
+    /// How far the plane stands from the plate's origin along `normal`, millimetres.
     pub at_mm: Scalar,
     pub keep: Keep,
     pub joints: Joints,
@@ -56,7 +57,7 @@ impl CutAsked {
     /// What a cut across a plane asks; `None` for any other edit.
     pub fn of(edit: &Edit) -> Option<Self> {
         let Edit::Cut {
-            axis,
+            normal,
             at_mm,
             keep,
             joints,
@@ -67,7 +68,7 @@ impl CutAsked {
             return None;
         };
         Some(Self {
-            axis: *axis,
+            normal: *normal,
             at_mm: *at_mm,
             keep: *keep,
             joints: joints.clone(),
@@ -75,31 +76,20 @@ impl CutAsked {
         })
     }
 
-    /// The plane in plate coordinates, looking up its axis.
-    pub fn plane(&self) -> Plane {
-        let normal = axis_normal(self.axis);
-        Plane {
-            point: normal * self.at_mm,
-            normal,
-        }
-    }
-}
-
-/// The plate's unit direction along `axis`.
-pub fn axis_normal(axis: Axis) -> Vec3 {
-    match axis {
-        Axis::X => Vec3::X,
-        Axis::Y => Vec3::Y,
-        Axis::Z => Vec3::Z,
+    /// The plane in plate coordinates; none for a normal with no direction.
+    pub fn plane(&self) -> Option<Plane> {
+        Plane::at(self.normal, self.at_mm)
     }
 }
 
 /// `model` cut by `asked`'s plane, its halves joined where both are kept. `id` names it in
-/// the error: a plane that misses it, or holes that cannot be taken out of it exactly.
+/// the error: a plane that misses it, as one with no direction does, or holes that cannot be
+/// taken out of it exactly.
 pub fn cut(model: &CutModel, asked: &CutAsked, id: ObjectId) -> Result<CutJoined, ApplyError> {
+    let plane = asked.plane().ok_or(ApplyError::Missed(id))?;
     let (printed, solid) = model.placed(id)?;
     let joints = (asked.keep == Keep::Both).then_some(&asked.joints);
-    cut_and_join(&printed, solid.as_ref(), asked.plane(), joints).ok_or(ApplyError::Missed(id))
+    cut_and_join(&printed, solid.as_ref(), plane, joints).ok_or(ApplyError::Missed(id))
 }
 
 /// `model` cut by `plane`, to be asked what its cut face takes of a joint before it is cut for
@@ -113,7 +103,7 @@ pub fn joinable_cut(model: &CutModel, plane: Plane, id: ObjectId) -> Result<Join
 /// joint stands on it, and the loose dowels in a row beside the lower half.
 pub fn pieces(joined: Joined, asked: &CutAsked) -> Vec<Piece> {
     let layout = Layout {
-        up: Some(asked.plane().normal),
+        up: asked.plane().map(|plane| plane.normal),
         roles: [Role::Made(PieceRole::Lower), Role::Made(PieceRole::Upper)],
         keep: asked.keep,
         lay_flat: asked.lay_flat,
@@ -184,3 +174,6 @@ pub(crate) fn dowels_beside(bounds: &Aabb, loose: Vec<Dowel>) -> Vec<Piece> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests;

@@ -4,12 +4,13 @@
 mod bridge;
 pub mod defaults;
 mod edit;
+mod normal;
 mod parts;
 mod room;
 
 pub use bridge::bridge_edges;
 pub use core_engine::project::{Axis, Keep, ObjectId, PartsPrecision};
-pub use core_geometry::{CutLine, LineShape};
+pub use core_geometry::{CutLine, LineShape, Plane, Vec3};
 pub use core_joint::{Drift, JointAsked, JointKind, Joints, Profile};
 /// How `Edit::Combine` joins its objects.
 pub use core_volume::Boolean as Op;

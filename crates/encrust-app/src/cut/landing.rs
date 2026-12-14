@@ -1,6 +1,7 @@
 //! Putting what a cut, a split or a part cut off left on the plate in place of the model.
 
-use core_engine::project::PieceRole;
+use core_engine::project::{Axis, PieceRole};
+use core_geometry::{Scalar, Vec3, nearest_axis};
 use core_volume::PartedOff;
 
 use super::{Keep, Running, joint_notes};
@@ -11,6 +12,10 @@ use crate::scene::{Scene, Taken};
 use crate::status::Status;
 
 use super::refusal;
+
+/// A plane tilted less than this off its axis is told as square to it, degrees: under the
+/// tenth the message shows.
+const SQUARE_DEG: Scalar = 0.05;
 
 impl Running {
     pub(super) fn land(self, scene: &mut Scene, outcome: CutOutcome) -> Status {
@@ -45,16 +50,35 @@ impl Running {
         let mut notes = joint_notes::joint_notes(kind, &fit, unjoined.as_ref());
         notes.extend(mending(mended));
         let said = match self.plane {
-            Some((axis, at_mm)) => tr!(
-                "cut-done",
-                name = name,
-                axis = axis.label(),
-                position = format!("{at_mm:.1}")
-            ),
+            Some((normal, at_mm)) => cut_done(name, normal, at_mm),
             None => tr!("cut-line-done", name = name),
         };
         Status::noted(said, notes)
     }
+}
+
+/// What a cut across the plane square to `normal`, `at_mm` along it, says it did: where it
+/// crossed its axis, or how far it was tilted off it.
+fn cut_done(name: String, normal: Vec3, at_mm: Scalar) -> String {
+    let axis = Axis::ALL[nearest_axis(normal)];
+    let along = normal.normalize_or_zero().dot(axis.unit());
+    let tilt_deg = along.abs().min(1.0).acos().to_degrees();
+    if tilt_deg < SQUARE_DEG {
+        let position = format!("{:.1}", at_mm * along.signum());
+        return tr!(
+            "cut-done",
+            name = name,
+            axis = axis.label(),
+            position = position
+        );
+    }
+    let degrees = format!("{tilt_deg:.1}");
+    tr!(
+        "cut-done-tilted",
+        name = name,
+        axis = axis.label(),
+        degrees = degrees
+    )
 }
 
 /// Puts the parts a split found on the plate in place of the model it took. A model that

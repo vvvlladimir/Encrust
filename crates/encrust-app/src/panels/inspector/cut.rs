@@ -1,6 +1,6 @@
 use core_volume::PartSettings;
 
-use crate::cut::{CutMode, CutTool, Keep};
+use crate::cut::{CutMode, CutTool, Keep, THROUGH_POINTS};
 use crate::i18n::tr;
 use crate::job::FitRead;
 use crate::panels::Window;
@@ -8,7 +8,7 @@ use crate::scene::{Axis, ObjectId, Scene, SceneObject};
 use crate::status::Status;
 use crate::ui::{
     FlowButton, Segment, Segmented, describe, flow_buttons, hint, icon, icon_toggle, number_row,
-    primary_button, section, switch,
+    primary_button, section, switch, toggle_button,
 };
 
 mod joint;
@@ -17,6 +17,13 @@ mod parts;
 
 /// Millimetres per point of drag on the position field.
 const OFFSET_STEP: f64 = 0.1;
+
+/// Degrees per point of drag on a tilt field.
+const TILT_STEP: f64 = 0.5;
+
+/// The furthest the plane tilts off square to its axis either way, degrees: at 90 it would
+/// lie along the axis it is measured on.
+const TILT_MAX_DEG: f32 = 89.0;
 
 /// Cubic millimetres per point of drag on the smallest part.
 const VOLUME_STEP: f64 = 0.1;
@@ -114,6 +121,33 @@ fn plane(ui: &mut egui::Ui, window: &mut Window, id: ObjectId) {
         Axis::X | Axis::Y => tr!("cut-measured-from-centre"),
     };
     describe(ui, &from);
+    tilt(ui, &mut window.tools.cut);
+}
+
+/// The plane's tilt about the two other axes, and the button that picks a plane through
+/// three points on the model instead.
+fn tilt(ui: &mut egui::Ui, cut: &mut CutTool) {
+    let others = cut.state.axis.others();
+    for (about, tilt_deg) in others.iter().zip(&mut cut.state.tilt_deg) {
+        number_row(
+            ui,
+            &tr!("cut-tilt", axis = about.label()),
+            tilt_deg,
+            &tr!("unit-deg"),
+            TILT_STEP,
+            -TILT_MAX_DEG..=TILT_MAX_DEG,
+            1,
+        );
+    }
+    describe(ui, &tr!("cut-tilt-note"));
+    let label = match &cut.through {
+        Some(points) => tr!("cut-through-picking", left = THROUGH_POINTS - points.len()),
+        None => tr!("cut-through"),
+    };
+    if toggle_button(ui, icon::SELECT, &label, cut.through.is_some()).clicked() {
+        cut.toggle_through();
+    }
+    describe(ui, &tr!("cut-through-note"));
 }
 
 /// What is kept of the halves, whether they lie flat, and the joints between them.

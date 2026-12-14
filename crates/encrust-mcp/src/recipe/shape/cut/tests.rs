@@ -186,3 +186,59 @@ fn a_loop_the_check_reports_is_taken_back_as_given() {
     );
     assert!(looped.own_joint.is_none(), "joined as every seam is");
 }
+
+fn plane_cut(fields: serde_json::Value) -> Cut {
+    serde_json::from_value(fields).expect("a plane cut reads")
+}
+
+#[test]
+fn a_cut_through_three_points_is_its_flag_and_an_edit_square_to_them() {
+    let cut = plane_cut(serde_json::json!({
+        "through_mm": [[8.0, 0.0, 0.0], [0.0, 0.0, 8.0], [8.0, 16.0, 0.0]],
+    }));
+    let mut flags = Vec::new();
+    cut.push_flags(&mut flags);
+    assert_eq!(flags, ["--cut-plane=8,0,0 0,0,8 8,16,0"]);
+    let Some(core_edit::Edit::Cut { normal, at_mm, .. }) =
+        cut.edit(core_edit::ObjectId(1), Some(core_edit::Drift::default()))
+    else {
+        panic!("a plane cut is a Cut edit");
+    };
+    let expected = core_geometry::Vec3::new(1.0, 0.0, 1.0).normalize();
+    assert!(
+        (normal - expected).length() < 1e-6,
+        "square to {expected}, got {normal}"
+    );
+    assert!(
+        (at_mm - 8.0 / 2f32.sqrt()).abs() < 1e-4,
+        "8/√2 mm out, got {at_mm}"
+    );
+}
+
+#[test]
+fn a_cut_square_to_a_normal_is_its_flag() {
+    let cut = plane_cut(serde_json::json!({"normal": [0.0, 1.0, 1.0], "at_mm": 5.0}));
+    let mut flags = Vec::new();
+    cut.push_flags(&mut flags);
+    assert_eq!(flags, ["--cut=0,1,1:5"]);
+    assert!(
+        cut.edit(core_edit::ObjectId(1), Some(core_edit::Drift::default()))
+            .is_some()
+    );
+}
+
+#[test]
+fn a_plane_named_twice_or_on_one_line_is_left_to_the_command_line() {
+    for fields in [
+        serde_json::json!({"axis": "z", "normal": [0.0, 0.0, 1.0], "at_mm": 5.0}),
+        serde_json::json!({"axis": "z"}),
+        serde_json::json!({"through_mm": [[0.0, 0.0, 0.0], [1.0, 1.0, 1.0], [2.0, 2.0, 2.0]]}),
+    ] {
+        let cut = plane_cut(fields.clone());
+        assert!(
+            cut.edit(core_edit::ObjectId(1), Some(core_edit::Drift::default()))
+                .is_none(),
+            "{fields} is no edit"
+        );
+    }
+}

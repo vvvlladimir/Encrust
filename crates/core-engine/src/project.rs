@@ -28,7 +28,7 @@ use std::io::{Read, Seek, Write};
 use std::path::Path;
 use std::sync::Arc;
 
-use core_geometry::{Mesh, MeshDiagnostics, Orientation, Region, Scalar, Transform};
+use core_geometry::{Mesh, MeshDiagnostics, Orientation, Region, Scalar, Transform, Vec3};
 use core_supports::{ProjectSettings, SupportPoint, SupportTree};
 use core_volume::{
     Blocker, Channel, DrainHole, HoleShape, HollowMode, InfillSettings, PLUG_GAP_MM,
@@ -76,6 +76,24 @@ impl Axis {
             Self::X => "X",
             Self::Y => "Y",
             Self::Z => "Z",
+        }
+    }
+
+    /// The next axis round (Y after X, Z after Y, X after Z), then the one after it.
+    pub fn others(self) -> [Self; 2] {
+        match self {
+            Self::X => [Self::Y, Self::Z],
+            Self::Y => [Self::Z, Self::X],
+            Self::Z => [Self::X, Self::Y],
+        }
+    }
+
+    /// The axis's unit direction.
+    pub fn unit(self) -> Vec3 {
+        match self {
+            Self::X => Vec3::X,
+            Self::Y => Vec3::Y,
+            Self::Z => Vec3::Z,
         }
     }
 }

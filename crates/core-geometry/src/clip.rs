@@ -5,6 +5,10 @@ use crate::{FastMap, Mesh, Scalar, Vec2, Vec3};
 /// tenth of a layer, and splitting the edge would give a triangle no rasteriser can see.
 const ON_PLANE_MM: Scalar = 1e-4;
 
+/// Three points whose triangle is flatter than this, as twice its area over its longest side
+/// squared (about the sine of its widest turn), lie on a line: their plane is f32 rounding.
+const COLLINEAR: Scalar = 1e-4;
+
 /// An infinite plane, as a point on it and a unit normal.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Plane {
@@ -23,6 +27,28 @@ impl Plane {
         })
     }
 
+    /// The plane through three points, its normal on the positive side of the plate axis it is
+    /// nearest, as that axis's plane has it; `None` where they lie on one line.
+    pub fn through([a, b, c]: [Vec3; 3]) -> Option<Self> {
+        let (ab, ac) = (b - a, c - a);
+        let longest = (ab.length_squared())
+            .max(ac.length_squared())
+            .max((c - b).length_squared());
+        let cross = ab.cross(ac);
+        let flat = cross.length() <= COLLINEAR * longest;
+        let normal = cross.try_normalize().filter(|_| !flat)?;
+        let nearest = nearest_axis(normal);
+        Some(Self {
+            point: a,
+            normal: normal * normal[nearest].signum(),
+        })
+    }
+
+    /// How far the plane stands from the origin along its normal, mm: what `at` takes.
+    pub fn offset_mm(&self) -> Scalar {
+        self.normal.dot(self.point)
+    }
+
     fn distance(&self, point: Vec3) -> Scalar {
         (point - self.point).dot(self.normal)
     }
@@ -31,6 +57,18 @@ impl Plane {
     pub fn basis(&self) -> (Vec3, Vec3) {
         axes_across(self.normal)
     }
+}
+
+/// The index of the plate axis `direction` runs nearest, either way along it; Z on a tie,
+/// then X.
+pub fn nearest_axis(direction: Vec3) -> usize {
+    [0, 1].into_iter().fold(2, |best, axis| {
+        if direction[axis].abs() > direction[best].abs() {
+            axis
+        } else {
+            best
+        }
+    })
 }
 
 /// Two unit axes square to the unit `normal` and to each other, `u × v` along `normal`.

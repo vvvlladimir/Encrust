@@ -1,7 +1,7 @@
 //! The cuts a job asks for — across a plane, along a line or into parts — and what joins
 //! their sides, each field one or more flags and, for the window, one edit.
 
-use core_edit::{CutLine, Drift, Edit, LineShape, ObjectId, PartCuts};
+use core_edit::{CutLine, Drift, Edit, LineShape, ObjectId, PartCuts, Plane, Vec3};
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, Serialize};
 
@@ -18,12 +18,22 @@ pub enum Keep {
     Upper,
 }
 
-/// A plane cut square to an axis, as `--cut`.
+/// A plane cut, as `--cut` or `--cut-plane`: square to `axis` or to `normal` at `at_mm`, or
+/// through the three points of `through_mm`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Cut {
-    pub axis: Axis,
-    /// The plate coordinate along the axis, mm.
-    pub at_mm: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axis: Option<Axis>,
+    /// A direction the plane is square to in place of an axis, any length; the upper half is
+    /// on the side it points to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal: Option<[f32; 3]>,
+    /// How far the plane stands from the plate's origin along the axis or normal, mm.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at_mm: Option<f32>,
+    /// Three plate points the plane passes through, mm, in place of the three fields above.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub through_mm: Option<[[f32; 3]; 3]>,
     pub keep: Option<Keep>,
     #[serde(flatten)]
     pub joining: Box<Joining>,
@@ -231,20 +241,47 @@ impl CutAlong {
 impl Cut {
     /// The cut as an edit of `object` on a plate, its halves laid on their cut faces unless
     /// left upright, as `--cut` does (ADR 0456); none where a joint is asked and the resin's
-    /// `drift` is not known yet.
+    /// `drift` is not known yet, or the plane is not one the command line takes.
     pub fn edit(&self, object: ObjectId, drift: Option<Drift>) -> Option<Edit> {
+        let plane = self.plane()?;
         Some(Edit::Cut {
             object,
-            axis: self.axis.into(),
-            at_mm: self.at_mm,
+            normal: plane.normal,
+            at_mm: plane.offset_mm(),
             keep: kept(self.keep),
             joints: self.joining.joints(drift)?,
             lay_flat: !self.upright,
         })
     }
 
+    /// The plane asked for; none for points on one line, or for fields that do not name one
+    /// plane, which the command line refuses and says why.
+    fn plane(&self) -> Option<Plane> {
+        match (self.through_mm, self.axis, self.normal, self.at_mm) {
+            (Some(points), None, None, None) => Plane::through(points.map(Vec3::from)),
+            (None, Some(axis), None, Some(at_mm)) => {
+                Plane::at(core_edit::Axis::from(axis).unit(), at_mm)
+            }
+            (None, None, Some(normal), Some(at_mm)) => Plane::at(normal.into(), at_mm),
+            _ => None,
+        }
+    }
+
     pub(in crate::recipe) fn push_flags(&self, flags: &mut Vec<String>) {
-        flags.push(format!("--cut={}:{}", kebab(&self.axis), self.at_mm));
+        let at = self
+            .at_mm
+            .map(|at_mm| format!(":{at_mm}"))
+            .unwrap_or_default();
+        if let Some(axis) = self.axis {
+            flags.push(format!("--cut={}{at}", kebab(&axis)));
+        }
+        if let Some(normal) = self.normal {
+            flags.push(format!("--cut={}{at}", triple(normal)));
+        }
+        if let Some(points) = self.through_mm {
+            let points: Vec<String> = points.map(triple).into();
+            flags.push(format!("--cut-plane={}", points.join(" ")));
+        }
         if let Some(keep) = self.keep {
             flags.push(format!("--keep={}", kebab(&keep)));
         }

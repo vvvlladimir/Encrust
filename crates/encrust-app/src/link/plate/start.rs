@@ -24,14 +24,14 @@ pub(super) fn start_edit(edit: &Edit, window: &mut Window) -> Result<Option<Obje
     match *edit {
         Edit::Cut {
             object,
-            axis,
+            normal,
             at_mm,
             keep,
             ref joints,
             lay_flat,
         } => {
             let asked = CutAsked {
-                axis,
+                normal,
                 at_mm,
                 keep,
                 joints: joints.clone(),

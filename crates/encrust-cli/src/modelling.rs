@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use core_edit::{Axis, CutLine, LineShape, PartsPrecision};
-use core_geometry::{Scalar, Vec3};
+use core_geometry::{Plane, Scalar, Vec3};
 use core_joint::{Drift, Joints};
 use core_text::{LABEL_DEPTH_MM, LETTER_HEIGHT_MM};
 use core_volume::PartSettings;
@@ -55,7 +55,7 @@ impl From<Keep> for core_edit::Keep {
 #[command(next_help_heading = "Modelling")]
 #[command(group(
     clap::ArgGroup::new("cutting").multiple(false)
-        .args(["cut", "cut_loop", "cut_knife", "cut_through", "parts", "parts_loops"])
+        .args(["cut", "cut_plane", "cut_loop", "cut_knife", "cut_through", "parts", "parts_loops"])
 ))]
 #[command(group(clap::ArgGroup::new("pressed").args(["cut_knife", "cut_through"])))]
 pub struct ModelArgs {
@@ -102,10 +102,15 @@ pub struct ModelArgs {
     #[arg(long, value_name = "PATH", requires = "label")]
     pub label_font: Option<PathBuf>,
 
-    /// Cut the model with a plane square to an axis at a plate coordinate, millimetres:
-    /// `z:10` is 10 mm over the plate.
-    #[arg(long, value_name = "AXIS:MM", value_parser = cut_at, allow_hyphen_values = true)]
-    pub cut: Option<(Axis, Scalar)>,
+    /// Cut the model with a plane square to an axis or a direction, millimetres from the
+    /// plate's origin along it: `z:10` is 10 mm over the plate, `1,0,1:10` leans 45° to X.
+    #[arg(long, value_name = "AXIS|DX,DY,DZ:MM", value_parser = cut_at, allow_hyphen_values = true)]
+    pub cut: Option<PlaneCut>,
+
+    /// Cut the model with the plane through three points: "X,Y,Z X,Y,Z X,Y,Z", plate
+    /// millimetres.
+    #[arg(long, value_name = "POINTS", value_parser = three_points, allow_hyphen_values = true)]
+    pub cut_plane: Option<PlaneCut>,
 
     /// Cut off what a closed loop of points on the model closes round, along the loop itself
     /// and capped: "X,Y,Z X,Y,Z …", plate millimetres, walked over the surface.
@@ -185,9 +190,14 @@ impl ModelArgs {
         self.combine.is_some() || self.label.is_some() || self.splits()
     }
 
+    /// The plane `--cut` or `--cut-plane` cuts across.
+    pub fn plane_cut(&self) -> Option<PlaneCut> {
+        self.cut.or(self.cut_plane)
+    }
+
     /// Whether a model may come out as several pieces, each to be put down on its own.
     pub fn splits(&self) -> bool {
-        self.cut.is_some()
+        self.plane_cut().is_some()
             || self.line().is_some()
             || self.parts.is_some()
             || self.parts_loops.is_some()
@@ -211,6 +221,13 @@ impl ModelArgs {
     }
 }
 
+/// A plane cut asked for: square to `normal`, `at_mm` from the plate's origin along it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PlaneCut {
+    pub normal: Vec3,
+    pub at_mm: Scalar,
+}
+
 /// A line of points on the plate, millimetres.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Points(pub Vec<Vec3>);
@@ -231,20 +248,40 @@ pub fn precision(text: &str) -> Result<PartsPrecision, String> {
     })
 }
 
-/// `axis:mm` as the axis of the plate a cut is square to and the coordinate it crosses at.
-fn cut_at(text: &str) -> Result<(Axis, Scalar), String> {
-    let (axis, at) = text
-        .split_once(':')
-        .ok_or_else(|| format!("a cut is AXIS:MM, such as z:10, got {text:?}"))?;
-    let axis = match axis.trim().to_ascii_lowercase().as_str() {
-        "x" => Axis::X,
-        "y" => Axis::Y,
-        "z" => Axis::Z,
-        other => return Err(format!("a cut is across x, y or z, got {other:?}")),
+/// `axis:mm` or `dx,dy,dz:mm` as the direction a cut is square to and how far along it the
+/// plane stands from the plate's origin.
+fn cut_at(text: &str) -> Result<PlaneCut, String> {
+    let (direction, at) = text.split_once(':').ok_or_else(|| {
+        format!("a cut is AXIS:MM or DX,DY,DZ:MM, such as z:10 or 1,0,1:10, got {text:?}")
+    })?;
+    let direction = direction.trim();
+    let normal = match direction.to_ascii_lowercase().as_str() {
+        "x" => Axis::X.unit(),
+        "y" => Axis::Y.unit(),
+        "z" => Axis::Z.unit(),
+        _ if direction.contains(',') => point(direction)?,
+        other => {
+            return Err(format!(
+                "a cut is across x, y, z or DX,DY,DZ, got {other:?}"
+            ));
+        }
     };
     let at: Scalar = at.trim().parse().map_err(|error| format!("{error}"))?;
-    if !at.is_finite() {
-        return Err(format!("{text:?} names no plane"));
-    }
-    Ok((axis, at))
+    let normal = (normal.try_normalize())
+        .filter(|_| at.is_finite())
+        .ok_or_else(|| format!("{text:?} names no plane"))?;
+    Ok(PlaneCut { normal, at_mm: at })
+}
+
+/// Three points apart by spaces, each `x,y,z`, as the plane through them.
+fn three_points(text: &str) -> Result<PlaneCut, String> {
+    let Points(points) = points(text)?;
+    let points: [Vec3; 3] = points
+        .try_into()
+        .map_err(|points: Vec<Vec3>| format!("a plane is three points, got {}", points.len()))?;
+    let plane = Plane::through(points).ok_or("the three points lie on one line")?;
+    Ok(PlaneCut {
+        normal: plane.normal,
+        at_mm: plane.offset_mm(),
+    })
 }

@@ -887,7 +887,7 @@ fn edits_handed_over_while_others_still_land_are_refused() {
         job: "cube-1".into(),
         edits: vec![core_edit::Edit::Cut {
             object: cube,
-            axis: core_edit::Axis::Z,
+            normal: core_edit::Vec3::Z,
             at_mm,
             keep: core_edit::Keep::Both,
             joints: core_edit::Joints::default(),

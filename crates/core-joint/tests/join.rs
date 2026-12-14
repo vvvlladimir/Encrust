@@ -223,6 +223,30 @@ fn a_hollow_model_carries_its_pins_on_pillars_over_the_cavity() {
 }
 
 #[test]
+fn a_hollow_model_cut_aslant_carries_its_pins_on_pillars_too() {
+    let (solid, shell, _) = hollow_block();
+    let lean = Vec3::new(20f32.to_radians().sin(), 0.0, 20f32.to_radians().cos());
+    let plane = Plane::at(lean, lean.dot(Vec3::new(20.0, 5.0, 10.0))).expect("a direction");
+    let halves = Halves {
+        cut: cut(&shell, plane),
+        seam: Seam::flat(plane),
+        printed: &shell,
+        solid: Some(&solid),
+    };
+    let lower_before = signed_volume(&halves.cut.below);
+    let joined = join(halves, &joints(JointKind::Pins, fixed_pegs())).expect("a shell joins");
+    assert_eq!(
+        joined.fit.placed, 2,
+        "two pins on a slanted face as on a flat one"
+    );
+    let gained = solid_volume(&joined.below, "the lower half") - lower_before;
+    assert!(
+        gained > 2.0 * PI * 4.0 * 6.0 * 1.5,
+        "pillars down to the floor as well as the pins, gained {gained}"
+    );
+}
+
+#[test]
 fn a_thin_wall_cut_beside_a_thick_body_still_takes_a_key() {
     let (solid, plane) = block();
     let cavity = cuboid(Vec3::splat(1.4), Vec3::new(38.6, 8.6, 18.6));

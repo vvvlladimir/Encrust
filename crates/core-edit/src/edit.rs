@@ -19,11 +19,12 @@ pub const AUTO: &str = "auto";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "edit", rename_all = "kebab-case")]
 pub enum Edit {
-    /// Cuts `object` across `axis` at `at_mm`, keeping `keep` and joining both halves by
-    /// `joints`; with `lay_flat` each half lies on its cut face.
+    /// Cuts `object` across the plane square to `normal`, `at_mm` from the origin along it,
+    /// keeping `keep`, joined by `joints`, each half on its cut face with `lay_flat`.
     Cut {
         object: ObjectId,
-        axis: Axis,
+        #[serde(alias = "axis", deserialize_with = "crate::normal::normal_or_axis")]
+        normal: Vec3,
         at_mm: Scalar,
         #[serde(default)]
         keep: Keep,

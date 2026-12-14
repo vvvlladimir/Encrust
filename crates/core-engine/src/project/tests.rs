@@ -47,6 +47,7 @@ pub(super) fn project(objects: usize) -> Project {
             cut: CutState {
                 axis: Axis::Z,
                 height_mm: 10.0,
+                tilt_deg: [0.0; 2],
                 keep: Keep::Both,
                 joints: core_joint::Joints::default(),
                 parts: PartSettings::default(),

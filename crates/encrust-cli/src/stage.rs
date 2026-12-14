@@ -515,7 +515,7 @@ fn check_pieces(
     (model, arrange): (&ModelArgs, bool),
     prepared: bool,
 ) -> Result<()> {
-    if model.cut.is_some() && !model.cut_upright && !arrange {
+    if model.plane_cut().is_some() && !model.cut_upright && !arrange {
         bail!(
             "--cut lays the halves down where they would stand on each other; add --arrange or --cut-upright"
         );

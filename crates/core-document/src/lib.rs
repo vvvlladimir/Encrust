@@ -30,7 +30,7 @@ pub use arrange::{
     NoFootprint, Spread, Standing, footprints_taken, spread, standing_rect, turn_to_fit, turned_by,
 };
 pub use combine::{Made, combined, combined_hollow};
-pub use cut::{CutAsked, CutModel, axis_normal, cut, joinable_cut, pieces};
+pub use cut::{CutAsked, CutModel, cut, joinable_cut, pieces};
 pub use document::{Document, ImportedModel};
 pub use drain::{
     PlugsLaidOut, PlugsPlate, SearchAsked, channel_in, drains_proven, hole_near, holes_in_raft,

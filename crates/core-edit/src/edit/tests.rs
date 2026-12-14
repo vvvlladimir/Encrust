@@ -13,13 +13,23 @@ fn a_cut_written_by_hand_reads_with_the_defaults_it_leaves_out() {
         edit,
         Edit::Cut {
             object: ObjectId(3),
-            axis: Axis::Z,
+            normal: Vec3::Z,
             at_mm: 50.0,
             keep: Keep::Both,
             joints: Joints::default(),
             lay_flat: false,
         }
     );
+}
+
+#[test]
+fn a_cut_written_by_its_normal_reads_that_normal() {
+    let text = r#"{"edit": "cut", "object": 3, "normal": [0.0, 0.6, 0.8], "at_mm": 4.0}"#;
+    let edit: Edit = serde_json::from_str(text).expect("a tilted cut is valid JSON");
+    let Edit::Cut { normal, .. } = edit else {
+        panic!("a cut reads as a cut, got {edit:?}");
+    };
+    assert_eq!(normal, Vec3::new(0.0, 0.6, 0.8));
 }
 
 #[test]
@@ -263,7 +273,7 @@ proptest! {
     #[test]
     fn an_edit_comes_back_from_json_as_it_went(
         object in 1u64..1_000,
-        axis in prop::sample::select(Axis::ALL.to_vec()),
+        normal in prop::array::uniform3(-1.0f32..1.0),
         at_mm in -500.0f32..500.0,
         keep in prop::sample::select(Keep::ALL.to_vec()),
         kind in kind(),
@@ -271,7 +281,7 @@ proptest! {
     ) {
         let edit = Edit::Cut {
             object: ObjectId(object),
-            axis,
+            normal: Vec3::from(normal),
             at_mm,
             keep,
             joints: Joints { kind, ..Joints::default() },
