@@ -183,6 +183,10 @@ fn cut(window: &Window, keys: &Keys) -> Option<Vec<(String, String)>> {
         CutMode::Parts if cut.picking_part => {
             vec![(keys.click.clone(), tr!("hint-cut-part"))]
         }
+        CutMode::Plane if cut.through.is_some() => vec![
+            (keys.click.clone(), tr!("hint-cut-through-point")),
+            (tr!("hint-esc"), tr!("hint-cut-through-stop")),
+        ],
         CutMode::Parts => {
             cut.parts.painting(window.doc.scene.selected_shown()?)?;
             cut_parts(&cut.parts, keys)

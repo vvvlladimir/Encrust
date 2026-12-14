@@ -43,7 +43,9 @@ supported (ADR 0312). `--combine union|difference|intersection` makes every mode
 a difference keeping the first, joined where their files put them and, with `--center`, the
 one they make centred; `--label TEXT --label-at X,Y,Z` writes on the surface nearest
 that plate point, with `--label-height`, `--label-depth`, `--label-sunk`, `--label-follow`,
-`--label-angle` and `--label-font`; `--cut x|y|z:MM` cuts at a plate coordinate, `--keep
+`--label-angle` and `--label-font`; `--cut x|y|z:MM` cuts at a plate coordinate, `--cut
+DX,DY,DZ:MM` square to that direction MM from the plate's origin along it, and `--cut-plane
+"X,Y,Z X,Y,Z X,Y,Z"` through three plate points, refused on one line (ADR 0493); `--keep
 both|lower|upper` picks the halves and `--joint dowels|pins|frustum|magnets|rod|key|dovetail|ball` joins them at the
 window's default sizes; `--split` breaks a model into its bodies, scraps under
 `--split-smallest` joined or dropped, and `--part-off X,Y,Z` cuts off the part that point is
@@ -62,6 +64,8 @@ encrust slice base.stl lid.stl --printer elegoo-mars-4-ultra --resin my-grey \
   --combine union --label "No 7" --label-at 20,10,30 --label-sunk -o part.goo
 encrust slice bust.stl --printer elegoo-mars-4-ultra --resin my-grey \
   --cut z:60 --joint dowels --arrange -o bust.goo
+encrust slice arm.stl --printer elegoo-mars-4-ultra --resin my-grey \
+  --cut-plane "10,0,40 30,0,52 10,20,40" --joint dovetail --arrange -o arm.goo
 ```
 
 More of the joint (ADR 0476): `--joint-profile round|d|hex|square|triangle` gives pins, dowels and

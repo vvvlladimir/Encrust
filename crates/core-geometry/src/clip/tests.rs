@@ -271,3 +271,60 @@ fn a_vertex_on_the_plane_is_one_vertex_in_the_half_that_keeps_it() {
 fn a_plane_with_no_direction_is_not_a_plane() {
     assert!(Plane::at(Vec3::ZERO, 1.0).is_none());
 }
+
+#[test]
+fn three_points_on_a_slope_give_the_slope_whichever_way_round_they_are_given() {
+    let points = [
+        Vec3::ZERO,
+        Vec3::new(10.0, 0.0, 10.0),
+        Vec3::new(0.0, 10.0, 0.0),
+    ];
+    let expected = Vec3::new(-1.0, 0.0, 1.0).normalize();
+    for order in [[0, 1, 2], [0, 2, 1], [2, 1, 0]] {
+        let plane = Plane::through(order.map(|index| points[index])).expect("not on one line");
+        assert!(
+            (plane.normal - expected).length() < 1e-6,
+            "the normal is {expected}, got {}",
+            plane.normal
+        );
+        assert!(
+            plane.offset_mm().abs() < 1e-5,
+            "the plane passes the origin"
+        );
+    }
+}
+
+#[test]
+fn three_points_on_one_line_are_not_a_plane() {
+    let line = [
+        Vec3::ZERO,
+        Vec3::new(5.0, 5.0, 5.0),
+        Vec3::new(20.0, 20.0, 20.0),
+    ];
+    assert!(Plane::through(line).is_none());
+    assert!(Plane::through([Vec3::X; 3]).is_none());
+}
+
+proptest::proptest! {
+    #[test]
+    fn a_plane_through_three_points_holds_each_of_them(
+        a in proptest::array::uniform3(-100.0f32..100.0),
+        b in proptest::array::uniform3(-100.0f32..100.0),
+        c in proptest::array::uniform3(-100.0f32..100.0),
+    ) {
+        let points = [a, b, c].map(Vec3::from);
+        if let Some(plane) = Plane::through(points) {
+            for point in points {
+                let off = plane.distance(point);
+                proptest::prop_assert!(off.abs() < 1e-2, "{point} stands {off} mm off the plane");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_direction_turns_to_the_positive_side_of_the_axis_it_runs_nearest() {
+    let (axis, toward) = toward_nearest_axis(Vec3::new(0.2, -0.9, 0.3));
+    assert_eq!(axis, 1, "nearest Y");
+    assert_eq!(toward, Vec3::new(-0.2, 0.9, -0.3));
+}

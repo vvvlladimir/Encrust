@@ -1,9 +1,13 @@
 use crate::section::{closed_rings, fill_rings};
-use crate::{FastMap, Mesh, Scalar, Vec2, Vec3};
+use crate::{FastMap, Mesh, Scalar, Triangle, Vec2, Vec3};
 
 /// A vertex within this distance of the plane is on it, in millimetres. Closer than a
 /// tenth of a layer, and splitting the edge would give a triangle no rasteriser can see.
 const ON_PLANE_MM: Scalar = 1e-4;
+
+/// Three points whose triangle is flatter than this, as twice its area over its longest side
+/// squared (about the sine of its widest turn), lie on a line: their plane is f32 rounding.
+const COLLINEAR: Scalar = 1e-4;
 
 /// An infinite plane, as a point on it and a unit normal.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -23,6 +27,26 @@ impl Plane {
         })
     }
 
+    /// The plane through three points, its normal on the positive side of the plate axis it is
+    /// nearest, as that axis's plane has it; `None` where they lie on one line.
+    pub fn through([a, b, c]: [Vec3; 3]) -> Option<Self> {
+        let longest = ((b - a).length_squared())
+            .max((c - a).length_squared())
+            .max((c - b).length_squared());
+        let cross = Triangle::new(a, b, c).normal_unnormalized();
+        let flat = cross.length() <= COLLINEAR * longest;
+        let normal = cross.try_normalize().filter(|_| !flat)?;
+        Some(Self {
+            point: a,
+            normal: toward_nearest_axis(normal).1,
+        })
+    }
+
+    /// How far the plane stands from the origin along its normal, mm: what `at` takes.
+    pub fn offset_mm(&self) -> Scalar {
+        self.normal.dot(self.point)
+    }
+
     fn distance(&self, point: Vec3) -> Scalar {
         (point - self.point).dot(self.normal)
     }
@@ -31,6 +55,19 @@ impl Plane {
     pub fn basis(&self) -> (Vec3, Vec3) {
         axes_across(self.normal)
     }
+}
+
+/// The index of the plate axis `direction` runs nearest either way, Z on a tie, then X; and
+/// `direction` turned, if need be, to point along that axis's positive side.
+pub fn toward_nearest_axis(direction: Vec3) -> (usize, Vec3) {
+    let nearest = [0, 1].into_iter().fold(2, |best, axis| {
+        if direction[axis].abs() > direction[best].abs() {
+            axis
+        } else {
+            best
+        }
+    });
+    (nearest, direction * direction[nearest].signum())
 }
 
 /// Two unit axes square to the unit `normal` and to each other, `u × v` along `normal`.

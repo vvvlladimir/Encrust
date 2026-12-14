@@ -4,7 +4,7 @@
 use anyhow::{Context, Result, anyhow, bail};
 use core_document::{Applied, ApplyError, Report};
 use core_edit::{CutLine, Edit, ObjectId, PartCuts};
-use core_geometry::{Scalar, Vec3};
+use core_geometry::{Plane, Vec3};
 use core_joint::{Drift, Joints};
 use printer_profiles::PrinterProfile;
 
@@ -41,7 +41,7 @@ pub(super) fn modelled(
             label(staging, id, text, args, (talk, stop))?;
         }
     }
-    if let Some(plane) = args.cut {
+    if let Some(plane) = args.plane_cut() {
         for id in staging.every_target() {
             cut(staging, id, plane, (args, &joints), (talk, stop))?;
         }
@@ -152,14 +152,14 @@ fn label(
 fn cut(
     staging: &mut Staging,
     object: ObjectId,
-    (axis, at_mm): (core_edit::Axis, Scalar),
+    plane: Plane,
     (args, joints): (&ModelArgs, &Joints),
     (talk, stop): (bool, &Stop),
 ) -> Result<()> {
     let edit = Edit::Cut {
         object,
-        axis,
-        at_mm,
+        normal: plane.normal,
+        at_mm: plane.offset_mm(),
         keep: args.keep.into(),
         joints: joints.clone(),
         lay_flat: !args.cut_upright,
@@ -167,7 +167,7 @@ fn cut(
     let applied = staging
         .apply(&edit, object, stop)
         .map_err(|error| match error {
-            ApplyError::Missed(_) => anyhow!("the --cut plane misses the model"),
+            ApplyError::Missed(_) => anyhow!("the cut plane misses the model"),
             other => said(other),
         })?;
     told_cut(staging, &applied, talk)

@@ -33,4 +33,5 @@ mod slicing;
 mod support;
 mod talking;
 mod test_print;
+mod tilted_cut;
 mod update_profiles;

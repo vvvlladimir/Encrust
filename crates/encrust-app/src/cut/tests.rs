@@ -6,11 +6,12 @@ use core_joint::{JointKind, Joints};
 use std::sync::Arc;
 
 /// The tool set to one plane: where it crosses `axis`, and which halves to keep.
-fn at(axis: Axis, height_mm: Scalar, keep: Keep) -> CutTool {
+pub(super) fn at(axis: Axis, height_mm: Scalar, keep: Keep) -> CutTool {
     CutTool {
         state: CutState {
             axis,
             height_mm,
+            tilt_deg: [0.0; 2],
             keep,
             joints: Joints::default(),
             parts: core_volume::PartSettings::default(),
@@ -23,7 +24,7 @@ fn at(axis: Axis, height_mm: Scalar, keep: Keep) -> CutTool {
 }
 
 /// Runs the cut `tool` is set to through to the end, as the window's frames would.
-fn cut_now(mut tool: CutTool, scene: &mut Scene, id: ObjectId) -> Status {
+pub(super) fn cut_now(mut tool: CutTool, scene: &mut Scene, id: ObjectId) -> Status {
     if let Err(error) = tool.start(scene, id) {
         return Status::Error(error.to_string());
     }
@@ -63,7 +64,7 @@ fn joined_by(kind: JointKind) -> Joints {
 }
 
 /// Axis-aligned box, twelve triangles, spanning 0..size on every axis.
-fn cuboid(size: Vec3) -> Mesh {
+pub(super) fn cuboid(size: Vec3) -> Mesh {
     core_geometry::cuboid(Vec3::ZERO, size)
 }
 
@@ -287,12 +288,12 @@ fn turning_the_plane_puts_it_through_the_middle_of_the_model() {
 
     tool.set_axis(Axis::Z, object);
     assert!(
-        (tool.position_mm(object) - 25.0).abs() < 1e-4,
+        (tool.plane(object).point.z - 25.0).abs() < 1e-4,
         "20 mm up, 5 mm in"
     );
     tool.set_axis(Axis::Y, object);
     assert!(
-        (tool.position_mm(object) - 5.0).abs() < 1e-4,
+        (tool.plane(object).point.y - 5.0).abs() < 1e-4,
         "the cube spans 0..10 in Y"
     );
 }
@@ -305,7 +306,7 @@ fn picking_a_model_puts_the_plane_halfway_up_it_once() {
 
     tool.centre_on(id, object);
     assert!(
-        (tool.position_mm(object) - 15.0).abs() < 1e-4,
+        (tool.plane(object).point.z - 15.0).abs() < 1e-4,
         "half of a 30 mm tall box"
     );
     tool.state.height_mm = 4.0;
@@ -362,3 +363,4 @@ fn a_half_that_comes_off_the_cut_sound_is_left_alone() {
 
 mod fitting;
 mod splitting;
+mod through;

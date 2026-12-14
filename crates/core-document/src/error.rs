@@ -14,6 +14,9 @@ pub enum ApplyError {
     /// A cut whose plane does not cross the object.
     #[error("the cut plane misses object {0:?}")]
     Missed(ObjectId),
+    /// A plane cut square to a normal of no length or not a number, so no plane at all.
+    #[error("the cut of object {0:?} is square to no direction")]
+    NoDirection(ObjectId),
     /// A cut along a line that leaves nothing of the object on one side of it.
     #[error("the cut line misses object {0:?}")]
     LineMissed(ObjectId),

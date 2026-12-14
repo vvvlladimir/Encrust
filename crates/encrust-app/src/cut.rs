@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use anyhow::{Result, anyhow};
-use core_document::{CutAsked, CutModel, axis_normal};
-use core_geometry::{CutLine, Plane, Scalar, Vec3, transform_mesh};
+use core_document::{CutAsked, CutModel};
+use core_geometry::{CutLine, Scalar, Vec3, transform_mesh};
 use core_joint::{Drift, Joints};
 use core_volume::PartSettings;
 
@@ -32,6 +32,7 @@ mod landing;
 mod line;
 pub mod parts;
 mod placing;
+mod plane;
 pub mod steps;
 
 use landing::land_parts;
@@ -40,15 +41,16 @@ pub use fitting::Fitting;
 use fitting::Wanted;
 pub use line::{CLOSED_POINTS, CutMode, DrawnLine, Preview, refusal};
 pub use placing::Placing;
+pub use plane::THROUGH_POINTS;
 
 /// Where the Cut tool's plane is, and what it does with the halves.
 #[derive(Debug, Default)]
 pub struct CutTool {
     /// What the panel is set to, in the shape a project writes it down in (ADR 0191),
-    /// joints included (ADR 0306). Its `height_mm` is where the plane crosses the axis:
-    /// across Z the height above the plate, across X or Y the distance from the model's
-    /// centre of mass.
+    /// joints included (ADR 0306) and the plane's tilt (ADR 0493).
     pub state: CutState,
+    /// The points of a plane through three picked so far, plate mm, while they are picked.
+    pub through: Option<Vec<Vec3>>,
     /// Whether each half is turned to stand on the face the cut left. The window's own,
     /// like a view switch: a project does not write it down.
     pub lay_flat: bool,
@@ -93,29 +95,16 @@ struct Running {
     taken: Taken,
     keep: Keep,
     joints: Joints,
-    /// The axis and the position across it a plane cut at; none for a line.
-    plane: Option<(Axis, Scalar)>,
+    /// The normal and the position along it a plane cut at; none for a line.
+    plane: Option<(Vec3, Scalar)>,
 }
 
 impl CutTool {
-    /// The plane the tool is set to for one model, in plate coordinates.
-    pub fn plane(&self, object: &SceneObject) -> Option<Plane> {
-        Plane::at(axis_normal(self.state.axis), self.position_mm(object))
-    }
-
-    /// Where the plane crosses its axis for one model, in plate millimetres.
-    pub fn position_mm(&self, object: &SceneObject) -> Scalar {
-        match self.state.axis {
-            Axis::X => object.pivot().translation.x + self.state.height_mm,
-            Axis::Y => object.pivot().translation.y + self.state.height_mm,
-            Axis::Z => self.state.height_mm,
-        }
-    }
-
-    /// Turns the plane to `axis`, through the model's centre of mass across X or Y and
+    /// Turns the plane square to `axis`, through the model's centre of mass across X or Y and
     /// halfway up it across Z: the offset meant for one axis means nothing on another.
     pub fn set_axis(&mut self, axis: Axis, object: &SceneObject) {
         self.state.axis = axis;
+        self.state.tilt_deg = [0.0; 2];
         self.state.height_mm = match axis {
             Axis::X | Axis::Y => 0.0,
             Axis::Z => object
@@ -132,6 +121,7 @@ impl CutTool {
         if self.centred_on != Some(id) {
             self.centred_on = Some(id);
             self.set_axis(self.state.axis, object);
+            self.through = None;
         }
     }
 
@@ -139,12 +129,10 @@ impl CutTool {
     /// halves in its place: new geometry, its holes cut into it, with no supports.
     pub fn start(&mut self, scene: &Scene, id: ObjectId) -> Result<()> {
         let object = cut_object(scene, id)?;
-        if self.plane(object).is_none() {
-            return Err(anyhow!(tr!("cut-no-direction")));
-        }
+        let plane = self.plane(object);
         let asked = CutAsked {
-            axis: self.state.axis,
-            at_mm: self.position_mm(object),
+            normal: plane.normal,
+            at_mm: plane.offset_mm(),
             keep: self.state.keep,
             joints: self.joints_for(object),
             lay_flat: self.lay_flat,
@@ -157,7 +145,7 @@ impl CutTool {
     pub fn start_asked(&mut self, scene: &Scene, id: ObjectId, asked: CutAsked) -> Result<()> {
         let object = cut_object(scene, id)?;
         let (keep, joints) = (asked.keep, asked.joints.clone());
-        let plane = Some((asked.axis, asked.at_mm));
+        let plane = Some((asked.normal, asked.at_mm));
         let job = spawn_cut(CutRequest {
             id,
             model: cut_model(object),
@@ -257,7 +245,7 @@ impl CutTool {
         }
         let object = scene.get(scene.selected()?)?;
         let by = match self.mode {
-            CutMode::Plane => CutBy::Plane(self.plane(object)?),
+            CutMode::Plane => CutBy::Plane(self.plane(object)),
             CutMode::Line if self.line.held.is_none() => {
                 CutBy::Line(self.line.cut_line(object, &self.state.line)?)
             }

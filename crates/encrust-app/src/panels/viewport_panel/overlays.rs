@@ -128,10 +128,10 @@ pub(super) fn cut_line(window: &Window) -> Option<CutLine> {
         return None;
     }
     let object = window.doc.scene.get(window.doc.scene.selected()?)?;
-    let plane = window.tools.cut.plane(object).filter(|_| object.visible)?;
+    let plane = object.visible.then(|| window.tools.cut.plane(object))?;
     Some(CutLine {
         normal: plane.normal,
-        offset_mm: plane.normal.dot(plane.point),
+        offset_mm: plane.offset_mm(),
         bounds: object.world_bounds()?,
     })
 }
@@ -312,8 +312,8 @@ pub(super) fn draw_part_mark(ui: &egui::Ui, window: &Window, viewport: egui::Rec
     );
 }
 
-/// The outline of the Cut tool's plane, a little wider than the selected model, so the
-/// plane can be found where it misses the model and no line is traced on it.
+/// The outline of the Cut tool's plane, a little wider than the selected model, so it can be
+/// found where it misses the model; a tilted one turned about where it crosses its axis.
 pub(super) fn draw_cut_plane(ui: &egui::Ui, window: &Window, viewport: egui::Rect) {
     let Some(object) = window
         .doc
@@ -328,11 +328,8 @@ pub(super) fn draw_cut_plane(ui: &egui::Ui, window: &Window, viewport: egui::Rec
         return;
     };
     let tool = &window.tools.cut;
-    let (axis, across, along) = match tool.state.axis {
-        crate::scene::Axis::X => (0, 1, 2),
-        crate::scene::Axis::Y => (1, 0, 2),
-        crate::scene::Axis::Z => (2, 0, 1),
-    };
+    let [across, along] = tool.state.axis.others().map(|axis| axis as usize);
+    let (pivot, tilt) = (tool.plane(object).point, tool.state.tilt());
     let size = bounds.maxs - bounds.mins;
     let margin = (size.max_element() * CUT_PLANE_MARGIN).max(CUT_PLANE_MARGIN_MIN_MM);
     let (lo, hi) = (bounds.mins - margin, bounds.maxs + margin);
@@ -341,11 +338,10 @@ pub(super) fn draw_cut_plane(ui: &egui::Ui, window: &Window, viewport: egui::Rec
     let corners: Option<Vec<egui::Pos2>> = [(lo, lo), (hi, lo), (hi, hi), (lo, hi)]
         .into_iter()
         .map(|(u, v)| {
-            let mut corner = Vec3::ZERO;
-            corner[axis] = tool.position_mm(object);
+            let mut corner = pivot;
             corner[across] = u[across];
             corner[along] = v[along];
-            on_screen(corner)
+            on_screen(pivot + tilt * (corner - pivot))
         })
         .collect();
     let Some(corners) = corners else {

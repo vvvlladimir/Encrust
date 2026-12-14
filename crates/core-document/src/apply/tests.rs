@@ -17,7 +17,7 @@ fn cut_z(at_mm: Scalar, keep: Keep, lay_flat: bool) -> Edit {
 fn cut_of(object: ObjectId, at_mm: Scalar, keep: Keep, lay_flat: bool) -> Edit {
     Edit::Cut {
         object,
-        axis: Axis::Z,
+        normal: Vec3::Z,
         at_mm,
         keep,
         joints: Joints::default(),
@@ -183,7 +183,7 @@ fn the_dowels_a_dowel_joint_prints_stand_in_a_row_beside_the_lower_half() {
     let mut document = Document::from_project(cube_of(side_mm));
     let edit = Edit::Cut {
         object: CUBE,
-        axis: Axis::Z,
+        normal: Vec3::Z,
         at_mm: side_mm / 2.0,
         keep: Keep::Both,
         joints: Joints {

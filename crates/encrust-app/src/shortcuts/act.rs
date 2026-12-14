@@ -169,12 +169,14 @@ pub fn pick(window: &mut Window, tool: Tool) {
 }
 
 /// Drops what is in hand before the selection: a measurement, so Esc on the ruler keeps the
-/// selection, or a line the Cut tool is drawing.
+/// selection, a line the Cut tool is drawing, or the points of its plane through three.
 fn deselect(window: &mut Window) {
     if *window.tool == Tool::Measure && !window.tools.measure.is_empty() {
         window.tools.measure.clear();
     } else if draws_a_line(window) {
         window.tools.cut.edit_line().clear();
+    } else if *window.tool == Tool::Cut && window.tools.cut.through.is_some() {
+        window.tools.cut.through = None;
     } else {
         window.tools.orient.stop_picking();
         window.tools.cut.picking_part = false;

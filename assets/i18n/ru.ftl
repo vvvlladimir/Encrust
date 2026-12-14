@@ -98,6 +98,14 @@ cut-height = Высота
 cut-offset = Смещение
 cut-measured-from-plate = Отсчёт от платформы.
 cut-measured-from-centre = Отсчёт от центра масс модели.
+cut-tilt = Наклон вокруг { $axis }
+cut-tilt-note = Поворачивает плоскость вокруг точки, где через неё проходит ось. Если в обоих полях ноль, плоскость перпендикулярна оси.
+cut-through = Через три точки
+cut-through-picking = { $left ->
+    [one] Укажите ещё одну точку
+    [few] Укажите ещё { $left } точки
+   *[other] Укажите ещё { $left } точек
+}
 cut-afterwards = После разреза
 cut-lay-flat = Положить половины плашмя
 cut-lay-flat-note = Каждая половина встаёт на грань, оставленную разрезом.
@@ -211,8 +219,8 @@ cut-parts-paint = Раскрасить по частям
 ## cut.rs
 
 cut-nothing-selected = для разреза ничего не выбрано
-cut-no-direction = у плоскости разреза нет направления
 cut-misses = плоскость не пересекает { $name }, резать нечего
+cut-through-in-line = три точки лежат на одной прямой и не задают плоскость; укажите их заново
 cut-undrilled = отверстия в { $name } нельзя точно перенести на половины, и они бы пропали
 cut-parts-paint-cancelled = Раскраска отменена
 cut-lower-name = { $name } (нижняя)
@@ -289,6 +297,7 @@ cut-bare =
        *[many] На { $count } кусках грани разреза не нашлось места для крепежа.
     }
 cut-done = Разрезано: { $name }, { $axis } = { $position } мм
+cut-done-tilted = Разрезано: { $name }, поперёк оси { $axis }, наклон { $degrees }°
 cut-done-open =
     { $open ->
         [one] Разрезано: { $name }; { $open } контур разреза не замкнут и оставлен без крышки
@@ -3180,6 +3189,8 @@ hint-let-go = отпустить
 hint-supports-place = по модели, чтобы поставить поддержку
 hint-supports-line = поставить их линией
 hint-cut-part = по части, чтобы отметить её
+hint-cut-through-point = следующая точка плоскости
+hint-cut-through-stop = перестать указывать точки
 hint-cut-parts-pick = по части, чтобы выбрать её
 hint-cut-parts-choose = по линии разреза или по части, чтобы выбрать
 hint-cut-parts-paint = раскрасить цветом части

@@ -99,6 +99,13 @@ cut-height = Height
 cut-offset = Offset
 cut-measured-from-plate = Measured from the plate.
 cut-measured-from-centre = Measured from the model's centre of mass.
+cut-tilt = Tilt about { $axis }
+cut-tilt-note = Turns the plane about the point where the axis passes through it. At zero in both, the plane is square to the axis.
+cut-through = Through three points
+cut-through-picking = { $left ->
+    [one] Click one more point
+   *[other] Click { $left } more points
+}
 cut-afterwards = Afterwards
 cut-lay-flat = Lay the halves flat
 cut-lay-flat-note = Each half stands on the face the cut left.
@@ -212,8 +219,8 @@ cut-parts-paint = Paint into parts
 ## cut.rs
 
 cut-nothing-selected = nothing is selected to cut
-cut-no-direction = the cut plane has no direction
 cut-misses = the plane misses { $name }, so there is nothing to cut
+cut-through-in-line = the three points lie on a straight line, so they do not define a plane; click them again
 cut-undrilled = the holes in { $name } cannot be cut into it exactly, so its halves would lose them
 cut-parts-paint-cancelled = Painting cancelled
 cut-lower-name = { $name } (lower)
@@ -281,6 +288,7 @@ cut-bare =
        *[other] { $count } pieces of the cut face had no room for a fixing.
     }
 cut-done = Cut { $name } at { $axis } { $position } mm
+cut-done-tilted = Cut { $name } across { $axis }, tilted { $degrees }°
 cut-done-open =
     { $open ->
         [one] Cut { $name }; one cut loop was open and left uncapped
@@ -3128,6 +3136,8 @@ hint-let-go = let go
 hint-supports-place = the model to place a support
 hint-supports-line = a line of them
 hint-cut-part = the part to mark
+hint-cut-through-point = the next point of the plane
+hint-cut-through-stop = stop picking points
 hint-cut-parts-pick = a part to select it
 hint-cut-parts-choose = a cut line or a part to select it
 hint-cut-parts-paint = paint with a part

@@ -237,6 +237,31 @@ fn a_recipe_reads_back_from_the_toml_it_is_kept_in() {
     assert_eq!(read, recipe);
 }
 
+/// A cut across Z at 10 mm joined by three hexagonal dowels, every joint field set.
+fn dowelled_cut() -> shape::Cut {
+    shape::Cut {
+        axis: Some(shape::Axis::Z),
+        normal: None,
+        at_mm: Some(10.0),
+        through_mm: None,
+        keep: Some(shape::cut::Keep::Lower),
+        joining: Box::new(shape::joint::Joining {
+            joint: Some(shape::joint::Joint::Dowels),
+            joint_count: Some(3),
+            clearance_mm: Some(0.2),
+            peg_mm: Some([5.0, 8.0]),
+            unkeyed: true,
+            joint_flip: true,
+            joint_profile: Some(shape::joint::Profile::Hexagon),
+            joint_at_mm: vec![[1.0, 2.0, 10.0], [5.0, 2.0, 10.0]],
+            rod_mm: Some(1.5),
+            dovetail_mm: Some([4.0, 3.0]),
+            ..shape::joint::Joining::default()
+        }),
+        upright: true,
+    }
+}
+
 #[test]
 fn the_modelling_and_a_relief_become_the_command_lines_flags_with_the_others_after_the_model() {
     let recipe = Recipe {
@@ -256,25 +281,7 @@ fn the_modelling_and_a_relief_become_the_command_lines_flags_with_the_others_aft
                 angle_deg: None,
                 font: Some(PathBuf::from("/fonts/serif.ttf")),
             }),
-            cut: Some(shape::Cut {
-                axis: shape::Axis::Z,
-                at_mm: 10.0,
-                keep: Some(shape::cut::Keep::Lower),
-                joining: Box::new(shape::joint::Joining {
-                    joint: Some(shape::joint::Joint::Dowels),
-                    joint_count: Some(3),
-                    clearance_mm: Some(0.2),
-                    peg_mm: Some([5.0, 8.0]),
-                    unkeyed: true,
-                    joint_flip: true,
-                    joint_profile: Some(shape::joint::Profile::Hexagon),
-                    joint_at_mm: vec![[1.0, 2.0, 10.0], [5.0, 2.0, 10.0]],
-                    rod_mm: Some(1.5),
-                    dovetail_mm: Some([4.0, 3.0]),
-                    ..shape::joint::Joining::default()
-                }),
-                upright: true,
-            }),
+            cut: Some(dowelled_cut()),
             cut_along: None,
             parts: None,
             split_smallest_mm3: Some(5.0),

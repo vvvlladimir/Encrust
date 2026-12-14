@@ -6,7 +6,10 @@ Part of [what Encrust can do](../features.md).
 - The Cut tool has three modes in its heading: **Plane**, **Line** and **Parts**. What is
   kept, laying flat and the joints are the same for a plane and a line.
 - Cut a model with a plane. Position the plane by height from the plate or by an offset
-  from the centre of mass.
+  from the centre of mass, and tilt it to any angle about the two other axes, turning about
+  where it crosses its own; or click three points on the model, each taken exactly where it
+  is clicked, and the plane passes through them. Three points on one line are refused. From the command
+  line and an agent, a plane square to any direction, or through three plate points.
 - The cut only divides: the halves keep the model's drain holes and channels, cut into them.
   A model whose holes cannot be cut into it exactly is left whole, and the window says so.
 - **Join the halves** so they glue back true, choosing one of eight kinds:
