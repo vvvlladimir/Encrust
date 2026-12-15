@@ -42,11 +42,11 @@ fn a_copy_laid_down_again_matches_the_copy_cut_where_it_stands() {
     );
     let whole = appended(ball.clone(), &moved);
     let solid = Solid {
-        mesh: Mesh::default(),
         repeated: vec![Repeated {
             mesh: ball,
             offsets_mm: vec![offset],
         }],
+        ..Solid::default()
     };
     let windows = Windows::new(
         &solid.distinct(),
@@ -84,11 +84,11 @@ fn a_copy_laid_down_again_matches_the_copy_cut_where_it_stands() {
 #[test]
 fn a_plate_spans_every_copy() {
     let solid = Solid {
-        mesh: Mesh::default(),
         repeated: vec![Repeated {
             mesh: bodies::cube(1.0),
             offsets_mm: vec![Vec2::new(10.0, 0.0), Vec2::new(0.0, 5.0)],
         }],
+        ..Solid::default()
     };
     let bounds = solid.aabb().expect("a cube has bounds");
     assert!(
@@ -108,12 +108,44 @@ fn what_a_broken_mesh_forces_is_counted_once_a_copy() {
     assert!(one.open_contours > 0, "the wall is torn");
 
     let solid = Solid {
-        mesh: Mesh::default(),
         repeated: vec![Repeated {
             mesh: open,
             offsets_mm: vec![Vec2::new(5.0, 0.0), Vec2::new(10.0, 0.0)],
         }],
+        ..Solid::default()
     };
     let three = solid.slice_at(&[1.0]).expect("a torn cube still slices");
     assert_eq!(three.open_contours, 3 * one.open_contours);
+}
+
+#[test]
+fn supports_are_cut_with_the_model_and_marked_apart() {
+    let model = core_geometry::cuboid(Vec3::new(0.0, 0.0, 2.0), Vec3::new(10.0, 10.0, 4.0));
+    let pillar = core_geometry::cuboid(Vec3::new(4.0, 4.0, 0.0), Vec3::new(5.0, 5.0, 2.5));
+    let solid = Solid {
+        mesh: model.clone(),
+        supports: pillar.clone(),
+        ..Solid::default()
+    };
+    let merged = appended(model, &pillar);
+    let together = merged.slice_at(&[1.0, 2.25, 3.0]).expect("the boxes slice");
+    let apart = solid.slice_at(&[1.0, 2.25, 3.0]).expect("the boxes slice");
+    for (index, (layer, whole)) in apart.layers.iter().zip(&together.layers).enumerate() {
+        assert_eq!(
+            summary(&layer.contours),
+            summary(&whole.contours),
+            "layer {index} prints what the merged mesh does"
+        );
+    }
+    let marked: Vec<usize> = apart
+        .layers
+        .iter()
+        .map(|layer| layer.supports.len())
+        .collect();
+    assert_eq!(marked, vec![1, 1, 0], "the pillar stands to 2.5 mm");
+    let area = apart.layers[1].supports[0].area();
+    assert!(
+        (area - 1.0).abs() < 1e-4,
+        "the pillar is 1 mm square, got {area}"
+    );
 }

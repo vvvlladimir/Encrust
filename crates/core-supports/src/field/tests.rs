@@ -21,6 +21,7 @@ pub(super) fn rectangle(x: Scalar, y: Scalar, width: Scalar, height: Scalar) -> 
         contours: vec![Contour::from_points(points).expect("a rectangle encloses area")],
         extra: Vec::new(),
         thickness_mm: 0.0,
+        supports: Vec::new(),
     };
     Field::of_layer(&layer, &grid())
 }
@@ -80,6 +81,7 @@ fn a_hole_in_a_layer_is_a_hole_in_the_field() {
         ],
         extra: Vec::new(),
         thickness_mm: 0.0,
+        supports: Vec::new(),
     };
 
     let field = Field::of_layer(&layer, &grid());
@@ -213,6 +215,7 @@ fn circle(centre: Vec2, radius: Scalar, sides: usize, from: usize) -> Field {
         contours: vec![Contour::from_points(points).expect("a circle encloses area")],
         extra: Vec::new(),
         thickness_mm: 0.0,
+        supports: Vec::new(),
     };
     Field::of_layer(&layer, &grid())
 }

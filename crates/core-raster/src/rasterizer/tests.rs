@@ -28,6 +28,7 @@ fn layer_of(points: Vec<Vec2>) -> Layer {
         contours: vec![Contour::new(points, Winding::Outer)],
         extra: Vec::new(),
         thickness_mm: 0.0,
+        supports: Vec::new(),
     }
 }
 

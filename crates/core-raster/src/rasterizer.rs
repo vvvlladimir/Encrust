@@ -1,13 +1,13 @@
 use std::ops::Range;
 
-use core_slicer::{Contour, Layer};
+use core_slicer::{Contour, Layer, offset_contours};
 use glam::Vec2;
 
 use crate::area::add_edge_row;
 use crate::pixels::PixelSpace;
 use crate::runs::{LayerRuns, RunsBuilder};
 use crate::scanline::{Deltas, Edge, Sweep, add_span_binary, edges_of, emit_row, shade};
-use crate::steps::LayerShade;
+use crate::steps::{HELD_MARGIN_MM, LayerShade};
 use crate::{Grey, RasterError, RasterSettings, Rastered, Shading};
 
 /// Converts the contours of one layer into an exposure mask.
@@ -73,7 +73,8 @@ fn united(layer: &Layer, settings: &RasterSettings) -> Rastered {
 }
 
 /// Every plane of the layer filled on its own, a surface facing the film dimmed by how
-/// little of the layer it fills; see `docs/decisions/0494`.
+/// little of the layer it fills, never within a contact's radius of a support; see
+/// `docs/decisions/0494`.
 fn stepped(layer: &Layer, settings: &RasterSettings, shade: &LayerShade) -> Rastered {
     let (contours, lead) = layer.planes_lowest_first();
     let planes: Vec<Rastered> = contours
@@ -84,8 +85,19 @@ fn stepped(layer: &Layer, settings: &RasterSettings, shade: &LayerShade) -> Rast
         .iter()
         .map(|plane| plane.overflow_px)
         .fold(0.0, f32::max);
-    let runs: Vec<LayerRuns> = planes.into_iter().map(|plane| plane.runs).collect();
-    match LayerRuns::merged(&runs, |coverage| shade.grey(coverage, lead)) {
+    let mut runs: Vec<LayerRuns> = planes.into_iter().map(|plane| plane.runs).collect();
+    let count = runs.len();
+    let held = offset_contours(&layer.supports, HELD_MARGIN_MM, HELD_MARGIN_MM);
+    runs.push(one_plane(&held, settings).runs);
+    let merged = LayerRuns::merged(&runs, |values| {
+        let (coverage, held) = values.split_at(count);
+        if held[0] > 0 {
+            coverage.iter().copied().max().unwrap_or(0)
+        } else {
+            shade.grey(coverage, lead)
+        }
+    });
+    match merged {
         Some(runs) => Rastered { runs, overflow_px },
         None => united(layer, settings),
     }

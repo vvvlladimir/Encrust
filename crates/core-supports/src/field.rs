@@ -158,6 +158,7 @@ impl Field {
                 .collect(),
             extra: Vec::new(),
             thickness_mm: 0.0,
+            supports: Vec::new(),
         };
 
         let settings = grid.settings();

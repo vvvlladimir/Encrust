@@ -123,7 +123,9 @@ value = brightest · (q^(1-f) - q) / (1 - q)
 
 the dose that cures `f` of the layer with the light of the full layers after it, against what
 a full layer cures; `Ec` cancels. Any other pixel keeps the middle plane's coverage, since a
-surface facing the plate cannot be cured short from the film. A thin layer against `Dp` is
+surface facing the plate cannot be cured short from the film, and a pixel within 0.2 mm of a
+support's section (`Layer::supports`, grown by `offset_contours`) takes the brightest plane,
+so the underside round a contact cures whole. A thin layer against `Dp` is
 the linear limit `f`. Blur, ladder and range follow as for any edge. See ADR 0494.
 
 ## Blur

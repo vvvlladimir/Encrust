@@ -149,11 +149,14 @@ impl Windows {
             }
             let first = group.remove(0);
             group.sort_unstable_by(|a, b| a.z.total_cmp(&b.z));
+            let mut supports = first.supports;
+            supports.extend(group.iter_mut().flat_map(|plane| plane.supports.drain(..)));
             folded.layers.push(Layer {
                 z: self.height_of(layer).unwrap_or(first.z),
                 contours: first.contours,
                 extra: group.into_iter().map(|plane| plane.contours).collect(),
                 thickness_mm: self.plan.thickness_of(layer).unwrap_or(0.0),
+                supports,
             });
         }
         folded

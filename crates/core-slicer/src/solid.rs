@@ -24,6 +24,8 @@ impl Source for Mesh {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Solid {
     pub mesh: Mesh,
+    /// What stands under the models to hold them, cut with them and marked in each layer.
+    pub supports: Mesh,
     pub repeated: Vec<Repeated>,
 }
 
@@ -40,7 +42,7 @@ impl From<Mesh> for Solid {
     fn from(mesh: Mesh) -> Self {
         Self {
             mesh,
-            repeated: Vec::new(),
+            ..Self::default()
         }
     }
 }
@@ -49,6 +51,7 @@ impl Solid {
     /// Whether nothing on the plate has a face to cut.
     pub fn is_empty(&self) -> bool {
         self.mesh.is_empty()
+            && self.supports.is_empty()
             && self
                 .repeated
                 .iter()
@@ -58,10 +61,11 @@ impl Solid {
     /// Every distinct body once, merged: what a stack is planned from, since a copy moved
     /// along the plate adds no height and no slope the body it copies does not have.
     pub fn distinct(&self) -> Cow<'_, Mesh> {
-        if self.repeated.is_empty() {
+        if self.repeated.is_empty() && self.supports.is_empty() {
             return Cow::Borrowed(&self.mesh);
         }
         let mut merged = self.mesh.clone();
+        merged.append(&self.supports);
         for repeated in &self.repeated {
             merged.append(&repeated.mesh);
         }
@@ -71,6 +75,11 @@ impl Solid {
     /// The box around everything on the plate, every copy included.
     pub fn aabb(&self) -> Option<Aabb> {
         let mut bounds = self.mesh.aabb();
+        if let Some(supports) = self.supports.aabb() {
+            let grown = bounds.get_or_insert(supports);
+            grown.take_point(supports.mins);
+            grown.take_point(supports.maxs);
+        }
         for repeated in &self.repeated {
             let Some(body) = repeated.mesh.aabb() else {
                 continue;
@@ -101,8 +110,27 @@ impl Source for Solid {
             let body = PlaneSliceEngine.slice_at(&repeated.mesh, heights)?;
             stamp(&mut sliced, &body, &repeated.offsets_mm);
         }
+        if !self.supports.is_empty() {
+            let supports = PlaneSliceEngine.slice_at(&self.supports, heights)?;
+            mark_supports(&mut sliced, supports);
+        }
         Ok(sliced)
     }
+}
+
+/// `supports` laid into `sliced` as material and marked as supports in each layer.
+fn mark_supports(sliced: &mut Sliced, supports: Sliced) {
+    sliced.open_contours += supports.open_contours;
+    sliced.degenerate_contours += supports.degenerate_contours;
+    sliced.unlinked_segments += supports.unlinked_segments;
+    sliced
+        .layers
+        .par_iter_mut()
+        .zip(supports.layers)
+        .for_each(|(layer, cut)| {
+            layer.contours.extend(cut.contours.iter().cloned());
+            layer.supports = cut.contours;
+        });
 }
 
 /// `body` laid into `sliced` where it was cut and again at each of `offsets_mm`. What the

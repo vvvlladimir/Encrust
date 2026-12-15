@@ -15,6 +15,8 @@ pub struct Layer {
     /// Thickness of the layer whose band the planes split, millimetres; `0` where one plane
     /// was cut.
     pub thickness_mm: Scalar,
+    /// Which of the contours, on any plane of the band, are supports rather than models.
+    pub supports: Vec<Contour>,
 }
 
 impl Layer {
@@ -24,6 +26,7 @@ impl Layer {
             contours,
             extra: Vec::new(),
             thickness_mm: 0.0,
+            supports: Vec::new(),
         }
     }
 

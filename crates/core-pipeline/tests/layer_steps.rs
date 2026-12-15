@@ -10,7 +10,7 @@ use std::path::Path;
 use core_geometry::{Mesh, Quat, Transform, Vec3, transform_mesh};
 use core_pipeline::{PanelOverrides, raster_settings};
 use core_raster::{Rasterizer, STEP_SAMPLES, ScanlineRasterizer};
-use core_slicer::{ONE_SAMPLE, SliceSettings, WINDOW_LAYERS, Windows};
+use core_slicer::{ONE_SAMPLE, SliceSettings, Solid, WINDOW_LAYERS, Windows};
 use printer_profiles::{EdgeSmoothing, MaterialProfile, PrinterProfile};
 
 const LAYER_MM: f32 = 0.05;
@@ -58,30 +58,42 @@ fn resin(penetration_depth_mm: f32) -> MaterialProfile {
     }
 }
 
-/// The middle row of the layer standing on `bottom_mm`, cut and drawn as `edges` ask.
+/// The middle row of the slab's layer standing on `bottom_mm`, cut and drawn as `edges` ask.
 fn row_at(bottom_mm: f32, edges: EdgeSmoothing, resin: &MaterialProfile) -> Vec<u8> {
+    row_of(&Solid::from(rising_slab()), bottom_mm, edges, resin, 2.5)
+}
+
+/// The row `y_mm` up the panel of `solid`'s layer standing on `bottom_mm`.
+fn row_of(
+    solid: &Solid,
+    bottom_mm: f32,
+    edges: EdgeSmoothing,
+    resin: &MaterialProfile,
+    y_mm: f32,
+) -> Vec<u8> {
     let panel = raster_settings(&printer(), PanelOverrides::of(edges, resin));
     let samples = if panel.smooths_layer_steps() {
         STEP_SAMPLES
     } else {
         ONE_SAMPLE
     };
-    let slab = rising_slab();
     let settings = SliceSettings {
         layer_height: LAYER_MM,
         samples,
     };
-    let windows = Windows::new(&slab, settings, WINDOW_LAYERS).expect("the slab slices");
-    let layer = ((bottom_mm - 1.0) / LAYER_MM).round() as usize;
+    let whole = solid.distinct();
+    let floor_mm = whole.aabb().expect("the solid has bounds").mins.z;
+    let windows = Windows::new(&whole, settings, WINDOW_LAYERS).expect("the solid slices");
+    let layer = ((bottom_mm - floor_mm) / LAYER_MM).round() as usize;
     let sliced = windows
-        .cut(&slab, layer..layer + 1)
-        .expect("the slab slices");
+        .cut(solid, layer..layer + 1)
+        .expect("the solid slices");
     let mask = ScanlineRasterizer
         .rasterize(&sliced.layers[0], &panel)
         .expect("the panel is sound")
         .runs
         .to_mask();
-    let row = (2.5 / PITCH_MM) as usize * WIDTH_PX as usize;
+    let row = (y_mm / PITCH_MM) as usize * WIDTH_PX as usize;
     mask.pixels()[row..row + WIDTH_PX as usize].to_vec()
 }
 
@@ -153,5 +165,27 @@ fn a_top_facing_the_plate_keeps_its_steps() {
     assert!(
         faded.len() <= 1,
         "a top keeps the middle plane, one edge pixel at most: {faded:?}"
+    );
+}
+
+#[test]
+fn an_underside_is_not_dimmed_round_a_support() {
+    // The underside crosses 1.3 to 1.35 mm between X = 3.5 and 4 mm, pixels 70 to 80; a
+    // pillar biting 0.2 mm into it stands at X = 3.7 to 3.8 mm and Y = 2.3 to 2.7 mm.
+    let pillar = core_geometry::cuboid(Vec3::new(3.7, 2.3, 0.0), Vec3::new(3.8, 2.7, 1.52));
+    let held = Solid {
+        supports: pillar,
+        ..Solid::from(rising_slab())
+    };
+    let near = row_of(&held, 1.3, smoothed(true), &resin(0.1), 2.5);
+    assert!(
+        near[71..79].iter().all(|&p| p == 0 || p == 255),
+        "within 0.2 mm of the pillar the layer cures whole: {:?}",
+        &near[68..82]
+    );
+    let far = row_of(&held, 1.3, smoothed(true), &resin(0.1), 1.5);
+    assert!(
+        greys(&far).len() >= 8,
+        "0.8 mm from it the underside still fades: {far:?}"
     );
 }

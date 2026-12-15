@@ -67,10 +67,11 @@ pub(crate) fn islands_born(run: &Run, model: &Mesh) -> Result<usize, EngineError
         .iter()
         .filter_map(|low| probe.window_box(*low))
         .collect();
-    let filed = Filed::of(&run.solid().mesh, &boxes);
+    let whole = run.solid().distinct();
+    let filed = Filed::of(&whole, &boxes);
     let found: Vec<Vec<Born>> = lows
         .par_iter()
-        .map(|low| probe.near(&run.solid().mesh, &filed, *low))
+        .map(|low| probe.near(&whole, &filed, *low))
         .collect::<Result<_, _>>()?;
     let mut found: Vec<Born> = found.into_iter().flatten().collect();
     found.retain(|born| probe.on_panel(*born));

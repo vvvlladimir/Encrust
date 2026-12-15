@@ -30,7 +30,8 @@ profiles' values again; a button at its foot takes them back at once. To change 
 - Or set it by hand: edge blur, and a limit on the edge greys with their count.
 - **Smooth layer steps:** a shallow overhang fades from one layer to the next instead of
   stepping. Works on surfaces that face the vat film when printing; tops and domes keep
-  their steps. Off by default; the same switch is `--smooth-layer-steps` on the command line.
+  their steps, and so does the surface round each support contact, so it holds as firmly.
+  Off by default; the same switch is `--smooth-layer-steps` on the command line.
 - Each resin carries its own, set in its settings; choosing the resin brings it to the plate.
 - Edge greys are spread over the printer's grey range: on the
   ELEGOO Mars 2 and 3 series, for one, every edge grey is at least three quarters lit.

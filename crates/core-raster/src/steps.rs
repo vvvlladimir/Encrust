@@ -4,6 +4,10 @@ use std::num::NonZeroU8;
 /// plane a single sample would cut; see `docs/design/rasterisation.md`.
 pub const STEP_SAMPLES: NonZeroU8 = NonZeroU8::new(5).expect("five is not zero");
 
+/// How far round a support's section a step is never dimmed, mm: a contact's radius, so the
+/// first layer of the surface hanging from it cures whole.
+pub(crate) const HELD_MARGIN_MM: f32 = 0.2;
+
 /// What dimming the step between two layers needs of the resin; see
 /// `docs/decisions/0494-a-step-between-layers-is-dimmed-where-it-faces-the-film.md`.
 #[derive(Debug, Clone, Copy, PartialEq)]

@@ -25,6 +25,7 @@ fn rectangle(x: Scalar, y: Scalar, width: Scalar, height: Scalar) -> Field {
         contours: vec![Contour::from_points(points).expect("a rectangle encloses area")],
         extra: Vec::new(),
         thickness_mm: 0.0,
+        supports: Vec::new(),
     };
     Field::of_layer(&layer, &grid())
 }

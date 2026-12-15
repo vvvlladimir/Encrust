@@ -39,6 +39,10 @@ pixel:
   after it, cures that share from the film, measured against what a full layer cures. The
   cure threshold `Ec` cancels, so only `h` and `Dp` are needed.
 - otherwise it keeps the middle plane's coverage, as one sample would.
+- within `HELD_MARGIN_MM`, 0.2 mm, of a support's section on any plane, it takes the
+  brightest plane: the first layer of a surface hanging from a contact cures whole there.
+  `Solid::supports` holds the trees and the raft apart from the models, `bake` fills it, and
+  each layer marks their contours in `Layer::supports` while keeping them in `contours`.
 
 The result then takes the blur, the ladder and the grey range like any edge.
 
@@ -68,6 +72,12 @@ needs a window of masks across layers and reads no geometry the planes do not al
 Simple and what a reader expects. It ignores the light later layers add, so it over-cures
 the thin end of every fade.
 
+### Grey the supports too, and shrink their tips to make up for it
+
+What another open slicer offers. A support's tip narrows upward and so already keeps the
+middle plane here; what a dimmed step would weaken is the ring of underside round a contact,
+which the margin keeps whole instead.
+
 ### Apply it to tops as well
 
 A dim pixel over a top either cures through, changing nothing, or cures a skin on the film
@@ -75,6 +85,8 @@ side not joined to the layer before. Neither smooths a dome.
 
 ### The option that won, and what it costs
 
-`Layer` grew `thickness_mm` and an order for `extra`, lowest first, that only this reads.
+`Layer` grew `thickness_mm`, `supports` and an order for `extra`, lowest first, that only
+this reads; supports are cut in a slicing call of their own. The margin is a typical
+contact's radius, not a measured one.
 The dose rests on an assumed `Dp` for every shipped resin and on a panel answering grey
 linearly; neither is measured yet, and the first print may move both.

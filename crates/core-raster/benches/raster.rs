@@ -58,6 +58,7 @@ fn five_planes() -> Layer {
             .map(|plane| disc(radius(plane)))
             .to_vec(),
         thickness_mm: 0.05,
+        supports: Vec::new(),
     }
 }
 
