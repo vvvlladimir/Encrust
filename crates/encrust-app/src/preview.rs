@@ -128,6 +128,7 @@ struct TextureKey {
 pub fn stack_fingerprint(scene: &Scene, cutting: Cutting) -> u64 {
     let mut hasher = DefaultHasher::new();
     cutting.layer_height_mm.to_bits().hash(&mut hasher);
+    cutting.samples.hash(&mut hasher);
     for factor in cutting.compensation.scale() {
         factor.to_bits().hash(&mut hasher);
     }
