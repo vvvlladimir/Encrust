@@ -144,9 +144,9 @@ impl Field {
             grid.origin[1] as Scalar * grid.pitch_mm,
         );
         let tolerance_mm = grid.pitch_mm * SIMPLIFY_TOLERANCE_CELLS;
-        let moved = Layer {
-            z: layer.z,
-            contours: layer
+        let moved = Layer::new(
+            layer.z,
+            layer
                 .contours
                 .iter()
                 .map(|contour| {
@@ -156,10 +156,7 @@ impl Field {
                     )
                 })
                 .collect(),
-            extra: Vec::new(),
-            thickness_mm: 0.0,
-            supports: Vec::new(),
-        };
+        );
 
         let settings = grid.settings();
         let Ok(rastered) = ScanlineRasterizer.rasterize(&moved, &settings) else {

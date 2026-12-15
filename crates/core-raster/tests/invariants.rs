@@ -27,9 +27,9 @@ fn settings(shading: Shading) -> RasterSettings {
 }
 
 fn square(centre: Vec2, half: f32) -> Layer {
-    Layer {
-        z: 1.0,
-        contours: vec![Contour::new(
+    Layer::new(
+        1.0,
+        vec![Contour::new(
             vec![
                 centre + Vec2::new(-half, -half),
                 centre + Vec2::new(half, -half),
@@ -38,10 +38,7 @@ fn square(centre: Vec2, half: f32) -> Layer {
             ],
             Winding::Outer,
         )],
-        extra: Vec::new(),
-        thickness_mm: 0.0,
-        supports: Vec::new(),
-    }
+    )
 }
 
 fn coverage(layer: &Layer, shading: Shading) -> f32 {
@@ -55,9 +52,9 @@ fn coverage(layer: &Layer, shading: Shading) -> f32 {
 /// Turns the layer a quarter turn about the middle of the panel.
 fn quarter_turn(layer: &Layer) -> Layer {
     let middle = Vec2::splat(CENTRE);
-    Layer {
-        z: layer.z,
-        contours: layer
+    Layer::new(
+        layer.z,
+        layer
             .contours
             .iter()
             .map(|contour| {
@@ -72,10 +69,7 @@ fn quarter_turn(layer: &Layer) -> Layer {
                 Contour::new(points, contour.winding)
             })
             .collect(),
-        extra: Vec::new(),
-        thickness_mm: 0.0,
-        supports: Vec::new(),
-    }
+    )
 }
 
 proptest! {

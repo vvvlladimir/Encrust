@@ -113,7 +113,7 @@ and a pixel is lit when its centre falls inside a span.
 
 With `Grey::layer_steps` the layer is cut at `STEP_SAMPLES`, five, planes, each filled on its
 own as the edge asks, by coverage or binary, and merged pixel by pixel lowest first (`LayerRuns::merged`). A pixel lit
-on more of the upper planes than the lower faces the film, and takes
+on more of the upper planes than the lower faces the plate, and takes
 
 ```
 q     = exp(-h / Dp)                     light a layer lets through
@@ -123,7 +123,7 @@ value = brightest · (q^(1-f) - q) / (1 - q)
 
 the dose that cures `f` of the layer with the light of the full layers after it, against what
 a full layer cures; `Ec` cancels. Any other pixel keeps the middle plane's coverage, since a
-surface facing the plate cannot be cured short from the film, and one facing the film within
+surface facing the film cannot be cured short from the film, and one facing the plate within
 0.2 mm of a support's section (`Layer::supports`, grown by `offset_contours`) keeps the
 middle plane too, the hold blurred 0.1 mm either side of the margin so it leaves no rim. A thin layer against `Dp` is
 the linear limit `f`. Blur, ladder and range follow as for any edge. See ADR 0494.

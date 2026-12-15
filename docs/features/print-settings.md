@@ -29,7 +29,7 @@ profiles' values again; a button at its foot takes them back at once. To change 
   heading names the greys and blur in use.
 - Or set it by hand: edge blur, and a limit on the edge greys with their count.
 - **Smooth layer steps:** a shallow overhang fades from one layer to the next instead of
-  stepping. Works on surfaces that face the vat film when printing; tops and domes keep
+  stepping. Works on undersides, which face the build plate when printing; tops and domes keep
   their steps, and so does the surface round each support contact, so it holds as firmly.
   It is a switch of its own: with anti-aliasing off, edges stay sharp and only the step
   fades. Off by default; the same switch is `--smooth-layer-steps` on the command line.

@@ -72,7 +72,7 @@ fn united(layer: &Layer, settings: &RasterSettings) -> Rastered {
     rastered
 }
 
-/// Every plane filled on its own, a surface facing the film dimmed by how little of the layer
+/// Every plane filled on its own, a surface facing the plate dimmed by how little of the layer
 /// it fills, less within a contact's radius of a support; see `docs/decisions/0494`.
 fn stepped(layer: &Layer, settings: &RasterSettings, shade: &LayerShade) -> Rastered {
     let (contours, lead) = layer.planes_lowest_first();
@@ -101,6 +101,9 @@ fn stepped(layer: &Layer, settings: &RasterSettings, shade: &LayerShade) -> Rast
 /// How fully each pixel is held round the layer's supports: whole within the margin less the
 /// fade, nothing past the margin and the fade.
 fn held_round_supports(layer: &Layer, settings: &RasterSettings) -> LayerRuns {
+    if layer.supports.is_empty() {
+        return LayerRuns::builder(settings.width_px, settings.height_px).finish();
+    }
     let held = offset_contours(&layer.supports, HELD_MARGIN_MM, HELD_MARGIN_MM);
     let coverage = RasterSettings {
         shading: Shading::Coverage,

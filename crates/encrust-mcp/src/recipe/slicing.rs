@@ -27,7 +27,7 @@ pub struct Slicing {
     /// Fades every edge over a box this many pixels either side.
     #[schemars(range(max = 8))]
     pub blur_px: Option<u8>,
-    /// Also dims the edge of a surface facing the film by how little of the layer it fills,
+    /// Also dims the edge of a surface facing the plate by how little of the layer it fills,
     /// so a shallow underside fades between layers (true), or leaves the steps (false).
     pub smooth_layer_steps: Option<bool>,
     /// Takes every island out of the masks, and this many layers more of what hangs there.

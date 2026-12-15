@@ -1870,6 +1870,8 @@ layers-levels = { $count } levels
 layers-levels-blur = { $count } levels, { $blur } px blur
 layers-all-greys = All greys
 layers-all-greys-blur = All greys, { $blur } px blur
+# Aside of the "Edge smoothing" heading: the look ("Off", "8 levels") with the note that layer steps are smoothed too.
+layers-with-steps ={ $edges }, smooth steps
 layers-edge-smoothing = Edge smoothing
 layers-edge-note = Grey levels on the mask edge, to hide the pixel stairs.
 layers-look = Look

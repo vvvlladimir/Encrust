@@ -1,4 +1,4 @@
-//! A step between layers dimmed where the surface faces the film, from the resin's edge
+//! A step between layers dimmed where the surface faces the plate, from the resin's edge
 //! settings to the mask (ADR 0494).
 #![expect(
     clippy::expect_used,
@@ -41,7 +41,7 @@ z = 10.0
 }
 
 /// A slab 2 mm thick rising along X at `SLOPE`, its underside 1 mm over the plate at X = 0:
-/// that underside faces the film, its top the plate.
+/// that underside faces the plate, its top the film.
 fn rising_slab() -> Mesh {
     let slab = core_geometry::cuboid(Vec3::new(0.0, 0.5, 0.0), Vec3::new(12.0, 4.5, 2.0));
     let turn = Quat::from_rotation_y(-SLOPE.atan());
@@ -172,8 +172,8 @@ fn the_steps_fade_with_the_edges_left_sharp() {
 }
 
 #[test]
-fn a_top_facing_the_plate_keeps_its_steps() {
-    // The top rises from 3 mm; its layers face the plate, where a dim pixel cannot cure
+fn a_top_facing_the_film_keeps_its_steps() {
+    // The top rises from 3 mm; its layers face the film, where a dim pixel cannot cure
     // against the layer under it.
     let linear = resin(1.0e4);
     let faded = greys(&row_at(3.5, smoothed(true), &linear));
@@ -208,7 +208,7 @@ fn an_underside_round_a_support_is_drawn_as_one_plane_draws_it() {
 
 #[test]
 fn a_support_narrowing_upward_keeps_its_middle_plane() {
-    // The upper half of a ball support narrows upward: it faces the plate, so the margin
+    // The upper half of a ball support narrows upward: it faces the film, so the margin
     // that keeps an underside whole must not draw it from its widest plane.
     let tip = core_geometry::ball(Vec3::new(7.5, 2.5, 1.0), 1.0, 32, 64);
     let support = Solid {
@@ -220,6 +220,6 @@ fn a_support_narrowing_upward_keeps_its_middle_plane() {
     let smooth = row_of(&support, 1.6, smoothed(true), &linear, 2.5);
     assert_eq!(
         smooth, stepped,
-        "a surface facing the plate keeps the middle plane, support or not"
+        "a surface facing the film keeps the middle plane, support or not"
     );
 }

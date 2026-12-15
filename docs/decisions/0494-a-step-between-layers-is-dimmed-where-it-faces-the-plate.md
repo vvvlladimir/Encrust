@@ -1,4 +1,4 @@
-# 0494. Dim a step between layers where the surface faces the film
+# 0494. Dim a step between layers where the surface faces the plate
 
 - **Status:** Proposed
 - **Date:** 2026-12-15
@@ -10,10 +10,10 @@ On a shallow slope the step a layer leaves runs `h / tan θ` across the panel �
 pixels, at 0.05 mm layers and a slope of 0.1 — and that step stays (#289).
 
 A layer of an MSLA machine cures from the film towards the layer before it, the dose
-falling as `exp(-d / Dp)`. A surface facing the film (an underside, an overhang) puts its
-material on that side of the band, so a dimmer pixel cures a thinner slab exactly where the
+falling as `exp(-d / Dp)`. A surface facing the plate (an underside, an overhang) puts its
+material on the film side of the band, so a dimmer pixel cures a thinner slab exactly where the
 material is: grey control of sub-layer cure depth was shown for such surfaces (Pan, Chen and
-Zhou 2011). A surface facing the plate (a top, a dome) wants material against the layer
+Zhou 2011). A surface facing the film (a top, a dome) wants material against the layer
 before it, which a dim pixel cannot reach without curing the film side first; the same work
 turns to a meniscus for those.
 
@@ -34,13 +34,13 @@ Each plane is filled on its own as the edge asks, by exact coverage or binary, l
 and the five merged pixel by pixel; with a binary edge the dimmed step is the only grey, and
 `RasterSettings::writes_grey` has the file state grey for it:
 
-- light on more of the upper planes than the lower: the surface faces the film. With `m` the
+- light on more of the upper planes than the lower: the surface faces the plate. With `m` the
   brightest plane's coverage and `f` the mean over `m`, the share of the layer filled, the
   pixel takes `m · (q^(1-f) - q) / (1 - q)`: the dose that, with the light of the full layers
   after it, cures that share from the film, measured against what a full layer cures. The
   cure threshold `Ec` cancels, so only `h` and `Dp` are needed.
 - otherwise it keeps the middle plane's coverage, as one sample would.
-- facing the film within `HELD_MARGIN_MM`, 0.2 mm, of a support's section on any plane, it
+- facing the plate within `HELD_MARGIN_MM`, 0.2 mm, of a support's section on any plane, it
   keeps the middle plane, so a contact holds as without this; the hold fades over
   `HELD_FADE_MM` either side of the margin, leaving no rim.
   `Solid::supports` holds the trees and the raft apart from the models, `bake` fills it, and

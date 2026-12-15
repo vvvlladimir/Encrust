@@ -1884,6 +1884,7 @@ layers-levels-blur =
     }
 layers-all-greys = Все оттенки
 layers-all-greys-blur = Все оттенки, размытие { $blur } пикс.
+layers-with-steps = { $edges }, сглаженные ступеньки
 layers-edge-smoothing = Сглаживание краёв
 layers-edge-note = Оттенки серого на краю маски, чтобы скрыть пиксельные ступеньки.
 layers-look = Вид

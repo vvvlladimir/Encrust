@@ -164,7 +164,7 @@ fn dimmed_layer_steps_are_named_with_their_depth() {
     });
     assert_eq!(
         describe_shading(&settings),
-        "coverage, exact pixel area, all 255 greys, layer steps dimmed facing the film at Dp 0.1 mm"
+        "coverage, exact pixel area, all 255 greys, layer steps dimmed facing the plate at Dp 0.1 mm"
     );
 }
 

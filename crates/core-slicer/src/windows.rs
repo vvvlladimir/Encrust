@@ -229,6 +229,23 @@ mod tests {
     }
 
     #[test]
+    fn each_layer_of_an_adaptive_plan_carries_its_own_thickness() {
+        let cube = core_geometry::cuboid(core_geometry::Vec3::ZERO, core_geometry::Vec3::ONE);
+        let plan = LayerPlan::from_bounds(vec![0.0, 0.1, 0.15, 0.175], 1.0);
+        let five = NonZeroU8::new(5).expect("five is not zero");
+        let sliced = Windows::planned(plan, five, WINDOW_LAYERS)
+            .cut(&cube, 0..3)
+            .expect("a cube slices");
+        let thicknesses: Vec<Scalar> = sliced.layers.iter().map(|l| l.thickness_mm).collect();
+        for (got, want) in thicknesses.iter().zip([0.1, 0.05, 0.025]) {
+            assert!(
+                (got - want).abs() < 1e-6,
+                "want {want} mm, got {thicknesses:?}"
+            );
+        }
+    }
+
+    #[test]
     fn several_samples_are_sectioned_at_the_highest() {
         let plane = run(4).section_plane_of(3).expect("layer 3 is planned");
         assert!(

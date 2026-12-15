@@ -164,7 +164,7 @@ pub fn write_risks(f: &mut fmt::Formatter<'_>, measured: &Measured) -> fmt::Resu
 fn describe_shading(settings: &RasterSettings) -> String {
     let steps = match settings.grey.layer_steps {
         Some(steps) => format!(
-            ", layer steps dimmed facing the film at Dp {} mm",
+            ", layer steps dimmed facing the plate at Dp {} mm",
             steps.penetration_depth_mm
         ),
         None => String::new(),

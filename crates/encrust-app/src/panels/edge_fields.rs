@@ -49,15 +49,25 @@ pub fn rows(ui: &mut egui::Ui, edges: &mut EdgeSmoothing) {
     layer_steps_row(ui, &mut edges.smooth_layer_steps);
 }
 
-/// Whether a surface facing the film fades between layers, on its own switch: a sharp edge
+/// Whether a surface facing the plate fades between layers, on its own switch: a sharp edge
 /// takes it too.
 fn layer_steps_row(ui: &mut egui::Ui, on: &mut bool) {
     switch(ui, on, &tr!("layers-smooth-steps"));
     describe(ui, &tr!("layers-smooth-steps-note"));
 }
 
-/// The greys and blur an edge takes, in a few words for a heading.
+/// The greys and blur an edge takes, and whether its layer steps are smoothed, in a few words
+/// for a heading.
 pub fn summary(edges: &EdgeSmoothing) -> String {
+    let look = look_summary(edges);
+    if edges.smooth_layer_steps {
+        tr!("layers-with-steps", edges = look)
+    } else {
+        look
+    }
+}
+
+fn look_summary(edges: &EdgeSmoothing) -> String {
     let blur = edges.blur_px;
     match (edges.anti_alias, edges.grey_levels, blur) {
         (false, _, _) => tr!("look-off"),
@@ -213,6 +223,17 @@ mod tests {
         assert_eq!(
             edges.blur_px, SOFT_BLUR_PX,
             "the soft blur waits to be turned on again"
+        );
+    }
+
+    #[test]
+    fn the_heading_names_smoothed_steps_even_with_anti_aliasing_off() {
+        let mut edges = EdgeSmoothing::default();
+        Look::Off.apply(&mut edges);
+        edges.smooth_layer_steps = true;
+        assert_eq!(
+            summary(&edges),
+            tr!("layers-with-steps", edges = tr!("look-off"))
         );
     }
 

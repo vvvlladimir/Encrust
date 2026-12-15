@@ -24,7 +24,7 @@ encrust slice model.stl \
   --profile my-printer.toml --adaptive --cusp 0.03 --min-layer-height 0.025 -o model.goo
 ```
 
-The step between layers dimmed on a surface facing the film: each layer is cut at five
+The step between layers dimmed on a surface facing the plate: each layer is cut at five
 planes, and an overhang's edge pixel takes the dose that cures the share of the layer it
 fills, by the resin's `penetration_depth_mm` or 0.10 mm. Tops keep their steps. It needs a
 printer that takes grey, and works with `--no-anti-alias` too, the step then the only grey

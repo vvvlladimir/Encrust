@@ -23,13 +23,7 @@ fn settings() -> RasterSettings {
 }
 
 fn layer_of(points: Vec<Vec2>) -> Layer {
-    Layer {
-        z: 0.5,
-        contours: vec![Contour::new(points, Winding::Outer)],
-        extra: Vec::new(),
-        thickness_mm: 0.0,
-        supports: Vec::new(),
-    }
+    Layer::new(0.5, vec![Contour::new(points, Winding::Outer)])
 }
 
 /// A square from (2, 2) to (6, 6) millimetres, which is a whole number of pixels.

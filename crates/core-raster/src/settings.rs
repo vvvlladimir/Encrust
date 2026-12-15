@@ -60,7 +60,7 @@ pub struct Grey {
     pub range: GreyRange,
     /// How many greys to round to, white included, or `None` to keep all 255.
     pub levels: Option<NonZeroU8>,
-    /// How a surface facing the film is dimmed between layers, or `None` to leave it stepped.
+    /// How a surface facing the plate is dimmed between layers, or `None` to leave it stepped.
     pub layer_steps: Option<LayerSteps>,
 }
 

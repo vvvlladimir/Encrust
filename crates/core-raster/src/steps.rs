@@ -12,7 +12,7 @@ pub(crate) const HELD_MARGIN_MM: f32 = 0.2;
 pub(crate) const HELD_FADE_MM: f32 = 0.1;
 
 /// What dimming the step between two layers needs of the resin; see
-/// `docs/decisions/0494-a-step-between-layers-is-dimmed-where-it-faces-the-film.md`.
+/// `docs/decisions/0494-a-step-between-layers-is-dimmed-where-it-faces-the-plate.md`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LayerSteps {
     /// Light penetration depth `Dp` of the resin's working curve, mm.
@@ -38,7 +38,7 @@ pub(crate) struct LayerShade {
 
 impl LayerShade {
     /// One pixel's grey from its coverage on every plane, lowest first, `lead` the middle one:
-    /// a surface facing the film is dimmed, less by the share `held`; the rest keeps the middle.
+    /// a surface facing the plate is dimmed, less by the share `held`; the rest keeps the middle.
     pub(crate) fn grey(&self, coverage: &[u8], lead: usize, held: u8) -> u8 {
         if coverage.iter().all(|&value| value == coverage[lead]) {
             return coverage[lead];
@@ -117,7 +117,7 @@ mod tests {
     }
 
     #[test]
-    fn a_surface_facing_the_film_is_dimmed_by_how_little_of_the_layer_it_fills() {
+    fn a_surface_facing_the_plate_is_dimmed_by_how_little_of_the_layer_it_fills() {
         // Lit on the top two of five planes: two fifths of the layer, film side.
         let grey = shade().grey(&[0, 0, 0, 255, 255], 2, 0);
         let expected = (255.0 * dose(passed(), 0.4)).round() as u8;
@@ -129,7 +129,7 @@ mod tests {
     }
 
     #[test]
-    fn a_surface_facing_the_plate_keeps_the_middle_plane() {
+    fn a_surface_facing_the_film_keeps_the_middle_plane() {
         assert_eq!(shade().grey(&[255, 255, 0, 0, 0], 2, 0), 0);
         assert_eq!(shade().grey(&[255, 255, 255, 0, 0], 2, 0), 255);
     }
