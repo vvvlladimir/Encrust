@@ -65,10 +65,17 @@ fn models_of(project: &Project, plate: u32, seed: &Seed) -> Vec<Model> {
     .collect()
 }
 
-/// Opens a project to stage its plates from.
+/// Opens a project to stage its plates from, warning where a newer Encrust saved it.
 pub fn open(path: &Path) -> Result<Project> {
-    crate::spent::timed("project:read", || load(path))
-        .with_context(|| format!("cannot open the project {}", path.display()))
+    let project = crate::spent::timed("project:read", || load(path))
+        .with_context(|| format!("cannot open the project {}", path.display()))?;
+    if let Some(release) = project.manifest.newer_release() {
+        eprintln!(
+            "warning: {} was saved by Encrust {release}, which is newer: what this version does not know is left out",
+            path.display()
+        );
+    }
+    Ok(project)
 }
 
 /// The plate each of `paths` was left on, laid on one in the order given, the first's settings

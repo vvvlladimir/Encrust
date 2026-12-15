@@ -581,6 +581,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0493](0493-a-plane-cut-stands-at-any-angle.md) | Stand a plane cut at any angle, by its normal or through three points | Proposed |
 | [0494](0494-a-step-between-layers-is-dimmed-where-it-faces-the-plate.md) | Dim a step between layers where the surface faces the plate | Proposed |
 | [0495](0495-a-printer-writing-svgx-takes-masks-without-grey.md) | A printer writing `.svgx` takes masks without grey | Proposed |
+| [0496](0496-a-project-names-the-oldest-format-that-reads-it.md) | A project names the oldest format that reads it | Proposed |
 
 ### Replaced outright
 

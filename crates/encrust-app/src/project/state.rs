@@ -75,6 +75,7 @@ fn project_of(
     let settings = ToolSettings::of(tools, slicing);
     let manifest = Manifest {
         version: VERSION,
+        written_by: None,
         printer: slicing
             .printer_id
             .clone()

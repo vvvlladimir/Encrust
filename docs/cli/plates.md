@@ -60,7 +60,8 @@ A project saved by the window slices its models as they were saved: the file hol
 shells and its support trees, and nothing is built again (ADR 0191). A flag that shapes a
 model — `--hollow`, `--supports`, `--rotate`, `--cut`, `--mirror`, `--arrange` and the rest —
 is made as the same edit of every object of the plate, or of those `--only` names, and
-`--project-out` writes the plate they leave (ADR 0458); `--prepare`, `--recipe`, Check's
+`--project-out` writes the plate they leave (ADR 0458), but never over a project a newer
+Encrust saved (ADR 0496); `--prepare`, `--recipe`, Check's
 answers, `--combine` and the island flags, which a project slices as saved, are refused.
 `--printer` and `--resin` replace the project's own. It keeps no print
 settings (ADR 0380): they are the printer's and resin's, under `--layer-height`,

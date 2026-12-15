@@ -2467,6 +2467,10 @@ project-save-and-open = Save and open the other project
 project-open-without-saving = Open the other project without saving
 project-cannot-open = cannot open the project { $path }
 project-opened-note = Opened { $path }; { $note }
+# $release is the version number of the newer Encrust, such as 0.12.0.
+project-opened-newer = The project { $path } was saved by a newer version, Encrust { $release }: settings this version does not know are left out, and Save asks for a new name.
+# $release is the version number of the newer Encrust, such as 0.12.0.
+project-save-newer = The project { $path } was saved by a newer version, Encrust { $release }, and is not overwritten: choose a new name for the plate.
 project-cannot-draw = cannot draw the project's picture
 project-cannot-write = cannot write the project { $path }
 project-unsaved = This plate has changes that are not in a project file.

@@ -10,7 +10,7 @@ pub mod state;
 use std::path::PathBuf;
 
 use anyhow::Context as _;
-use core_engine::project::{EXTENSION, Project, ProjectError, digest, load, read_from};
+use core_engine::project::{EXTENSION, Project, ProjectError, digest, load, newer_at, read_from};
 
 use crate::files::{self, Handed, Wanted};
 use crate::i18n::tr;
@@ -148,6 +148,14 @@ fn read_in(window: &mut Window, file: &Handed) -> Option<Option<Vec<u8>>> {
         read,
     )?;
     let preview = project.preview.take();
+    // Before the plate is applied, so a note or failure of what follows stands over it.
+    if let Some(release) = project.manifest.newer_release() {
+        window.machine.status = Status::Info(tr!(
+            "project-opened-newer",
+            path = path.display().to_string(),
+            release = release
+        ));
+    }
 
     let printer_before = window.machine.slicing.printer_id.clone();
     let not_here = state::apply(
@@ -222,12 +230,23 @@ pub fn unsaved(window: &Window) -> Option<(Project, u64)> {
     (window.doc.project.saved != Some(digest)).then_some((project, digest))
 }
 
-/// Writes over the file the plate came from, or asks for a name when it came from none.
+/// Writes over the file the plate came from, or asks for a name when it came from none or
+/// from a newer Encrust, whose file would lose what this one does not know.
 /// Answers whether the plate is on disk afterwards.
 pub fn save_open(window: &mut Window) -> bool {
-    match window.doc.project.path.clone() {
-        Some(path) => write(window, path),
-        None => save_dialog(window),
+    let Some(path) = window.doc.project.path.clone() else {
+        return save_dialog(window);
+    };
+    match newer_at(&path) {
+        Some(release) => {
+            window.machine.status = Status::Info(tr!(
+                "project-save-newer",
+                path = path.display().to_string(),
+                release = release
+            ));
+            save_dialog(window)
+        }
+        None => write(window, path),
     }
 }
 

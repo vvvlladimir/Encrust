@@ -92,6 +92,7 @@ fn project() -> Project {
     Project {
         manifest: Manifest {
             version: VERSION,
+            written_by: None,
             printer: Some(SATURN.to_owned()),
             resin: Some(GREY.to_owned()),
             slicing: SlicingState {
