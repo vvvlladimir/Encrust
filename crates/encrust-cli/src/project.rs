@@ -241,7 +241,7 @@ pub(crate) fn stage(
             .collect(),
         models: built.models,
         cutting: cutting_of(job, material.layer_height_mm, &material.compensation, false),
-        panel: overrides_of(&job.raster, material.edges),
+        panel: overrides_of(&job.raster, &material),
         exposure: ExposurePlan::new(job.slicing.exposure_at.clone()),
         printer: Some(built.printer),
         material,

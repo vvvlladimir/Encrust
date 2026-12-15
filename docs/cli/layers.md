@@ -1,4 +1,4 @@
-# Exposure bands, adaptive layers and islands
+# Exposure bands, adaptive layers, layer steps and islands
 
 Part of [the command line](../cli.md).
 
@@ -22,6 +22,16 @@ run can reach, and the run says so.
 ```sh
 encrust slice model.stl \
   --profile my-printer.toml --adaptive --cusp 0.03 --min-layer-height 0.025 -o model.goo
+```
+
+The step between layers dimmed on a surface facing the film: each layer is cut at five
+planes, and an overhang's edge pixel takes the dose that cures the share of the layer it
+fills, by the resin's `penetration_depth_mm` or 0.10 mm. Tops keep their steps. It needs an
+anti-aliased edge and a printer that takes grey (ADR 0494):
+
+```sh
+encrust slice model.stl \
+  --printer elegoo-saturn-4-ultra --smooth-layer-steps -o model.goo
 ```
 
 Every island taken out of the file, and nothing that stood on one: what stood on it is

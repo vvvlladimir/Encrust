@@ -72,6 +72,24 @@ fn a_union_covers_the_whole_panel_however_the_runs_line_up() {
 }
 
 #[test]
+fn merged_layers_hand_each_pixel_every_value_in_the_order_given() {
+    let a = runs_of(5, &[(2, 10), (3, 20)]);
+    let b = runs_of(5, &[(1, 1), (4, 2)]);
+    let c = runs_of(5, &[(4, 0), (1, 100)]);
+    let merged = LayerRuns::merged(&[a, b, c], |values| values[0] + values[1] + values[2] / 10)
+        .expect("three layers of one size");
+    assert_eq!(merged.to_mask().pixels(), &[11, 12, 22, 22, 32]);
+}
+
+#[test]
+fn layers_of_different_sizes_do_not_merge() {
+    let narrow = runs_of(4, &[(4, 0)]);
+    let wide = runs_of(5, &[(5, 0)]);
+    assert!(LayerRuns::merged(&[narrow, wide], |values| values[0]).is_none());
+    assert!(LayerRuns::merged(&[], |_| 0).is_none());
+}
+
+#[test]
 fn a_layer_nobody_wrote_to_is_one_dark_run() {
     let layer = LayerRuns::builder(4, 2).finish();
     assert_eq!(

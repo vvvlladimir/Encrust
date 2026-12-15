@@ -431,7 +431,7 @@ pub(crate) fn staged(
         printer: chosen.printer.clone(),
         material: chosen.material.clone(),
         cutting: cutting_of(job, layer_height, &chosen.material.compensation, talk),
-        panel: overrides_of(&job.raster, chosen.material.edges),
+        panel: overrides_of(&job.raster, &chosen.material),
         exposure: ExposurePlan::new(job.slicing.exposure_at.clone()),
         remove_islands: job.raster.remove_islands,
         hanging_passes: job.raster.hanging_passes,

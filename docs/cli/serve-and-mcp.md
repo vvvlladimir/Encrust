@@ -93,7 +93,7 @@ object's own frame, carried there by the latest check's `frame`, and checks with
 `set_shape` — scale, combine with other models, label in a font, cut with a sized joint or
 upright, split, part off, arrange, mirror, move, copies, a mirrored copy, a grid, relief —
 `set_repair` — the repair, its seam, shell and weld limits, faces flipped or dropped and shells dropped by number, bridges —
-and `set_slicing` — layer height, adaptive layers, exposure bands, anti-aliasing, greys, blur,
+and `set_slicing` — layer height, adaptive layers, exposure bands, anti-aliasing, greys, blur, layer steps,
 islands removed, and `print`, exposure, motion and waits over the resin's — reach the rest of
 the command line's flags; `fix_issues` runs Check's answers as `--support-islands`,
 `--drill-cups` and `--hold-necks`, last, on the `objects` it names by `--only`; `plate_jobs` lays two jobs or more, each as its latest

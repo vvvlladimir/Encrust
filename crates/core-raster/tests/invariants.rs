@@ -39,6 +39,7 @@ fn square(centre: Vec2, half: f32) -> Layer {
             Winding::Outer,
         )],
         extra: Vec::new(),
+        thickness_mm: 0.0,
     }
 }
 
@@ -71,6 +72,7 @@ fn quarter_turn(layer: &Layer) -> Layer {
             })
             .collect(),
         extra: Vec::new(),
+        thickness_mm: 0.0,
     }
 }
 

@@ -62,6 +62,7 @@ fn panel() -> RasterSettings {
             grey_levels: None,
             grey_range: None,
             blur_px: 0,
+            layer_steps: None,
         },
     )
 }
@@ -509,6 +510,7 @@ fn rounding_the_greys_still_writes_the_stack() {
             grey_levels: NonZeroU8::new(8),
             grey_range: Some(GreyRange { min: 16, max: 240 }),
             blur_px: 1,
+            layer_steps: None,
         },
     );
     let mesh = on_the_plate();

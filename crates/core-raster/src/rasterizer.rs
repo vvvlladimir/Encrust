@@ -7,6 +7,7 @@ use crate::area::add_edge_row;
 use crate::pixels::PixelSpace;
 use crate::runs::{LayerRuns, RunsBuilder};
 use crate::scanline::{Deltas, Edge, Sweep, add_span_binary, edges_of, emit_row, shade};
+use crate::steps::LayerShade;
 use crate::{Grey, RasterError, RasterSettings, Rastered, Shading};
 
 /// Converts the contours of one layer into an exposure mask.
@@ -23,34 +24,70 @@ impl Rasterizer for ScanlineRasterizer {
     fn rasterize(&self, layer: &Layer, settings: &RasterSettings) -> Result<Rastered, RasterError> {
         settings.validate()?;
 
-        // A blur fades the exact coverage, so the range and the ladder wait until after it;
-        // see `docs/decisions/0117`.
+        // A blur fades the exact coverage and a step mixes the planes' coverage, so the range
+        // and the ladder wait until after both; see `docs/decisions/0117`.
         let blur_px = match settings.shading {
             Shading::Coverage => settings.blur_px,
             Shading::Binary => 0,
         };
+        let shade = settings
+            .grey
+            .layer_steps
+            .filter(|_| settings.smooths_layer_steps())
+            .filter(|_| !layer.extra.is_empty() && layer.thickness_mm > 0.0)
+            .map(|steps| steps.of_layer(layer.thickness_mm));
+        let linear = blur_px > 0 || shade.is_some();
         let planes = RasterSettings {
-            grey: if blur_px == 0 {
-                settings.grey
-            } else {
+            grey: if linear {
                 Grey::default()
+            } else {
+                settings.grey
             },
             ..*settings
         };
 
-        let mut rastered = one_plane(&layer.contours, &planes);
-        // Each extra plane is filled on its own and the brighter pixel kept, because
-        // adding their windings would call a wall covered twice fully exposed; see
-        // `docs/decisions/0114`.
-        for contours in &layer.extra {
-            let plane = one_plane(contours, &planes);
-            rastered.runs = rastered.runs.brightest_of(&plane.runs);
-            rastered.overflow_px = rastered.overflow_px.max(plane.overflow_px);
-        }
+        let mut rastered = match shade {
+            Some(shade) => stepped(layer, &planes, &shade),
+            None => united(layer, &planes),
+        };
         if blur_px > 0 {
-            rastered.runs = graded(&rastered.runs.blurred(blur_px), settings.grey);
+            rastered.runs = rastered.runs.blurred(blur_px);
+        }
+        if linear {
+            rastered.runs = graded(&rastered.runs, settings.grey);
         }
         Ok(rastered)
+    }
+}
+
+/// Every plane of the layer filled on its own and the brighter pixel kept, because adding
+/// their windings would call a wall covered twice fully exposed; see `docs/decisions/0114`.
+fn united(layer: &Layer, settings: &RasterSettings) -> Rastered {
+    let mut rastered = one_plane(&layer.contours, settings);
+    for contours in &layer.extra {
+        let plane = one_plane(contours, settings);
+        rastered.runs = rastered.runs.brightest_of(&plane.runs);
+        rastered.overflow_px = rastered.overflow_px.max(plane.overflow_px);
+    }
+    rastered
+}
+
+/// Every plane of the layer filled on its own, a surface facing the film dimmed by how
+/// little of the layer it fills; see `docs/decisions/0494`.
+fn stepped(layer: &Layer, settings: &RasterSettings, shade: &LayerShade) -> Rastered {
+    let (contours, lead) = layer.planes_lowest_first();
+    let planes: Vec<Rastered> = contours
+        .iter()
+        .map(|contours| one_plane(contours, settings))
+        .collect();
+    let overflow_px = planes
+        .iter()
+        .map(|plane| plane.overflow_px)
+        .fold(0.0, f32::max);
+    let runs: Vec<LayerRuns> = planes.into_iter().map(|plane| plane.runs).collect();
+    match LayerRuns::merged(&runs, |coverage| shade.grey(coverage, lead)) {
+        Some(runs) => Rastered { runs, overflow_px },
+        None => united(layer, settings),
     }
 }
 

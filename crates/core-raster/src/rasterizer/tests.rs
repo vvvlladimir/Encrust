@@ -27,6 +27,7 @@ fn layer_of(points: Vec<Vec2>) -> Layer {
         z: 0.5,
         contours: vec![Contour::new(points, Winding::Outer)],
         extra: Vec::new(),
+        thickness_mm: 0.0,
     }
 }
 
@@ -203,7 +204,7 @@ fn a_blurred_edge_fades_either_side_of_where_it_was() {
 fn the_range_lifts_a_blurred_edge_after_the_fade() {
     let grey = Grey {
         range: GreyRange { min: 127, max: 255 },
-        levels: None,
+        ..Grey::default()
     };
     let row = blurred(grey, Shading::Coverage).pixels()[3 * 10..4 * 10].to_vec();
     assert_eq!(

@@ -43,6 +43,7 @@ fn polygon(centre: Vec2, radius: f32, points: usize) -> (Layer, f32) {
             z: 1.0,
             contours: vec![Contour::new(ring, Winding::Outer)],
             extra: Vec::new(),
+            thickness_mm: 0.0,
         },
         area,
     )
@@ -115,6 +116,7 @@ fn exact_area_coverage_is_accurate_in_both_directions() {
             Winding::Outer,
         )],
         extra: Vec::new(),
+        thickness_mm: 0.0,
     };
     // Half of a 12 mm by 0.37 mm rectangle.
     let expected = 0.5 * 12.0 * 0.37;
@@ -159,6 +161,7 @@ fn two_overlapping_bodies_expose_their_union_not_their_difference() {
         z: 1.0,
         contours: vec![left.contours[0].clone(), right.contours[0].clone()],
         extra: Vec::new(),
+        thickness_mm: 0.0,
     };
 
     let found = exposed_mm2(&mask(&both, Shading::default()));
@@ -189,6 +192,7 @@ fn the_mask_starts_at_the_near_corner_of_the_plate() {
             Winding::Outer,
         )],
         extra: Vec::new(),
+        thickness_mm: 0.0,
     };
     let mask = mask(&layer, Shading::default());
 
@@ -208,7 +212,7 @@ fn no_edge_pixel_is_written_dimmer_than_the_range() {
         &layer,
         Grey {
             range: GreyRange { min: 127, max: 255 },
-            levels: None,
+            ..Grey::default()
         },
     );
     let plain = mask(&layer, Shading::Coverage);

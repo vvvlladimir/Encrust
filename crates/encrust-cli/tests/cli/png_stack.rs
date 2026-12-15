@@ -157,6 +157,43 @@ fn the_resins_edge_smoothing_is_taken_unless_a_flag_says_otherwise() {
 }
 
 #[test]
+fn smoothing_layer_steps_is_asked_by_its_flag_and_needs_grey() {
+    let path = write_box_stl("raster-layer-steps", 10.0, 12, 0);
+    let shading = |name: &str, flags: &[&str]| -> String {
+        let out = output_dir(name);
+        let panel = test_panel();
+        let mut args = vec![
+            path.to_str().unwrap(),
+            "--profile",
+            panel.to_str().unwrap(),
+            "--layer-height",
+            "5",
+            "-o",
+            out.to_str().unwrap(),
+        ];
+        args.extend(flags);
+        field(&stdout(&slice(&args)), "shading").to_owned()
+    };
+
+    assert!(
+        !shading("layer-steps-off", &[]).contains("layer steps"),
+        "off unless asked"
+    );
+    assert!(
+        shading("layer-steps-on", &["--smooth-layer-steps"]).contains("layer steps dimmed"),
+        "--smooth-layer-steps dims them"
+    );
+    assert_eq!(
+        shading(
+            "layer-steps-binary",
+            &["--smooth-layer-steps", "--no-anti-alias"]
+        ),
+        "binary, no intermediate grey",
+        "a step is dimmed only in grey"
+    );
+}
+
+#[test]
 fn a_blur_widens_the_grey_at_every_edge() {
     let path = write_box_stl("raster-blur", 10.0, 12, 0);
     let grey_pixels = |name: &str, blur: &str| {

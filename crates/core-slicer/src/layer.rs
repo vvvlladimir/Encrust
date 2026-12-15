@@ -9,9 +9,12 @@ pub struct Layer {
     /// build plate.
     pub z: Scalar,
     pub contours: Vec<Contour>,
-    /// Contours of the other planes sampled inside this layer's band, when more than one was asked
-    /// for. Only a rasteriser reads them, as a union with `contours`; see `docs/design/slicing.md`.
+    /// Contours of the other planes sampled inside this layer's band, lowest first, when more
+    /// than one was asked for. Only a rasteriser reads them; see `docs/design/slicing.md`.
     pub extra: Vec<Vec<Contour>>,
+    /// Thickness of the layer whose band the planes split, millimetres; `0` where one plane
+    /// was cut.
+    pub thickness_mm: Scalar,
 }
 
 impl Layer {
@@ -20,11 +23,26 @@ impl Layer {
             z,
             contours,
             extra: Vec::new(),
+            thickness_mm: 0.0,
         }
     }
 
     pub fn empty(z: Scalar) -> Self {
         Self::new(z, Vec::new())
+    }
+
+    /// Every plane sampled inside the band, lowest first, and where `contours` stands among
+    /// them: the middle, or just under it for an even count, as `Windows` lays them out.
+    pub fn planes_lowest_first(&self) -> (Vec<&[Contour]>, usize) {
+        let lead = self.extra.len() / 2;
+        let (below, above) = self.extra.split_at(lead);
+        let planes = below
+            .iter()
+            .map(Vec::as_slice)
+            .chain(std::iter::once(self.contours.as_slice()))
+            .chain(above.iter().map(Vec::as_slice))
+            .collect();
+        (planes, lead)
     }
 
     /// Whether no plane sampled inside this layer's band found anything.

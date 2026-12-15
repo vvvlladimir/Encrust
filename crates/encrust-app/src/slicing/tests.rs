@@ -276,6 +276,20 @@ fn anti_aliasing_decides_the_shading() {
 }
 
 #[test]
+fn smoothing_layer_steps_cuts_every_layer_at_five_planes() {
+    let mut slicing = with_printer();
+    assert_eq!(slicing.cutting().samples, core_slicer::ONE_SAMPLE);
+    slicing.edges.smooth_layer_steps = true;
+    assert_eq!(slicing.cutting().samples, core_raster::STEP_SAMPLES);
+    slicing.edges.anti_alias = false;
+    assert_eq!(
+        slicing.cutting().samples,
+        core_slicer::ONE_SAMPLE,
+        "a binary mask has no grey to dim a step with"
+    );
+}
+
+#[test]
 fn a_finished_job_names_the_file_and_a_failed_one_shows_red() {
     let resin = MaterialProfile::default();
     let written = report(

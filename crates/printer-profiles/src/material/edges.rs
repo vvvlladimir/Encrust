@@ -13,6 +13,9 @@ pub struct EdgeSmoothing {
     pub grey_levels: Option<NonZeroU8>,
     /// Radius an anti-aliased edge is faded over, px; `0` leaves it sharp.
     pub blur_px: u8,
+    /// Edge pixels of a surface facing the film are also dimmed by how little of the layer's
+    /// thickness it fills, so a shallow slope fades between layers; see `docs/decisions/0494`.
+    pub smooth_layer_steps: bool,
 }
 
 impl Default for EdgeSmoothing {
@@ -21,6 +24,7 @@ impl Default for EdgeSmoothing {
             anti_alias: true,
             grey_levels: None,
             blur_px: 0,
+            smooth_layer_steps: false,
         }
     }
 }

@@ -177,7 +177,14 @@ fn describe_shading(settings: &RasterSettings) -> String {
         0 => String::new(),
         radius => format!(", blurred {radius} px"),
     };
-    format!("coverage, exact pixel area, {levels}{range}{blur}")
+    let steps = match settings.grey.layer_steps {
+        Some(steps) => format!(
+            ", layer steps dimmed facing the film at Dp {} mm",
+            steps.penetration_depth_mm
+        ),
+        None => String::new(),
+    };
+    format!("coverage, exact pixel area, {levels}{range}{blur}{steps}")
 }
 
 /// `--grey-range`, as `MIN..MAX`.

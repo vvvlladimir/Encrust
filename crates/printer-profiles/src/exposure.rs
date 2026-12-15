@@ -2,6 +2,14 @@
 /// 0.05 to 0.15 mm a pigmented 405 nm resin shows; see `docs/decisions/0143`.
 pub const ASSUMED_PENETRATION_DEPTH_MM: f32 = 0.10;
 
+/// The penetration depth a resin stated, or the assumed one where it stated none that is
+/// positive, mm.
+pub fn penetration_depth_or_assumed_mm(stated_mm: Option<f32>) -> f32 {
+    stated_mm
+        .filter(|depth| *depth > 0.0)
+        .unwrap_or(ASSUMED_PENETRATION_DEPTH_MM)
+}
+
 /// What a layer of `thickness_mm` needs, from the `exposure_s` a resin was measured at
 /// `measured_at_mm`, along its Jacobs working curve (`docs/decisions/0143`).
 pub fn exposure_for_mm(
@@ -13,9 +21,7 @@ pub fn exposure_for_mm(
     if measured_at_mm <= 0.0 || (thickness_mm - measured_at_mm).abs() < 1e-4 {
         return exposure_s;
     }
-    let depth = penetration_depth_mm
-        .filter(|depth| *depth > 0.0)
-        .unwrap_or(ASSUMED_PENETRATION_DEPTH_MM);
+    let depth = penetration_depth_or_assumed_mm(penetration_depth_mm);
     exposure_s * ((thickness_mm - measured_at_mm) / depth).exp()
 }
 

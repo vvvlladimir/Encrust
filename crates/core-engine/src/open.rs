@@ -83,7 +83,7 @@ pub fn open_plate_of(
     Ok(Plate {
         models,
         printer: machine.printer.clone(),
-        panel: PanelOverrides::from(material.edges),
+        panel: PanelOverrides::of(material.edges, &material),
         cutting: Cutting {
             layer_height_mm: material.layer_height_mm,
             adaptive: None,

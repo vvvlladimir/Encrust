@@ -223,19 +223,25 @@ fn cut_without_a_container(
     stop: &Stop,
 ) -> Result<(SliceReport, Option<RasterReport>)> {
     let material = &staged.material;
-    let cutting = &staged.cutting;
+    let panel = staged
+        .printer
+        .as_ref()
+        .map(|profile| raster_settings(profile, staged.panel));
+    let cutting = match &panel {
+        Some(panel) => staged.cutting.sampled_for(panel),
+        None => staged.cutting,
+    };
     let baked = bake(&staged.models, &cutting.compensation).context("nothing to slice")?;
-    let windows = cut(&baked, cutting)?;
+    let windows = cut(&baked, &cutting)?;
     let solid = &baked.solid;
     let mut slice = report_of(solid, &windows, staged.drainage, material);
 
-    let Some(profile) = staged.printer.as_ref() else {
+    let Some(settings) = panel else {
         tracing::warn!("rasterisation needs --profile to know the panel; nothing was written");
         measure(solid, &windows, &mut slice, stop)?;
         return Ok((slice, None));
     };
 
-    let settings = raster_settings(profile, staged.panel);
     settings
         .validate()
         .context("the panel cannot produce a usable mask")?;
@@ -313,11 +319,12 @@ pub fn warn_if_grey_ignored(args: &RasterArgs, printer: Option<&PrinterProfile>)
     let asks_grey = args.anti_alias
         || args.grey_levels.is_some()
         || args.grey_range.is_some()
-        || args.blur.is_some_and(|blur| blur != 0);
+        || args.blur.is_some_and(|blur| blur != 0)
+        || args.smooth_layer_steps;
     if let Some(printer) = printer.filter(|printer| asks_grey && printer.display.binary_only) {
         tracing::warn!(
-            "{} takes masks without grey, so --anti-alias, --grey-levels, --grey-range and \
-             --blur change nothing",
+            "{} takes masks without grey, so --anti-alias, --grey-levels, --grey-range, \
+             --blur and --smooth-layer-steps change nothing",
             printer.name
         );
     }
@@ -325,15 +332,18 @@ pub fn warn_if_grey_ignored(args: &RasterArgs, printer: Option<&PrinterProfile>)
 
 /// What the command line sets over the resin's edge smoothing and the panel the printer
 /// profile describes.
-pub fn overrides_of(args: &RasterArgs, resin: EdgeSmoothing) -> PanelOverrides {
+pub fn overrides_of(args: &RasterArgs, resin: &MaterialProfile) -> PanelOverrides {
+    let stated = resin.edges;
     let edges = EdgeSmoothing {
-        anti_alias: (resin.anti_alias || args.anti_alias) && !args.no_anti_alias,
-        grey_levels: args.grey_levels.or(resin.grey_levels),
-        blur_px: args.blur.unwrap_or(resin.blur_px),
+        anti_alias: (stated.anti_alias || args.anti_alias) && !args.no_anti_alias,
+        grey_levels: args.grey_levels.or(stated.grey_levels),
+        blur_px: args.blur.unwrap_or(stated.blur_px),
+        smooth_layer_steps: (stated.smooth_layer_steps || args.smooth_layer_steps)
+            && !args.no_smooth_layer_steps,
     };
     PanelOverrides {
         grey_range: args.grey_range,
-        ..PanelOverrides::from(edges)
+        ..PanelOverrides::of(edges, resin)
     }
 }
 

@@ -1,7 +1,9 @@
 use std::num::NonZeroU8;
 
-use core_raster::{Grey, GreyRange, PixelPitch, RasterSettings, Shading};
-use printer_profiles::{EdgeSmoothing, Mirror, PrinterProfile};
+use core_raster::{Grey, GreyRange, LayerSteps, PixelPitch, RasterSettings, Shading};
+use printer_profiles::{
+    EdgeSmoothing, MaterialProfile, Mirror, PrinterProfile, penetration_depth_or_assumed_mm,
+};
 
 use crate::format::SlicedFormat;
 
@@ -15,10 +17,13 @@ pub struct PanelOverrides {
     pub grey_range: Option<GreyRange>,
     /// Radius an edge is faded over, pixels; `0` leaves it sharp.
     pub blur_px: u8,
+    /// How a step between layers is dimmed, or `None` to leave it stepped.
+    pub layer_steps: Option<LayerSteps>,
 }
 
-impl From<EdgeSmoothing> for PanelOverrides {
-    fn from(edges: EdgeSmoothing) -> Self {
+impl PanelOverrides {
+    /// What `edges` ask of a panel exposing `resin`, whose working curve dims a step.
+    pub fn of(edges: EdgeSmoothing, resin: &MaterialProfile) -> Self {
         Self {
             shading: if edges.anti_alias {
                 Shading::Coverage
@@ -28,6 +33,9 @@ impl From<EdgeSmoothing> for PanelOverrides {
             grey_levels: edges.grey_levels,
             grey_range: None,
             blur_px: edges.blur_px,
+            layer_steps: edges.smooth_layer_steps.then(|| LayerSteps {
+                penetration_depth_mm: penetration_depth_or_assumed_mm(resin.penetration_depth_mm),
+            }),
         }
     }
 }
@@ -54,6 +62,7 @@ pub fn raster_settings(printer: &PrinterProfile, overrides: PanelOverrides) -> R
                 max: printer.display.grey_max,
             }),
             levels: overrides.grey_levels,
+            layer_steps: overrides.layer_steps,
         },
         blur_px: overrides.blur_px,
     }

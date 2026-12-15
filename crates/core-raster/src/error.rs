@@ -12,4 +12,7 @@ pub enum RasterError {
 
     #[error("the grey range starts at {min}, above its top of {max}")]
     InvertedGreyRange { min: u8, max: u8 },
+
+    #[error("the resin's penetration depth must be greater than zero, got {0} mm")]
+    NonPositivePenetrationDepth(f32),
 }

@@ -37,15 +37,25 @@ pub fn rows(ui: &mut egui::Ui, edges: &mut EdgeSmoothing) {
         if let Some(picked) = looks(ui, look) {
             picked.apply(edges);
         }
-        return;
+    } else {
+        switch(ui, &mut edges.anti_alias, &tr!("layers-anti-aliased"));
+        if edges.anti_alias {
+            nested(ui, |ui| {
+                grey_levels(ui, &mut edges.grey_levels);
+                blur_row(ui, &mut edges.blur_px);
+            });
+        }
     }
-    switch(ui, &mut edges.anti_alias, &tr!("layers-anti-aliased"));
     if edges.anti_alias {
-        nested(ui, |ui| {
-            grey_levels(ui, &mut edges.grey_levels);
-            blur_row(ui, &mut edges.blur_px);
-        });
+        layer_steps_row(ui, &mut edges.smooth_layer_steps);
     }
+}
+
+/// Whether a surface facing the film also fades between layers; it needs grey, so only an
+/// anti-aliased edge offers it.
+fn layer_steps_row(ui: &mut egui::Ui, on: &mut bool) {
+    switch(ui, on, &tr!("layers-smooth-steps"));
+    describe(ui, &tr!("layers-smooth-steps-note"));
 }
 
 /// The greys and blur an edge takes, in a few words for a heading.
@@ -206,6 +216,16 @@ mod tests {
             edges.blur_px, SOFT_BLUR_PX,
             "the soft blur waits to be turned on again"
         );
+    }
+
+    #[test]
+    fn smoothing_layer_steps_leaves_the_look_as_it_was() {
+        let mut edges = EdgeSmoothing::default();
+        Look::Soft.apply(&mut edges);
+        edges.smooth_layer_steps = true;
+        assert_eq!(Look::of(&edges), Some(Look::Soft));
+        Look::Sharp.apply(&mut edges);
+        assert!(edges.smooth_layer_steps, "a look does not turn it off");
     }
 
     #[test]

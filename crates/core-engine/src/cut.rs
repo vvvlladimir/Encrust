@@ -1,6 +1,7 @@
 use std::num::NonZeroU8;
 
 use core_geometry::Scalar;
+use core_raster::{RasterSettings, STEP_SAMPLES};
 use core_slicer::{
     AdaptiveSettings, ONE_SAMPLE, SliceSettings, WINDOW_LAYERS, Windows, adaptive_plan_under,
 };
@@ -26,6 +27,19 @@ pub struct Cutting {
 }
 
 impl Cutting {
+    /// The same cut with as many planes a layer as `panel` reads: a step between layers is
+    /// dimmed from `STEP_SAMPLES` of them (ADR 0494).
+    #[must_use]
+    pub fn sampled_for(self, panel: &RasterSettings) -> Self {
+        if !panel.smooths_layer_steps() {
+            return self;
+        }
+        Self {
+            samples: self.samples.max(STEP_SAMPLES),
+            ..self
+        }
+    }
+
     /// One thickness throughout, sampled once a layer, with the resin correcting nothing.
     pub fn uniform(layer_height_mm: Scalar) -> Self {
         Self {

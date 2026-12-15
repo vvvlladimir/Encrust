@@ -148,10 +148,12 @@ impl Windows {
                 break;
             }
             let first = group.remove(0);
+            group.sort_unstable_by(|a, b| a.z.total_cmp(&b.z));
             folded.layers.push(Layer {
                 z: self.height_of(layer).unwrap_or(first.z),
                 contours: first.contours,
                 extra: group.into_iter().map(|plane| plane.contours).collect(),
+                thickness_mm: self.plan.thickness_of(layer).unwrap_or(0.0),
             });
         }
         folded
@@ -192,6 +194,34 @@ mod tests {
         assert!(
             (plane - 0.175).abs() < 1e-6,
             "layer 3 spans 0.15..0.2, so its one plane is 0.175, got {plane}"
+        );
+    }
+
+    #[test]
+    fn a_layers_planes_come_lowest_first_with_the_middle_one_leading() {
+        let ball = core_geometry::ball(core_geometry::Vec3::splat(5.0), 4.0, 32, 64);
+        let settings = SliceSettings {
+            layer_height: 0.5,
+            samples: NonZeroU8::new(5).expect("five is not zero"),
+        };
+        let windows = Windows::new(&ball, settings, WINDOW_LAYERS).expect("a ball slices");
+        // Layer 15 spans 8.5..9.0 mm, well up the ball, where each plane up is smaller.
+        let sliced = windows.cut(&ball, 15..16).expect("a ball slices");
+        let layer = &sliced.layers[0];
+        let (planes, lead) = layer.planes_lowest_first();
+        let areas: Vec<Scalar> = planes
+            .iter()
+            .map(|plane| plane.iter().map(crate::Contour::area).sum())
+            .collect();
+        assert!(
+            areas.windows(2).all(|pair| pair[0] > pair[1]),
+            "a ball narrows upwards, so the areas fall: {areas:?}"
+        );
+        assert_eq!(lead, 2, "the third of five planes is the middle one");
+        assert!(
+            (layer.thickness_mm - 0.5).abs() < 1e-6,
+            "the layer is 0.5 mm, got {}",
+            layer.thickness_mm
         );
     }
 

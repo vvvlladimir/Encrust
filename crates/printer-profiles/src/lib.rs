@@ -29,7 +29,9 @@ pub use catalogue::{
 pub use compensation::{Compensation, layer_time_between, shrink_pct_between};
 pub use error::ProfileError;
 pub use exchange::{check_import_file, unique_id};
-pub use exposure::{ASSUMED_PENETRATION_DEPTH_MM, exposure_for_mm};
+pub use exposure::{
+    ASSUMED_PENETRATION_DEPTH_MM, exposure_for_mm, penetration_depth_or_assumed_mm,
+};
 pub use foreign::ForeignResin;
 pub use front_edge::FrontEdge;
 pub use limits::{Limit, LimitBreach, PrinterLimits, SecondStageLimits, Stray};
