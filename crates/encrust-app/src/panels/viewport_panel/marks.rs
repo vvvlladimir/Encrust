@@ -4,7 +4,7 @@
 use core_geometry::Scalar;
 
 use super::{cut_loops, repair};
-use crate::camera::CameraTurn;
+use crate::camera::{CameraTurn, OrbitCamera};
 use crate::panels::{Window, section};
 use crate::workspace::Tool;
 
@@ -63,6 +63,11 @@ pub(super) fn fly_to_marked(ui: &egui::Ui, window: &mut Window, rect: egui::Rect
     let aspect = rect.width() / rect.height().max(1.0);
     let hidden = |eye, point| crate::pick::sight_blocked(scene, eye, point, shown);
     let to = window.view.camera.focusing(&spot, aspect, hidden);
+    fly(ui, window, to);
+}
+
+/// Flies the camera from where it stands to `to`, at once where motion is reduced.
+pub(super) fn fly(ui: &egui::Ui, window: &mut Window, to: OrbitCamera) {
     let now = ui.input(|input| input.time);
     let mut flight = CameraTurn::flight(window.view.camera, to, now);
     if crate::ui::theme::motion::reduced(ui.ctx()) {

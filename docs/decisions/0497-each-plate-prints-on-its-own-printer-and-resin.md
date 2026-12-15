@@ -35,10 +35,12 @@ and some users want every plate in view to move parts between them.
   nothing new.
 - **The overview is optional and off by default.** All plates side by side (P, View menu, a
   square at the plates' right from two plates on) lays every plate at its printer's size in
-  rows of ⌈√n⌉, so the whole stays near a square; the active plate stands where it always does.
-  Each plate carries its number and printer lying on it in the grid's grey. Plates beside it
-  are drawn muted and are never marked as past the build volume. A click on one brings it to
-  the front without moving the view, and a model dragged over one is set down on it.
+  plate-bar order, each in the middle of its cell, in the rows whose whole is nearest twice as
+  wide as deep, as a wide window sees it at a slant; the active plate stands where it always
+  does. Each plate carries its number, printer and resin lying on it in the grid's grey.
+  Plates beside it are drawn muted and are never marked as past the build volume. A click on
+  one brings it to the front without moving the view; a press on its number in the plate bar
+  flies the camera over it from where it stood. A model dragged over one is set down on it.
 
 ## Consequences
 

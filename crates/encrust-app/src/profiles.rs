@@ -187,6 +187,19 @@ pub fn follow_plate(window: &mut Window) {
 /// What each plate prints on, as its hover names it: the printer and resin of the ids it
 /// names, the ones in hand for the plate in front.
 pub fn plate_machines(window: &Window) -> Vec<String> {
+    let pair = |(printer, resin): (Option<String>, Option<String>)| {
+        let printer = printer.unwrap_or_else(|| tr!("plate-select-printer"));
+        match resin {
+            Some(resin) => tr!("name-and-detail", name = printer, detail = resin),
+            None => printer,
+        }
+    };
+    plate_machine_names(window).into_iter().map(pair).collect()
+}
+
+/// The names of the printer and resin each plate prints on, where it names one the catalogue
+/// has; the ones in hand for the plate in front.
+pub fn plate_machine_names(window: &Window) -> Vec<(Option<String>, Option<String>)> {
     let slicing = &window.machine.slicing;
     let catalogue = &slicing.catalogue;
     let active = window.doc.scene.active_plate() as usize;
@@ -199,20 +212,13 @@ pub fn plate_machines(window: &Window) -> Vec<String> {
         };
         Some(name)
     };
-    let pair = |printer: Option<String>, resin: Option<String>| {
-        let printer = printer.unwrap_or_else(|| tr!("plate-select-printer"));
-        match resin {
-            Some(resin) => tr!("name-and-detail", name = printer, detail = resin),
-            None => printer,
-        }
-    };
     (window.doc.scene.plates().iter().enumerate())
         .map(|(index, plate)| match index == active {
-            true => pair(
+            true => (
                 in_hand.clone(),
                 slicing.has_resin().then(|| slicing.resin_name()),
             ),
-            false => pair(
+            false => (
                 named(plate.printer.as_deref(), false),
                 named(plate.resin.as_deref(), true),
             ),

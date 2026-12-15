@@ -45,7 +45,7 @@ pub use settings::{import_dropped, import_profile};
 pub use slice::{slice_every_plate, slice_this_plate};
 pub use start::{open_recent, still_starting};
 pub use title_bar::{layers_and_exposure, open_machines, toggle_settings};
-pub use viewport_panel::{frame_view, set_orthographic, toggle_all_plates};
+pub use viewport_panel::{fly_to_front, frame_view, set_orthographic, toggle_all_plates};
 
 use egui::emath::TSTransform;
 use egui::{Align2, Id, Pos2, Rect, Sense, pos2, vec2};

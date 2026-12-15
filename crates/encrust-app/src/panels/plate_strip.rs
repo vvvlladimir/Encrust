@@ -11,6 +11,8 @@ pub struct Strip {
     pub added: bool,
     /// Every plate in view was turned on or off.
     pub overview: bool,
+    /// A plate was brought to the front by its square or by sending the picked models to it.
+    pub shown: bool,
 }
 
 /// The plate panel's head row, even for one plate: a numbered square a plate, its `machines`
@@ -32,6 +34,7 @@ pub fn ui(
     ui.horizontal(|ui| {
         let asked = squares(ui, scene, machines, max_w - toggle_w);
         strip.added = matches!(asked, Some((_, Asked::Add)));
+        strip.shown = matches!(asked, Some((_, Asked::Show | Asked::Gather)));
         if let Some((plate, asked)) = asked {
             apply(scene, plate, asked);
         }

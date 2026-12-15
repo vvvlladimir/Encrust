@@ -138,17 +138,52 @@ pub(crate) fn tags(window: &Window) -> Vec<Tag> {
     if laid.is_empty() {
         return Vec::new();
     }
-    let front = Tag {
+    let resins: Vec<Option<String>> = crate::profiles::plate_machine_names(window)
+        .into_iter()
+        .map(|(_, resin)| resin)
+        .collect();
+    let active = window.doc.scene.active_plate();
+    let front = Beside {
+        plate: active,
         offset: Vec3::ZERO,
         build: window.doc.plate.clone(),
-        number: (window.doc.scene.active_plate() + 1).to_string(),
     };
-    let others = laid.into_iter().map(|plate| Tag {
-        offset: plate.offset,
-        number: (plate.plate + 1).to_string(),
-        build: plate.build,
-    });
-    std::iter::once(front).chain(others).collect()
+    std::iter::once(front)
+        .chain(laid)
+        .map(|plate| Tag {
+            offset: plate.offset,
+            number: (plate.plate + 1).to_string(),
+            resin: resins.get(plate.plate as usize).cloned().flatten(),
+            build: plate.build,
+        })
+        .collect()
+}
+
+/// After the plate bar brought another plate to the front while `was` stood there: the view
+/// first held where it stood, then flown over the plate now in front, as it looks on it.
+pub fn fly_to_front(ui: &egui::Ui, window: &mut Window, was: u32) {
+    if let Some((held, to)) = flight_to_front(window, was) {
+        window.view.camera = held;
+        super::marks::fly(ui, window, to);
+    }
+}
+
+/// The camera holding the view on `was`, now beside the plate in front, and the camera over
+/// the middle of that plate; none while the overview is off.
+fn flight_to_front(window: &Window, was: u32) -> Option<(OrbitCamera, OrbitCamera)> {
+    let old = beside(window)
+        .into_iter()
+        .find(|plate| plate.plate == was)?;
+    let camera = window.view.camera;
+    let held = OrbitCamera {
+        target: camera.target + old.offset,
+        ..camera
+    };
+    let to = OrbitCamera {
+        target: window.doc.plate.center(),
+        ..camera
+    };
+    Some((held, to))
 }
 
 #[cfg(test)]

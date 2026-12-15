@@ -34,12 +34,17 @@ impl ViewportCallback {
     }
 }
 
-/// The number's line height as a share of the plate's shorter side, and the printer's.
+/// The number's line height as a share of the plate's shorter side, and the printer's and
+/// resin's.
 const NUMBER_SHARE: f32 = 0.4;
 const PRINTER_SHARE: f32 = 0.07;
 
+/// Where the lowest line stands from the front edge, and each line above it, in lines.
+const FRONT_LINE: f32 = 1.5;
+const LINE_PITCH: f32 = 1.4;
+
 impl ViewportCallback {
-    /// The same frame with each plate's number and printer lying on it in the grid's grey.
+    /// The same frame with each plate's number, printer and resin lying on it in the grid's grey.
     pub fn tagged(mut self, tags: &[Tag]) -> Self {
         for tag in tags {
             self.label.extend(tag_vertices(tag));
@@ -51,8 +56,8 @@ impl ViewportCallback {
     }
 }
 
-/// `tag`'s number over the middle of its plate and its printer near the front edge, both
-/// reading from the front.
+/// `tag`'s number over the middle of its plate, its printer near the front edge and its resin
+/// under that, all reading from the front.
 fn tag_vertices(tag: &Tag) -> Vec<LabelVertex> {
     let build = &tag.build;
     let turn = build.front_turn();
@@ -61,20 +66,28 @@ fn tag_vertices(tag: &Tag) -> Vec<LabelVertex> {
     let side_mm = build.x_mm.min(build.y_mm);
     let middle = tag.offset + build.center();
     let colour = theme::scene().grid_major;
-    let printer_mm = side_mm * PRINTER_SHARE;
+    let line_mm = side_mm * PRINTER_SHARE;
     let number = Placing {
-        middle: middle + away * printer_mm,
+        middle: middle + away * line_mm,
         rightward,
         away,
         height_mm: side_mm * NUMBER_SHARE,
     };
-    let printer = Placing {
-        middle: middle - away * (depth_mm / 2.0 - 1.5 * printer_mm),
-        height_mm: printer_mm,
+    let line = |from_front: f32| Placing {
+        middle: middle - away * (depth_mm / 2.0 - from_front * line_mm),
+        height_mm: line_mm,
         ..number
     };
     let mut vertices = label::lying(&tag.number, &number, colour);
-    vertices.extend(label::lying(&build.display_name(), &printer, colour));
+    let printer_at = FRONT_LINE + tag.resin.as_ref().map_or(0.0, |_| LINE_PITCH);
+    vertices.extend(label::lying(
+        &build.display_name(),
+        &line(printer_at),
+        colour,
+    ));
+    if let Some(resin) = &tag.resin {
+        vertices.extend(label::lying(resin, &line(FRONT_LINE), colour));
+    }
     vertices
 }
 

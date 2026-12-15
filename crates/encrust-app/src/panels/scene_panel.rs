@@ -33,9 +33,14 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, max_h: f32) {
             let room = ui.available_width();
             let machines = crate::profiles::plate_machines(window);
             let all_plates = window.view.options.all_plates;
+            let was = window.doc.scene.active_plate();
             let strip = plate_strip::ui(ui, &mut window.doc.scene, (&machines, all_plates), room);
             if strip.added {
                 crate::profiles::follow_plate(window);
+            }
+            if strip.shown && window.doc.scene.active_plate() != was {
+                crate::profiles::follow_plate(window);
+                crate::panels::fly_to_front(ui, window, was);
             }
             if strip.overview {
                 crate::panels::toggle_all_plates(window);

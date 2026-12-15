@@ -93,3 +93,33 @@ fn with_the_overview_off_a_click_is_the_tools() {
     assert!(!click(&mut parts.window(), viewport(), cursor));
     assert_eq!(parts.doc.scene.active_plate(), 0);
 }
+
+#[test]
+fn a_plate_brought_up_from_the_bar_is_flown_to_from_the_view_held() {
+    let mut parts = two_plates();
+    let offset = beside(&parts.window())[0].offset;
+    let target = parts.view.camera.target;
+    parts.doc.scene.show_plate(1);
+
+    let (held, to) = flight_to_front(&parts.window(), 0).expect("the overview is on");
+
+    assert_eq!(
+        held.target,
+        target - offset,
+        "the first plate stays where it was seen"
+    );
+    assert_eq!(
+        to.target,
+        parts.doc.plate.center(),
+        "over the middle of the second"
+    );
+    assert_eq!(to.distance_mm, held.distance_mm, "as near as it was");
+}
+
+#[test]
+fn with_the_overview_off_the_bar_leaves_the_camera_be() {
+    let mut parts = two_plates();
+    toggle_all_plates(&mut parts.window());
+    parts.doc.scene.show_plate(1);
+    assert_eq!(flight_to_front(&parts.window(), 0), None);
+}

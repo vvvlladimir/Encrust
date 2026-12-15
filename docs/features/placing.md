@@ -197,10 +197,11 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   puts every plate on it. Each plate keeps its print settings until the window closes. Slice
   all writes each plate in its printer's format: `.goo` for one, `.ctb` for the next.
 - **All plates side by side** (the square at the right of the plate numbers once there are
-  two, the View menu, or P): the plates in rows as near a square as they go, each at its
-  printer's size with its number and printer written on it, the ones beside the plate in front
-  drawn muted. Click one to bring it to the front, or drag a model over one with the move
-  handles to set it down there. Off by default; the plate bar works the same either way.
+  two, the View menu, or P): the plates in rows that fill a wide window, each at its
+  printer's size in the middle of its place, with its number, printer and resin written on
+  it, the ones beside the plate in front drawn muted. Click one to bring it to the front
+  where it stands, or press its number in the plate bar to fly the view over it; drag a model
+  over one with the move handles to set it down there. Off by default; the plate bar works the same either way.
 
 **Measure tool:**
 - Distance between two points, angle, or the gap between two flat faces.

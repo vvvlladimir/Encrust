@@ -37,7 +37,7 @@ use marks::fly_to_marked;
 mod drawing;
 mod overlays;
 mod overview;
-pub use overview::toggle_all_plates;
+pub use overview::{fly_to_front, toggle_all_plates};
 mod paint;
 mod picking;
 mod refusal;
