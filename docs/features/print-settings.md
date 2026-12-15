@@ -28,12 +28,17 @@ profiles' values again; a button at its foot takes them back at once. To change 
 - Ready-made looks: **Off** (raw masks), **Sharp**, **Balanced** or **Soft**; the section's
   heading names the greys and blur in use.
 - Or set it by hand: edge blur, and a limit on the edge greys with their count.
+- **Smooth layer steps:** a shallow overhang fades from one layer to the next instead of
+  stepping. Works on undersides, which face the build plate when printing; tops and domes keep
+  their steps, and so does the surface round each support contact, so it holds as firmly.
+  It is a switch of its own: with anti-aliasing off, edges stay sharp and only the step
+  fades. Off by default; the same switch is `--smooth-layer-steps` on the command line.
 - Each resin carries its own, set in its settings; choosing the resin brings it to the plate.
 - Edge greys are spread over the printer's grey range: on the
   ELEGOO Mars 2 and 3 series, for one, every edge grey is at least three quarters lit.
 - How much grey reaches the printer depends on its format (see [File formats](file-formats.md)).
-- Not offered for the Creality HALOT-X1, X1 Max, X1 Neo and SKY 2025, or the PIOCREAT
-  PioNext Mini and Ultra: their masks carry no grey.
+- Not offered for the Creality HALOT-X1, X1 Max, X1 Neo and SKY 2025, the PIOCREAT
+  PioNext Mini and Ultra, or a printer that reads `.svgx`: their masks carry no grey.
 
 ## Motion and waits
 - Lift distance and speed, retract speed, separate values for the bottom layers, each

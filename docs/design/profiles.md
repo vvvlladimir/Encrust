@@ -228,7 +228,7 @@ lift stalls the plate (ADR 0142).
 |---|---|
 | `front_edge` | `min_x` or `max_x`: the plate edge facing the user, for the view only (ADR 0369) |
 | `[plate_inset]` | `min_x_mm` … `max_y_mm`: a margin the machine cannot cure; a part in it warns, never clips (ADR 0371) |
-| `display.binary_only` | The masks carry no grey, whatever the format could hold (ADR 0377) |
+| `display.binary_only` | The masks carry no grey, whatever the format could hold; every `.svgx` printer states it (ADR 0377, 0495) |
 | `display.grey_min`, `display.grey_max` | The greys an edge pixel is spread over, 0–255 (ADR 0378) |
 | `[buffer]` | The HALOT buffer's default, which a resin overrides (ADR 0370) |
 | `[limits.second_stage]`, `[locked.second_stage]` | Limits and locks of the peel's second stage (ADR 0363, 0368) |

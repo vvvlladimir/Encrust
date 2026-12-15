@@ -16,7 +16,7 @@ use core_pipeline::{
     Observer, PanelOverrides, SlicedFormat, Tolerance, Writing, raster_settings,
     write as write_stack,
 };
-use core_raster::{GreyRange, RasterSettings, Shading};
+use core_raster::{GreyRange, LayerSteps, RasterSettings, Shading};
 use core_slicer::{ONE_SAMPLE, SliceSettings, Windows};
 use format_chitu::CtbVersion;
 use format_creality::{CxdlpV4Reader, CxdlpVersion};
@@ -62,6 +62,7 @@ fn panel() -> RasterSettings {
             grey_levels: None,
             grey_range: None,
             blur_px: 0,
+            layer_steps: None,
         },
     )
 }
@@ -160,10 +161,14 @@ fn a_binary_only_panel_gets_no_grey_whatever_was_asked() {
         &printer,
         PanelOverrides {
             shading: Shading::Coverage,
+            layer_steps: Some(LayerSteps {
+                penetration_depth_mm: 0.1,
+            }),
             ..PanelOverrides::default()
         },
     );
     assert_eq!(settings.shading, Shading::Binary);
+    assert!(!settings.writes_grey(), "no dimmed step either");
 }
 
 #[test]
@@ -509,6 +514,7 @@ fn rounding_the_greys_still_writes_the_stack() {
             grey_levels: NonZeroU8::new(8),
             grey_range: Some(GreyRange { min: 16, max: 240 }),
             blur_px: 1,
+            layer_steps: None,
         },
     );
     let mesh = on_the_plate();

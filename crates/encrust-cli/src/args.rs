@@ -512,6 +512,15 @@ pub struct RasterArgs {
     #[arg(long)]
     pub no_anti_alias: bool,
 
+    /// Also dim the edge of a surface facing the plate by how little of the layer it fills,
+    /// so a shallow slope fades between layers, whatever the resin says.
+    #[arg(long, conflicts_with = "no_smooth_layer_steps")]
+    pub smooth_layer_steps: bool,
+
+    /// Leave the steps between layers as they are, whatever the resin says.
+    #[arg(long)]
+    pub no_smooth_layer_steps: bool,
+
     /// Round anti-aliased edges to this many greys, white included. Unset, the resin's.
     #[arg(long, value_name = "N")]
     pub grey_levels: Option<NonZeroU8>,

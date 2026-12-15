@@ -54,7 +54,7 @@ pub use hash::{FastHasher, FastMap, FastSet};
 pub use hull::{convex_hull, fitting_turn};
 pub use intersect::{Crossing, PlacedMesh, placed_crossings, self_intersections};
 pub use mend::{MendMethod, MendSettings, Mended, mend};
-pub use mesh::{Mesh, aabb_of, triangle_aabb};
+pub use mesh::{Mesh, aabb_of, aabb_union, triangle_aabb};
 pub use orient::{Orientation, orient_outward};
 pub use polyline::{loop_vector_area, polyline_length_mm, spaced_along};
 pub use primitives::{

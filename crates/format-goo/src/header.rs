@@ -1,7 +1,5 @@
 use std::io;
 
-use core_raster::Shading;
-
 use core_format::Fields;
 use core_format::PrintJob;
 use core_format::Thumbnail;
@@ -56,21 +54,22 @@ fn write_identity(fields: &mut Fields<'_>, job: &PrintJob, version: GooVersion) 
     // A binary file states the dormant level and blur a printed file states.
     order.put_u16(
         fields,
-        match job.raster.shading {
-            Shading::Coverage => 8,
-            Shading::Binary => job.raster.anti_alias_level(8),
+        if job.raster.writes_grey() {
+            8
+        } else {
+            job.raster.anti_alias_level(8)
         },
     )?;
     // Zero is what a file rounded to no ladder at all carries.
     order.put_u16(
         fields,
-        match job.raster.shading {
-            Shading::Coverage => job
-                .raster
+        if job.raster.writes_grey() {
+            job.raster
                 .grey
                 .levels
-                .map_or(0, |levels| levels.get().into()),
-            Shading::Binary => 0,
+                .map_or(0, |levels| levels.get().into())
+        } else {
+            0
         },
     )?;
     order.put_u16(fields, job.raster.stated_blur_px().into())

@@ -109,6 +109,25 @@ rather than their union. The difference is bounded by one pixel and by the mask'
 `Shading::Binary` is for panels that ignore intermediate grey: one sweep per row centre,
 and a pixel is lit when its centre falls inside a span.
 
+## The step between layers
+
+With `Grey::layer_steps` the layer is cut at `STEP_SAMPLES`, five, planes, each filled on its
+own as the edge asks, by coverage or binary, and merged pixel by pixel lowest first (`LayerRuns::merged`). A pixel lit
+on more of the upper planes than the lower faces the plate, and takes
+
+```
+q     = exp(-h / Dp)                     light a layer lets through
+f     = mean / brightest                 share of the layer filled, film side
+value = brightest · (q^(1-f) - q) / (1 - q)
+```
+
+the dose that cures `f` of the layer with the light of the full layers after it, against what
+a full layer cures; `Ec` cancels. Any other pixel keeps the middle plane's coverage, since a
+surface facing the film cannot be cured short from the film, and one facing the plate within
+0.2 mm of a support's section (`Layer::supports`, grown by `offset_contours`) keeps the
+middle plane too, the hold blurred 0.1 mm either side of the margin so it leaves no rim. A thin layer against `Dp` is
+the linear limit `f`. Blur, ladder and range follow as for any edge. See ADR 0494.
+
 ## Blur
 
 `blur_px = r` fades every edge further than coverage does: the united coverage passes
@@ -164,7 +183,9 @@ check works in millimetres before placement; this one catches what is about to b
 `cargo bench -p core-raster` and `-p format-goo`. Coverage now costs about 2.2 times
 binary rather than 21 times, so anti-aliasing is not something to turn off for speed, and
 rasterisation is no longer what a job spends its time on. Layers are independent, so a
-stack parallelises across them.
+stack parallelises across them. Dimming the steps fills five planes and merges them: on a
+30 mm disc at 8520 px, 3.9 ms a layer against 1.7 ms for the same five united by brightness
+and 0.27 ms for one plane (`five_planes_stepped`, `five_planes_united`, `coverage`).
 
 ## The stack
 

@@ -1,4 +1,4 @@
-use crate::{Aabb, Scalar, Triangle, Vec3};
+use crate::{Aabb, BoundingVolume, Scalar, Triangle, Vec3};
 
 /// An indexed triangle mesh in model space, millimetres.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -84,9 +84,30 @@ pub fn aabb_of(points: &[Vec3]) -> Option<Aabb> {
     Some(Aabb::new(low, high))
 }
 
+/// The box around both of `a` and `b`, either of which may be empty.
+pub fn aabb_union(a: Option<Aabb>, b: Option<Aabb>) -> Option<Aabb> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a.merged(&b)),
+        (a, b) => a.or(b),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_union_bounds_both_boxes_or_whichever_there_is() {
+        let low = Aabb::new(Vec3::ZERO, Vec3::ONE);
+        let high = Aabb::new(Vec3::splat(2.0), Vec3::splat(3.0));
+        assert_eq!(
+            aabb_union(Some(low), Some(high)),
+            Some(Aabb::new(Vec3::ZERO, Vec3::splat(3.0)))
+        );
+        assert_eq!(aabb_union(None, Some(high)), Some(high));
+        assert_eq!(aabb_union(Some(low), None), Some(low));
+        assert_eq!(aabb_union(None, None), None);
+    }
 
     #[test]
     fn an_appended_mesh_keeps_its_own_triangles() {

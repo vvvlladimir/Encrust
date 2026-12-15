@@ -40,7 +40,9 @@ shaded as the resin's `[edges]` say (ADR 0380), anti-aliased when it says nothin
 `--anti-alias` or `--no-anti-alias` shades edges by coverage or lights each pixel fully or
 not at all, `--grey-levels N` rounds its edges to N greys or `--blur PX` fades every edge;
 `--grey-range MIN..MAX` spreads edge greys over that range in place of the printer
-profile's (ADR 0378). A printer whose profile states `binary_only` takes no grey: these
+profile's (ADR 0378). `--smooth-layer-steps` or `--no-smooth-layer-steps` dims an overhang's
+edge by how little of the layer it fills, or leaves the steps, over the resin's say
+([layers](cli/layers.md), ADR 0494). A printer whose profile states `binary_only` takes no grey: these
 are ignored for it, with a warning (ADR 0377).
 
 ```sh
@@ -80,7 +82,7 @@ One page a topic; read the one the task names.
 | [Output, exit codes and Ctrl-C](cli/output.md) | `--json`, where findings are located, exit codes, `--strict`, progress bars |
 | [Formats and print settings](cli/formats.md) | the output extension, grey per container, a resin's settings for one run, `info` |
 | [Hollowing, modelling, drains and relief](cli/shape.md) | `--hollow`, infill, `--keep-solid`, cut and relief, `--drain-at`, texture relief |
-| [Exposure bands, adaptive layers and islands](cli/layers.md) | `--exposure-at`, adaptive layer height, `--remove-islands` |
+| [Exposure bands, adaptive layers, layer steps and islands](cli/layers.md) | `--exposure-at`, adaptive layer height, `--smooth-layer-steps`, `--remove-islands` |
 | [Orientation and supports](cli/orient-and-supports.md) | `--orient`, supports by hand and by the engine, `--merge-supports` |
 | [Recipes and the autopilot](cli/recipes.md) | `--recipe`, the built-in recipes, Check's answers, `--prepare` |
 | [Plates](cli/plates.md) | several models, a plate file, a project, `--edits`, `--update-profiles` |

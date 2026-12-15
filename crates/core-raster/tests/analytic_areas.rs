@@ -39,11 +39,7 @@ fn polygon(centre: Vec2, radius: f32, points: usize) -> (Layer, f32) {
     let area = points as f32 / 2.0 * radius * radius * step.sin();
 
     (
-        Layer {
-            z: 1.0,
-            contours: vec![Contour::new(ring, Winding::Outer)],
-            extra: Vec::new(),
-        },
+        Layer::new(1.0, vec![Contour::new(ring, Winding::Outer)]),
         area,
     )
 }
@@ -104,9 +100,9 @@ fn exact_area_coverage_is_accurate_in_both_directions() {
     // A near-horizontal edge is what sub-scanline sampling quantised worst. A thin
     // wedge is almost all near-horizontal edge, so its area is the strongest statement
     // about the vertical direction the rasteriser can make.
-    let wedge = Layer {
-        z: 1.0,
-        contours: vec![Contour::new(
+    let wedge = Layer::new(
+        1.0,
+        vec![Contour::new(
             vec![
                 Vec2::new(2.0, 2.0),
                 Vec2::new(14.0, 2.0),
@@ -114,8 +110,7 @@ fn exact_area_coverage_is_accurate_in_both_directions() {
             ],
             Winding::Outer,
         )],
-        extra: Vec::new(),
-    };
+    );
     // Half of a 12 mm by 0.37 mm rectangle.
     let expected = 0.5 * 12.0 * 0.37;
     let found = exposed_mm2(&mask(&wedge, Shading::default()));
@@ -155,11 +150,10 @@ fn a_hole_stays_dark_and_costs_its_own_area() {
 fn two_overlapping_bodies_expose_their_union_not_their_difference() {
     let (left, area) = polygon(Vec2::new(8.0, 10.0), 4.0, 360);
     let (right, _) = polygon(Vec2::new(11.0, 10.0), 4.0, 360);
-    let both = Layer {
-        z: 1.0,
-        contours: vec![left.contours[0].clone(), right.contours[0].clone()],
-        extra: Vec::new(),
-    };
+    let both = Layer::new(
+        1.0,
+        vec![left.contours[0].clone(), right.contours[0].clone()],
+    );
 
     let found = exposed_mm2(&mask(&both, Shading::default()));
     assert!(
@@ -177,9 +171,9 @@ fn two_overlapping_bodies_expose_their_union_not_their_difference() {
 #[test]
 fn the_mask_starts_at_the_near_corner_of_the_plate() {
     // A square at the plate origin must land in the first row a file carries.
-    let layer = Layer {
-        z: 1.0,
-        contours: vec![Contour::new(
+    let layer = Layer::new(
+        1.0,
+        vec![Contour::new(
             vec![
                 Vec2::new(0.0, 0.0),
                 Vec2::new(2.0, 0.0),
@@ -188,8 +182,7 @@ fn the_mask_starts_at_the_near_corner_of_the_plate() {
             ],
             Winding::Outer,
         )],
-        extra: Vec::new(),
-    };
+    );
     let mask = mask(&layer, Shading::default());
 
     assert_eq!(
@@ -208,7 +201,7 @@ fn no_edge_pixel_is_written_dimmer_than_the_range() {
         &layer,
         Grey {
             range: GreyRange { min: 127, max: 255 },
-            levels: None,
+            ..Grey::default()
         },
     );
     let plain = mask(&layer, Shading::Coverage);

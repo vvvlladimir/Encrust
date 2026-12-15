@@ -579,6 +579,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0491](0491-a-leaning-support-ends-level-on-what-it-stands-on.md) | End a leaning support level on what it stands on | Proposed |
 | [0492](0492-a-model-keeps-what-its-pads-looked-out-and-found.md) | Keep what a model's pads looked out and found, beside its clearance answers | Proposed |
 | [0493](0493-a-plane-cut-stands-at-any-angle.md) | Stand a plane cut at any angle, by its normal or through three points | Proposed |
+| [0494](0494-a-step-between-layers-is-dimmed-where-it-faces-the-plate.md) | Dim a step between layers where the surface faces the plate | Proposed |
+| [0495](0495-a-printer-writing-svgx-takes-masks-without-grey.md) | A printer writing `.svgx` takes masks without grey | Proposed |
 
 ### Replaced outright
 

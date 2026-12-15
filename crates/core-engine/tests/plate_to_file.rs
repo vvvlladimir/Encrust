@@ -80,9 +80,13 @@ fn two_models_keep_all_their_faces_and_their_places() {
     let merged = bake(&[cube_at(0.0), cube_at(5.0)], &Compensation::default())
         .expect("two cubes have geometry");
 
-    assert_eq!(merged.solid.mesh.faces.len(), 24);
-    assert_eq!(merged.solid.mesh.vertices.len(), 16);
-    let bounds = merged.solid.mesh.aabb().expect("the bake has vertices");
+    assert_eq!(merged.solid.distinct().faces.len(), 24);
+    assert_eq!(merged.solid.distinct().vertices.len(), 16);
+    let bounds = merged
+        .solid
+        .distinct()
+        .aabb()
+        .expect("the bake has vertices");
     assert!(bounds.mins.abs_diff_eq(Vec3::ZERO, 1e-5));
     assert!(bounds.maxs.abs_diff_eq(Vec3::new(6.0, 1.0, 1.0), 1e-5));
 }
@@ -165,7 +169,7 @@ fn a_hole_leaves_a_model_standing_in_it_whole() {
         Transform::default(),
     );
     let baked = bake(&[drilled_slab(), inside], &Compensation::default()).expect("geometry");
-    let volume = signed_volume(&baked.solid.mesh);
+    let volume = signed_volume(&baked.solid.distinct());
     // The slab less its 40 mm3 bore, and the whole 1 mm3 cube in the bore.
     assert!(
         (volume - 3961.0).abs() < 1e-2,
@@ -189,7 +193,7 @@ fn a_support_tree_standing_in_a_hole_is_left_whole() {
         ..drilled_slab()
     };
     let baked = bake(&[model], &Compensation::default()).expect("geometry");
-    let volume = signed_volume(&baked.solid.mesh);
+    let volume = signed_volume(&baked.solid.distinct());
     // The slab less its 40 mm3 bore, and the whole 6 mm3 tree.
     assert!(
         (volume - (3960.0 + 6.0)).abs() < 1e-2,
@@ -204,7 +208,7 @@ fn a_raft_standing_in_a_hole_is_drilled_with_its_model() {
         ..drilled_slab()
     };
     let baked = bake(&[model], &Compensation::default()).expect("geometry");
-    let volume = signed_volume(&baked.solid.mesh);
+    let volume = signed_volume(&baked.solid.distinct());
     // The slab less its bore, and the 6 mm3 raft less the 3 mm3 of it the hole reaches,
     // down to its tip 2 mm under the slab.
     assert!(
@@ -218,7 +222,7 @@ fn the_second_models_faces_point_at_its_own_vertices() {
     let merged = bake(&[cube_at(0.0), cube_at(5.0)], &Compensation::default())
         .expect("two cubes have geometry");
 
-    for face in &merged.solid.mesh.faces[12..] {
+    for face in &merged.solid.distinct().faces[12..] {
         assert!(
             face.iter().all(|index| *index >= 8),
             "the second cube must index its own vertices"
@@ -248,8 +252,24 @@ fn a_support_goes_in_where_it_already_stands() {
 
     let merged = bake(std::slice::from_ref(&model), &Compensation::default())
         .expect("the plate has geometry");
-    assert_eq!(merged.solid.mesh.faces.len(), 24, "the cube and the pillar");
-    let bounds = merged.solid.mesh.aabb().expect("the bake has vertices");
+    assert_eq!(
+        merged.solid.distinct().faces.len(),
+        24,
+        "the cube and the pillar"
+    );
+    assert_eq!(
+        (
+            merged.solid.mesh.faces.len(),
+            merged.solid.supports.faces.len()
+        ),
+        (12, 12),
+        "the pillar is cut as a support, apart from the cube"
+    );
+    let bounds = merged
+        .solid
+        .distinct()
+        .aabb()
+        .expect("the bake has vertices");
     assert!(
         bounds.mins.z <= 0.0,
         "the pillar reaches the plate, so the bake starts at z = 0, got {}",
@@ -271,8 +291,8 @@ fn a_shrinking_resin_prints_the_part_larger_where_it_already_stood() {
     )
     .expect("a cube is there");
 
-    let before = plain.solid.mesh.aabb().expect("a cube has bounds");
-    let after = grown.solid.mesh.aabb().expect("a cube has bounds");
+    let before = plain.solid.distinct().aabb().expect("a cube has bounds");
+    let after = grown.solid.distinct().aabb().expect("a cube has bounds");
     let width = |bounds: &Aabb| bounds.maxs.x - bounds.mins.x;
     let middle = |bounds: &Aabb| Scalar::midpoint(bounds.mins.x, bounds.maxs.x);
     assert!(
@@ -601,7 +621,7 @@ fn a_copy_standing_higher_is_a_body_of_its_own() {
     )
     .expect("two cubes");
     assert!(baked.solid.repeated.is_empty());
-    assert_eq!(baked.solid.mesh.faces.len(), 24);
+    assert_eq!(baked.solid.distinct().faces.len(), 24);
 }
 
 /// The cured volume of the 4 x 4 x 2 mm box, in four 0.5 mm layers with one bottom layer,

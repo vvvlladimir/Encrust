@@ -46,6 +46,8 @@ impl Tolerance {
                 .iter()
                 .map(|plane| offset_contours(plane, hole_mm, outer_mm))
                 .collect(),
+            thickness_mm: layer.thickness_mm,
+            supports: offset_contours(&layer.supports, hole_mm, outer_mm),
         })
     }
 }

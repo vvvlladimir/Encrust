@@ -2,8 +2,8 @@ use std::num::NonZeroU8;
 
 use glam::Vec2;
 
-use crate::RasterError;
 use crate::pixels::PixelSpace;
+use crate::{LayerSteps, RasterError};
 
 /// Physical size of one LCD pixel, millimetres.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -53,13 +53,15 @@ impl Default for GreyRange {
     }
 }
 
-/// How the greys of an edge are written: the span they are spread over and the rungs they
-/// are rounded to; see `docs/design/rasterisation.md`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// How the greys of an edge are written: the span they are spread over, the rungs they are
+/// rounded to, and the step between layers they dim; see `docs/design/rasterisation.md`.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Grey {
     pub range: GreyRange,
     /// How many greys to round to, white included, or `None` to keep all 255.
     pub levels: Option<NonZeroU8>,
+    /// How a surface facing the plate is dimmed between layers, or `None` to leave it stepped.
+    pub layer_steps: Option<LayerSteps>,
 }
 
 impl Grey {
@@ -106,12 +108,12 @@ pub const INERT_BLUR_PX: u8 = 2;
 
 impl RasterSettings {
     /// The anti-alias level a sliced file states: how many greys an edge is drawn in, at
-    /// most `cap`, the container's own limit, and the inert default for a binary panel.
+    /// most `cap`, the container's own limit, and the inert default for masks without grey.
     pub fn anti_alias_level(&self, cap: u16) -> u16 {
-        match (self.shading, self.grey.levels) {
-            (Shading::Binary, _) => INERT_ANTI_ALIAS_LEVEL.min(cap),
-            (Shading::Coverage, Some(levels)) => u16::from(levels.get()).min(cap),
-            (Shading::Coverage, None) => cap,
+        match (self.writes_grey(), self.grey.levels) {
+            (false, _) => INERT_ANTI_ALIAS_LEVEL.min(cap),
+            (true, Some(levels)) => u16::from(levels.get()).min(cap),
+            (true, None) => cap,
         }
     }
 
@@ -122,6 +124,16 @@ impl RasterSettings {
         } else {
             self.blur_px
         }
+    }
+
+    /// Whether a layer's steps are dimmed, which takes `STEP_SAMPLES` planes a layer.
+    pub fn smooths_layer_steps(&self) -> bool {
+        self.grey.layer_steps.is_some()
+    }
+
+    /// Whether the masks carry grey: an anti-aliased edge, or a dimmed step on a sharp one.
+    pub fn writes_grey(&self) -> bool {
+        self.shading == Shading::Coverage || self.smooths_layer_steps()
     }
 
     /// The same panel read in squares of `bin` by `bin` pixels: a coarser, quicker measure of
@@ -173,157 +185,16 @@ impl RasterSettings {
         if min > max {
             return Err(RasterError::InvertedGreyRange { min, max });
         }
+        if let Some(steps) = self.grey.layer_steps
+            && steps.penetration_depth_mm.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
+        {
+            return Err(RasterError::NonPositivePenetrationDepth(
+                steps.penetration_depth_mm,
+            ));
+        }
         Ok(())
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn settings() -> RasterSettings {
-        RasterSettings {
-            width_px: 64,
-            height_px: 32,
-            pitch: PixelPitch { x: 0.1, y: 0.1 },
-            mirror_x: false,
-            mirror_y: false,
-            shading: Shading::default(),
-            grey: Grey::default(),
-            blur_px: 0,
-        }
-    }
-
-    #[test]
-    fn a_binned_panel_places_a_point_where_the_full_one_does() {
-        let full = RasterSettings {
-            mirror_x: true,
-            ..settings()
-        };
-        let bin = NonZeroU8::new(2).expect("two is not zero");
-        let binned = full.binned(bin);
-        assert_eq!((binned.width_px, binned.height_px), (32, 16));
-        let (at_full, at_binned) = (full.plate_mm([1.3, 0.7]), binned.plate_mm([1.3, 0.7]));
-        assert!(
-            at_full.distance(at_binned) < 1e-5,
-            "the same point of the plate, {at_full}; got {at_binned}"
-        );
-    }
-
-    #[test]
-    fn the_anti_alias_level_is_how_many_greys_an_edge_is_drawn_in() {
-        let with = |shading, levels| RasterSettings {
-            shading,
-            grey: Grey {
-                levels: NonZeroU8::new(levels),
-                ..Grey::default()
-            },
-            ..settings()
-        };
-        assert_eq!(
-            with(Shading::Binary, 8).anti_alias_level(16),
-            4,
-            "the inert default"
-        );
-        assert_eq!(with(Shading::Coverage, 4).anti_alias_level(16), 4);
-        assert_eq!(with(Shading::Coverage, 64).anti_alias_level(16), 16);
-        assert_eq!(
-            with(Shading::Coverage, 0).anti_alias_level(16),
-            16,
-            "every grey"
-        );
-    }
-
-    #[test]
-    fn full_range_grey_is_coverage_scaled_to_255() {
-        let grey = Grey::default();
-        assert_eq!(grey.shade(0.5), 128);
-        assert_eq!(grey.shade(1.0), 255);
-        assert_eq!(grey.shade(0.0), 0);
-    }
-
-    #[test]
-    fn eight_levels_are_one_rung_per_eighth_covered() {
-        let grey = Grey {
-            levels: NonZeroU8::new(8),
-            ..Grey::default()
-        };
-        // 31, 63, ..., 255: one rung per eighth of a pixel covered.
-        let rungs: Vec<u8> = (1..=8).map(|n| grey.shade(n as f32 / 8.0)).collect();
-        assert_eq!(rungs, vec![31, 63, 95, 127, 159, 191, 223, 255]);
-    }
-
-    #[test]
-    fn an_edge_grey_is_raised_to_the_bottom_then_spread_over_the_range() {
-        let lifted = GreyRange { min: 127, max: 255 };
-        assert_eq!(lifted.spread(3), 191, "raised to 127, then spread");
-        assert_eq!(lifted.spread(127), 191);
-        assert_eq!(lifted.spread(144), 199);
-        assert_eq!(lifted.spread(240), 247);
-        let capped = GreyRange { min: 0, max: 200 };
-        assert_eq!(capped.spread(64), 50);
-        assert_eq!(capped.spread(248), 195);
-        for range in [lifted, capped] {
-            assert_eq!(range.spread(0), 0, "black stays black");
-            assert_eq!(range.spread(255), 255, "full white stays white");
-        }
-        assert!((0..=255).all(|value| GreyRange::FULL.spread(value) == value));
-    }
-
-    #[test]
-    fn a_range_whose_bottom_is_over_its_top_is_rejected() {
-        let inverted = RasterSettings {
-            grey: Grey {
-                range: GreyRange { min: 200, max: 100 },
-                levels: None,
-            },
-            ..settings()
-        };
-        assert!(matches!(
-            inverted.validate(),
-            Err(RasterError::InvertedGreyRange { min: 200, max: 100 })
-        ));
-    }
-
-    #[test]
-    fn a_sound_request_validates() {
-        assert!(settings().validate().is_ok());
-    }
-
-    #[test]
-    fn zero_resolution_is_rejected() {
-        let broken = RasterSettings {
-            width_px: 0,
-            ..settings()
-        };
-        assert!(matches!(
-            broken.validate(),
-            Err(RasterError::ZeroResolution { .. })
-        ));
-    }
-
-    #[test]
-    fn non_positive_pitch_is_rejected() {
-        let broken = RasterSettings {
-            pitch: PixelPitch { x: 0.0, y: 0.1 },
-            ..settings()
-        };
-        assert!(matches!(
-            broken.validate(),
-            Err(RasterError::NonPositivePixelPitch(_))
-        ));
-    }
-
-    #[test]
-    fn a_panel_with_more_pixels_than_an_index_can_hold_is_rejected() {
-        let broken = RasterSettings {
-            width_px: 100_000,
-            height_px: 100_000,
-            ..settings()
-        };
-        assert!(matches!(
-            broken.validate(),
-            Err(RasterError::PanelTooLarge { .. })
-        ));
-    }
-}
+mod tests;

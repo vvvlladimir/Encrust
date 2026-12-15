@@ -52,7 +52,7 @@ impl Run {
             bake(&plate.models, &plate.cutting.compensation).ok_or(EngineError::EmptyPlate)?;
         let panel = raster_settings(&plate.printer, plate.panel);
         panel.validate().map_err(EngineError::Panel)?;
-        let windows = cut(&baked, &plate.cutting)?;
+        let windows = cut(&baked, &plate.cutting.sampled_for(Some(&panel)))?;
 
         let material = plate.material.on(&plate.printer);
         let mut fold = Measured::new(material.bottom_layers as usize);

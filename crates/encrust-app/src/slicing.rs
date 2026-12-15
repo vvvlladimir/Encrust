@@ -344,7 +344,8 @@ impl Slicing {
         self.rescaled = None;
     }
 
-    /// How the stack will be cut: the height, and the adaptive rules over it.
+    /// How the stack will be cut: the height, the adaptive rules over it, and as many planes a
+    /// layer as the panel reads.
     pub fn cutting(&self) -> Cutting {
         Cutting {
             samples: self.samples,
@@ -353,6 +354,7 @@ impl Slicing {
             compensation: self.material.compensation,
             slice_window: WINDOW_LAYERS,
         }
+        .sampled_for(self.raster_settings().as_ref())
     }
 
     /// Whether the printer in hand moves the plate to each layer's own Z.
@@ -469,7 +471,7 @@ impl Slicing {
 
     /// What the window sets over the panel the printer profile describes.
     fn overrides(&self) -> PanelOverrides {
-        PanelOverrides::from(self.edges)
+        PanelOverrides::of(self.edges, &self.material)
     }
 
     /// Drains the running job into the stage notice. Returns whether one is still running,

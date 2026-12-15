@@ -20,11 +20,10 @@ fn rectangle(x: Scalar, y: Scalar, width: Scalar, height: Scalar) -> Field {
         Vec2::new(x + width, y + height),
         Vec2::new(x, y + height),
     ];
-    let layer = Layer {
-        z: 1.0,
-        contours: vec![Contour::from_points(points).expect("a rectangle encloses area")],
-        extra: Vec::new(),
-    };
+    let layer = Layer::new(
+        1.0,
+        vec![Contour::from_points(points).expect("a rectangle encloses area")],
+    );
     Field::of_layer(&layer, &grid())
 }
 

@@ -16,11 +16,10 @@ pub(super) fn rectangle(x: Scalar, y: Scalar, width: Scalar, height: Scalar) -> 
         Vec2::new(x + width, y + height),
         Vec2::new(x, y + height),
     ];
-    let layer = Layer {
-        z: 1.0,
-        contours: vec![Contour::from_points(points).expect("a rectangle encloses area")],
-        extra: Vec::new(),
-    };
+    let layer = Layer::new(
+        1.0,
+        vec![Contour::from_points(points).expect("a rectangle encloses area")],
+    );
     Field::of_layer(&layer, &grid())
 }
 
@@ -65,9 +64,9 @@ fn a_hole_in_a_layer_is_a_hole_in_the_field() {
         Vec2::new(13.0, 17.0),
     ];
     points.reverse();
-    let layer = Layer {
-        z: 1.0,
-        contours: vec![
+    let layer = Layer::new(
+        1.0,
+        vec![
             Contour::from_points(vec![
                 Vec2::new(10.0, 10.0),
                 Vec2::new(20.0, 10.0),
@@ -77,8 +76,7 @@ fn a_hole_in_a_layer_is_a_hole_in_the_field() {
             .expect("the outside encloses area"),
             Contour::from_points(points).expect("the hole encloses area"),
         ],
-        extra: Vec::new(),
-    };
+    );
 
     let field = Field::of_layer(&layer, &grid());
     let area = field.area_mm2(&grid());
@@ -206,11 +204,10 @@ fn circle(centre: Vec2, radius: Scalar, sides: usize, from: usize) -> Field {
             centre + Vec2::new(radius * angle.cos(), radius * angle.sin())
         })
         .collect();
-    let layer = Layer {
-        z: 1.0,
-        contours: vec![Contour::from_points(points).expect("a circle encloses area")],
-        extra: Vec::new(),
-    };
+    let layer = Layer::new(
+        1.0,
+        vec![Contour::from_points(points).expect("a circle encloses area")],
+    );
     Field::of_layer(&layer, &grid())
 }
 

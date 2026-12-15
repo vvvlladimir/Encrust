@@ -157,6 +157,18 @@ fn a_blur_is_named_with_its_radius() {
 }
 
 #[test]
+fn dimmed_layer_steps_are_named_with_their_depth() {
+    let mut settings = report().settings;
+    settings.grey.layer_steps = Some(core_raster::LayerSteps {
+        penetration_depth_mm: 0.1,
+    });
+    assert_eq!(
+        describe_shading(&settings),
+        "coverage, exact pixel area, all 255 greys, layer steps dimmed facing the plate at Dp 0.1 mm"
+    );
+}
+
+#[test]
 fn a_grey_range_reads_as_its_two_ends() {
     assert_eq!(
         parse_grey_range("127..255"),

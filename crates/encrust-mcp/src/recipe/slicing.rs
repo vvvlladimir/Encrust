@@ -27,6 +27,9 @@ pub struct Slicing {
     /// Fades every edge over a box this many pixels either side.
     #[schemars(range(max = 8))]
     pub blur_px: Option<u8>,
+    /// Also dims the edge of a surface facing the plate by how little of the layer it fills,
+    /// so a shallow underside fades between layers (true), or leaves the steps (false).
+    pub smooth_layer_steps: Option<bool>,
     /// Takes every island out of the masks, and this many layers more of what hangs there.
     pub remove_islands_passes: Option<u32>,
     /// Over the resin's own numbers for this job, only as the user or the resin's maker gave
@@ -146,6 +149,11 @@ impl Slicing {
         }
         if let Some(px) = self.blur_px {
             flags.push(format!("--blur={px}"));
+        }
+        match self.smooth_layer_steps {
+            Some(true) => flags.push("--smooth-layer-steps".into()),
+            Some(false) => flags.push("--no-smooth-layer-steps".into()),
+            None => {}
         }
         if let Some(passes) = self.remove_islands_passes {
             flags.extend([

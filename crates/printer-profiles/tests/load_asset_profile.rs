@@ -189,10 +189,11 @@ fn only_the_machines_without_grey_are_binary_only() {
         "piocreat-pionext-ultra",
     ];
     for entry in catalogue.printers() {
+        let svgx = entry.profile.output == OutputFormat::Svgx;
         assert_eq!(
             entry.profile.display.binary_only,
-            expected.contains(&entry.id.as_str()),
-            "{}",
+            svgx || expected.contains(&entry.id.as_str()),
+            "{}: an .svgx carries no grey (ADR 0495)",
             entry.id
         );
     }

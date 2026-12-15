@@ -2,6 +2,7 @@ use std::io::Cursor;
 
 use super::*;
 use crate::fixtures::sample_job;
+use core_raster::Shading;
 
 fn header_of(job: &PrintJob) -> Vec<u8> {
     let mut buffer = Cursor::new(Vec::new());

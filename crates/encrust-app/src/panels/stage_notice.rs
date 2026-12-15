@@ -265,11 +265,10 @@ fn unready(stack: &mut Stack, window: &mut Window) {
 fn message(stack: &mut Stack, status: &mut Status, running: bool) {
     let error = status.is_error();
     let now = stack.ctx.input(|input| input.time);
+    let since_s = since_shown(&stack.ctx, status, now, !error && running);
     if !error && running {
-        seen_now(&stack.ctx, status, now);
         return;
     }
-    let since_s = now - changed_at(&stack.ctx, status, now);
     if matches!(status, Status::Idle) || !error && since_s > INFO_LINGER_S {
         return;
     }
@@ -358,6 +357,27 @@ fn changed_at(ctx: &egui::Context, status: &Status, now: f64) -> f64 {
     }
 }
 
+/// Seconds since the message's moment began. While `held` by a job's card, a message whose
+/// moment is not spent waits for it to go; a spent one is not brought back.
+fn since_shown(ctx: &egui::Context, status: &Status, now: f64, held: bool) -> f64 {
+    let since_s = now - changed_at(ctx, status, now);
+    let key = Id::new(status).value();
+    let waiting = ctx.data(|data| data.get_temp::<u64>(Id::new(HELD))) == Some(key);
+    if !held {
+        ctx.data_mut(|data| data.remove_temp::<u64>(Id::new(HELD)));
+        return since_s;
+    }
+    if waiting || since_s <= INFO_LINGER_S {
+        seen_now(ctx, status, now);
+        ctx.data_mut(|data| data.insert_temp(Id::new(HELD), key));
+        return 0.0;
+    }
+    since_s
+}
+
+/// Where egui keeps which message waits for a job's card to go.
+const HELD: &str = "stage-notice-held";
+
 /// Shows the message for its moment again, though it is the one shown before: a second
 /// click that misses says so as the first did.
 pub(super) fn show_again(ctx: &egui::Context) {
@@ -373,6 +393,38 @@ fn seen_now(ctx: &egui::Context, status: &Status, now: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_message_already_shown_out_is_not_brought_back_by_a_job() {
+        let ctx = egui::Context::default();
+        let opened = Status::Info("Opened model.stl".to_owned());
+        assert_eq!(since_shown(&ctx, &opened, 0.0, false), 0.0);
+        assert!(
+            since_shown(&ctx, &opened, 10.0, true) > INFO_LINGER_S,
+            "spent while cutting"
+        );
+        assert!(
+            since_shown(&ctx, &opened, 12.0, false) > INFO_LINGER_S,
+            "and still spent once the cut is done"
+        );
+    }
+
+    #[test]
+    fn a_fresh_message_waits_out_a_job_for_its_moment() {
+        let ctx = egui::Context::default();
+        let opened = Status::Info("Opened model.stl".to_owned());
+        assert_eq!(since_shown(&ctx, &opened, 0.0, false), 0.0);
+        assert_eq!(
+            since_shown(&ctx, &opened, 2.0, true),
+            0.0,
+            "held by the job's card"
+        );
+        assert_eq!(
+            since_shown(&ctx, &opened, 5.0, false),
+            3.0,
+            "its moment starts when the job goes"
+        );
+    }
 
     /// What `remembered` answers for a card in a frame at `time_s`.
     fn at(ctx: &egui::Context, time_s: f64, now: Option<&str>) -> Option<(String, f32)> {

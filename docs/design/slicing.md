@@ -60,7 +60,9 @@ window.
 A plate is cut from a `Solid`: one mesh of what stands once, and `Repeated` bodies that
 stand several times over, each moved along the plate and in no other way. A body is cut
 once and its contours are laid down again at each offset, moved by addition, so twenty
-copies of a model cost one model's crossings and stitching. That is exact in kind because
+copies of a model cost one model's crossings and stitching. Supports and the raft are a mesh
+of their own, `Solid::supports`, cut in a call of its own: their contours join the layer's
+and are named again in `Layer::supports`, which only the rasteriser reads (ADR 0494). That is exact in kind because
 stitching never crosses from one mesh to another: two meshes cut apart give the contours
 the two cut merged give, and the winding rule takes the union either way. `bake` decides
 what is a copy (ADR 0258).

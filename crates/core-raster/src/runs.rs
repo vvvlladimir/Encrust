@@ -111,6 +111,44 @@ impl LayerRuns {
         builder.finish()
     }
 
+    /// Same-size layers walked together, each stretch given what `pick` makes of their values
+    /// there in the order given; `None` for no layers or layers of different sizes.
+    pub fn merged(layers: &[Self], mut pick: impl FnMut(&[u8]) -> u8) -> Option<Self> {
+        let first = layers.first()?;
+        if layers
+            .iter()
+            .any(|layer| (layer.width, layer.height) != (first.width, first.height))
+        {
+            return None;
+        }
+        let mut builder = Self::builder(first.width, first.height);
+        let mut cursors: Vec<_> = layers
+            .iter()
+            .map(|layer| layer.runs.iter().copied())
+            .collect();
+        let mut here: Vec<Run> = Vec::with_capacity(layers.len());
+        for cursor in &mut cursors {
+            match cursor.next() {
+                Some(run) => here.push(run),
+                None => return Some(builder.finish()),
+            }
+        }
+        let mut values = vec![0; layers.len()];
+        loop {
+            let length = here.iter().map(|run| run.length).min().unwrap_or(0);
+            for (value, run) in values.iter_mut().zip(&here) {
+                *value = run.value;
+            }
+            builder.push(length, pick(&values));
+            for (run, cursor) in here.iter_mut().zip(&mut cursors) {
+                match remainder(*run, length).or_else(|| cursor.next()) {
+                    Some(next) => *run = next,
+                    None => return Some(builder.finish()),
+                }
+            }
+        }
+    }
+
     pub fn is_blank(&self) -> bool {
         self.runs.iter().all(|run| run.value == 0)
     }

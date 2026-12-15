@@ -201,7 +201,7 @@ fn a_trials_cuts_drill_its_raft_and_pass_its_trees() {
     };
     let model = on_its_supports(model, (Some(cuts), None), stood);
     let baked = bake(&[model], &Compensation::default()).expect("the plate has material");
-    let volume = signed_volume(&baked.solid.mesh);
+    let volume = signed_volume(&baked.solid.distinct());
     // 400 - 16 * 2 of model, the 1 mm3 tree whole, 144 - 16 * 1 of raft.
     assert!(
         (volume - 497.0).abs() < 0.5,

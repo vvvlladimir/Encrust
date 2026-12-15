@@ -1870,6 +1870,8 @@ layers-levels = { $count } levels
 layers-levels-blur = { $count } levels, { $blur } px blur
 layers-all-greys = All greys
 layers-all-greys-blur = All greys, { $blur } px blur
+# Aside of the "Edge smoothing" heading: the look ("Off", "8 levels") with the note that layer steps are smoothed too.
+layers-with-steps ={ $edges }, smooth steps
 layers-edge-smoothing = Edge smoothing
 layers-edge-note = Grey levels on the mask edge, to hide the pixel stairs.
 layers-look = Look
@@ -1892,6 +1894,8 @@ layers-round-grey = Limit edge greys
 layers-grey-levels = Grey levels
 layers-edge-blur = Edge blur
 layers-blur-note = a wide blur dims the wall inside the edge as well; one or two pixels is usual
+layers-smooth-steps = Smooth layer steps
+layers-smooth-steps-note = The edge of an overhang is dimmed by how little of the layer it fills, so a shallow underside fades from layer to layer instead of stepping. Tops keep their steps.
 layers-thickest-reached = The thickest layer reached is { $thickest } µm, not { $asked } µm, so a normal layer takes { $exposure } s rather than { $resin } s.
 layers-adaptive = Adaptive height
 layers-adaptive-refused = This printer steps the plate by the header's height, so no layer can have one of its own.

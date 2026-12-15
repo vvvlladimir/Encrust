@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use core_geometry::{Aabb, Mat4, Mesh, Scalar, Transform, Vec3, transform_mesh};
+use core_geometry::{Aabb, Mat4, Mesh, Scalar, Transform, Vec3, aabb_union, transform_mesh};
 use core_slicer::{Repeated, Solid};
 use core_thumbnail::Look;
 use core_volume::{drilled, drilled_pieces};
@@ -56,6 +56,8 @@ pub fn bake(models: &[Model], compensation: &Compensation) -> Option<Baked> {
                     solid.mesh.append(&part.material);
                 }
                 solid.mesh.append(&part.cuts);
+                extent.take(&part.supports);
+                solid.supports.append(&part.supports);
             }
             [first, rest @ ..] => repeat(first, rest, compensation, &mut solid, &mut extent),
             [] => {}
@@ -191,7 +193,7 @@ fn add_supports(
     for mut supports in trees.chain(raft) {
         corrected(&mut supports, matrix);
         extent.take(&supports);
-        solid.mesh.append(&supports);
+        solid.supports.append(&supports);
     }
 }
 
@@ -211,6 +213,8 @@ fn footprint(model: &Model, body: &Aabb, moved: Vec3) -> Aabb {
 /// One model in plate coordinates, with what prints kept apart from what only subtracts.
 struct Placed {
     material: Mesh,
+    /// Its supports and raft, kept apart from the model they hold.
+    supports: Mesh,
     /// What the winding rule still has to take out: nothing once the model is drilled.
     cuts: Mesh,
     /// Whether the cuts were taken out of the model and its raft exactly.
@@ -220,19 +224,21 @@ struct Placed {
 fn placed(model: &Model) -> Placed {
     let drilled = drilled_body(model);
     let body = drilled.as_ref().unwrap_or(&model.mesh);
-    let mut material = in_plate(body, model.transform);
+    let material = in_plate(body, model.transform);
     let cuts = match &model.cuts {
         Some(cuts) => in_plate(cuts, model.transform),
         None => Mesh::default(),
     };
-    for supports in &model.supports {
-        material.append(supports);
+    let mut supports = Mesh::default();
+    for tree in &model.supports {
+        supports.append(tree);
     }
     if let Some(raft) = &model.raft {
-        material.append(&raft_drilled(raft, drilled.is_some().then_some(&cuts)));
+        supports.append(&raft_drilled(raft, drilled.is_some().then_some(&cuts)));
     }
     Placed {
         material,
+        supports,
         cuts: if drilled.is_some() {
             Mesh::default()
         } else {
@@ -288,11 +294,10 @@ pub fn parts(models: &[Model]) -> Vec<(Arc<Mesh>, Transform, Look)> {
 /// stands. The footprint is the material's, so a cut riding out past the surface cannot
 /// move the part it was drilled in.
 fn compensated(mut part: Placed, compensation: &Compensation) -> Placed {
-    let matrix = part
-        .material
-        .aabb()
-        .and_then(|bounds| correction(compensation, &bounds));
+    let footprint = aabb_union(part.material.aabb(), part.supports.aabb());
+    let matrix = footprint.and_then(|bounds| correction(compensation, &bounds));
     corrected(&mut part.material, matrix);
+    corrected(&mut part.supports, matrix);
     corrected(&mut part.cuts, matrix);
     part
 }

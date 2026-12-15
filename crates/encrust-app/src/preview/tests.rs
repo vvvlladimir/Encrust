@@ -418,6 +418,21 @@ fn previewing_an_empty_plate_starts_nothing() {
 }
 
 #[test]
+fn the_planes_a_layer_is_cut_at_change_the_fingerprint() {
+    let scene = scene_with_a_model();
+    let once = Cutting::uniform(0.05);
+    let five = Cutting {
+        samples: core_raster::STEP_SAMPLES,
+        ..once
+    };
+    assert_ne!(
+        stack_fingerprint(&scene, five),
+        stack_fingerprint(&scene, once),
+        "smoothing layer steps cuts five planes a layer, so the stack is cut again"
+    );
+}
+
+#[test]
 fn moving_or_hiding_a_model_changes_the_fingerprint() {
     let mut scene = scene_with_a_model();
     let placed = stack_fingerprint(&scene, Cutting::uniform(0.05));

@@ -377,6 +377,7 @@ fn what_is_placed_by_hand_and_how_it_is_sliced_become_flags() {
         slicing: Some(Slicing {
             layer_height_mm: Some(0.03),
             anti_alias: Some(false),
+            smooth_layer_steps: Some(true),
             remove_islands_passes: Some(2),
             exposure_bands: vec![slicing::Band {
                 from_mm: 0.0,
@@ -406,6 +407,7 @@ fn what_is_placed_by_hand_and_how_it_is_sliced_become_flags() {
         "--merge-supports=1,1,0;2,1,0",
         "--layer-height=0.03",
         "--no-anti-alias",
+        "--smooth-layer-steps",
         "--remove-islands",
         "--hanging-passes=2",
         "--exposure-at=0:10:4.5",
