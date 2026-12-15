@@ -72,7 +72,7 @@ impl Saving {
             return Some(Ended::Stopped(Status::failed(&error)));
         }
         if self.send {
-            slicing.send_when_written();
+            slicing.send_when_written(scene);
         }
         self.started = true;
         None
@@ -98,6 +98,7 @@ fn send_blocker(machine: &Machine) -> Option<String> {
     network
         .blocker(machine.slicing.format)
         .or_else(|| network.busy())
+        .or_else(|| network.sending())
 }
 
 /// The folder a step names, `~` its user's home; else where the window saves sliced files.

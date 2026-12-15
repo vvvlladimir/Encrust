@@ -27,7 +27,7 @@ pub use reach::{Reach, Trouble};
 pub use scan::PrusaDraft;
 pub use send::{is_temporary, temporary_path};
 use target::resolve;
-pub use target::{Prusa, Sent, Target};
+pub use target::{Prusa, Target};
 pub use watch::Reading;
 use watch::Watch;
 
@@ -91,7 +91,8 @@ pub struct Network {
     /// The key of the printer whose sheet is open over the window.
     pub open: Option<String>,
     pub job: Option<SendJob>,
-    pub sent: Option<Sent>,
+    /// The file each printer holds and has not started yet, by the printer's key.
+    pub sent: BTreeMap<String, String>,
     /// The address being typed, until it parses and is added.
     pub draft: String,
     /// The Prusa machine being described, until it is added.

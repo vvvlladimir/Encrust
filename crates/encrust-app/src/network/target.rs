@@ -4,13 +4,6 @@ use net_sdcp::Printer;
 use printer_link::Wire;
 use printer_profiles::{Connection, NetworkMachine};
 
-/// A file that reached a printer and has not been started yet.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Sent {
-    pub printer: String,
-    pub filename: String,
-}
-
 /// A Prusa machine the user has set up, with what it called itself when last reached.
 ///
 /// It is set up rather than discovered: `PrusaLink` announces itself over mDNS, which this

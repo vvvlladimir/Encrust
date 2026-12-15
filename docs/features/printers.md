@@ -103,8 +103,10 @@ encrypted profile, and a bundle of several materials in one file, cannot be read
 - Slice to a file from the plate's card, or, while the printer answers and is free, slice
   and send in one press from the button over it: a notice at the foot of the view shows the
   slicing and the upload, its Cancel stopping either, while the button is held, its tooltip
-  saying which runs; then the same button starts the print, Slice to a file the square beside
-  it. The card names the printer and what it is doing; a press on it lists the others and
+  saying which runs; then the same button starts the print on that printer, Slice to a file
+  the square beside it. Choose another printer and the button reads Send: it sends the file
+  already sliced, as it is, while nothing on the plate or in its print settings has changed
+  since. The card names the printer and what it is doing; a press on it lists the others and
   scans again. A printer busy printing gets no file: Slice
   saves it instead, its tooltip says why. **File > Slice to .goo** (Cmd Enter, named for the
   format in hand) writes a file too.

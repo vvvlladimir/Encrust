@@ -205,7 +205,7 @@ the whole frame, and a frame may take three passes (`panels::card_at`, `theme::m
 | A printer ready | Slice and send primary, Slice to .goo as the 40 square beside it |
 | Choosing | the printer row opens a list of printers, each with its state, and *Scan again* last |
 | Sending | Slice and send held, its tooltip what it does; the slice then the upload a card at the foot with Cancel |
-| The file landed | Start print primary, the 40 square beside it |
+| The file landed | Start print primary on that printer; on another, Send while the plate stands as sliced |
 | The printer busy | Slice to .goo primary, its tooltip *Bench A is printing a.goo; the file will be saved instead.* |
 | Nothing to slice | Slice to .goo disabled, why in its tooltip |
 

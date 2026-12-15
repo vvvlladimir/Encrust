@@ -496,6 +496,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0263](0263-the-window-drives-the-printer-and-its-notices-stand-at-the-foot.md) | Let the window drive a printer, and stack its notices at the foot of the stage | Accepted; amended by 0264, 0482 |
 | [0264](0264-a-ring-in-the-top-bar-and-one-row-in-export.md) | Put a ring for the current printer in the top bar, and leave Export one row | Accepted; amended by 0265 |
 | [0265](0265-a-printer-profile-lists-its-printers-on-the-network.md) | A printer profile lists the printers of its model on the network | Accepted |
+| [0497](0497-a-file-sliced-to-send-is-kept-for-the-next-printer.md) | Keep a file sliced to send for the next printer | Proposed |
 
 ### The window and the command line
 
@@ -547,7 +548,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0230](0230-find-is-a-palette-and-the-columns-stay-out.md) | Find is a palette, the plate column stays out, and a block explains itself on its question mark | Accepted; amended by 0421 |
 | [0421](0421-nothing-is-written-under-a-primary-button.md) | Write nothing under a primary button | Accepted |
 | [0231](0231-select-is-position-and-check-supports-its-islands.md) | Fold Select into Position, and let Check support the islands it finds | Accepted |
-| [0348](0348-the-plate-card-slices-and-sends-and-the-rail-stands-over-the-inspector.md) | Slice and send from the plate's card, and stand the rail over the inspector | Accepted; amended by 0382 |
+| [0348](0348-the-plate-card-slices-and-sends-and-the-rail-stands-over-the-inspector.md) | Slice and send from the plate's card, and stand the rail over the inspector | Accepted; amended by 0382, 0497 |
 | [0382](0382-tools-over-the-stage-a-shorter-plate-card-and-motion.md) | Stand the tools over the stage, shorten the plate card, ask by a second press, and move | Accepted |
 | [0383](0383-a-light-palette-chosen-each-frame.md) | Add a light palette, chosen each frame from egui's resolved theme | Accepted |
 | [0453](0453-the-interface-is-sized-by-egui-zoom-and-kept-with-the-preferences.md) | Size the interface by egui's zoom, kept with the preferences and capped by the screen | Proposed |
