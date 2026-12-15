@@ -11,6 +11,7 @@ width_px = 1920
 height_px = 1080
 width_mm = 120.0
 height_mm = 67.5
+binary_only = true
 
 [build_volume]
 x = 120.0

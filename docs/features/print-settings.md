@@ -37,8 +37,8 @@ profiles' values again; a button at its foot takes them back at once. To change 
 - Edge greys are spread over the printer's grey range: on the
   ELEGOO Mars 2 and 3 series, for one, every edge grey is at least three quarters lit.
 - How much grey reaches the printer depends on its format (see [File formats](file-formats.md)).
-- Not offered for the Creality HALOT-X1, X1 Max, X1 Neo and SKY 2025, or the PIOCREAT
-  PioNext Mini and Ultra: their masks carry no grey.
+- Not offered for the Creality HALOT-X1, X1 Max, X1 Neo and SKY 2025, the PIOCREAT
+  PioNext Mini and Ultra, or a printer that reads `.svgx`: their masks carry no grey.
 
 ## Motion and waits
 - Lift distance and speed, retract speed, separate values for the bottom layers, each
