@@ -142,8 +142,8 @@ struct ModelVertex {
     // Sine of the lean a surface may have before it needs holding up, or a negative
     // number on a mesh that is not the model: supports do not mark themselves.
     @location(10) overhang: f32,
-    // 1.0 for a surface of a model, 0.0 for a volume painted in its own colour. 11 and 12
-    // belong to the relief pass.
+    // 1.0 for a surface of a model, 2.0 for one on a plate beside, 0.0 for a volume painted
+    // in its own colour. 11 and 12 belong to the relief pass.
     @location(13) surface: f32,
     // Share of the way to the eye the depth is taken from, so that of two coplanar faces
     // of different meshes the same one wins every frame.
@@ -532,7 +532,8 @@ fn model_colour(in: ModelFragment, front_facing: bool) -> vec4<f32> {
 
     base = banded(base, in.world.z);
 
-    if (outside_volume(in.world)) {
+    // A plate beside the one in front (2.0, ADR 0496) is held to no build volume of its own.
+    if (in.surface < 1.5 && outside_volume(in.world)) {
         base = mix(base, globals.outside_color.rgb, mix(OUTSIDE_GAP, OUTSIDE_STRIPE, stripe));
     }
 

@@ -1,5 +1,6 @@
 use super::*;
 use crate::panels::fixtures::Parts;
+use crate::panels::viewport_panel::overlays::projector;
 use crate::scene::fixtures::scene_of_boxes;
 
 /// A 10 mm box on the first of two plates, the overview on.

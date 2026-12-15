@@ -192,6 +192,10 @@ pub struct ModelInstance {
 /// past it, because no surface leans less than nothing.
 pub const NOT_MARKED: f32 = -1.0;
 
+/// `surface` for a model on a plate beside the one in front: still a surface past 0.5,
+/// held to no build volume past 1.5 (`shader.wgsl`).
+const BESIDE: f32 = 2.0;
+
 impl ModelInstance {
     const ATTRIBUTES: [wgpu::VertexAttribute; 12] = wgpu::vertex_attr_array![
         2 => Float32x4,
@@ -251,6 +255,13 @@ impl ModelInstance {
     /// stands in front of it.
     pub fn as_volume(mut self) -> Self {
         self.surface = 0.0;
+        self
+    }
+
+    /// The same surface, standing on a plate beside the one in front: never marked as past
+    /// the build volume, which is the plate in front's (ADR 0496).
+    pub fn beside(mut self) -> Self {
+        self.surface = BESIDE;
         self
     }
 

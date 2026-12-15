@@ -32,8 +32,13 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, max_h: f32) {
         .show(ui, |ui| {
             let room = ui.available_width();
             let machines = crate::profiles::plate_machines(window);
-            if plate_strip::ui(ui, &mut window.doc.scene, &machines, room) {
+            let all_plates = window.view.options.all_plates;
+            let strip = plate_strip::ui(ui, &mut window.doc.scene, (&machines, all_plates), room);
+            if strip.added {
                 crate::profiles::follow_plate(window);
+            }
+            if strip.overview {
+                crate::panels::toggle_all_plates(window);
             }
         });
     hairline(ui);

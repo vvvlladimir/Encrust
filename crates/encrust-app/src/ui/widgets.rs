@@ -45,7 +45,7 @@ pub use button::{
     companion_button, companion_square, filter_chip, flow_buttons, focus_ring, hover_mix,
     icon_button, icon_toggle, inline_button, numbered_square, picture_square, primary_button,
     primary_with_companion, quiet_button, quiet_square, rail_button, secondary_button,
-    small_icon_button, summary_button, swatch, toggle_button, zone_button,
+    small_icon_button, small_icon_toggle, summary_button, swatch, toggle_button, zone_button,
 };
 pub use chain::{ChainAction, ChainStep, chain_drop_mark, chain_ghost, chain_seam, chain_step};
 pub use chooser::{

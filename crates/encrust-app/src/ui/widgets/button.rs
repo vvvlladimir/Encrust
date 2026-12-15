@@ -14,7 +14,7 @@ pub use flow::{FlowButton, flow_buttons};
 pub(in crate::ui::widgets) use square::paint_square;
 pub use square::{
     RailButton, SquareLook, companion_square, icon_button, icon_toggle, numbered_square,
-    quiet_square, rail_button, small_icon_button,
+    quiet_square, rail_button, small_icon_button, small_icon_toggle,
 };
 pub use tile::{bar_pill, picture_square, summary_button, swatch, zone_button};
 

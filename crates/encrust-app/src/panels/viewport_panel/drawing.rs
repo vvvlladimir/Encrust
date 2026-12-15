@@ -118,7 +118,9 @@ pub(super) fn paint_plate(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, 
         .tool
         .shows_overhangs()
         .then(|| window.tools.supports.shown_overhang_deg(&window.doc.scene));
-    crate::render::prime_label(ui.painter());
+    let tags = super::overview::tags(window);
+    let texts: Vec<String> = tags.iter().flat_map(|tag| tag.texts()).collect();
+    crate::render::prime_label(ui.painter(), &texts);
     ui.painter().rect_filled(rect, 0.0, theme::colors().sunken);
     let hidden_groups = window.tools.supports.hidden();
     let section_mm =
@@ -168,6 +170,7 @@ pub(super) fn paint_plate(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, 
         &super::overview::beside(window),
         Some(&levels.light),
     )
+    .tagged(&tags)
     .highlighting(&marked(
         window,
         section_mm,

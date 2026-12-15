@@ -2,17 +2,61 @@ use crate::i18n::tr;
 use crate::scene::{ObjectId, Scene};
 use crate::shortcuts::{self, Action};
 use crate::ui::theme;
-use crate::ui::{icon, numbered_square, small_icon_button};
+use crate::ui::{icon, numbered_square, small_icon_button, small_icon_toggle};
+
+/// What the plate row asked of the window beyond the scene it changed.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Strip {
+    /// A plate was added.
+    pub added: bool,
+    /// Every plate in view was turned on or off.
+    pub overview: bool,
+}
 
 /// The plate panel's head row, even for one plate: a numbered square a plate, its `machines`
-/// entry on hover, and + to add one, scrolling past `max_w`. Answers whether one was added.
-pub fn ui(ui: &mut egui::Ui, scene: &mut Scene, machines: &[String], max_w: f32) -> bool {
+/// entry on hover, + to add one, scrolling past `max_w`; with two plates or more, All plates
+/// at the right, lit while `all_plates`.
+pub fn ui(
+    ui: &mut egui::Ui,
+    scene: &mut Scene,
+    (machines, all_plates): (&[String], bool),
+    max_w: f32,
+) -> Strip {
+    let many = scene.plates().len() > 1;
+    let toggle_w = if many {
+        theme::SMALL_ICON_SIZE + theme::NOTE_GAP
+    } else {
+        0.0
+    };
+    let mut strip = Strip::default();
+    ui.horizontal(|ui| {
+        let asked = squares(ui, scene, machines, max_w - toggle_w);
+        strip.added = matches!(asked, Some((_, Asked::Add)));
+        if let Some((plate, asked)) = asked {
+            apply(scene, plate, asked);
+        }
+        if many {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let tip = shortcuts::tooltip(Action::AllPlates);
+                strip.overview =
+                    small_icon_toggle(ui, icon::ALL_PLATES, &tip, all_plates).clicked();
+            });
+        }
+    });
+    strip
+}
+
+/// The numbered squares and +, scrolling past `max_w`; answers what one of them asked for.
+fn squares(
+    ui: &mut egui::Ui,
+    scene: &Scene,
+    machines: &[String],
+    max_w: f32,
+) -> Option<(u32, Asked)> {
     let names = scene.plate_names();
     let active = scene.active_plate();
-    let picked = !scene.selection().is_empty();
-    let differ = scene.plates_differ();
+    let (picked, differ) = (!scene.selection().is_empty(), scene.plates_differ());
     let mut asked = None;
-
     egui::ScrollArea::horizontal()
         .max_width(max_w)
         .auto_shrink([true, true])
@@ -41,12 +85,7 @@ pub fn ui(ui: &mut egui::Ui, scene: &mut Scene, machines: &[String], max_w: f32)
                 }
             });
         });
-
-    let added = matches!(asked, Some((_, Asked::Add)));
-    if let Some((plate, asked)) = asked {
-        apply(scene, plate, asked);
-    }
-    added
+    asked
 }
 
 fn apply(scene: &mut Scene, plate: u32, asked: Asked) {

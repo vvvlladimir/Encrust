@@ -3,16 +3,9 @@
 
 use core_geometry::{Aabb, Ray, Scalar, Vec2, Vec3, raycast_placed};
 
-use super::bounds::figure_plate;
-use super::overlays::projector;
 use super::*;
-use crate::i18n::tr;
 use crate::pick::ray_through;
-use crate::plate::overview::{self, Beside};
-use crate::ui::theme;
-
-/// How far in front of a plate its name stands, mm.
-const LABEL_AHEAD_MM: f32 = 6.0;
+use crate::plate::overview::{self, Beside, Tag};
 
 /// The plates drawn beside the one in front: none while the overview is off or the project
 /// has one plate.
@@ -138,38 +131,24 @@ pub(super) fn set_down(window: &mut Window) {
     }
 }
 
-/// Each plate's name and what it prints on, in front of it.
-pub(super) fn draw_labels(ui: &egui::Ui, window: &Window, rect: egui::Rect) {
+/// What is written on each plate, the one in front with the rest: none while the overview
+/// draws no plate beside it.
+pub(crate) fn tags(window: &Window) -> Vec<Tag> {
     let laid = beside(window);
     if laid.is_empty() {
-        return;
+        return Vec::new();
     }
-    let machines = crate::profiles::plate_machines(window);
-    let on_screen = projector(&window.view.camera, rect);
-    let painter = ui.painter_at(rect);
-    let front = (
-        window.doc.scene.active_plate(),
-        Vec3::ZERO,
-        window.doc.plate.x_mm,
-    );
-    let others = laid
-        .iter()
-        .map(|plate| (plate.plate, plate.offset, plate.build.x_mm));
-    for (index, offset, width_mm) in std::iter::once(front).chain(others) {
-        let Some(plate) = window.doc.scene.plates().get(index as usize) else {
-            continue;
-        };
-        let machine = machines.get(index as usize).cloned().unwrap_or_default();
-        let text = tr!(
-            "name-and-detail",
-            name = plate.name.clone(),
-            detail = machine
-        );
-        let at = offset + Vec3::new(width_mm / 2.0, -LABEL_AHEAD_MM, 0.0);
-        if let Some(at) = on_screen(at) {
-            figure_plate(&painter, at, text, theme::colors().text_high);
-        }
-    }
+    let front = Tag {
+        offset: Vec3::ZERO,
+        build: window.doc.plate.clone(),
+        number: (window.doc.scene.active_plate() + 1).to_string(),
+    };
+    let others = laid.into_iter().map(|plate| Tag {
+        offset: plate.offset,
+        number: (plate.plate + 1).to_string(),
+        build: plate.build,
+    });
+    std::iter::once(front).chain(others).collect()
 }
 
 #[cfg(test)]

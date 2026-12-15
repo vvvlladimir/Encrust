@@ -32,11 +32,12 @@ and some users want every plate in view to move parts between them.
   applies to the window's Slice all and to `slice --all-plates`. `--plate N --printer --resin
   --project-out` records the machine on that plate. MCP jobs are one plate each, so they take
   nothing new.
-- **The overview is optional and off by default.** View > All plates side by side (P) lays
-  every plate in a row at its own printer's size, the active one where it always stands.
-  Plates beside it are drawn in one muted colour and their names are labelled. A click on one
-  brings it to the front without moving the view. A model dragged over one is set down on it
-  when the drag ends.
+- **The overview is optional and off by default.** All plates side by side (P, View menu, a
+  square at the plates' right from two plates on) lays every plate at its printer's size in
+  rows of ⌈√n⌉, so the whole stays near a square; the active plate stands where it always does.
+  Each plate carries its number and printer lying on it in the grid's grey. Plates beside it
+  are drawn muted and are never marked as past the build volume. A click on one brings it to
+  the front without moving the view, and a model dragged over one is set down on it.
 
 ## Consequences
 

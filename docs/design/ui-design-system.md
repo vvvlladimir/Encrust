@@ -196,7 +196,7 @@ paints from tokens only.
 | `icon_button`, `icon_toggle` | A borderless square with one glyph; the toggle stays lit while on |
 | `mode_column` | Toggles stacked in one sunken group as narrow as they are, spaced as a `mode_group`, centred by its parent |
 | `chooser_frame`, `chooser_group`, `chooser_row`, `chooser_row_with`, `chooser_foot`, `chooser_switch` | A list a part of the chip opens, 300 wide on `raised` with a window's shadow: a capital group name, 44 tall two-line rows — a glyph or a colour's dot, name over detail, a dot or a figure at the right, washed and ticked while in hand, or, `with`, the row's own quiet squares at its right and its lines cut before them — and under a rule rows leading elsewhere or a switch in line with the names |
-| `small_icon_button` | The same square at 26, for a card's own rows: the plates, the actions under the models |
+| `small_icon_button`, `small_icon_toggle` | The same square at 26, for a card's own rows: the plates, the actions under the models; the toggle lit while on, All plates |
 | `chain_step`, `ChainStep`, `chain_seam`, `chain_drop_mark`, `chain_ghost` | Steps run one after another: a folding card on a rail, its number in a disc on it, a grip, glyph, name, a one-line summary, question mark, switch, caret and its actions, some only while open; seams with a + on the rail; where a dragged card lands, and the card by the pointer |
 | `tag` | A state named at the end of a row, a word in its tone on its wash, a pill; a click on it says more |
 | `found_row` | Something found that is not the user's yet: a dashed row of glyph, name, a figure and Add |
@@ -277,7 +277,7 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Machine, resin, network | `PRINTER`, `FLASK`, `WIFI_HIGH` |
 | Agents | `ROBOT` |
 | Model view, model beside layer, layer | `CUBE`, `COLUMNS`, `SQUARE_HALF` |
-| Frame, all plates, grid, see through, as printed, perspective | `FRAME_CORNERS`, `SQUARES_FOUR`, `GRID_FOUR`, `CIRCLE_HALF`, `SPARKLE`, `PERSPECTIVE` |
+| Frame, grid, see through, as printed, perspective; all plates | `FRAME_CORNERS`, `GRID_FOUR`, `CIRCLE_HALF`, `SPARKLE`, `PERSPECTIVE`; `SQUARES_FOUR` |
 | Empty plate | `CUBE_FOCUS` |
 | Duplicate, array, arrange, remove | `COPY`, `GRID_NINE`, `LAYOUT`, `TRASH` |
 | Visible, hidden | `EYE`, `EYE_SLASH` |

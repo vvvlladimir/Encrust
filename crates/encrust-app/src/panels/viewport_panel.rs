@@ -180,7 +180,6 @@ fn steer_camera(
 
 /// The chrome each tool draws over the 3D pass: bounds, gizmo, measurement, brush.
 fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, pointer: &Pointer) {
-    overview::draw_labels(ui, window, rect);
     if *window.tool == Tool::Position {
         draw_bounds(ui, window, rect);
     }

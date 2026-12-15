@@ -174,7 +174,7 @@ group in hand with its supports; the foot's bin every support; both ask twice. S
 
 | Part | Content | Size |
 |---|---|---|
-| Plates | numbered 26 squares, the current washed in `accent_wash`, on hover the name and model count, then the printer and resin; right-click: Duplicate, Move the selection here, Use its printer and resin on every plate (off while every plate shares one), Remove; + | row 42 |
+| Plates | numbered 26 squares, the current washed in `accent_wash`, on hover the name and model count, then the printer and resin; right-click: Duplicate, Move the selection here, Use its printer and resin on every plate (off while every plate shares one), Remove; +; from two plates, All plates as a `small_icon_toggle` at the right (ADR 0496: rows of ⌈√n⌉, number and printer on each in `grid_major`, models beside in `beside`) | row 42 |
 | Heading | *Models*, `· project name` in `text_low`, `n picked` in `accent_soft`, + | 36 |
 | Rows | eye or eye-slash, the name without its model file's extension cut with an ellipsis, then what made it of the model, each step after a `·` in `text_mid` in the `piece_ink` of its kind (`· Upper · Dowel 1`), never cut before the name, the whole on hover; state tags from the right: `Broken` in `danger_wash`, then `Meets` in `danger_wash` naming the models it meets on hover, a click flying the camera to where they meet, the next click to the next place | 32; picked washed in `picked_wash`, no stripe |
 | Actions | Duplicate, Array, Arrange, Remove as 26 squares, spread evenly | 34, hairline over it |
@@ -256,8 +256,8 @@ track. With no stack it reads *No layers*.
 - **Refused carry:** while a carried support may not stand where the cursor puts it, a
   plate in `danger` 36 right and 22 below the cursor names why in one short phrase; the
   cursor stays the closed hand, so no glyph covers the plate.
-- **View tools:** Frame the view, All plates (ADR 0496: the others in a row, models in `beside`,
-  named 6 mm before), Plate grid, See through, As printed, Perspective; 26 squares, on washed.
+- **View tools:** Frame the view, Plate grid, See through, As printed, Perspective, as 26
+  squares in one card; the on ones washed.
 - **Notices:** each a card 40 tall: glyph in its colour (`warn` warning, `danger`
   warning-octagon, a turning circle-notch for a job), the words, at most one action as a
   small button washed in the accent, and a close square. A message: `INFO` in `accent_soft` or

@@ -1,4 +1,5 @@
-use std::sync::{Arc, OnceLock};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use core_geometry::Vec3;
 use egui::ColorImage;
@@ -24,36 +25,50 @@ const FILL: f32 = 0.7;
 /// level with the plate's own lines.
 const RELIEF_MM: f32 = 0.02;
 
-/// The word as the font laid it out, in line heights about its own middle, and the slice
-/// of the font atlas it samples.
-struct Word {
-    /// Corner position and texture coordinate, three to a triangle.
+/// A text as the font laid it out, in line heights about its own middle: corner positions
+/// and atlas texels, three to a triangle.
+struct Laid {
     corners: Vec<([f32; 2], [f32; 2])>,
-    atlas: Arc<ColorImage>,
 }
 
-static LAID_OUT: OnceLock<Word> = OnceLock::new();
-
-/// Lays the word out and snapshots the font atlas behind it, once for the life of the
-/// window. Taking the atlas as it stands is safe because egui only ever appends to it, so
-/// the glyphs this snapshot holds keep the coordinates the layout gave them.
-pub fn prime(painter: &egui::Painter) {
-    LAID_OUT.get_or_init(|| lay_out(painter));
+/// Every text laid out so far, and the font atlas as it stood after the last of them.
+#[derive(Default)]
+struct Labels {
+    laid: HashMap<String, Arc<Laid>>,
+    atlas: Option<Arc<ColorImage>>,
 }
 
-fn lay_out(painter: &egui::Painter) -> Word {
+static LABELS: Mutex<Option<Labels>> = Mutex::new(None);
+
+/// Lays out the word and each of `texts` not laid out yet, and snapshots the font atlas
+/// behind them when one was. Taking the atlas as it stands is safe: egui only appends to it.
+pub fn prime(painter: &egui::Painter, texts: &[String]) {
+    let Ok(mut labels) = LABELS.lock() else {
+        return;
+    };
+    let labels = labels.get_or_insert_with(Labels::default);
+    let wanted = std::iter::once(WORD).chain(texts.iter().map(String::as_str));
+    let mut added = false;
+    for text in wanted {
+        if !labels.laid.contains_key(text) {
+            labels
+                .laid
+                .insert(text.to_owned(), Arc::new(lay_out(painter, text)));
+            added = true;
+        }
+    }
+    if added || labels.atlas.is_none() {
+        labels.atlas = Some(painter.ctx().fonts(|fonts| Arc::new(fonts.image())));
+    }
+}
+
+fn lay_out(painter: &egui::Painter, text: &str) -> Laid {
     let font = egui::FontId::new(LAYOUT_PT, egui::FontFamily::Name(theme::MEDIUM.into()));
-    let galley = painter.layout_no_wrap(WORD.to_owned(), font, egui::Color32::PLACEHOLDER);
-    let (size, atlas) = painter
-        .ctx()
-        .fonts(|fonts| (fonts.font_image_size(), Arc::new(fonts.image())));
-    let [width_px, height_px] = size;
-
-    // Points to line heights, about the middle of the word: what is left depends on the
+    let galley = painter.layout_no_wrap(text.to_owned(), font, egui::Color32::PLACEHOLDER);
+    // Points to line heights, about the middle of the text: what is left depends on the
     // band it is put in, not on the size it happened to be laid out at.
     let scale = 1.0 / galley.rect.height().max(f32::EPSILON);
     let middle = galley.rect.center();
-
     let mut corners = Vec::new();
     for placed in &galley.rows {
         let mesh = &placed.row.visuals.mesh;
@@ -62,44 +77,73 @@ fn lay_out(painter: &egui::Painter) -> Word {
                 continue;
             };
             let at = placed.pos + vertex.pos.to_vec2() - middle.to_vec2();
-            corners.push((
-                [at.x * scale, at.y * scale],
-                [
-                    vertex.uv.x / width_px as f32,
-                    vertex.uv.y / height_px as f32,
-                ],
-            ));
+            corners.push(([at.x * scale, at.y * scale], [vertex.uv.x, vertex.uv.y]));
         }
     }
-    Word { corners, atlas }
+    Laid { corners }
 }
 
-/// The word lying before the edge `plate` calls its front, and the atlas its triangles sample.
+/// The font atlas every label samples, once anything has been laid out.
+pub fn atlas() -> Option<Arc<ColorImage>> {
+    LABELS.lock().ok()?.as_ref()?.atlas.clone()
+}
+
+/// Where a text lies on a plate and how big: its middle, plate millimetres, the way it reads
+/// and the way away from its reader, and its line height, mm.
+#[derive(Debug, Clone, Copy)]
+pub struct Placing {
+    pub middle: Vec3,
+    pub rightward: Vec3,
+    pub away: Vec3,
+    pub height_mm: f32,
+}
+
+/// `text` lying flat as `placing` puts it, in `colour`; nothing before it has been laid out.
 ///
 /// Geometry rather than an overlay: it lies on the plate's plane, so it keeps the plate's
 /// perspective and stays put when the camera moves.
-pub fn front(plate: &BuildPlate) -> (Vec<LabelVertex>, Option<Arc<ColorImage>>) {
-    let Some(word) = LAID_OUT.get() else {
-        return (Vec::new(), None);
+pub fn lying(text: &str, placing: &Placing, colour: egui::Color32) -> Vec<LabelVertex> {
+    let Ok(labels) = LABELS.lock() else {
+        return Vec::new();
     };
-    let colour = theme::scene().label;
-    let scale = BAND_MM * FILL;
+    let Some(labels) = labels.as_ref() else {
+        return Vec::new();
+    };
+    let (Some(laid), Some(atlas)) = (labels.laid.get(text), labels.atlas.as_ref()) else {
+        return Vec::new();
+    };
+    let [width_px, height_px] = atlas.size.map(|side| side.max(1) as f32);
+    let Placing {
+        middle,
+        rightward,
+        away,
+        height_mm,
+    } = *placing;
+    let middle = middle + Vec3::Z * RELIEF_MM;
+    (laid.corners.iter())
+        .map(|([x, y], [u, v])| {
+            // The font lays out downwards and the plate measures away from the reader, so
+            // the text's own `y` runs against the plate's.
+            let at = middle + rightward * x * height_mm - away * y * height_mm;
+            LabelVertex::new(at, [u / width_px, v / height_px], colour)
+        })
+        .collect()
+}
+
+/// The word lying before the edge `plate` calls its front, and the atlas its triangles sample.
+pub fn front(plate: &BuildPlate) -> (Vec<LabelVertex>, Option<Arc<ColorImage>>) {
     let turn = plate.front_turn();
     let (rightward, away) = (turn * Vec3::X, turn * Vec3::Y);
     let depth_mm = away.x.abs() * plate.x_mm + away.y.abs() * plate.y_mm;
-    let middle = plate.center() - away * (depth_mm + BAND_MM) / 2.0 + Vec3::Z * RELIEF_MM;
-
-    let vertices = word
-        .corners
-        .iter()
-        .map(|([x, y], uv)| {
-            // The font lays out downwards and the plate measures away from the viewer, so
-            // the word's own `y` runs against the plate's.
-            let at = middle + rightward * x * scale - away * y * scale;
-            LabelVertex::new(at, *uv, colour)
-        })
-        .collect();
-    (vertices, Some(Arc::clone(&word.atlas)))
+    let placing = Placing {
+        middle: plate.center() - away * (depth_mm + BAND_MM) / 2.0,
+        rightward,
+        away,
+        height_mm: BAND_MM * FILL,
+    };
+    let vertices = lying(WORD, &placing, theme::scene().label);
+    let atlas = (!vertices.is_empty()).then(atlas).flatten();
+    (vertices, atlas)
 }
 
 #[cfg(test)]
@@ -110,7 +154,7 @@ mod tests {
     fn nothing_is_drawn_before_the_word_has_been_laid_out() {
         // The atlas needs a context, which a headless test has none of; what matters is
         // that the frame asking for the word first gets an empty one rather than a panic.
-        if LAID_OUT.get().is_none() {
+        if atlas().is_none() {
             let (vertices, atlas) = front(&BuildPlate::default());
             assert!(vertices.is_empty() && atlas.is_none());
         }
