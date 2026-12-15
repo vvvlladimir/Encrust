@@ -182,7 +182,8 @@ fn the_machine_and_resin_window() {
 
 /// This plate's card with two boards on the network: a profile listing one names it on a
 /// plain row, one listing both offers the other, an idle one puts Slice and send over the
-/// press and Start print once the file landed, and the ring opens the first's sheet.
+/// press, Send once the plate is sliced and Start print once the file landed, and the ring
+/// opens the first's sheet.
 #[test]
 fn the_printers_on_the_network() {
     let (bench_a, bench_b) = (("Bench A", 133, "aa"), ("Bench B", 140, "bb"));
@@ -194,11 +195,12 @@ fn the_printers_on_the_network() {
     ));
     results.extend(picture("plate_send_idle", on_the_network(&[bench_b])));
     let mut landed = on_the_network(&[bench_b]);
-    landed.machine.network.sent = Some(crate::network::Sent {
-        printer: "Bench B".to_owned(),
-        filename: "Cube.goo".to_owned(),
-    });
+    (landed.machine.network.sent).insert("sdcp:bb".to_owned(), "Cube.goo".to_owned());
     results.extend(picture("plate_send_landed", landed));
+    let mut sliced = on_the_network(&[bench_b]);
+    let inputs = crate::slicing::SliceInputs::of(&sliced.machine.slicing, &sliced.doc.scene);
+    (sliced.machine.slicing).keep("Cube.goo".into(), inputs, false);
+    results.extend(picture("plate_send_sliced", sliced));
     let mut sheet = on_the_network(&[bench_a]);
     sheet.machine.network.open = Some("sdcp:aa".to_owned());
     results.extend(picture("printer_sheet", sheet));
@@ -214,10 +216,7 @@ fn the_notices_at_the_foot_of_the_stage() {
         .summary
         .diagnostics
         .boundary_edges = 3;
-    app.machine.network.sent = Some(crate::network::Sent {
-        printer: "Workshop".to_owned(),
-        filename: "Dragon bust.goo".to_owned(),
-    });
+    (app.machine.network.sent).insert("sdcp:bb".to_owned(), "Dragon bust.goo".to_owned());
     app.machine.status = crate::status::Status::Info("Dragon bust.goo is on Workshop".to_owned());
     // Never polled, so the cut stays under way while the window is drawn.
     let cutting = app.machine.slicing.cutting();

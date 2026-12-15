@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use anyhow::Context as _;
 use printer_profiles::Connection;
 
@@ -52,9 +54,12 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     let blocker = window.machine.slicing.blocker(&window.doc.scene);
     let free = can_slice(window);
     let bound = bound_machine(window.machine);
+    let sliced = (bound.as_ref())
+        .and_then(|_| window.machine.slicing.kept_for(&window.doc.scene))
+        .map(Path::to_path_buf);
     let slot = bound
         .as_ref()
-        .and_then(|bound| send_slot(window.machine, bound));
+        .and_then(|bound| send_slot(window.machine, bound, sliced.is_some()));
     let label = tr!(
         "slice-to",
         extension = window.machine.slicing.format.extension()
@@ -85,6 +90,11 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
             via,
             &window.machine.general,
         ),
+        Some(Press::SendSliced) => {
+            if let Some(path) = sliced {
+                window.machine.network.send(path);
+            }
+        }
         Some(Press::StartPrint) => window
             .machine
             .network
@@ -116,7 +126,7 @@ fn paired(
     .inner
 }
 
-/// Slice and send, or Start print once the file has landed.
+/// Slice and send, Send a file already sliced, or Start print once the file has landed.
 fn send_button(
     ui: &mut egui::Ui,
     slot: &SendSlot,
@@ -130,6 +140,12 @@ fn send_button(
             true,
             Press::StartPrint,
         ),
+        SendStep::Resend => (
+            tr!("slice-send-sliced"),
+            tr!("slice-send-sliced-tooltip", name = slot.name.clone()),
+            true,
+            Press::SendSliced,
+        ),
         SendStep::Offer | SendStep::Running => (
             tr!("slice-send"),
             tr!("slice-send-tooltip"),
@@ -140,7 +156,7 @@ fn send_button(
     let hover = match slot.step {
         SendStep::Offer => blocker.unwrap_or(&tooltip),
         SendStep::Running => slot.running.as_deref().unwrap_or(&tooltip),
-        SendStep::Start => &tooltip,
+        SendStep::Resend | SendStep::Start => &tooltip,
     };
     primary_button(ui, &label, enabled)
         .on_hover_text(hover)
@@ -160,6 +176,8 @@ struct SendSlot {
 enum SendStep {
     /// Slice and send: the machine answered and is free.
     Offer,
+    /// Send: as Offer, but a file sliced from the plate as it stands goes as it is.
+    Resend,
     /// Slicing for it, uploading, or starting; its card at the stage's foot tells how far.
     Running,
     /// The file landed and waits for a deliberate press to print.
@@ -169,17 +187,23 @@ enum SendStep {
 /// What the card's buttons were pressed for.
 enum Press {
     Slice(Via),
+    SendSliced,
     StartPrint,
 }
 
-fn send_slot(machine: &Machine, bound: &Bound) -> Option<SendSlot> {
+fn send_slot(machine: &Machine, bound: &Bound, sliced: bool) -> Option<SendSlot> {
     let network = &machine.network;
     let running = match machine.slicing.is_sending() {
         true => Some(tr!("slice-slicing")),
         false => (network.job.as_ref()).map(|_| tr!("network-sending", name = bound.name.clone())),
     };
     Some(SendSlot {
-        step: step(bound, running.is_some(), network.sent.is_some())?,
+        step: step(
+            bound,
+            running.is_some(),
+            network.sent_here().is_some(),
+            sliced,
+        )?,
         name: bound.name.clone(),
         running,
     })
@@ -187,13 +211,16 @@ fn send_slot(machine: &Machine, bound: &Bound) -> Option<SendSlot> {
 
 /// The send slot's step: an errand running wins, then a file waiting to print, then an
 /// offer to a machine that answered and is free, for one not asked yet may be switched off.
-fn step(bound: &Bound, running: bool, sent: bool) -> Option<SendStep> {
+fn step(bound: &Bound, running: bool, sent: bool, sliced: bool) -> Option<SendStep> {
+    let offer = if sliced {
+        SendStep::Resend
+    } else {
+        SendStep::Offer
+    };
     match running {
         true => Some(SendStep::Running),
         false if sent => Some(SendStep::Start),
-        false => {
-            (bound.reach == Reach::Answered && bound.blocker.is_none()).then_some(SendStep::Offer)
-        }
+        false => (bound.reach == Reach::Answered && bound.blocker.is_none()).then_some(offer),
     }
 }
 
@@ -260,7 +287,8 @@ fn start(
     let name = file_name(scene, slicing, &general.file_name);
     if via == Via::Printer {
         let path = temporary_path(&name);
-        slicing.send_when_written();
+        slicing.forget_kept();
+        slicing.send_when_written(scene);
         let started = slicing
             .start(scene, scene.active_plate(), path)
             .context(tr!("slice-cannot-send"));
@@ -341,24 +369,54 @@ mod tests {
 
     #[test]
     fn only_a_free_machine_that_answered_offers_sending() {
-        let offer = |bound: &Bound| step(bound, false, false) == Some(SendStep::Offer);
+        let offer = |bound: &Bound| step(bound, false, false, false) == Some(SendStep::Offer);
         assert!(offer(&bound(Reach::Answered, None)));
         assert!(
             !offer(&bound(Reach::Unasked, None)),
             "a machine not asked yet may be switched off"
         );
         assert!(!offer(&bound(Reach::Silent, None)));
-        assert!(step(&bound(Reach::Answered, Some("printing")), false, false).is_none());
+        assert!(
+            step(
+                &bound(Reach::Answered, Some("printing")),
+                false,
+                false,
+                false
+            )
+            .is_none()
+        );
     }
 
     #[test]
     fn a_running_errand_holds_the_press_and_a_landed_file_offers_start() {
         let busy = bound(Reach::Answered, Some("sending"));
-        assert!(step(&busy, true, false) == Some(SendStep::Running));
+        assert!(step(&busy, true, false, false) == Some(SendStep::Running));
         assert!(
-            step(&busy, true, true) == Some(SendStep::Running),
+            step(&busy, true, true, false) == Some(SendStep::Running),
             "starting the print runs too"
         );
-        assert!(step(&bound(Reach::Answered, None), false, true) == Some(SendStep::Start));
+        assert!(step(&bound(Reach::Answered, None), false, true, false) == Some(SendStep::Start));
+    }
+
+    /// Another printer than the one the file landed on is offered the file as it was sliced,
+    /// not Start print and not a second slice (#313).
+    #[test]
+    fn a_printer_without_the_sliced_file_is_offered_it_as_it_is() {
+        let free = bound(Reach::Answered, None);
+        assert!(step(&free, false, false, true) == Some(SendStep::Resend));
+        assert!(
+            step(&free, false, true, true) == Some(SendStep::Start),
+            "the printer holding the file starts it"
+        );
+        assert!(
+            step(
+                &bound(Reach::Answered, Some("printing")),
+                false,
+                false,
+                true
+            )
+            .is_none(),
+            "a busy printer is sent nothing"
+        );
     }
 }

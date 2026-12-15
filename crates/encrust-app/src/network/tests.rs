@@ -363,10 +363,64 @@ fn only_a_file_the_window_wrote_for_itself_is_temporary() {
     assert!(!is_temporary(Path::new("/Users/someone/model.goo")));
 }
 
+/// A file that landed on one printer is started there only: another chosen holds none, and
+/// coming back finds it again (#313).
+#[test]
+fn a_file_that_landed_waits_only_on_the_printer_it_was_sent_to() {
+    let mut network = Network {
+        printers: vec![at(10, a_printer("aa")), at(11, a_printer("bb"))],
+        ..Network::default()
+    };
+    let both = [("192.168.1.10", None), ("192.168.1.11", None)];
+    listing(&mut network, Connection::Sdcp, &both);
+    (network.sent).insert("sdcp:aa".to_owned(), "cube.goo".to_owned());
+    assert_eq!(network.sent_here(), Some("cube.goo"));
+
+    network.choose("192.168.1.11".to_owned());
+    assert_eq!(network.sent_here(), None, "Saturn bb was sent nothing");
+    let mut status = Status::default();
+    network.start_print(&mut status);
+    assert!(
+        network.job.is_none(),
+        "nothing is started on a printer without the file"
+    );
+
+    network.choose("192.168.1.10".to_owned());
+    assert_eq!(network.sent_here(), Some("cube.goo"));
+}
+
+/// A plate sliced anew leaves no printer offering to start the file of the plate before.
+#[test]
+fn a_new_slice_stops_every_printer_offering_the_older_file() {
+    let mut network = Network::default();
+    (network.sent).insert("sdcp:aa".to_owned(), "cube.goo".to_owned());
+    network.send_new(temporary_path("encrust-never-written.goo"));
+    assert!(network.sent.is_empty(), "Saturn aa holds the older plate");
+}
+
+/// A run that slices and sends waits out an upload under way, whose file it would replace.
+#[test]
+fn an_errand_under_way_refuses_another_file() {
+    let mut network = Network::default();
+    assert_eq!(network.sending(), None);
+    network.job = Some(crate::job::SendJob::spawn(crate::job::SendRequest {
+        name: "sl1.local".to_owned(),
+        key: "prusa:127.0.0.1:1".to_owned(),
+        wire: printer_link::Wire::Prusa(Link::api_key("127.0.0.1:1", "key")),
+        action: crate::job::Action::StartPrint {
+            filename: "cube.sl1".to_owned(),
+        },
+    }));
+    assert!(
+        network.sending().is_some(),
+        "Starting on sl1.local still runs"
+    );
+}
+
 #[test]
 fn sending_without_a_destination_starts_nothing() {
     let mut network = Network::default();
-    network.send(temporary_path("model.goo"), true);
+    network.send(temporary_path("model.goo"));
     assert!(network.job.is_none());
 }
 

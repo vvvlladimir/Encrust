@@ -2027,6 +2027,9 @@ slice-tooltip = Rasterise the plate into a printable file
 slice-send-tooltip = Rasterise the plate and send the file to the printer
 slice-all = Slice all { $count } plates to .{ $extension }
 slice-send = Slice and send
+# The send primary once the plate as it stands is sliced: the file goes as it is, not sliced twice.
+slice-send-sliced = Send
+slice-send-sliced-tooltip = Send the sliced file to { $name } without slicing again
 slice-start-tooltip = Start printing the file that landed on { $name }
 slice-start-print = Start print
 slice-saved-instead = { $why }; the file will be saved instead.

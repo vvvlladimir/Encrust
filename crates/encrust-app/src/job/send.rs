@@ -8,8 +8,8 @@ use printer_link::{SendError, Wire};
 
 /// What a job does to the printer it is pointed at.
 pub enum Action {
-    /// Send a file, deleting it afterwards when the window wrote it only to send it.
-    Upload { path: PathBuf, temporary: bool },
+    /// Send a file; it stays where it is, for whoever owns it.
+    Upload { path: PathBuf },
     /// Start a file already on the printer.
     StartPrint { filename: String },
 }
@@ -18,6 +18,8 @@ pub enum Action {
 pub struct SendRequest {
     /// What the printer is called in front of the user.
     pub name: String,
+    /// What the window remembers the printer by; see `Target::key`.
+    pub key: String,
     pub wire: Wire,
     pub action: Action,
 }
@@ -51,6 +53,7 @@ pub struct SendJob {
     progress: Receiver<SendProgress>,
     cancel: Arc<AtomicBool>,
     printer: String,
+    key: String,
     sent_bytes: u64,
     total_bytes: u64,
     starting: bool,
@@ -64,6 +67,7 @@ impl SendJob {
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = Arc::clone(&cancel);
         let printer = request.name.clone();
+        let key = request.key.clone();
         let starting = matches!(request.action, Action::StartPrint { .. });
         let counts_bytes = request.wire.counts_bytes();
 
@@ -76,6 +80,7 @@ impl SendJob {
             progress,
             cancel,
             printer,
+            key,
             sent_bytes: 0,
             total_bytes: 0,
             starting,
@@ -101,6 +106,11 @@ impl SendJob {
                 }
             }
         }
+    }
+
+    /// The key of the printer the errand runs against.
+    pub fn key(&self) -> &str {
+        &self.key
     }
 
     pub fn cancel(&self) {
@@ -144,18 +154,15 @@ fn run(request: &SendRequest, cancel: &AtomicBool, sender: &Sender<SendProgress>
     let printer = request.name.clone();
     let cancelled = || cancel.load(Ordering::Relaxed);
     let finished = match &request.action {
-        Action::Upload { path, temporary } => {
+        Action::Upload { path } => {
             let mut progress = |transfer: printer_link::Transfer| {
                 let _ = sender.send(SendProgress::Uploading {
                     sent_bytes: transfer.sent_bytes,
                     total_bytes: transfer.total_bytes,
                 });
             };
-            let sent = printer_link::upload(&request.wire, path, &mut progress, &cancelled);
-            if *temporary {
-                let _ = std::fs::remove_file(path);
-            }
-            sent.map(|filename| SendOutcome::Sent { printer, filename })
+            printer_link::upload(&request.wire, path, &mut progress, &cancelled)
+                .map(|filename| SendOutcome::Sent { printer, filename })
         }
         Action::StartPrint { filename } => {
             printer_link::start_print(&request.wire, filename).map(|()| SendOutcome::Printing {
@@ -202,6 +209,7 @@ mod tests {
             progress,
             cancel: Arc::new(AtomicBool::new(false)),
             printer: a_printer().name,
+            key: "sdcp:aa".to_owned(),
             sent_bytes: 0,
             total_bytes: 0,
             starting,
@@ -269,24 +277,20 @@ mod tests {
     }
 
     #[test]
-    fn a_temporary_file_is_deleted_even_when_the_transfer_fails() {
-        let path = std::env::temp_dir().join("encrust-send-temp.goo");
+    fn a_failed_transfer_leaves_the_file_to_whoever_owns_it() {
+        let path = std::env::temp_dir().join("encrust-send-kept.goo");
         std::fs::write(&path, b"not a real stack").expect("the temporary directory is writable");
         let (sender, _progress) = mpsc::channel();
         let request = SendRequest {
             name: a_printer().name,
+            key: "sdcp:aa".to_owned(),
             wire: Wire::Sdcp(a_printer()),
-            action: Action::Upload {
-                path: path.clone(),
-                temporary: true,
-            },
+            action: Action::Upload { path: path.clone() },
         };
         let outcome = run(&request, &AtomicBool::new(false), &sender);
         assert!(matches!(outcome, SendOutcome::Failed(_)), "nothing listens");
-        assert!(
-            !path.exists(),
-            "the window's own file does not outlive the job"
-        );
+        assert!(path.exists(), "another printer may still be sent the file");
+        std::fs::remove_file(&path).expect("the test wrote the file");
     }
 
     #[test]
@@ -296,14 +300,12 @@ mod tests {
         let (sender, _progress) = mpsc::channel();
         let request = SendRequest {
             name: "sl1.local".to_owned(),
+            key: "prusa:127.0.0.1:1".to_owned(),
             wire: Wire::Prusa(Link::api_key("127.0.0.1:1", "key")),
-            action: Action::Upload {
-                path: path.clone(),
-                temporary: true,
-            },
+            action: Action::Upload { path: path.clone() },
         };
         let outcome = run(&request, &AtomicBool::new(false), &sender);
         assert!(matches!(outcome, SendOutcome::Failed(_)), "nothing listens");
-        assert!(!path.exists());
+        std::fs::remove_file(&path).expect("the test wrote the file");
     }
 }

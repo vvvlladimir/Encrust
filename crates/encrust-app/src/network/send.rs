@@ -1,5 +1,4 @@
 use super::Network;
-use super::target::Sent;
 use crate::i18n::tr;
 use crate::job::{Action, SendJob, SendOutcome, SendRequest};
 use crate::status::Status;
@@ -10,26 +9,44 @@ pub fn temporary_path(name: &str) -> PathBuf {
     std::env::temp_dir().join(name)
 }
 
-/// A file the window wrote for itself is deleted once it has been sent; one the user
-/// named is theirs and stays.
+/// A file the window wrote for itself is deleted once another takes its place; one the
+/// user named is theirs and stays.
 pub fn is_temporary(path: &Path) -> bool {
     path.starts_with(std::env::temp_dir())
 }
 
 impl Network {
-    /// Sends a file to the bound printer, and deletes it after when `temporary`: when the
-    /// window wrote it only to be sent.
-    pub fn send(&mut self, path: PathBuf, temporary: bool) {
+    /// Sends a file to the bound printer; the file stays, for whoever owns it to delete.
+    pub fn send(&mut self, path: PathBuf) {
         let Some(target) = self.target() else {
             return;
         };
-        let (name, wire) = (self.label(&target), target.wire());
-        self.sent = None;
+        let (name, key, wire) = (self.label(&target), target.key(), target.wire());
+        self.sent.remove(&key);
         self.job = Some(SendJob::spawn(SendRequest {
             name,
+            key,
             wire,
-            action: Action::Upload { path, temporary },
+            action: Action::Upload { path },
         }));
+    }
+
+    /// Sends a file sliced anew: what landed on any printer before is an older plate, and
+    /// none of them is offered to start it any more.
+    pub fn send_new(&mut self, path: PathBuf) {
+        self.sent.clear();
+        self.send(path);
+    }
+
+    /// Why no other file may go up now: an upload or a start already runs, on its file.
+    pub fn sending(&self) -> Option<String> {
+        self.job.as_ref().map(SendJob::label)
+    }
+
+    /// The file waiting to be started on the bound printer, which only that printer holds.
+    pub fn sent_here(&self) -> Option<&str> {
+        let key = self.target()?.key();
+        self.sent.get(&key).map(String::as_str)
     }
 
     /// The bound printer a sliced file picked from disk goes to, by name, and why it cannot
@@ -69,23 +86,23 @@ impl Network {
         Some((name, refused))
     }
 
-    /// Starts the file that was sent last, which is the one the user just watched land.
+    /// Starts the file last sent to the bound printer, the one the user watched land there.
     pub fn start_print(&mut self, status: &mut Status) {
-        let (Some(sent), Some(target)) = (self.sent.clone(), self.target()) else {
+        let (Some(filename), Some(target)) = (self.sent_here().map(str::to_owned), self.target())
+        else {
             return;
         };
-        let (name, wire) = (self.label(&target), target.wire());
+        let (name, key, wire) = (self.label(&target), target.key(), target.wire());
         *status = Status::Info(tr!(
             "network-starting",
-            file = sent.filename.clone(),
+            file = filename.clone(),
             name = name.clone()
         ));
         self.job = Some(SendJob::spawn(SendRequest {
             name,
+            key,
             wire,
-            action: Action::StartPrint {
-                filename: sent.filename,
-            },
+            action: Action::StartPrint { filename },
         }));
     }
 
@@ -116,6 +133,7 @@ impl Network {
         let Some(outcome) = job.poll() else {
             return true;
         };
+        let key = job.key().to_owned();
         self.job = None;
         match outcome {
             SendOutcome::Sent { printer, filename } => {
@@ -124,7 +142,7 @@ impl Network {
                     file = filename.clone(),
                     printer = printer.clone()
                 ));
-                self.sent = Some(Sent { printer, filename });
+                self.sent.insert(key, filename);
             }
             SendOutcome::Printing { printer, filename } => {
                 *status = Status::Info(tr!(
@@ -132,7 +150,7 @@ impl Network {
                     printer = printer.clone(),
                     file = filename.clone()
                 ));
-                self.sent = None;
+                self.sent.remove(&key);
             }
             SendOutcome::Cancelled => *status = Status::Info(tr!("network-cancelled")),
             SendOutcome::Failed(message) => {

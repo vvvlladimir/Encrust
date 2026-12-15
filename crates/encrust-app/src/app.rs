@@ -190,15 +190,16 @@ impl SlicerApp {
         }
     }
 
-    /// A stack written for a printer goes straight on to it; one the user named is
-    /// already where they asked for it, or in a browser, already handed over as a download.
+    /// A stack written for a printer goes straight on to it and is kept for the next; one the
+    /// user named is already where they asked for it, or in a browser, handed over as a download.
     fn hand_written_file_to_the_network(&mut self) {
         let Some(written) = self.machine.slicing.take_written() else {
             return;
         };
-        if written.to_send {
-            let temporary = crate::network::is_temporary(&written.path);
-            self.machine.network.send(written.path, temporary);
+        if let Some(inputs) = written.to_send {
+            let owned = crate::network::is_temporary(&written.path);
+            (self.machine.slicing).keep(written.path.clone(), inputs, owned);
+            self.machine.network.send_new(written.path);
         }
     }
 
@@ -510,6 +511,7 @@ impl eframe::App for SlicerApp {
         self.machine.updates.on_exit();
         self.machine.autosave.finish();
         crate::report::crash::forget();
+        self.machine.slicing.forget_kept();
         // Dropping the window resets its view's class under AppKit's Touch Bar observers,
         // which aborts the process: https://github.com/AccessKit/accesskit/issues/823
         #[cfg(target_os = "macos")]

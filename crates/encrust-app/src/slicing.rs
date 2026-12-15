@@ -17,9 +17,12 @@ use crate::scene::Scene;
 use crate::status::Status;
 use core_pipeline::{PanelOverrides, Tolerance, raster_settings};
 
+mod kept;
 mod plates;
 mod print_settings;
 
+use kept::KeptSlice;
+pub use kept::SliceInputs;
 pub use plates::{NotHere, PlateHands};
 pub use print_settings::PrintSettings;
 
@@ -76,8 +79,10 @@ pub struct Slicing {
     /// The file the last job wrote, until someone takes it. What happens to it next is
     /// not this module's business; see `network`.
     written: Option<Written>,
-    /// Whether what the running job writes is a file to be sent on.
-    to_send: bool,
+    /// What the running job writes from, when what it writes is a file to be sent on.
+    to_send: Option<SliceInputs>,
+    /// The last file written to be sent, for the next printer; see `kept`.
+    kept: Option<KeptSlice>,
     /// How many times a printer or resin has been taken into hand this run; see
     /// `History::observe`.
     chosen: u64,
@@ -92,8 +97,8 @@ pub struct Slicing {
 /// A file a job wrote, and what it was written for.
 pub struct Written {
     pub path: PathBuf,
-    /// Written to be sent on to the machine rather than to a name the user chose.
-    pub to_send: bool,
+    /// What it was written from, when it is to be sent on rather than kept where it is.
+    pub to_send: Option<SliceInputs>,
 }
 
 impl Default for Slicing {
@@ -120,7 +125,8 @@ impl Default for Slicing {
             rescaled: None,
             job: None,
             written: None,
-            to_send: false,
+            to_send: None,
+            kept: None,
             chosen: 0,
             queued: Vec::new(),
             plates: PlateHands::default(),
@@ -415,8 +421,17 @@ impl Slicing {
         None
     }
 
-    /// Starts a job cutting `plate` into `output`. Fails when there is nothing on it.
+    /// Starts a job cutting `plate` into `output`. Fails when there is nothing on it, and a
+    /// failed start leaves the next file to be written where the user names it, not sent.
     pub fn start(&mut self, scene: &Scene, plate: u32, output: PathBuf) -> Result<()> {
+        let started = self.spawn(scene, plate, output);
+        if started.is_err() {
+            self.to_send = None;
+        }
+        started
+    }
+
+    fn spawn(&mut self, scene: &Scene, plate: u32, output: PathBuf) -> Result<()> {
         let Some(printer) = self.printer.clone() else {
             bail!(tr!("slicing-no-printer"));
         };
@@ -490,7 +505,7 @@ impl Slicing {
         };
 
         self.job = None;
-        let to_send = std::mem::take(&mut self.to_send);
+        let to_send = self.to_send.take();
         if let Outcome::Written { path, .. } = &outcome {
             self.written = Some(Written {
                 path: path.clone(),
@@ -518,13 +533,13 @@ impl Slicing {
 
     /// Whether the running job writes a file to be sent on to the machine.
     pub fn is_sending(&self) -> bool {
-        self.job.is_some() && self.to_send
+        self.job.is_some() && self.to_send.is_some()
     }
 
-    /// Says the next file written is for the machine rather than for a name the user
-    /// chose, which is what decides whether it is sent on and then deleted.
-    pub fn send_when_written(&mut self) {
-        self.to_send = true;
+    /// Says the next file written, from the active plate of `scene` as it stands, is for
+    /// the machine rather than for a name the user chose, which is what sends it on.
+    pub fn send_when_written(&mut self, scene: &Scene) {
+        self.to_send = Some(SliceInputs::of(self, scene));
     }
 }
 
