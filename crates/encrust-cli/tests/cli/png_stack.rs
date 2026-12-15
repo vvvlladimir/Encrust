@@ -191,6 +191,24 @@ fn smoothing_layer_steps_is_asked_by_its_flag_and_needs_grey() {
         "binary, no intermediate grey",
         "a step is dimmed only in grey"
     );
+    let out = output_dir("layer-steps-binary-warns");
+    let (panel, out) = (test_panel(), out.to_str().unwrap().to_owned());
+    let output = slice(&[
+        path.to_str().unwrap(),
+        "--profile",
+        panel.to_str().unwrap(),
+        "--layer-height",
+        "5",
+        "--smooth-layer-steps",
+        "--no-anti-alias",
+        "-o",
+        &out,
+    ]);
+    assert!(
+        stderr(&output).contains("--smooth-layer-steps"),
+        "the flag dropped for want of grey is said: {}",
+        stderr(&output)
+    );
 }
 
 #[test]

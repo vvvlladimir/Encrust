@@ -39,8 +39,8 @@ pixel:
   after it, cures that share from the film, measured against what a full layer cures. The
   cure threshold `Ec` cancels, so only `h` and `Dp` are needed.
 - otherwise it keeps the middle plane's coverage, as one sample would.
-- within `HELD_MARGIN_MM`, 0.2 mm, of a support's section on any plane, it takes the
-  brightest plane: the first layer of a surface hanging from a contact cures whole there.
+- facing the film within `HELD_MARGIN_MM`, 0.2 mm, of a support's section on any plane, it
+  takes the brightest plane: the first layer of a surface hanging from a contact cures whole.
   `Solid::supports` holds the trees and the raft apart from the models, `bake` fills it, and
   each layer marks their contours in `Layer::supports` while keeping them in `contours`.
 
@@ -55,6 +55,10 @@ Cutting and filling cost five planes a layer when it is on. A shallow underside 
 ramp of greys tens of pixels wide each layer, which grows a run-length file. Planes asked
 for thin features are united by brightness only while this is off; on, a pixel not facing
 the film keeps the middle plane.
+
+`q` is the layer's own: every layer after it is taken as thick and as exposed. Adaptive
+heights and exposure bands break that only in the few layers under a change, as far as the
+light of the layers past it still reaches, `q` falling a layer.
 
 The dose assumes a grey's light is proportional to its value, as edge grey already does;
 `Display::grey_min` and `grey_max` correct a panel that is not. Reopen on a print of a

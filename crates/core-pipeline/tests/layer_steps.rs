@@ -189,3 +189,21 @@ fn an_underside_is_not_dimmed_round_a_support() {
         "0.8 mm from it the underside still fades: {far:?}"
     );
 }
+
+#[test]
+fn a_support_narrowing_upward_keeps_its_middle_plane() {
+    // The upper half of a ball support narrows upward: it faces the plate, so the margin
+    // that keeps an underside whole must not draw it from its widest plane.
+    let tip = core_geometry::ball(Vec3::new(7.5, 2.5, 1.0), 1.0, 32, 64);
+    let support = Solid {
+        supports: tip,
+        ..Solid::default()
+    };
+    let linear = resin(1.0e4);
+    let stepped = row_of(&support, 1.6, smoothed(false), &linear, 2.5);
+    let smooth = row_of(&support, 1.6, smoothed(true), &linear, 2.5);
+    assert_eq!(
+        smooth, stepped,
+        "a surface facing the plate keeps the middle plane, support or not"
+    );
+}

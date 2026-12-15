@@ -34,9 +34,9 @@ pub(crate) struct LayerShade {
 }
 
 impl LayerShade {
-    /// One pixel's grey from its linear coverage on every plane, lowest first, `lead` being
-    /// the middle one. Only a surface facing the film is dimmed; the rest keeps the middle.
-    pub(crate) fn grey(&self, coverage: &[u8], lead: usize) -> u8 {
+    /// One pixel's grey from its coverage on every plane, lowest first, `lead` the middle one:
+    /// a surface facing the film is dimmed, or whole where `held`; the rest keeps the middle.
+    pub(crate) fn grey(&self, coverage: &[u8], lead: usize, held: bool) -> u8 {
         if coverage.iter().all(|&value| value == coverage[lead]) {
             return coverage[lead];
         }
@@ -48,6 +48,9 @@ impl LayerShade {
             return coverage[lead];
         }
         let brightest = coverage.iter().copied().max().unwrap_or(0);
+        if held {
+            return brightest;
+        }
         let mean = sum(coverage) as f32 / coverage.len() as f32;
         let filled = (mean / f32::from(brightest) * 255.0).round() as usize;
         (f32::from(brightest) * self.doses[filled.min(255)]).round() as u8
@@ -114,7 +117,7 @@ mod tests {
     #[test]
     fn a_surface_facing_the_film_is_dimmed_by_how_little_of_the_layer_it_fills() {
         // Lit on the top two of five planes: two fifths of the layer, film side.
-        let grey = shade().grey(&[0, 0, 0, 255, 255], 2);
+        let grey = shade().grey(&[0, 0, 0, 255, 255], 2, false);
         let expected = (255.0 * dose(passed(), 0.4)).round() as u8;
         assert_eq!(grey, expected);
         assert!(
@@ -125,14 +128,24 @@ mod tests {
 
     #[test]
     fn a_surface_facing_the_plate_keeps_the_middle_plane() {
-        assert_eq!(shade().grey(&[255, 255, 0, 0, 0], 2), 0);
-        assert_eq!(shade().grey(&[255, 255, 255, 0, 0], 2), 255);
+        assert_eq!(shade().grey(&[255, 255, 0, 0, 0], 2, false), 0);
+        assert_eq!(shade().grey(&[255, 255, 255, 0, 0], 2, false), 255);
+    }
+
+    #[test]
+    fn a_held_surface_facing_the_film_cures_whole_and_any_other_keeps_the_middle() {
+        assert_eq!(shade().grey(&[0, 0, 0, 255, 255], 2, true), 255);
+        assert_eq!(shade().grey(&[255, 200, 128, 60, 0], 2, true), 128);
     }
 
     #[test]
     fn a_wall_keeps_the_coverage_of_its_edge() {
-        assert_eq!(shade().grey(&[128; 5], 2), 128, "a vertical wall's edge");
-        assert_eq!(shade().grey(&[255; 5], 2), 255, "the inside");
-        assert_eq!(shade().grey(&[0; 5], 2), 0, "the outside");
+        assert_eq!(
+            shade().grey(&[128; 5], 2, false),
+            128,
+            "a vertical wall's edge"
+        );
+        assert_eq!(shade().grey(&[255; 5], 2, false), 255, "the inside");
+        assert_eq!(shade().grey(&[0; 5], 2, false), 0, "the outside");
     }
 }

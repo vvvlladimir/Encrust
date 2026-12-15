@@ -27,11 +27,11 @@ pub struct Cutting {
 }
 
 impl Cutting {
-    /// The same cut with as many planes a layer as `panel` reads: a step between layers is
-    /// dimmed from `STEP_SAMPLES` of them (ADR 0494).
+    /// The same cut with as many planes a layer as `panel`, if any, reads: a step between
+    /// layers is dimmed from `STEP_SAMPLES` of them (ADR 0494).
     #[must_use]
-    pub fn sampled_for(self, panel: &RasterSettings) -> Self {
-        if !panel.smooths_layer_steps() {
+    pub fn sampled_for(self, panel: Option<&RasterSettings>) -> Self {
+        if !panel.is_some_and(RasterSettings::smooths_layer_steps) {
             return self;
         }
         Self {

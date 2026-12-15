@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use core_geometry::{Aabb, Mat4, Mesh, Scalar, Transform, Vec3, transform_mesh};
+use core_geometry::{Aabb, Mat4, Mesh, Scalar, Transform, Vec3, aabb_union, transform_mesh};
 use core_slicer::{Repeated, Solid};
 use core_thumbnail::Look;
 use core_volume::{drilled, drilled_pieces};
@@ -294,12 +294,7 @@ pub fn parts(models: &[Model]) -> Vec<(Arc<Mesh>, Transform, Look)> {
 /// stands. The footprint is the material's, so a cut riding out past the surface cannot
 /// move the part it was drilled in.
 fn compensated(mut part: Placed, compensation: &Compensation) -> Placed {
-    let mut footprint = part.material.aabb();
-    if let Some(supports) = part.supports.aabb() {
-        let grown = footprint.get_or_insert(supports);
-        grown.take_point(supports.mins);
-        grown.take_point(supports.maxs);
-    }
+    let footprint = aabb_union(part.material.aabb(), part.supports.aabb());
     let matrix = footprint.and_then(|bounds| correction(compensation, &bounds));
     corrected(&mut part.material, matrix);
     corrected(&mut part.supports, matrix);

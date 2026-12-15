@@ -227,10 +227,7 @@ fn cut_without_a_container(
         .printer
         .as_ref()
         .map(|profile| raster_settings(profile, staged.panel));
-    let cutting = match &panel {
-        Some(panel) => staged.cutting.sampled_for(panel),
-        None => staged.cutting,
-    };
+    let cutting = staged.cutting.sampled_for(panel.as_ref());
     let baked = bake(&staged.models, &cutting.compensation).context("nothing to slice")?;
     let windows = cut(&baked, &cutting)?;
     let solid = &baked.solid;
@@ -341,6 +338,11 @@ pub fn overrides_of(args: &RasterArgs, resin: &MaterialProfile) -> PanelOverride
         smooth_layer_steps: (stated.smooth_layer_steps || args.smooth_layer_steps)
             && !args.no_smooth_layer_steps,
     };
+    if args.smooth_layer_steps && !edges.anti_alias {
+        tracing::warn!(
+            "--smooth-layer-steps dims a step in grey, so without anti-aliasing it changes nothing"
+        );
+    }
     PanelOverrides {
         grey_range: args.grey_range,
         ..PanelOverrides::of(edges, resin)

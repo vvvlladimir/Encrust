@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use core_geometry::{Aabb, Mesh, Scalar, Vec2, Vec3};
+use core_geometry::{Aabb, Mesh, Scalar, Vec2, Vec3, aabb_union};
 use rayon::prelude::*;
 
 use crate::engine::{PlaneSliceEngine, SliceEngine};
@@ -74,12 +74,7 @@ impl Solid {
 
     /// The box around everything on the plate, every copy included.
     pub fn aabb(&self) -> Option<Aabb> {
-        let mut bounds = self.mesh.aabb();
-        if let Some(supports) = self.supports.aabb() {
-            let grown = bounds.get_or_insert(supports);
-            grown.take_point(supports.mins);
-            grown.take_point(supports.maxs);
-        }
+        let mut bounds = aabb_union(self.mesh.aabb(), self.supports.aabb());
         for repeated in &self.repeated {
             let Some(body) = repeated.mesh.aabb() else {
                 continue;

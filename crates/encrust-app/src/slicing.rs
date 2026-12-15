@@ -347,17 +347,14 @@ impl Slicing {
     /// How the stack will be cut: the height, the adaptive rules over it, and as many planes a
     /// layer as the panel reads.
     pub fn cutting(&self) -> Cutting {
-        let cutting = Cutting {
+        Cutting {
             samples: self.samples,
             layer_height_mm: self.layer_height_mm(),
             adaptive: self.adaptive,
             compensation: self.material.compensation,
             slice_window: WINDOW_LAYERS,
-        };
-        match self.raster_settings() {
-            Some(panel) => cutting.sampled_for(&panel),
-            None => cutting,
         }
+        .sampled_for(self.raster_settings().as_ref())
     }
 
     /// Whether the printer in hand moves the plate to each layer's own Z.

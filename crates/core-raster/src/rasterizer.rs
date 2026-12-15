@@ -72,9 +72,8 @@ fn united(layer: &Layer, settings: &RasterSettings) -> Rastered {
     rastered
 }
 
-/// Every plane of the layer filled on its own, a surface facing the film dimmed by how
-/// little of the layer it fills, never within a contact's radius of a support; see
-/// `docs/decisions/0494`.
+/// Every plane filled on its own, a surface facing the film dimmed by how little of the layer
+/// it fills, or whole within a contact's radius of a support; see `docs/decisions/0494`.
 fn stepped(layer: &Layer, settings: &RasterSettings, shade: &LayerShade) -> Rastered {
     let (contours, lead) = layer.planes_lowest_first();
     let planes: Vec<Rastered> = contours
@@ -91,12 +90,9 @@ fn stepped(layer: &Layer, settings: &RasterSettings, shade: &LayerShade) -> Rast
     runs.push(one_plane(&held, settings).runs);
     let merged = LayerRuns::merged(&runs, |values| {
         let (coverage, held) = values.split_at(count);
-        if held[0] > 0 {
-            coverage.iter().copied().max().unwrap_or(0)
-        } else {
-            shade.grey(coverage, lead)
-        }
+        shade.grey(coverage, lead, held[0] > 0)
     });
+    // Every plane is filled on one panel, so `merged` has layers of one size and never fails.
     match merged {
         Some(runs) => Rastered { runs, overflow_px },
         None => united(layer, settings),
