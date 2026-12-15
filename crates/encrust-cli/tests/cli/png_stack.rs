@@ -157,7 +157,7 @@ fn the_resins_edge_smoothing_is_taken_unless_a_flag_says_otherwise() {
 }
 
 #[test]
-fn smoothing_layer_steps_is_asked_by_its_flag_and_needs_grey() {
+fn smoothing_layer_steps_is_asked_by_its_flag_whatever_the_edge() {
     let path = write_box_stl("raster-layer-steps", 10.0, 12, 0);
     let shading = |name: &str, flags: &[&str]| -> String {
         let out = output_dir(name);
@@ -183,31 +183,13 @@ fn smoothing_layer_steps_is_asked_by_its_flag_and_needs_grey() {
         shading("layer-steps-on", &["--smooth-layer-steps"]).contains("layer steps dimmed"),
         "--smooth-layer-steps dims them"
     );
-    assert_eq!(
+    assert!(
         shading(
             "layer-steps-binary",
             &["--smooth-layer-steps", "--no-anti-alias"]
-        ),
-        "binary, no intermediate grey",
-        "a step is dimmed only in grey"
-    );
-    let out = output_dir("layer-steps-binary-warns");
-    let (panel, out) = (test_panel(), out.to_str().unwrap().to_owned());
-    let output = slice(&[
-        path.to_str().unwrap(),
-        "--profile",
-        panel.to_str().unwrap(),
-        "--layer-height",
-        "5",
-        "--smooth-layer-steps",
-        "--no-anti-alias",
-        "-o",
-        &out,
-    ]);
-    assert!(
-        stderr(&output).contains("--smooth-layer-steps"),
-        "the flag dropped for want of grey is said: {}",
-        stderr(&output)
+        )
+        .starts_with("binary edges, layer steps dimmed"),
+        "a step is dimmed on a sharp edge too"
     );
 }
 

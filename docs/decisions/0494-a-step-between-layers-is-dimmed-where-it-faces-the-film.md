@@ -22,16 +22,17 @@ The light of every later layer reaches into this one too, `q = exp(-h / Dp)` of 
 ## Decision
 
 `EdgeSmoothing::smooth_layer_steps` (`--smooth-layer-steps`, the window's Edge smoothing
-switch, MCP `smooth_layer_steps`) turns it on; off by default, and offered only where an
-edge is anti-aliased. `PanelOverrides::of` carries it with the resin's `Dp`, or the assumed
-0.10 mm (ADR 0143), as `Grey::layer_steps`.
+switch, MCP `smooth_layer_steps`) turns it on; off by default, a switch of its own beside
+anti-aliasing, and none on a `binary_only` machine. `PanelOverrides::of` carries it with the
+resin's `Dp`, or the assumed 0.10 mm (ADR 0143), as `Grey::layer_steps`.
 
 A panel that dims steps reads `STEP_SAMPLES`, five, planes a layer: `Cutting::sampled_for`
 raises the cut to them for the file, the window's preview and the PNG stack alike. Odd, so
 the middle plane is the one a single sample cuts.
 
-Each plane is filled by exact coverage on its own, lowest first, and the five merged pixel by
-pixel:
+Each plane is filled on its own as the edge asks, by exact coverage or binary, lowest first,
+and the five merged pixel by pixel; with a binary edge the dimmed step is the only grey, and
+`RasterSettings::writes_grey` has the file state grey for it:
 
 - light on more of the upper planes than the lower: the surface faces the film. With `m` the
   brightest plane's coverage and `f` the mean over `m`, the share of the layer filled, the
@@ -40,7 +41,8 @@ pixel:
   cure threshold `Ec` cancels, so only `h` and `Dp` are needed.
 - otherwise it keeps the middle plane's coverage, as one sample would.
 - facing the film within `HELD_MARGIN_MM`, 0.2 mm, of a support's section on any plane, it
-  takes the brightest plane: the first layer of a surface hanging from a contact cures whole.
+  keeps the middle plane, so a contact holds as without this; the hold fades over
+  `HELD_FADE_MM` either side of the margin, leaving no rim.
   `Solid::supports` holds the trees and the raft apart from the models, `bake` fills it, and
   each layer marks their contours in `Layer::supports` while keeping them in `contours`.
 
@@ -80,7 +82,7 @@ the thin end of every fade.
 
 What another open slicer offers. A support's tip narrows upward and so already keeps the
 middle plane here; what a dimmed step would weaken is the ring of underside round a contact,
-which the margin keeps whole instead.
+which the margin keeps as one plane draws it instead.
 
 ### Apply it to tops as well
 

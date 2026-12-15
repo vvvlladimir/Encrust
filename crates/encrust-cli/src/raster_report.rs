@@ -162,8 +162,19 @@ pub fn write_risks(f: &mut fmt::Formatter<'_>, measured: &Measured) -> fmt::Resu
 }
 
 fn describe_shading(settings: &RasterSettings) -> String {
+    let steps = match settings.grey.layer_steps {
+        Some(steps) => format!(
+            ", layer steps dimmed facing the film at Dp {} mm",
+            steps.penetration_depth_mm
+        ),
+        None => String::new(),
+    };
     if settings.shading == Shading::Binary {
-        return "binary, no intermediate grey".to_owned();
+        return if steps.is_empty() {
+            "binary, no intermediate grey".to_owned()
+        } else {
+            format!("binary edges{steps}")
+        };
     }
     let levels = match settings.grey.levels {
         Some(levels) => format!("{levels} greys"),
@@ -176,13 +187,6 @@ fn describe_shading(settings: &RasterSettings) -> String {
     let blur = match settings.blur_px {
         0 => String::new(),
         radius => format!(", blurred {radius} px"),
-    };
-    let steps = match settings.grey.layer_steps {
-        Some(steps) => format!(
-            ", layer steps dimmed facing the film at Dp {} mm",
-            steps.penetration_depth_mm
-        ),
-        None => String::new(),
     };
     format!("coverage, exact pixel area, {levels}{range}{blur}{steps}")
 }

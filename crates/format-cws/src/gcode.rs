@@ -4,7 +4,6 @@
 use std::fmt::Write as _;
 
 use core_format::PrintJob;
-use core_raster::Shading;
 
 /// The keyword a layer's image is shown by, and the one that blanks the panel again.
 const SLICE: &str = ";<Slice>";
@@ -49,9 +48,10 @@ fn setting(key: &str, value: impl AsRef<str>) -> String {
 /// What the stack is and how each layer of it is printed.
 fn slicing_settings(job: &PrintJob) -> Vec<String> {
     let (material, raster) = (&job.material, &job.raster);
-    let (anti_alias, levels) = match raster.shading {
-        Shading::Coverage => ("True", 8),
-        Shading::Binary => ("False", 1),
+    let (anti_alias, levels) = if raster.writes_grey() {
+        ("True", 8)
+    } else {
+        ("False", 1)
     };
     vec![
         setting("Pix per mm X", format!("{:.3}", 1.0 / raster.pitch.x)),

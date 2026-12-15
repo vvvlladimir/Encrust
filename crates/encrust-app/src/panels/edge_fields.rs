@@ -46,13 +46,11 @@ pub fn rows(ui: &mut egui::Ui, edges: &mut EdgeSmoothing) {
             });
         }
     }
-    if edges.anti_alias {
-        layer_steps_row(ui, &mut edges.smooth_layer_steps);
-    }
+    layer_steps_row(ui, &mut edges.smooth_layer_steps);
 }
 
-/// Whether a surface facing the film also fades between layers; it needs grey, so only an
-/// anti-aliased edge offers it.
+/// Whether a surface facing the film fades between layers, on its own switch: a sharp edge
+/// takes it too.
 fn layer_steps_row(ui: &mut egui::Ui, on: &mut bool) {
     switch(ui, on, &tr!("layers-smooth-steps"));
     describe(ui, &tr!("layers-smooth-steps-note"));

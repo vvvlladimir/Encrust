@@ -108,12 +108,12 @@ pub const INERT_BLUR_PX: u8 = 2;
 
 impl RasterSettings {
     /// The anti-alias level a sliced file states: how many greys an edge is drawn in, at
-    /// most `cap`, the container's own limit, and the inert default for a binary panel.
+    /// most `cap`, the container's own limit, and the inert default for masks without grey.
     pub fn anti_alias_level(&self, cap: u16) -> u16 {
-        match (self.shading, self.grey.levels) {
-            (Shading::Binary, _) => INERT_ANTI_ALIAS_LEVEL.min(cap),
-            (Shading::Coverage, Some(levels)) => u16::from(levels.get()).min(cap),
-            (Shading::Coverage, None) => cap,
+        match (self.writes_grey(), self.grey.levels) {
+            (false, _) => INERT_ANTI_ALIAS_LEVEL.min(cap),
+            (true, Some(levels)) => u16::from(levels.get()).min(cap),
+            (true, None) => cap,
         }
     }
 
@@ -128,7 +128,12 @@ impl RasterSettings {
 
     /// Whether a layer's steps are dimmed, which takes `STEP_SAMPLES` planes a layer.
     pub fn smooths_layer_steps(&self) -> bool {
-        self.shading == Shading::Coverage && self.grey.layer_steps.is_some()
+        self.grey.layer_steps.is_some()
+    }
+
+    /// Whether the masks carry grey: an anti-aliased edge, or a dimmed step on a sharp one.
+    pub fn writes_grey(&self) -> bool {
+        self.shading == Shading::Coverage || self.smooths_layer_steps()
     }
 
     /// The same panel read in squares of `bin` by `bin` pixels: a coarser, quicker measure of

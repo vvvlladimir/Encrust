@@ -31,7 +31,8 @@ profiles' values again; a button at its foot takes them back at once. To change 
 - **Smooth layer steps:** a shallow overhang fades from one layer to the next instead of
   stepping. Works on surfaces that face the vat film when printing; tops and domes keep
   their steps, and so does the surface round each support contact, so it holds as firmly.
-  Off by default; the same switch is `--smooth-layer-steps` on the command line.
+  It is a switch of its own: with anti-aliasing off, edges stay sharp and only the step
+  fades. Off by default; the same switch is `--smooth-layer-steps` on the command line.
 - Each resin carries its own, set in its settings; choosing the resin brings it to the plate.
 - Edge greys are spread over the printer's grey range: on the
   ELEGOO Mars 2 and 3 series, for one, every edge grey is at least three quarters lit.

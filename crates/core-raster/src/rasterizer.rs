@@ -7,7 +7,7 @@ use crate::area::add_edge_row;
 use crate::pixels::PixelSpace;
 use crate::runs::{LayerRuns, RunsBuilder};
 use crate::scanline::{Deltas, Edge, Sweep, add_span_binary, edges_of, emit_row, shade};
-use crate::steps::{HELD_MARGIN_MM, LayerShade};
+use crate::steps::{HELD_FADE_MM, HELD_MARGIN_MM, LayerShade};
 use crate::{Grey, RasterError, RasterSettings, Rastered, Shading};
 
 /// Converts the contours of one layer into an exposure mask.
@@ -73,7 +73,7 @@ fn united(layer: &Layer, settings: &RasterSettings) -> Rastered {
 }
 
 /// Every plane filled on its own, a surface facing the film dimmed by how little of the layer
-/// it fills, or whole within a contact's radius of a support; see `docs/decisions/0494`.
+/// it fills, less within a contact's radius of a support; see `docs/decisions/0494`.
 fn stepped(layer: &Layer, settings: &RasterSettings, shade: &LayerShade) -> Rastered {
     let (contours, lead) = layer.planes_lowest_first();
     let planes: Vec<Rastered> = contours
@@ -86,17 +86,30 @@ fn stepped(layer: &Layer, settings: &RasterSettings, shade: &LayerShade) -> Rast
         .fold(0.0, f32::max);
     let mut runs: Vec<LayerRuns> = planes.into_iter().map(|plane| plane.runs).collect();
     let count = runs.len();
-    let held = offset_contours(&layer.supports, HELD_MARGIN_MM, HELD_MARGIN_MM);
-    runs.push(one_plane(&held, settings).runs);
+    runs.push(held_round_supports(layer, settings));
     let merged = LayerRuns::merged(&runs, |values| {
         let (coverage, held) = values.split_at(count);
-        shade.grey(coverage, lead, held[0] > 0)
+        shade.grey(coverage, lead, held[0])
     });
     // Every plane is filled on one panel, so `merged` has layers of one size and never fails.
     match merged {
         Some(runs) => Rastered { runs, overflow_px },
         None => united(layer, settings),
     }
+}
+
+/// How fully each pixel is held round the layer's supports: whole within the margin less the
+/// fade, nothing past the margin and the fade.
+fn held_round_supports(layer: &Layer, settings: &RasterSettings) -> LayerRuns {
+    let held = offset_contours(&layer.supports, HELD_MARGIN_MM, HELD_MARGIN_MM);
+    let coverage = RasterSettings {
+        shading: Shading::Coverage,
+        ..*settings
+    };
+    let fade_px = (HELD_FADE_MM / settings.pitch.x.min(settings.pitch.y)).round();
+    one_plane(&held, &coverage)
+        .runs
+        .blurred(fade_px.clamp(1.0, f32::from(u8::MAX)) as u8)
 }
 
 /// Runs of linear coverage written as the grey the panel is given.

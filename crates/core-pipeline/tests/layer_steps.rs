@@ -157,6 +157,21 @@ fn an_underside_takes_the_greys_the_working_curve_asks() {
 }
 
 #[test]
+fn the_steps_fade_with_the_edges_left_sharp() {
+    let sharp = EdgeSmoothing {
+        anti_alias: false,
+        ..smoothed(true)
+    };
+    let faded = greys(&row_at(1.3, sharp, &resin(1.0e4)));
+    assert!(
+        (8..=10).contains(&faded.len()),
+        "the underside still fades over about ten pixels: {faded:?}"
+    );
+    let top = greys(&row_at(3.5, sharp, &resin(1.0e4)));
+    assert!(top.is_empty(), "a top's edge is binary: {top:?}");
+}
+
+#[test]
 fn a_top_facing_the_plate_keeps_its_steps() {
     // The top rises from 3 mm; its layers face the plate, where a dim pixel cannot cure
     // against the layer under it.
@@ -169,7 +184,7 @@ fn a_top_facing_the_plate_keeps_its_steps() {
 }
 
 #[test]
-fn an_underside_is_not_dimmed_round_a_support() {
+fn an_underside_round_a_support_is_drawn_as_one_plane_draws_it() {
     // The underside crosses 1.3 to 1.35 mm between X = 3.5 and 4 mm, pixels 70 to 80; a
     // pillar biting 0.2 mm into it stands at X = 3.7 to 3.8 mm and Y = 2.3 to 2.7 mm.
     let pillar = core_geometry::cuboid(Vec3::new(3.7, 2.3, 0.0), Vec3::new(3.8, 2.7, 1.52));
@@ -178,10 +193,11 @@ fn an_underside_is_not_dimmed_round_a_support() {
         ..Solid::from(rising_slab())
     };
     let near = row_of(&held, 1.3, smoothed(true), &resin(0.1), 2.5);
-    assert!(
-        near[71..79].iter().all(|&p| p == 0 || p == 255),
-        "within 0.2 mm of the pillar the layer cures whole: {:?}",
-        &near[68..82]
+    let plain = row_of(&held, 1.3, smoothed(false), &resin(0.1), 2.5);
+    assert_eq!(
+        near[72..78],
+        plain[72..78],
+        "within 0.1 mm of the pillar the layer is drawn as one plane draws it"
     );
     let far = row_of(&held, 1.3, smoothed(true), &resin(0.1), 1.5);
     assert!(

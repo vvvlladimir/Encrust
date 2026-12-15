@@ -4,9 +4,12 @@ use std::num::NonZeroU8;
 /// plane a single sample would cut; see `docs/design/rasterisation.md`.
 pub const STEP_SAMPLES: NonZeroU8 = NonZeroU8::new(5).expect("five is not zero");
 
-/// How far round a support's section a step is never dimmed, mm: a contact's radius, so the
-/// first layer of the surface hanging from it cures whole.
+/// How far round a support's section a step is drawn as one plane draws it, mm: a contact's
+/// radius, so the surface hanging from it is not thinned there.
 pub(crate) const HELD_MARGIN_MM: f32 = 0.2;
+
+/// Half the width the hold fades out over at the margin's edge, mm, so it leaves no rim.
+pub(crate) const HELD_FADE_MM: f32 = 0.1;
 
 /// What dimming the step between two layers needs of the resin; see
 /// `docs/decisions/0494-a-step-between-layers-is-dimmed-where-it-faces-the-film.md`.
@@ -35,8 +38,8 @@ pub(crate) struct LayerShade {
 
 impl LayerShade {
     /// One pixel's grey from its coverage on every plane, lowest first, `lead` the middle one:
-    /// a surface facing the film is dimmed, or whole where `held`; the rest keeps the middle.
-    pub(crate) fn grey(&self, coverage: &[u8], lead: usize, held: bool) -> u8 {
+    /// a surface facing the film is dimmed, less by the share `held`; the rest keeps the middle.
+    pub(crate) fn grey(&self, coverage: &[u8], lead: usize, held: u8) -> u8 {
         if coverage.iter().all(|&value| value == coverage[lead]) {
             return coverage[lead];
         }
@@ -48,12 +51,11 @@ impl LayerShade {
             return coverage[lead];
         }
         let brightest = coverage.iter().copied().max().unwrap_or(0);
-        if held {
-            return brightest;
-        }
         let mean = sum(coverage) as f32 / coverage.len() as f32;
         let filled = (mean / f32::from(brightest) * 255.0).round() as usize;
-        (f32::from(brightest) * self.doses[filled.min(255)]).round() as u8
+        let dimmed = f32::from(brightest) * self.doses[filled.min(255)];
+        let held = f32::from(held) / 255.0;
+        (dimmed + (f32::from(coverage[lead]) - dimmed) * held).round() as u8
     }
 }
 
@@ -117,7 +119,7 @@ mod tests {
     #[test]
     fn a_surface_facing_the_film_is_dimmed_by_how_little_of_the_layer_it_fills() {
         // Lit on the top two of five planes: two fifths of the layer, film side.
-        let grey = shade().grey(&[0, 0, 0, 255, 255], 2, false);
+        let grey = shade().grey(&[0, 0, 0, 255, 255], 2, 0);
         let expected = (255.0 * dose(passed(), 0.4)).round() as u8;
         assert_eq!(grey, expected);
         assert!(
@@ -128,24 +130,25 @@ mod tests {
 
     #[test]
     fn a_surface_facing_the_plate_keeps_the_middle_plane() {
-        assert_eq!(shade().grey(&[255, 255, 0, 0, 0], 2, false), 0);
-        assert_eq!(shade().grey(&[255, 255, 255, 0, 0], 2, false), 255);
+        assert_eq!(shade().grey(&[255, 255, 0, 0, 0], 2, 0), 0);
+        assert_eq!(shade().grey(&[255, 255, 255, 0, 0], 2, 0), 255);
     }
 
     #[test]
-    fn a_held_surface_facing_the_film_cures_whole_and_any_other_keeps_the_middle() {
-        assert_eq!(shade().grey(&[0, 0, 0, 255, 255], 2, true), 255);
-        assert_eq!(shade().grey(&[255, 200, 128, 60, 0], 2, true), 128);
+    fn a_held_surface_keeps_the_middle_plane_and_a_half_held_one_meets_it_halfway() {
+        let dimmed = shade().grey(&[0, 0, 0, 255, 255], 2, 0);
+        assert_eq!(shade().grey(&[0, 0, 0, 255, 255], 2, 255), 0);
+        assert_eq!(
+            shade().grey(&[0, 0, 0, 255, 255], 2, 128),
+            (f32::from(dimmed) * 127.0 / 255.0).round() as u8
+        );
+        assert_eq!(shade().grey(&[255, 200, 128, 60, 0], 2, 255), 128);
     }
 
     #[test]
     fn a_wall_keeps_the_coverage_of_its_edge() {
-        assert_eq!(
-            shade().grey(&[128; 5], 2, false),
-            128,
-            "a vertical wall's edge"
-        );
-        assert_eq!(shade().grey(&[255; 5], 2, false), 255, "the inside");
-        assert_eq!(shade().grey(&[0; 5], 2, false), 0, "the outside");
+        assert_eq!(shade().grey(&[128; 5], 2, 0), 128, "a vertical wall's edge");
+        assert_eq!(shade().grey(&[255; 5], 2, 0), 255, "the inside");
+        assert_eq!(shade().grey(&[0; 5], 2, 0), 0, "the outside");
     }
 }

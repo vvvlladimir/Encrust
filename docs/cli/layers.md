@@ -26,8 +26,9 @@ encrust slice model.stl \
 
 The step between layers dimmed on a surface facing the film: each layer is cut at five
 planes, and an overhang's edge pixel takes the dose that cures the share of the layer it
-fills, by the resin's `penetration_depth_mm` or 0.10 mm. Tops keep their steps. It needs an
-anti-aliased edge and a printer that takes grey (ADR 0494):
+fills, by the resin's `penetration_depth_mm` or 0.10 mm. Tops keep their steps. It needs a
+printer that takes grey, and works with `--no-anti-alias` too, the step then the only grey
+(ADR 0494):
 
 ```sh
 encrust slice model.stl \

@@ -338,11 +338,6 @@ pub fn overrides_of(args: &RasterArgs, resin: &MaterialProfile) -> PanelOverride
         smooth_layer_steps: (stated.smooth_layer_steps || args.smooth_layer_steps)
             && !args.no_smooth_layer_steps,
     };
-    if args.smooth_layer_steps && !edges.anti_alias {
-        tracing::warn!(
-            "--smooth-layer-steps dims a step in grey, so without anti-aliasing it changes nothing"
-        );
-    }
     PanelOverrides {
         grey_range: args.grey_range,
         ..PanelOverrides::of(edges, resin)

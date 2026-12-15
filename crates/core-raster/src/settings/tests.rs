@@ -54,6 +54,23 @@ fn the_anti_alias_level_is_how_many_greys_an_edge_is_drawn_in() {
 }
 
 #[test]
+fn a_sharp_edge_with_dimmed_steps_states_its_greys() {
+    let stepped = RasterSettings {
+        shading: Shading::Binary,
+        grey: Grey {
+            levels: NonZeroU8::new(8),
+            layer_steps: Some(LayerSteps {
+                penetration_depth_mm: 0.1,
+            }),
+            ..Grey::default()
+        },
+        ..settings()
+    };
+    assert!(stepped.writes_grey());
+    assert_eq!(stepped.anti_alias_level(16), 8);
+}
+
+#[test]
 fn full_range_grey_is_coverage_scaled_to_255() {
     let grey = Grey::default();
     assert_eq!(grey.shade(0.5), 128);

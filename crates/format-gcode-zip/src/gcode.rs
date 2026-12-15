@@ -2,7 +2,6 @@
 //! block the board executes. Every key and every line is in `docs/formats/gcode-zip.md`.
 
 use core_format::{Mirror, PrintJob};
-use core_raster::Shading;
 
 /// What names us in the header, which a reader shows and a machine ignores.
 const SLICER: &str = concat!("Encrust-", env!("CARGO_PKG_VERSION"));
@@ -76,10 +75,7 @@ fn header(job: &PrintJob) -> String {
     head.int("PWMLight", u32::from(material.light_pwm));
     head.int(
         "antiAliasLevel",
-        match job.raster.shading {
-            Shading::Coverage => 8,
-            Shading::Binary => 1,
-        },
+        if job.raster.writes_grey() { 8 } else { 1 },
     );
     head.finish()
 }

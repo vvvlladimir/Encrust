@@ -62,7 +62,9 @@ pub fn raster_settings(printer: &PrinterProfile, overrides: PanelOverrides) -> R
                 max: printer.display.grey_max,
             }),
             levels: overrides.grey_levels,
-            layer_steps: overrides.layer_steps,
+            layer_steps: overrides
+                .layer_steps
+                .filter(|_| !printer.display.binary_only),
         },
         blur_px: overrides.blur_px,
     }

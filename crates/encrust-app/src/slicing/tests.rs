@@ -284,8 +284,8 @@ fn smoothing_layer_steps_cuts_every_layer_at_five_planes() {
     slicing.edges.anti_alias = false;
     assert_eq!(
         slicing.cutting().samples,
-        core_slicer::ONE_SAMPLE,
-        "a binary mask has no grey to dim a step with"
+        core_raster::STEP_SAMPLES,
+        "a sharp edge dims its steps too"
     );
 }
 
