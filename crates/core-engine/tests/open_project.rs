@@ -92,6 +92,7 @@ fn project() -> Project {
     Project {
         manifest: Manifest {
             version: VERSION,
+            written_by: None,
             slicing: SlicingState {
                 remove_islands: false,
                 hanging_passes: 0,

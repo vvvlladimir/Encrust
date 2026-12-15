@@ -1,4 +1,4 @@
-# 0496. Each plate prints on its own printer and resin
+# 0497. Each plate prints on its own printer and resin
 
 - **Status:** Accepted
 - **Date:** 2026-12-15
@@ -13,9 +13,10 @@ and some users want every plate in view to move parts between them.
 
 ## Decision
 
-- **The plate is a record.** `.encrust` version 8 holds `plates` as `PlateEntry { name,
+- **The plate is a record.** `.encrust` format 9 holds `plates` as `PlateEntry { name,
   printer, resin }`, each by catalogue id (ADR 0261); the project-wide `printer` and
-  `resin` are gone. A version 4 to 7 file opens with every plate on the machine it named.
+  `resin` are gone. Its `min_reader` is 9, as an older reader would misread `plates`
+  (ADR 0496); a format 4 to 8 file opens with every plate on the machine it named.
   The objects still carry a plate number and the window still holds one `Scene`, so an
   undo snapshot costs what it did (ADR 0098's argument stands); `ScenePlate` adds the ids and
   a `PlateKey` that stays with the plate while others are added and removed.

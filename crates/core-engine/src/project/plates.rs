@@ -1,4 +1,4 @@
-//! Each plate of a project, and the printer and resin it prints on (ADR 0496).
+//! Each plate of a project, and the printer and resin it prints on (ADR 0497).
 
 use serde::{Deserialize, Serialize};
 

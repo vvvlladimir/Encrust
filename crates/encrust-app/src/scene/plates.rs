@@ -22,7 +22,7 @@ impl PlateKey {
 }
 
 /// One plate: what the bar calls it, and the catalogue ids of the printer and resin it prints
-/// on, `None` for the ones in hand (ADR 0496).
+/// on, `None` for the ones in hand (ADR 0497).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ScenePlate {
     pub name: String,

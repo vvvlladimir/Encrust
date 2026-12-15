@@ -37,6 +37,7 @@ Part of [what Encrust can do](../features.md).
 - Open a 3MF whose model is not UTF-8, such as an object named in Latin-1: it is refused
   as malformed.
 - Open a project saved by version 3 or older of the project format.
+- Open a project saved by Encrust 0.11 or later in Encrust 0.10 or earlier.
 
 ## Exporting models
 
@@ -62,3 +63,7 @@ body (they are separate bodies that touch); keep in an STL which triangles were 
   directly.
 - Opening a project, from the menu, the recent list or by dropping it on the window, over
   models that are not saved asks first: save them, let them go, or keep working.
+- Open a project saved by a newer Encrust, unless it needs what this one cannot read: then
+  it says which version saved it, so you know what to update to. What this version does
+  not know is left out, and Save asks for a new name, so the original keeps everything
+  (ADR 0496). The command line warns, and `--project-out` will not write over it either.

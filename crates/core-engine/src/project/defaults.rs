@@ -78,6 +78,7 @@ impl Manifest {
     pub fn new(printer: Option<String>, resin: Option<String>) -> Self {
         Self {
             version: VERSION,
+            written_by: None,
             slicing: SlicingState::default(),
             supports: SupportState::default(),
             hollow: HollowState::default(),

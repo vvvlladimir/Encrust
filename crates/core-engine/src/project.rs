@@ -5,6 +5,7 @@ mod blob;
 mod cavity;
 mod cut_state;
 mod defaults;
+mod header;
 mod ids;
 mod link;
 mod merge;
@@ -13,11 +14,11 @@ mod plates;
 mod plugs_laid;
 mod precision;
 mod restore;
-mod versions;
 
 pub use cavity::{BuiltCavity, Cavity, inner_faces};
 pub use cut_state::{CutState, LineSettings, PARTS_BRUSH_MM};
 pub use defaults::{FIRST_GROUP, FIRST_PLATE};
+pub use header::{MIN_READER, VERSION, newer_at};
 pub use ids::{ObjectId, assign as assign_ids};
 pub use link::{Link, follow_profiles, is_built_to, link_groups, link_of, own_carried, renamed};
 pub use merge::{insert, join_groups, regroup};
@@ -41,10 +42,6 @@ use serde::{Deserialize, Serialize};
 
 /// What a project file is called, and what an open or save dialog filters on.
 pub const EXTENSION: &str = "encrust";
-
-/// The manifest this build writes. Versions 4 to 7 are read as well; any other is refused,
-/// lacking built geometry and diagnostics (ADR 0191, 0205, 0261, 0302).
-pub const VERSION: u32 = 8;
 
 const MANIFEST: &str = "project.json";
 const PREVIEW: &str = "preview.png";
@@ -139,9 +136,22 @@ pub enum ProjectError {
     #[error("this is not an Encrust project: {0}")]
     NotAProject(String),
     #[error(
-        "this project is of format {found}, and this build reads {VERSION}: open the models it was built from and build the plate again"
+        "this project is of format {found}, older than any this build reads: open the models it was built from and build the plate again"
     )]
-    WrongVersion { found: u32 },
+    TooOld { found: u32 },
+    #[error(
+        "this project was saved by Encrust {}, which is newer than this one: update Encrust to open it",
+        written_by.as_deref().unwrap_or("of a later format")
+    )]
+    TooNew { written_by: Option<String> },
+    #[error(
+        "{} was saved by Encrust {written_by}, which is newer than this one: save under another name, so that nothing it holds is lost",
+        path.display()
+    )]
+    NewerOnDisk {
+        path: std::path::PathBuf,
+        written_by: String,
+    },
     #[error("the project's manifest is damaged: {0}")]
     BadManifest(#[from] serde_json::Error),
     #[error("the model {name} in the project is missing or damaged")]
@@ -191,7 +201,13 @@ impl ModelMeshes {
 /// Everything a project holds but its meshes, as `project.json` stores it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
+    /// The format the file was read in, [`VERSION`] for a plate made here. Never written:
+    /// a file always gets this build's header.
+    #[serde(skip)]
     pub version: u32,
+    /// The release that wrote the file it was read from, where that file says.
+    #[serde(skip)]
+    pub written_by: Option<String>,
     /// What the active plate is cut with, taken up only together with its printer.
     pub slicing: SlicingState,
     pub supports: SupportState,
@@ -200,7 +216,7 @@ pub struct Manifest {
     pub cut: CutState,
     pub array: Array,
     /// Each plate, with the printer and resin it prints on, in the order the plate bar
-    /// shows them (ADR 0496).
+    /// shows them (ADR 0497).
     pub plates: Vec<PlateEntry>,
     pub active_plate: u32,
     pub objects: Vec<ObjectState>,
@@ -485,7 +501,9 @@ pub fn write_to<W: Write + Seek>(sink: W, project: &Project) -> Result<(), Proje
         .compression_method(zip::CompressionMethod::Deflated);
 
     zip.start_file(MANIFEST, options)?;
-    zip.write_all(&serde_json::to_vec_pretty(&project.manifest)?)?;
+    zip.write_all(&serde_json::to_vec_pretty(&header::Stamped::new(
+        &project.manifest,
+    ))?)?;
     if let Some(png) = &project.preview {
         // A PNG is compressed already; deflating it again only costs time.
         let stored = options.compression_method(zip::CompressionMethod::Stored);
@@ -504,26 +522,26 @@ pub fn write_to<W: Write + Seek>(sink: W, project: &Project) -> Result<(), Proje
     Ok(())
 }
 
-/// Writes the project to `path`, replacing whatever was there.
+/// Writes the project to `path`, replacing whatever was there but a project of a newer
+/// format, whose contents this build would lose.
 pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
+    if let Some(written_by) = newer_at(path) {
+        return Err(ProjectError::NewerOnDisk {
+            path: path.to_owned(),
+            written_by,
+        });
+    }
     let file = std::fs::File::create(path)?;
     write_to(std::io::BufWriter::new(file), project)
 }
 
-/// Reads a project back from `source`. A file of another format version is refused
+/// Reads a project back from `source`. A file of a format this build cannot read is refused
 /// whole: reading as far as the manifest parses would drop what it does not have.
 pub fn read_from<R: Read + Seek>(source: R) -> Result<Project, ProjectError> {
     let mut zip = zip::ZipArchive::new(source)
         .map_err(|error| ProjectError::NotAProject(error.to_string()))?;
 
-    let mut manifest: Manifest = {
-        let mut entry = zip
-            .by_name(MANIFEST)
-            .map_err(|_| ProjectError::NotAProject(format!("no {MANIFEST} inside")))?;
-        let mut text = String::new();
-        entry.read_to_string(&mut text)?;
-        versions::manifest_of(&text)?
-    };
+    let mut manifest = header::manifest(&manifest_text(&mut zip)?)?;
 
     ids::assign(&mut manifest.objects);
     let mut models = Vec::with_capacity(manifest.objects.len());
@@ -555,6 +573,16 @@ pub fn read_from<R: Read + Seek>(source: R) -> Result<Project, ProjectError> {
 pub fn load(path: &Path) -> Result<Project, ProjectError> {
     let file = std::fs::File::open(path)?;
     read_from(std::io::BufReader::new(file))
+}
+
+/// The text of `project.json` out of the archive.
+fn manifest_text<R: Read + Seek>(zip: &mut zip::ZipArchive<R>) -> Result<String, ProjectError> {
+    let mut entry = zip
+        .by_name(MANIFEST)
+        .map_err(|_| ProjectError::NotAProject(format!("no {MANIFEST} inside")))?;
+    let mut text = String::new();
+    entry.read_to_string(&mut text)?;
+    Ok(text)
 }
 
 /// One mesh blob out of the archive, by the name the manifest implies it has.

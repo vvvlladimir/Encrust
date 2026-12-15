@@ -60,7 +60,8 @@ A project saved by the window slices its models as they were saved: the file hol
 shells and its support trees, and nothing is built again (ADR 0191). A flag that shapes a
 model — `--hollow`, `--supports`, `--rotate`, `--cut`, `--mirror`, `--arrange` and the rest —
 is made as the same edit of every object of the plate, or of those `--only` names, and
-`--project-out` writes the plate they leave (ADR 0458); `--prepare`, `--recipe`, Check's
+`--project-out` writes the plate they leave (ADR 0458), but never over a project a newer
+Encrust saved (ADR 0496); `--prepare`, `--recipe`, Check's
 answers, `--combine` and the island flags, which a project slices as saved, are refused.
 `--printer` and `--resin` replace the project's own. It keeps no print
 settings (ADR 0380): they are the printer's and resin's, under `--layer-height`,
@@ -72,7 +73,7 @@ named by a flag, `--profile` and `--material` included.
 A project of several plates slices the plate it was saved on and says so; `--plate N`
 picks another, counted from one as the plate bar shows them, for `slice` and `estimate`.
 Each plate prints on its own printer and resin, which `inspect plate.encrust` lists
-(ADR 0496); `--printer` and `--resin` replace them for the run, and with `--project-out`
+(ADR 0497); `--printer` and `--resin` replace them for the run, and with `--project-out`
 put that plate on them. `slice --all-plates` writes every plate holding a model into a file
 of its own named after it, `plate-small-parts.goo` beside `plate.goo`, each on its own
 printer; a plate on another printer than the one the project was saved on is written into

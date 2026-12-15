@@ -1,5 +1,5 @@
 //! Each plate's machine taken into hand with the plate, its print settings parked while it is
-//! out of sight, and Slice all cutting each plate on its own machine (ADR 0496).
+//! out of sight, and Slice all cutting each plate on its own machine (ADR 0497).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

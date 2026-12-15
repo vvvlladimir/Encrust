@@ -1,5 +1,5 @@
 //! The overview: every plate of the project beside the one in front, a click on one bringing
-//! it to the front and a model moved over one set down on it (ADR 0496).
+//! it to the front and a model moved over one set down on it (ADR 0497).
 
 use core_geometry::{Aabb, Ray, Scalar, Vec2, Vec3, raycast_placed};
 

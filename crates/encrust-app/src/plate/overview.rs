@@ -1,5 +1,5 @@
 //! The plates of a project laid in a row for the overview, each at its own printer's size,
-//! the one in front where it always stands (ADR 0496).
+//! the one in front where it always stands (ADR 0497).
 
 use core_geometry::{Aabb, Vec2, Vec3};
 

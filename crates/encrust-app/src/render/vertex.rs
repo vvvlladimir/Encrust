@@ -259,7 +259,7 @@ impl ModelInstance {
     }
 
     /// The same surface, standing on a plate beside the one in front: never marked as past
-    /// the build volume, which is the plate in front's (ADR 0496).
+    /// the build volume, which is the plate in front's (ADR 0497).
     pub fn beside(mut self) -> Self {
         self.surface = BESIDE;
         self

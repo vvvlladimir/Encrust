@@ -78,7 +78,8 @@ mod tests {
     #[test]
     fn a_file_written_before_ids_reads_with_them() {
         let saved = project(1);
-        let mut older = serde_json::to_value(&saved.manifest).expect("the manifest serialises");
+        let mut older = serde_json::to_value(crate::project::header::Stamped::new(&saved.manifest))
+            .expect("the manifest serialises");
         older["objects"][0]
             .as_object_mut()
             .expect("an object is a JSON object")

@@ -532,7 +532,7 @@ fn model_colour(in: ModelFragment, front_facing: bool) -> vec4<f32> {
 
     base = banded(base, in.world.z);
 
-    // A plate beside the one in front (2.0, ADR 0496) is held to no build volume of its own.
+    // A plate beside the one in front (2.0, ADR 0497) is held to no build volume of its own.
     if (in.surface < 1.5 && outside_volume(in.world)) {
         base = mix(base, globals.outside_color.rgb, mix(OUTSIDE_GAP, OUTSIDE_STRIPE, stripe));
     }

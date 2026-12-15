@@ -39,13 +39,34 @@ Each installer registers the window as the file's owner (ADR 0445).
 
 ## `project.json`
 
-`version` is read on its own before anything else. This build writes version 8. Version 7
-and below named one `printer` and `resin` for the project, and each plate only by name: every
-plate opens on that machine (ADR 0496). Version 6 is read too, its layer height, adaptive layers, bands, planes a layer and edge smoothing
-ignored: a project keeps no print settings (ADR 0380). Version 5 is read as well: its lattice had one `size_mm` for cells and walls, read as the `cell_mm`, and the
-fields it lacks take their defaults. Version 4 is read as well: it carried its printer and
-resin whole, and only their ids are kept. Any other is refused whole: version 3 and below
-hold no built geometry or diagnostics.
+The header is read on its own before anything else (ADR 0496):
+
+| Key | What it says |
+|---|---|
+| `version` | the format written; this build writes 9 |
+| `min_reader` | the oldest format whose reader opens the file; this build writes 9 |
+| `written_by` | the Encrust release that wrote it, such as `0.11.0` |
+
+A reader whose format is older than `min_reader` refuses the file and names `written_by`.
+Any other reader opens it, reading past the keys it does not know, and never writes over
+it: it saves the plate under another name. A file without `min_reader` is of format 7 or
+older, and reads as its `version`.
+
+Format 8 and below named one `printer` and `resin` for the project, and each plate only by
+name: every plate opens on that machine (ADR 0497). Format 7 is read as well: its
+`array.gap_mm` is read past. Format 6 is read too, its layer
+height, adaptive layers, bands, planes a layer and edge smoothing ignored: a project keeps
+no print settings (ADR 0380). Format 5 is read as well: its lattice had one `size_mm` for
+cells and walls, read as the `cell_mm`, and the fields it lacks take their defaults.
+Format 4 is read as well: it carried its printer and resin whole, and only their ids are
+kept. Format 3 and below are refused: they hold no built geometry or diagnostics.
+
+### When `min_reader` rises
+
+A change to the manifest that an older reader would misread raises `MIN_READER` to the
+new `VERSION`: a field removed, renamed or given another meaning or unit, or a new value of
+an enum. A new field with a default does not: an older reader reads past it. Every change
+to the manifest raises `VERSION`.
 
 | Key | Type |
 |---|---|

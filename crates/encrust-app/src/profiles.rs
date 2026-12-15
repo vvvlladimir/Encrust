@@ -168,7 +168,7 @@ pub fn apply_printer(window: &mut Window, profile: PrinterProfile, id: Option<St
 }
 
 /// Keeps the printer and resin in hand the ones of the plate in front: a plate brought to the
-/// front stands under its own, a printer or resin picked becomes the plate's (ADR 0496).
+/// front stands under its own, a printer or resin picked becomes the plate's (ADR 0497).
 pub fn follow_plate(window: &mut Window) {
     let scene = &mut window.doc.scene;
     let active = scene.active_plate();

@@ -4,7 +4,7 @@ use core_pipeline::SlicedFormat;
 use printer_profiles::PrinterProfile;
 
 /// One plate of a whole-project run: its index, its name, the template's stem where it was
-/// kept, and its printer's container where it is not the typed one's (ADR 0496).
+/// kept, and its printer's container where it is not the typed one's (ADR 0497).
 pub struct PlateFile<'a> {
     pub plate: u32,
     pub name: &'a str,
@@ -42,7 +42,7 @@ fn slug(name: &str) -> String {
 }
 
 /// The extension a plate on `printer` (id `printer_id`) takes in a run named for a plate on
-/// `typed_for`: `None`, the typed one, on that printer; else its printer's own (ADR 0496).
+/// `typed_for`: `None`, the typed one, on that printer; else its printer's own (ADR 0497).
 pub fn plate_extension(
     printer_id: Option<&str>,
     typed_for: Option<&str>,

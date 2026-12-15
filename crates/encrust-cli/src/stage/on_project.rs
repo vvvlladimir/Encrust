@@ -101,7 +101,7 @@ fn answered(
 }
 
 /// `opened` with `plate` on the printer and resin the flags name by id, which a file has none
-/// of (ADR 0496); a plate so changed drops the steps a server kept for it.
+/// of (ADR 0497); a plate so changed drops the steps a server kept for it.
 pub(crate) fn named_on_plate(
     (mut project, seed): (Project, Seed),
     plate: u32,

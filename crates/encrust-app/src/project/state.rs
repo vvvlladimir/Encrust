@@ -94,6 +94,7 @@ fn project_of(
     let settings = ToolSettings::of(tools, slicing);
     let manifest = Manifest {
         version: VERSION,
+        written_by: None,
         slicing: settings.slicing,
         supports: settings.supports,
         hollow: settings.hollow,
