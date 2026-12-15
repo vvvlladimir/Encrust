@@ -309,7 +309,7 @@ fn a_project_is_sliced_on_its_own() {
 fn projects_arranged_together_stand_on_the_printer_they_name() {
     let named = |name: &str| {
         let mut project = core_engine::project::load(&project_fixture()).expect("a fixture");
-        project.manifest.printer = Some("elegoo-saturn-4-ultra".to_owned());
+        project.manifest.plates[0].printer = Some("elegoo-saturn-4-ultra".to_owned());
         let path = output_file(&format!("{name}.encrust"));
         core_engine::project::save(&path, &project).expect("the temp dir is writable");
         path
@@ -337,7 +337,14 @@ fn two_plate_project(name: &str) -> PathBuf {
     copy.name = "copy".to_owned();
     project.manifest.objects.push(copy);
     project.models.push(project.models[0].clone());
-    project.manifest.plates.push("Small parts".to_owned());
+    let first = project.manifest.plates[0].clone();
+    project
+        .manifest
+        .plates
+        .push(core_engine::project::PlateEntry {
+            name: "Small parts".to_owned(),
+            ..first
+        });
     let path = output_file(&format!("{name}.encrust"));
     core_engine::project::save(&path, &project).expect("the temp dir is writable");
     path
@@ -409,6 +416,80 @@ fn all_plates_writes_each_plate_beside_the_output() {
         .cloned()
         .unwrap_or_default();
     assert_eq!(plates.len(), 2, "one report a plate");
+}
+
+/// The two-plate project with each plate on a shipped printer of its own container.
+fn two_printer_project(name: &str) -> PathBuf {
+    let path = two_plate_project(name);
+    let mut project = core_engine::project::load(&path).expect("just written");
+    project.manifest.plates[0].printer = Some("elegoo-saturn-4-ultra".to_owned());
+    project.manifest.plates[1].printer = Some("elegoo-mars-3-pro".to_owned());
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    path
+}
+
+#[test]
+fn all_plates_writes_each_plate_for_its_own_printer() {
+    let project = two_printer_project("plates-printers");
+    let out = output_file("plates-printers.goo");
+    let resin = test_resin();
+    let output = slice(&[
+        project.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--all-plates",
+        "-o",
+        out.to_str().unwrap(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let saturn = out.with_file_name("encrust-cli-out-plates-printers-plate-1.goo");
+    let mars = out.with_file_name("encrust-cli-out-plates-printers-small-parts.ctb");
+    assert!(
+        saturn.exists(),
+        "the typed container for the saved plate's printer"
+    );
+    assert!(
+        mars.exists(),
+        "the Mars 3 Pro's own container for its plate"
+    );
+}
+
+#[test]
+fn inspect_names_the_printer_each_plate_prints_on() {
+    let project = two_printer_project("plates-inspected");
+    let output = encrust(&["inspect", project.to_str().unwrap(), "--json"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let plates = json(&output)["plates"].clone();
+    assert_eq!(plates[0]["printer"], "elegoo-saturn-4-ultra");
+    assert_eq!(plates[1]["printer"], "elegoo-mars-3-pro");
+    assert_eq!(plates[1]["name"], "Small parts");
+}
+
+#[test]
+fn a_printer_named_for_a_plate_is_kept_on_that_plate() {
+    let project = two_plate_project("plate-machine");
+    let written = output_file("plate-machine-out.encrust");
+    let resin = test_resin();
+    let output = estimate(&[
+        project.to_str().unwrap(),
+        "--plate",
+        "2",
+        "--printer",
+        "elegoo-mars-3-pro",
+        "--material",
+        resin.to_str().unwrap(),
+        "--project-out",
+        written.to_str().unwrap(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let back = core_engine::project::load(&written).expect("written");
+    assert_eq!(back.manifest.machine_of(1).0, Some("elegoo-mars-3-pro"));
+    let first = core_engine::project::load(&project).expect("a fixture");
+    assert_eq!(
+        back.manifest.machine_of(0),
+        first.manifest.machine_of(0),
+        "the other plate stays on its own"
+    );
 }
 
 #[test]

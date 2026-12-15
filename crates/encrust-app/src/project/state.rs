@@ -10,16 +10,17 @@ use std::sync::Arc;
 use core_geometry::{Bvh, Vec3, center_of_mass};
 use rayon::prelude::*;
 
-use crate::i18n::tr;
-use crate::scene::{ImportSummary, Imported, ModelName, ObjectId, OwnSettings, Scene, SceneObject};
-use crate::slicing::Slicing;
+use crate::scene::{
+    ImportSummary, Imported, ModelName, ObjectId, OwnSettings, Scene, SceneObject, ScenePlate,
+};
+use crate::slicing::{NotHere, Slicing};
 use crate::state::Tools;
 use crate::supports::with_own;
 use crate::tool_settings::ToolSettings;
 use core_engine::project::{
-    BuiltCavity, DrainState, Manifest, ModelMeshes, ObjectHollowState, ObjectState,
-    ObjectSupportState, OwnDrain, OwnSupportState, Project, Summary, VERSION, hollow_of,
-    supports_of,
+    BuiltCavity, DrainState, FIRST_PLATE, Manifest, ModelMeshes, ObjectHollowState, ObjectState,
+    ObjectSupportState, OwnDrain, OwnSupportState, PlateEntry, Project, Summary, VERSION,
+    hollow_of, supports_of,
 };
 use printer_profiles::{Raft, SupportProfile};
 
@@ -44,8 +45,10 @@ pub fn capture(plate: Captured<'_>) -> Project {
         .map(|object| object_state(scene, object))
         .collect();
     let models = scene.objects().iter().map(model_meshes).collect();
-    let plates = (scene.plates().to_vec(), scene.active_plate());
-    project_of(plate, plates, (objects, models))
+    let entries = (scene.plates().iter().enumerate())
+        .map(|(index, entry)| plate_entry(&plate, index as u32, entry))
+        .collect();
+    project_of(plate, (entries, scene.active_plate()), (objects, models))
 }
 
 /// The models on one plate alone, `None` none at all, as a project of that one plate.
@@ -61,25 +64,36 @@ pub fn capture_plate(plate: Captured<'_>, index: Option<u32>) -> Project {
         })
         .collect();
     let models = on.iter().map(|object| model_meshes(object)).collect();
-    let name = index.and_then(|index| scene.plates().get(index as usize).cloned());
-    let plates = (name.into_iter().collect(), 0);
-    project_of(plate, plates, (objects, models))
+    let entry = index.and_then(|index| {
+        let entry = scene.plates().get(index as usize)?;
+        Some(plate_entry(&plate, index, entry))
+    });
+    let entry = entry.unwrap_or_else(|| {
+        let machine = plate.slicing.machine_ids();
+        PlateEntry::on(FIRST_PLATE, machine.0, machine.1)
+    });
+    project_of(plate, (vec![entry], 0), (objects, models))
+}
+
+/// `entry`, plate `index`, as the file names it: the plate in front on the machine in hand,
+/// which it may not have followed yet this frame.
+fn plate_entry(plate: &Captured<'_>, index: u32, entry: &ScenePlate) -> PlateEntry {
+    let (printer, resin) = match index == plate.scene.active_plate() {
+        true => plate.slicing.machine_ids(),
+        false => entry.machine(),
+    };
+    PlateEntry::on(entry.name.clone(), printer, resin)
 }
 
 fn project_of(
     plate: Captured<'_>,
-    (plates, active_plate): (Vec<String>, u32),
+    (plates, active_plate): (Vec<PlateEntry>, u32),
     (objects, models): (Vec<ObjectState>, Vec<ModelMeshes>),
 ) -> Project {
     let Captured { slicing, tools, .. } = plate;
     let settings = ToolSettings::of(tools, slicing);
     let manifest = Manifest {
         version: VERSION,
-        printer: slicing
-            .printer_id
-            .clone()
-            .filter(|_| slicing.printer.is_some()),
-        resin: slicing.resin_id.clone(),
         slicing: settings.slicing,
         supports: settings.supports,
         hollow: settings.hollow,
@@ -95,32 +109,6 @@ fn project_of(
         manifest,
         models,
         preview: None,
-    }
-}
-
-/// The printer and resin a project named that this catalogue does not have, which the
-/// window kept its own in place of.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct NotHere {
-    pub printer: Option<String>,
-    pub resin: Option<String>,
-}
-
-impl NotHere {
-    /// What the status line says of them, or `None` when both were found.
-    pub fn note(&self) -> Option<String> {
-        match (&self.printer, &self.resin) {
-            (None, None) => None,
-            (Some(printer), None) => {
-                Some(tr!("project-missing-printer", printer = printer.clone()))
-            }
-            (None, Some(resin)) => Some(tr!("project-missing-resin", resin = resin.clone())),
-            (Some(printer), Some(resin)) => Some(tr!(
-                "project-missing-both",
-                printer = printer.clone(),
-                resin = resin.clone()
-            )),
-        }
     }
 }
 
@@ -204,8 +192,10 @@ pub fn apply(project: Project, plate: CapturedMut<'_>) -> NotHere {
         manifest, models, ..
     } = project;
 
-    let printer_named = manifest.printer.is_some();
-    let not_here = take_machine(manifest.printer, manifest.resin, slicing);
+    let (printer, resin) = manifest.machine_of(manifest.active_plate);
+    let machine = (printer.map(str::to_owned), resin.map(str::to_owned));
+    let printer_named = machine.0.is_some();
+    let not_here = slicing.take_machine(machine);
     slicing.take_profile_settings();
     let kept = ToolSettings::of(tools, slicing).slicing;
     ToolSettings {
@@ -237,45 +227,21 @@ pub fn apply(project: Project, plate: CapturedMut<'_>) -> NotHere {
     .apply(tools, slicing);
 
     *scene = Scene::default();
-    for (index, name) in manifest.plates.iter().enumerate() {
+    for (index, entry) in manifest.plates.iter().enumerate() {
         if index > 0 {
             scene.add_plate();
         }
-        scene.rename_plate(index as u32, name.clone());
+        scene.rename_plate(index as u32, entry.name.clone());
+        let machine = (entry.printer.clone(), entry.resin.clone());
+        scene.set_plate_machine(index as u32, machine);
     }
     let (table, raft) = (tools.supports.table(), tools.supports.raft);
     restore_objects(scene, manifest.objects, models, &table, raft);
     scene.select(None);
     scene.show_plate(manifest.active_plate);
-    not_here
-}
-
-/// Takes the printer of this id where it is among the user's machines, and the resin where
-/// the catalogue has it; answers the ones not here: the window keeps its own in their place.
-fn take_machine(printer: Option<String>, resin: Option<String>, slicing: &mut Slicing) -> NotHere {
-    let mut not_here = NotHere::default();
-    if let Some(id) = printer {
-        // A shipped machine the user never added is still in the library, but not theirs.
-        match slicing.catalogue.printer(&id) {
-            Ok(entry) if crate::settings::installed(&entry.source) => {
-                let profile = entry.profile.clone();
-                slicing.set_printer(profile, Some(id));
-            }
-            _ => not_here.printer = Some(id),
-        }
-    }
-    if let Some(id) = resin {
-        match slicing.catalogue.resin(&id) {
-            Ok(entry) => {
-                let resin = entry.profile.clone();
-                slicing.resin_id = Some(id);
-                slicing.set_material(resin);
-            }
-            Err(_) => not_here.resin = Some(id),
-        }
-    }
-    // A resin not set up on the machine in hand gives way to one that is, or to none.
-    slicing.reload_resin();
+    let front = scene.plates()[scene.active_plate() as usize].clone();
+    scene.set_plate_machine(scene.active_plate(), slicing.machine_ids());
+    slicing.bind(&front);
     not_here
 }
 

@@ -487,6 +487,7 @@ action-close-line = Замкнуть линию
 action-next-view = Следующий вид
 action-previous-view = Предыдущий вид
 action-frame-view = Показать всё
+action-all-plates = Все платформы рядом
 action-interface-larger = Интерфейс крупнее
 action-interface-smaller = Интерфейс мельче
 action-interface-actual = Системный размер интерфейса
@@ -3089,6 +3090,7 @@ select-how = Щёлкните по модели, чтобы выбрать её.
 ## panels/plate_strip.rs
 
 plates-gather = Переместить сюда выбранное
+plates-share-machine = Этот принтер и смолу — всем платформам
 plates-remove = Удалить вместе с содержимым
 
 ## panels/printer_card/history.rs

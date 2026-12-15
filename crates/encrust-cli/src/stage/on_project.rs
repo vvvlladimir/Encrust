@@ -24,8 +24,8 @@ pub(crate) fn shaped(
     (job, arrange): (&JobArgs, bool),
     watch: &Watch,
 ) -> Result<((Project, Seed), CutReports)> {
-    let machine = crate::project::machine(&project.manifest, job)?;
-    let printer_changed = machine.printer_id != project.manifest.printer;
+    let machine = crate::project::machine(&project.manifest, plate, job)?;
+    let printer_changed = machine.printer_id.as_deref() != project.manifest.machine_of(plate).0;
     let printer = Some(&machine.printer);
     let drift_mm = machine.resin.compensation.fit_drift_mm();
     project.manifest.active_plate = plate;
@@ -98,4 +98,29 @@ fn answered(
         watch,
     };
     recipe::answered(staging, path, &ctx)
+}
+
+/// `opened` with `plate` on the printer and resin the flags name by id, which a file has none
+/// of (ADR 0496); a plate so changed drops the steps a server kept for it.
+pub(crate) fn named_on_plate(
+    (mut project, seed): (Project, Seed),
+    plate: u32,
+    job: &JobArgs,
+) -> (Project, Seed) {
+    let manifest = &mut project.manifest;
+    let flags = &job.profile;
+    let (printer, resin) = manifest.machine_of(plate);
+    let printer = match (&flags.profile, flags.printer_id()) {
+        (None, Some(id)) => Some(id.to_owned()),
+        _ => printer.map(str::to_owned),
+    };
+    let resin = match (&flags.material, &flags.resin) {
+        (None, Some(id)) => Some(id.clone()),
+        _ => resin.map(str::to_owned),
+    };
+    if manifest.machine_of(plate) == (printer.as_deref(), resin.as_deref()) {
+        return (project, seed);
+    }
+    manifest.set_machine(plate, printer, resin);
+    (project, None)
 }

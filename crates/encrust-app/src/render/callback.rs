@@ -458,6 +458,7 @@ impl CallbackTrait for ViewportCallback {
     }
 }
 
+mod beside;
 mod draws;
 mod highlight;
 

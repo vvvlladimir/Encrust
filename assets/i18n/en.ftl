@@ -468,6 +468,8 @@ action-close-line = Close the line
 action-next-view = Next view
 action-previous-view = Previous view
 action-frame-view = Frame the view
+# Draws every plate of the project in a row beside the one being edited, or only that one.
+action-all-plates = All plates side by side
 action-interface-larger = Larger interface
 action-interface-smaller = Smaller interface
 action-interface-actual = Interface at the system's size
@@ -3038,6 +3040,8 @@ select-how = Click a model to pick it. Cmd-click adds one to the selection and s
 ## panels/plate_strip.rs
 
 plates-gather = Move the selection here
+# Puts every plate of the project on the printer and resin of the plate right-clicked.
+plates-share-machine = Use its printer and resin on every plate
 plates-remove = Remove with what is on it
 
 ## panels/printer_card/history.rs

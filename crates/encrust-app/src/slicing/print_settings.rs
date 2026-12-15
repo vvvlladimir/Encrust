@@ -74,7 +74,8 @@ impl Slicing {
         }
     }
 
-    fn machine_ids(&self) -> (Option<String>, Option<String>) {
+    /// The ids of the printer and resin in hand.
+    pub fn machine_ids(&self) -> (Option<String>, Option<String>) {
         (self.printer_id.clone(), self.resin_id.clone())
     }
 }

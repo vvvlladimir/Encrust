@@ -283,6 +283,7 @@ impl SlicerApp {
     /// itself is done first, so it is part of that edit: a model settling onto its raft, and
     /// the plugs for its holes started, which `land_plugs` lays into the same edit.
     fn record(&mut self, frame: Frame, ctx: &egui::Context) {
+        crate::profiles::follow_plate(&mut self.window());
         self.tools.supports.settle_on_raft(&mut self.doc.scene);
         let drift_mm = self.machine.slicing.material.compensation.fit_drift_mm();
         let asked_by = self.doc.history.next_edit();
@@ -499,6 +500,7 @@ impl eframe::App for SlicerApp {
         crate::autosave::tick(&mut self.window(), ui.ctx());
 
         project::guard_close(ui, &mut self.window());
+        crate::profiles::follow_plate(&mut self.window());
         self.window().show(ui);
         self.finish_frame(ui.ctx());
         self.view.ui_ms = started.elapsed().as_secs_f32() * 1000.0;

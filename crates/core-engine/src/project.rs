@@ -9,9 +9,11 @@ mod ids;
 mod link;
 mod merge;
 mod piece;
+mod plates;
 mod plugs_laid;
 mod precision;
 mod restore;
+mod versions;
 
 pub use cavity::{BuiltCavity, Cavity, inner_faces};
 pub use cut_state::{CutState, LineSettings, PARTS_BRUSH_MM};
@@ -20,6 +22,7 @@ pub use ids::{ObjectId, assign as assign_ids};
 pub use link::{Link, follow_profiles, is_built_to, link_groups, link_of, own_carried, renamed};
 pub use merge::{insert, join_groups, regroup};
 pub use piece::{PieceRole, english_title};
+pub use plates::PlateEntry;
 pub use plugs_laid::PlugsLaid;
 pub use precision::PartsPrecision;
 pub use restore::{hollow_of, supports_of, supports_without_drilled};
@@ -39,19 +42,9 @@ use serde::{Deserialize, Serialize};
 /// What a project file is called, and what an open or save dialog filters on.
 pub const EXTENSION: &str = "encrust";
 
-/// The manifest this build writes. Versions 4 to 6 are read as well; any other is refused,
+/// The manifest this build writes. Versions 4 to 7 are read as well; any other is refused,
 /// lacking built geometry and diagnostics (ADR 0191, 0205, 0261, 0302).
-pub const VERSION: u32 = 7;
-
-/// The last version that kept the print settings, which this build ignores (ADR 0380).
-const PRINT_SETTINGS_KEPT: u32 = 6;
-
-/// The last version whose lattice took one size for its cells and walls, which this build
-/// reads as the cell's.
-const ONE_LATTICE_SIZE: u32 = 5;
-
-/// The last version that carried its printer and resin whole rather than by id.
-const WHOLE_PROFILES: u32 = 4;
+pub const VERSION: u32 = 8;
 
 const MANIFEST: &str = "project.json";
 const PREVIEW: &str = "preview.png";
@@ -199,20 +192,16 @@ impl ModelMeshes {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
     pub version: u32,
-    /// The catalogue id of the printer, which the file names but does not carry: a plate
-    /// opens on a machine of that id, or on the one already in hand (ADR 0261).
-    pub printer: Option<String>,
-    /// The catalogue id of the resin, held the same way.
-    pub resin: Option<String>,
-    /// What the plate is cut with, taken up only together with the printer.
+    /// What the active plate is cut with, taken up only together with its printer.
     pub slicing: SlicingState,
     pub supports: SupportState,
     pub hollow: HollowState,
     pub drain: DrainState,
     pub cut: CutState,
     pub array: Array,
-    /// One name per plate, in the order the plate bar shows them.
-    pub plates: Vec<String>,
+    /// Each plate, with the printer and resin it prints on, in the order the plate bar
+    /// shows them (ADR 0496).
+    pub plates: Vec<PlateEntry>,
     pub active_plate: u32,
     pub objects: Vec<ObjectState>,
     /// The id the next object made takes, so one deleted is never given again; absent in an
@@ -533,16 +522,7 @@ pub fn read_from<R: Read + Seek>(source: R) -> Result<Project, ProjectError> {
             .map_err(|_| ProjectError::NotAProject(format!("no {MANIFEST} inside")))?;
         let mut text = String::new();
         entry.read_to_string(&mut text)?;
-        let version: Version = serde_json::from_str(&text)?;
-        match version.version {
-            VERSION => serde_json::from_str(&text)?,
-            ONE_LATTICE_SIZE | PRINT_SETTINGS_KEPT => Manifest {
-                version: VERSION,
-                ..serde_json::from_str(&text)?
-            },
-            WHOLE_PROFILES => by_ids(serde_json::from_str(&text)?)?,
-            found => return Err(ProjectError::WrongVersion { found }),
-        }
+        versions::manifest_of(&text)?
     };
 
     ids::assign(&mut manifest.objects);
@@ -571,29 +551,10 @@ pub fn read_from<R: Read + Seek>(source: R) -> Result<Project, ProjectError> {
     })
 }
 
-/// A version 4 manifest as this build's: the printer and resin it carried whole are kept
-/// by their ids alone, and one that had none is not named.
-fn by_ids(mut manifest: serde_json::Value) -> Result<Manifest, ProjectError> {
-    for key in ["printer", "resin"] {
-        if let Some(chosen) = manifest.get_mut(key) {
-            *chosen = chosen.get("id").cloned().unwrap_or_default();
-        }
-    }
-    manifest["version"] = VERSION.into();
-    Ok(serde_json::from_value(manifest)?)
-}
-
 /// Reads a project back from a file at `path`.
 pub fn load(path: &Path) -> Result<Project, ProjectError> {
     let file = std::fs::File::open(path)?;
     read_from(std::io::BufReader::new(file))
-}
-
-/// The version alone, read before the rest so that a manifest of another format is
-/// refused by its number rather than by a field it happens to have renamed.
-#[derive(Deserialize)]
-struct Version {
-    version: u32,
 }
 
 /// One mesh blob out of the archive, by the name the manifest implies it has.

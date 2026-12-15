@@ -163,6 +163,11 @@ pub(super) fn paint_plate(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, 
         },
         rect,
     )
+    .beside(
+        &window.doc.scene,
+        &super::overview::beside(window),
+        Some(&levels.light),
+    )
     .highlighting(&marked(
         window,
         section_mm,

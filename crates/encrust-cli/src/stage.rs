@@ -240,6 +240,7 @@ pub fn stage(
                 (opened, cuts) =
                     on_project::shaped(path, opened, plate_index, (job, arrange), watch)?;
             }
+            let opened = on_project::named_on_plate(opened, plate_index, job);
             let (project, seed) = job.edits.applied(opened)?;
             let mut staged = project::stage_checked(path, (&project, &seed), plate, job, watch)?;
             cuts.give(&mut staged.parts);

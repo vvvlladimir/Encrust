@@ -191,6 +191,15 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   A copy is cut and hollowed once, not once per copy.
 - **Several plates in one project.** Move models between plates, duplicate a plate, slice
   one plate or all of them at once (**File > Slice all N plates**).
+- **A printer and resin for each plate.** The printer and resin picked are the ones of the
+  plate in front; switching plates brings each plate's own, and a new plate takes those of
+  the plate in front. Hovering over a plate's number shows its machine; its right-click menu
+  puts every plate on it. Each plate keeps its print settings until the window closes. Slice
+  all writes each plate in its printer's format: `.goo` for one, `.ctb` for the next.
+- **All plates side by side** (View menu, the view tools, or P): every plate in a row, each
+  at its printer's size, the plates beside the one in front drawn muted and named. Click one
+  to bring it to the front, or drag a model over one with the move handles to set it down
+  there. Off by default; the plate bar works the same either way.
 
 **Measure tool:**
 - Distance between two points, angle, or the gap between two flat faces.

@@ -141,6 +141,7 @@ pub fn act(window: &mut Window, action: Action) {
             &window.doc.plate,
             &mut window.view.camera,
         ),
+        Action::AllPlates => crate::panels::toggle_all_plates(window),
         Action::Settings => toggle_settings(window.machine),
         Action::Sheet => window.view.options.sheet = true,
         Action::Find => window.view.options.find = true,

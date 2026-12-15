@@ -1,0 +1,75 @@
+# 0496. Each plate prints on its own printer and resin
+
+- **Status:** Accepted
+- **Date:** 2026-12-15
+
+## Context
+
+A large print is split into parts and run on several printers at once (#286). A project
+already held several plates, but ADR 0098 made a plate a number on the object and gave the
+whole project one printer and one resin, so mixing machines took a project per printer.
+That ADR named this as its reopening signal. The window also showed one plate at a time,
+and some users want every plate in view to move parts between them.
+
+## Decision
+
+- **The plate is a record.** `.encrust` version 8 holds `plates` as `PlateEntry { name,
+  printer, resin }`, each by catalogue id (ADR 0261); the project-wide `printer` and
+  `resin` are gone. A version 4 to 7 file opens with every plate on the machine it named.
+  The objects still carry a plate number and the window still holds one `Scene`, so an
+  undo snapshot costs what it did (ADR 0098's argument stands); `ScenePlate` adds the ids and
+  a `PlateKey` that stays with the plate while others are added and removed.
+- **The machine in hand is the active plate's.** `Slicing::follow` takes the plate's printer
+  and resin into hand when it comes to the front, and writes a printer or resin picked into
+  the plate. A new plate takes the active plate's machine. Print settings stay unsaved (ADR
+  0380): each plate keeps its own panel for the session, parked by its key while another plate
+  is in front.
+- **Picking a printer is no edit**, as picking a resin is (ADR 0192): undo leaves every plate on
+  the machine it has now and does not count the change as a step.
+- **One rule for every caller.** `Machine::named(manifest, plate, catalogue)` and the CLI's
+  `machine` read the plate's ids. A plate on another printer than the one the output was named
+  for is written into its own printer's container (`core_engine::plate_extension`). This
+  applies to the window's Slice all and to `slice --all-plates`. `--plate N --printer --resin
+  --project-out` records the machine on that plate. MCP jobs are one plate each, so they take
+  nothing new.
+- **The overview is optional and off by default.** View > All plates side by side (P) lays
+  every plate in a row at its own printer's size, the active one where it always stands.
+  Plates beside it are drawn in one muted colour and their names are labelled. A click on one
+  brings it to the front without moving the view. A model dragged over one is set down on it
+  when the drag ends.
+
+## Consequences
+
+- One project runs a farm of mixed printers; Slice all writes `.goo` for one plate and `.ctb`
+  for the next.
+- Tools keep working on the plate in front only, in plate coordinates. The overview is drawn
+  around it and changes no tool.
+- The panel a plate was left with is lost on quit, like any print setting.
+- A plate whose printer is not among the user's takes the one in hand when it comes to the
+  front. Slice all refuses such a plate rather than cutting it for the wrong panel.
+- Reopen this if a plate needs settings saved with it (ADR 0380), or tools that act across
+  plates in the overview.
+
+## Alternatives considered
+
+### A `Vec<Scene>`, one per plate
+
+It was rejected again for ADR 0098's reason: every undo snapshot would multiply by the number
+of plates.
+
+### A plate's machine as an override of the project's
+
+`None` would mean "the project's". It reads old files with no work, but the picker would
+change two things at once: the project's machine, or the plate's.
+
+### Overview tools working on every plate
+
+Picking, cutting and painting would all have to learn plate offsets. Setting a dragged model
+down covers the asked-for move between plates.
+
+### The option that won, and what it costs
+
+`.encrust` 8 does not open in an older build. A plate's print settings last only for the
+session. Two copies of the active plate's ids exist, one in the scene and one in hand; they
+are reconciled once a frame by `follow`, and a change made between the two is seen one frame
+late.

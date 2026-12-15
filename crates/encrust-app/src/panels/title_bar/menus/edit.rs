@@ -108,7 +108,7 @@ fn plate_items(ui: &mut egui::Ui, window: &mut Window) {
 /// nothing selected, and with only one plate to send it to.
 fn move_to_plate(ui: &mut egui::Ui, doc: &mut Doc) {
     let selected: Vec<ObjectId> = doc.scene.selection().to_vec();
-    let plates: Vec<String> = doc.scene.plates().to_vec();
+    let plates = doc.scene.plate_names();
     let active = doc.scene.active_plate();
     let enabled = !selected.is_empty() && plates.len() > 1;
 

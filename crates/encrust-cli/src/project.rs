@@ -93,7 +93,7 @@ pub fn laid_together(paths: &[PathBuf], arranged: Option<&JobArgs>) -> Result<Pr
     let Some(job) = arranged else {
         return Ok(laid);
     };
-    let printer = machine(&laid.manifest, job)?.printer;
+    let printer = machine(&laid.manifest, 0, job)?.printer;
     let (low_mm, plate_mm) = crate::stage::usable_area(&printer);
     let spread = Edit::Arrange {
         room: Room::of(low_mm, plate_mm),
@@ -112,7 +112,7 @@ pub fn printable_plates(manifest: &Manifest) -> Vec<(u32, &str)> {
                 .iter()
                 .any(|object| object.printable_on(plate))
         })
-        .map(|plate| (plate, manifest.plates[plate as usize].as_str()))
+        .map(|plate| (plate, manifest.plates[plate as usize].name.as_str()))
         .collect()
 }
 
@@ -143,7 +143,7 @@ fn saved_plate(path: &Path, manifest: &Manifest) -> u32 {
         let name = manifest
             .plates
             .get(active as usize)
-            .map_or("", String::as_str);
+            .map_or("", |entry| entry.name.as_str());
         tracing::warn!(
             "{} has {others} more plate(s) with models; slicing plate {} \"{name}\", the one it \
              was saved on. --plate N or --all-plates slices the others",
@@ -186,7 +186,7 @@ pub(crate) fn stage(
 ) -> Result<Staged> {
     let manifest = &project.manifest;
     let plate = plate.unwrap_or_else(|| saved_plate(path, manifest));
-    let machine = machine(manifest, job)?;
+    let machine = machine(manifest, plate, job)?;
     let built = open_plate_of(
         models_of(project, plate, seed),
         project,
@@ -299,10 +299,12 @@ fn saved_supports(object: &ObjectState, model: &core_engine::Model) -> Option<Su
     })
 }
 
-/// The printer and resin the flags name, or else the ones the project names by id, as
-/// the user's catalogue has them; the engine tunes the resin to the machine as the window does.
-pub(crate) fn machine(manifest: &Manifest, job: &JobArgs) -> Result<Machine> {
+/// The printer and resin the flags name, else those `plate` names, from the user's catalogue;
+/// the engine tunes the resin to the machine as the window does.
+pub(crate) fn machine(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
     let flags = &job.profile;
+    let (printer_named, resin_named) = manifest.machine_of(plate);
+    let number = plate + 1;
     let (printer, printer_id) = match (&flags.profile, flags.printer_id()) {
         (Some(path), _) => {
             let printer = PrinterProfile::load(path)
@@ -314,12 +316,12 @@ pub(crate) fn machine(manifest: &Manifest, job: &JobArgs) -> Result<Machine> {
             (printer_of(id, &why)?, Some(id.to_owned()))
         }
         (None, None) => {
-            let id = manifest
-                .printer
-                .as_deref()
-                .context("the project names no printer: pick one with --printer")?;
-            let why =
-                format!("the project's printer {id} is not among yours: pick one with --printer");
+            let id = printer_named.with_context(|| {
+                format!("plate {number} of the project names no printer: pick one with --printer")
+            })?;
+            let why = format!(
+                "the printer {id} of plate {number} is not among yours: pick one with --printer"
+            );
             (printer_of(id, &why)?, Some(id.to_owned()))
         }
     };
@@ -329,11 +331,12 @@ pub(crate) fn machine(manifest: &Manifest, job: &JobArgs) -> Result<Machine> {
         (None, Some(id)) => resin_of(id, &format!("--resin {id} is not among your resins"))?,
         (None, None) if flags.standard_machine => MaterialProfile::default(),
         (None, None) => {
-            let id = manifest
-                .resin
-                .as_deref()
-                .context("the project names no resin: pick one with --resin")?;
-            let why = format!("the project's resin {id} is not among yours: pick one with --resin");
+            let id = resin_named.with_context(|| {
+                format!("plate {number} of the project names no resin: pick one with --resin")
+            })?;
+            let why = format!(
+                "the resin {id} of plate {number} is not among yours: pick one with --resin"
+            );
             resin_of(id, &why)?
         }
     };

@@ -158,6 +158,9 @@ pub struct ViewOptions {
     /// Whether the render view at rest blurs what stands off the point the camera turns
     /// about, as a lens focused on it does. The View menu turns it on.
     pub depth_of_field: bool,
+    /// Whether every plate of the project is drawn in a row beside the one in front; off,
+    /// only the plate in front is (ADR 0496).
+    pub all_plates: bool,
     /// Whether the open tool's inspector is unfolded beside the rail.
     pub inspector: bool,
     /// Whether the sheet of keys is up over the window.
@@ -194,6 +197,7 @@ impl Default for ViewOptions {
             xray: false,
             render: false,
             depth_of_field: false,
+            all_plates: false,
             inspector: true,
             sheet: false,
             find: false,

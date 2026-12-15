@@ -14,6 +14,9 @@ pub struct Scene {
     /// A warm light grey apart from the model's blue, so scaffolding does not read as part
     /// of the part.
     pub support: Color32,
+    /// A model and its supports on a plate the overview draws beside the one in front:
+    /// muted, so the plate being edited reads first.
+    pub beside: Color32,
     /// A model or a support in the selection.
     pub selected: Color32,
     /// A mesh that could not be oriented outward: raspberry, apart from the reds of an
@@ -113,6 +116,7 @@ pub struct Lighting {
 pub(super) const DARK: Scene = Scene {
     object: from_rgb(core_thumbnail::RESIN),
     support: from_rgb(core_thumbnail::SUPPORT),
+    beside: Color32::from_rgb(0x5a, 0x64, 0x72),
     selected: Color32::from_rgb(0xff, 0xc1, 0x5a),
     unsound: Color32::from_rgb(0xb5, 0x46, 0x9a),
     blocker: Color32::from_rgba_premultiplied(0x6a, 0x54, 0xa8, 0xcc),
@@ -163,6 +167,7 @@ pub(super) const DARK: Scene = Scene {
 pub(super) const LIGHT: Scene = Scene {
     object: Color32::from_rgb(0x33, 0x70, 0x8c),
     support: Color32::from_rgb(0xa9, 0x9c, 0x88),
+    beside: Color32::from_rgb(0xa3, 0xad, 0xb8),
     selected: Color32::from_rgb(0xb0, 0x7a, 0x12),
     unsound: Color32::from_rgb(0x7e, 0x1f, 0x5c),
     painted: Color32::from_rgb(0x2f, 0xc4, 0xa0),

@@ -4,13 +4,13 @@ use crate::shortcuts::{self, Action};
 use crate::ui::theme;
 use crate::ui::{icon, numbered_square, small_icon_button};
 
-/// The row at the head of the plate panel: one numbered square per plate and the way to add
-/// another, scrolling past `max_w` points. A one-plate project still shows it.
-/// Answers whether a plate was added.
-pub fn ui(ui: &mut egui::Ui, scene: &mut Scene, max_w: f32) -> bool {
-    let names: Vec<String> = scene.plates().to_vec();
+/// The plate panel's head row, even for one plate: a numbered square a plate, its `machines`
+/// entry on hover, and + to add one, scrolling past `max_w`. Answers whether one was added.
+pub fn ui(ui: &mut egui::Ui, scene: &mut Scene, machines: &[String], max_w: f32) -> bool {
+    let names = scene.plate_names();
     let active = scene.active_plate();
     let picked = !scene.selection().is_empty();
+    let differ = scene.plates_differ();
     let mut asked = None;
 
     egui::ScrollArea::horizontal()
@@ -27,9 +27,11 @@ pub fn ui(ui: &mut egui::Ui, scene: &mut Scene, max_w: f32) -> bool {
                         active: plate == active,
                         many: names.len() > 1,
                         picked,
+                        differ,
                     };
                     let count = scene.on_plate(plate).count();
-                    if let Some(tab) = square(ui, name, count, place) {
+                    let machine = machines.get(index).map_or("", String::as_str);
+                    if let Some(tab) = square(ui, (name, machine), count, place) {
                         asked = Some((plate, tab));
                     }
                 }
@@ -57,6 +59,7 @@ fn apply(scene: &mut Scene, plate: u32, asked: Asked) {
             scene.duplicate_plate(plate);
         }
         Asked::Remove => scene.remove_plate(plate),
+        Asked::Share => scene.share_plate_machine(plate),
         // What is picked stands on the plate in front, so it is sent from there.
         Asked::Gather => {
             let picked: Vec<ObjectId> = scene.selection().to_vec();
@@ -77,6 +80,8 @@ struct Place {
     many: bool,
     /// Whether anything is picked on the plate in front, to be sent here.
     picked: bool,
+    /// Whether the plates print on more than one printer or resin.
+    differ: bool,
 }
 
 /// What a press on a plate, or its menu, asked for.
@@ -86,19 +91,22 @@ enum Asked {
     Duplicate,
     Remove,
     Gather,
+    Share,
 }
 
-/// One plate: its number, lit while it is the plate in front, with its name and what
-/// stands on it on hover, and the rest on a right click.
-fn square(ui: &mut egui::Ui, name: &str, count: usize, place: Place) -> Option<Asked> {
+/// One plate: its number, lit while it is the plate in front, with its name, what stands
+/// on it and the `machine` it prints on on hover, and the rest on a right click.
+fn square(
+    ui: &mut egui::Ui,
+    (name, machine): (&str, &str),
+    count: usize,
+    place: Place,
+) -> Option<Asked> {
     let response = numbered_square(ui, place.plate as usize + 1, place.active, name);
 
     let models = tr!("start-models", count = count);
-    let response = response.on_hover_text(tr!(
-        "name-and-detail",
-        name = name.to_owned(),
-        detail = models
-    ));
+    let named = tr!("name-and-detail", name = name.to_owned(), detail = models);
+    let response = response.on_hover_text(format!("{named}\n{machine}"));
     let asked = menu(&response, place);
     asked.or_else(|| response.clicked().then_some(Asked::Show))
 }
@@ -117,6 +125,13 @@ fn menu(response: &egui::Response, place: Place) -> Option<Asked> {
             .clicked()
         {
             asked = Some(Asked::Gather);
+            ui.close();
+        }
+        if ui
+            .add_enabled(place.differ, egui::Button::new(tr!("plates-share-machine")))
+            .clicked()
+        {
+            asked = Some(Asked::Share);
             ui.close();
         }
         ui.separator();

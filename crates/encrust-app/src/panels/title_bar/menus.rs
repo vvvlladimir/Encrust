@@ -372,6 +372,13 @@ pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
     }
     menu_rule(ui);
     crate::ui::chooser_group(ui, &tr!("menu-show"));
+    let all = window.view.options.all_plates;
+    if clicked(
+        ui,
+        &MenuRow::new(None, &tr!("action-all-plates")).ticked(all),
+    ) {
+        crate::panels::toggle_all_plates(window);
+    }
     let options = &mut window.view.options;
     if clicked(
         ui,

@@ -26,6 +26,7 @@ pub use model_name::ModelName;
 use object::PlacedBounds;
 pub use object::{OwnSettings, SceneObject, Taken};
 use plates::plate_name;
+pub use plates::{PlateKey, ScenePlate};
 pub use shown_patch::ShownPatch;
 
 /// A mesh with what the window keeps beside it: its hierarchy, its centre of mass and what
@@ -76,8 +77,9 @@ impl SceneObject {}
 #[derive(Debug, Clone)]
 pub struct Scene {
     objects: Vec<SceneObject>,
-    /// One name per plate, and never empty: plate 0 always exists.
-    plates: Vec<String>,
+    /// Each plate with the printer and resin it prints on, and never empty: plate 0 always
+    /// exists.
+    plates: Vec<ScenePlate>,
     active: u32,
     /// What the tools work on, in the order it was picked. The last one is the primary:
     /// what the inspector reads and writes. Empty means the tools take the whole plate;
@@ -93,7 +95,7 @@ impl Default for Scene {
     fn default() -> Self {
         Self {
             objects: Vec::new(),
-            plates: vec![plate_name(0)],
+            plates: vec![ScenePlate::named(plate_name(0))],
             active: 0,
             selected: Vec::new(),
             anchor: None,
@@ -115,7 +117,7 @@ impl Scene {
         &self.objects
     }
 
-    pub fn plates(&self) -> &[String] {
+    pub fn plates(&self) -> &[ScenePlate] {
         &self.plates
     }
 

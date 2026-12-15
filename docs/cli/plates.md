@@ -71,8 +71,12 @@ named by a flag, `--profile` and `--material` included.
 
 A project of several plates slices the plate it was saved on and says so; `--plate N`
 picks another, counted from one as the plate bar shows them, for `slice` and `estimate`.
-`slice --all-plates` writes every plate holding a model into a file of its own named after
-it, `plate-small-parts.goo` beside `plate.goo`, as the window's Slice all plates does; its
+Each plate prints on its own printer and resin, which `inspect plate.encrust` lists
+(ADR 0496); `--printer` and `--resin` replace them for the run, and with `--project-out`
+put that plate on them. `slice --all-plates` writes every plate holding a model into a file
+of its own named after it, `plate-small-parts.goo` beside `plate.goo`, each on its own
+printer; a plate on another printer than the one the project was saved on is written into
+that printer's container, `plate-small-parts.ctb`, as the window's Slice all plates does. Its
 `--json` is one document with a report per plate under `plates`:
 
 ```sh
@@ -80,6 +84,8 @@ encrust slice plate.toml -o plate.goo
 encrust slice plate.encrust --resin my-grey -o plate.goo
 encrust slice plate.encrust --plate 2 -o small.goo
 encrust slice plate.encrust --all-plates -o plate.goo
+encrust estimate plate.encrust --plate 2 --printer elegoo-mars-3-pro --resin my-grey \
+  --project-out plate.encrust
 ```
 
 A flag wins over the plate file or project, which wins over the profiles' own numbers.
@@ -93,7 +99,7 @@ encrust slice plate.encrust --update-profiles -o plate.goo
 ```
 
 Every object of a plate has an id, kept across saves (ADR 0456): `inspect plate.encrust` lists
-them — id, name, plate, where it stands, whether it is hollow, its support trees and the model a
+each plate with its printer and resin, then the objects — id, name, plate, where it stands, whether it is hollow, its support trees and the model a
 plug is for — and every model a report names carries its `id`, a piece of a cut or a copy
 named `input #id`. `--only 2,3` shapes those objects alone, on models as on a project, every
 object when left out; a point flag — `--drain-at X,Y,Z`, `--channel`, `--keep-solid`,

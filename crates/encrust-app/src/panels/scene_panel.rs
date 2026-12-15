@@ -31,8 +31,9 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, max_h: f32) {
         .inner_margin(PLATES_MARGIN)
         .show(ui, |ui| {
             let room = ui.available_width();
-            if plate_strip::ui(ui, &mut window.doc.scene, room) {
-                window.machine.slicing.take_profile_settings();
+            let machines = crate::profiles::plate_machines(window);
+            if plate_strip::ui(ui, &mut window.doc.scene, &machines, room) {
+                crate::profiles::follow_plate(window);
             }
         });
     hairline(ui);
@@ -201,7 +202,7 @@ fn rows(ui: &mut egui::Ui, window: &mut Window) {
     // What a click means, as every list on the desktop reads it: plain picks one, cmd
     // adds or drops one, shift takes everything between the last pick and this.
     let (spanning, adding) = ui.input(|input| (input.modifiers.shift, input.modifiers.command));
-    let plates: Vec<String> = window.doc.scene.plates().to_vec();
+    let plates = window.doc.scene.plate_names();
     let active = window.doc.scene.active_plate();
     let mut select = None;
     let mut clicked = None;

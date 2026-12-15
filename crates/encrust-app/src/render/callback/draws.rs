@@ -22,7 +22,7 @@ pub(crate) use holes::cuts_of;
 use holes::pockets_of;
 
 /// What `object` is drawn as: its shell or its own mesh, or a lighter level of that.
-fn shown(object: &SceneObject, light: Option<&Light>) -> Arc<Mesh> {
+pub(super) fn shown(object: &SceneObject, light: Option<&Light>) -> Arc<Mesh> {
     let mesh = object.printed();
     light
         .and_then(|light| light.meshes.get(&object.id))

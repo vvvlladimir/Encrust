@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use core_engine::project::{
     Array, Axis, BuiltCavity, Cavity, CutState, DrainState, FillProfiles, Group, HollowState, Keep,
-    Manifest, ModelMeshes, ObjectHollowState, ObjectId, ObjectState, ObjectSupportState, Project,
-    SlicingState, Summary, SupportState, VERSION,
+    Manifest, ModelMeshes, ObjectHollowState, ObjectId, ObjectState, ObjectSupportState,
+    PlateEntry, Project, SlicingState, Summary, SupportState, VERSION,
 };
 use core_engine::{EngineError, Machine, Opening, open_plate};
 use core_geometry::{Bvh, Mesh, Orientation, Region, Transform, Vec3, diagnose};
@@ -92,8 +92,6 @@ fn project() -> Project {
     Project {
         manifest: Manifest {
             version: VERSION,
-            printer: Some(SATURN.to_owned()),
-            resin: Some(GREY.to_owned()),
             slicing: SlicingState {
                 remove_islands: false,
                 hanging_passes: 0,
@@ -137,7 +135,11 @@ fn project() -> Project {
                 brush_radius_mm: core_engine::project::PARTS_BRUSH_MM,
             },
             array: Array::default(),
-            plates: vec!["Plate 1".to_owned()],
+            plates: vec![PlateEntry::on(
+                "Plate 1",
+                Some(SATURN.to_owned()),
+                Some(GREY.to_owned()),
+            )],
             active_plate: 0,
             objects: vec![object("cube", &cube, Transform::default())],
             next_id: None,
@@ -372,7 +374,8 @@ fn shipped(test: &str) -> Catalogue {
 
 #[test]
 fn the_machine_a_project_names_is_the_catalogues() {
-    let machine = Machine::named(&project().manifest, &shipped("names")).expect("both are shipped");
+    let machine =
+        Machine::named(&project().manifest, 0, &shipped("names")).expect("both are shipped");
     assert_eq!(machine.printer_id.as_deref(), Some(SATURN));
     assert_eq!(
         machine.printer,
@@ -383,8 +386,8 @@ fn the_machine_a_project_names_is_the_catalogues() {
 #[test]
 fn a_project_without_a_printer_is_refused() {
     let mut saved = project();
-    saved.manifest.printer = None;
-    let error = Machine::named(&saved.manifest, &shipped("no-printer"))
+    saved.manifest.plates[0].printer = None;
+    let error = Machine::named(&saved.manifest, 0, &shipped("no-printer"))
         .expect_err("there is no panel to cut for");
     assert!(matches!(error, EngineError::NoPrinter));
 }
@@ -392,8 +395,8 @@ fn a_project_without_a_printer_is_refused() {
 #[test]
 fn a_project_without_a_resin_is_refused() {
     let mut saved = project();
-    saved.manifest.resin = None;
-    let error = Machine::named(&saved.manifest, &shipped("no-resin"))
+    saved.manifest.plates[0].resin = None;
+    let error = Machine::named(&saved.manifest, 0, &shipped("no-resin"))
         .expect_err("there is nothing to expose");
     assert!(matches!(error, EngineError::NoResin));
 }
@@ -401,8 +404,9 @@ fn a_project_without_a_resin_is_refused() {
 #[test]
 fn a_printer_this_catalogue_lacks_is_refused() {
     let mut saved = project();
-    saved.manifest.printer = Some("someone-elses-0a1b2c3d".to_owned());
-    let error = Machine::named(&saved.manifest, &shipped("lacks")).expect_err("nobody here has it");
+    saved.manifest.plates[0].printer = Some("someone-elses-0a1b2c3d".to_owned());
+    let error =
+        Machine::named(&saved.manifest, 0, &shipped("lacks")).expect_err("nobody here has it");
     assert!(matches!(
         error,
         EngineError::NotHere(ProfileError::Unknown {

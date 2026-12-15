@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use super::object::SceneObject;
 use super::{ObjectId, Scene};
 use crate::i18n::tr;
@@ -5,6 +7,54 @@ use crate::i18n::tr;
 /// What a plate nobody has renamed is called.
 pub(super) fn plate_name(index: usize) -> String {
     tr!("scene-plate-name", index = index + 1)
+}
+
+/// What tells one plate from another while plates are added, removed and undone, which its
+/// place in the bar does not; never handed out twice in a run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PlateKey(u64);
+
+impl PlateKey {
+    fn new() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        Self(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
+}
+
+/// One plate: what the bar calls it, and the catalogue ids of the printer and resin it prints
+/// on, `None` for the ones in hand (ADR 0496).
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ScenePlate {
+    pub name: String,
+    pub printer: Option<String>,
+    pub resin: Option<String>,
+    pub key: PlateKey,
+}
+
+impl ScenePlate {
+    pub fn named(name: String) -> Self {
+        Self::on(name, (None, None))
+    }
+
+    /// A plate called `name` on the printer and resin of these ids.
+    pub fn on(name: String, (printer, resin): (Option<String>, Option<String>)) -> Self {
+        Self {
+            name,
+            printer,
+            resin,
+            key: PlateKey::new(),
+        }
+    }
+
+    /// The printer and resin ids it prints on.
+    pub fn machine(&self) -> (Option<String>, Option<String>) {
+        (self.printer.clone(), self.resin.clone())
+    }
+
+    /// Whether the plate is named `name`.
+    fn is_named(&self, name: &str) -> bool {
+        self.name == name
+    }
 }
 
 impl Scene {
@@ -20,16 +70,15 @@ impl Scene {
         self.selected.retain(|id| here.contains(id));
     }
 
-    /// Adds an empty plate at the end and makes it the one being edited.
-    ///
-    /// Its name is the lowest default nobody is using: counting off the plate count
-    /// hands out a name already taken as soon as one has been removed.
+    /// Adds an empty plate at the end on the machine of the plate in front, and brings it to
+    /// the front, named the lowest default free: the count would repeat a name once one goes.
     pub fn add_plate(&mut self) -> u32 {
         let name = (0..)
             .map(plate_name)
-            .find(|name| !self.plates.contains(name))
+            .find(|name| !self.has_plate_named(name))
             .unwrap_or_else(|| plate_name(self.plates.len()));
-        self.plates.push(name);
+        let machine = self.plates[self.active as usize].machine();
+        self.plates.push(ScenePlate::on(name, machine));
         let plate = (self.plates.len() - 1) as u32;
         self.active = plate;
         self.selected.clear();
@@ -38,8 +87,49 @@ impl Scene {
 
     pub fn rename_plate(&mut self, plate: u32, name: String) {
         if let Some(slot) = self.plates.get_mut(plate as usize) {
-            *slot = name;
+            slot.name = name;
         }
+    }
+
+    /// Puts `plate` on the printer and resin of these ids.
+    pub fn set_plate_machine(&mut self, plate: u32, machine: (Option<String>, Option<String>)) {
+        if let Some(slot) = self.plates.get_mut(plate as usize) {
+            (slot.printer, slot.resin) = machine;
+        }
+    }
+
+    /// Puts every plate on the printer and resin of `plate`.
+    pub fn share_plate_machine(&mut self, plate: u32) {
+        let Some(machine) = self.plates.get(plate as usize).map(ScenePlate::machine) else {
+            return;
+        };
+        for slot in &mut self.plates {
+            (slot.printer, slot.resin) = machine.clone();
+        }
+    }
+
+    /// Puts each plate `other` also holds on the printer and resin it has there.
+    pub fn keep_machines_of(&mut self, other: &Scene) {
+        for slot in &mut self.plates {
+            if let Some(kept) = other.plates.iter().find(|kept| kept.key == slot.key) {
+                (slot.printer, slot.resin) = kept.machine();
+            }
+        }
+    }
+
+    /// Whether some plate prints on another printer or resin than the rest.
+    pub fn plates_differ(&self) -> bool {
+        let first = self.plates[0].machine();
+        self.plates.iter().any(|plate| plate.machine() != first)
+    }
+
+    /// What each plate is called, in the order the bar shows them.
+    pub fn plate_names(&self) -> Vec<String> {
+        self.plates.iter().map(|plate| plate.name.clone()).collect()
+    }
+
+    pub(crate) fn has_plate_named(&self, name: &str) -> bool {
+        self.plates.iter().any(|plate| plate.is_named(name))
     }
 
     /// Takes a plate away with everything on it, and shifts the plates above it down. The
@@ -63,14 +153,19 @@ impl Scene {
     /// Adds a copy of `plate` and of everything standing on it at the end, and makes it the
     /// one being edited.
     pub fn duplicate_plate(&mut self, plate: u32) -> Option<u32> {
-        let name = self.plates.get(plate as usize)?;
+        let original = self.plates.get(plate as usize)?;
         let name = (1..)
             .map(|count| match count {
-                1 => tr!("settings-copy-name", name = name.clone()),
-                count => tr!("scene-copy-numbered", name = name.clone(), count = count),
+                1 => tr!("settings-copy-name", name = original.name.clone()),
+                count => tr!(
+                    "scene-copy-numbered",
+                    name = original.name.clone(),
+                    count = count
+                ),
             })
-            .find(|name| !self.plates.contains(name))?;
-        self.plates.push(name);
+            .find(|name| !self.has_plate_named(name))?;
+        let machine = original.machine();
+        self.plates.push(ScenePlate::on(name, machine));
         let copy = (self.plates.len() - 1) as u32;
         let models: Vec<SceneObject> = self.on_plate(plate).cloned().collect();
         let first = self.next_id;

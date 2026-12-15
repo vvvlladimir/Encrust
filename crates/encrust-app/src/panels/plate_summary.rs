@@ -62,7 +62,11 @@ fn plate(ui: &mut egui::Ui, window: &Window) {
     let scene = &window.doc.scene;
     let material = &window.machine.slicing.material;
     let name = scene.plates().get(scene.active_plate() as usize);
-    title_row(ui, name.map_or("", String::as_str), Some(&material.name));
+    title_row(
+        ui,
+        name.map_or("", |plate| plate.name.as_str()),
+        Some(&material.name),
+    );
     broken_verdict(ui, scene);
     let tally = tally(ui.ctx(), scene);
     let split = (tally.triangles > 0).then(|| Split::of(&tally, material));

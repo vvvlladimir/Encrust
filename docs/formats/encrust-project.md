@@ -39,8 +39,9 @@ Each installer registers the window as the file's owner (ADR 0445).
 
 ## `project.json`
 
-`version` is read on its own before anything else. This build writes version 7. Version 6
-is read too, its layer height, adaptive layers, bands, planes a layer and edge smoothing
+`version` is read on its own before anything else. This build writes version 8. Version 7
+and below named one `printer` and `resin` for the project, and each plate only by name: every
+plate opens on that machine (ADR 0496). Version 6 is read too, its layer height, adaptive layers, bands, planes a layer and edge smoothing
 ignored: a project keeps no print settings (ADR 0380). Version 5 is read as well: its lattice had one `size_mm` for cells and walls, read as the `cell_mm`, and the
 fields it lacks take their defaults. Version 4 is read as well: it carried its printer and
 resin whole, and only their ids are kept. Any other is refused whole: version 3 and below
@@ -48,8 +49,7 @@ hold no built geometry or diagnostics.
 
 | Key | Type |
 |---|---|
-| `printer`, `resin` | the catalogue id, or `null`; never the profile itself (ADR 0261) |
-| `slicing` | island removal and its hanging passes, `OutputFormat`; taken up only with the printer. The print settings are the printer's and resin's (ADR 0380) |
+| `slicing` | island removal and its hanging passes, `OutputFormat`; the active plate's, taken up only with its printer. The print settings are the printer's and resin's (ADR 0380) |
 | `supports` | the group table, the active group, `ProjectSettings` for a fill, the brush |
 | `hollow` | what the Hollow tool is set to, not what it built; an older file's `blocker_mm` and `fit_blocker` are read past (ADR 0397) |
 | `hollow.infill` | the lattice's `pattern`, `cell_mm` and `density`, from which its walls and crossing holes follow; an older file's `wall_mm` reads as the density it made (ADR 0320); `null` for an empty cavity |
@@ -59,7 +59,8 @@ hold no built geometry or diagnostics.
 | `cut.parts` | what Split into its parts goes by: the smallest part (ADR 0307); absent in older files and read as the defaults, and the narrow-join fields of files written before it are ignored |
 | `cut.tilt_deg` | the cut plane's turn off square to `cut.axis`, degrees, about each of the two other axes in turn, round the point where it crosses its axis's line (ADR 0493); absent in older files and read as square |
 | `cut.joints` | how a cut's halves are joined and what each kind is set to (ADR 0306); absent in older files and read as a plain cut |
-| `plates`, `active_plate` | one name per build plate, and the one the project was left on |
+| `plates[]` | `{ name, printer, resin }` per build plate, in the plate bar's order: its name and the catalogue ids of the machine it prints on, either absent for none; never the profile itself (ADR 0261, 0496) |
+| `active_plate` | the plate the project was left on |
 | `objects[]` | name, plate, `Transform`, visibility, the import summary, and what each tool placed |
 | `objects[].id` | the object's id, unique on the plate and kept across saves, which an edit names it by (ADR 0456); absent in older files, and a repeated one, read as the next free id |
 | `next_id` | the id the next object made takes, so one deleted is never given again; absent in older files, and in those the window writes, and read as one past the highest id present |
@@ -96,10 +97,10 @@ come back.
 The Relief tool has no entry here: what it is set to is remembered between runs instead,
 in `preferences.json` (ADR 0192).
 
-The printer and resin travel by id alone, so a file never changes the profiles of whoever
-opens it. Where the catalogue has that id the window takes it, and the plate's slicing with
-the printer; where it does not, the window keeps its own printer, resin and slicing and
-says so. The command line asks for `--printer` or `--resin` instead, and a browser's
+The printers and resins travel by id alone, so a file never changes the profiles of whoever
+opens it. Where the catalogue has the active plate's ids the window takes them, and the
+plate's slicing with the printer; where it does not, the window keeps its own printer, resin
+and slicing and says so. Another plate's machine is taken when that plate comes to the front. The command line asks for `--printer` or `--resin` instead, and a browser's
 `web-engine` is handed both as TOML (ADR 0261).
 
 ## A mesh blob

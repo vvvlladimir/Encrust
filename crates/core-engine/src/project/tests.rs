@@ -1,5 +1,6 @@
 use std::io::Cursor;
 
+use super::versions::{ONE_LATTICE_SIZE, ONE_MACHINE, PRINT_SETTINGS_KEPT, WHOLE_PROFILES};
 use super::*;
 use core_geometry::{LineShape, Mat3, Vec3};
 use core_volume::{InfillPattern, PartSettings};
@@ -11,8 +12,6 @@ pub(super) fn project(objects: usize) -> Project {
     Project {
         manifest: Manifest {
             version: VERSION,
-            printer: Some("elegoo-saturn-4-ultra".to_owned()),
-            resin: None,
             slicing: SlicingState {
                 remove_islands: false,
                 hanging_passes: 0,
@@ -56,7 +55,11 @@ pub(super) fn project(objects: usize) -> Project {
                 brush_radius_mm: PARTS_BRUSH_MM,
             },
             array: Array::default(),
-            plates: vec!["Plate 1".to_owned()],
+            plates: vec![PlateEntry::on(
+                "Plate 1",
+                Some("elegoo-saturn-4-ultra".to_owned()),
+                None,
+            )],
             active_plate: 0,
             objects: (0..objects).map(object).collect(),
             next_id: None,
@@ -543,12 +546,9 @@ fn an_empty_plate_round_trips() {
 
 #[test]
 fn a_version_5_file_reads_its_lattice_size_as_the_cell() {
-    let mut saved = project(1);
-    saved.manifest.version = ONE_LATTICE_SIZE;
-    let mut bytes = Cursor::new(Vec::new());
-    write_to(&mut bytes, &saved).expect("a project in memory writes");
-    bytes.set_position(0);
-    let back = read_from(bytes).expect("a version 5 file reads");
+    let saved = project(1);
+    let back = read_from(archive(&older(&saved, ONE_LATTICE_SIZE), &saved))
+        .expect("a version 5 file reads");
     assert_eq!(
         back.manifest.version, VERSION,
         "and is this build's once open"
@@ -575,8 +575,7 @@ fn a_project_of_another_format_version_is_refused() {
 fn a_plate_brings_its_printer_by_id_and_its_picture_back() {
     let saved = project(1);
     let back = round_trip(&saved);
-    assert_eq!(back.manifest.printer, saved.manifest.printer);
-    assert_eq!(back.manifest.resin, None);
+    assert_eq!(back.manifest.plates, saved.manifest.plates);
     assert_eq!(back.preview, saved.preview);
 
     let mut bare = project(1);
@@ -587,16 +586,18 @@ fn a_plate_brings_its_printer_by_id_and_its_picture_back() {
 #[test]
 fn a_version_4_file_keeps_the_ids_of_the_profiles_it_carried() {
     let saved = project(1);
-    let mut older = serde_json::to_value(&saved.manifest).expect("serialises");
-    older["version"] = WHOLE_PROFILES.into();
+    let mut older = older(&saved, WHOLE_PROFILES);
     older["printer"] = serde_json::json!({ "id": "my-saturn", "profile": { "name": "Mine" } });
     older["resin"] = serde_json::json!({ "id": null, "profile": { "name": "From a file" } });
     let bytes = archive(&older, &saved);
 
     let back = read_from(bytes).expect("a version 4 file reads");
     assert_eq!(back.manifest.version, VERSION);
-    assert_eq!(back.manifest.printer.as_deref(), Some("my-saturn"));
-    assert_eq!(back.manifest.resin, None, "a resin with no id names none");
+    assert_eq!(
+        back.manifest.machine_of(0),
+        (Some("my-saturn"), None),
+        "a resin with no id names none"
+    );
     assert_eq!(back.preview, None);
 }
 
@@ -655,6 +656,55 @@ fn a_project_missing_a_mesh_is_refused() {
     assert!(matches!(error, ProjectError::BadMesh { .. }));
 }
 
+/// `saved`'s manifest as a build of `version` wrote it: one printer and resin for the
+/// project, and each plate a name.
+pub(super) fn older(saved: &Project, version: u32) -> serde_json::Value {
+    let manifest = &saved.manifest;
+    let (printer, resin) = manifest.machine_of(0);
+    let mut older = serde_json::to_value(manifest).expect("serialises");
+    older["version"] = version.into();
+    older["printer"] = serde_json::json!(printer);
+    older["resin"] = serde_json::json!(resin);
+    let names: Vec<&str> = manifest
+        .plates
+        .iter()
+        .map(|plate| plate.name.as_str())
+        .collect();
+    older["plates"] = serde_json::json!(names);
+    older
+}
+
+#[test]
+fn every_plate_of_a_version_7_file_prints_on_the_projects_machine() {
+    let mut saved = project(1);
+    saved
+        .manifest
+        .plates
+        .push(PlateEntry::on("Small parts", None, None));
+    let mut older = older(&saved, ONE_MACHINE);
+    older["resin"] = serde_json::json!("grey-0a1b2c3d");
+
+    let back = read_from(archive(&older, &saved)).expect("a version 7 file reads");
+    let machine = (Some("elegoo-saturn-4-ultra"), Some("grey-0a1b2c3d"));
+    assert_eq!(back.manifest.machine_of(0), machine);
+    assert_eq!(
+        back.manifest.machine_of(1),
+        machine,
+        "the second plate is on it too"
+    );
+    assert_eq!(back.manifest.plates[1].name, "Small parts");
+}
+
+#[test]
+fn each_plate_keeps_its_own_machine() {
+    let mut saved = project(1);
+    let mars = PlateEntry::on("Mars", Some("elegoo-mars-4-ultra".to_owned()), None);
+    saved.manifest.plates.push(mars.clone());
+    let back = round_trip(&saved);
+    assert_eq!(back.manifest.plates[1], mars);
+    assert_eq!(back.manifest.machine_of(0).0, Some("elegoo-saturn-4-ultra"));
+}
+
 /// An archive of `manifest` as written by hand, holding `saved`'s first model as its source
 /// and shell.
 pub(super) fn archive(manifest: &serde_json::Value, saved: &Project) -> Cursor<Vec<u8>> {
@@ -684,8 +734,7 @@ pub(super) fn archive(manifest: &serde_json::Value, saved: &Project) -> Cursor<V
 #[test]
 fn a_version_6_file_reads_and_leaves_its_print_settings_to_the_profiles() {
     let saved = project(1);
-    let mut older = serde_json::to_value(&saved.manifest).expect("serialises");
-    older["version"] = PRINT_SETTINGS_KEPT.into();
+    let mut older = older(&saved, PRINT_SETTINGS_KEPT);
     older["slicing"]["layer_height_mm"] = 0.03.into();
     older["slicing"]["anti_alias"] = false.into();
     older["slicing"]["exposure"] = serde_json::json!([]);

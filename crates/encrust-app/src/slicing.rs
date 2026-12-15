@@ -17,8 +17,10 @@ use crate::scene::Scene;
 use crate::status::Status;
 use core_pipeline::{PanelOverrides, Tolerance, raster_settings};
 
+mod plates;
 mod print_settings;
 
+pub use plates::{NotHere, PlateHands};
 pub use print_settings::PrintSettings;
 
 /// Bounds on the layer height field: ten microns is the finest an MSLA panel is worth
@@ -83,6 +85,8 @@ pub struct Slicing {
     /// runs at a time: the machine's cores go into the layers of one plate, not into two
     /// plates at once.
     queued: Vec<(u32, PathBuf)>,
+    /// Which plate's printer and resin are in hand, and the panel of each plate left.
+    plates: PlateHands,
 }
 
 /// A file a job wrote, and what it was written for.
@@ -119,6 +123,7 @@ impl Default for Slicing {
             to_send: false,
             chosen: 0,
             queued: Vec::new(),
+            plates: PlateHands::default(),
         }
     }
 }
@@ -520,51 +525,6 @@ impl Slicing {
     /// chose, which is what decides whether it is sent on and then deleted.
     pub fn send_when_written(&mut self) {
         self.to_send = true;
-    }
-
-    /// Cuts every plate that has anything on it, each into its own file beside `output`,
-    /// named by its own of `stems`, one a plate, when given. Returns how many were queued, which is zero
-    /// when the project is empty.
-    pub fn start_all(
-        &mut self,
-        scene: &Scene,
-        output: &Path,
-        stems: Option<&[String]>,
-        status: &mut Status,
-    ) -> usize {
-        let printable: Vec<core_engine::PlateFile<'_>> = (0..scene.plates().len() as u32)
-            .filter(|&plate| scene.has_printable(plate))
-            .map(|plate| core_engine::PlateFile {
-                plate,
-                name: scene.plates()[plate as usize].as_str(),
-                stem: stems.and_then(|stems| stems.get(plate as usize).cloned()),
-            })
-            .collect();
-        let mut queued = core_engine::plate_outputs(output, &printable);
-        // Popped from the end, so the first plate has to be the last in.
-        queued.reverse();
-        self.queued = queued;
-        let queued = self.queued.len();
-        self.start_queued(scene, status);
-        queued
-    }
-
-    /// Takes the next plate off the queue and starts it. Answers whether one is running.
-    fn start_queued(&mut self, scene: &Scene, status: &mut Status) -> bool {
-        let Some((plate, output)) = self.queued.pop() else {
-            return false;
-        };
-        if let Err(error) = self.start(scene, plate, output.clone()).with_context(|| {
-            tr!(
-                "slice-cannot-slice-into",
-                path = output.display().to_string()
-            )
-        }) {
-            self.queued.clear();
-            *status = Status::failed(&error);
-            return false;
-        }
-        true
     }
 }
 

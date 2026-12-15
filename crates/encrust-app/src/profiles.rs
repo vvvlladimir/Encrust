@@ -167,6 +167,59 @@ pub fn apply_printer(window: &mut Window, profile: PrinterProfile, id: Option<St
     stand_on(window, plate);
 }
 
+/// Keeps the printer and resin in hand the ones of the plate in front: a plate brought to the
+/// front stands under its own, a printer or resin picked becomes the plate's (ADR 0496).
+pub fn follow_plate(window: &mut Window) {
+    let scene = &mut window.doc.scene;
+    let active = scene.active_plate();
+    let Some(plate) = scene.plates().get(active as usize).cloned() else {
+        return;
+    };
+    let followed = window.machine.slicing.follow(&plate);
+    if let Some(named) = followed.named {
+        scene.set_plate_machine(active, named);
+    }
+    if followed.taken {
+        plate_follows_printer(window);
+    }
+}
+
+/// What each plate prints on, as its hover names it: the printer and resin of the ids it
+/// names, the ones in hand for the plate in front.
+pub fn plate_machines(window: &Window) -> Vec<String> {
+    let slicing = &window.machine.slicing;
+    let catalogue = &slicing.catalogue;
+    let active = window.doc.scene.active_plate() as usize;
+    let in_hand = slicing.printer.as_ref().map(|printer| printer.name.clone());
+    let named = |id: Option<&str>, resin: bool| {
+        let id = id?;
+        let name = match resin {
+            true => catalogue.resin(id).ok()?.profile.name.clone(),
+            false => catalogue.printer(id).ok()?.profile.name.clone(),
+        };
+        Some(name)
+    };
+    let pair = |printer: Option<String>, resin: Option<String>| {
+        let printer = printer.unwrap_or_else(|| tr!("plate-select-printer"));
+        match resin {
+            Some(resin) => tr!("name-and-detail", name = printer, detail = resin),
+            None => printer,
+        }
+    };
+    (window.doc.scene.plates().iter().enumerate())
+        .map(|(index, plate)| match index == active {
+            true => pair(
+                in_hand.clone(),
+                slicing.has_resin().then(|| slicing.resin_name()),
+            ),
+            false => pair(
+                named(plate.printer.as_deref(), false),
+                named(plate.resin.as_deref(), true),
+            ),
+        })
+        .collect()
+}
+
 /// Redraws the plate under the printer in hand and binds the network to it; the models
 /// stay where they stand.
 pub fn plate_follows_printer(window: &mut Window) {

@@ -618,3 +618,31 @@ fn what_a_run_lands_on_the_plate_raises_its_version_though_it_joins_an_edit() {
         "a plate built on before the plug is stale"
     );
 }
+
+/// A plate's printer is a choice, as a resin is (ADR 0192): taking back a move leaves the
+/// plate on the printer picked since.
+#[test]
+fn undoing_an_edit_leaves_each_plate_on_its_printer() {
+    let mut bench = Bench::default();
+    let id = bench.add();
+    bench.observe(true);
+    bench
+        .scene
+        .set_plate_machine(0, (Some("elegoo-saturn-4-ultra".to_owned()), None));
+    if let Some(object) = bench.scene.get_mut(id) {
+        object.transform.translation.x = 7.0;
+    }
+    bench.observe(true);
+    bench
+        .scene
+        .set_plate_machine(0, (Some("elegoo-mars-3-pro".to_owned()), None));
+    bench.observe(true);
+
+    assert!(bench.undo());
+    assert_ne!(bench.x_of(id), Some(7.0), "the move is taken back");
+    assert_eq!(
+        bench.scene.plates()[0].printer.as_deref(),
+        Some("elegoo-mars-3-pro"),
+        "the printer picked since stays"
+    );
+}

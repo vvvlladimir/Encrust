@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use anyhow::{Result, bail};
-use core_engine::project::Project;
+use core_engine::project::{Manifest, Project};
 
 use crate::args::JobArgs;
 use crate::batch::{ModelReport, PlateReport};
@@ -103,14 +103,17 @@ impl SliceCommand {
         }
         let mut reports = Vec::with_capacity(plates.len());
         let mut clean = true;
-        let files: Vec<_> = plates
+        let files = plates
             .iter()
-            .map(|&(plate, name)| core_engine::PlateFile {
-                plate,
-                name,
-                stem: None,
+            .map(|&(plate, name)| {
+                Ok(core_engine::PlateFile {
+                    plate,
+                    name,
+                    stem: None,
+                    extension: self.extension_of(&project.manifest, plate)?,
+                })
             })
-            .collect();
+            .collect::<Result<Vec<_>>>()?;
         let output = self.output.clone().unwrap_or_else(|| PathBuf::from(OUT));
         for (plate, output) in core_engine::plate_outputs(&output, &files) {
             stop.check()?;
@@ -126,6 +129,20 @@ impl SliceCommand {
             json::print(&serde_json::json!({ "plates": reports }))?;
         }
         Ok(self.exit(clean))
+    }
+
+    /// The container `plate` is written into when it prints on another printer than the plate
+    /// the project was saved on, which `-o` names; none of its own under `--printer`.
+    fn extension_of(&self, manifest: &Manifest, plate: u32) -> Result<Option<&'static str>> {
+        if self.job.profile.profile.is_some() || self.job.profile.printer_id().is_some() {
+            return Ok(None);
+        }
+        let printer = project::machine(manifest, plate, &self.job)?.printer;
+        let typed_for = manifest.machine_of(manifest.active_plate).0;
+        let printer_id = manifest.machine_of(plate).0;
+        Ok(core_engine::plate_extension(
+            printer_id, typed_for, &printer,
+        ))
     }
 
     /// Slices what the inputs stage, the `--plate` of a project if given, into the output.

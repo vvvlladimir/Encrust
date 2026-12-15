@@ -34,6 +34,11 @@ fn view_tools(ui: &mut egui::Ui, window: &mut Window) {
                 &mut window.view.camera,
             );
         }
+        let all = window.view.options.all_plates;
+        let tip = shortcuts::tooltip(Action::AllPlates);
+        if icon_toggle(ui, icon::ALL_PLATES, &tip, all).clicked() {
+            crate::panels::toggle_all_plates(window);
+        }
         let grid = &mut window.view.options.grid;
         if icon_toggle(ui, icon::GRID, &tr!("menu-plate-grid"), *grid).clicked() {
             *grid = !*grid;

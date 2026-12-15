@@ -336,6 +336,8 @@ impl History {
 fn put_scene_back(scene: &mut Scene, previous: Scene) -> Scene {
     let mut held = std::mem::replace(scene, previous);
     scene.adopt_drilled(&held);
+    // A printer or resin chosen is no edit (ADR 0192), so a plate keeps the one it has.
+    scene.keep_machines_of(&held);
     held.forget_drilled();
     held
 }
@@ -357,7 +359,9 @@ fn fingerprint(scene: &Scene) -> u64 {
 pub(crate) fn edited_fingerprint(scene: &Scene) -> u64 {
     let mut hasher = DefaultHasher::new();
     scene.objects().len().hash(&mut hasher);
-    scene.plates().hash(&mut hasher);
+    for plate in scene.plates() {
+        plate.name.hash(&mut hasher);
+    }
 
     for object in scene.objects() {
         object.id.hash(&mut hasher);
