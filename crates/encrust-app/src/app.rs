@@ -196,10 +196,11 @@ impl SlicerApp {
         let Some(written) = self.machine.slicing.take_written() else {
             return;
         };
-        if let Some(inputs) = written.to_send {
+        if let Some(sent) = written.to_send {
             let owned = crate::network::is_temporary(&written.path);
-            (self.machine.slicing).keep(written.path.clone(), inputs, owned);
-            self.machine.network.send_new(written.path);
+            let path = written.path.clone();
+            (self.machine.slicing).keep(sent.plate, path, sent.inputs, owned);
+            (self.machine.network).send_new(sent.to, written.path, sent.plate);
         }
     }
 
@@ -511,7 +512,7 @@ impl eframe::App for SlicerApp {
         self.machine.updates.on_exit();
         self.machine.autosave.finish();
         crate::report::crash::forget();
-        self.machine.slicing.forget_kept();
+        self.machine.slicing.forget_every_kept();
         // Dropping the window resets its view's class under AppKit's Touch Bar observers,
         // which aborts the process: https://github.com/AccessKit/accesskit/issues/823
         #[cfg(target_os = "macos")]

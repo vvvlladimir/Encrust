@@ -1,7 +1,9 @@
-use super::Network;
+use super::{Network, Target};
 use crate::i18n::tr;
 use crate::job::{Action, SendJob, SendOutcome, SendRequest};
+use crate::scene::PlateKey;
 use crate::status::Status;
+use printer_link::Wire;
 use std::path::{Path, PathBuf};
 
 /// Where a stack goes when it is written only to be sent.
@@ -15,38 +17,101 @@ pub fn is_temporary(path: &Path) -> bool {
     path.starts_with(std::env::temp_dir())
 }
 
+/// Where a file goes, fixed when the send was asked for: a plate brought to the front while
+/// its file is cut does not turn it to the printer of another (ADR 0499).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Destination {
+    /// What the printer is called in front of the user.
+    pub name: String,
+    /// What the window remembers it by; see `Target::key`.
+    pub key: String,
+    pub wire: Wire,
+}
+
+impl Destination {
+    pub(super) fn of(network: &Network, target: &Target<'_>) -> Self {
+        Self {
+            name: network.label(target),
+            key: target.key(),
+            wire: target.wire(),
+        }
+    }
+}
+
+/// A file a printer holds and has not started, and the plate it was cut from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Landed {
+    pub file: String,
+    pub plate: PlateKey,
+}
+
+/// A file waiting its turn to go up, one errand running at a time.
+pub(super) struct Upload {
+    to: Destination,
+    path: PathBuf,
+    plate: PlateKey,
+}
+
 impl Network {
-    /// Sends a file to the bound printer; the file stays, for whoever owns it to delete.
-    pub fn send(&mut self, path: PathBuf) {
-        let Some(target) = self.target() else {
+    /// Where the bound printer is, as a file asked for now is sent there.
+    pub fn destination(&self) -> Option<Destination> {
+        Some(Destination::of(self, &self.target()?))
+    }
+
+    /// Sends a file of `plate` to the bound printer; the file stays, for whoever owns it to
+    /// delete.
+    pub fn send(&mut self, path: PathBuf, plate: PlateKey) {
+        if let Some(to) = self.destination() {
+            self.send_to(to, path, plate);
+        }
+    }
+
+    /// Sends a file of `plate` to `to`, after the files waiting before it.
+    pub fn send_to(&mut self, to: Destination, path: PathBuf, plate: PlateKey) {
+        self.uploads.push_back(Upload { to, path, plate });
+        self.next_upload();
+    }
+
+    /// Sends a file of `plate` sliced anew: what landed of that plate on any printer before is
+    /// an older plate, and none of them is offered to start it any more; other plates' stay.
+    pub fn send_new(&mut self, to: Destination, path: PathBuf, plate: PlateKey) {
+        self.sent.retain(|_, landed| landed.plate != plate);
+        self.send_to(to, path, plate);
+    }
+
+    /// Starts the next file waiting, while no errand runs.
+    fn next_upload(&mut self) {
+        if self.job.is_some() {
+            return;
+        }
+        let Some(Upload { to, path, plate }) = self.uploads.pop_front() else {
             return;
         };
-        let (name, key, wire) = (self.label(&target), target.key(), target.wire());
-        self.sent.remove(&key);
+        self.sent.remove(&to.key);
+        self.uploading = Some(plate);
         self.job = Some(SendJob::spawn(SendRequest {
-            name,
-            key,
-            wire,
+            name: to.name,
+            key: to.key,
+            wire: to.wire,
             action: Action::Upload { path },
         }));
     }
 
-    /// Sends a file sliced anew: what landed on any printer before is an older plate, and
-    /// none of them is offered to start it any more.
-    pub fn send_new(&mut self, path: PathBuf) {
-        self.sent.clear();
-        self.send(path);
-    }
-
-    /// Why no other file may go up now: an upload or a start already runs, on its file.
+    /// Why no other file may go up now: an upload or a start already runs, on its file, or
+    /// files wait their turn.
     pub fn sending(&self) -> Option<String> {
-        self.job.as_ref().map(SendJob::label)
+        self.job.as_ref().map(SendJob::label).or_else(|| {
+            let next = self.uploads.front()?;
+            Some(tr!("network-sending", name = next.to.name.clone()))
+        })
     }
 
-    /// The file waiting to be started on the bound printer, which only that printer holds.
-    pub fn sent_here(&self) -> Option<&str> {
+    /// The file of `plate` waiting to be started on the bound printer, which only that printer
+    /// holds.
+    pub fn sent_here(&self, plate: PlateKey) -> Option<&str> {
         let key = self.target()?.key();
-        self.sent.get(&key).map(String::as_str)
+        let landed = self.sent.get(&key).filter(|landed| landed.plate == plate)?;
+        Some(landed.file.as_str())
     }
 
     /// The bound printer a sliced file picked from disk goes to, by name, and why it cannot
@@ -86,10 +151,11 @@ impl Network {
         Some((name, refused))
     }
 
-    /// Starts the file last sent to the bound printer, the one the user watched land there.
-    pub fn start_print(&mut self, status: &mut Status) {
-        let (Some(filename), Some(target)) = (self.sent_here().map(str::to_owned), self.target())
-        else {
+    /// Starts the file of `plate` last sent to the bound printer, the one the user watched land
+    /// there.
+    pub fn start_print(&mut self, plate: PlateKey, status: &mut Status) {
+        let filename = self.sent_here(plate).map(str::to_owned);
+        let (Some(filename), Some(target)) = (filename, self.target()) else {
             return;
         };
         let (name, key, wire) = (self.label(&target), target.key(), target.wire());
@@ -135,6 +201,7 @@ impl Network {
         };
         let key = job.key().to_owned();
         self.job = None;
+        let plate = self.uploading.take();
         match outcome {
             SendOutcome::Sent { printer, filename } => {
                 *status = Status::Info(tr!(
@@ -142,7 +209,13 @@ impl Network {
                     file = filename.clone(),
                     printer = printer.clone()
                 ));
-                self.sent.insert(key, filename);
+                if let Some(plate) = plate {
+                    let landed = Landed {
+                        file: filename,
+                        plate,
+                    };
+                    self.sent.insert(key, landed);
+                }
             }
             SendOutcome::Printing { printer, filename } => {
                 *status = Status::Info(tr!(
@@ -152,12 +225,18 @@ impl Network {
                 ));
                 self.sent.remove(&key);
             }
-            SendOutcome::Cancelled => *status = Status::Info(tr!("network-cancelled")),
-            SendOutcome::Failed(message) => {
-                *status = Status::failed(&anyhow::Error::msg(message));
+            SendOutcome::Cancelled => {
+                self.uploads.clear();
+                *status = Status::Info(tr!("network-cancelled"));
             }
+            SendOutcome::Failed(message) => self.failed.push(message),
         }
-        false
+        self.next_upload();
+        if self.job.is_none() && !self.failed.is_empty() {
+            let failed = std::mem::take(&mut self.failed).join("; ");
+            *status = Status::failed(&anyhow::Error::msg(failed));
+        }
+        self.job.is_some()
     }
 }
 

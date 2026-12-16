@@ -1,6 +1,6 @@
-# 0497. Each plate prints on its own printer and resin
+# 0498. Each plate prints on its own printer and resin
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0499 (each plate sent to its own printer)
 - **Date:** 2026-12-15
 
 ## Context
@@ -13,10 +13,12 @@ and some users want every plate in view to move parts between them.
 
 ## Decision
 
-- **The plate is a record.** `.encrust` format 9 holds `plates` as `PlateEntry { name,
-  printer, resin }`, each by catalogue id (ADR 0261); the project-wide `printer` and
-  `resin` are gone. Its `min_reader` is 9, as an older reader would misread `plates`
-  (ADR 0496); a format 4 to 8 file opens with every plate on the machine it named.
+- **The plate is a record.** `.encrust` format 8, not yet released, holds `plates` as
+  `PlateEntry { name, printer, resin, send_to }`, the machine by catalogue id (ADR 0261) and
+  the printer it is sent to by address (ADR 0499); the project-wide `printer` and `resin` are
+  gone. Its `min_reader` stays 8, set by ADR 0496 in the same release; a format 8 file of a
+  development build before this change does not open. A format 4 to 7 file opens with every
+  plate on the machine it named.
   The objects still carry a plate number and the window still holds one `Scene`, so an
   undo snapshot costs what it did (ADR 0098's argument stands); `ScenePlate` adds the ids and
   a `PlateKey` that stays with the plate while others are added and removed.
@@ -50,7 +52,7 @@ and some users want every plate in view to move parts between them.
   around it and changes no tool.
 - The panel a plate was left with is lost on quit, like any print setting.
 - A plate whose printer is not among the user's takes the one in hand when it comes to the
-  front. Slice all refuses such a plate rather than cutting it for the wrong panel.
+  front. Slice all refuses such a plate before cutting any (ADR 0499).
 - Reopen this if a plate needs settings saved with it (ADR 0380), or tools that act across
   plates in the overview.
 
@@ -73,7 +75,7 @@ down covers the asked-for move between plates.
 
 ### The option that won, and what it costs
 
-`.encrust` 8 does not open in an older build. A plate's print settings last only for the
-session. Two copies of the active plate's ids exist, one in the scene and one in hand; they
+Release 0.10 does not open a project written now. A plate's print settings last only for
+the session. Two copies of the active plate's ids exist, one in the scene and one in hand; they
 are reconciled once a frame by `follow`, and a change made between the two is seen one frame
 late.

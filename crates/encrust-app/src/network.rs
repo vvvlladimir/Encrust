@@ -25,7 +25,7 @@ mod target;
 mod watch;
 pub use reach::{Reach, Trouble};
 pub use scan::PrusaDraft;
-pub use send::{is_temporary, temporary_path};
+pub use send::{Destination, Landed, is_temporary, temporary_path};
 use target::resolve;
 pub use target::{Prusa, Target};
 pub use watch::Reading;
@@ -91,8 +91,14 @@ pub struct Network {
     /// The key of the printer whose sheet is open over the window.
     pub open: Option<String>,
     pub job: Option<SendJob>,
+    /// The plate whose file the running errand uploads.
+    uploading: Option<crate::scene::PlateKey>,
+    /// Files waiting their turn to go up.
+    uploads: std::collections::VecDeque<send::Upload>,
+    /// Why each upload that failed since the queue last emptied failed.
+    failed: Vec<String>,
     /// The file each printer holds and has not started yet, by the printer's key.
-    pub sent: BTreeMap<String, String>,
+    pub sent: BTreeMap<String, Landed>,
     /// The address being typed, until it parses and is added.
     pub draft: String,
     /// The Prusa machine being described, until it is added.
@@ -221,11 +227,15 @@ impl Network {
 
     /// Why the bound printer will not take a print now, as the press beside it says it.
     pub fn busy(&self) -> Option<String> {
-        let target = self.target()?;
-        let Some(Reading::State(state)) = self.reading(&target) else {
+        self.busy_at(&self.target()?)
+    }
+
+    /// Why `target` will not take a print now: it is printing, or busy otherwise.
+    fn busy_at(&self, target: &Target<'_>) -> Option<String> {
+        let Some(Reading::State(state)) = self.reading(target) else {
             return None;
         };
-        let name = self.label(&target);
+        let name = self.label(target);
         state.busy.then(|| match &state.file {
             Some(file) => tr!(
                 "network-printing",
@@ -274,6 +284,50 @@ impl Network {
         self.profile = id;
         self.listed = profile.map(|p| p.machines.clone()).unwrap_or_default();
         self.speaks = profile.map_or(Connection::None, |p| p.connection);
+    }
+
+    /// Where a file of a plate on the printer `profile`, catalogue id `id`, goes: the machine
+    /// it lists at `send_to`, else the one last chosen for it, else its first, once that
+    /// answers and is free; else why it cannot go (ADR 0499).
+    pub fn destination_for(
+        &self,
+        id: &str,
+        profile: &PrinterProfile,
+        send_to: Option<&str>,
+    ) -> Result<Destination, String> {
+        if profile.connection == Connection::None {
+            return Err(tr!(
+                "network-takes-no-files",
+                printer = profile.name.clone()
+            ));
+        }
+        let none_listed = || tr!("network-lists-no-printer", printer = profile.name.clone());
+        let at = |address: &str| profile.machines.iter().find(|m| m.address == address);
+        let machine = (send_to.and_then(at))
+            .or_else(|| self.chosen.get(id).and_then(|address| at(address)))
+            .or(profile.machines.first())
+            .ok_or_else(none_listed)?;
+        let answering = (self.resolve(machine)).filter(|t| self.reach(t) == Reach::Answered);
+        let target = answering
+            .ok_or_else(|| tr!("network-not-answering", name = machine.label().to_owned()))?;
+        if !target.speaks(profile.connection) {
+            return Err(tr!(
+                "slice-speaks-other",
+                name = self.label(&target),
+                theirs = target.protocol().label(),
+                ours = connection_label(profile.connection)
+            ));
+        }
+        match self.busy_at(&target) {
+            Some(busy) => Err(busy),
+            None => Ok(Destination::of(self, &target)),
+        }
+    }
+
+    /// The address chosen for the profile in hand, where one was chosen rather than its first.
+    pub fn chosen_address(&self) -> Option<&str> {
+        let id = self.profile.as_ref()?;
+        self.chosen.get(id).map(String::as_str)
     }
 
     /// Puts back what the preferences file remembered: the boards last listed and which

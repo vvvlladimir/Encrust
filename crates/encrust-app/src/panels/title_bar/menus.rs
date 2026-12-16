@@ -222,15 +222,37 @@ fn slice_items(ui: &mut egui::Ui, window: &mut Window) {
     if clicked(ui, &row) {
         crate::panels::slice_this_plate(window);
     }
-    let plates = window.doc.scene.plates().len();
-    if plates > 1 {
-        let every = tr!("slice-all", count = plates, extension = extension);
-        if clicked(ui, &MenuRow::new(None, &every).enabled(blocker.is_none())) {
-            crate::panels::slice_every_plate(window);
-        }
-    }
+    every_plate_items(ui, window);
     #[cfg(not(target_arch = "wasm32"))]
     send_file_row(ui, window);
+}
+
+/// Every plate holding a model at once, from two of them: each into a file of its own, and
+/// each to its own printer where some plate sends over the network.
+fn every_plate_items(ui: &mut egui::Ui, window: &mut Window) {
+    let scene = &window.doc.scene;
+    let plates = crate::slicing::Slicing::printable_plates(scene);
+    if plates < 2 {
+        return;
+    }
+    let slicing = &window.machine.slicing;
+    let blocker = slicing.every_plate_blocker(scene);
+    let every = match slicing.every_plate_extension(scene) {
+        Some(extension) => tr!("slice-all", count = plates, extension = extension),
+        None => tr!("slice-all-files", count = plates),
+    };
+    if clicked(ui, &MenuRow::new(None, &every).unless(blocker.as_deref())) {
+        crate::panels::slice_every_plate(window);
+    }
+    let Some(send_blocker) = crate::panels::every_plate_send_blocker(window, blocker.as_ref())
+    else {
+        return;
+    };
+    let send = tr!("slice-send-all", count = plates);
+    let row = MenuRow::new(Some(icon::NETWORK), &send).unless(send_blocker.as_deref());
+    if clicked(ui, &row) {
+        crate::panels::send_every_plate(window);
+    }
 }
 
 /// A file sliced before, sent as it is to the plate's printer; only where the printer in hand
@@ -248,7 +270,7 @@ fn send_file_row(ui: &mut egui::Ui, window: &mut Window) {
         .clicked();
     if pressed {
         ui.close();
-        crate::panels::send_file::send_file(window.machine);
+        crate::panels::send_file::send_file(window.machine, window.doc.scene.active_key());
     }
 }
 

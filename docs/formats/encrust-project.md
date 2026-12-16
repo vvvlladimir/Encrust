@@ -43,8 +43,8 @@ The header is read on its own before anything else (ADR 0496):
 
 | Key | What it says |
 |---|---|
-| `version` | the format written; this build writes 9 |
-| `min_reader` | the oldest format whose reader opens the file; this build writes 9 |
+| `version` | the format written; this build writes 8 |
+| `min_reader` | the oldest format whose reader opens the file; this build writes 8 |
 | `written_by` | the Encrust release that wrote it, such as `0.11.0` |
 
 A reader whose format is older than `min_reader` refuses the file and names `written_by`.
@@ -52,8 +52,8 @@ Any other reader opens it, reading past the keys it does not know, and never wri
 it: it saves the plate under another name. A file without `min_reader` is of format 7 or
 older, and reads as its `version`.
 
-Format 8 and below named one `printer` and `resin` for the project, and each plate only by
-name: every plate opens on that machine (ADR 0497). Format 7 is read as well: its
+Format 7 and below named one `printer` and `resin` for the project, and each plate only by
+name: every plate opens on that machine (ADR 0498), and format 7's
 `array.gap_mm` is read past. Format 6 is read too, its layer
 height, adaptive layers, bands, planes a layer and edge smoothing ignored: a project keeps
 no print settings (ADR 0380). Format 5 is read as well: its lattice had one `size_mm` for
@@ -80,7 +80,7 @@ to the manifest raises `VERSION`.
 | `cut.parts` | what Split into its parts goes by: the smallest part (ADR 0307); absent in older files and read as the defaults, and the narrow-join fields of files written before it are ignored |
 | `cut.tilt_deg` | the cut plane's turn off square to `cut.axis`, degrees, about each of the two other axes in turn, round the point where it crosses its axis's line (ADR 0493); absent in older files and read as square |
 | `cut.joints` | how a cut's halves are joined and what each kind is set to (ADR 0306); absent in older files and read as a plain cut |
-| `plates[]` | `{ name, printer, resin }` per build plate, in the plate bar's order: its name and the catalogue ids of the machine it prints on, either absent for none; never the profile itself (ADR 0261, 0496) |
+| `plates[]` | `{ name, printer, resin, send_to }` per build plate, in the plate bar's order: its name, the catalogue ids of the machine it prints on, either absent for none, never the profile itself (ADR 0261, 0498); and the address of the printer its profile lists that it is sent to, absent for the one last chosen (ADR 0499) |
 | `active_plate` | the plate the project was left on |
 | `objects[]` | name, plate, `Transform`, visibility, the import summary, and what each tool placed |
 | `objects[].id` | the object's id, unique on the plate and kept across saves, which an edit names it by (ADR 0456); absent in older files, and a repeated one, read as the next free id |

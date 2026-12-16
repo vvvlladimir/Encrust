@@ -8,11 +8,11 @@ use serde::{Deserialize, Serialize};
 use super::{Manifest, ProjectError, manifest_text};
 
 /// The format this build writes and reads up to.
-pub const VERSION: u32 = 9;
+pub const VERSION: u32 = 8;
 
 /// The oldest format whose reader opens what this build writes. Raised only when an older
 /// reader would misread it; see `docs/formats/encrust-project.md`.
-pub const MIN_READER: u32 = 9;
+pub const MIN_READER: u32 = 8;
 
 /// The oldest format still read: older ones hold no built geometry or diagnostics.
 const OLDEST: u32 = 4;
@@ -20,8 +20,8 @@ const OLDEST: u32 = 4;
 /// The last format that carried its printer and resin whole rather than by id.
 const WHOLE_PROFILES: u32 = 4;
 
-/// The last format that named one printer and resin for every plate (ADR 0497).
-const ONE_MACHINE: u32 = 8;
+/// The last format that named one printer and resin for every plate (ADR 0498).
+const ONE_MACHINE: u32 = 7;
 
 /// The Encrust release that writes, named in a file so a reader too old can say which.
 const WRITTEN_BY: &str = env!("CARGO_PKG_VERSION");

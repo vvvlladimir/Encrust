@@ -1,5 +1,5 @@
 //! The plates the overview draws beside the one in front: their outline and what stands on
-//! them, in one muted colour, so the plate being edited still reads first (ADR 0497).
+//! them, in one muted colour, so the plate being edited still reads first (ADR 0498).
 
 use std::sync::Arc;
 

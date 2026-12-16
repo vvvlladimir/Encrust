@@ -82,7 +82,10 @@ fn plate_entry(plate: &Captured<'_>, index: u32, entry: &ScenePlate) -> PlateEnt
         true => plate.slicing.machine_ids(),
         false => entry.machine(),
     };
-    PlateEntry::on(entry.name.clone(), printer, resin)
+    PlateEntry {
+        send_to: entry.send_to.clone(),
+        ..PlateEntry::on(entry.name.clone(), printer, resin)
+    }
 }
 
 fn project_of(
@@ -235,6 +238,7 @@ pub fn apply(project: Project, plate: CapturedMut<'_>) -> NotHere {
         scene.rename_plate(index as u32, entry.name.clone());
         let machine = (entry.printer.clone(), entry.resin.clone());
         scene.set_plate_machine(index as u32, machine);
+        scene.set_plate_send_to(index as u32, entry.send_to.clone());
     }
     let (table, raft) = (tools.supports.table(), tools.supports.raft);
     restore_objects(scene, manifest.objects, models, &table, raft);

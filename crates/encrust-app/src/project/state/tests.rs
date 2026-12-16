@@ -353,11 +353,22 @@ fn the_plates_and_what_stands_on_each_survive_a_round_trip() {
         Transform::default(),
         summary(),
     ));
+    saved
+        .scene
+        .set_plate_send_to(0, Some("10.0.4.17".to_owned()));
     saved.scene.show_plate(1);
 
     let back = round_trip(&saved);
 
     assert_eq!(back.scene.plate_names(), ["Plate 1", "Small parts"]);
+    let sent_to: Vec<Option<&str>> = (back.scene.plates().iter())
+        .map(|plate| plate.send_to.as_deref())
+        .collect();
+    assert_eq!(
+        sent_to,
+        [Some("10.0.4.17"), None],
+        "each plate keeps its printer"
+    );
     assert_eq!(
         back.scene.active_plate(),
         1,

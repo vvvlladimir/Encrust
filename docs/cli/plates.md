@@ -73,18 +73,24 @@ named by a flag, `--profile` and `--material` included.
 A project of several plates slices the plate it was saved on and says so; `--plate N`
 picks another, counted from one as the plate bar shows them, for `slice` and `estimate`.
 Each plate prints on its own printer and resin, which `inspect plate.encrust` lists
-(ADR 0497); `--printer` and `--resin` replace them for the run, and with `--project-out`
+(ADR 0498); `--printer` and `--resin` replace them for the run, and with `--project-out`
 put that plate on them. `slice --all-plates` writes every plate holding a model into a file
 of its own named after it, `plate-small-parts.goo` beside `plate.goo`, each on its own
 printer; a plate on another printer than the one the project was saved on is written into
 that printer's container, `plate-small-parts.ctb`, as the window's Slice all plates does. Its
-`--json` is one document with a report per plate under `plates`:
+`--json` is one document with a report per plate under `plates`. `--send` then sends each
+plate to the printer on the network its project names for it, the first its printer profile
+lists where none is named, and `--start` starts it; `--send-to ADDRESS` names one listed machine
+for the run and, with `--project-out`, records it on the plate (ADR 0499). A plate that cannot
+go does not stop the others: each report carries `sent` (`printer`, `file`, `started`, or
+`error`), and the run names the plates left and exits 1:
 
 ```sh
 encrust slice plate.toml -o plate.goo
 encrust slice plate.encrust --resin my-grey -o plate.goo
 encrust slice plate.encrust --plate 2 -o small.goo
 encrust slice plate.encrust --all-plates -o plate.goo
+encrust slice plate.encrust --all-plates --send --start -o plate.goo
 encrust estimate plate.encrust --plate 2 --printer elegoo-mars-3-pro --resin my-grey \
   --project-out plate.encrust
 ```

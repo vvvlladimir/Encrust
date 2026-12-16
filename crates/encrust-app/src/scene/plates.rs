@@ -21,13 +21,15 @@ impl PlateKey {
     }
 }
 
-/// One plate: what the bar calls it, and the catalogue ids of the printer and resin it prints
-/// on, `None` for the ones in hand (ADR 0497).
+/// One plate: what the bar calls it, the catalogue ids of the printer and resin it prints
+/// on, `None` for the ones in hand (ADR 0498), and the address it is sent to (ADR 0499).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ScenePlate {
     pub name: String,
     pub printer: Option<String>,
     pub resin: Option<String>,
+    /// The listed printer it goes to, `None` for the one last chosen for its printer.
+    pub send_to: Option<String>,
     pub key: PlateKey,
 }
 
@@ -42,6 +44,7 @@ impl ScenePlate {
             name,
             printer,
             resin,
+            send_to: None,
             key: PlateKey::new(),
         }
     }
@@ -98,21 +101,33 @@ impl Scene {
         }
     }
 
+    /// Sends `plate` to the listed printer at `address`, `None` for the one last chosen.
+    pub fn set_plate_send_to(&mut self, plate: u32, address: Option<String>) {
+        if let Some(slot) = self.plates.get_mut(plate as usize) {
+            slot.send_to = address;
+        }
+    }
+
     /// Puts every plate on the printer and resin of `plate`.
     pub fn share_plate_machine(&mut self, plate: u32) {
         let Some(machine) = self.plates.get(plate as usize).map(ScenePlate::machine) else {
             return;
         };
         for slot in &mut self.plates {
+            if slot.printer != machine.0 {
+                slot.send_to = None;
+            }
             (slot.printer, slot.resin) = machine.clone();
         }
     }
 
-    /// Puts each plate `other` also holds on the printer and resin it has there.
+    /// Puts each plate `other` also holds on the printer and resin it has there, sent where
+    /// it is sent there.
     pub fn keep_machines_of(&mut self, other: &Scene) {
         for slot in &mut self.plates {
             if let Some(kept) = other.plates.iter().find(|kept| kept.key == slot.key) {
                 (slot.printer, slot.resin) = kept.machine();
+                slot.send_to.clone_from(&kept.send_to);
             }
         }
     }

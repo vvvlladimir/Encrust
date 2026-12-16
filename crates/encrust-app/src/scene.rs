@@ -125,6 +125,11 @@ impl Scene {
         self.active
     }
 
+    /// What tells the plate in front from the others while plates come and go.
+    pub fn active_key(&self) -> PlateKey {
+        self.plates[self.active as usize].key
+    }
+
     /// Models standing on the plate being edited, hidden ones included.
     pub fn here(&self) -> impl Iterator<Item = &SceneObject> {
         self.on_plate(self.active)

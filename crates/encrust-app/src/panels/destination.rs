@@ -32,7 +32,11 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     let chosen = printer_card::destination(ui, network, warning);
     ui.add_space(theme::ITEM_GAP);
     match chosen {
-        Some(Chosen::Pick(address)) => window.machine.network.choose(address),
+        Some(Chosen::Pick(address)) => {
+            let scene = &mut window.doc.scene;
+            scene.set_plate_send_to(scene.active_plate(), Some(address.clone()));
+            window.machine.network.choose(address);
+        }
         Some(Chosen::Open(key)) => window.machine.network.open = Some(key),
         Some(Chosen::Scan) => window.machine.network.scan(),
         None => {}

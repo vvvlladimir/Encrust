@@ -1,4 +1,4 @@
-//! Each plate of a project, and the printer and resin it prints on (ADR 0497).
+//! Each plate of a project, and the printer and resin it prints on (ADR 0498).
 
 use serde::{Deserialize, Serialize};
 
@@ -13,6 +13,10 @@ pub struct PlateEntry {
     pub printer: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resin: Option<String>,
+    /// The address of the printer, among those its profile lists, the plate is sent to;
+    /// `None` for the one last chosen for that profile (ADR 0499).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub send_to: Option<String>,
 }
 
 impl PlateEntry {
@@ -22,6 +26,7 @@ impl PlateEntry {
             name: name.into(),
             printer,
             resin,
+            send_to: None,
         }
     }
 }
@@ -40,11 +45,24 @@ impl Manifest {
         })
     }
 
+    /// The address `plate` is sent to, as [`Manifest::plate`] finds it.
+    pub fn send_to_of(&self, plate: u32) -> Option<&str> {
+        self.plate(plate)?.send_to.as_deref()
+    }
+
     /// Puts `plate` on the printer and resin of these ids; a plate not named is left alone.
     pub fn set_machine(&mut self, plate: u32, printer: Option<String>, resin: Option<String>) {
         if let Some(entry) = self.plates.get_mut(plate as usize) {
             entry.printer = printer;
             entry.resin = resin;
+        }
+    }
+
+    /// Sends `plate` to the printer at `address`, `None` for the one last chosen for its
+    /// printer; a plate not named is left alone.
+    pub fn set_send_to(&mut self, plate: u32, address: Option<String>) {
+        if let Some(entry) = self.plates.get_mut(plate as usize) {
+            entry.send_to = address;
         }
     }
 }

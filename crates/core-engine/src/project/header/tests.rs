@@ -158,12 +158,12 @@ fn a_format_7_file_reads_past_its_array_gap() {
 }
 
 #[test]
-fn every_plate_of_a_format_8_file_prints_on_the_projects_machine() {
+fn every_plate_of_a_format_7_file_prints_on_the_projects_machine() {
     let mut older = aged(ONE_MACHINE);
     older["resin"] = "grey-0a1b2c3d".into();
     older["plates"] = serde_json::json!([crate::project::FIRST_PLATE, "Small parts"]);
 
-    let back = opened(&older).expect("a format 8 file reads");
+    let back = opened(&older).expect("a format 7 file reads");
     let machine = (Some("elegoo-saturn-4-ultra"), Some("grey-0a1b2c3d"));
     assert_eq!(back.manifest.machine_of(0), machine);
     assert_eq!(

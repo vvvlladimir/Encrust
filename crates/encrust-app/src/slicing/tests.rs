@@ -366,7 +366,7 @@ fn a_stack_cut_to_send_is_still_for_sending_when_the_window_asked_every_frame() 
     let mut slicing = with_printer();
     let mut status = Status::default();
     let path = std::env::temp_dir().join("encrust-slicing-to-send.goo");
-    slicing.send_when_written(&scene);
+    slicing.send_when_written(&scene, 0, somewhere());
     slicing
         .start(&scene, 0, path.clone())
         .expect("a loaded printer and a model");
@@ -379,9 +379,13 @@ fn a_stack_cut_to_send_is_still_for_sending_when_the_window_asked_every_frame() 
         assert!(!status.is_error(), "{status:?}");
     };
     std::fs::remove_file(&path).ok();
-    assert!(
-        written.to_send.is_some(),
-        "the Send button asked for this stack"
+    let sent = written
+        .to_send
+        .expect("the Send button asked for this stack");
+    assert_eq!(
+        sent.to,
+        somewhere(),
+        "the file goes to the printer it was asked for, whichever is bound now"
     );
     assert!(
         slicing.to_send.is_none(),
@@ -604,6 +608,15 @@ fn taking_the_profiles_settings_drops_every_print_setting_edit() {
     assert_eq!(slicing.print_settings(), fresh.print_settings());
 }
 
+/// A printer a file is sent to, never reached by these tests.
+fn somewhere() -> crate::network::Destination {
+    crate::network::Destination {
+        name: "sl1.local".to_owned(),
+        key: "prusa:127.0.0.1:1".to_owned(),
+        wire: printer_link::Wire::Prusa(net_prusalink::Link::api_key("127.0.0.1:1", "key")),
+    }
+}
+
 /// A file in the temporary directory, where the window writes what it slices to send.
 fn kept_file(name: &str) -> std::path::PathBuf {
     let path = crate::network::temporary_path(name);
@@ -616,7 +629,12 @@ fn a_kept_file_is_offered_until_what_it_was_written_from_changes() {
     let mut scene = scene_with_a_model();
     let mut slicing = with_printer();
     let path = kept_file("encrust-kept-offered.goo");
-    slicing.keep(path.clone(), SliceInputs::of(&slicing, &scene), true);
+    slicing.keep(
+        scene.active_key(),
+        path.clone(),
+        SliceInputs::of(&slicing, &scene, 0),
+        true,
+    );
     assert_eq!(slicing.kept_for(&scene), Some(path.as_path()));
 
     slicing.exposure = vec![ExposureRange::new(0.0, 1.0, 4.0)];
@@ -631,7 +649,7 @@ fn a_kept_file_is_offered_until_what_it_was_written_from_changes() {
     let moved = &mut scene.objects_mut()[0].transform;
     moved.translation.x += 1.0;
     assert_eq!(slicing.kept_for(&scene), None, "a moved model is cut anew");
-    slicing.forget_kept();
+    slicing.forget_every_kept();
     assert!(!path.exists(), "the window's own file goes with it");
 }
 
@@ -643,15 +661,30 @@ fn a_kept_file_the_window_wrote_goes_when_another_takes_its_place() {
         kept_file("encrust-kept-first.goo"),
         kept_file("encrust-kept-second.goo"),
     );
-    slicing.keep(first.clone(), SliceInputs::of(&slicing, &scene), true);
-    slicing.keep(first.clone(), SliceInputs::of(&slicing, &scene), true);
+    slicing.keep(
+        scene.active_key(),
+        first.clone(),
+        SliceInputs::of(&slicing, &scene, 0),
+        true,
+    );
+    slicing.keep(
+        scene.active_key(),
+        first.clone(),
+        SliceInputs::of(&slicing, &scene, 0),
+        true,
+    );
     assert!(
         first.exists(),
         "written again under the same name, it is the new file"
     );
-    slicing.keep(second.clone(), SliceInputs::of(&slicing, &scene), true);
+    slicing.keep(
+        scene.active_key(),
+        second.clone(),
+        SliceInputs::of(&slicing, &scene, 0),
+        true,
+    );
     assert!(!first.exists());
-    slicing.forget_kept();
+    slicing.forget_every_kept();
     assert!(!second.exists());
 }
 
@@ -660,8 +693,13 @@ fn a_kept_file_the_user_named_stays_theirs() {
     let scene = scene_with_a_model();
     let mut slicing = with_printer();
     let named = kept_file("encrust-kept-named.goo");
-    slicing.keep(named.clone(), SliceInputs::of(&slicing, &scene), false);
-    slicing.forget_kept();
+    slicing.keep(
+        scene.active_key(),
+        named.clone(),
+        SliceInputs::of(&slicing, &scene, 0),
+        false,
+    );
+    slicing.forget_every_kept();
     assert!(named.exists(), "a file the user named is never deleted");
     std::fs::remove_file(&named).expect("the test wrote the file");
 }
@@ -670,7 +708,7 @@ fn a_kept_file_the_user_named_stays_theirs() {
 fn a_stack_that_failed_to_start_is_not_sent_when_the_next_one_is_written() {
     let scene = scene_with_a_model();
     let mut slicing = Slicing::default();
-    slicing.send_when_written(&scene);
+    slicing.send_when_written(&scene, 0, somewhere());
     let path = std::env::temp_dir().join("encrust-slicing-never-started.goo");
     assert!(
         slicing.start(&scene, 0, path).is_err(),
@@ -702,7 +740,12 @@ fn every_input_that_changes_the_file_stops_offering_the_kept_one() {
     for (what, change) in changes {
         let mut slicing = with_printer();
         let path = kept_file(&format!("encrust-kept-{}.goo", what.replace(' ', "-")));
-        slicing.keep(path.clone(), SliceInputs::of(&slicing, &scene), false);
+        slicing.keep(
+            scene.active_key(),
+            path.clone(),
+            SliceInputs::of(&slicing, &scene, 0),
+            false,
+        );
         change(&mut slicing);
         assert_eq!(
             slicing.kept_for(&scene),
@@ -719,11 +762,16 @@ fn a_kept_file_holds_the_meshes_it_was_cut_from() {
     let mesh = Arc::clone(&scene.objects()[0].mesh);
     let mut slicing = with_printer();
     let path = kept_file("encrust-kept-pinned.goo");
-    slicing.keep(path, SliceInputs::of(&slicing, &scene), true);
+    slicing.keep(
+        scene.active_key(),
+        path,
+        SliceInputs::of(&slicing, &scene, 0),
+        true,
+    );
     drop(scene);
     assert!(
         Arc::strong_count(&mesh) > 1,
         "a freed mesh's address could name a new one and pass for the old plate"
     );
-    slicing.forget_kept();
+    slicing.forget_every_kept();
 }

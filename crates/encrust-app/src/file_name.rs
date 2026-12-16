@@ -18,9 +18,21 @@ pub fn file_name(scene: &Scene, slicing: &Slicing, template: &str) -> String {
     format!("{stem}.{}", slicing.format.extension())
 }
 
-/// The stem of `plate`'s file in a run over every plate: `template` over the plate's first
-/// model and its own number.
-pub fn plate_stem(scene: &Scene, slicing: &Slicing, template: &str, plate: u32) -> String {
+/// Each plate's stem in a run over every plate, `template` filled with the plate's own
+/// printer, resin and layer height rather than those in hand.
+pub fn plate_stems(scene: &Scene, slicing: &mut Slicing, template: &str) -> Vec<String> {
+    (0..scene.plates().len() as u32)
+        .map(|plate| {
+            slicing.on_machine_of(scene, plate, |slicing, _| {
+                plate_stem(scene, slicing, template, plate)
+            })
+        })
+        .collect()
+}
+
+/// The stem of `plate`'s file: `template` over the plate's first model, its own number and
+/// the machine `slicing` holds.
+fn plate_stem(scene: &Scene, slicing: &Slicing, template: &str, plate: u32) -> String {
     let name = scene
         .on_plate(plate)
         .next()

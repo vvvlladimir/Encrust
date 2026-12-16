@@ -216,7 +216,7 @@ pub struct Manifest {
     pub cut: CutState,
     pub array: Array,
     /// Each plate, with the printer and resin it prints on, in the order the plate bar
-    /// shows them (ADR 0497).
+    /// shows them (ADR 0498).
     pub plates: Vec<PlateEntry>,
     pub active_plate: u32,
     pub objects: Vec<ObjectState>,

@@ -678,3 +678,60 @@ fn a_model_longer_than_the_plate_is_turned_onto_it_by_arrange() {
     ]);
     assert!(output.status.success(), "{}", stderr(&output));
 }
+
+#[test]
+fn send_slices_every_plate_and_names_each_plate_that_could_not_go() {
+    let project = two_plate_project("plates-send");
+    let out = output_file("plates-send.goo");
+    let output = slice_project(
+        &project,
+        &["--all-plates", "--send", "-o", out.to_str().unwrap()],
+    );
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    let error = stderr(&output);
+    assert!(
+        error.contains("plate 1:") && error.contains("plate 2:"),
+        "the panel takes no file over the network: {error}"
+    );
+    for plate in ["plate-1", "small-parts"] {
+        let written = out.with_file_name(format!("encrust-cli-out-plates-send-{plate}.goo"));
+        assert!(written.exists(), "{} was written first", written.display());
+    }
+}
+
+#[test]
+fn send_is_refused_without_all_plates() {
+    let project = two_plate_project("plates-send-one");
+    let out = output_file("plates-send-one.goo");
+    let output = slice_project(&project, &["--send", "-o", out.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+}
+
+#[test]
+fn send_to_is_put_on_the_plate_the_project_is_written_with() {
+    let project = two_plate_project("plates-send-to");
+    let written = output_file("plates-send-to-out.encrust");
+    let panel = project_fixture().with_file_name("project-panel.toml");
+    let resin = test_resin();
+    let output = estimate(&[
+        project.to_str().unwrap(),
+        "--profile",
+        panel.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--plate",
+        "2",
+        "--send-to",
+        "10.0.4.17",
+        "--project-out",
+        written.to_str().unwrap(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let saved = core_engine::project::load(&written).expect("the run wrote a project");
+    assert_eq!(saved.manifest.send_to_of(1), Some("10.0.4.17"));
+    assert_eq!(
+        saved.manifest.send_to_of(0),
+        None,
+        "the first plate is left alone"
+    );
+}

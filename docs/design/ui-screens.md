@@ -174,7 +174,7 @@ group in hand with its supports; the foot's bin every support; both ask twice. S
 
 | Part | Content | Size |
 |---|---|---|
-| Plates | numbered 26 squares, the current washed in `accent_wash`, on hover the name and model count, then the printer and resin; right-click: Duplicate, Move the selection here, Use its printer and resin on every plate (off while every plate shares one), Remove; +; from two plates, All plates as a `small_icon_toggle` at the right (ADR 0497: rows nearest twice as wide as deep, each plate centred in its cell, number, printer and resin on each in `grid_major`, models beside in `beside`; a press on a number flies the camera there) | row 42 |
+| Plates | numbered 26 squares, the current washed in `accent_wash`, on hover the name and model count, then the printer and resin; right-click: Duplicate, Move the selection here, Use its printer and resin on every plate (off while every plate shares one), Remove; +; from two plates, All plates as a `small_icon_toggle` at the right (ADR 0498: rows nearest twice as wide as deep, each plate centred in its cell, number, printer and resin on each in `grid_major`, models beside in `beside`; a press on a number flies the camera there) | row 42 |
 | Heading | *Models*, `· project name` in `text_low`, `n picked` in `accent_soft`, + | 36 |
 | Rows | eye or eye-slash, the name without its model file's extension cut with an ellipsis, then what made it of the model, each step after a `·` in `text_mid` in the `piece_ink` of its kind (`· Upper · Dowel 1`), never cut before the name, the whole on hover; state tags from the right: `Broken` in `danger_wash`, then `Meets` in `danger_wash` naming the models it meets on hover, a click flying the camera to where they meet, the next click to the next place | 32; picked washed in `picked_wash`, no stripe |
 | Actions | Duplicate, Array, Arrange, Remove as 26 squares, spread evenly | 34, hairline over it |
@@ -187,7 +187,7 @@ group in hand with its supports; the foot's bin every support; both ask twice. S
 | Verdict | a `warn` `notice` when a model on the plate is broken, 8 over the figures | as tall as its text |
 | Figures | `figure_grid`: Time (`17m26s`, shrunk to fit its cell in a long language), Resin (ml), Weight (g), Price (the currency; `—` when the resin has none), each unit 6 after its figure | two rows of 46 |
 | Details | `details_fold`, 8 under the figures: a `split_readings` table of Model / Supports for resin, weight and price, then Vertices and Triangles as `readings`; its caret points up closed and down open; open, its row stays washed in `raised` | 26 closed |
-| Foot | the printer row, then the action row, nothing printed under it | on `base` |
+| Foot | the printer row, then the action row: the primary, Slice to a file as a `companion_square` while the primary sends, and from two plates holding a model the all-plates square opening a menu of *Slice all N plates* and, where a plate sends, *Send all N plates*, each off with why under it; nothing printed under the row | on `base`; squares 40 |
 
 The printer row is 34 tall on `raised`: printer glyph, name, a status dot and word (`ok`
 Ready, `accent` breathing Printing n %, `text_low` Not answering), caret, and the open-sheet

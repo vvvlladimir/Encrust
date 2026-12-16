@@ -45,7 +45,7 @@ pub fn plate_lines(plate: &BuildPlate) -> Vec<LineVertex> {
 }
 
 /// The outline of a plate the overview draws beside the one in front, standing `offset_mm`
-/// from it: no axes, grid or volume, so it reads as somewhere else (ADR 0497).
+/// from it: no axes, grid or volume, so it reads as somewhere else (ADR 0498).
 pub fn beside_outline(plate: &BuildPlate, offset_mm: Vec3) -> Vec<LineVertex> {
     let [x, y] = [plate.x_mm, plate.y_mm];
     let corners = [[0.0, 0.0], [x, 0.0], [x, y], [0.0, y]].map(|[cx, cy]| {

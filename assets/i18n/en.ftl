@@ -1964,6 +1964,8 @@ network-busy = { $name } is busy: { $state }
 network-prusa-sl1 = A Prusa machine prints .sl1; set that as this printer's output.
 network-sending = Sending to { $name }
 network-not-answering = { $name } is not answering
+network-takes-no-files = { $printer } takes no files over the network
+network-lists-no-printer = { $printer } lists no printer on the network
 network-starting = Starting { $file } on { $name }
 network-sent = { $file } is on { $printer }
 network-cancelled = Transfer cancelled
@@ -2026,6 +2028,11 @@ slice-to = Slice to .{ $extension }
 slice-tooltip = Rasterise the plate into a printable file
 slice-send-tooltip = Rasterise the plate and send the file to the printer
 slice-all = Slice all { $count } plates to .{ $extension }
+# Plates on printers writing different containers: each file takes its printer's own.
+slice-all-files = Slice all { $count } plates
+# Each plate goes to the printer on the network it prints on.
+slice-send-all = Send all { $count } plates
+slice-every-tooltip = All plates with a model: { $count }
 slice-send = Slice and send
 # The send primary once the plate as it stands is sliced: the file goes as it is, not sliced twice.
 slice-send-sliced = Send
@@ -2046,6 +2053,9 @@ slicing-pick-machine = Pick a machine to know the panel to slice for.
 slicing-add-resin = Add a resin to this printer: an exposure is measured on your machine.
 slicing-nothing-visible = Nothing visible on the plate to slice.
 slicing-supports-growing = The supports are still being built.
+# Why a run over every plate cannot start, naming the plate by its number in the plate bar.
+slicing-plate-cannot = Plate { $number }: { $reason }
+slicing-plate-no-printer = Plate { $number } has no printer
 slicing-steps-by-header = This printer steps the plate by the header's layer height.
 slicing-no-printer = no printer profile is loaded
 slicing-no-resin = no resin is chosen, and an exposure is measured rather than shipped

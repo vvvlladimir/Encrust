@@ -126,6 +126,11 @@ struct TextureKey {
 /// all change the contours; selecting an object or moving the camera does not, and must not cost a
 /// rebuild.
 pub fn stack_fingerprint(scene: &Scene, cutting: Cutting) -> u64 {
+    stack_fingerprint_of(scene, scene.active_plate(), cutting)
+}
+
+/// [`stack_fingerprint`] of `plate`, in front or not.
+pub fn stack_fingerprint_of(scene: &Scene, plate: u32, cutting: Cutting) -> u64 {
     let mut hasher = DefaultHasher::new();
     cutting.layer_height_mm.to_bits().hash(&mut hasher);
     cutting.samples.hash(&mut hasher);
@@ -141,16 +146,20 @@ pub fn stack_fingerprint(scene: &Scene, cutting: Cutting) -> u64 {
             value.to_bits().hash(&mut hasher);
         }
     }
-    plate_fingerprint(scene).hash(&mut hasher);
+    plate_fingerprint_of(scene, plate).hash(&mut hasher);
     hasher.finish()
 }
 
 /// Identifies what stands on the plate, without the numbers it would be cut with: the
 /// half of [`stack_fingerprint`] a sliced file open in the window is held against.
 pub fn plate_fingerprint(scene: &Scene) -> u64 {
+    plate_fingerprint_of(scene, scene.active_plate())
+}
+
+fn plate_fingerprint_of(scene: &Scene, plate: u32) -> u64 {
     let mut hasher = DefaultHasher::new();
-    scene.active_plate().hash(&mut hasher);
-    for object in scene.printable(scene.active_plate()) {
+    plate.hash(&mut hasher);
+    for object in scene.printable(plate) {
         object.id.hash(&mut hasher);
         Arc::as_ptr(&object.mesh).hash(&mut hasher);
         object.hollow.shell().map(Arc::as_ptr).hash(&mut hasher);

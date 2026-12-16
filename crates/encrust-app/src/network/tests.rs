@@ -5,6 +5,7 @@ use super::send::{is_temporary, temporary_path};
 use super::target::{Prusa, Target, resolve};
 use super::watch::Reading;
 use super::*;
+use crate::scene::PlateKey;
 use crate::status::Status;
 use core_pipeline::Sl1Flavour;
 use core_pipeline::SlicedFormat;
@@ -373,29 +374,102 @@ fn a_file_that_landed_waits_only_on_the_printer_it_was_sent_to() {
     };
     let both = [("192.168.1.10", None), ("192.168.1.11", None)];
     listing(&mut network, Connection::Sdcp, &both);
-    (network.sent).insert("sdcp:aa".to_owned(), "cube.goo".to_owned());
-    assert_eq!(network.sent_here(), Some("cube.goo"));
+    let plate = a_plate();
+    (network.sent).insert("sdcp:aa".to_owned(), landed("cube.goo", plate));
+    assert_eq!(network.sent_here(plate), Some("cube.goo"));
 
     network.choose("192.168.1.11".to_owned());
-    assert_eq!(network.sent_here(), None, "Saturn bb was sent nothing");
+    assert_eq!(network.sent_here(plate), None, "Saturn bb was sent nothing");
     let mut status = Status::default();
-    network.start_print(&mut status);
+    network.start_print(plate, &mut status);
     assert!(
         network.job.is_none(),
         "nothing is started on a printer without the file"
     );
 
     network.choose("192.168.1.10".to_owned());
-    assert_eq!(network.sent_here(), Some("cube.goo"));
+    assert_eq!(network.sent_here(plate), Some("cube.goo"));
 }
 
-/// A plate sliced anew leaves no printer offering to start the file of the plate before.
+/// A key no other plate has.
+fn a_plate() -> PlateKey {
+    crate::scene::ScenePlate::named(String::new()).key
+}
+
+fn landed(file: &str, plate: PlateKey) -> Landed {
+    Landed {
+        file: file.to_owned(),
+        plate,
+    }
+}
+
+/// A printer that refuses every errand at once: nothing listens on port 1.
+fn nowhere() -> Destination {
+    Destination {
+        name: "sl1.local".to_owned(),
+        key: "prusa:127.0.0.1:1".to_owned(),
+        wire: printer_link::Wire::Prusa(Link::api_key("127.0.0.1:1", "key")),
+    }
+}
+
+/// A plate sliced anew leaves no printer offering to start the file of that plate before.
 #[test]
-fn a_new_slice_stops_every_printer_offering_the_older_file() {
+fn a_new_slice_stops_every_printer_offering_the_older_file_of_its_plate() {
     let mut network = Network::default();
-    (network.sent).insert("sdcp:aa".to_owned(), "cube.goo".to_owned());
-    network.send_new(temporary_path("encrust-never-written.goo"));
-    assert!(network.sent.is_empty(), "Saturn aa holds the older plate");
+    let plate = a_plate();
+    (network.sent).insert("sdcp:aa".to_owned(), landed("cube.goo", plate));
+    network.send_new(
+        nowhere(),
+        temporary_path("encrust-never-written.goo"),
+        plate,
+    );
+    assert!(
+        !network.sent.contains_key("sdcp:aa"),
+        "Saturn aa holds the older plate"
+    );
+}
+
+/// BUG: a second plate sent to its own printer took Start print away from the first.
+#[test]
+fn a_new_slice_of_one_plate_leaves_another_plates_file_waiting() {
+    let mut network = Network::default();
+    let (first, second) = (a_plate(), a_plate());
+    (network.sent).insert("sdcp:aa".to_owned(), landed("body.goo", first));
+    network.send_new(
+        nowhere(),
+        temporary_path("encrust-never-written.ctb"),
+        second,
+    );
+    assert_eq!(
+        network.sent.get("sdcp:aa"),
+        Some(&landed("body.goo", first)),
+        "the first plate's file still waits on Saturn aa"
+    );
+}
+
+/// A file of one plate is not started from another plate's card on the printer holding it.
+#[test]
+fn a_landed_file_is_offered_only_on_its_own_plates_card() {
+    let mut network = Network {
+        printers: vec![at(10, a_printer("aa"))],
+        ..Network::default()
+    };
+    listing(&mut network, Connection::Sdcp, &[("192.168.1.10", None)]);
+    let (first, second) = (a_plate(), a_plate());
+    (network.sent).insert("sdcp:aa".to_owned(), landed("body.goo", first));
+    assert_eq!(network.sent_here(second), None);
+    assert_eq!(network.sent_here(first), Some("body.goo"));
+}
+
+/// Files asked for while one goes up wait their turn, each to the printer it was asked for.
+#[test]
+fn files_sent_while_one_goes_up_wait_their_turn() {
+    let mut network = Network::default();
+    network.send_to(nowhere(), temporary_path("encrust-first.goo"), a_plate());
+    network.send_to(nowhere(), temporary_path("encrust-second.goo"), a_plate());
+    assert!(network.job.is_some(), "the first goes up at once");
+    assert_eq!(network.uploads.len(), 1, "the second waits");
+    assert!(network.sending().is_some());
 }
 
 /// A run that slices and sends waits out an upload under way, whose file it would replace.
@@ -420,7 +494,7 @@ fn an_errand_under_way_refuses_another_file() {
 #[test]
 fn sending_without_a_destination_starts_nothing() {
     let mut network = Network::default();
-    network.send(temporary_path("model.goo"));
+    network.send(temporary_path("model.goo"), a_plate());
     assert!(network.job.is_none());
 }
 

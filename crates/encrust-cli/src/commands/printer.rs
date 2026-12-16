@@ -119,7 +119,7 @@ impl PrinterCommand {
 
 impl MachineArgs {
     /// Reaches the printer: a board is asked who it is, a Prusa machine is described.
-    fn wire(&self) -> Result<Wire> {
+    pub(crate) fn wire(&self) -> Result<Wire> {
         if self.prusalink {
             return Ok(Wire::Prusa(self.link()?));
         }
@@ -261,10 +261,7 @@ fn send(args: &SendArgs, global: &GlobalArgs, stop: &Stop) -> Result<()> {
     let wire = args.machine.wire()?;
     let filename = upload(&wire, &args.file, global.shows_progress(), stop)?;
     if args.start {
-        stop.check()?;
-        printer_link::start_print(&wire, &filename)
-            .map_err(|error| cancelled_or(error, stop))
-            .with_context(|| format!("cannot start {filename} on {}", wire.name()))?;
+        start_on(&wire, &filename, stop)?;
     }
     if global.json {
         return json::print(&SendReport {
@@ -283,7 +280,7 @@ fn send(args: &SendArgs, global: &GlobalArgs, stop: &Stop) -> Result<()> {
 }
 
 /// Sends `file` with a bar over its bytes where the protocol counts them and `shown` asks.
-fn upload(wire: &Wire, file: &Path, shown: bool, stop: &Stop) -> Result<String> {
+pub(crate) fn upload(wire: &Wire, file: &Path, shown: bool, stop: &Stop) -> Result<String> {
     let bar =
         (shown && wire.counts_bytes()).then(|| progress::bytes_bar(&format!("to {}", wire.name())));
     let mut progress = |transfer: printer_link::Transfer| {
@@ -303,6 +300,15 @@ fn upload(wire: &Wire, file: &Path, shown: bool, stop: &Stop) -> Result<String> 
 /// The printer `profile` sends its files to: the first machine it lists, by the connection
 /// it names, a Prusa machine's login read from the variables `printer send` reads.
 pub(crate) fn machine_of(profile: Option<&PrinterProfile>) -> Result<MachineArgs> {
+    machine_at(profile, None)
+}
+
+/// As [`machine_of`], the machine `profile` lists at `address` where one is given; an address
+/// it does not list is refused rather than sent to (ADR 0499).
+pub(crate) fn machine_at(
+    profile: Option<&PrinterProfile>,
+    address: Option<&str>,
+) -> Result<MachineArgs> {
     let profile =
         profile.context("sending needs the printer: name it with --printer or --profile")?;
     let prusalink = match profile.connection {
@@ -310,12 +316,19 @@ pub(crate) fn machine_of(profile: Option<&PrinterProfile>) -> Result<MachineArgs
         Connection::Sdcp => false,
         Connection::PrusaLink => true,
     };
-    let machine = profile.machines.first().with_context(|| {
-        format!(
-            "{} lists no printer on the network to send to",
-            profile.name
-        )
-    })?;
+    let machine = match address {
+        Some(address) => profile
+            .machines
+            .iter()
+            .find(|machine| machine.address.trim() == address.trim())
+            .with_context(|| format!("{} lists no printer at {address}", profile.name))?,
+        None => profile.machines.first().with_context(|| {
+            format!(
+                "{} lists no printer on the network to send to",
+                profile.name
+            )
+        })?,
+    };
     let variable = |name: &str| std::env::var(name).ok();
     Ok(MachineArgs {
         address: machine.address.clone(),
@@ -340,6 +353,15 @@ pub(crate) fn send_to(
 ) -> Result<String> {
     let wire = machine.wire()?;
     upload(&wire, file, shown, stop)
+}
+
+/// Starts `filename`, already on the printer at the end of `wire`, as `printer send --start`
+/// does.
+pub(crate) fn start_on(wire: &Wire, filename: &str, stop: &Stop) -> Result<()> {
+    stop.check()?;
+    printer_link::start_print(wire, filename)
+        .map_err(|error| cancelled_or(error, stop))
+        .with_context(|| format!("cannot start {filename} on {}", wire.name()))
 }
 
 /// A transfer the user stopped is a cancellation, which exits 130, not a failure.
@@ -384,6 +406,37 @@ mod tests {
             keyed.wire().expect("a key is enough"),
             Wire::Prusa(Link::api_key("sl1.local", "k3y"))
         );
+    }
+
+    fn listing(addresses: &[&str]) -> PrinterProfile {
+        PrinterProfile {
+            connection: Connection::Sdcp,
+            machines: addresses
+                .iter()
+                .map(|address| printer_profiles::NetworkMachine {
+                    name: String::new(),
+                    address: (*address).to_owned(),
+                    board: None,
+                })
+                .collect(),
+            ..PrinterProfile::default()
+        }
+    }
+
+    #[test]
+    fn a_plate_goes_to_the_listed_machine_at_its_address_else_the_first() {
+        let profile = listing(&["10.0.0.1", "10.0.0.2"]);
+        let at = machine_at(Some(&profile), Some("10.0.0.2")).expect("it is listed");
+        assert_eq!(at.address, "10.0.0.2");
+        let first = machine_at(Some(&profile), None).expect("one is listed");
+        assert_eq!(first.address, "10.0.0.1");
+    }
+
+    #[test]
+    fn an_address_the_profile_does_not_list_is_refused() {
+        let profile = listing(&["10.0.0.1"]);
+        let error = machine_at(Some(&profile), Some("10.0.0.9")).expect_err("not listed");
+        assert!(error.to_string().contains("10.0.0.9"), "{error:#}");
     }
 
     #[test]

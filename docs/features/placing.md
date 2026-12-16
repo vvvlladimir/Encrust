@@ -190,12 +190,15 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   same call. A model with nothing to stand on is not copied: the notice says so.
   A copy is cut and hollowed once, not once per copy.
 - **Several plates in one project.** Move models between plates, duplicate a plate, slice
-  one plate or all of them at once (**File > Slice all N plates**).
+  one plate or all of them at once: **Slice all N plates** in the File menu, or the square
+  beside the plate card's button once two plates hold a model.
 - **A printer and resin for each plate.** The printer and resin picked are the ones of the
   plate in front; switching plates brings each plate's own, and a new plate takes those of
   the plate in front. Hovering over a plate's number shows its machine; its right-click menu
   puts every plate on it. Each plate keeps its print settings until the window closes. Slice
-  all writes each plate in its printer's format: `.goo` for one, `.ctb` for the next.
+  all writes each plate in its printer's format: `.goo` for one, `.ctb` for the next, and
+  names each file with its own printer and resin. A plate whose printer is not among yours
+  holds the run back before anything is cut, and the notice names it.
 - **All plates side by side** (the square at the right of the plate numbers once there are
   two, the View menu, or P): the plates in rows that fill a wide window, each at its
   printer's size in the middle of its place, with its number, printer and resin written on

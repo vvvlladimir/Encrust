@@ -168,7 +168,8 @@ pub fn apply_printer(window: &mut Window, profile: PrinterProfile, id: Option<St
 }
 
 /// Keeps the printer and resin in hand the ones of the plate in front: a plate brought to the
-/// front stands under its own, a printer or resin picked becomes the plate's (ADR 0497).
+/// front stands under its own, a printer or resin picked becomes the plate's (ADR 0498), and
+/// the printer it is sent to is bound (ADR 0499).
 pub fn follow_plate(window: &mut Window) {
     let scene = &mut window.doc.scene;
     let active = scene.active_plate();
@@ -177,10 +178,30 @@ pub fn follow_plate(window: &mut Window) {
     };
     let followed = window.machine.slicing.follow(&plate);
     if let Some(named) = followed.named {
+        // The address it was sent to is one the printer it leaves listed.
+        if named.0 != plate.printer {
+            scene.set_plate_send_to(active, None);
+        }
         scene.set_plate_machine(active, named);
     }
     if followed.taken {
         plate_follows_printer(window);
+    }
+    send_where_the_plate_goes(window);
+}
+
+/// Turns the bound printer to the one the plate in front is sent to, where its printer lists
+/// it (ADR 0499).
+fn send_where_the_plate_goes(window: &mut Window) {
+    let scene = &window.doc.scene;
+    let plate = scene.plates().get(scene.active_plate() as usize);
+    let Some(address) = plate.and_then(|plate| plate.send_to.as_deref()) else {
+        return;
+    };
+    let network = &mut window.machine.network;
+    let listed = network.listed().iter().any(|m| m.address == address);
+    if listed && network.chosen_address() != Some(address) {
+        network.choose(address.to_owned());
     }
 }
 

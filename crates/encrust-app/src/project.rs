@@ -87,7 +87,7 @@ pub fn new_project(window: &mut Window) {
 }
 
 /// Adds an empty plate on the printer and resin in hand, which starts from their print
-/// settings; the plate it replaces in front keeps its own (ADR 0497).
+/// settings; the plate it replaces in front keeps its own (ADR 0498).
 pub fn new_plate(window: &mut Window) {
     window.doc.scene.add_plate();
     crate::profiles::follow_plate(window);

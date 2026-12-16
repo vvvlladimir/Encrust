@@ -362,7 +362,7 @@ its own states time, resin, weight and price in a `figure_grid`, the rest under 
 printer the file goes to, then Slice and send while that printer can take the file, held
 while it runs, Start print once the file landed; Slice to a file is the square
 beside it, or the primary when nothing can be sent. Every plate at once is in the File menu
-(ADR 0348, 0382).
+and, from two plates holding a model, a square at the row's end (ADR 0348, 0382, 0499).
 
 The layer strip stands the stage's full height at its right edge, in every view, its top
 the top of the print. It switches the view — the model, the model beside its layer, the

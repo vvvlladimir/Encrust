@@ -6,7 +6,7 @@ use core_engine::project::{Manifest, Project};
 
 use crate::args::JobArgs;
 use crate::batch::{ModelReport, PlateReport};
-use crate::commands::GlobalArgs;
+use crate::commands::{GlobalArgs, printer};
 use crate::exit::{Exit, Stop};
 use crate::pipeline::{Outcome, Watch, slice_staged};
 use crate::stage::Staged;
@@ -29,6 +29,15 @@ pub struct SliceCommand {
     /// beside the output, as the window's Slice all plates does.
     #[arg(long, conflicts_with = "plate")]
     pub all_plates: bool,
+
+    /// Send each plate --all-plates writes to the printer on the network its project names
+    /// for it, as the window's Send all plates does; a plate that cannot go is named at the end.
+    #[arg(long, requires = "all_plates")]
+    pub send: bool,
+
+    /// Start each plate sent once it is there.
+    #[arg(long, requires = "send")]
+    pub start: bool,
 
     #[command(flatten)]
     pub job: JobArgs,
@@ -115,20 +124,65 @@ impl SliceCommand {
             })
             .collect::<Result<Vec<_>>>()?;
         let output = self.output.clone().unwrap_or_else(|| PathBuf::from(OUT));
+        let mut unsent = Vec::new();
         for (plate, output) in core_engine::plate_outputs(&output, &files) {
             stop.check()?;
             if global.talks() {
                 println!("Plate {} into {}", plate + 1, output.display());
             }
-            let (report, plate_clean) =
+            let (mut report, plate_clean) =
                 self.slice_plate(path, &project, plate, &output, global, stop)?;
-            reports.extend(report);
             clean &= plate_clean;
+            if self.send {
+                let sent = self.send_plate(&project.manifest, plate, &output, global, stop);
+                let sent = match sent {
+                    Ok(sent) => sent,
+                    Err(error) if crate::exit::is_cancelled(&error) => return Err(error),
+                    Err(error) => {
+                        unsent.push(format!("plate {}: {error:#}", plate + 1));
+                        serde_json::json!({ "error": format!("{error:#}") })
+                    }
+                };
+                if let Some(report) = report.as_mut() {
+                    report["sent"] = sent;
+                }
+            }
+            reports.extend(report);
         }
         if global.json {
             json::print(&serde_json::json!({ "plates": reports }))?;
         }
+        if !unsent.is_empty() {
+            bail!("not every plate was sent: {}", unsent.join("; "));
+        }
         Ok(self.exit(clean))
+    }
+
+    /// Sends `output`, the file of `plate`, to the printer the project names for it, or
+    /// `--send-to`, and starts it under `--start`; answers what its report says of it.
+    fn send_plate(
+        &self,
+        manifest: &Manifest,
+        plate: u32,
+        output: &Path,
+        global: &GlobalArgs,
+        stop: &Stop,
+    ) -> Result<serde_json::Value> {
+        let printer = project::machine(manifest, plate, &self.job)?.printer;
+        let asked = self.job.profile.send_to.as_deref();
+        let machine = printer::machine_at(Some(&printer), asked.or(manifest.send_to_of(plate)))?;
+        let wire = machine.wire()?;
+        let file = printer::upload(&wire, output, global.shows_progress(), stop)?;
+        if self.start {
+            printer::start_on(&wire, &file, stop)?;
+        }
+        if global.talks() {
+            match self.start {
+                true => println!("{} is printing {file}", wire.name()),
+                false => println!("{file} is on {}", wire.name()),
+            }
+        }
+        Ok(serde_json::json!({ "printer": machine.address, "file": file, "started": self.start }))
     }
 
     /// The container `plate` is written into when it prints on another printer than the plate

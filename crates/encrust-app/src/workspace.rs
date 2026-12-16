@@ -159,7 +159,7 @@ pub struct ViewOptions {
     /// about, as a lens focused on it does. The View menu turns it on.
     pub depth_of_field: bool,
     /// Whether every plate of the project is drawn in a row beside the one in front; off,
-    /// only the plate in front is (ADR 0497).
+    /// only the plate in front is (ADR 0498).
     pub all_plates: bool,
     /// Whether the open tool's inspector is unfolded beside the rail.
     pub inspector: bool,

@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -152,8 +153,11 @@ fn every_plate_is_cut_on_its_own_printer_into_its_container() {
     let queued = slicing.start_all(&scene, &dir.join("run.goo"), None, &mut status);
 
     assert_eq!(queued, 2, "{status:?}");
+    let waiting: Vec<(u32, PathBuf)> = (slicing.queued.iter())
+        .map(|queued| (queued.plate, queued.output.clone()))
+        .collect();
     assert_eq!(
-        slicing.queued,
+        waiting,
         [(1, dir.join("run-plate-2.ctb"))],
         "the Mars plate waits, in the Mars 3 Pro's container"
     );
@@ -162,5 +166,74 @@ fn every_plate_is_cut_on_its_own_printer_into_its_container() {
         slicing.printer_id.as_deref(),
         Some(SATURN),
         "the plate in front keeps its printer"
+    );
+}
+
+/// BUG: Slice all filled `{printer}` with the printer in hand, so the Mars plate's file was
+/// named after the Saturn.
+#[test]
+fn each_plates_file_is_named_after_its_own_printer() {
+    let (scene, mut slicing) = (two_plates(), slicing());
+    slicing.follow(&plate(&scene, 0));
+
+    let stems = crate::file_name::plate_stems(&scene, &mut slicing, "{printer}");
+
+    let name = |id: &str| {
+        slicing
+            .catalogue
+            .printer(id)
+            .expect("ships")
+            .profile
+            .name
+            .clone()
+    };
+    assert_eq!(stems, [name(SATURN), name(MARS)]);
+    assert_eq!(
+        slicing.printer_id.as_deref(),
+        Some(SATURN),
+        "the hand is put back"
+    );
+}
+
+#[test]
+fn a_plate_whose_printer_is_not_here_holds_every_plate_back_before_any_is_cut() {
+    let (mut scene, mut slicing) = (two_plates(), slicing());
+    slicing.follow(&plate(&scene, 0));
+    scene.set_plate_machine(1, on("someone-elses-0a1b2c3d"));
+
+    let blocker = slicing
+        .every_plate_blocker(&scene)
+        .expect("plate 2 cannot be cut");
+
+    assert!(
+        blocker.contains('2'),
+        "the plate is named by its number: {blocker}"
+    );
+}
+
+#[test]
+fn plates_on_printers_of_other_containers_share_no_extension() {
+    let (scene, mut slicing) = (two_plates(), slicing());
+    slicing.follow(&plate(&scene, 0));
+    assert_eq!(
+        slicing.every_plate_extension(&scene),
+        None,
+        "the Mars plate is a .ctb"
+    );
+}
+
+#[test]
+fn a_plate_left_on_a_container_picked_for_it_is_written_into_it() {
+    let (scene, mut slicing) = (two_plates(), slicing());
+    slicing.follow(&plate(&scene, 1));
+    let picked = SlicedFormat::choices_for(slicing.printer.as_ref().expect("the Mars"))
+        .find(|format| format.extension() != "ctb")
+        .expect("the Mars 3 Pro reads more than one container");
+    slicing.set_format(picked);
+    slicing.follow(&plate(&scene, 0));
+
+    assert_eq!(
+        slicing.extension_of(&plate(&scene, 1)),
+        Some(picked.extension())
     );
 }

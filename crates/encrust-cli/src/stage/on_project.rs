@@ -101,7 +101,8 @@ fn answered(
 }
 
 /// `opened` with `plate` on the printer and resin the flags name by id, which a file has none
-/// of (ADR 0497); a plate so changed drops the steps a server kept for it.
+/// of, and sent to `--send-to` (ADR 0498, 0499); a plate on another printer forgets where it
+/// was sent, and one whose machine changed drops the steps a server kept for it.
 pub(crate) fn named_on_plate(
     (mut project, seed): (Project, Seed),
     plate: u32,
@@ -118,6 +119,13 @@ pub(crate) fn named_on_plate(
         (None, Some(id)) => Some(id.clone()),
         _ => resin.map(str::to_owned),
     };
+    let same_printer = manifest.machine_of(plate).0 == printer.as_deref();
+    let send_to = match (&flags.send_to, same_printer) {
+        (Some(address), _) => Some(address.clone()),
+        (None, true) => manifest.send_to_of(plate).map(str::to_owned),
+        (None, false) => None,
+    };
+    manifest.set_send_to(plate, send_to);
     if manifest.machine_of(plate) == (printer.as_deref(), resin.as_deref()) {
         return (project, seed);
     }

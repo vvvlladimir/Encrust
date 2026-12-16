@@ -3,19 +3,20 @@ use std::path::Path;
 use anyhow::Context as _;
 use printer_profiles::Connection;
 
-use crate::file_name::{file_name, plate_stem};
+use crate::file_name::{file_name, plate_stems};
 use crate::i18n::tr;
 use crate::job::SlicedFormat;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::job::{applied_to, dialog_filters};
 use crate::network::{Reach, temporary_path};
 use crate::panels::{Window, destination};
-use crate::prefs::General;
-use crate::scene::Scene;
-use crate::slicing::Slicing;
+use crate::scene::PlateKey;
 use crate::state::Machine;
-use crate::status::Status;
 use crate::ui::{companion_square, icon, primary_button, theme};
+
+mod every_plate;
+
+pub use every_plate::{send_blocker as every_plate_send_blocker, send_every_plate};
 
 /// What the keyboard shortcut and the File menu do: this plate into a file, refused for the
 /// same reasons the press is greyed out.
@@ -29,17 +30,16 @@ pub fn slice_every_plate(window: &mut Window) {
 }
 
 fn slice_to_file(window: &mut Window, run: Run) {
-    if !can_slice(window) {
+    let can = match run {
+        Run::ThisPlate => can_slice(window),
+        Run::EveryPlate => (window.machine.slicing)
+            .every_plate_blocker(&window.doc.scene)
+            .is_none(),
+    };
+    if !can {
         return;
     }
-    start(
-        &window.doc.scene,
-        &mut window.machine.slicing,
-        &mut window.machine.status,
-        run,
-        Via::File,
-        &window.machine.general,
-    );
+    start(window, run, Via::File);
 }
 
 /// Whether a slice into a file may start: the press, the File menu and the key ask alike.
@@ -54,12 +54,13 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     let blocker = window.machine.slicing.blocker(&window.doc.scene);
     let free = can_slice(window);
     let bound = bound_machine(window.machine);
+    let active = window.doc.scene.active_key();
     let sliced = (bound.as_ref())
         .and_then(|_| window.machine.slicing.kept_for(&window.doc.scene))
         .map(Path::to_path_buf);
     let slot = bound
         .as_ref()
-        .and_then(|bound| send_slot(window.machine, bound, sliced.is_some()));
+        .and_then(|bound| send_slot(window.machine, bound, (sliced.is_some(), active)));
     let label = tr!(
         "slice-to",
         extension = window.machine.slicing.format.extension()
@@ -74,54 +75,63 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
         .as_deref()
         .or(saved_instead.as_deref())
         .unwrap_or(&tooltip);
-    let press = match &slot {
-        Some(slot) => paired(ui, slot, (free, blocker.as_deref()), (&label, file_tip)),
-        None => primary_button(ui, &label, free)
-            .on_hover_text(file_tip)
-            .clicked()
-            .then_some(Press::Slice(Via::File)),
-    };
+    let every = every_plate::offer(window);
+    let (press, every_press) = action_row(
+        ui,
+        (slot.as_ref(), every.as_ref()),
+        (free, blocker.as_deref()),
+        (&label, file_tip),
+    );
     match press {
-        Some(Press::Slice(via)) => start(
-            &window.doc.scene,
-            &mut window.machine.slicing,
-            &mut window.machine.status,
-            Run::ThisPlate,
-            via,
-            &window.machine.general,
-        ),
+        Some(Press::Slice(via)) => start(window, Run::ThisPlate, via),
         Some(Press::SendSliced) => {
             if let Some(path) = sliced {
-                window.machine.network.send(path);
+                window.machine.network.send(path, active);
             }
         }
-        Some(Press::StartPrint) => window
-            .machine
-            .network
-            .start_print(&mut window.machine.status),
+        Some(Press::StartPrint) => {
+            let machine = &mut *window.machine;
+            machine.network.start_print(active, &mut machine.status);
+        }
+        None => {}
+    }
+    match every_press {
+        Some(every_plate::Press::Slice) => slice_every_plate(window),
+        Some(every_plate::Press::Send) => every_plate::send_every_plate(window),
         None => {}
     }
 }
 
-/// The primary that sends or starts the print, and Slice to a file the square beside it,
-/// as tall. `label` and `tip` are the square's; answers what was pressed.
-fn paired(
+/// The primary — Slice and send, Send, Start print, or Slice to a file without a machine —
+/// then Slice to a file as a square beside it where the primary sends, and the every-plate
+/// square from two plates holding a model, each as tall. `label` and `tip` are Slice to a
+/// file's; answers what was pressed.
+fn action_row(
     ui: &mut egui::Ui,
-    slot: &SendSlot,
+    (slot, every): (Option<&SendSlot>, Option<&every_plate::Offer>),
     (free, blocker): (bool, Option<&str>),
     (label, tip): (&str, &str),
-) -> Option<Press> {
+) -> (Option<Press>, Option<every_plate::Press>) {
+    let squares = usize::from(slot.is_some()) + usize::from(every.is_some());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = theme::BUTTON_GAP;
-        let width = (ui.available_width() - theme::PRIMARY_H - theme::BUTTON_GAP).max(0.0);
-        let sent = ui
-            .allocate_ui(egui::vec2(width, theme::PRIMARY_H), |ui| {
-                send_button(ui, slot, free, blocker)
+        let room = squares as f32 * (theme::PRIMARY_H + theme::BUTTON_GAP);
+        let width = (ui.available_width() - room).max(0.0);
+        let primary = ui
+            .allocate_ui(egui::vec2(width, theme::PRIMARY_H), |ui| match slot {
+                Some(slot) => send_button(ui, slot, free, blocker),
+                None => primary_button(ui, label, free)
+                    .on_hover_text(tip)
+                    .clicked()
+                    .then_some(Press::Slice(Via::File)),
             })
             .inner;
-        let file = companion_square(ui, icon::SLICE_TO_FILE, label, theme::PRIMARY_H, free);
-        let file = file.on_hover_text(tip).clicked();
-        sent.or(file.then_some(Press::Slice(Via::File)))
+        let file = slot.is_some()
+            && companion_square(ui, icon::SLICE_TO_FILE, label, theme::PRIMARY_H, free)
+                .on_hover_text(tip)
+                .clicked();
+        let every = every.and_then(|offer| every_plate::square(ui, offer));
+        (primary.or(file.then_some(Press::Slice(Via::File))), every)
     })
     .inner
 }
@@ -191,7 +201,11 @@ enum Press {
     StartPrint,
 }
 
-fn send_slot(machine: &Machine, bound: &Bound, sliced: bool) -> Option<SendSlot> {
+fn send_slot(
+    machine: &Machine,
+    bound: &Bound,
+    (sliced, plate): (bool, PlateKey),
+) -> Option<SendSlot> {
     let network = &machine.network;
     let running = match machine.slicing.is_sending() {
         true => Some(tr!("slice-slicing")),
@@ -201,7 +215,7 @@ fn send_slot(machine: &Machine, bound: &Bound, sliced: bool) -> Option<SendSlot>
         step: step(
             bound,
             running.is_some(),
-            network.sent_here().is_some(),
+            network.sent_here(plate).is_some(),
             sliced,
         )?,
         name: bound.name.clone(),
@@ -273,26 +287,25 @@ enum Run {
     EveryPlate,
 }
 
-/// Slices into a file the user names, the dialog opening on the name `general` makes and in
-/// its folder when there is one.
-fn start(
-    scene: &Scene,
-    slicing: &mut Slicing,
-    status: &mut Status,
-    run: Run,
-    via: Via,
-    general: &General,
-) {
+/// Slices into a file the user names, the dialog opening on the name the template makes and in
+/// its folder when there is one; or, `via` the printer, into the temporary directory and on to
+/// the bound printer, fixed now.
+fn start(window: &mut Window, run: Run, via: Via) {
+    let scene = &window.doc.scene;
+    let machine = &mut *window.machine;
+    let (slicing, general) = (&mut machine.slicing, &machine.general);
     let format = slicing.format;
     let name = file_name(scene, slicing, &general.file_name);
     if via == Via::Printer {
-        let path = temporary_path(&name);
-        slicing.forget_kept();
-        slicing.send_when_written(scene);
+        let Some(to) = machine.network.destination() else {
+            return;
+        };
+        slicing.forget_kept(scene.active_key());
+        slicing.send_when_written(scene, scene.active_plate(), to);
         let started = slicing
-            .start(scene, scene.active_plate(), path)
+            .start(scene, scene.active_plate(), temporary_path(&name))
             .context(tr!("slice-cannot-send"));
-        let _ = status.started(started);
+        let _ = machine.status.started(started);
         return;
     }
     let folder = general.sliced_dir.as_deref();
@@ -305,20 +318,16 @@ fn start(
         // proposal kept is the template, filled for each plate in turn.
         let kept = path.file_stem().and_then(|stem| stem.to_str())
             == name.strip_suffix(&format!(".{}", format.extension()));
-        let template = general.file_name.as_str();
-        let stems: Option<Vec<String>> = kept.then(|| {
-            (0..scene.plates().len() as u32)
-                .map(|plate| plate_stem(scene, slicing, template, plate))
-                .collect()
-        });
-        slicing.start_all(scene, &path, stems.as_deref(), status);
+        let template = general.file_name.clone();
+        let stems = kept.then(|| plate_stems(scene, slicing, &template));
+        slicing.start_all(scene, &path, stems.as_deref(), &mut machine.status);
         return;
     }
 
     let started = slicing
         .start(scene, scene.active_plate(), path.clone())
         .with_context(|| tr!("slice-cannot-slice-into", path = path.display().to_string()));
-    let _ = status.started(started);
+    let _ = machine.status.started(started);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
