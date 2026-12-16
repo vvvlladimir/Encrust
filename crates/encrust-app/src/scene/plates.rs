@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use core_engine::project::PlateEntry;
 
 use super::object::SceneObject;
-use super::{ObjectId, Scene};
+use super::{Imported, ObjectId, Scene};
 use crate::i18n::tr;
 
 /// What a plate nobody has renamed is called.
@@ -208,6 +208,25 @@ impl Scene {
         self.active = copy;
         self.selected.clear();
         Some(copy)
+    }
+
+    /// The place in the bar of the plate `key` names, `None` once it is gone.
+    pub fn plate_keyed(&self, key: PlateKey) -> Option<u32> {
+        let index = self.plates.iter().position(|plate| plate.key == key)?;
+        u32::try_from(index).ok()
+    }
+
+    /// Adds a model to `plate`; selected as [`Scene::insert`] selects only where that plate
+    /// is in front, the selection there left alone otherwise.
+    pub fn insert_on(&mut self, plate: u32, imported: Imported) -> ObjectId {
+        if plate == self.active {
+            return self.insert(imported);
+        }
+        let kept = self.selected.clone();
+        let id = self.insert(imported);
+        self.move_to_plate(id, plate);
+        self.selected = kept;
+        id
     }
 
     /// Moves a model to another plate. It keeps where it stands, so a plate it does not

@@ -348,10 +348,16 @@ pub fn open_by_what_it_is(window: &mut Window, file: Handed) {
                 });
         let status = &mut window.machine.status;
         if let Some(placement) = status.report("", placement) {
-            window.doc.imports.open_sliced(file, placement);
+            window
+                .doc
+                .imports
+                .open_sliced(file, placement, (&window.doc.scene, &window.doc.plate));
         }
     } else {
-        window.doc.imports.open(file, &window.doc.plate);
+        window
+            .doc
+            .imports
+            .open(file, (&window.doc.scene, &window.doc.plate));
     }
 }
 

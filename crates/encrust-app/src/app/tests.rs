@@ -272,6 +272,54 @@ fn a_cancelled_sliced_file_never_reaches_the_plate() {
     assert!(!app.machine.status.is_error(), "{:?}", app.machine.status);
 }
 
+/// Opens the cube fixture on a second plate, runs `meanwhile`, and waits for it to land.
+fn cube_opened_on_a_second_plate(meanwhile: impl FnOnce(&mut SlicerApp)) -> SlicerApp {
+    let fixture =
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cube.stl");
+    let mut app = SlicerApp::default();
+    app.doc.scene.add_plate();
+    app.open_model(Handed::Path(fixture));
+    meanwhile(&mut app);
+    while app.doc.imports.poll(
+        &mut app.doc.scene,
+        &app.doc.plate,
+        &mut app.view.camera,
+        &mut app.machine.status,
+    ) {
+        std::thread::yield_now();
+    }
+    app
+}
+
+#[test]
+fn an_import_lands_on_the_plate_it_started_on_after_a_switch() {
+    let app = cube_opened_on_a_second_plate(|app| app.doc.scene.show_plate(0));
+
+    let [object] = app.doc.scene.objects() else {
+        panic!("one cube opens");
+    };
+    assert_eq!(
+        object.plate, 1,
+        "the cube lands on the plate it was opened on"
+    );
+    assert_eq!(app.doc.scene.active_plate(), 0, "the plate in front stays");
+    assert_eq!(
+        app.doc.scene.selected(),
+        None,
+        "nothing out of sight is picked"
+    );
+}
+
+#[test]
+fn an_import_whose_plate_went_lands_on_the_plate_in_front() {
+    let app = cube_opened_on_a_second_plate(|app| app.doc.scene.remove_plate(1));
+
+    let [object] = app.doc.scene.objects() else {
+        panic!("one cube opens");
+    };
+    assert_eq!(object.plate, 0, "the cube lands on the plate left");
+}
+
 #[test]
 fn a_file_no_reader_claims_is_opened_as_a_model() {
     assert!(!core_pipeline::reads_sliced_file(Path::new("cube.stl")));
