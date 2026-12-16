@@ -26,6 +26,11 @@ pub struct EditArgs {
     /// Write the plate as the run's edits leave it to FILE, an `.encrust` project.
     #[arg(long, value_name = "FILE")]
     pub project_out: Option<PathBuf>,
+
+    /// Put every plate of the project on the printer and resin of the plate the run is on,
+    /// as the window's Use its printer and resin on every plate (ADR 0498).
+    #[arg(long, requires = "project_out")]
+    pub machine_on_every_plate: bool,
 }
 
 impl EditArgs {

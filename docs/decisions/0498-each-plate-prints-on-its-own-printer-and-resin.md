@@ -1,6 +1,7 @@
 # 0498. Each plate prints on its own printer and resin
 
-- **Status:** Accepted; amended by 0499 (each plate sent to its own printer)
+- **Status:** Accepted; amended by 0499 (each plate sent to its own printer), 0500 (supports
+  marked with their resin)
 - **Date:** 2026-12-15
 - **Supersedes:** 0098 in part (only the one printer and resin of every plate)
 
@@ -27,15 +28,20 @@ and some users want every plate in view to move parts between them.
   the plate. A new plate takes the active plate's machine. Print settings stay unsaved (ADR
   0380): each plate keeps its own panel for the session, parked by its key while another plate
   is in front.
-- **Picking a printer is no edit**, as picking a resin is (ADR 0192): undo leaves every plate on
-  the machine it has now and does not count the change as a step. Putting every plate on one
-  plate's machine changes plates out of sight, so it is one step, undone as one.
+- **A plate's printer and resin are an edit.** A pick for the plate in front is one step on the
+  plate's undo stack (`Step::Machines`), which puts the plate's ids back and with them the
+  machine in hand; putting every plate on one plate's machine is one step too. This narrows
+  ADR 0192 for plates. An edit inside a printer or resin profile stays in that form's own
+  history (ADR 0268): the profile is shared by every plate, and the plate only names it.
 - **One rule for every caller.** `Machine::named(manifest, plate, catalogue)` and the CLI's
   `machine` read the plate's ids. A plate on another printer than the one the output was named
   for is written into its own printer's container (`core_engine::plate_extension`). This
   applies to the window's Slice all and to `slice --all-plates`. `--plate N --printer --resin
-  --project-out` records the machine on that plate. MCP jobs are one plate each, so they take
-  nothing new.
+  --project-out` records the machine on that plate, and `--machine-on-every-plate` puts every
+  plate on it (`PlateEntry::take_machine_of`, as the window's menu). Several projects given to
+  `slice --all-plates` are laid a plate to each printer and resin they name. MCP's
+  `plate_jobs` asks for exactly that where its jobs name several machines, and with `send`
+  passes `--send`.
 - **The overview is optional and off by default.** All plates side by side (P, View menu, a
   square at the plates' right from two plates on) lays every plate at its printer's size in
   plate-bar order, each in the middle of its cell, in the rows whose whole is nearest twice as

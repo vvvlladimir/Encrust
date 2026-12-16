@@ -286,6 +286,7 @@ impl SlicerApp {
     /// the plugs for its holes started, which `land_plugs` lays into the same edit.
     fn record(&mut self, frame: Frame, ctx: &egui::Context) {
         crate::profiles::follow_plate(&mut self.window());
+        self.doc.scene.mark_supports_made_on();
         self.tools.supports.settle_on_raft(&mut self.doc.scene);
         let drift_mm = self.machine.slicing.material.compensation.fit_drift_mm();
         let asked_by = self.doc.history.next_edit();

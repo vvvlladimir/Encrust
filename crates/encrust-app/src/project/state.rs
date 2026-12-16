@@ -11,7 +11,8 @@ use core_geometry::{Bvh, Vec3, center_of_mass};
 use rayon::prelude::*;
 
 use crate::scene::{
-    ImportSummary, Imported, ModelName, ObjectId, OwnSettings, Scene, SceneObject, ScenePlate,
+    ImportSummary, Imported, MadeOn, ModelName, ObjectId, OwnSettings, Scene, SceneObject,
+    ScenePlate,
 };
 use crate::slicing::{NotHere, Slicing};
 use crate::state::Tools;
@@ -143,6 +144,7 @@ fn object_state(scene: &Scene, object: &SceneObject) -> ObjectState {
             frozen: object.supports.frozen().to_vec(),
             grown: object.supports.grown(object.transform),
             raft_lift_mm: object.supports.raft_lift_mm(),
+            made_on: object.made_on.saved(&object.supports),
         },
         hollow: ObjectHollowState {
             blockers: object.hollow.blockers().to_vec(),
@@ -331,6 +333,7 @@ pub(super) fn restore_objects(
             state.transform,
             &with_own(table.to_vec(), &own, plate_raft),
         );
+        object.made_on = MadeOn::read(state.supports.made_on.as_ref(), &object.supports);
         object.relief_painted = state.relief_painted;
         object.shown_painted = state.shown_painted;
         object.own = own;

@@ -167,8 +167,8 @@ pub fn apply_printer(window: &mut Window, profile: PrinterProfile, id: Option<St
     stand_on(window, plate);
 }
 
-/// Keeps the printer and resin in hand the plate in front's, both ways (ADR 0498), and binds
-/// the printer it is sent to (ADR 0499).
+/// Keeps the printer and resin in hand the plate in front's, both ways, a pick an undo step
+/// (ADR 0498), and binds the printer it is sent to (ADR 0499).
 pub fn follow_plate(window: &mut Window) {
     let scene = &mut window.doc.scene;
     let active = scene.active_plate();
@@ -177,6 +177,9 @@ pub fn follow_plate(window: &mut Window) {
     };
     let followed = window.machine.slicing.follow(&plate);
     if let Some(named) = followed.named {
+        if !followed.taken {
+            window.doc.history.record_machines(scene.plates().to_vec());
+        }
         scene.set_plate_machine(active, named);
     }
     if followed.taken {

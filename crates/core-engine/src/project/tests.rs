@@ -119,6 +119,7 @@ pub(super) fn object(index: usize) -> ObjectState {
             frozen: Vec::new(),
             grown: Vec::new(),
             raft_lift_mm: 0.5,
+            made_on: None,
         },
         hollow: ObjectHollowState {
             blockers: vec![Blocker::ball(Vec3::ZERO, 1.5)],
@@ -622,6 +623,29 @@ fn each_plate_keeps_its_own_machine() {
     let back = round_trip(&saved);
     assert_eq!(back.manifest.plates[1], mars);
     assert_eq!(back.manifest.machine_of(0).0, Some("elegoo-saturn-4-ultra"));
+}
+
+#[test]
+fn supports_moved_to_a_plate_on_another_resin_are_named_with_the_one_they_were_made_on() {
+    let mut saved = project(1);
+    saved
+        .manifest
+        .set_machine(0, Some("a".to_owned()), Some("grey".to_owned()));
+    saved
+        .manifest
+        .set_machine(1, Some("a".to_owned()), Some("clear".to_owned()));
+    let mut back = round_trip(&saved);
+    let object = &back.manifest.objects[0];
+    assert_eq!(
+        back.manifest.supports_on_other_resin(object),
+        None,
+        "made where it stands"
+    );
+
+    back.manifest.objects[0].plate = 1;
+    let moved = round_trip(&back);
+    let object = &moved.manifest.objects[0];
+    assert_eq!(moved.manifest.supports_on_other_resin(object), Some("grey"));
 }
 
 /// An archive of `manifest` as written by hand, holding `saved`'s first model as its source

@@ -168,6 +168,7 @@ fn name_of(kind: IssueKind) -> String {
     match kind {
         IssueKind::InTheWay => tr!("check-card-way"),
         IssueKind::KeepsResin => tr!("check-card-resin"),
+        IssueKind::OtherResin => tr!("check-card-other-resin"),
         IssueKind::Islands => tr!("check-filter-islands"),
         IssueKind::Cups => tr!("check-section-cups"),
         IssueKind::Necks => tr!("check-section-levers"),

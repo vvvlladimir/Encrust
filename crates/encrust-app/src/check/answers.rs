@@ -11,6 +11,8 @@ use crate::undo::History;
 pub enum IssueKind {
     InTheWay,
     KeepsResin,
+    /// Supports made on another resin than the plate prints (ADR 0500).
+    OtherResin,
     Islands,
     Cups,
     Necks,

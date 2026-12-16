@@ -111,11 +111,11 @@ impl Scene {
     /// stood, which undo puts back (ADR 0498).
     pub fn share_plate_machine(&mut self, plate: u32) -> Vec<ScenePlate> {
         let before = self.plates.clone();
-        let Some(machine) = self.plates.get(plate as usize).map(ScenePlate::machine) else {
+        let Some(source) = before.get(plate as usize) else {
             return before;
         };
         for slot in &mut self.plates {
-            slot.entry.put_on(machine.0.clone(), machine.1.clone());
+            slot.entry.take_machine_of(&source.entry);
         }
         before
     }

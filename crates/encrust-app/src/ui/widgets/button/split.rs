@@ -14,8 +14,8 @@ const RULE_INSET: f32 = 9.0;
 /// Space kept clear either side of the label.
 const LABEL_PAD: f32 = 10.0;
 
-/// The one action of a screen, `(text, enabled)`, and at its right a caret opening the other
-/// ways to run it, `(tip, menu_enabled)`. Answers the primary's response and the caret's.
+/// The one action of a screen, `(text, enabled)`, and at its right a caret in its look opening
+/// the other ways to run it, `(tip, menu_enabled)`. Answers the primary's response and the caret's.
 pub fn split_primary(
     ui: &mut Ui,
     (text, enabled): (&str, bool),
@@ -39,7 +39,8 @@ pub fn split_primary(
         ..theme::R_CONTROL
     };
     let main_ink = paint_part(ui, &main, left, enabled);
-    let menu_ink = paint_part(ui, &menu, right, menu_enabled);
+    // The caret wears the primary's look, so the control never reads as two buttons.
+    let menu_ink = paint_part(ui, &menu, right, enabled);
     paint_label(ui, main_rect, text, main_ink);
     ui.painter().text(
         menu_rect.center(),
@@ -50,7 +51,15 @@ pub fn split_primary(
     );
     let rule_x = main_rect.right();
     let rule_y = egui::Rangef::new(rect.top() + RULE_INSET, rect.bottom() - RULE_INSET);
-    let rule = egui::Stroke::new(1.0, theme::colors().accent_deep);
+    let colors = theme::colors();
+    let rule = egui::Stroke::new(
+        1.0,
+        if enabled {
+            colors.accent_deep
+        } else {
+            colors.line
+        },
+    );
     ui.painter().vline(rule_x, rule_y, rule);
     focus_ring(ui, &main, left);
     focus_ring(ui, &menu, right);

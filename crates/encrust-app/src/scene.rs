@@ -14,6 +14,7 @@ use core_engine::project::PlugsLaid;
 #[cfg(test)]
 pub mod fixtures;
 mod import_summary;
+mod made_on;
 mod model_name;
 mod object;
 mod plates;
@@ -22,6 +23,7 @@ mod shown_patch;
 mod support_surface;
 mod visibility;
 pub use import_summary::{ImportSummary, Imported, Mapped};
+pub use made_on::MadeOn;
 pub use model_name::ModelName;
 use object::PlacedBounds;
 pub use object::{OwnSettings, SceneObject, Taken};
@@ -229,6 +231,7 @@ impl Scene {
             summary: imported.summary,
             visible: true,
             supports: ModelSupports::default(),
+            made_on: MadeOn::default(),
             hollow: ModelHollow::default(),
             printed_supports: PrintedSupports::default(),
             traps: Traps::default(),

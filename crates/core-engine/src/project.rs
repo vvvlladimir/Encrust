@@ -8,6 +8,7 @@ mod defaults;
 mod header;
 mod ids;
 mod link;
+mod made_on;
 mod merge;
 mod piece;
 mod plates;
@@ -21,6 +22,7 @@ pub use defaults::{FIRST_GROUP, FIRST_PLATE};
 pub use header::{MIN_READER, VERSION, newer_at};
 pub use ids::{ObjectId, assign as assign_ids};
 pub use link::{Link, follow_profiles, is_built_to, link_groups, link_of, own_carried, renamed};
+pub use made_on::{SupportsMadeOn, other_resin, supports_key};
 pub use merge::{insert, join_groups, regroup};
 pub use piece::{PieceRole, english_title};
 pub use plates::PlateEntry;
@@ -480,6 +482,9 @@ pub struct ObjectSupportState {
     /// A file without it reads as a model no raft has lifted.
     #[serde(default)]
     pub raft_lift_mm: f32,
+    /// The resin they were made on (ADR 0500); a file without it reads as unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made_on: Option<SupportsMadeOn>,
 }
 
 /// One model's hollowing: the blockers, drains and channels placed on it, and the shell
@@ -500,9 +505,11 @@ pub fn write_to<W: Write + Seek>(sink: W, project: &Project) -> Result<(), Proje
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
 
+    let mut manifest = project.manifest.clone();
+    manifest.mark_supports_made_on();
     zip.start_file(MANIFEST, options)?;
     zip.write_all(&serde_json::to_vec_pretty(&header::Stamped::new(
-        &project.manifest,
+        &manifest,
     ))?)?;
     if let Some(png) = &project.preview {
         // A PNG is compressed already; deflating it again only costs time.

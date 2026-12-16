@@ -74,7 +74,10 @@ A project of several plates slices the plate it was saved on and says so; `--pla
 picks another, counted from one as the plate bar shows them, for `slice` and `estimate`.
 Each plate prints on its own printer and resin, which `inspect plate.encrust` lists
 (ADR 0498); `--printer` and `--resin` replace them for the run, and with `--project-out`
-put that plate on them. `slice --all-plates` writes every plate holding a model into a file
+put that plate on them; `--machine-on-every-plate` puts every plate on that plate's printer
+and resin, as the window's *Use its printer and resin on every plate*. A model whose supports
+were made while its plate printed another resin than it does now is reported with
+`supports.made_for_resin`, until its supports are made again (ADR 0500). `slice --all-plates` writes every plate holding a model into a file
 of its own named after it, `plate-small-parts.goo` beside `plate.goo`, each on its own
 printer; a plate on another printer than the one the project was saved on is written into
 that printer's container, `plate-small-parts.ctb`, as the window's Slice all plates does. Its
@@ -82,8 +85,11 @@ that printer's container, `plate-small-parts.ctb`, as the window's Slice all pla
 plate to the printer on the network its project names for it, else to a machine its printer
 profile lists that no other plate of the run takes, and `--start` starts it; `--send-to
 ADDRESS` names one listed machine where the run sends a single plate, and is refused for
-several; with `--plate N --project-out` it records the address on that plate (ADR 0499). As in the window, nothing is cut unless every plate's printer answers and is
-not printing. An upload that fails then does not stop the others: each report carries `sent`
+several; with `--plate N --project-out` it records the address on that plate (ADR 0499).
+Several projects given to `--all-plates` are laid a plate to each printer and resin their
+saved plates name, the projects on one machine sharing its plate, spread over it with
+`--arrange`; a `--printer` for the run is refused. As in the window, nothing is cut unless every
+plate's printer answers and is not printing. An upload that fails then does not stop the others: each report carries `sent`
 (`printer`, `file`, `started`, or `error`), and the run names the plates left and exits 1:
 
 ```sh
@@ -92,8 +98,10 @@ encrust slice plate.encrust --resin my-grey -o plate.goo
 encrust slice plate.encrust --plate 2 -o small.goo
 encrust slice plate.encrust --all-plates -o plate.goo
 encrust slice plate.encrust --all-plates --send --start -o plate.goo
+encrust slice arm.encrust leg.encrust base.encrust --all-plates --arrange -o parts.goo
 encrust estimate plate.encrust --plate 2 --printer elegoo-mars-3-pro --resin my-grey \
   --project-out plate.encrust
+encrust estimate plate.encrust --plate 2 --machine-on-every-plate --project-out plate.encrust
 ```
 
 A flag wins over the plate file or project, which wins over the profiles' own numbers.

@@ -881,6 +881,8 @@ check-layers = In the layers
 check-card-way = Placement
 # A card of Check: models that hold resin they should not.
 check-card-resin = Hollow and drain
+# A card of Check: models whose supports were made while their plate printed another resin.
+check-card-other-resin = Supports for another resin
 check-card-thin = Thin sections
 # Beside a kind of issue that has no automatic fix.
 check-card-by-hand = by hand
@@ -911,6 +913,8 @@ check-row-meets = meets { $name }
 check-row-sealed = hollow with no drain hole
 # Beside the name of a solid model that hollowing would save much resin on.
 check-row-solid = worth hollowing
+# Beside a model's name: its supports were made while it stood on a plate printing this resin.
+check-row-other-resin = supports made for { $resin }
 check-row-hanging = hangs over nothing · { $area } mm²
 check-row-islands =
     { $count ->

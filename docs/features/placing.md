@@ -158,7 +158,7 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   is an island: their long exposure cures it to the plate. While Fix all or another recipe
   runs, Check reads nothing of its own: it reads again once the run ends or pauses.
 - Check keeps each kind of issue on a card of its own, with its rows and the buttons that
-  answer it: **Placement**, **Hollow and drain**, then in the layers **Islands**, **Suction cups**,
+  answer it: **Placement**, **Hollow and drain**, **Supports for another resin**, then in the layers **Islands**, **Suction cups**,
   **Weak necks**, **Hard peel** and **Thin sections**, one card open at a time. A fix folds its
   card to what it did, with Undo on the latest, and opens the next. What a fix could not reach
   stays on the card with the reason and with every button, the fix just made among them, so
@@ -194,8 +194,11 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   at the right of the plate card's button once two plates hold a model.
 - **A printer and resin for each plate.** The printer and resin picked are the ones of the
   plate in front; switching plates brings each plate's own, and a new plate takes those of
-  the plate in front. Hovering over a plate's number shows its machine; its right-click menu
-  puts every plate on it, which Undo takes back. Each plate keeps its print settings until the window closes. Slice
+  the plate in front. Picking a plate's printer or resin is undone like any edit. Hovering
+  over a plate's number shows its machine; its right-click menu puts every plate on it, which
+  Undo takes back. A model moved to a plate on another resin, or on a plate whose resin you
+  change, is named by Check under **Supports for another resin** until its supports are made
+  again. Each plate keeps its print settings until the window closes. Slice
   all writes each plate in its printer's format: `.goo` for one, `.ctb` for the next, and
   names each file with its own printer and resin. A plate whose printer is not among yours
   holds the run back before anything is cut, and the notice names it.

@@ -38,6 +38,14 @@ impl PlateEntry {
         }
         (self.printer, self.resin) = (printer, resin);
     }
+
+    /// Puts it on `source`'s printer and resin as [`PlateEntry::put_on`]; answers whether
+    /// either changed.
+    pub fn take_machine_of(&mut self, source: &PlateEntry) -> bool {
+        let changed = (&self.printer, &self.resin) != (&source.printer, &source.resin);
+        self.put_on(source.printer.clone(), source.resin.clone());
+        changed
+    }
 }
 
 impl Manifest {
@@ -63,6 +71,19 @@ impl Manifest {
     /// the plates up to it where they are not.
     pub fn set_machine(&mut self, plate: u32, printer: Option<String>, resin: Option<String>) {
         self.plate_mut(plate).put_on(printer, resin);
+    }
+
+    /// Puts every plate on the printer and resin of `plate`, as the window's *Use its printer
+    /// and resin on every plate*; answers whether any plate changed.
+    pub fn share_machine(&mut self, plate: u32) -> bool {
+        let Some(source) = self.plate(plate).cloned() else {
+            return false;
+        };
+        let mut changed = false;
+        for entry in &mut self.plates {
+            changed |= entry.take_machine_of(&source);
+        }
+        changed
     }
 
     /// Sends `plate` to the printer at `address`, `None` for the one last chosen for its
@@ -102,6 +123,17 @@ mod tests {
         );
         manifest.set_machine(0, Some("b".to_owned()), Some("clear".to_owned()));
         assert_eq!(manifest.send_to_of(0), None);
+    }
+
+    #[test]
+    fn every_plate_shares_one_plates_machine_and_forgets_another_printers_address() {
+        let mut manifest = Manifest::new(Some("a".to_owned()), Some("grey".to_owned()));
+        manifest.set_machine(1, Some("b".to_owned()), Some("clear".to_owned()));
+        manifest.set_send_to(1, Some("10.0.0.2".to_owned()));
+        assert!(manifest.share_machine(0));
+        assert_eq!(manifest.machine_of(1), (Some("a"), Some("grey")));
+        assert_eq!(manifest.send_to_of(1), None, "b's address is not a's");
+        assert!(!manifest.share_machine(0), "nothing left to change");
     }
 
     #[test]

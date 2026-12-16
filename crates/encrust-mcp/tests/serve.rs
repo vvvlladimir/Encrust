@@ -1682,6 +1682,43 @@ async fn two_jobs_are_laid_on_one_plate_apart_and_written_as_one_file() {
 }
 
 #[tokio::test]
+async fn jobs_on_two_printers_are_checked_a_plate_each_and_written_only_by_ids() {
+    let dir = scratch("plate-jobs-machines");
+    let (model, client) = cube_and_server(&dir).await;
+    let first = start(&client, &model).await;
+    let second = start(&client, &model).await;
+    let moved = call(
+        &client,
+        "set_machine",
+        json!({"job": second, "printer": profile("test-panel.toml"), "resin": profile("test-resin.toml")}),
+    )
+    .await;
+    assert!(!failed(&moved), "{}", answer(&moved));
+
+    let checked = call(&client, "plate_jobs", json!({"jobs": [first, second]})).await;
+    let plates = answer(&checked)["plates"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(plates.len(), 2, "a plate a printer: {}", answer(&checked));
+
+    let output = dir.join("both.goo");
+    let written = call(
+        &client,
+        "plate_jobs",
+        json!({"jobs": [first, second], "output": output, "accept_defects": true}),
+    )
+    .await;
+    assert!(failed(&written), "a file names no plate's printer");
+    assert!(
+        answer_text(&written).contains("by id"),
+        "{}",
+        answer_text(&written)
+    );
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
 async fn a_cut_model_is_hollowed_and_supported_half_by_half_and_one_half_alone_by_its_id() {
     let dir = scratch("cut-objects");
     let (model, client) = cube_and_server(&dir).await;

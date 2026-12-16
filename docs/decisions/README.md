@@ -585,6 +585,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0496](0496-a-project-names-the-oldest-format-that-reads-it.md) | A project names the oldest format that reads it | Proposed |
 | [0498](0498-each-plate-prints-on-its-own-printer-and-resin.md) | Each plate prints on its own printer and resin | Accepted; amended by 0499 |
 | [0499](0499-every-plate-is-sent-to-its-own-printer.md) | Send every plate to its own printer | Accepted |
+| [0500](0500-supports-remember-the-resin-they-were-made-on.md) | Mark supports with the resin they were made on | Accepted |
 
 ### Replaced outright
 

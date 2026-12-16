@@ -48,7 +48,8 @@ with numbers you or the resin's maker give, the exposure, motion and waits, and 
 answers what Check finds — islands supported, suction cups vented, weak necks held — on every
 model of the job or the ones it names, a cut model's halves among them. Each
 model is prepared in a job of its own; `plate_jobs` lays several on one plate, spread apart,
-checks it and writes them as one file.
+checks it and writes them as one file; jobs on different printers get a plate each, written
+in each printer's format and, when you ask, sent each to its own printer.
 `compare_poses` shows each model or piece the best few ways the engine found to stand it,
 searching once for the numbers and every picture, and `set_pose` takes the way chosen for each
 piece without searching again — nor does the window when it stands the model that way;

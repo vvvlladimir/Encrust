@@ -100,8 +100,8 @@ fn answered(
     recipe::answered(staging, path, &ctx)
 }
 
-/// `opened` with `plate` on the printer and resin the flags name by id and sent to `--send-to`
-/// (ADR 0498, 0499); one whose machine changed drops the steps a server kept for it.
+/// `opened` with `plate` on the printer and resin the flags name by id, every plate on them
+/// where asked, and sent to `--send-to` (ADR 0498, 0499); a changed machine drops kept steps.
 pub(crate) fn named_on_plate(
     (mut project, seed): (Project, Seed),
     plate: u32,
@@ -118,9 +118,12 @@ pub(crate) fn named_on_plate(
         (None, Some(id)) => Some(id.clone()),
         _ => resin.map(str::to_owned),
     };
-    let changed = manifest.machine_of(plate) != (printer.as_deref(), resin.as_deref());
+    let mut changed = manifest.machine_of(plate) != (printer.as_deref(), resin.as_deref());
     if changed {
         manifest.set_machine(plate, printer, resin);
+    }
+    if job.edits.machine_on_every_plate {
+        changed |= manifest.share_machine(plate);
     }
     if let Some(address) = &flags.send_to {
         manifest.set_send_to(plate, Some(address.clone()));

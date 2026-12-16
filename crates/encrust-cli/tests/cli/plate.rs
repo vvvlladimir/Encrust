@@ -454,6 +454,73 @@ fn all_plates_writes_each_plate_for_its_own_printer() {
     );
 }
 
+/// The cube fixture saved on `printer`.
+fn project_on(name: &str, printer: &str) -> PathBuf {
+    let mut project = core_engine::project::load(&project_fixture()).expect("a fixture");
+    project.manifest.plates[0].printer = Some(printer.to_owned());
+    let path = output_file(&format!("{name}.encrust"));
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    path
+}
+
+#[test]
+fn projects_on_several_printers_are_laid_a_plate_to_each_and_cut_in_its_container() {
+    let saturn = project_on("by-machine-saturn", "elegoo-saturn-4-ultra");
+    let mars = project_on("by-machine-mars", "elegoo-mars-3-pro");
+    let other_saturn = project_on("by-machine-saturn-2", "elegoo-saturn-4-ultra");
+    let out = output_file("by-machine.goo");
+    let resin = test_resin();
+    let output = slice(&[
+        saturn.to_str().unwrap(),
+        mars.to_str().unwrap(),
+        other_saturn.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--all-plates",
+        "--arrange",
+        "-o",
+        out.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let plates = json(&output)["plates"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(plates.len(), 2, "one plate a printer");
+    assert_eq!(
+        plates[0]["models"].as_array().map(Vec::len),
+        Some(2),
+        "both Saturn projects share its plate"
+    );
+    let on_mars = out.with_file_name("encrust-cli-out-by-machine-plate-2.ctb");
+    assert!(
+        on_mars.exists(),
+        "the Mars 3 Pro's plate in its own container"
+    );
+}
+
+#[test]
+fn several_projects_refuse_one_printer_for_the_run() {
+    let saturn = project_on("by-machine-refused", "elegoo-saturn-4-ultra");
+    let out = output_file("by-machine-refused.goo");
+    let output = slice(&[
+        saturn.to_str().unwrap(),
+        saturn.to_str().unwrap(),
+        "--printer",
+        "elegoo-mars-3-pro",
+        "--all-plates",
+        "-o",
+        out.to_str().unwrap(),
+    ]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("a plate to each printer"),
+        "{}",
+        stderr(&output)
+    );
+}
+
 #[test]
 fn inspect_names_the_printer_each_plate_prints_on() {
     let project = two_printer_project("plates-inspected");
@@ -490,6 +557,62 @@ fn a_printer_named_for_a_plate_is_kept_on_that_plate() {
         first.manifest.machine_of(0),
         "the other plate stays on its own"
     );
+}
+
+#[test]
+fn a_plates_printer_is_put_on_every_plate_when_asked() {
+    let project = two_plate_project("plate-machine-every");
+    let written = output_file("plate-machine-every-out.encrust");
+    let resin = test_resin();
+    let output = estimate(&[
+        project.to_str().unwrap(),
+        "--plate",
+        "2",
+        "--printer",
+        "elegoo-mars-3-pro",
+        "--material",
+        resin.to_str().unwrap(),
+        "--machine-on-every-plate",
+        "--project-out",
+        written.to_str().unwrap(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let back = core_engine::project::load(&written).expect("written");
+    assert_eq!(back.manifest.machine_of(0), back.manifest.machine_of(1));
+    assert_eq!(back.manifest.machine_of(0).0, Some("elegoo-mars-3-pro"));
+}
+
+#[test]
+fn supports_moved_onto_a_plate_of_another_resin_name_the_one_they_were_made_for() {
+    let path = output_file("made-for-resin.encrust");
+    let mut project = core_engine::project::load(&project_fixture()).expect("a fixture");
+    let printer = project.manifest.machine_of(0).0.map(str::to_owned);
+    project
+        .manifest
+        .set_machine(0, printer.clone(), Some("grey".to_owned()));
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    let mut project = core_engine::project::load(&path).expect("just written");
+    project
+        .manifest
+        .set_machine(1, printer, Some("clear".to_owned()));
+    project.manifest.objects[0].plate = 1;
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+
+    let panel = project_fixture().with_file_name("project-panel.toml");
+    let resin = test_resin();
+    let output = estimate(&[
+        path.to_str().unwrap(),
+        "--profile",
+        panel.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--plate",
+        "2",
+        "--json",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let supports = &json(&output)["models"][0]["supports"];
+    assert_eq!(supports["made_for_resin"], "grey", "{supports}");
 }
 
 #[test]

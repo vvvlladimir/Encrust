@@ -895,6 +895,7 @@ check-left-to-you = Осталось исправить вручную: { $count
 check-layers = В слоях
 check-card-way = Размещение
 check-card-resin = Полость и дренаж
+check-card-other-resin = Поддержки под другую смолу
 check-card-thin = Тонкие участки
 check-card-by-hand = вручную
 check-card-layers = слои { $first }–{ $last }
@@ -918,6 +919,7 @@ check-row-inset = в отступе от краёв
 check-row-meets = касается { $name }
 check-row-sealed = полая, без дренажного отверстия
 check-row-solid = стоит сделать полой
+check-row-other-resin = поддержки построены под смолу { $resin }
 check-row-hanging = нависает над пустотой · { $area } мм²
 check-row-islands =
     { $count ->

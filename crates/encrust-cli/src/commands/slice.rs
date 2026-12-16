@@ -96,17 +96,29 @@ impl SliceCommand {
         Ok(self.exit(clean))
     }
 
-    /// Each plate holding a model into its own file, one JSON document over them all.
-    fn run_every_plate(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
-        let path = match self.plate.inputs.as_slice() {
-            [path] if stage::describes_a_project(path) => path,
-            _ => bail!("--all-plates slices the plates of one project (.encrust)"),
-        };
+    /// The project `--all-plates` cuts: the one given as saved, or several laid a plate to
+    /// each printer and resin they name, spread where `--arrange` asks.
+    fn every_plate_project(&self) -> Result<(&Path, Project)> {
+        let inputs = self.plate.inputs.as_slice();
+        if inputs.is_empty() || !inputs.iter().all(|path| stage::describes_a_project(path)) {
+            bail!("--all-plates slices the plates of projects (.encrust)");
+        }
         crate::project::refuse_for_projects(&self.job)?;
-        if project::shaped_by_flags(&self.job, self.plate.arrange) {
+        let several = inputs.len() > 1;
+        if project::shaped_by_flags(&self.job, self.plate.arrange && !several) {
             bail!("--all-plates slices the plates as saved; shape one with --plate N first");
         }
-        let opened = project::updated((project::open(path)?, None), &self.job)?;
+        let project = match several {
+            true => project::laid_by_machine(inputs, (&self.job, self.plate.arrange))?,
+            false => project::open(&inputs[0])?,
+        };
+        Ok((&inputs[0], project))
+    }
+
+    /// Each plate holding a model into its own file, one JSON document over them all.
+    fn run_every_plate(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
+        let (path, opened) = self.every_plate_project()?;
+        let opened = project::updated((opened, None), &self.job)?;
         let (project, _) = self.job.edits.applied(opened)?;
         let plates = project::printable_plates(&project.manifest);
         if plates.is_empty() {

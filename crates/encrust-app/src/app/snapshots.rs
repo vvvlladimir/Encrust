@@ -185,7 +185,7 @@ fn the_machine_and_resin_window() {
 /// This plate's card with two boards on the network: a profile listing one names it on a
 /// plain row, one listing both offers the other, an idle one puts Slice and send over the
 /// press, Send once the plate is sliced and Start print once the file landed, the all-plates
-/// square once two plates hold a model, and the ring opens the first's sheet.
+/// caret once two plates hold a model, on or off with the primary, and the ring opens a sheet.
 #[test]
 fn the_printers_on_the_network() {
     let (bench_a, bench_b) = (("Bench A", 133, "aa"), ("Bench B", 140, "bb"));
@@ -200,6 +200,14 @@ fn the_printers_on_the_network() {
     every.doc.scene.duplicate_plate(0);
     every.doc.scene.show_plate(0);
     results.extend(picture("plate_send_every", every));
+    let mut every_off = on_the_network(&[bench_b]);
+    every_off.doc.scene.duplicate_plate(0);
+    every_off.doc.scene.show_plate(0);
+    let cube = &mut every_off.doc.scene.objects_mut()[0];
+    let placed = cube.transform;
+    cube.supports
+        .add(core_geometry::Vec3::new(10.0, 10.0, 0.0), placed, 0);
+    results.extend(picture("plate_send_every_off", every_off));
     let mut landed = on_the_network(&[bench_b]);
     let plate = landed.doc.scene.active_key();
     let file = "Cube.goo".to_owned();
