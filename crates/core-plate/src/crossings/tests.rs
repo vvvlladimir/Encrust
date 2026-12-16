@@ -27,6 +27,7 @@ fn meetings(cubes: &[(usize, BodyKind, Vec3, Vec3)]) -> Vec<Meeting> {
             mesh,
             bvh: None,
             transform: Transform::default(),
+            key: None,
         })
         .collect();
     crossings(&bodies)
@@ -62,6 +63,7 @@ fn mirroring_both_cubes_preserves_their_overlap() {
             translation: offset,
             ..Transform::default()
         },
+        key: None,
     };
     let met = crossings(&[body(0, Vec3::ZERO), body(1, Vec3::splat(5.0))]);
     assert_eq!(met.len(), 1, "the mirrored cubes share a 5 mm cube");
@@ -327,6 +329,7 @@ fn a_model_standing_in_anothers_cavity_does_not_meet_it() {
         mesh,
         bvh: None,
         transform: Transform::default(),
+        key: None,
     };
     let met = crossings(&[body(0, &hollow), body(1, &inner)]);
     assert!(
@@ -335,25 +338,71 @@ fn a_model_standing_in_anothers_cavity_does_not_meet_it() {
     );
 }
 
+/// Two 10 mm cubes, the second moved `second_mm` from the first, each with its key.
+fn keyed_cubes(cube: &Mesh, second_mm: Vec3, keys: [u64; 2]) -> [Body<'_>; 2] {
+    let body = |owner: usize, translation| Body {
+        owner,
+        kind: Model,
+        mesh: cube,
+        bvh: None,
+        transform: Transform {
+            translation,
+            ..Transform::default()
+        },
+        key: Some(keys[owner]),
+    };
+    [body(0, Vec3::ZERO), body(1, second_mm)]
+}
+
 #[test]
 fn a_search_given_up_on_answers_cancelled() {
-    let meshes = [
-        cuboid(Vec3::ZERO, Vec3::splat(10.0)),
-        cuboid(Vec3::splat(5.0), Vec3::splat(15.0)),
-    ];
-    let bodies: Vec<Body<'_>> = (meshes.iter().enumerate())
-        .map(|(owner, mesh)| Body {
-            owner,
-            kind: Model,
-            mesh,
-            bvh: None,
-            transform: Transform::default(),
-        })
-        .collect();
+    let cube = cuboid(Vec3::ZERO, Vec3::splat(10.0));
+    let bodies = keyed_cubes(&cube, Vec3::splat(5.0), [1, 2]);
     assert!(matches!(
-        crossings_until(&bodies, &|| true),
+        crossings_until(&bodies, &Known::default(), &|| true),
         Err(PlateError::Cancelled)
     ));
-    let met = crossings_until(&bodies, &|| false).expect("nobody gives this search up");
+    let (met, _) = crossings_until(&bodies, &Known::default(), &|| false)
+        .expect("nobody gives this search up");
     assert_eq!(met.len(), 1, "the cubes share x = 5..10 mm");
+}
+
+#[test]
+fn a_pair_whose_keys_are_known_is_answered_as_it_was_found() {
+    let cube = cuboid(Vec3::ZERO, Vec3::splat(10.0));
+    let never = || false;
+    let (first, known) = crossings_until(
+        &keyed_cubes(&cube, Vec3::splat(5.0), [1, 2]),
+        &Known::default(),
+        &never,
+    )
+    .expect("nobody gives this search up");
+    // Moved 1 mm under the same key: the caller says nothing changed, so nothing is asked.
+    let (kept, _) = crossings_until(
+        &keyed_cubes(&cube, Vec3::splat(6.0), [1, 2]),
+        &known,
+        &never,
+    )
+    .expect("nobody gives this search up");
+    assert_eq!(kept, first, "the pair is answered from what was known");
+}
+
+#[test]
+fn a_body_under_a_new_key_is_asked_again() {
+    let cube = cuboid(Vec3::ZERO, Vec3::splat(10.0));
+    let never = || false;
+    let (_, known) = crossings_until(
+        &keyed_cubes(&cube, Vec3::splat(5.0), [1, 2]),
+        &Known::default(),
+        &never,
+    )
+    .expect("nobody gives this search up");
+    let moved = keyed_cubes(&cube, Vec3::splat(6.0), [1, 3]);
+    let (asked, _) = crossings_until(&moved, &known, &never).expect("nobody gives this search up");
+    assert_eq!(
+        asked,
+        crossings(&moved),
+        "the moved cube is searched as if nothing were known"
+    );
+    assert_ne!(asked[0].seam_mm.len(), 0, "they still share x = 6..10 mm");
 }

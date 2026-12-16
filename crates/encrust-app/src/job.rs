@@ -100,6 +100,28 @@ pub fn pooled<T: Send>(work: impl FnOnce() -> T + Send, failed: impl FnOnce(Stri
     }
 }
 
+/// Runs `work` with its parallel loops on [`aside_threads`], a pool built once and kept: for a
+/// check the window starts on its own while the user works, so drawing and the jobs the user
+/// asked for keep the other cores (ADR 0502). Answers `failed` where the pool cannot start.
+pub fn pooled_aside<T: Send>(
+    work: impl FnOnce() -> T + Send,
+    failed: impl FnOnce(String) -> T,
+) -> T {
+    static ASIDE: std::sync::OnceLock<Result<pipeline::Pool, String>> = std::sync::OnceLock::new();
+    let pool = ASIDE.get_or_init(|| {
+        pipeline::thread_pool(aside_threads()).map_err(|error| format!("{error:#}"))
+    });
+    match pool {
+        Ok(pool) => pool.install(work),
+        Err(error) => failed(error.clone()),
+    }
+}
+
+/// Half the cores, at least one.
+pub fn aside_threads() -> usize {
+    (cores() / 2).max(1)
+}
+
 /// The cores the machine has.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn cores() -> usize {
@@ -267,6 +289,12 @@ impl Drop for SliceJob {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_check_set_aside_runs_on_half_the_cores_and_leaves_the_rest() {
+        let threads = pooled_aside(rayon::current_num_threads, |why| panic!("no pool: {why}"));
+        assert_eq!(threads, (cores() / 2).max(1), "half of {} cores", cores());
+    }
 
     /// A handle with no worker behind it, so that the counters can be driven by hand.
     fn idle_job(progress: Receiver<Progress>) -> SliceJob {

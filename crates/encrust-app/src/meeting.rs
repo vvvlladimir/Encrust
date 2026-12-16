@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use core_geometry::{Aabb, Transform, Vec3};
-use core_plate::BodyKind;
+use core_plate::{BodyKind, Known};
 
 use crate::highlight::{EdgeMark, Highlight, Spot};
 use crate::job::{MeetingBody, MeetingJob, spawn_meeting};
@@ -25,6 +25,9 @@ pub struct Meeting {
     /// The seam the pairs cut, at most [`SEAM_PIECES_MAX`] pieces of them all, plate mm.
     seam: Vec<[Vec3; 2]>,
     run: Option<Run>,
+    /// What the last search found of each pair of bodies, for the next to take as known, and
+    /// the bodies it was found on, kept so no new mesh takes the address one is known by.
+    known: (Arc<Known>, Option<Arc<[MeetingBody]>>),
     /// The pairs the last presses asked for and how many there were, so the next press on
     /// them goes on to the next place and a press on others starts at their first.
     turns: (Vec<[ObjectId; 2]>, usize),
@@ -40,6 +43,7 @@ struct Met {
 struct Run {
     asked_for: u64,
     owners: Vec<ObjectId>,
+    bodies: Arc<[MeetingBody]>,
     job: MeetingJob,
 }
 
@@ -69,10 +73,12 @@ impl Meeting {
             self.found_for = Some(asked_for);
             return;
         }
-        let job = spawn_meeting(bodies.into());
+        let bodies: Arc<[MeetingBody]> = bodies.into();
+        let job = spawn_meeting(Arc::clone(&bodies), Arc::clone(&self.known.0));
         self.run = Some(Run {
             asked_for,
             owners,
+            bodies,
             job,
         });
     }
@@ -82,10 +88,11 @@ impl Meeting {
         let Some(run) = &mut self.run else {
             return false;
         };
-        let Some(met) = run.job.poll() else {
+        let Some((met, known)) = run.job.poll() else {
             return true;
         };
         self.found_for = Some(run.asked_for);
+        self.known = (Arc::new(known), Some(Arc::clone(&run.bodies)));
         let seams: Vec<&[[Vec3; 2]]> = met.iter().map(|meeting| &meeting.seam_mm[..]).collect();
         self.seam = drawn(&seams);
         self.met = met

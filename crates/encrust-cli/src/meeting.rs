@@ -42,6 +42,7 @@ fn bodies_of(model: &Model, owner: usize) -> impl Iterator<Item = Body<'_>> {
         mesh: &model.mesh,
         bvh: None,
         transform: model.transform,
+        key: None,
     };
     let supports = model.support_meshes().map(move |mesh| Body {
         owner,
@@ -49,6 +50,7 @@ fn bodies_of(model: &Model, owner: usize) -> impl Iterator<Item = Body<'_>> {
         mesh,
         bvh: None,
         transform: Transform::default(),
+        key: None,
     });
     std::iter::once(itself).chain(supports)
 }

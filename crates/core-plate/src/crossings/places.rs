@@ -6,7 +6,7 @@ use core_geometry::{
 
 /// How near two pieces of seam stand to be one place, millimetres: a contact a finger's
 /// width across is one place, and supports a few millimetres apart are as many.
-const ONE_PLACE_MM: Scalar = 1.0;
+pub(super) const ONE_PLACE_MM: Scalar = 1.0;
 
 /// The box round each run of `seam` whose pieces end in the same or a neighbouring cell
 /// [`ONE_PLACE_MM`] wide.
