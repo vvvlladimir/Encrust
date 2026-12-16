@@ -198,3 +198,27 @@ fn a_project_of_a_newer_format_on_disk_is_not_written_over() {
         "a file of this build's format is not newer"
     );
 }
+
+#[test]
+fn supports_of_a_format_8_file_are_made_on_the_resin_they_were_opened_on() {
+    let mut older = aged(ONE_MACHINE);
+    older["resin"] = "grey".into();
+    older["plates"] = serde_json::json!([crate::project::FIRST_PLATE, "Clear parts"]);
+    let supports = &mut older["objects"][0]["supports"];
+    supports
+        .as_object_mut()
+        .expect("supports are an object")
+        .remove("made_on");
+
+    let mut back = opened(&older).expect("a release 0.10 file reads");
+    let printer = back.manifest.machine_of(1).0.map(str::to_owned);
+    back.manifest
+        .set_machine(1, printer, Some("clear".to_owned()));
+    back.manifest.objects[0].plate = 1;
+    let mut bytes = Cursor::new(Vec::new());
+    write_to(&mut bytes, &back).expect("a project in memory writes");
+    bytes.set_position(0);
+    let moved = read_from(bytes).expect("what was just written reads");
+    let object = &moved.manifest.objects[0];
+    assert_eq!(moved.manifest.supports_on_other_resin(object), Some("grey"));
+}

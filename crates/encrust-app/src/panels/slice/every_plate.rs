@@ -67,11 +67,6 @@ pub fn sends(window: &Window, plate: u32) -> bool {
     printer.is_some_and(|printer| printer.connection != Connection::None)
 }
 
-/// What the primary's caret says on hover.
-pub fn tip(offer: &Offer) -> String {
-    tr!("slice-every-tooltip", count = offer.count)
-}
-
 /// The menu the primary's caret opens: Slice all, and Send all where a plate sends.
 pub fn menu(caret: &egui::Response, offer: &Offer) -> Option<Press> {
     popup_menu(caret)

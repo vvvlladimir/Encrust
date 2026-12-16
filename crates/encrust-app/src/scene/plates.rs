@@ -51,11 +51,6 @@ impl ScenePlate {
     pub fn machine(&self) -> MachineIds {
         (self.entry.printer.clone(), self.entry.resin.clone())
     }
-
-    /// Whether the plate is named `name`.
-    fn is_named(&self, name: &str) -> bool {
-        self.entry.name == name
-    }
 }
 
 impl Scene {
@@ -153,7 +148,7 @@ impl Scene {
     }
 
     pub(crate) fn has_plate_named(&self, name: &str) -> bool {
-        self.plates.iter().any(|plate| plate.is_named(name))
+        self.plates.iter().any(|plate| plate.entry.name == name)
     }
 
     /// Takes a plate away with everything on it, and shifts the plates above it down. The

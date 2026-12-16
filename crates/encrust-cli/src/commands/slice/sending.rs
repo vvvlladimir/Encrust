@@ -7,7 +7,7 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 use core_engine::project::Manifest;
 use printer_link::Wire;
-use printer_profiles::{Connection, PrinterProfile};
+use printer_profiles::{Connection, NetworkMachine, PrinterProfile};
 
 use crate::args::JobArgs;
 use crate::commands::{GlobalArgs, printer};
@@ -47,32 +47,28 @@ pub(super) fn destinations(
             .with_context(|| format!("plate {} cannot go", plate + 1))?;
         let bound = asked.or(manifest.send_to_of(plate));
         let taken_now: Vec<&str> = taken.iter().map(String::as_str).collect();
-        let first = reached(&printer, (plate, bound), &taken_now);
-        let tried = printer.machine_for(None, None, &taken_now);
-        let free = || {
-            (printer.machines.iter())
-                .filter(|m| !taken_now.contains(&m.address.trim()))
-                .filter(|m| tried.is_none_or(|tried| tried.address != m.address))
-                .find_map(|m| reached(&printer, (plate, Some(&m.address)), &taken_now).ok())
+        let cannot_go = || format!("plate {} cannot go", plate + 1);
+        let reached = printer.reach_for(bound, None, &taken_now, |machine| {
+            reached(&printer, plate, machine)
+        });
+        let Some(reached) = reached else {
+            printer::machine_args(&printer, None).with_context(cannot_go)?;
+            continue;
         };
-        let destination = match (first, bound) {
-            (Err(_), None) if let Some(free) = free() => free,
-            (first, _) => first.with_context(|| format!("plate {} cannot go", plate + 1))?,
-        };
+        let (_, destination) = reached.with_context(cannot_go)?;
         taken.push(destination.address.clone());
         to.push(destination);
     }
     Ok(to)
 }
 
-/// `plate`'s printer at the machine `bound` names, else the first free one `machine_for`
-/// picks, once it answers and is not printing.
+/// `plate`'s printer at `machine`, once it answers and is not printing.
 fn reached(
     printer: &PrinterProfile,
-    (plate, bound): (u32, Option<&str>),
-    taken: &[&str],
+    plate: u32,
+    machine: &NetworkMachine,
 ) -> Result<PlateDestination> {
-    let machine = printer::machine_for(Some(printer), bound, taken)?;
+    let machine = printer::machine_args(printer, Some(machine))?;
     let wire = machine.wire()?;
     let state = printer_link::state(&wire)
         .with_context(|| format!("cannot ask {} what it is doing", wire.name()))?;

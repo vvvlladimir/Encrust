@@ -2049,7 +2049,10 @@ send-plates-no-resin = Pick a resin
 send-plates-first-free = First free
 # A plate whose printer takes files only on a drive, not over the network.
 send-plates-no-network = No network
-send-plates-summary = { $count } of { $total } plates to { $printers ->
+send-plates-summary = { $count } of { $total ->
+        [one] 1 plate
+       *[other] { $total } plates
+    } to { $printers ->
         [one] 1 printer
        *[other] { $printers } printers
     }
@@ -2058,7 +2061,10 @@ send-plates-send = Send { $count ->
        *[other] { $count } plates
     }
 # The foot of the Send plates sheet while no plate has a printer to go to yet.
-send-plates-count = { $count } of { $total } plates
+send-plates-count = { $count } of { $total ->
+        [one] 1 plate
+       *[other] { $total } plates
+    }
 # Why Send cannot start: every plate is switched off.
 send-plates-none = Switch on a plate to send
 slice-every-tooltip = All plates with a model: { $count }

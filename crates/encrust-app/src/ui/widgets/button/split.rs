@@ -49,21 +49,22 @@ pub fn split_primary(
         theme::icon(theme::glyph::CARET),
         menu_ink,
     );
-    let rule_x = main_rect.right();
-    let rule_y = egui::Rangef::new(rect.top() + RULE_INSET, rect.bottom() - RULE_INSET);
-    let colors = theme::colors();
-    let rule = egui::Stroke::new(
-        1.0,
-        if enabled {
-            colors.accent_deep
-        } else {
-            colors.line
-        },
-    );
-    ui.painter().vline(rule_x, rule_y, rule);
+    paint_rule(ui, rect, main_rect.right(), enabled);
     focus_ring(ui, &main, left);
     focus_ring(ui, &menu, right);
     (main, menu.on_hover_text(tip))
+}
+
+/// The rule at `x` between the two parts, short of `rect`'s top and foot.
+fn paint_rule(ui: &Ui, rect: Rect, x: f32, enabled: bool) {
+    let y = egui::Rangef::new(rect.top() + RULE_INSET, rect.bottom() - RULE_INSET);
+    let colors = theme::colors();
+    let colour = if enabled {
+        colors.accent_deep
+    } else {
+        colors.line
+    };
+    ui.painter().vline(x, y, egui::Stroke::new(1.0, colour));
 }
 
 /// Fills one part on the accent, or in the raised button's off look where it cannot be used;

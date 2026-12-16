@@ -289,8 +289,7 @@ impl Network {
     }
 
     /// Where a plate on `profile` (id `id`) bound to `send_to` goes beside the run's `taken`
-    /// addresses, as `machine_for` picks preferring the last chosen; unbound, the first of
-    /// those that answers and is free. Adds its own to `taken` (ADR 0499).
+    /// addresses, as `reach_for` picks preferring the last chosen. Adds its own to `taken`.
     pub fn destination_for(
         &self,
         id: &str,
@@ -307,20 +306,10 @@ impl Network {
         let none_listed = || tr!("network-lists-no-printer", printer = profile.name.clone());
         let chosen = self.chosen.get(id).map(String::as_str);
         let taken_now: Vec<&str> = taken.iter().map(String::as_str).collect();
-        let machine = (profile.machine_for(send_to, chosen, &taken_now)).ok_or_else(none_listed)?;
-        let first = self.reached(profile, machine);
-        let free = (send_to.is_none() && first.is_err())
-            .then(|| {
-                let is_taken = |m: &&NetworkMachine| taken_now.contains(&m.address.trim());
-                (profile.machines.iter())
-                    .filter(|m| !is_taken(m) && m.address != machine.address)
-                    .find_map(|m| Some((m, self.reached(profile, m).ok()?)))
-            })
-            .flatten();
-        let (machine, to) = match free {
-            Some((other, to)) => (other, to),
-            None => (machine, first?),
-        };
+        let reached = profile.reach_for(send_to, chosen, &taken_now, |machine| {
+            self.reached(profile, machine)
+        });
+        let (machine, to) = reached.ok_or_else(none_listed)??;
         taken.push(machine.address.clone());
         Ok(to)
     }

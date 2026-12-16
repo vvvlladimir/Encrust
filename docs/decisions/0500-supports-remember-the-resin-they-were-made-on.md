@@ -17,8 +17,8 @@ project saved in one must carry the answer to the others.
 - **The supports carry a mark.** `objects[].supports.made_on` is `{ resin, supports }`: the
   catalogue id of the resin of the plate the supports were made on, and a key of the supports
   it was taken for (`supports_key`, the first eight bytes of a SHA-256 of the points and
-  frozen trees). It is written into format 9 with `#[serde(default)]`; a file without it
-  reads as unknown and names nothing.
+  frozen trees). It is written into format 9 with `#[serde(default)]`; supports read
+  without it are marked, before any edit, with the resin their plate has as opened.
 - **Supports changed since they were marked take the plate's resin.** Every project written
   marks them (`Manifest::mark_supports_made_on`): a mark whose key still matches the
   supports is kept, and supports made since take the resin of their plate. The window marks as
@@ -56,5 +56,5 @@ paths that change supports, and one missed would leave a wrong mark.
 ### The option that won, and what it costs
 
 A hash of the supports is written with every project save, and the window keeps one more
-field on each model. A model whose supports were made before this release names nothing until
-its supports change.
+field on each model. Supports made before this release are taken as made on the resin their
+plate has when the project is first opened, which an older project had one of for every plate.

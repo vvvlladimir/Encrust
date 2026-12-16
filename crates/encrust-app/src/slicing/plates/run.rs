@@ -95,8 +95,8 @@ impl Slicing {
         queued
     }
 
-    /// Why the first of `plates` its own printer, resin and panel cannot cut cannot, looked
-    /// at before any is cut.
+    /// Why the first of `plates` that its own printer, resin and panel cannot cut is refused,
+    /// asked before any plate is cut.
     fn refusal(&mut self, scene: &Scene, plates: &[u32]) -> Option<String> {
         plates.iter().find_map(|&plate| {
             let reason =
@@ -134,13 +134,12 @@ impl Slicing {
         {
             return Some(blocker);
         }
-        let in_hand = self.plates.bound.as_ref().map(|bound| bound.key);
         (scene.printable_plates())
             .filter(|(plate, _)| plates.contains(plate))
             .find_map(|(plate, entry)| {
                 let reason = match scene.supports_pending(plate) {
                     true => Some(tr!("slicing-supports-growing")),
-                    false if in_hand == Some(entry.key) => None,
+                    false if self.plates.holds(entry.key) => None,
                     false => self.not_here(&entry.machine()).note(),
                 }?;
                 Some(tr!(

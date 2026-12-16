@@ -134,13 +134,7 @@ impl SliceCommand {
         let mut clean = true;
         let files = self.plate_files(&project.manifest, &plates)?;
         let output = self.output.clone().unwrap_or_else(|| PathBuf::from(OUT));
-        let to = match self.send {
-            true => {
-                let numbers: Vec<u32> = plates.iter().map(|&(plate, _)| plate).collect();
-                sending::destinations(&project.manifest, &numbers, &self.job)?
-            }
-            false => Vec::new(),
-        };
+        let to = self.destinations(&project.manifest, &plates)?;
         let mut unsent = Vec::new();
         for (plate, output) in core_engine::plate_outputs(&output, &files) {
             stop.check()?;
@@ -165,6 +159,19 @@ impl SliceCommand {
             bail!("not every plate was sent: {}", unsent.join("; "));
         }
         Ok(self.exit(clean))
+    }
+
+    /// Where each of `plates` goes under `--send`, every printer reached first; none without.
+    fn destinations(
+        &self,
+        manifest: &Manifest,
+        plates: &[(u32, &str)],
+    ) -> Result<Vec<sending::PlateDestination>> {
+        if !self.send {
+            return Ok(Vec::new());
+        }
+        let numbers: Vec<u32> = plates.iter().map(|&(plate, _)| plate).collect();
+        sending::destinations(manifest, &numbers, &self.job)
     }
 
     /// Each of `plates` as a file of the run, in its own printer's container.

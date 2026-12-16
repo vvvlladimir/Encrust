@@ -98,10 +98,8 @@ pub struct Placing {
     pub height_mm: f32,
 }
 
-/// `text` lying flat as `placing` puts it, in `colour`; nothing before it has been laid out.
-///
-/// Geometry rather than an overlay: it lies on the plate's plane, so it keeps the plate's
-/// perspective and stays put when the camera moves.
+/// `text` lying flat on the plate's plane as `placing` puts it, in `colour`: geometry, so it
+/// keeps the plate's perspective as the camera moves; nothing before it has been laid out.
 pub fn lying(text: &str, placing: &Placing, colour: egui::Color32) -> Vec<LabelVertex> {
     let Ok(labels) = LABELS.lock() else {
         return Vec::new();

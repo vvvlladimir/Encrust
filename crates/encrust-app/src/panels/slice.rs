@@ -149,7 +149,7 @@ fn primary_part(
             .clicked();
         return (pressed, None);
     };
-    let tip = every_plate::tip(offer);
+    let tip = tr!("slice-every-tooltip", count = offer.count);
     let (main, menu) = split_primary(ui, (&face.label, face.enabled), (&tip, true));
     let pressed = main.on_hover_text(&face.hover).clicked();
     (pressed, every_plate::menu(&menu, offer))

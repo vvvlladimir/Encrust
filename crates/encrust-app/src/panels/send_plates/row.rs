@@ -9,6 +9,7 @@ use crate::i18n::tr;
 use crate::panels::Window;
 use crate::panels::printer_card::summary;
 use crate::panels::slice::every_plate::Way;
+use crate::scene::MachineIds;
 use crate::settings::{installed_printers, resins_of};
 use crate::ui::theme::layout::send_sheet::ROW_GAP;
 use crate::ui::{
@@ -54,20 +55,29 @@ pub(super) fn ui(ui: &mut Ui, window: &Window, (plate, way): (u32, &Way)) -> Opt
 
 /// The printer and resin boxes; answers the machine picked.
 fn machine_boxes(ui: &mut Ui, window: &Window, plate: u32, box_w: f32) -> Option<Asked> {
-    let scene = &window.doc.scene;
-    let slicing = &window.machine.slicing;
     let names = crate::profiles::plate_machine_names(window);
     let (printer_name, resin_name) = names.get(plate as usize).cloned().unwrap_or_default();
-    let (printer_id, resin_id) = scene.plates()[plate as usize].machine();
-    let printer_label = printer_name.unwrap_or_else(|| tr!("plate-select-printer"));
-    let printer = dropdown(
-        ui,
-        &DropdownFace::plain(crate::ui::icon::PRINTER, &printer_label),
-        box_w,
-    );
-    let mut asked = dropdown_menu(&printer, |ui| {
+    let machine = window.doc.scene.plates()[plate as usize].machine();
+    let printer = printer_box(ui, window, (plate, &machine), (printer_name, box_w));
+    let resin = resin_box(ui, window, (plate, &machine), (resin_name, box_w));
+    resin.or(printer)
+}
+
+/// The printer box: each printer the user has; one picked keeps the plate's resin where it is
+/// set up on it, else takes its first.
+fn printer_box(
+    ui: &mut Ui,
+    window: &Window,
+    (plate, (printer_id, resin_id)): (u32, &MachineIds),
+    (name, box_w): (Option<String>, f32),
+) -> Option<Asked> {
+    let catalogue = &window.machine.slicing.catalogue;
+    let label = name.unwrap_or_else(|| tr!("plate-select-printer"));
+    let face = DropdownFace::plain(crate::ui::icon::PRINTER, &label);
+    let response = dropdown(ui, &face, box_w);
+    let picked = dropdown_menu(&response, |ui| {
         let mut picked = None;
-        for entry in installed_printers(&slicing.catalogue) {
+        for entry in installed_printers(catalogue) {
             let chosen = printer_id.as_deref() == Some(entry.id.as_str());
             if dropdown_row(ui, &DropdownRow::named(&entry.profile.name, chosen)).clicked() {
                 picked = Some(entry.id.clone());
@@ -75,27 +85,31 @@ fn machine_boxes(ui: &mut Ui, window: &Window, plate: u32, box_w: f32) -> Option
         }
         picked
     })
-    .flatten()
-    .map(|id| {
-        let keeps = (resin_id.as_deref())
-            .filter(|resin| resins_of(&slicing.catalogue, &id).any(|(own, _)| own == *resin));
-        let resin = keeps.map(str::to_owned).or_else(|| {
-            resins_of(&slicing.catalogue, &id)
-                .next()
-                .map(|(own, _)| own.to_owned())
-        });
-        Asked::Machine(plate, (Some(id), resin))
-    });
-    let resin_label = resin_name.unwrap_or_else(|| tr!("send-plates-no-resin"));
+    .flatten()?;
+    let resins: Vec<&str> = resins_of(catalogue, &picked).map(|(own, _)| own).collect();
+    let kept = (resin_id.as_deref()).filter(|resin| resins.contains(resin));
+    let resin = kept.or(resins.first().copied()).map(str::to_owned);
+    Some(Asked::Machine(plate, (Some(picked), resin)))
+}
+
+/// The resin box: each resin set up on the plate's printer.
+fn resin_box(
+    ui: &mut Ui,
+    window: &Window,
+    (plate, (printer_id, resin_id)): (u32, &MachineIds),
+    (name, box_w): (Option<String>, f32),
+) -> Option<Asked> {
+    let catalogue = &window.machine.slicing.catalogue;
+    let label = name.unwrap_or_else(|| tr!("send-plates-no-resin"));
     let resins: Vec<(String, String)> = (printer_id.as_deref())
-        .map(|id| resins_of(&slicing.catalogue, id))
+        .map(|id| resins_of(catalogue, id))
         .into_iter()
         .flatten()
         .map(|(id, profile)| (id.to_owned(), profile.name.clone()))
         .collect();
-    let face = DropdownFace::plain(crate::ui::icon::RESIN, &resin_label).empty(resins.is_empty());
-    let resin = dropdown(ui, &face, box_w);
-    if let Some(Some(id)) = dropdown_menu(&resin, |ui| {
+    let face = DropdownFace::plain(crate::ui::icon::RESIN, &label).empty(resins.is_empty());
+    let response = dropdown(ui, &face, box_w);
+    let picked = dropdown_menu(&response, |ui| {
         let mut picked = None;
         for (id, name) in &resins {
             let chosen = resin_id.as_deref() == Some(id.as_str());
@@ -104,10 +118,9 @@ fn machine_boxes(ui: &mut Ui, window: &Window, plate: u32, box_w: f32) -> Option
             }
         }
         picked
-    }) {
-        asked = Some(Asked::Machine(plate, (printer_id.clone(), Some(id))));
-    }
-    asked
+    })
+    .flatten()?;
+    Some(Asked::Machine(plate, (printer_id.clone(), Some(picked))))
 }
 
 /// The box of where the plate goes: each machine its printer lists in its state, and First
@@ -122,24 +135,8 @@ fn destination_box(
     let send_to = scene.plates()[plate as usize].entry.send_to.clone();
     let listed = listed_of(window, plate);
     let first_free = tr!("send-plates-first-free");
-    let (label, tint) = match way {
-        Way::NoNetwork => (tr!("send-plates-no-network"), None),
-        Way::To(to) => {
-            let tint = listed
-                .iter()
-                .find(|state| state.key.as_deref() == Some(to.key.as_str()));
-            (to.name.clone(), tint.map(|state| state.tint))
-        }
-        Way::Off | Way::Cannot(_) => {
-            let named = listed
-                .iter()
-                .find(|state| Some(&state.address) == send_to.as_ref());
-            match named {
-                Some(state) => (state.name.clone(), Some(state.tint)),
-                None => (first_free.clone(), None),
-            }
-        }
-    };
+    let (label, tint) = destination_face(way, &listed, send_to.as_deref())
+        .unwrap_or_else(|| (first_free.clone(), None));
     let lead = tint.map_or(Lead::Glyph(crate::ui::icon::NETWORK), Lead::Dot);
     let face = DropdownFace {
         lead: Some(lead),
@@ -168,6 +165,27 @@ fn destination_box(
         picked
     })
     .flatten()
+}
+
+/// What the box of where the plate goes reads and its dot's tint; `None` for First free.
+fn destination_face(
+    way: &Way,
+    listed: &[Listed],
+    send_to: Option<&str>,
+) -> Option<(String, Option<Color32>)> {
+    match way {
+        Way::NoNetwork => Some((tr!("send-plates-no-network"), None)),
+        Way::To(to) => {
+            let tint = (listed.iter()).find(|state| state.key.as_deref() == Some(to.key.as_str()));
+            Some((to.name.clone(), tint.map(|state| state.tint)))
+        }
+        Way::Off | Way::Cannot(_) => {
+            let named = listed
+                .iter()
+                .find(|state| Some(state.address.as_str()) == send_to)?;
+            Some((named.name.clone(), Some(named.tint)))
+        }
+    }
 }
 
 /// One machine a plate's printer lists, as the sheet shows it.

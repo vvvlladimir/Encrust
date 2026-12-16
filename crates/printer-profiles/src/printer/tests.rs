@@ -292,3 +292,30 @@ fn plates_past_the_listed_printers_share_the_preferred_one() {
     assert_eq!(address(to), Some("10.0.0.2"));
     assert_eq!(listing(&[]).machine_for(None, None, &[]), None);
 }
+
+#[test]
+fn an_unbound_plate_whose_pick_does_not_answer_goes_to_the_next_free_printer() {
+    let profile = listing(&["10.0.0.1", "10.0.0.2", "10.0.0.3"]);
+    let answers = |machine: &NetworkMachine| match machine.address.as_str() {
+        "10.0.0.3" => Ok(()),
+        other => Err(other.to_owned()),
+    };
+    let to = profile.reach_for(None, None, &["10.0.0.2"], answers);
+    let (machine, ()) = to.expect("listed").expect("10.0.0.3 answers");
+    assert_eq!(machine.address, "10.0.0.3");
+}
+
+#[test]
+fn a_bound_plate_whose_printer_does_not_answer_goes_nowhere_else() {
+    let profile = listing(&["10.0.0.1", "10.0.0.2"]);
+    let answers = |machine: &NetworkMachine| match machine.address.as_str() {
+        "10.0.0.2" => Ok(()),
+        other => Err(other.to_owned()),
+    };
+    let to = profile.reach_for(Some("10.0.0.1"), None, &[], answers);
+    assert_eq!(
+        to.expect("listed").map(|(m, ())| m.address.clone()),
+        Err("10.0.0.1".to_owned())
+    );
+    assert!(listing(&[]).reach_for(None, None, &[], answers).is_none());
+}

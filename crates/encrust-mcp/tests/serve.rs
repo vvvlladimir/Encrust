@@ -1702,6 +1702,15 @@ async fn jobs_on_two_printers_are_checked_a_plate_each_and_written_only_by_ids()
         .unwrap_or_default();
     assert_eq!(plates.len(), 2, "a plate a printer: {}", answer(&checked));
 
+    let unwritten = json!({"jobs": [first, second], "send": true});
+    let sent = call(&client, "plate_jobs", unwritten).await;
+    assert!(failed(&sent), "a plate is sent as the file written for it");
+    assert!(
+        answer_text(&sent).contains("name the output"),
+        "{}",
+        answer_text(&sent)
+    );
+
     let output = dir.join("both.goo");
     let written = call(
         &client,

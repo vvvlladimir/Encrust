@@ -285,6 +285,33 @@ impl PrinterProfile {
             .or(self.machines.first())
     }
 
+    /// The printer a plate goes to once `reach` takes it: `machine_for`'s pick, else, unbound,
+    /// the first other free printer listed that `reach` takes; `None` lists none (ADR 0499).
+    pub fn reach_for<T, E>(
+        &self,
+        bound: Option<&str>,
+        preferred: Option<&str>,
+        taken: &[&str],
+        mut reach: impl FnMut(&NetworkMachine) -> Result<T, E>,
+    ) -> Option<Result<(&NetworkMachine, T), E>> {
+        let first = self.machine_for(bound, preferred, taken)?;
+        let error = match reach(first) {
+            Ok(reached) => return Some(Ok((first, reached))),
+            Err(error) => error,
+        };
+        let is_free = |machine: &&NetworkMachine| {
+            machine.address != first.address
+                && !(taken.iter()).any(|address| address.trim() == machine.address.trim())
+        };
+        let other = (bound.is_none())
+            .then(|| {
+                (self.machines.iter().filter(is_free))
+                    .find_map(|machine| Some((machine, reach(machine).ok()?)))
+            })
+            .flatten();
+        Some(other.ok_or(error))
+    }
+
     pub fn from_toml_str(source: &str, path: &Path) -> Result<Self, ProfileError> {
         let parse_error = |source| ProfileError::Parse {
             path: path.to_owned(),

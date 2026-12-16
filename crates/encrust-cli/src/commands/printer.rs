@@ -6,7 +6,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use net_prusalink::Link;
 use net_sdcp::{Printer, Transport};
 use printer_link::{Command, SendError, State, Wire};
-use printer_profiles::{Connection, PrinterProfile};
+use printer_profiles::{Connection, NetworkMachine, PrinterProfile};
 use serde::Serialize;
 
 use crate::commands::GlobalArgs;
@@ -300,24 +300,22 @@ pub(crate) fn upload(wire: &Wire, file: &Path, shown: bool, stop: &Stop) -> Resu
 /// The printer `profile` sends its files to: the first machine it lists, by the connection
 /// it names, a Prusa machine's login read from the variables `printer send` reads.
 pub(crate) fn machine_of(profile: Option<&PrinterProfile>) -> Result<MachineArgs> {
-    machine_for(profile, None, &[])
-}
-
-/// As [`machine_of`], the machine `PrinterProfile::machine_for` picks for a plate bound to
-/// `bound` in a run already sending to `taken` (ADR 0499).
-pub(crate) fn machine_for(
-    profile: Option<&PrinterProfile>,
-    bound: Option<&str>,
-    taken: &[&str],
-) -> Result<MachineArgs> {
     let profile =
         profile.context("sending needs the printer: name it with --printer or --profile")?;
+    machine_args(profile, profile.machines.first())
+}
+
+/// As [`machine_of`], how to reach `machine`, one of those `profile` lists.
+pub(crate) fn machine_args(
+    profile: &PrinterProfile,
+    machine: Option<&NetworkMachine>,
+) -> Result<MachineArgs> {
     let prusalink = match profile.connection {
         Connection::None => bail!("{} takes no file over the network", profile.name),
         Connection::Sdcp => false,
         Connection::PrusaLink => true,
     };
-    let machine = profile.machine_for(bound, None, taken).with_context(|| {
+    let machine = machine.with_context(|| {
         format!(
             "{} lists no printer on the network to send to",
             profile.name

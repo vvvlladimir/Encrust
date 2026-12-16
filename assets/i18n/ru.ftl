@@ -2052,7 +2052,10 @@ send-plates-plate = { $name } · { $count ->
 send-plates-no-resin = Выберите смолу
 send-plates-first-free = Первый свободный
 send-plates-no-network = Без сети
-send-plates-summary = { $count } из { $total } платформ на { $printers ->
+send-plates-summary = { $count } из { $total ->
+        [one] { $total } платформы
+       *[other] { $total } платформ
+    } на { $printers ->
         [one] { $printers } принтер
         [few] { $printers } принтера
        *[many] { $printers } принтеров
@@ -2062,7 +2065,10 @@ send-plates-send = Отправить { $count ->
         [few] { $count } платформы
        *[many] { $count } платформ
     }
-send-plates-count = { $count } из { $total } платформ
+send-plates-count = { $count } из { $total ->
+        [one] { $total } платформы
+       *[other] { $total } платформ
+    }
 send-plates-none = Включите платформу для отправки
 slice-every-tooltip = Все платформы с моделями: { $count }
 slice-send = Нарезать и отправить

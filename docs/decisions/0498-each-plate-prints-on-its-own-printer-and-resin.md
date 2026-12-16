@@ -1,4 +1,4 @@
-# 0498. Each plate prints on its own printer and resin
+# 0498. Print each plate on its own printer and resin
 
 - **Status:** Accepted; amended by 0499 (each plate sent to its own printer), 0500 (supports
   marked with their resin)

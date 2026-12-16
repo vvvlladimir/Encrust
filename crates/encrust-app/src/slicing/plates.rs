@@ -17,6 +17,13 @@ pub struct PlateHands {
     parked: HashMap<PlateKey, Parked>,
 }
 
+impl PlateHands {
+    /// Whether the plate `key` is the one whose machine is in hand.
+    fn holds(&self, key: PlateKey) -> bool {
+        self.bound.as_ref().is_some_and(|bound| bound.key == key)
+    }
+}
+
 /// The plate whose machine is in hand, and the ids its entry named when it was taken.
 struct Bound {
     key: PlateKey,
@@ -224,12 +231,7 @@ impl Slicing {
     /// The container `plate` is written into where it is not the one the output was named
     /// for: the one picked for it while it was in front, else its printer's.
     fn extension_of(&self, plate: &ScenePlate) -> Option<&'static str> {
-        let in_hand = self
-            .plates
-            .bound
-            .as_ref()
-            .is_some_and(|b| b.key == plate.key);
-        let id = plate.entry.printer.as_deref().filter(|_| !in_hand)?;
+        let id = (plate.entry.printer.as_deref()).filter(|_| !self.plates.holds(plate.key))?;
         let printer = &self.catalogue.printer(id).ok()?.profile;
         let own = core_engine::plate_extension(Some(id), self.printer_id.as_deref(), printer);
         let picked = (self.plates.parked.get(&plate.key))
@@ -248,10 +250,7 @@ impl Slicing {
         work: impl FnOnce(&mut Self, NotHere) -> R,
     ) -> R {
         let entry = scene.plates().get(plate as usize);
-        let in_hand = |entry: &ScenePlate| {
-            (self.plates.bound.as_ref()).is_some_and(|bound| bound.key == entry.key)
-        };
-        let Some(entry) = entry.filter(|entry| !in_hand(entry)) else {
+        let Some(entry) = entry.filter(|entry| !self.plates.holds(entry.key)) else {
             return work(self, NotHere::default());
         };
         let back = self.hand();

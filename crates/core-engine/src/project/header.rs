@@ -102,6 +102,8 @@ pub(super) fn manifest(text: &str) -> Result<Manifest, ProjectError> {
     };
     manifest.version = header.version;
     manifest.written_by = header.written_by;
+    // Before any edit: supports saved unmarked were made on their plate's resin as opened.
+    manifest.mark_supports_made_on();
     Ok(manifest)
 }
 
