@@ -8,7 +8,7 @@ use core_volume::{CUT_WEIGHT, Drilled, drill};
 use egui::Color32;
 
 use crate::highlight::Painted;
-use crate::render::gpu::{CutDraw, DrainCut, MAX_POCKETS, ModelDraw, ReliefDraw, TrapBox};
+use crate::render::gpu::{CutDraw, DrainCut, MAX_POCKETS, ModelDraw, PlateBox, ReliefDraw};
 use crate::render::lod::Light;
 use crate::render::vertex::{ModelInstance, NOT_MARKED};
 use crate::scene::{Mapped, Scene, SceneObject};
@@ -48,7 +48,7 @@ pub(super) struct Draws {
     pub(super) solids: Vec<ModelDraw>,
     pub(super) cuts: Vec<DrainCut>,
     pub(super) cut_surfaces: Vec<CutDraw>,
-    pub(super) pockets: Vec<TrapBox>,
+    pub(super) pockets: Vec<PlateBox>,
     pub(super) reliefs: Vec<ReliefDraw>,
 }
 

@@ -22,24 +22,36 @@ pub(super) struct ContactShadow {
 }
 
 /// What the shadow was last baked from, what this frame would bake it from, and whether
-/// this frame may: one whose levels are still changing never does.
+/// this frame waits: one of light copies of models standing where they were cast does.
 #[derive(Debug, Default)]
 pub(super) struct Bake {
     pub(super) baked: Option<u64>,
     pub(super) wanted: Option<u64>,
     held: bool,
+    /// Where the models stand whatever their level of detail, wanted and when last baked.
+    placed: u64,
+    baked_placed: u64,
 }
 
 impl Bake {
-    pub(super) fn want(&mut self, wanted: Option<u64>, light: bool) {
-        self.held = light;
-        if !light {
+    /// Notes what this frame would bake from, `wanted`, its models standing at `placed`.
+    /// Moved models cast at once, light copies or not, so no shadow outlives its models.
+    pub(super) fn want(&mut self, wanted: Option<u64>, placed: u64, light: bool) {
+        self.held = light && placed == self.baked_placed;
+        if !self.held {
             self.wanted = wanted;
+            self.placed = placed;
         }
     }
 
     pub(super) fn due(&self) -> bool {
         !self.held && self.wanted.is_some() && self.wanted != self.baked
+    }
+
+    /// Notes the shadow baked from what was wanted.
+    pub(super) fn mark_baked(&mut self) {
+        self.baked = self.wanted;
+        self.baked_placed = self.placed;
     }
 }
 
@@ -98,7 +110,7 @@ impl ContactShadow {
             .floor
             .filter(|_| !frame.light)
             .map(|floor| cast_by(frame, floor));
-        self.bake.want(wanted, frame.light);
+        self.bake.want(wanted, placed_by(frame), frame.light);
     }
 
     /// Whether the plate is to be darkened this frame.
@@ -114,6 +126,22 @@ fn cast_by(frame: &FrameInput<'_>, floor: Floor) -> u64 {
     let mut hasher = DefaultHasher::new();
     bytemuck::bytes_of(&floor.area()).hash(&mut hasher);
     hash_casters(frame, &mut hasher);
+    hasher.finish()
+}
+
+/// Where the plate and every model stand, as one number, whatever level of detail they are
+/// drawn at: what a frame of light copies bakes again for.
+pub(super) fn placed_by(frame: &FrameInput<'_>) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    if let Some(floor) = frame.floor {
+        bytemuck::bytes_of(&floor.area()).hash(&mut hasher);
+    }
+    for draw in frame.models.iter().chain(frame.markers) {
+        bytemuck::bytes_of(&draw.instance).hash(&mut hasher);
+    }
+    for draw in frame.reliefs {
+        bytemuck::bytes_of(&draw.instance).hash(&mut hasher);
+    }
     hasher.finish()
 }
 
@@ -155,7 +183,7 @@ impl ViewportResources {
             pass.set_bind_group(1, &shadow.silhouette_group, &[]);
             pass.draw(0..3, 0..1);
         }
-        self.shadow.bake.baked = self.shadow.bake.wanted;
+        self.shadow.bake.mark_baked();
         self.shadow_baked = true;
     }
 
@@ -281,22 +309,43 @@ mod tests {
         assert_ne!(first, cast_by(&frame(&still), wider));
     }
 
-    /// A frame of light copies keeps the last shadow, even one that was wanted and never
-    /// baked: baked from them it would be the light copies' shadow until the next change.
+    /// An orbit's light copies keep the last shadow, even one wanted and never baked:
+    /// baked from them it would be the light copies' shadow until the next change.
     #[test]
-    fn a_frame_of_light_copies_never_bakes_the_shadow() {
+    fn light_copies_standing_still_never_bake_the_shadow() {
         let mut bake = Bake::default();
-        bake.want(Some(1), false);
-        bake.baked = bake.wanted;
-        bake.want(Some(2), false);
-        bake.want(Some(3), true);
+        bake.want(Some(1), 10, false);
+        bake.mark_baked();
+        bake.want(Some(2), 10, false);
+        bake.want(Some(3), 10, true);
         assert!(!bake.due(), "the light frame bakes nothing");
         assert_eq!(
             bake.wanted,
             Some(2),
             "and leaves what the whole frame wanted"
         );
-        bake.want(Some(2), false);
+        bake.want(Some(2), 10, false);
         assert!(bake.due(), "which the next whole frame bakes");
+    }
+
+    /// Another plate brought to the front while its models are light copies: the last
+    /// plate's shadow is never laid again, nor is the plate ever left without one.
+    #[test]
+    fn moved_light_copies_cast_at_once_and_whole_models_after() {
+        let mut bake = Bake::default();
+        bake.want(Some(1), 10, false);
+        bake.mark_baked();
+
+        bake.want(Some(2), 20, true);
+        assert!(
+            bake.due(),
+            "the moved light copies cast their shadow at once"
+        );
+        bake.mark_baked();
+        bake.want(Some(3), 20, true);
+        assert!(!bake.due(), "and keep it while they stand still");
+
+        bake.want(Some(4), 20, false);
+        assert!(bake.due(), "the whole models cast it again");
     }
 }

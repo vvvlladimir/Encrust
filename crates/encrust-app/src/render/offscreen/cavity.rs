@@ -1,7 +1,7 @@
 use super::SIZE;
 use super::holes::hollowed_ball;
 use super::marks::{Marks, paint_ball_around, paint_ball_cached, paint_marked_ball};
-use crate::render::gpu::{ModelDraw, TrapBox};
+use crate::render::gpu::{ModelDraw, PlateBox};
 use crate::render::vertex::{ModelInstance, NOT_MARKED};
 use crate::ui::theme;
 use core_geometry::{Transform, Vec3};
@@ -107,7 +107,7 @@ fn the_cavity_paints_on_a_frame_after_the_shell_reached_the_card() {
 /// else, and not at all while the check has found none. See ADR 0200.
 #[test]
 fn a_pocket_paints_only_the_cavity_it_stands_in() {
-    pub(super) fn marks(pockets: &[TrapBox]) -> Marks<'_> {
+    pub(super) fn marks(pockets: &[PlateBox]) -> Marks<'_> {
         Marks {
             xray: true,
             pockets,
@@ -122,7 +122,7 @@ fn a_pocket_paints_only_the_cavity_it_stands_in() {
     let Some(plain) = paint_ball_around(Vec::new(), marks(&whole)) else {
         return;
     };
-    let frame = |pockets: &[TrapBox]| {
+    let frame = |pockets: &[PlateBox]| {
         paint_ball_around(vec![trapped_cavity(true)], marks(pockets))
             .expect("the later frames draw on the adapter the first one drew on")
     };
@@ -165,10 +165,10 @@ pub(super) fn redder_than(frame: &[u8], against: &[u8]) -> usize {
 
 /// The box of a pocket standing in the hollow ball's cavity, its own bounds grown by
 /// `slack_mm`: what the drainage check hands a frame for the resin it found. See ADR 0200.
-pub(super) fn pocket(slack_mm: f32) -> [TrapBox; 1] {
+pub(super) fn pocket(slack_mm: f32) -> [PlateBox; 1] {
     let centre = Vec3::new(75.0, 40.0, 45.0);
     let reach = Vec3::splat(40.0 + slack_mm);
-    [TrapBox {
+    [PlateBox {
         low: (centre - reach).extend(0.0).to_array(),
         high: (centre + reach).extend(0.0).to_array(),
     }]

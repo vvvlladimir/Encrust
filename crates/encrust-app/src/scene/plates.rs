@@ -104,21 +104,24 @@ impl Scene {
         }
     }
 
-    /// Puts every plate on the printer and resin of `plate`.
-    pub fn share_plate_machine(&mut self, plate: u32) {
+    /// Puts every plate on the printer and resin of `plate`; answers the plates as they
+    /// stood, which undo puts back (ADR 0498).
+    pub fn share_plate_machine(&mut self, plate: u32) -> Vec<ScenePlate> {
+        let before = self.plates.clone();
         let Some(machine) = self.plates.get(plate as usize).map(ScenePlate::machine) else {
-            return;
+            return before;
         };
         for slot in &mut self.plates {
             slot.entry.put_on(machine.0.clone(), machine.1.clone());
         }
+        before
     }
 
-    /// Puts each plate `other` also holds on the printer and resin it has there, sent where
+    /// Puts each plate `kept` also holds on the printer and resin it has there, sent where
     /// it is sent there.
-    pub fn keep_machines_of(&mut self, other: &Scene) {
+    pub fn keep_machines_of(&mut self, kept: &[ScenePlate]) {
         for slot in &mut self.plates {
-            if let Some(kept) = other.plates.iter().find(|kept| kept.key == slot.key) {
+            if let Some(kept) = kept.iter().find(|kept| kept.key == slot.key) {
                 (slot.entry.printer, slot.entry.resin) = kept.machine();
                 slot.entry.send_to.clone_from(&kept.entry.send_to);
             }

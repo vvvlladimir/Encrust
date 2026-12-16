@@ -28,7 +28,8 @@ and some users want every plate in view to move parts between them.
   0380): each plate keeps its own panel for the session, parked by its key while another plate
   is in front.
 - **Picking a printer is no edit**, as picking a resin is (ADR 0192): undo leaves every plate on
-  the machine it has now and does not count the change as a step.
+  the machine it has now and does not count the change as a step. Putting every plate on one
+  plate's machine changes plates out of sight, so it is one step, undone as one.
 - **One rule for every caller.** `Machine::named(manifest, plate, catalogue)` and the CLI's
   `machine` read the plate's ids. A plate on another printer than the one the output was named
   for is written into its own printer's container (`core_engine::plate_extension`). This
@@ -40,7 +41,8 @@ and some users want every plate in view to move parts between them.
   plate-bar order, each in the middle of its cell, in the rows whose whole is nearest twice as
   wide as deep, as a wide window sees it at a slant; the active plate stands where it always
   does. Each plate carries its number, printer and resin lying on it in the grid's grey.
-  Plates beside it are drawn muted and are never marked as past the build volume. A click on
+  Plates beside it are drawn muted, what stands past a plate's own build volume marked against
+  it, the volumes riding in the shader's globals by the index each model carries. A click on
   one brings it to the front without moving the view; a press on its number in the plate bar
   flies the camera over it from where it stood. A model dragged over one is set down on it.
 

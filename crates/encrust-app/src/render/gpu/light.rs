@@ -9,7 +9,7 @@ use core_geometry::{Mat4, Vec3};
 
 use super::can_print::CanPrintTexture;
 use super::environment::Environment;
-use super::shadow::{Bake, hash_casters};
+use super::shadow::{Bake, hash_casters, placed_by};
 use super::*;
 
 /// Texels along each side of the map: an A2 mat is 0.3 mm a texel, under the softening.
@@ -181,7 +181,10 @@ impl ViewportResources {
             self.key.fresh = true;
             self.rebind_globals(device);
         }
-        self.key.bake.want(Some(cast_by(frame, &look)), frame.light);
+        let placed = placed_by(frame);
+        self.key
+            .bake
+            .want(Some(cast_by(frame, &look)), placed, frame.light);
     }
 
     /// Binds the globals again after a texture they read was made.
@@ -228,7 +231,7 @@ impl ViewportResources {
         let from = self.frame.markers_from as u32;
         self.draw_meshes(&mut pass, &self.key.cast, markers, from);
         drop(pass);
-        self.key.bake.baked = self.key.bake.wanted;
+        self.key.bake.mark_baked();
     }
 }
 

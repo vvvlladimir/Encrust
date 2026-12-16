@@ -3,7 +3,7 @@
 use core_geometry::{Scalar, Transform, Vec3};
 use core_volume::{Channel, DrainHole, MOUTH_LIFT_MM};
 
-use crate::render::gpu::{DrainCut, MAX_CUTS, TrapBox};
+use crate::render::gpu::{DrainCut, MAX_CUTS, PlateBox};
 
 /// The holes and channels of one model, in plate millimetres, ready for the shader.
 ///
@@ -84,7 +84,7 @@ fn corner_of(corner: Option<(Vec3, usize)>, axis: Vec3, transform: Transform) ->
 
 /// The boxes of the pockets found in one model, carried onto the plate: a pocket travels
 /// with the model it was found in, the way a hole does.
-pub(super) fn pockets_of(found: &[core_supports::Trapped], transform: Transform) -> Vec<TrapBox> {
+pub(super) fn pockets_of(found: &[core_supports::Trapped], transform: Transform) -> Vec<PlateBox> {
     let matrix = transform.to_matrix();
     found
         .iter()
@@ -100,7 +100,7 @@ pub(super) fn pockets_of(found: &[core_supports::Trapped], transform: Transform)
                 };
                 placed.take_point(matrix.transform_point3(Vec3::new(pick(0), pick(1), pick(2))));
             }
-            TrapBox {
+            PlateBox {
                 low: placed.mins.extend(0.0).to_array(),
                 high: placed.maxs.extend(0.0).to_array(),
             }

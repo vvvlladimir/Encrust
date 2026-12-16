@@ -8,7 +8,7 @@ use core_geometry::{Transform, Vec3};
 use super::ViewportCallback;
 use super::draws::Draws;
 use crate::plate::overview::{Beside, Tag};
-use crate::render::gpu::ModelDraw;
+use crate::render::gpu::{ModelDraw, PlateBox};
 use crate::render::grid::beside_outline;
 use crate::render::label::{self, Placing};
 use crate::render::lod::Light;
@@ -17,20 +17,31 @@ use crate::scene::{Scene, SceneObject};
 use crate::ui::theme;
 
 impl ViewportCallback {
-    /// The same frame with `beside` drawn round the plate in front.
+    /// The same frame with `beside` drawn round the plate in front, what stands on each
+    /// marked where it stands past that plate's own build volume.
     pub fn beside(mut self, scene: &Scene, beside: &[Beside], light: Option<&Light>) -> Self {
         let mut draws = Draws::default();
-        for plate in beside {
+        for (index, plate) in beside.iter().enumerate() {
             self.lines
                 .thin
                 .extend(beside_outline(&plate.build, plate.offset));
+            self.beside_volumes.push(build_volume(plate));
             for object in scene.printable(plate.plate) {
-                draws.beside(object, plate.offset, light);
+                draws.beside(object, (index, plate.offset), light);
             }
         }
         self.models.extend(draws.models);
         self.solids.extend(draws.solids);
         self
+    }
+}
+
+/// `plate`'s build volume less its inset, where it stands beside the plate in front.
+fn build_volume(plate: &Beside) -> PlateBox {
+    let [low, high] = super::volume_of(&plate.build).map(|corner| plate.offset + corner);
+    PlateBox {
+        low: low.extend(0.0).to_array(),
+        high: high.extend(1.0).to_array(),
     }
 }
 
@@ -92,14 +103,20 @@ fn tag_vertices(tag: &Tag) -> Vec<LabelVertex> {
 }
 
 impl Draws {
-    /// `object`, standing on a plate `offset` from the one in front, with its supports.
-    fn beside(&mut self, object: &SceneObject, offset: Vec3, light: Option<&Light>) {
+    /// `object`, standing on the plate beside `index` of the frame's, `offset` from the one
+    /// in front, with its supports.
+    fn beside(
+        &mut self,
+        object: &SceneObject,
+        (index, offset): (usize, Vec3),
+        light: Option<&Light>,
+    ) {
         let colour = theme::scene().beside;
         let shown = super::draws::shown(object, light);
         let placed = moved_by(object.transform, offset);
         self.models.push(ModelDraw::whole(
             Arc::clone(&shown),
-            ModelInstance::new(placed, colour, NOT_MARKED).beside(),
+            ModelInstance::new(placed, colour, NOT_MARKED).beside(index),
         ));
         if object.summary.is_sound() {
             self.solids.push(ModelDraw::whole(
@@ -111,7 +128,7 @@ impl Draws {
         let raft = object.raft_shown();
         for shaded in object.supports.drawn().iter().chain(raft) {
             if !shaded.mesh.is_empty() {
-                let instance = ModelInstance::new(shift, colour, NOT_MARKED).beside();
+                let instance = ModelInstance::new(shift, colour, NOT_MARKED).beside(index);
                 self.models.push(ModelDraw::smooth(shaded, instance));
             }
         }

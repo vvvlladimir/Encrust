@@ -103,6 +103,7 @@ pub(super) fn paint_textured(camera: OrbitCamera, draw: &ReliefDraw) -> Option<V
             cuts: &[],
             cut_surfaces: &[],
             pockets: &[],
+            beside: &[],
             bands: &[],
             band_floor_mm: 0.0,
             volume_mm: None,

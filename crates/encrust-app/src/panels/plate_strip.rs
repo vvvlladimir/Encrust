@@ -1,11 +1,11 @@
 use crate::i18n::tr;
-use crate::scene::{ObjectId, Scene};
+use crate::scene::{ObjectId, Scene, ScenePlate};
 use crate::shortcuts::{self, Action};
 use crate::ui::theme;
 use crate::ui::{icon, numbered_square, small_icon_button, small_icon_toggle};
 
 /// What the plate row asked of the window beyond the scene it changed.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Strip {
     /// A plate was added.
     pub added: bool,
@@ -13,6 +13,8 @@ pub struct Strip {
     pub overview: bool,
     /// A plate was brought to the front by its square or by sending the picked models to it.
     pub shown: bool,
+    /// Every plate was put on one plate's machine; the plates as they stood before.
+    pub shared: Option<Vec<ScenePlate>>,
 }
 
 /// The plate panel's head row: a numbered square a plate, hovered with its `machines` entry,
@@ -35,7 +37,7 @@ pub fn ui(
         strip.added = matches!(asked, Some((_, Asked::Add)));
         strip.shown = matches!(asked, Some((_, Asked::Show | Asked::Gather)));
         if let Some((plate, asked)) = asked {
-            apply(scene, plate, asked);
+            strip.shared = apply(scene, plate, asked);
         }
         if many {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -90,7 +92,9 @@ fn squares(
     asked
 }
 
-fn apply(scene: &mut Scene, plate: u32, asked: Asked) {
+/// Does what was `asked` of `plate`; answers the plates as they stood where it put every
+/// plate on one machine.
+fn apply(scene: &mut Scene, plate: u32, asked: Asked) -> Option<Vec<ScenePlate>> {
     match asked {
         Asked::Show => scene.show_plate(plate),
         Asked::Add => {
@@ -100,7 +104,7 @@ fn apply(scene: &mut Scene, plate: u32, asked: Asked) {
             scene.duplicate_plate(plate);
         }
         Asked::Remove => scene.remove_plate(plate),
-        Asked::Share => scene.share_plate_machine(plate),
+        Asked::Share => return Some(scene.share_plate_machine(plate)),
         // What is picked stands on the plate in front, so it is sent from there.
         Asked::Gather => {
             let picked: Vec<ObjectId> = scene.selection().to_vec();
@@ -110,6 +114,7 @@ fn apply(scene: &mut Scene, plate: u32, asked: Asked) {
             scene.show_plate(plate);
         }
     }
+    None
 }
 
 /// Where a plate stands among the others, which decides what its menu offers.

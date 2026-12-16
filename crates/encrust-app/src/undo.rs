@@ -4,7 +4,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use crate::cut::parts::Kept;
-use crate::scene::{Scene, SceneObject};
+use crate::scene::{Scene, SceneObject, ScenePlate};
 use crate::slicing::Slicing;
 use crate::state::Tools;
 use crate::tool_settings::ToolSettings;
@@ -28,20 +28,23 @@ enum Step {
     Both(Scene, Box<ToolSettings>),
     /// What was painted and cut in the Cut tool's Parts mode, which is in neither.
     Parts(Box<Kept>),
+    /// Every plate's printer, resin and address before one plate's were put on all of
+    /// them: the one choice of a machine that is an edit (ADR 0498).
+    Machines(Vec<ScenePlate>),
 }
 
 impl Step {
     fn scene_mut(&mut self) -> Option<&mut Scene> {
         match self {
             Self::Plate(scene) | Self::Both(scene, _) => Some(scene),
-            Self::Tools(_) | Self::Parts(_) => None,
+            Self::Tools(_) | Self::Parts(_) | Self::Machines(_) => None,
         }
     }
 
     fn scene(&self) -> Option<&Scene> {
         match self {
             Self::Plate(scene) | Self::Both(scene, _) => Some(scene),
-            Self::Tools(_) | Self::Parts(_) => None,
+            Self::Tools(_) | Self::Parts(_) | Self::Machines(_) => None,
         }
     }
 }
@@ -140,6 +143,13 @@ impl History {
             (Some(scene), None) => self.record(Step::Plate(scene)),
             (None, Some(tools)) => self.record(Step::Tools(tools)),
             (None, None) => {}
+        }
+    }
+
+    /// Records every plate put on one plate's printer and resin, `before` as they stood.
+    pub fn record_machines(&mut self, before: Vec<ScenePlate>) {
+        if !self.held {
+            self.record(Step::Machines(before));
         }
     }
 
@@ -306,6 +316,11 @@ impl History {
                 Step::Both(held, held_settings)
             }
             Step::Parts(kept) => Step::Parts(Box::new(self.put_parts_back(*kept, tools)?)),
+            Step::Machines(kept) => {
+                let held = scene.plates().to_vec();
+                scene.keep_machines_of(&kept);
+                Step::Machines(held)
+            }
         })
     }
 
@@ -337,7 +352,7 @@ fn put_scene_back(scene: &mut Scene, previous: Scene) -> Scene {
     let mut held = std::mem::replace(scene, previous);
     scene.adopt_drilled(&held);
     // A printer or resin chosen is no edit (ADR 0192), so a plate keeps the one it has.
-    scene.keep_machines_of(&held);
+    scene.keep_machines_of(held.plates());
     held.forget_drilled();
     held
 }

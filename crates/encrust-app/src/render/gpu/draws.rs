@@ -13,11 +13,11 @@ use crate::render::vertex::{LabelVertex, LineVertex, ModelInstance, WideLine};
 use crate::scene::Mapped;
 use crate::ui::theme;
 
-/// The box one pocket of trapped resin stands in, plate millimetres: what the cavity is
-/// painted red inside of, and nowhere else. See ADR 0200.
+/// A box in plate millimetres the shader tests a fragment against: a pocket of trapped resin,
+/// the cavity painted red inside it alone (ADR 0200), or a plate's build volume beside.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, Pod, Zeroable)]
-pub struct TrapBox {
+pub struct PlateBox {
     /// `xyz` is the near corner; `w` is unused padding.
     pub low: [f32; 4],
     /// `xyz` is the far corner; `w` is unused padding.
@@ -101,7 +101,10 @@ pub struct FrameInput<'a> {
     pub cuts: &'a [DrainCut],
     /// The pockets of resin the last drainage check found, which is where the cavity is
     /// painted red and nowhere else; see ADR 0200.
-    pub pockets: &'a [TrapBox],
+    pub pockets: &'a [PlateBox],
+    /// The build volume of each plate drawn beside the one in front, by the index its
+    /// models carry, which marks what of them stands past it (ADR 0498).
+    pub beside: &'a [PlateBox],
     /// The models drawn with their own texture on them rather than flat, which is what
     /// the Relief tool shows; see ADR 0116.
     pub reliefs: &'a [ReliefDraw],

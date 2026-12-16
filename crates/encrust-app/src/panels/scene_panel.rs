@@ -45,6 +45,9 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, max_h: f32) {
             if strip.overview {
                 crate::panels::toggle_all_plates(window);
             }
+            if let Some(before) = strip.shared {
+                window.doc.history.record_machines(before);
+            }
         });
     hairline(ui);
     header(ui, window);

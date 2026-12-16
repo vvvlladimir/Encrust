@@ -456,5 +456,6 @@ fn selection_outranks_the_repair_warning() {
     assert_eq!(color_for(false, true), theme::scene().object);
 }
 
+mod beside;
 mod painted;
 mod print_look;

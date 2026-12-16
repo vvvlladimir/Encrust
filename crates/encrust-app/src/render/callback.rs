@@ -15,7 +15,7 @@ use crate::relief::Textures;
 use crate::render::frame_time::CardTime;
 use crate::render::gpu::{
     CutDraw, CutLine, Desk, DrainCut, ExposureBand, Floor, FrameInput, Look, MAX_BANDS, ModelDraw,
-    ReliefDraw, TrapBox,
+    PlateBox, ReliefDraw,
 };
 use crate::render::grid::{plate_lines, section_frame};
 use crate::render::label;
@@ -73,7 +73,9 @@ pub struct ViewportCallback {
     cut_surfaces: Vec<CutDraw>,
     /// Where the last drainage check found resin with no way out, in plate millimetres:
     /// the cavity is painted red inside these boxes and nowhere else; see ADR 0200.
-    pockets: Vec<TrapBox>,
+    pockets: Vec<PlateBox>,
+    /// The build volume of each plate drawn beside the one in front (ADR 0498).
+    beside_volumes: Vec<PlateBox>,
     /// The models drawn with their own texture on them: only the Relief tool asks for it,
     /// and only a model that still carries one can be drawn that way.
     reliefs: Vec<ReliefDraw>,
@@ -161,6 +163,12 @@ pub struct Shading<'a> {
     pub print_look: Option<PrintLook>,
 }
 
+/// `plate`'s build volume less its inset, low and high corner: where a model stands unmarked.
+fn volume_of(plate: &BuildPlate) -> [Vec3; 2] {
+    let (low, high) = plate.usable_area();
+    [low.extend(0.0), high.extend(plate.z_mm)]
+}
+
 impl ViewportCallback {
     /// `rect` is the panel the viewport fills, in points.
     pub fn new(
@@ -218,13 +226,11 @@ impl ViewportCallback {
             cuts,
             cut_surfaces,
             pockets,
+            beside_volumes: Vec::new(),
             reliefs,
             bands: bands_of(banding.ranges),
             band_floor_mm: banding.floor_mm,
-            volume_mm: {
-                let (low, high) = plate.usable_area();
-                [low.extend(0.0), high.extend(plate.z_mm)]
-            },
+            volume_mm: volume_of(plate),
             cut_line,
             look: print_look.map(|look| Look {
                 desk: stage.desk,
@@ -421,6 +427,7 @@ impl CallbackTrait for ViewportCallback {
                     cuts: &self.cuts,
                     cut_surfaces: &self.cut_surfaces,
                     pockets: &self.pockets,
+                    beside: &self.beside_volumes,
                     reliefs: &self.reliefs,
                     bands: &self.bands,
                     band_floor_mm: self.band_floor_mm,

@@ -654,3 +654,42 @@ fn undoing_an_edit_leaves_each_plate_on_its_printer() {
         "the printer picked since stays"
     );
 }
+
+#[test]
+fn every_plate_put_on_one_plates_printer_is_undone_and_redone() {
+    const SATURN: &str = "elegoo-saturn-4-ultra";
+    const MARS: &str = "elegoo-mars-3-pro";
+    let mut bench = Bench::default();
+    bench
+        .scene
+        .set_plate_machine(0, (Some(SATURN.to_owned()), None));
+    bench.scene.add_plate();
+    bench
+        .scene
+        .set_plate_machine(1, (Some(MARS.to_owned()), None));
+    bench.observe(true);
+    let printers = |bench: &Bench| -> Vec<Option<String>> {
+        (bench.scene.plates().iter())
+            .map(|plate| plate.entry.printer.clone())
+            .collect()
+    };
+
+    let before = bench.scene.share_plate_machine(0);
+    bench.history.record_machines(before);
+    bench.observe(true);
+
+    assert!(
+        bench.undo(),
+        "putting every plate on one printer is an edit"
+    );
+    assert_eq!(
+        printers(&bench),
+        [Some(SATURN.to_owned()), Some(MARS.to_owned())],
+        "each plate is back on its own printer"
+    );
+    assert!(bench.redo());
+    assert_eq!(
+        printers(&bench),
+        [Some(SATURN.to_owned()), Some(SATURN.to_owned())]
+    );
+}

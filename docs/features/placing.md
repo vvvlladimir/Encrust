@@ -195,14 +195,15 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
 - **A printer and resin for each plate.** The printer and resin picked are the ones of the
   plate in front; switching plates brings each plate's own, and a new plate takes those of
   the plate in front. Hovering over a plate's number shows its machine; its right-click menu
-  puts every plate on it. Each plate keeps its print settings until the window closes. Slice
+  puts every plate on it, which Undo takes back. Each plate keeps its print settings until the window closes. Slice
   all writes each plate in its printer's format: `.goo` for one, `.ctb` for the next, and
   names each file with its own printer and resin. A plate whose printer is not among yours
   holds the run back before anything is cut, and the notice names it.
 - **All plates side by side** (the square at the right of the plate numbers once there are
   two, the View menu, or P): the plates in rows that fill a wide window, each at its
   printer's size in the middle of its place, with its number, printer and resin written on
-  it, the ones beside the plate in front drawn muted. Click one to bring it to the front
+  it, the ones beside the plate in front drawn muted, a model standing past its own plate's
+  printer still marked there. Click one to bring it to the front
   where it stands, or press its number in the plate bar to fly the view over it; drag a model
   over one with the move handles to set it down there. Off by default; the plate bar works the same either way.
 

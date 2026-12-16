@@ -26,7 +26,7 @@ impl History {
     pub(super) fn forget_parts(&mut self, parts: &PartsTool) {
         let lives = |step: &Step| match step {
             Step::Parts(kept) => parts.knows(kept),
-            Step::Plate(_) | Step::Tools(_) | Step::Both(..) => true,
+            Step::Plate(_) | Step::Tools(_) | Step::Both(..) | Step::Machines(_) => true,
         };
         self.past.retain(|(_, step)| lives(step));
         self.future.retain(|(_, step)| lives(step));
