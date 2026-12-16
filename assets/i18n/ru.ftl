@@ -2042,7 +2042,28 @@ slice-tooltip = Нарезать платформу в файл для печа�
 slice-send-tooltip = Нарезать платформу и отправить файл на принтер
 slice-all = Нарезать все платформы ({ $count }) в .{ $extension }
 slice-all-files = Нарезать все платформы ({ $count })
-slice-send-all = Отправить все платформы ({ $count })
+slice-send-all = Отправить все платформы ({ $count })…
+send-plates-title = Отправка платформ
+send-plates-plate = { $name } · { $count ->
+        [one] { $count } модель
+        [few] { $count } модели
+       *[many] { $count } моделей
+    }
+send-plates-no-resin = Выберите смолу
+send-plates-first-free = Первый свободный
+send-plates-no-network = Без сети
+send-plates-summary = { $count } из { $total } платформ на { $printers ->
+        [one] { $printers } принтер
+        [few] { $printers } принтера
+       *[many] { $printers } принтеров
+    }
+send-plates-send = Отправить { $count ->
+        [one] { $count } платформу
+        [few] { $count } платформы
+       *[many] { $count } платформ
+    }
+send-plates-count = { $count } из { $total } платформ
+send-plates-none = Включите платформу для отправки
 slice-every-tooltip = Все платформы с моделями: { $count }
 slice-send = Нарезать и отправить
 slice-send-sliced = Отправить

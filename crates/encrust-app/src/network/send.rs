@@ -17,6 +17,13 @@ pub fn is_temporary(path: &Path) -> bool {
     path.starts_with(std::env::temp_dir())
 }
 
+/// The Send plates sheet while it is open: the plates switched off for this run, which
+/// last no longer than the sheet (`docs/design/ui-screens/windows.md`).
+#[derive(Debug, Default)]
+pub struct SendSheet {
+    pub skipped: std::collections::HashSet<PlateKey>,
+}
+
 /// Where a file goes, fixed when the send was asked for: a plate brought to the front while
 /// its file is cut does not turn it to the printer of another (ADR 0499).
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -14,9 +14,9 @@ use crate::scene::PlateKey;
 use crate::state::Machine;
 use crate::ui::{companion_square, icon, primary_button, split_primary, theme};
 
-mod every_plate;
+pub(super) mod every_plate;
 
-pub use every_plate::{offer as every_plate_offer, send_every_plate};
+pub use every_plate::{offer as every_plate_offer, open_send_sheet};
 
 /// What the keyboard shortcut and the File menu do: this plate into a file, refused for the
 /// same reasons the press is greyed out.
@@ -97,7 +97,7 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     }
     match every_press {
         Some(every_plate::Press::Slice) => slice_every_plate(window),
-        Some(every_plate::Press::Send) => every_plate::send_every_plate(window),
+        Some(every_plate::Press::Send) => every_plate::open_send_sheet(window),
         None => {}
     }
 }

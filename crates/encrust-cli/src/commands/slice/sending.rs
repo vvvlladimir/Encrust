@@ -1,12 +1,13 @@
 //! Where each plate of `slice --all-plates --send` goes, every printer reached and asked
-//! before any plate is cut, as the window's Send all (ADR 0499).
+//! before any plate is cut, as the window's Send all; a plate on a printer that takes no
+//! files over the network is written and not sent (ADR 0499).
 
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use core_engine::project::Manifest;
 use printer_link::Wire;
-use printer_profiles::PrinterProfile;
+use printer_profiles::{Connection, PrinterProfile};
 
 use crate::args::JobArgs;
 use crate::commands::{GlobalArgs, printer};
@@ -38,29 +39,51 @@ pub(super) fn destinations(
     let mut taken: Vec<String> = Vec::new();
     let mut to = Vec::with_capacity(plates.len());
     for &plate in plates {
-        let reached = || -> Result<PlateDestination> {
-            let printer = project::machine(manifest, plate, job)?.printer;
-            refuse_unlisted(&printer, asked)?;
-            let taken: Vec<&str> = taken.iter().map(String::as_str).collect();
-            let bound = asked.or(manifest.send_to_of(plate));
-            let machine = printer::machine_for(Some(&printer), bound, &taken)?;
-            let wire = machine.wire()?;
-            let state = printer_link::state(&wire)
-                .with_context(|| format!("cannot ask {} what it is doing", wire.name()))?;
-            if state.busy {
-                bail!("{} is printing", wire.name());
-            }
-            Ok(PlateDestination {
-                plate,
-                address: machine.address,
-                wire,
-            })
+        let printer = project::machine(manifest, plate, job)?.printer;
+        if printer.connection == Connection::None {
+            continue;
+        }
+        refuse_unlisted(&printer, asked)
+            .with_context(|| format!("plate {} cannot go", plate + 1))?;
+        let bound = asked.or(manifest.send_to_of(plate));
+        let taken_now: Vec<&str> = taken.iter().map(String::as_str).collect();
+        let first = reached(&printer, (plate, bound), &taken_now);
+        let tried = printer.machine_for(None, None, &taken_now);
+        let free = || {
+            (printer.machines.iter())
+                .filter(|m| !taken_now.contains(&m.address.trim()))
+                .filter(|m| tried.is_none_or(|tried| tried.address != m.address))
+                .find_map(|m| reached(&printer, (plate, Some(&m.address)), &taken_now).ok())
         };
-        let destination = reached().with_context(|| format!("plate {} cannot go", plate + 1))?;
+        let destination = match (first, bound) {
+            (Err(_), None) if let Some(free) = free() => free,
+            (first, _) => first.with_context(|| format!("plate {} cannot go", plate + 1))?,
+        };
         taken.push(destination.address.clone());
         to.push(destination);
     }
     Ok(to)
+}
+
+/// `plate`'s printer at the machine `bound` names, else the first free one `machine_for`
+/// picks, once it answers and is not printing.
+fn reached(
+    printer: &PrinterProfile,
+    (plate, bound): (u32, Option<&str>),
+    taken: &[&str],
+) -> Result<PlateDestination> {
+    let machine = printer::machine_for(Some(printer), bound, taken)?;
+    let wire = machine.wire()?;
+    let state = printer_link::state(&wire)
+        .with_context(|| format!("cannot ask {} what it is doing", wire.name()))?;
+    if state.busy {
+        bail!("{} is printing", wire.name());
+    }
+    Ok(PlateDestination {
+        plate,
+        address: machine.address,
+        wire,
+    })
 }
 
 /// Refuses a `--send-to` the plate's printer does not list, rather than sending elsewhere.

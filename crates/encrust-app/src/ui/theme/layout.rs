@@ -286,6 +286,20 @@ pub mod tool_rail {
     pub const NAMED_MAX_W: f32 = crate::ui::theme::RAIL_BUTTON_H.max(NAMED_MIN_W);
 }
 
+/// `panels/send_plates.rs`.
+pub mod send_sheet {
+    /// The sheet's width, the room left round it, and its height but the plates.
+    pub const SHEET_W: f32 = 640.0;
+    pub const SCREEN_MARGIN: f32 = 96.0;
+    pub const CHROME_H: f32 = 150.0;
+    /// The most the plates take before they scroll: five rows.
+    pub const ROWS_MAX_H: f32 = 520.0;
+    /// Room between two plates, and between the boxes of one.
+    pub const ROW_GAP: f32 = 8.0;
+    /// The primary's width at the foot.
+    pub const SEND_W: f32 = 200.0;
+}
+
 /// `panels/update_sheet.rs`.
 pub mod update_sheet {
     /// The sheet's width, the room left round it, and the height of what is not the changes.

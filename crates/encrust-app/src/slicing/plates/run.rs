@@ -120,27 +120,35 @@ impl Slicing {
     /// Why a run over every plate cannot start: a slice under way, the front plate's blocker,
     /// or the first plate whose printer or resin is not here or whose supports still grow.
     pub fn every_plate_blocker(&self, scene: &Scene) -> Option<String> {
+        let plates: Vec<u32> = scene.printable_plates().map(|(plate, _)| plate).collect();
+        self.blocker_of_plates(scene, &plates)
+    }
+
+    /// Why a run over `plates` cannot start, as [`Slicing::every_plate_blocker`] says it.
+    pub fn blocker_of_plates(&self, scene: &Scene, plates: &[u32]) -> Option<String> {
         if self.job.is_some() {
             return Some(tr!("menu-slicing-already"));
         }
-        if scene.has_printable(scene.active_plate())
+        if plates.contains(&scene.active_plate())
             && let Some(blocker) = self.blocker(scene)
         {
             return Some(blocker);
         }
         let in_hand = self.plates.bound.as_ref().map(|bound| bound.key);
-        (scene.printable_plates()).find_map(|(plate, entry)| {
-            let reason = match scene.supports_pending(plate) {
-                true => Some(tr!("slicing-supports-growing")),
-                false if in_hand == Some(entry.key) => None,
-                false => self.not_here(&entry.machine()).note(),
-            }?;
-            Some(tr!(
-                "slicing-plate-cannot",
-                number = plate + 1,
-                reason = reason
-            ))
-        })
+        (scene.printable_plates())
+            .filter(|(plate, _)| plates.contains(plate))
+            .find_map(|(plate, entry)| {
+                let reason = match scene.supports_pending(plate) {
+                    true => Some(tr!("slicing-supports-growing")),
+                    false if in_hand == Some(entry.key) => None,
+                    false => self.not_here(&entry.machine()).note(),
+                }?;
+                Some(tr!(
+                    "slicing-plate-cannot",
+                    number = plate + 1,
+                    reason = reason
+                ))
+            })
     }
 
     /// Takes the next plate off the queue and starts it. Answers whether one is running.

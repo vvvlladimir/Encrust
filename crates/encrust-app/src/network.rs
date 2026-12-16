@@ -25,7 +25,7 @@ mod target;
 mod watch;
 pub use reach::{Reach, Trouble};
 pub use scan::PrusaDraft;
-pub use send::{Destination, Landed, is_temporary, temporary_path};
+pub use send::{Destination, Landed, SendSheet, is_temporary, temporary_path};
 use target::resolve;
 pub use target::{Prusa, Target};
 pub use watch::Reading;
@@ -90,6 +90,8 @@ pub struct Network {
     pub hold: bool,
     /// The key of the printer whose sheet is open over the window.
     pub open: Option<String>,
+    /// The Send plates sheet, while it is open.
+    pub send_sheet: Option<SendSheet>,
     pub job: Option<SendJob>,
     /// The plate whose file the running errand uploads.
     uploading: Option<crate::scene::PlateKey>,
@@ -287,7 +289,8 @@ impl Network {
     }
 
     /// Where a plate on `profile` (id `id`) bound to `send_to` goes beside the run's `taken`
-    /// addresses, as `machine_for` picks preferring the last chosen; adds its own (ADR 0499).
+    /// addresses, as `machine_for` picks preferring the last chosen; unbound, the first of
+    /// those that answers and is free. Adds its own to `taken` (ADR 0499).
     pub fn destination_for(
         &self,
         id: &str,
@@ -305,6 +308,30 @@ impl Network {
         let chosen = self.chosen.get(id).map(String::as_str);
         let taken_now: Vec<&str> = taken.iter().map(String::as_str).collect();
         let machine = (profile.machine_for(send_to, chosen, &taken_now)).ok_or_else(none_listed)?;
+        let first = self.reached(profile, machine);
+        let free = (send_to.is_none() && first.is_err())
+            .then(|| {
+                let is_taken = |m: &&NetworkMachine| taken_now.contains(&m.address.trim());
+                (profile.machines.iter())
+                    .filter(|m| !is_taken(m) && m.address != machine.address)
+                    .find_map(|m| Some((m, self.reached(profile, m).ok()?)))
+            })
+            .flatten();
+        let (machine, to) = match free {
+            Some((other, to)) => (other, to),
+            None => (machine, first?),
+        };
+        taken.push(machine.address.clone());
+        Ok(to)
+    }
+
+    /// Where `machine` of `profile` is, once it answers, speaks the profile's tongue and is
+    /// free; else why not.
+    fn reached(
+        &self,
+        profile: &PrinterProfile,
+        machine: &NetworkMachine,
+    ) -> Result<Destination, String> {
         let answering = (self.resolve(machine)).filter(|t| self.reach(t) == Reach::Answered);
         let target = answering
             .ok_or_else(|| tr!("network-not-answering", name = machine.label().to_owned()))?;
@@ -319,7 +346,6 @@ impl Network {
         if let Some(busy) = self.busy_at(&target) {
             return Err(busy);
         }
-        taken.push(machine.address.clone());
         Ok(Destination::of(self, &target))
     }
 

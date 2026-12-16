@@ -802,32 +802,100 @@ fn a_model_longer_than_the_plate_is_turned_onto_it_by_arrange() {
     assert!(output.status.success(), "{}", stderr(&output));
 }
 
+/// The project's panel speaking SDCP and listing no printer on the network.
+fn networked_panel(name: &str) -> PathBuf {
+    let panel = project_fixture().with_file_name("project-panel.toml");
+    let text = std::fs::read_to_string(panel).expect("a fixture");
+    let path = output_file(&format!("{name}-panel.toml"));
+    std::fs::write(&path, format!("connection = \"sdcp\"\n{text}")).expect("writable");
+    path
+}
+
+/// The files `--all-plates` writes beside `out` for the two-plate project.
+fn plate_outputs(out: &Path, name: &str) -> [PathBuf; 2] {
+    ["plate-1", "small-parts"]
+        .map(|plate| out.with_file_name(format!("encrust-cli-out-{name}-{plate}.goo")))
+}
+
 #[test]
 fn send_cuts_nothing_unless_every_plate_can_go() {
     let project = two_plate_project("plates-send");
     let out = output_file("plates-send.goo");
-    let written =
-        |plate: &str| out.with_file_name(format!("encrust-cli-out-plates-send-{plate}.goo"));
-    for plate in ["plate-1", "small-parts"] {
-        let _ = std::fs::remove_file(written(plate));
+    let written = plate_outputs(&out, "plates-send");
+    for file in &written {
+        let _ = std::fs::remove_file(file);
     }
-    let output = slice_project(
-        &project,
-        &["--all-plates", "--send", "-o", out.to_str().unwrap()],
-    );
+    let panel = networked_panel("plates-send");
+    let resin = test_resin();
+    let output = slice(&[
+        project.to_str().unwrap(),
+        "--profile",
+        panel.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--all-plates",
+        "--send",
+        "-o",
+        out.to_str().unwrap(),
+    ]);
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     let error = stderr(&output);
     assert!(
         error.contains("plate 1 cannot go"),
-        "the panel takes no file over the network: {error}"
+        "no printer listed: {error}"
     );
-    for plate in ["plate-1", "small-parts"] {
-        assert!(
-            !written(plate).exists(),
-            "{} was not cut",
-            written(plate).display()
-        );
+    for file in &written {
+        assert!(!file.exists(), "{} was not cut", file.display());
     }
+}
+
+#[test]
+fn a_plate_on_a_printer_with_no_network_is_written_and_not_sent() {
+    let project = two_plate_project("plates-send-usb");
+    let out = output_file("plates-send-usb.goo");
+    let output = slice_project(
+        &project,
+        &[
+            "--all-plates",
+            "--send",
+            "-o",
+            out.to_str().unwrap(),
+            "--json",
+        ],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    for file in plate_outputs(&out, "plates-send-usb") {
+        assert!(file.exists(), "{} was written", file.display());
+    }
+    let plates = json(&output)["plates"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        plates.iter().all(|plate| plate["sent"].is_null()),
+        "nothing sent"
+    );
+}
+
+#[test]
+fn a_plate_skipped_is_left_out_of_all_plates() {
+    let project = two_plate_project("plates-skipped");
+    let out = output_file("plates-skipped.goo");
+    let [first, second] = plate_outputs(&out, "plates-skipped");
+    let _ = std::fs::remove_file(&second);
+    let output = slice_project(
+        &project,
+        &[
+            "--all-plates",
+            "--skip-plate",
+            "2",
+            "-o",
+            out.to_str().unwrap(),
+        ],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(first.exists(), "plate 1 is cut");
+    assert!(!second.exists(), "plate 2 is left out");
 }
 
 #[test]

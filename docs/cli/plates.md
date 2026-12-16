@@ -86,6 +86,10 @@ plate to the printer on the network its project names for it, else to a machine 
 profile lists that no other plate of the run takes, and `--start` starts it; `--send-to
 ADDRESS` names one listed machine where the run sends a single plate, and is refused for
 several; with `--plate N --project-out` it records the address on that plate (ADR 0499).
+A plate not bound to a machine goes past one that is silent or printing to the next free one;
+a plate on a printer that takes no files over the network is written and not sent, and
+`--skip-plate N`, repeated as needed, leaves plate N out of the run, as a plate switched off
+in the window's Send plates.
 Several projects given to `--all-plates` are laid a plate to each printer and resin their
 saved plates name, the projects on one machine sharing its plate, spread over it with
 `--arrange`; a `--printer` for the run is refused. As in the window, nothing is cut unless every

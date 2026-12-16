@@ -2035,7 +2035,32 @@ slice-all = Slice all { $count } plates to .{ $extension }
 # Plates on printers writing different containers: each file takes its printer's own.
 slice-all-files = Slice all { $count } plates
 # Each plate goes to the printer on the network it prints on.
-slice-send-all = Send all { $count } plates
+slice-send-all = Send all { $count } plates…
+# The Send plates sheet: where each plate goes before Send all starts.
+send-plates-title = Send plates
+# A plate's row: its name and how many models it holds.
+send-plates-plate = { $name } · { $count ->
+        [one] 1 model
+       *[other] { $count } models
+    }
+# The resin box of a plate whose printer has no resin set up.
+send-plates-no-resin = Pick a resin
+# The run picks the first machine of the plate's printer that no other plate takes.
+send-plates-first-free = First free
+# A plate whose printer takes files only on a drive, not over the network.
+send-plates-no-network = No network
+send-plates-summary = { $count } of { $total } plates to { $printers ->
+        [one] 1 printer
+       *[other] { $printers } printers
+    }
+send-plates-send = Send { $count ->
+        [one] 1 plate
+       *[other] { $count } plates
+    }
+# The foot of the Send plates sheet while no plate has a printer to go to yet.
+send-plates-count = { $count } of { $total } plates
+# Why Send cannot start: every plate is switched off.
+send-plates-none = Switch on a plate to send
 slice-every-tooltip = All plates with a model: { $count }
 slice-send = Slice and send
 # The send primary once the plate as it stands is sliced: the file goes as it is, not sliced twice.

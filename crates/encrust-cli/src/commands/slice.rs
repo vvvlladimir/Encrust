@@ -41,6 +41,11 @@ pub struct SliceCommand {
     #[arg(long, requires = "send")]
     pub start: bool,
 
+    /// Leave plate N, counted from one, out of --all-plates, as a plate switched off in the
+    /// window's Send plates; repeat it for more.
+    #[arg(long = "skip-plate", value_name = "N", requires = "all_plates")]
+    pub skip_plates: Vec<u32>,
+
     #[command(flatten)]
     pub job: JobArgs,
 }
@@ -120,7 +125,8 @@ impl SliceCommand {
         let (path, opened) = self.every_plate_project()?;
         let opened = project::updated((opened, None), &self.job)?;
         let (project, _) = self.job.edits.applied(opened)?;
-        let plates = project::printable_plates(&project.manifest);
+        let mut plates = project::printable_plates(&project.manifest);
+        plates.retain(|(plate, _)| !self.skip_plates.contains(&(plate + 1)));
         if plates.is_empty() {
             bail!("{} holds nothing to print", path.display());
         }

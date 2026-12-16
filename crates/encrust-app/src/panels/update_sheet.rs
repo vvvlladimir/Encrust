@@ -1,5 +1,5 @@
 //! The sheet that carries an update through: what the release brings, then its download,
-//! signature check and install. See `docs/design/ui-screens.md`, Update.
+//! signature check and install. See `docs/design/ui-screens/windows.md`, Update.
 
 use egui::{Align, Layout, ScrollArea, Ui};
 

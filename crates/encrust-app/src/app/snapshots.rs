@@ -208,6 +208,15 @@ fn the_printers_on_the_network() {
     cube.supports
         .add(core_geometry::Vec3::new(10.0, 10.0, 0.0), placed, 0);
     results.extend(picture("plate_send_every_off", every_off));
+    let mut sheet = on_the_network(&[bench_a, bench_b]);
+    crate::profiles::follow_plate(&mut sheet.window());
+    sheet.doc.scene.duplicate_plate(0);
+    sheet.doc.scene.duplicate_plate(0);
+    let usb = (Some("elegoo-mars-3-pro".to_owned()), None);
+    sheet.doc.scene.set_plate_machine(2, usb);
+    sheet.doc.scene.show_plate(0);
+    sheet.machine.network.send_sheet = Some(crate::network::SendSheet::default());
+    results.extend(picture("send_plates", sheet));
     let mut landed = on_the_network(&[bench_b]);
     let plate = landed.doc.scene.active_key();
     let file = "Cube.goo".to_owned();

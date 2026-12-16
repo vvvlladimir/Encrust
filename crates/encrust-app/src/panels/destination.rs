@@ -33,8 +33,11 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     ui.add_space(theme::ITEM_GAP);
     match chosen {
         Some(Chosen::Pick(address)) => {
-            let scene = &mut window.doc.scene;
-            scene.set_plate_send_to(scene.active_plate(), Some(address.clone()));
+            let doc = &mut *window.doc;
+            let before = doc.scene.plates().to_vec();
+            doc.scene
+                .set_plate_send_to(doc.scene.active_plate(), Some(address.clone()));
+            doc.history.record_machines(before);
             window.machine.network.choose(address);
         }
         Some(Chosen::Open(key)) => window.machine.network.open = Some(key),

@@ -249,7 +249,7 @@ fn every_plate_items(ui: &mut egui::Ui, window: &mut Window) {
     let send = tr!("slice-send-all", count = offer.count);
     let row = MenuRow::new(Some(icon::NETWORK), &send).unless(send_blocker.as_deref());
     if clicked(ui, &row) {
-        crate::panels::send_every_plate(window);
+        crate::panels::open_send_sheet(window);
     }
 }
 

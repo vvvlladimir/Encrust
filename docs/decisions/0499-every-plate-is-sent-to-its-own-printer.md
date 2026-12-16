@@ -19,8 +19,8 @@ Start print away from the first. Slice all was only in the File menu.
   the machines its printer profile lists, `None` for the one last chosen for that profile.
   A new field with a default in format 9 (ADR 0498). Picking a printer on
   the card writes it on the plate in front, a plate brought to the front binds it, and a
-  plate moved to another printer drops it. Like a printer, it is a choice and no edit:
-  undo leaves it.
+  plate moved to another printer drops it. Like a plate's printer it is one undo step
+  (ADR 0498).
 - **Where a file goes is fixed when it is asked for.** Slice and send, Prepare's save step
   and Send all keep a `network::Destination` (name, key, wire) with the stack being cut. The
   window sends the written file there, whichever plate is in front then.
@@ -30,21 +30,26 @@ Start print away from the first. Slice all was only in the File menu.
   Send (ADR 0497).
 - **Uploads wait their turn.** One errand runs at a time; files asked for meanwhile queue,
   each with its destination. Failures are reported together once the queue is empty.
-- **Send all, from the card and the File menu.** From two plates holding a model, a caret
-  on the card's primary opens *Slice all N plates* and, where some plate prints on a
-  networked printer, *Send all N plates*. Send all cuts each plate on its own machine into
-  the temporary directory and sends it to its own printer. A plate not bound takes, by
+- **Send all, from the card and the File menu, through a sheet.** From two plates holding a
+  model, a caret on the card's primary opens *Slice all N plates* and, where some plate prints
+  on a networked printer, *Send all N plates…*, which opens the Send plates sheet: a row a
+  plate, where its printer, resin and machine are changed in place and a plate is switched
+  off for the run. A plate on a printer that takes no files over the network is listed off
+  and held, never holding the rest back. Send cuts each plate switched on on its own machine
+  into the temporary directory and sends it to its own printer. A plate not bound takes, by
   `PrinterProfile::machine_for`, the machine last chosen, else the first its profile lists that
-  no other plate of the run takes. It starts only when every plate can go: each printer is the
-  user's, found, answering, speaking its protocol and not printing. Otherwise it says which
-  plate and why, and nothing is cut.
+  no other plate of the run takes, and past one that is silent or printing the next that is
+  free. It starts only when every plate switched on can go: each printer is the user's,
+  found, answering, speaking its protocol and not printing. Otherwise its row says why, and
+  nothing is cut.
 - **Every-plate runs check all plates first.** Slice all refuses before cutting anything
   when a plate's printer or resin is not here, its supports still grow, or its own machine
   refuses its panel (no resin, bands or adaptive layers it cannot read). Each file is
   named with its own plate's printer, resin and layer height. It is written in the container
   picked for that plate while it was in front, where its printer reads that container.
 - **The command line.** `slice --all-plates --send [--start]` picks each plate's machine by
-  the same rule, or `--send-to ADDRESS` where one plate goes, and like the window cuts nothing unless every
+  the same rule, writes and does not send a plate on a printer with no network,
+  `--skip-plate N` leaves a plate out as one switched off, or `--send-to ADDRESS` where one plate goes, and like the window cuts nothing unless every
   printer answers and is free. An upload that fails is named at the end and the run exits 1.
   `--send-to` with `--project-out` records the address on the plate. MCP jobs are one plate
   each and take nothing new.

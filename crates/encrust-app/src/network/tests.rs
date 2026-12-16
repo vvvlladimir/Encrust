@@ -533,6 +533,43 @@ fn a_bound_printer_in_the_middle_of_a_print_holds_the_send_back() {
     assert_eq!(network.busy(), None);
 }
 
+/// A plate bound to no machine goes to the first free one, past one printing; one bound to
+/// the printing machine waits for it.
+#[test]
+fn an_unbound_plate_goes_past_a_printing_machine_to_a_free_one() {
+    let mut network = Network {
+        printers: vec![at(42, a_printer("aa")), at(43, a_printer("bb"))],
+        ..Network::default()
+    };
+    let machines = [("192.168.1.42", Some("aa")), ("192.168.1.43", Some("bb"))];
+    listing(&mut network, Connection::Sdcp, &machines);
+    network.hear("sdcp:aa", Reading::State(printing("dragon.goo")));
+    network.hear(
+        "sdcp:bb",
+        Reading::State(State {
+            state: "idle".to_owned(),
+            ..State::default()
+        }),
+    );
+    let profile = PrinterProfile {
+        connection: Connection::Sdcp,
+        machines: (machines.iter())
+            .map(|(address, board)| NetworkMachine {
+                name: String::new(),
+                address: (*address).to_owned(),
+                board: board.map(str::to_owned),
+            })
+            .collect(),
+        ..PrinterProfile::default()
+    };
+    let mut taken = Vec::new();
+    let to = network.destination_for("saturn", &profile, None, &mut taken);
+    assert_eq!(to.map(|to| to.key).as_deref(), Ok("sdcp:bb"));
+    assert_eq!(taken, ["192.168.1.43"]);
+    let bound = network.destination_for("saturn", &profile, Some("192.168.1.42"), &mut Vec::new());
+    assert!(bound.is_err(), "the machine asked for is printing");
+}
+
 /// The dot follows the watch once it has heard anything, rather than a scan that may
 /// be half a minute old.
 #[test]
