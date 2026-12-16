@@ -1,13 +1,13 @@
-//! Every plate holding a model at once, from the plate card's square and the File menu: each
+//! Every plate holding a model at once, from the plate card's caret and the File menu: each
 //! sliced into a file of its own, or sent to its own printer (ADR 0498, 0499).
 
 use crate::file_name::{file_name, plate_stems};
 use crate::i18n::tr;
 use crate::network::{Destination, temporary_path};
 use crate::panels::Window;
-use crate::ui::{MENU_W, MenuRow, companion_square, icon, menu_row, menu_style, popup_menu, theme};
+use crate::ui::{MENU_W, MenuRow, icon, menu_row, menu_style, popup_menu};
 
-/// What the every-plate square offers: how many plates, and why each run cannot start.
+/// What the every-plate caret offers: how many plates, and why each run cannot start.
 pub struct Offer {
     pub(in crate::panels) count: usize,
     pub(in crate::panels) slice_blocker: Option<String>,
@@ -15,13 +15,13 @@ pub struct Offer {
     pub(in crate::panels) send_blocker: Option<Option<String>>,
 }
 
-/// Which run the square's menu was pressed for.
+/// Which run the caret's menu was pressed for.
 pub enum Press {
     Slice,
     Send,
 }
 
-/// What the square offers, `None` below two plates holding a model.
+/// What the caret offers, `None` below two plates holding a model.
 pub fn offer(window: &Window) -> Option<Offer> {
     let scene = &window.doc.scene;
     let count = scene.printable_plates().count();
@@ -58,12 +58,14 @@ fn any_plate_sends(window: &Window) -> bool {
     })
 }
 
-/// The square beside the plate card's primary, and the menu it opens.
-pub fn square(ui: &mut egui::Ui, offer: &Offer) -> Option<Press> {
-    let tip = tr!("slice-every-tooltip", count = offer.count);
-    let response = companion_square(ui, icon::ALL_PLATES, &tip, theme::PRIMARY_H, true);
-    let response = response.on_hover_text(&tip);
-    popup_menu(&response)
+/// What the primary's caret says on hover.
+pub fn tip(offer: &Offer) -> String {
+    tr!("slice-every-tooltip", count = offer.count)
+}
+
+/// The menu the primary's caret opens: Slice all, and Send all where a plate sends.
+pub fn menu(caret: &egui::Response, offer: &Offer) -> Option<Press> {
+    popup_menu(caret)
         .style(menu_style)
         .width(MENU_W)
         .show(|ui| {

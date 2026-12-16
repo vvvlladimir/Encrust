@@ -360,28 +360,42 @@ fn bands_of(ranges: &[ExposureRange]) -> Vec<ExposureBand> {
 /// stencil decides which of their fragments survive, so the quad only has to be big
 /// enough, never exact.
 fn cap_quad(scene: &Scene, plate: &BuildPlate, height_mm: Scalar) -> Vec<LineVertex> {
-    let (mut min_x, mut min_y) = (0.0_f32, 0.0_f32);
-    let (mut max_x, mut max_y) = (plate.x_mm, plate.y_mm);
+    let (mut low, mut high) = (Vec2::ZERO, Vec2::new(plate.x_mm, plate.y_mm));
     if let Some(bounds) = scene.world_bounds() {
-        min_x = min_x.min(bounds.mins.x);
-        min_y = min_y.min(bounds.mins.y);
-        max_x = max_x.max(bounds.maxs.x);
-        max_y = max_y.max(bounds.maxs.y);
+        low = low.min(bounds.mins.truncate());
+        high = high.max(bounds.maxs.truncate());
     }
-    let corner = |x: f32, y: f32| {
-        LineVertex::new(
-            Vec3::new(x - CAP_MARGIN_MM, y - CAP_MARGIN_MM, height_mm),
-            theme::scene().section_cap,
-        )
+    quad_at(low, high, height_mm)
+}
+
+/// `cap`, a cap quad at its own height, grown to cover `low..high` too; none stays none.
+fn cap_over(cap: &[LineVertex], (low, high): (Vec2, Vec2)) -> Vec<LineVertex> {
+    let Some(first) = cap.first() else {
+        return Vec::new();
     };
-    let (right, top) = (max_x + 2.0 * CAP_MARGIN_MM, max_y + 2.0 * CAP_MARGIN_MM);
+    let margin = Vec2::splat(CAP_MARGIN_MM);
+    let corners = cap.iter().map(|v| Vec2::new(v.position[0], v.position[1]));
+    let (low, high) = corners.fold((low, high), |(low, high), at| {
+        (low.min(at + margin), high.max(at - margin))
+    });
+    quad_at(low, high, first.position[2])
+}
+
+/// Two triangles over `low..high` at `height_mm`, `CAP_MARGIN_MM` past it on every side.
+fn quad_at(low: Vec2, high: Vec2, height_mm: Scalar) -> Vec<LineVertex> {
+    let corner =
+        |x: f32, y: f32| LineVertex::new(Vec3::new(x, y, height_mm), theme::scene().section_cap);
+    let (low, high) = (
+        low - Vec2::splat(CAP_MARGIN_MM),
+        high + Vec2::splat(CAP_MARGIN_MM),
+    );
     vec![
-        corner(min_x, min_y),
-        corner(right, min_y),
-        corner(right, top),
-        corner(min_x, min_y),
-        corner(right, top),
-        corner(min_x, top),
+        corner(low.x, low.y),
+        corner(high.x, low.y),
+        corner(high.x, high.y),
+        corner(low.x, low.y),
+        corner(high.x, high.y),
+        corner(low.x, high.y),
     ]
 }
 

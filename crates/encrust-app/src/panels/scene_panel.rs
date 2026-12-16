@@ -16,8 +16,8 @@ use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::shortcuts::{self, Action};
 use crate::ui::theme::layout::scene_panel::{HEADER_H, PLATES_MARGIN, POPUP_W};
 use crate::ui::{
-    Inline, body_and_foot, count_row, empty_state, hairline, heading, icon, inline_button,
-    secondary_button, small_icon_button, theme, tone,
+    Inline, MENU_W, MenuRow, body_and_foot, count_row, empty_state, hairline, heading, icon,
+    inline_button, menu_row, menu_sub, secondary_button, small_icon_button, theme, tone,
 };
 use crate::ui::{ModelRow, model_row, name_line};
 
@@ -379,23 +379,23 @@ fn row_menu(
 ) -> Option<Clicked> {
     let mut clicked = None;
     crate::ui::context_menu(response, |ui| {
-        if !object.summary.is_sound() && ui.button(tr!("notice-repair")).clicked() {
+        ui.set_width(MENU_W);
+        let repair = tr!("notice-repair");
+        let row = MenuRow::new(Some(icon::REPAIR), &repair);
+        if !object.summary.is_sound() && menu_row(ui, &row).clicked() {
             clicked = Some(Clicked::Repair);
             ui.close();
         }
-        ui.add_enabled_ui(plates.len() > 1, |ui| {
-            crate::ui::menu_button(ui, tr!("menu-move-to-plate"), |ui| {
-                for (index, name) in plates.iter().enumerate() {
-                    let plate = index as u32;
-                    if ui
-                        .add_enabled(plate != active, egui::Button::new(name))
-                        .clicked()
-                    {
-                        clicked = Some(Clicked::MoveTo(plate));
-                        ui.close();
-                    }
+        let move_to = tr!("menu-move-to-plate");
+        let row = MenuRow::new(Some(icon::MOVE_TO_PLATE), &move_to).enabled(plates.len() > 1);
+        menu_sub(ui, &row, |ui| {
+            for (plate, name) in (0u32..).zip(plates) {
+                let here = plate == active;
+                if menu_row(ui, &MenuRow::new(None, name).ticked(here).enabled(!here)).clicked() {
+                    clicked = Some(Clicked::MoveTo(plate));
+                    ui.close();
                 }
-            });
+            }
         });
     });
     clicked

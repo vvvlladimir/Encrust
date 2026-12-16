@@ -113,7 +113,7 @@ encrypted profile, and a bundle of several materials in one file, cannot be read
   switch plates while it is sliced.
 - **A printer for each plate.** The printer picked on the card is remembered by the plate in
   front and saved with the project, so two plates on two printers of one model go each to
-  its own. **Send all N plates**, from the square beside the card's button or the File menu,
+  its own. **Send all N plates**, from the arrow on the card's button or the File menu,
   slices every plate on its own printer and resin and sends each to its own machine, one
   upload after another; plates not given a printer take the listed ones in turn. It starts only when every plate can go, and otherwise names the
   plate and why. Each plate keeps its Start print and its sliced file for Send.

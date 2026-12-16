@@ -32,6 +32,13 @@ impl ViewportCallback {
         }
         self.models.extend(draws.models);
         self.solids.extend(draws.solids);
+        // The cut is capped over every plate, so a model beside it is filled where it is cut.
+        for plate in beside {
+            let bounds = plate.bounds();
+            let area = (bounds.mins.truncate(), bounds.maxs.truncate());
+            self.cap = super::cap_over(&self.cap, area);
+            self.bottom_cap = super::cap_over(&self.bottom_cap, area);
+        }
         self
     }
 }
@@ -119,10 +126,7 @@ impl Draws {
             ModelInstance::new(placed, colour, NOT_MARKED).beside(index),
         ));
         if object.summary.is_sound() {
-            self.solids.push(ModelDraw::whole(
-                shown,
-                ModelInstance::new(placed, theme::scene().section_cap, NOT_MARKED),
-            ));
+            self.solid(shown, placed);
         }
         let shift = moved_by(object.supports.drawn_shift(object.transform), offset);
         let raft = object.raft_shown();
@@ -130,6 +134,7 @@ impl Draws {
             if !shaded.mesh.is_empty() {
                 let instance = ModelInstance::new(shift, colour, NOT_MARKED).beside(index);
                 self.models.push(ModelDraw::smooth(shaded, instance));
+                self.solid(Arc::clone(&shaded.mesh), shift);
             }
         }
     }

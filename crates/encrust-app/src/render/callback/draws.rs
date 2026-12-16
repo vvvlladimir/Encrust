@@ -339,7 +339,7 @@ impl Draws {
     }
 
     /// Counted into the stencil for the section cap, never drawn.
-    fn solid(&mut self, mesh: Arc<Mesh>, transform: Transform) {
+    pub(super) fn solid(&mut self, mesh: Arc<Mesh>, transform: Transform) {
         self.solids.push(ModelDraw::whole(
             mesh,
             ModelInstance::new(transform, theme::scene().section_cap, NOT_MARKED),

@@ -190,8 +190,8 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   same call. A model with nothing to stand on is not copied: the notice says so.
   A copy is cut and hollowed once, not once per copy.
 - **Several plates in one project.** Move models between plates, duplicate a plate, slice
-  one plate or all of them at once: **Slice all N plates** in the File menu, or the square
-  beside the plate card's button once two plates hold a model.
+  one plate or all of them at once: **Slice all N plates** in the File menu, or the arrow
+  at the right of the plate card's button once two plates hold a model.
 - **A printer and resin for each plate.** The printer and resin picked are the ones of the
   plate in front; switching plates brings each plate's own, and a new plate takes those of
   the plate in front. Hovering over a plate's number shows its machine; its right-click menu

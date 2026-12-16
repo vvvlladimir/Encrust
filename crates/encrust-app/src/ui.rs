@@ -36,9 +36,9 @@ pub use widgets::{
     palette_dialog, picker_row, picture_square, primary_button, primary_with_companion,
     progress_bar, progress_bar_of, quiet_button, quiet_square, rail_button, readings, rename_box,
     row_name, search_button, secondary_button, section, section_with_action, section_with_actions,
-    section_with_switch, spinner, start_rename, subheading, subheading_with_switch, summary_button,
-    swatch, switch, switch_with_toggle, text_area, text_block, text_box, text_row, toggle_button,
-    tone, unit_field, vertical_hairline, zone_button,
+    section_with_switch, spinner, split_primary, start_rename, subheading, subheading_with_switch,
+    summary_button, swatch, switch, switch_with_toggle, text_area, text_block, text_box, text_row,
+    toggle_button, tone, unit_field, vertical_hairline, zone_button,
 };
 pub use widgets::{ChainAction, ChainStep, chain_drop_mark, chain_ghost, chain_seam, chain_step};
 pub use widgets::{ChipPart, chip_text_w, name_line, paint_chip, row_mark};

@@ -12,7 +12,7 @@ use crate::network::{Reach, temporary_path};
 use crate::panels::{Window, destination};
 use crate::scene::PlateKey;
 use crate::state::Machine;
-use crate::ui::{companion_square, icon, primary_button, theme};
+use crate::ui::{companion_square, icon, primary_button, split_primary, theme};
 
 mod every_plate;
 
@@ -102,45 +102,70 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     }
 }
 
-/// The card's primary, Slice to a file's square (`label`, `tip`) where the primary sends, and
-/// the every-plate square; answers what was pressed (`docs/design/ui-screens.md`).
+/// The card's primary, its caret opening the every-plate runs from two plates holding a model,
+/// and Slice to a file's square (`label`, `tip`) where the primary sends; answers what was
+/// pressed (`docs/design/ui-screens.md`).
 fn action_row(
     ui: &mut egui::Ui,
     (slot, every): (Option<&SendSlot>, Option<&every_plate::Offer>),
     (free, blocker): (bool, Option<&str>),
     (label, tip): (&str, &str),
 ) -> (Option<Press>, Option<every_plate::Press>) {
-    let squares = usize::from(slot.is_some()) + usize::from(every.is_some());
+    let face = match slot {
+        Some(slot) => send_face(slot, free, blocker),
+        None => Face {
+            label: label.to_owned(),
+            hover: tip.to_owned(),
+            enabled: free,
+            press: Press::Slice(Via::File),
+        },
+    };
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = theme::BUTTON_GAP;
-        let room = squares as f32 * (theme::PRIMARY_H + theme::BUTTON_GAP);
+        let room = f32::from(u8::from(slot.is_some())) * (theme::PRIMARY_H + theme::BUTTON_GAP);
         let width = (ui.available_width() - room).max(0.0);
-        let primary = ui
-            .allocate_ui(egui::vec2(width, theme::PRIMARY_H), |ui| match slot {
-                Some(slot) => send_button(ui, slot, free, blocker),
-                None => primary_button(ui, label, free)
-                    .on_hover_text(tip)
-                    .clicked()
-                    .then_some(Press::Slice(Via::File)),
+        let (primary, every) = ui
+            .allocate_ui(egui::vec2(width, theme::PRIMARY_H), |ui| {
+                primary_part(ui, &face, every)
             })
             .inner;
         let file = slot.is_some()
-            && companion_square(ui, icon::SLICE_TO_FILE, label, theme::PRIMARY_H, free)
-                .on_hover_text(tip)
-                .clicked();
-        let every = every.and_then(|offer| every_plate::square(ui, offer));
+            && companion_square(ui, icon::SLICE_TO_FILE, tip, theme::PRIMARY_H, free).clicked();
+        let primary = primary.then_some(face.press);
         (primary.or(file.then_some(Press::Slice(Via::File))), every)
     })
     .inner
 }
 
-/// Slice and send, Send a file already sliced, or Start print once the file has landed.
-fn send_button(
+/// The primary as `face` says, split with the every-plate caret where `every` is offered;
+/// answers whether the primary was pressed, and what the caret's menu was.
+fn primary_part(
     ui: &mut egui::Ui,
-    slot: &SendSlot,
-    free: bool,
-    blocker: Option<&str>,
-) -> Option<Press> {
+    face: &Face,
+    every: Option<&every_plate::Offer>,
+) -> (bool, Option<every_plate::Press>) {
+    let Some(offer) = every else {
+        let pressed = primary_button(ui, &face.label, face.enabled)
+            .on_hover_text(&face.hover)
+            .clicked();
+        return (pressed, None);
+    };
+    let tip = every_plate::tip(offer);
+    let (main, menu) = split_primary(ui, (&face.label, face.enabled), (&tip, true));
+    let pressed = main.on_hover_text(&face.hover).clicked();
+    (pressed, every_plate::menu(&menu, offer))
+}
+
+/// What the primary says and does: its words, its tooltip, whether it can be pressed.
+struct Face {
+    label: String,
+    hover: String,
+    enabled: bool,
+    press: Press,
+}
+
+/// Slice and send, Send a file already sliced, or Start print once the file has landed.
+fn send_face(slot: &SendSlot, free: bool, blocker: Option<&str>) -> Face {
     let (label, tooltip, enabled, press) = match slot.step {
         SendStep::Start => (
             tr!("slice-start-print"),
@@ -162,14 +187,16 @@ fn send_button(
         ),
     };
     let hover = match slot.step {
-        SendStep::Offer => blocker.unwrap_or(&tooltip),
-        SendStep::Running => slot.running.as_deref().unwrap_or(&tooltip),
-        SendStep::Resend | SendStep::Start => &tooltip,
+        SendStep::Offer => blocker.map_or(tooltip, str::to_owned),
+        SendStep::Running => slot.running.clone().unwrap_or(tooltip),
+        SendStep::Resend | SendStep::Start => tooltip,
     };
-    primary_button(ui, &label, enabled)
-        .on_hover_text(hover)
-        .clicked()
-        .then_some(press)
+    Face {
+        label,
+        hover,
+        enabled,
+        press,
+    }
 }
 
 /// What the plate's card offers the bound machine, and how far that errand has gone.

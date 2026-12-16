@@ -2,7 +2,10 @@ use crate::i18n::tr;
 use crate::scene::{ObjectId, Scene, ScenePlate};
 use crate::shortcuts::{self, Action};
 use crate::ui::theme;
-use crate::ui::{icon, numbered_square, small_icon_button, small_icon_toggle};
+use crate::ui::{
+    MENU_W, MenuRow, icon, menu_row, menu_rule, numbered_square, small_icon_button,
+    small_icon_toggle,
+};
 
 /// What the plate row asked of the window beyond the scene it changed.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -157,37 +160,44 @@ fn square(
     asked.or_else(|| response.clicked().then_some(Asked::Show))
 }
 
-/// What a right click on a plate offers.
+/// What a right click on a plate offers, in the rows of the window's menus.
 fn menu(response: &egui::Response, place: Place) -> Option<Asked> {
     let mut asked = None;
     crate::ui::context_menu(response, |ui| {
-        if ui.button(tr!("action-duplicate")).clicked() {
-            asked = Some(Asked::Duplicate);
-            ui.close();
+        ui.set_width(MENU_W);
+        let duplicate = tr!("action-duplicate");
+        let gather = tr!("plates-gather");
+        let share = tr!("plates-share-machine");
+        let remove = tr!("plates-remove");
+        let rows = [
+            (icon::DUPLICATE, &duplicate, true, Asked::Duplicate),
+            (
+                icon::MOVE_TO_PLATE,
+                &gather,
+                place.picked && !place.active,
+                Asked::Gather,
+            ),
+            (icon::PRINTER, &share, place.differ, Asked::Share),
+        ];
+        for (glyph, name, enabled, what) in rows {
+            asked = asked.take().or(pressed(
+                ui,
+                &MenuRow::new(Some(glyph), name).enabled(enabled),
+                what,
+            ));
         }
-        let gather = place.picked && !place.active;
-        if ui
-            .add_enabled(gather, egui::Button::new(tr!("plates-gather")))
-            .clicked()
-        {
-            asked = Some(Asked::Gather);
-            ui.close();
-        }
-        if ui
-            .add_enabled(place.differ, egui::Button::new(tr!("plates-share-machine")))
-            .clicked()
-        {
-            asked = Some(Asked::Share);
-            ui.close();
-        }
-        ui.separator();
-        if ui
-            .add_enabled(place.many, egui::Button::new(tr!("plates-remove")))
-            .clicked()
-        {
-            asked = Some(Asked::Remove);
-            ui.close();
-        }
+        menu_rule(ui);
+        let row = MenuRow::new(Some(icon::REMOVE), &remove).enabled(place.many);
+        asked = asked.take().or(pressed(ui, &row, Asked::Remove));
     });
     asked
+}
+
+/// `what` where `row` was pressed, the menu then closed.
+fn pressed(ui: &mut egui::Ui, row: &MenuRow<'_>, what: Asked) -> Option<Asked> {
+    let pressed = menu_row(ui, row).clicked();
+    if pressed {
+        ui.close();
+    }
+    pressed.then_some(what)
 }

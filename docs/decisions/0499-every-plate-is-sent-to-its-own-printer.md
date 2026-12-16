@@ -30,8 +30,8 @@ Start print away from the first. Slice all was only in the File menu.
   Send (ADR 0497).
 - **Uploads wait their turn.** One errand runs at a time; files asked for meanwhile queue,
   each with its destination. Failures are reported together once the queue is empty.
-- **Send all, from the card and the File menu.** From two plates holding a model, a square
-  beside the card's primary opens *Slice all N plates* and, where some plate prints on a
+- **Send all, from the card and the File menu.** From two plates holding a model, a caret
+  on the card's primary opens *Slice all N plates* and, where some plate prints on a
   networked printer, *Send all N plates*. Send all cuts each plate on its own machine into
   the temporary directory and sends it to its own printer. A plate not bound takes, by
   `PrinterProfile::machine_for`, the machine last chosen, else the first its profile lists that

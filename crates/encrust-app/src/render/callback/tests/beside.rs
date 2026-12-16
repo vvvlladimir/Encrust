@@ -58,3 +58,53 @@ fn a_model_beside_is_marked_against_its_own_plates_volume() {
         "the model is held to the first volume beside"
     );
 }
+
+#[test]
+fn a_cut_is_capped_over_the_plates_beside_too() {
+    let scene = a_closed_box();
+    let front = BuildPlate::default();
+    let build = BuildPlate {
+        x_mm: 100.0,
+        y_mm: 60.0,
+        ..BuildPlate::default()
+    };
+    let offset = Vec3::new(400.0, 300.0, 0.0);
+    let beside = [Beside {
+        plate: 1,
+        offset,
+        build,
+    }];
+
+    let frame = ViewportCallback::new(
+        &scene,
+        &front,
+        &OrbitCamera::framing_plate(&front),
+        ViewOptions::default(),
+        Shading {
+            section_mm: Some(5.0),
+            ..Shading::default()
+        },
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 100.0)),
+    )
+    .beside(&scene, &beside, None);
+
+    let reach = |axis: usize| {
+        (frame.cap.iter())
+            .map(|corner| corner.position[axis])
+            .fold(f32::MIN, f32::max)
+    };
+    assert!(
+        reach(0) >= 500.0,
+        "the cap reaches x = 500 mm, got {}",
+        reach(0)
+    );
+    assert!(
+        reach(1) >= 360.0,
+        "the cap reaches y = 360 mm, got {}",
+        reach(1)
+    );
+    assert!(
+        frame.bottom_cap.is_empty(),
+        "no cut from below, no cap for it"
+    );
+}

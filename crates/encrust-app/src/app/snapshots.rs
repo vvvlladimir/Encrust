@@ -14,6 +14,7 @@ use crate::workspace::Tool;
 
 mod network;
 mod notices;
+mod plates;
 mod tools;
 
 use network::{board, listed, on_the_network};
