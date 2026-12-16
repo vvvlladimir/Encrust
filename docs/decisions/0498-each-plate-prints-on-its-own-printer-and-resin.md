@@ -13,12 +13,11 @@ and some users want every plate in view to move parts between them.
 
 ## Decision
 
-- **The plate is a record.** `.encrust` format 8, not yet released, holds `plates` as
+- **The plate is a record.** `.encrust` format 9 holds `plates` as
   `PlateEntry { name, printer, resin, send_to }`, the machine by catalogue id (ADR 0261) and
   the printer it is sent to by address (ADR 0499); the project-wide `printer` and `resin` are
-  gone. Its `min_reader` stays 8, set by ADR 0496 in the same release; a format 8 file of a
-  development build before this change does not open. A format 4 to 7 file opens with every
-  plate on the machine it named.
+  gone. A field changed its meaning, so `min_reader` rises to 9 (ADR 0496). A format 4 to 8
+  file, release 0.10's included, opens with every plate on the machine it named.
   The objects still carry a plate number and the window still holds one `Scene`, so an
   undo snapshot costs what it did (ADR 0098's argument stands); `ScenePlate` adds the ids and
   a `PlateKey` that stays with the plate while others are added and removed.
@@ -75,7 +74,7 @@ down covers the asked-for move between plates.
 
 ### The option that won, and what it costs
 
-Release 0.10 does not open a project written now. A plate's print settings last only for
+Release 0.10 does not open a project written now; it names the release that wrote it. A plate's print settings last only for
 the session. Two copies of the active plate's ids exist, one in the scene and one in hand; they
 are reconciled once a frame by `follow`, and a change made between the two is seen one frame
 late.

@@ -231,7 +231,7 @@ fn slice_items(ui: &mut egui::Ui, window: &mut Window) {
 /// each to its own printer where some plate sends over the network.
 fn every_plate_items(ui: &mut egui::Ui, window: &mut Window) {
     let scene = &window.doc.scene;
-    let plates = crate::slicing::Slicing::printable_plates(scene);
+    let plates = scene.printable_plates().count();
     if plates < 2 {
         return;
     }

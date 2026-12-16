@@ -6,11 +6,13 @@ use core_engine::project::{Manifest, Project};
 
 use crate::args::JobArgs;
 use crate::batch::{ModelReport, PlateReport};
-use crate::commands::{GlobalArgs, printer};
+use crate::commands::GlobalArgs;
 use crate::exit::{Exit, Stop};
 use crate::pipeline::{Outcome, Watch, slice_staged};
 use crate::stage::Staged;
 use crate::{json, project, recipe, stage};
+
+mod sending;
 
 /// Where the sliced output goes when `-o` does not say.
 const OUT: &str = "out";
@@ -31,7 +33,7 @@ pub struct SliceCommand {
     pub all_plates: bool,
 
     /// Send each plate --all-plates writes to the printer on the network its project names
-    /// for it, as the window's Send all plates does; a plate that cannot go is named at the end.
+    /// for it, as the window's Send all plates does; nothing is cut unless every one can go.
     #[arg(long, requires = "all_plates")]
     pub send: bool,
 
@@ -124,6 +126,13 @@ impl SliceCommand {
             })
             .collect::<Result<Vec<_>>>()?;
         let output = self.output.clone().unwrap_or_else(|| PathBuf::from(OUT));
+        let to = match self.send {
+            true => {
+                let numbers: Vec<u32> = plates.iter().map(|&(plate, _)| plate).collect();
+                sending::destinations(&project.manifest, &numbers, &self.job)?
+            }
+            false => Vec::new(),
+        };
         let mut unsent = Vec::new();
         for (plate, output) in core_engine::plate_outputs(&output, &files) {
             stop.check()?;
@@ -133,9 +142,8 @@ impl SliceCommand {
             let (mut report, plate_clean) =
                 self.slice_plate(path, &project, plate, &output, global, stop)?;
             clean &= plate_clean;
-            if self.send {
-                let sent = self.send_plate(&project.manifest, plate, &output, global, stop);
-                let sent = match sent {
+            if let Some(to) = to.iter().find(|to| to.plate == plate) {
+                let sent = match to.send(&output, self.start, global, stop) {
                     Ok(sent) => sent,
                     Err(error) if crate::exit::is_cancelled(&error) => return Err(error),
                     Err(error) => {
@@ -156,33 +164,6 @@ impl SliceCommand {
             bail!("not every plate was sent: {}", unsent.join("; "));
         }
         Ok(self.exit(clean))
-    }
-
-    /// Sends `output`, the file of `plate`, to the printer the project names for it, or
-    /// `--send-to`, and starts it under `--start`; answers what its report says of it.
-    fn send_plate(
-        &self,
-        manifest: &Manifest,
-        plate: u32,
-        output: &Path,
-        global: &GlobalArgs,
-        stop: &Stop,
-    ) -> Result<serde_json::Value> {
-        let printer = project::machine(manifest, plate, &self.job)?.printer;
-        let asked = self.job.profile.send_to.as_deref();
-        let machine = printer::machine_at(Some(&printer), asked.or(manifest.send_to_of(plate)))?;
-        let wire = machine.wire()?;
-        let file = printer::upload(&wire, output, global.shows_progress(), stop)?;
-        if self.start {
-            printer::start_on(&wire, &file, stop)?;
-        }
-        if global.talks() {
-            match self.start {
-                true => println!("{} is printing {file}", wire.name()),
-                false => println!("{file} is on {}", wire.name()),
-            }
-        }
-        Ok(serde_json::json!({ "printer": machine.address, "file": file, "started": self.start }))
     }
 
     /// The container `plate` is written into when it prints on another printer than the plate

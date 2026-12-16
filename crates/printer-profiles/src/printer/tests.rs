@@ -243,3 +243,52 @@ fn malformed_toml_reports_its_path() {
     let err = PrinterProfile::from_toml_str("name = ", path()).unwrap_err();
     assert!(matches!(err, ProfileError::Parse { .. }));
 }
+
+fn listing(addresses: &[&str]) -> PrinterProfile {
+    PrinterProfile {
+        machines: addresses
+            .iter()
+            .map(|address| NetworkMachine {
+                name: String::new(),
+                address: (*address).to_owned(),
+                board: None,
+            })
+            .collect(),
+        ..PrinterProfile::default()
+    }
+}
+
+fn address(machine: Option<&NetworkMachine>) -> Option<&str> {
+    machine.map(|machine| machine.address.as_str())
+}
+
+#[test]
+fn a_bound_plate_goes_to_its_listed_printer_even_when_taken() {
+    let profile = listing(&["10.0.0.1", "10.0.0.2"]);
+    let to = profile.machine_for(Some(" 10.0.0.2 "), Some("10.0.0.1"), &["10.0.0.2"]);
+    assert_eq!(address(to), Some("10.0.0.2"));
+}
+
+#[test]
+fn an_unlisted_binding_falls_back_to_the_preferred_printer() {
+    let profile = listing(&["10.0.0.1", "10.0.0.2"]);
+    let to = profile.machine_for(Some("10.0.0.9"), Some("10.0.0.2"), &[]);
+    assert_eq!(address(to), Some("10.0.0.2"));
+}
+
+#[test]
+fn unbound_plates_of_one_run_spread_over_the_listed_printers() {
+    let profile = listing(&["10.0.0.1", "10.0.0.2", "10.0.0.3"]);
+    let first = profile.machine_for(None, Some("10.0.0.2"), &[]);
+    assert_eq!(address(first), Some("10.0.0.2"), "the preferred one first");
+    let second = profile.machine_for(None, Some("10.0.0.2"), &["10.0.0.2"]);
+    assert_eq!(address(second), Some("10.0.0.1"), "then the list in order");
+}
+
+#[test]
+fn plates_past_the_listed_printers_share_the_preferred_one() {
+    let profile = listing(&["10.0.0.1", "10.0.0.2"]);
+    let to = profile.machine_for(None, Some("10.0.0.2"), &["10.0.0.1", "10.0.0.2"]);
+    assert_eq!(address(to), Some("10.0.0.2"));
+    assert_eq!(listing(&[]).machine_for(None, None, &[]), None);
+}

@@ -102,10 +102,8 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     }
 }
 
-/// The primary — Slice and send, Send, Start print, or Slice to a file without a machine —
-/// then Slice to a file as a square beside it where the primary sends, and the every-plate
-/// square from two plates holding a model, each as tall. `label` and `tip` are Slice to a
-/// file's; answers what was pressed.
+/// The card's primary, Slice to a file's square (`label`, `tip`) where the primary sends, and
+/// the every-plate square; answers what was pressed (`docs/design/ui-screens.md`).
 fn action_row(
     ui: &mut egui::Ui,
     (slot, every): (Option<&SendSlot>, Option<&every_plate::Offer>),
@@ -287,9 +285,8 @@ enum Run {
     EveryPlate,
 }
 
-/// Slices into a file the user names, the dialog opening on the name the template makes and in
-/// its folder when there is one; or, `via` the printer, into the temporary directory and on to
-/// the bound printer, fixed now.
+/// Slices into a file the user names, the dialog opening on the template's name; or, `via` the
+/// printer, into the temporary directory and on to the bound printer, fixed now.
 fn start(window: &mut Window, run: Run, via: Via) {
     let scene = &window.doc.scene;
     let machine = &mut *window.machine;

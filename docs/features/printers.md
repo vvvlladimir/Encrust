@@ -115,7 +115,7 @@ encrypted profile, and a bundle of several materials in one file, cannot be read
   front and saved with the project, so two plates on two printers of one model go each to
   its own. **Send all N plates**, from the square beside the card's button or the File menu,
   slices every plate on its own printer and resin and sends each to its own machine, one
-  upload after another. It starts only when every plate can go, and otherwise names the
+  upload after another; plates not given a printer take the listed ones in turn. It starts only when every plate can go, and otherwise names the
   plate and why. Each plate keeps its Start print and its sliced file for Send.
 - **File > Send a sliced file** sends a file sliced earlier, by Encrust or another program,
   as it is: pick it, watch its notice at the foot of the view, then Start print on the plate's

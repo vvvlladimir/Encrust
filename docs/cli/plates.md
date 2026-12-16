@@ -79,11 +79,12 @@ of its own named after it, `plate-small-parts.goo` beside `plate.goo`, each on i
 printer; a plate on another printer than the one the project was saved on is written into
 that printer's container, `plate-small-parts.ctb`, as the window's Slice all plates does. Its
 `--json` is one document with a report per plate under `plates`. `--send` then sends each
-plate to the printer on the network its project names for it, the first its printer profile
-lists where none is named, and `--start` starts it; `--send-to ADDRESS` names one listed machine
-for the run and, with `--project-out`, records it on the plate (ADR 0499). A plate that cannot
-go does not stop the others: each report carries `sent` (`printer`, `file`, `started`, or
-`error`), and the run names the plates left and exits 1:
+plate to the printer on the network its project names for it, else to a machine its printer
+profile lists that no other plate of the run takes, and `--start` starts it; `--send-to
+ADDRESS` names one listed machine for the run and, with `--project-out`, records it on the
+plate (ADR 0499). As in the window, nothing is cut unless every plate's printer answers and is
+not printing. An upload that fails then does not stop the others: each report carries `sent`
+(`printer`, `file`, `started`, or `error`), and the run names the plates left and exits 1:
 
 ```sh
 encrust slice plate.toml -o plate.goo

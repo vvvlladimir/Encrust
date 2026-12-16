@@ -5,7 +5,6 @@ use crate::file_name::{file_name, plate_stems};
 use crate::i18n::tr;
 use crate::network::{Destination, temporary_path};
 use crate::panels::Window;
-use crate::slicing::Slicing;
 use crate::ui::{MENU_W, MenuRow, companion_square, icon, menu_row, menu_style, popup_menu, theme};
 
 /// What the every-plate square offers: how many plates, and why each run cannot start.
@@ -25,7 +24,7 @@ pub enum Press {
 /// What the square offers, `None` below two plates holding a model.
 pub fn offer(window: &Window) -> Option<Offer> {
     let scene = &window.doc.scene;
-    let count = Slicing::printable_plates(scene);
+    let count = scene.printable_plates().count();
     if count < 2 {
         return None;
     }
@@ -53,17 +52,10 @@ pub fn send_blocker(window: &Window, slice_blocker: Option<&String>) -> Option<O
 fn any_plate_sends(window: &Window) -> bool {
     let scene = &window.doc.scene;
     let slicing = &window.machine.slicing;
-    (scene.plates().iter().enumerate())
-        .filter(|(plate, _)| scene.has_printable(*plate as u32))
-        .any(|(plate, entry)| {
-            let printer = match plate as u32 == scene.active_plate() {
-                true => slicing.printer.as_ref(),
-                false => (entry.printer.as_deref())
-                    .and_then(|id| slicing.catalogue.printer(id).ok())
-                    .map(|entry| &entry.profile),
-            };
-            printer.is_some_and(|printer| printer.connection != printer_profiles::Connection::None)
-        })
+    scene.printable_plates().any(|(plate, _)| {
+        let (_, printer) = slicing.printer_of(scene, plate);
+        printer.is_some_and(|printer| printer.connection != printer_profiles::Connection::None)
+    })
 }
 
 /// The square beside the plate card's primary, and the menu it opens.
@@ -118,35 +110,23 @@ pub fn send_every_plate(window: &mut Window) {
         .send_all(scene, run, &to, &mut machine.status);
 }
 
-/// Where each plate holding a model goes, fixed now, or why the first that cannot go cannot.
+/// Where each plate holding a model goes, fixed now and each on a printer of its own where
+/// its profile lists enough, or why the first that cannot go cannot.
 fn destinations(window: &Window) -> Result<Vec<(u32, Destination)>, String> {
     let scene = &window.doc.scene;
     let slicing = &window.machine.slicing;
     let network = &window.machine.network;
-    (scene.plates().iter().enumerate())
-        .filter(|(plate, _)| scene.has_printable(*plate as u32))
-        .map(|(plate, entry)| {
-            let number = plate + 1;
-            let cannot =
-                |reason: String| tr!("slicing-plate-cannot", number = number, reason = reason);
-            let (id, printer) = match plate as u32 == scene.active_plate() {
-                true => (slicing.printer_id.clone(), slicing.printer.clone()),
-                false => {
-                    let id = entry.printer.clone();
-                    let found = id
-                        .as_deref()
-                        .and_then(|id| slicing.catalogue.printer(id).ok());
-                    (id, found.map(|entry| entry.profile.clone()))
-                }
-            };
-            let (Some(id), Some(printer)) = (id, printer) else {
-                return Err(tr!("slicing-plate-no-printer", number = number));
-            };
-            let send_to = entry.send_to.as_deref();
-            let to = network
-                .destination_for(&id, &printer, send_to)
-                .map_err(cannot)?;
-            Ok((plate as u32, to))
-        })
-        .collect()
+    let mut taken: Vec<String> = Vec::new();
+    let mut to = Vec::new();
+    for (plate, entry) in scene.printable_plates() {
+        let number = plate + 1;
+        let (Some(id), Some(printer)) = slicing.printer_of(scene, plate) else {
+            return Err(tr!("slicing-plate-no-printer", number = number));
+        };
+        let destination = network
+            .destination_for(id, printer, entry.send_to.as_deref(), &mut taken)
+            .map_err(|reason| tr!("slicing-plate-cannot", number = number, reason = reason))?;
+        to.push((plate, destination));
+    }
+    Ok(to)
 }

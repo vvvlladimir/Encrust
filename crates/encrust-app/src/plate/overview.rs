@@ -56,9 +56,8 @@ impl Tag {
     }
 }
 
-/// Every plate but `active`, `builds[plate]` each, laid in plate-bar order in the rows whose
-/// whole is nearest `ASPECT`, each plate in the middle of its cell; each row stands in front
-/// of the one before. Offsets are from the plate in front, which stays at the origin.
+/// Every plate but `active`, `builds[plate]` each, laid in rows nearest `ASPECT`, offset from
+/// the plate in front at the origin (ADR 0498).
 pub fn beside(builds: &[BuildPlate], active: u32) -> Vec<Beside> {
     let widest = builds.iter().map(|build| build.x_mm).fold(0.0, f32::max);
     let gap_mm = (widest * GAP_SHARE).max(MIN_GAP_MM);

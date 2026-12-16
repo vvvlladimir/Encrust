@@ -256,6 +256,31 @@ impl PrinterProfile {
         }
     }
 
+    /// The printer it lists at `address`, matched past surrounding spaces.
+    pub fn machine_at(&self, address: &str) -> Option<&NetworkMachine> {
+        let address = address.trim();
+        self.machines.iter().find(|m| m.address.trim() == address)
+    }
+
+    /// Where a plate on it goes in a run that already sends to `taken`: the printer listed at
+    /// `bound`, else the first free of `preferred` and the list, else those shared (ADR 0499).
+    pub fn machine_for(
+        &self,
+        bound: Option<&str>,
+        preferred: Option<&str>,
+        taken: &[&str],
+    ) -> Option<&NetworkMachine> {
+        if let Some(machine) = bound.and_then(|address| self.machine_at(address)) {
+            return Some(machine);
+        }
+        let preferred = preferred.and_then(|address| self.machine_at(address));
+        let mut order = preferred.into_iter().chain(&self.machines);
+        let is_taken = |m: &&NetworkMachine| taken.iter().any(|t| t.trim() == m.address.trim());
+        (order.find(|m| !is_taken(m)))
+            .or(preferred)
+            .or(self.machines.first())
+    }
+
     pub fn from_toml_str(source: &str, path: &Path) -> Result<Self, ProfileError> {
         let parse_error = |source| ProfileError::Parse {
             path: path.to_owned(),

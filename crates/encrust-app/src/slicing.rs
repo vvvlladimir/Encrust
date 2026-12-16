@@ -414,6 +414,22 @@ impl Slicing {
         if scene.supports_pending(scene.active_plate()) {
             return Some(tr!("slicing-supports-growing"));
         }
+        self.panel_blocker()
+    }
+
+    /// Why the printer and resin in hand, with the panel over them, cannot cut any plate.
+    fn machine_blocker(&self) -> Option<String> {
+        if self.printer.is_none() {
+            return Some(tr!("slicing-pick-machine"));
+        }
+        if !self.chosen_resin {
+            return Some(tr!("slicing-add-resin"));
+        }
+        self.panel_blocker()
+    }
+
+    /// Why the printer in hand cannot read what the panel over it is set to.
+    fn panel_blocker(&self) -> Option<String> {
         if !self.exposure.is_empty() && !self.printer_reads_per_layer() {
             return Some(tr!("layers-bands-refused"));
         }

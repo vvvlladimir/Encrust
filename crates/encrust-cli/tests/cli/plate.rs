@@ -680,9 +680,14 @@ fn a_model_longer_than_the_plate_is_turned_onto_it_by_arrange() {
 }
 
 #[test]
-fn send_slices_every_plate_and_names_each_plate_that_could_not_go() {
+fn send_cuts_nothing_unless_every_plate_can_go() {
     let project = two_plate_project("plates-send");
     let out = output_file("plates-send.goo");
+    let written =
+        |plate: &str| out.with_file_name(format!("encrust-cli-out-plates-send-{plate}.goo"));
+    for plate in ["plate-1", "small-parts"] {
+        let _ = std::fs::remove_file(written(plate));
+    }
     let output = slice_project(
         &project,
         &["--all-plates", "--send", "-o", out.to_str().unwrap()],
@@ -690,12 +695,15 @@ fn send_slices_every_plate_and_names_each_plate_that_could_not_go() {
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     let error = stderr(&output);
     assert!(
-        error.contains("plate 1:") && error.contains("plate 2:"),
+        error.contains("plate 1 cannot go"),
         "the panel takes no file over the network: {error}"
     );
     for plate in ["plate-1", "small-parts"] {
-        let written = out.with_file_name(format!("encrust-cli-out-plates-send-{plate}.goo"));
-        assert!(written.exists(), "{} was written first", written.display());
+        assert!(
+            !written(plate).exists(),
+            "{} was not cut",
+            written(plate).display()
+        );
     }
 }
 

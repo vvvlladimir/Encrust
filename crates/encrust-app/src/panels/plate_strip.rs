@@ -15,9 +15,8 @@ pub struct Strip {
     pub shown: bool,
 }
 
-/// The plate panel's head row, even for one plate: a numbered square a plate, its `machines`
-/// entry on hover, + to add one, scrolling past `max_w`; with two plates or more, All plates
-/// at the right, lit while `all_plates`.
+/// The plate panel's head row: a numbered square a plate, hovered with its `machines` entry,
+/// + to add one, and from two plates All plates at the right, lit while `all_plates`.
 pub fn ui(
     ui: &mut egui::Ui,
     scene: &mut Scene,

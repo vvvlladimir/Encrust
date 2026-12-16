@@ -300,14 +300,15 @@ pub(crate) fn upload(wire: &Wire, file: &Path, shown: bool, stop: &Stop) -> Resu
 /// The printer `profile` sends its files to: the first machine it lists, by the connection
 /// it names, a Prusa machine's login read from the variables `printer send` reads.
 pub(crate) fn machine_of(profile: Option<&PrinterProfile>) -> Result<MachineArgs> {
-    machine_at(profile, None)
+    machine_for(profile, None, &[])
 }
 
-/// As [`machine_of`], the machine `profile` lists at `address` where one is given; an address
-/// it does not list is refused rather than sent to (ADR 0499).
-pub(crate) fn machine_at(
+/// As [`machine_of`], the machine `PrinterProfile::machine_for` picks for a plate bound to
+/// `bound` in a run already sending to `taken` (ADR 0499).
+pub(crate) fn machine_for(
     profile: Option<&PrinterProfile>,
-    address: Option<&str>,
+    bound: Option<&str>,
+    taken: &[&str],
 ) -> Result<MachineArgs> {
     let profile =
         profile.context("sending needs the printer: name it with --printer or --profile")?;
@@ -316,19 +317,12 @@ pub(crate) fn machine_at(
         Connection::Sdcp => false,
         Connection::PrusaLink => true,
     };
-    let machine = match address {
-        Some(address) => profile
-            .machines
-            .iter()
-            .find(|machine| machine.address.trim() == address.trim())
-            .with_context(|| format!("{} lists no printer at {address}", profile.name))?,
-        None => profile.machines.first().with_context(|| {
-            format!(
-                "{} lists no printer on the network to send to",
-                profile.name
-            )
-        })?,
-    };
+    let machine = profile.machine_for(bound, None, taken).with_context(|| {
+        format!(
+            "{} lists no printer on the network to send to",
+            profile.name
+        )
+    })?;
     let variable = |name: &str| std::env::var(name).ok();
     Ok(MachineArgs {
         address: machine.address.clone(),
@@ -406,37 +400,6 @@ mod tests {
             keyed.wire().expect("a key is enough"),
             Wire::Prusa(Link::api_key("sl1.local", "k3y"))
         );
-    }
-
-    fn listing(addresses: &[&str]) -> PrinterProfile {
-        PrinterProfile {
-            connection: Connection::Sdcp,
-            machines: addresses
-                .iter()
-                .map(|address| printer_profiles::NetworkMachine {
-                    name: String::new(),
-                    address: (*address).to_owned(),
-                    board: None,
-                })
-                .collect(),
-            ..PrinterProfile::default()
-        }
-    }
-
-    #[test]
-    fn a_plate_goes_to_the_listed_machine_at_its_address_else_the_first() {
-        let profile = listing(&["10.0.0.1", "10.0.0.2"]);
-        let at = machine_at(Some(&profile), Some("10.0.0.2")).expect("it is listed");
-        assert_eq!(at.address, "10.0.0.2");
-        let first = machine_at(Some(&profile), None).expect("one is listed");
-        assert_eq!(first.address, "10.0.0.1");
-    }
-
-    #[test]
-    fn an_address_the_profile_does_not_list_is_refused() {
-        let profile = listing(&["10.0.0.1"]);
-        let error = machine_at(Some(&profile), Some("10.0.0.9")).expect_err("not listed");
-        assert!(error.to_string().contains("10.0.0.9"), "{error:#}");
     }
 
     #[test]

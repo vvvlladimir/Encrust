@@ -25,9 +25,8 @@ pub fn offer(machine: &Machine) -> Option<(String, Option<String>)> {
     Some((name, refused.or(slicing)))
 }
 
-/// Asks for a sliced file and sends it to the bound printer, waiting there to be started from
-/// `active`'s card; refused when its extension names no sliced file or one the printer does
-/// not print.
+/// Asks for a sliced file the bound printer prints and sends it there, to be started from
+/// `active`'s card.
 pub fn send_file(machine: &mut Machine, active: PlateKey) {
     if !matches!(offer(machine), Some((_, None))) {
         return;

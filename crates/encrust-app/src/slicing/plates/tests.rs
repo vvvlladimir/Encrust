@@ -7,6 +7,7 @@ use printer_profiles::{Catalogue, MaterialProfile, PrinterTuning};
 
 use super::*;
 use crate::scene::fixtures::scene_of_boxes;
+use crate::status::Status;
 
 const MARS: &str = "elegoo-mars-3-pro";
 const SATURN: &str = "elegoo-saturn-4-ultra";
@@ -235,5 +236,43 @@ fn a_plate_left_on_a_container_picked_for_it_is_written_into_it() {
     assert_eq!(
         slicing.extension_of(&plate(&scene, 1)),
         Some(picked.extension())
+    );
+}
+
+/// BUG: a plate on the printer in hand took the container in hand, not the one picked for it.
+#[test]
+fn a_plate_on_the_printer_in_hand_keeps_the_container_picked_for_it() {
+    let (mut scene, mut slicing) = (two_plates(), slicing());
+    scene.set_plate_machine(0, on(MARS));
+    slicing.follow(&plate(&scene, 1));
+    let in_hand = slicing.format;
+    let picked = SlicedFormat::choices_for(slicing.printer.as_ref().expect("the Mars"))
+        .find(|format| *format != in_hand)
+        .expect("the Mars 3 Pro reads more than one container");
+    slicing.set_format(picked);
+    slicing.follow(&plate(&scene, 0));
+
+    assert_eq!(
+        slicing.extension_of(&plate(&scene, 1)),
+        Some(picked.extension())
+    );
+}
+
+/// BUG: a plate out of sight was cut without its own machine's checks, layers its firmware
+/// cannot step by included.
+#[test]
+fn a_plate_its_own_printer_cannot_read_holds_every_plate_back_before_any_is_cut() {
+    let (scene, mut slicing) = (two_plates(), slicing());
+    slicing.follow(&plate(&scene, 1));
+    slicing.adaptive = Some(core_slicer::AdaptiveSettings::default());
+    slicing.follow(&plate(&scene, 0));
+    let mut status = Status::default();
+
+    let queued = slicing.start_all(&scene, &PathBuf::from("/tmp/run.goo"), None, &mut status);
+
+    assert_eq!(queued, 0, "nothing is cut");
+    assert!(
+        matches!(&status, Status::Error(why) if why.contains('2')),
+        "plate 2 is named: {status:?}"
     );
 }

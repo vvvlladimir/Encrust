@@ -1,30 +1,17 @@
-//! Each plate's machine taken into hand with the plate, its print settings parked while it is
-//! out of sight, and Slice all and Send all cutting each plate on its own machine (ADR 0498,
-//! 0499).
+//! Each plate's machine taken into hand with the plate, and its print settings parked while
+//! it is out of sight (ADR 0498).
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
 
-use anyhow::{Context as _, Result, anyhow};
 use printer_profiles::{MaterialProfile, PrinterProfile};
 
 use super::{PrintSettings, Slicing};
 use crate::i18n::tr;
 use crate::job::SlicedFormat;
-use crate::network::Destination;
 use crate::scene::{PlateKey, Scene, ScenePlate};
-use crate::status::Status;
 
 /// The catalogue ids of a printer and a resin.
 pub type MachineIds = (Option<String>, Option<String>);
-
-/// A plate still to cut in a run over the whole project, into `output`, then sent on to `to`
-/// where it is to be sent.
-pub struct Queued {
-    pub plate: u32,
-    pub output: PathBuf,
-    pub to: Option<Destination>,
-}
 
 /// Which plate's machine is in hand, and what each plate left keeps of the panel.
 #[derive(Default)]
@@ -202,120 +189,24 @@ impl Slicing {
         self.chosen += 1;
     }
 
-    /// Cuts each plate holding a model on its own machine into a file beside `output`, named
-    /// by its `stems` entry if given (`docs/cli/plates.md`). Answers how many were queued.
-    pub fn start_all(
-        &mut self,
-        scene: &Scene,
-        output: &Path,
-        stems: Option<&[String]>,
-        status: &mut Status,
-    ) -> usize {
-        let files = self.plate_files(scene, output, stems);
-        let queued = (files.into_iter())
-            .map(|(plate, output)| Queued {
-                plate,
-                output,
-                to: None,
-            })
-            .collect();
-        self.queue(scene, queued, status)
-    }
-
-    /// As [`Slicing::start_all`], each plate's file then sent to its entry in `to`, fixed now;
-    /// a plate with none is not cut (ADR 0499).
-    pub fn send_all(
-        &mut self,
-        scene: &Scene,
-        (output, stems): (&Path, Option<&[String]>),
-        to: &[(u32, Destination)],
-        status: &mut Status,
-    ) -> usize {
-        let files = self.plate_files(scene, output, stems);
-        let queued = (files.into_iter())
-            .filter_map(|(plate, output)| {
-                let (_, to) = to.iter().find(|(sent, _)| *sent == plate)?;
-                Some(Queued {
-                    plate,
-                    output,
-                    to: Some(to.clone()),
-                })
-            })
-            .collect();
-        self.queue(scene, queued, status)
-    }
-
-    /// Where each plate holding a model is written in a run over the project.
-    fn plate_files(
-        &self,
-        scene: &Scene,
-        output: &Path,
-        stems: Option<&[String]>,
-    ) -> Vec<(u32, PathBuf)> {
-        let printable: Vec<core_engine::PlateFile<'_>> = (0..scene.plates().len() as u32)
-            .filter(|&plate| scene.has_printable(plate))
-            .map(|plate| core_engine::PlateFile {
-                plate,
-                name: scene.plates()[plate as usize].name.as_str(),
-                stem: stems.and_then(|stems| stems.get(plate as usize).cloned()),
-                extension: self.extension_of(&scene.plates()[plate as usize]),
-            })
-            .collect();
-        core_engine::plate_outputs(output, &printable)
-    }
-
-    fn queue(&mut self, scene: &Scene, mut queued: Vec<Queued>, status: &mut Status) -> usize {
-        // Popped from the end, so the first plate has to be the last in.
-        queued.reverse();
-        self.queued = queued;
-        let queued = self.queued.len();
-        self.start_queued(scene, status);
-        queued
-    }
-
-    /// How many plates hold a model, each a file in a run over every plate.
-    pub fn printable_plates(scene: &Scene) -> usize {
-        (0..scene.plates().len() as u32)
-            .filter(|&plate| scene.has_printable(plate))
-            .count()
-    }
-
-    /// The extension every plate's file takes in a run over every plate, where they share one.
-    pub fn every_plate_extension(&self, scene: &Scene) -> Option<&'static str> {
-        let typed = self.format.extension();
-        (scene.plates().iter().enumerate())
-            .filter(|(plate, _)| scene.has_printable(*plate as u32))
-            .all(|(_, entry)| self.extension_of(entry).is_none_or(|own| own == typed))
-            .then_some(typed)
-    }
-
-    /// Why a run over every plate cannot start: a slice under way, the plate in front's own
-    /// blocker, or the first plate holding a model whose printer or resin is not here, or
-    /// whose supports still grow.
-    pub fn every_plate_blocker(&self, scene: &Scene) -> Option<String> {
-        if self.job.is_some() {
-            return Some(tr!("menu-slicing-already"));
+    /// The id and profile of the printer `plate` prints on: the one in hand for the plate in
+    /// front, else the catalogue's of the id it names.
+    pub fn printer_of<'a>(
+        &'a self,
+        scene: &'a Scene,
+        plate: u32,
+    ) -> (Option<&'a str>, Option<&'a PrinterProfile>) {
+        if plate == scene.active_plate() {
+            return (self.printer_id.as_deref(), self.printer.as_ref());
         }
-        if scene.has_printable(scene.active_plate())
-            && let Some(blocker) = self.blocker(scene)
-        {
-            return Some(blocker);
-        }
-        let in_hand = self.plates.bound.as_ref().map(|bound| bound.key);
-        (scene.plates().iter().enumerate())
-            .filter(|(plate, _)| scene.has_printable(*plate as u32))
-            .find_map(|(plate, entry)| {
-                let reason = match scene.supports_pending(plate as u32) {
-                    true => Some(tr!("slicing-supports-growing")),
-                    false if in_hand == Some(entry.key) => None,
-                    false => self.not_here(&entry.machine()).note(),
-                }?;
-                Some(tr!(
-                    "slicing-plate-cannot",
-                    number = plate + 1,
-                    reason = reason
-                ))
-            })
+        let id = scene
+            .plates()
+            .get(plate as usize)
+            .and_then(|e| e.printer.as_deref());
+        let profile = id
+            .and_then(|id| self.catalogue.printer(id).ok())
+            .map(|e| &e.profile);
+        (id, profile)
     }
 
     /// The printer and resin of these ids the window would not find, as `take_machine` would.
@@ -336,49 +227,19 @@ impl Slicing {
     /// The container `plate` is written into where it is not the one the output was named
     /// for: the one picked for it while it was in front, else its printer's.
     fn extension_of(&self, plate: &ScenePlate) -> Option<&'static str> {
-        let id = plate.printer.as_deref()?;
-        let printer = self.catalogue.printer(id).ok()?;
-        let own =
-            core_engine::plate_extension(Some(id), self.printer_id.as_deref(), &printer.profile)?;
+        let in_hand = self
+            .plates
+            .bound
+            .as_ref()
+            .is_some_and(|b| b.key == plate.key);
+        let id = plate.printer.as_deref().filter(|_| !in_hand)?;
+        let printer = &self.catalogue.printer(id).ok()?.profile;
+        let own = core_engine::plate_extension(Some(id), self.printer_id.as_deref(), printer);
         let picked = (self.plates.parked.get(&plate.key))
             .map(|parked| parked.format)
-            .filter(|format| SlicedFormat::choices_for(&printer.profile).any(|f| f == *format));
-        Some(picked.map_or(own, SlicedFormat::extension))
-    }
-
-    /// Takes the next plate off the queue and starts it. Answers whether one is running.
-    pub(super) fn start_queued(&mut self, scene: &Scene, status: &mut Status) -> bool {
-        let Some(queued) = self.queued.pop() else {
-            return false;
-        };
-        let output = queued.output.clone();
-        let started = self.start_on_its_machine(scene, queued);
-        if let Err(error) = started.with_context(|| {
-            tr!(
-                "slice-cannot-slice-into",
-                path = output.display().to_string()
-            )
-        }) {
-            self.queued.clear();
-            *status = Status::failed(&error);
-            return false;
-        }
-        true
-    }
-
-    /// Starts a job cutting the queued plate on its printer and resin, with the panel it was
-    /// left with, and puts back the ones in hand.
-    fn start_on_its_machine(&mut self, scene: &Scene, queued: Queued) -> Result<()> {
-        let Queued { plate, output, to } = queued;
-        self.on_machine_of(scene, plate, |slicing, not_here| {
-            if let Some(note) = not_here.note() {
-                return Err(anyhow!(note));
-            }
-            if let Some(to) = to {
-                slicing.send_when_written(scene, plate, to);
-            }
-            slicing.start(scene, plate, output)
-        })
+            .filter(|format| SlicedFormat::choices_for(printer).any(|f| f == *format))
+            .filter(|format| own.is_some() || *format != self.format);
+        picked.map(SlicedFormat::extension).or(own)
     }
 
     /// What `work` answers with `plate`'s printer, resin and panel in hand, told which of them
@@ -403,6 +264,10 @@ impl Slicing {
         answer
     }
 }
+
+mod run;
+
+pub use run::Queued;
 
 #[cfg(test)]
 mod tests;

@@ -17,7 +17,7 @@ Start print away from the first. Slice all was only in the File menu.
 
 - **A plate names the printer it is sent to.** `PlateEntry::send_to` is the address of one of
   the machines its printer profile lists, `None` for the one last chosen for that profile.
-  A new field with a default, so `.encrust` stays format 8 (ADR 0498). Picking a printer on
+  A new field with a default in format 9 (ADR 0498). Picking a printer on
   the card writes it on the plate in front, a plate brought to the front binds it, and a
   plate moved to another printer drops it. Like a printer, it is a choice and no edit:
   undo leaves it.
@@ -33,21 +33,26 @@ Start print away from the first. Slice all was only in the File menu.
 - **Send all, from the card and the File menu.** From two plates holding a model, a square
   beside the card's primary opens *Slice all N plates* and, where some plate prints on a
   networked printer, *Send all N plates*. Send all cuts each plate on its own machine into
-  the temporary directory and sends it to its own printer. It starts only when every plate
-  can go: each printer is the user's, found, answering, speaking its protocol and not
-  printing. Otherwise it says which plate and why, and nothing is cut.
+  the temporary directory and sends it to its own printer. A plate not bound takes, by
+  `PrinterProfile::machine_for`, the machine last chosen, else the first its profile lists that
+  no other plate of the run takes. It starts only when every plate can go: each printer is the
+  user's, found, answering, speaking its protocol and not printing. Otherwise it says which
+  plate and why, and nothing is cut.
 - **Every-plate runs check all plates first.** Slice all refuses before cutting anything
-  when a plate's printer or resin is not here, or its supports still grow. Each file is
+  when a plate's printer or resin is not here, its supports still grow, or its own machine
+  refuses its panel (no resin, bands or adaptive layers it cannot read). Each file is
   named with its own plate's printer, resin and layer height. It is written in the container
   picked for that plate while it was in front, where its printer reads that container.
-- **The command line.** `slice --all-plates --send [--start]` sends each plate to the
-  machine its project names, or `--send-to ADDRESS`. A plate that cannot go is named at the
-  end and the run exits 1; the other plates go. `--send-to` with `--project-out` records the
-  address on the plate. MCP jobs are one plate each and take nothing new.
+- **The command line.** `slice --all-plates --send [--start]` picks each plate's machine by
+  the same rule, or `--send-to ADDRESS`, and like the window cuts nothing unless every
+  printer answers and is free. An upload that fails is named at the end and the run exits 1.
+  `--send-to` with `--project-out` records the address on the plate. MCP jobs are one plate
+  each and take nothing new.
 
 ## Consequences
 
-- A farm of identical printers takes one Send all: each plate goes to its own machine.
+- A farm of identical printers takes one Send all: each plate goes to its own machine, as
+  long as the profile lists one for each plate.
 - A project opened on another computer may name an address that machine does not list; its
   plates then go to the printer last chosen there.
 - The plate card has a third control from two plates on. Its primary is narrower by one square.

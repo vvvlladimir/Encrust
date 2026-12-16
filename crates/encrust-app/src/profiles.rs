@@ -167,9 +167,8 @@ pub fn apply_printer(window: &mut Window, profile: PrinterProfile, id: Option<St
     stand_on(window, plate);
 }
 
-/// Keeps the printer and resin in hand the ones of the plate in front: a plate brought to the
-/// front stands under its own, a printer or resin picked becomes the plate's (ADR 0498), and
-/// the printer it is sent to is bound (ADR 0499).
+/// Keeps the printer and resin in hand the plate in front's, both ways (ADR 0498), and binds
+/// the printer it is sent to (ADR 0499).
 pub fn follow_plate(window: &mut Window) {
     let scene = &mut window.doc.scene;
     let active = scene.active_plate();
@@ -178,10 +177,6 @@ pub fn follow_plate(window: &mut Window) {
     };
     let followed = window.machine.slicing.follow(&plate);
     if let Some(named) = followed.named {
-        // The address it was sent to is one the printer it leaves listed.
-        if named.0 != plate.printer {
-            scene.set_plate_send_to(active, None);
-        }
         scene.set_plate_machine(active, named);
     }
     if followed.taken {
@@ -222,27 +217,21 @@ pub fn plate_machines(window: &Window) -> Vec<String> {
 /// has; the ones in hand for the plate in front.
 pub fn plate_machine_names(window: &Window) -> Vec<(Option<String>, Option<String>)> {
     let slicing = &window.machine.slicing;
-    let catalogue = &slicing.catalogue;
-    let active = window.doc.scene.active_plate() as usize;
-    let in_hand = slicing.printer.as_ref().map(|printer| printer.name.clone());
-    let named = |id: Option<&str>, resin: bool| {
-        let id = id?;
-        let name = match resin {
-            true => catalogue.resin(id).ok()?.profile.name.clone(),
-            false => catalogue.printer(id).ok()?.profile.name.clone(),
+    let scene = &window.doc.scene;
+    let resin_of =
+        |plate: u32, entry: &crate::scene::ScenePlate| match plate == scene.active_plate() {
+            true => slicing.has_resin().then(|| slicing.resin_name()),
+            false => (entry.resin.as_deref())
+                .and_then(|id| slicing.catalogue.resin(id).ok())
+                .map(|resin| resin.profile.name.clone()),
         };
-        Some(name)
-    };
-    (window.doc.scene.plates().iter().enumerate())
-        .map(|(index, plate)| match index == active {
-            true => (
-                in_hand.clone(),
-                slicing.has_resin().then(|| slicing.resin_name()),
-            ),
-            false => (
-                named(plate.printer.as_deref(), false),
-                named(plate.resin.as_deref(), true),
-            ),
+    ((0u32..).zip(scene.plates()))
+        .map(|(plate, entry)| {
+            let (_, printer) = slicing.printer_of(scene, plate);
+            (
+                printer.map(|printer| printer.name.clone()),
+                resin_of(plate, entry),
+            )
         })
         .collect()
 }

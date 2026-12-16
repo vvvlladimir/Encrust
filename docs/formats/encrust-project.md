@@ -43,8 +43,8 @@ The header is read on its own before anything else (ADR 0496):
 
 | Key | What it says |
 |---|---|
-| `version` | the format written; this build writes 8 |
-| `min_reader` | the oldest format whose reader opens the file; this build writes 8 |
+| `version` | the format written; this build writes 9 |
+| `min_reader` | the oldest format whose reader opens the file; this build writes 9 |
 | `written_by` | the Encrust release that wrote it, such as `0.11.0` |
 
 A reader whose format is older than `min_reader` refuses the file and names `written_by`.
@@ -52,9 +52,8 @@ Any other reader opens it, reading past the keys it does not know, and never wri
 it: it saves the plate under another name. A file without `min_reader` is of format 7 or
 older, and reads as its `version`.
 
-Format 7 and below named one `printer` and `resin` for the project, and each plate only by
-name: every plate opens on that machine (ADR 0498), and format 7's
-`array.gap_mm` is read past. Format 6 is read too, its layer
+Format 8 and below named one `printer` and `resin` for the project, and each plate only by
+name: every plate opens on that machine (ADR 0498). Format 7's `array.gap_mm` is read past. Format 6 is read too, its layer
 height, adaptive layers, bands, planes a layer and edge smoothing ignored: a project keeps
 no print settings (ADR 0380). Format 5 is read as well: its lattice had one `size_mm` for
 cells and walls, read as the `cell_mm`, and the fields it lacks take their defaults.
@@ -121,7 +120,8 @@ in `preferences.json` (ADR 0192).
 The printers and resins travel by id alone, so a file never changes the profiles of whoever
 opens it. Where the catalogue has the active plate's ids the window takes them, and the
 plate's slicing with the printer; where it does not, the window keeps its own printer, resin
-and slicing and says so. Another plate's machine is taken when that plate comes to the front. The command line asks for `--printer` or `--resin` instead, and a browser's
+and slicing and says so. Another plate's machine is taken when that plate comes to the
+front. The command line asks for `--printer` or `--resin` instead, and a browser's
 `web-engine` is handed both as TOML (ADR 0261).
 
 ## A mesh blob

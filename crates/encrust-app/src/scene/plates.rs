@@ -54,6 +54,13 @@ impl ScenePlate {
         (self.printer.clone(), self.resin.clone())
     }
 
+    fn put_on(&mut self, (printer, resin): (Option<String>, Option<String>)) {
+        if self.printer != printer {
+            self.send_to = None;
+        }
+        (self.printer, self.resin) = (printer, resin);
+    }
+
     /// Whether the plate is named `name`.
     fn is_named(&self, name: &str) -> bool {
         self.name == name
@@ -94,10 +101,11 @@ impl Scene {
         }
     }
 
-    /// Puts `plate` on the printer and resin of these ids.
+    /// Puts `plate` on the printer and resin of these ids; moved to another printer, it
+    /// forgets where it was sent, an address that printer does not list.
     pub fn set_plate_machine(&mut self, plate: u32, machine: (Option<String>, Option<String>)) {
         if let Some(slot) = self.plates.get_mut(plate as usize) {
-            (slot.printer, slot.resin) = machine;
+            slot.put_on(machine);
         }
     }
 
@@ -114,10 +122,7 @@ impl Scene {
             return;
         };
         for slot in &mut self.plates {
-            if slot.printer != machine.0 {
-                slot.send_to = None;
-            }
-            (slot.printer, slot.resin) = machine.clone();
+            slot.put_on(machine.clone());
         }
     }
 
@@ -130,6 +135,13 @@ impl Scene {
                 slot.send_to.clone_from(&kept.send_to);
             }
         }
+    }
+
+    /// Each plate holding a model, by its index: what a run over every plate cuts.
+    pub fn printable_plates(&self) -> impl Iterator<Item = (u32, &ScenePlate)> {
+        (0u32..)
+            .zip(&self.plates)
+            .filter(|(plate, _)| self.has_printable(*plate))
     }
 
     /// Whether some plate prints on another printer or resin than the rest.

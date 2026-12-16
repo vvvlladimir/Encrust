@@ -286,14 +286,14 @@ impl Network {
         self.speaks = profile.map_or(Connection::None, |p| p.connection);
     }
 
-    /// Where a file of a plate on the printer `profile`, catalogue id `id`, goes: the machine
-    /// it lists at `send_to`, else the one last chosen for it, else its first, once that
-    /// answers and is free; else why it cannot go (ADR 0499).
+    /// Where a plate on `profile` (id `id`) bound to `send_to` goes beside the run's `taken`
+    /// addresses, as `machine_for` picks preferring the last chosen; adds its own (ADR 0499).
     pub fn destination_for(
         &self,
         id: &str,
         profile: &PrinterProfile,
         send_to: Option<&str>,
+        taken: &mut Vec<String>,
     ) -> Result<Destination, String> {
         if profile.connection == Connection::None {
             return Err(tr!(
@@ -302,11 +302,9 @@ impl Network {
             ));
         }
         let none_listed = || tr!("network-lists-no-printer", printer = profile.name.clone());
-        let at = |address: &str| profile.machines.iter().find(|m| m.address == address);
-        let machine = (send_to.and_then(at))
-            .or_else(|| self.chosen.get(id).and_then(|address| at(address)))
-            .or(profile.machines.first())
-            .ok_or_else(none_listed)?;
+        let chosen = self.chosen.get(id).map(String::as_str);
+        let taken_now: Vec<&str> = taken.iter().map(String::as_str).collect();
+        let machine = (profile.machine_for(send_to, chosen, &taken_now)).ok_or_else(none_listed)?;
         let answering = (self.resolve(machine)).filter(|t| self.reach(t) == Reach::Answered);
         let target = answering
             .ok_or_else(|| tr!("network-not-answering", name = machine.label().to_owned()))?;
@@ -318,10 +316,11 @@ impl Network {
                 ours = connection_label(profile.connection)
             ));
         }
-        match self.busy_at(&target) {
-            Some(busy) => Err(busy),
-            None => Ok(Destination::of(self, &target)),
+        if let Some(busy) = self.busy_at(&target) {
+            return Err(busy);
         }
+        taken.push(machine.address.clone());
+        Ok(Destination::of(self, &target))
     }
 
     /// The address chosen for the profile in hand, where one was chosen rather than its first.
