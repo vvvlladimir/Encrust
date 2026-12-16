@@ -142,19 +142,64 @@ fn a_model_moved_apart_is_not_named_while_the_plate_is_searched_again() {
 }
 
 #[test]
-fn a_seam_past_the_budget_is_drawn_as_an_even_spread_within_it() {
-    let seam: Vec<[Vec3; 2]> = (0..25_000)
+fn a_plate_moved_while_it_is_searched_is_searched_again_at_once() {
+    let mut scene = scene_of_boxes(&[
+        (Vec3::ZERO, Vec3::splat(10.0)),
+        (Vec3::new(5.0, 2.0, 0.0), Vec3::new(15.0, 8.0, 10.0)),
+    ]);
+    let mut meeting = Meeting::default();
+    meeting.start(&scene, true);
+    scene.objects_mut()[1].transform.translation.x += 20.0;
+    meeting.start(&scene, true);
+
+    let run = meeting
+        .run
+        .as_ref()
+        .expect("the moved plate is being searched");
+    assert_eq!(
+        run.asked_for,
+        scene.standing_fingerprint(),
+        "the search for the plate before the move is given up, not waited for"
+    );
+}
+
+/// `pieces` segments 1 mm long side by side along X, at height `z_mm`.
+fn seam_of(pieces: usize, z_mm: f32) -> Vec<[Vec3; 2]> {
+    (0..pieces)
         .map(|piece| {
-            let at = Vec3::X * piece as f32;
+            let at = Vec3::new(piece as f32, 0.0, z_mm);
             [at, at + Vec3::Y]
         })
-        .collect();
-    let shown: Vec<[Vec3; 2]> = drawn(&seam).collect();
+        .collect()
+}
+
+#[test]
+fn a_seam_past_the_budget_is_drawn_as_an_even_spread_within_it() {
+    let seam = seam_of(25_000, 0.0);
+    let shown = drawn(&[&seam]);
     assert_eq!(shown.len(), 8_334, "every third of 25 000 pieces");
     assert_eq!(shown[1][0].x, 3.0, "spread along the seam, not its head");
     assert_eq!(
-        drawn(&seam[..10]).count(),
+        drawn(&[&seam[..10]]).len(),
         10,
         "a seam within it is drawn whole"
+    );
+}
+
+#[test]
+fn the_seams_of_every_pair_share_one_budget() {
+    let (short, long) = (seam_of(10, 1.0), seam_of(25_000, 0.0));
+    let shown = drawn(&[&long, &short, &long]);
+    assert!(
+        shown.len() <= SEAM_PIECES_MAX,
+        "{} pieces drawn, at most {SEAM_PIECES_MAX} for the whole plate",
+        shown.len()
+    );
+    let short_drawn = shown.iter().filter(|ends| ends[0].z > 0.5).count();
+    assert_eq!(short_drawn, 10, "the short seam is drawn whole");
+    assert!(
+        shown.len() >= SEAM_PIECES_MAX * 4 / 5,
+        "the budget the short seam leaves goes to the long ones, got {}",
+        shown.len()
     );
 }

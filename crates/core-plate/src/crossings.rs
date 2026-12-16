@@ -9,6 +9,7 @@ use core_geometry::{
 };
 use rayon::prelude::*;
 
+use crate::error::PlateError;
 use overlap::{Solid, overlap};
 use places::places;
 
@@ -54,25 +55,56 @@ pub struct Meeting {
 /// as the parts of a cut model lie against each other. Supports meeting supports are not a
 /// meeting: they print as one and come off together.
 pub fn crossings(bodies: &[Body<'_>]) -> Vec<Meeting> {
+    crossings_until(bodies, &|| false).unwrap_or_default()
+}
+
+/// [`crossings`], given up between pairs once `stopped` answers true, as a search for a plate
+/// moved since is.
+///
+/// # Errors
+/// [`PlateError::Cancelled`] once `stopped` answers true.
+pub fn crossings_until(
+    bodies: &[Body<'_>],
+    stopped: &(dyn Fn() -> bool + Sync),
+) -> Result<Vec<Meeting>, PlateError> {
     let bounds: Vec<Option<Aabb>> = bodies
         .par_iter()
         .map(|body| placed_aabb(body.mesh, body.transform))
         .collect();
     let candidates = candidates(bodies, &bounds);
+    if stopped() {
+        return Err(PlateError::Cancelled);
+    }
     let mut asked = Asked::of(bodies, &bounds, &candidates);
-    let crossed = asked.crossed(bodies, &bounds, &candidates);
+    let crossed = asked.crossed(bodies, &bounds, &candidates, stopped);
+    if stopped() {
+        return Err(PlateError::Cancelled);
+    }
     asked.wind(bodies, &crossed);
-    let mut met: Vec<Meeting> = candidates
+    let mut met = gathered(bodies, &bounds, (&asked, &crossed), candidates, stopped);
+    if stopped() {
+        return Err(PlateError::Cancelled);
+    }
+    met.sort_unstable_by_key(|meeting| meeting.owners);
+    Ok(met)
+}
+
+/// The meeting of each pair of models whose bodies meet, from the faces their bodies cross.
+fn gathered(
+    bodies: &[Body<'_>],
+    bounds: &[Option<Aabb>],
+    (asked, crossed): (&Asked<'_>, &Crossed),
+    candidates: FastMap<[usize; 2], Vec<[usize; 2]>>,
+    stopped: &(dyn Fn() -> bool + Sync),
+) -> Vec<Meeting> {
+    candidates
         .into_par_iter()
+        .filter(|_| !stopped())
         .filter_map(|(owners, pairs)| {
             let (mut places_mm, mut seam_mm) = (Vec::new(), Vec::new());
             for &[one, other] in &pairs {
-                if let Some((places, seam)) = meet(
-                    bodies,
-                    &bounds,
-                    &asked,
-                    ([one, other], crossed.get(&[one, other])),
-                ) {
+                let pair = ([one, other], crossed.get(&[one, other]));
+                if let Some((places, seam)) = meet(bodies, bounds, asked, pair) {
                     places_mm.extend(places);
                     seam_mm.extend(seam);
                 }
@@ -84,9 +116,7 @@ pub fn crossings(bodies: &[Body<'_>]) -> Vec<Meeting> {
                 seam_mm,
             })
         })
-        .collect();
-    met.sort_unstable_by_key(|meeting| meeting.owners);
-    met
+        .collect()
 }
 
 /// The pairs of bodies whose boxes meet, grouped by the two models they belong to.
@@ -163,6 +193,7 @@ impl<'a> Asked<'a> {
         bodies: &[Body<'_>],
         bounds: &[Option<Aabb>],
         candidates: &FastMap<[usize; 2], Vec<[usize; 2]>>,
+        stopped: &(dyn Fn() -> bool + Sync),
     ) -> Crossed {
         let placed = |index: usize| {
             let body = &bodies[index];
@@ -175,6 +206,7 @@ impl<'a> Asked<'a> {
         };
         let pairs: Vec<[usize; 2]> = candidates.values().flatten().copied().collect();
         (pairs.into_par_iter())
+            .filter(|_| !stopped())
             .filter_map(|[one, other]| {
                 let crossed = placed_crossings(&placed(one)?, &placed(other)?);
                 (!crossed.is_empty()).then_some(([one, other], crossed))

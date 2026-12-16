@@ -1,7 +1,8 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use core_geometry::{Bvh, Mesh, Transform};
-use core_plate::{Body, BodyKind, Meeting, crossings};
+use core_plate::{Body, BodyKind, Meeting, crossings_until};
 
 use crate::job::{Worker, pooled};
 
@@ -19,15 +20,16 @@ pub struct MeetingBody {
 /// (ADR 0392).
 pub type MeetingJob = Worker<Vec<Meeting>>;
 
-/// Starts the search. A thread that fails finds nothing: the warning is only a warning.
+/// Starts the search, given up once the job is dropped. A thread that fails finds nothing:
+/// the warning is only a warning.
 pub fn spawn_meeting(bodies: Arc<[MeetingBody]>) -> MeetingJob {
     Worker::spawn(
-        move |_, _| pooled(|| met(&bodies), |_| Vec::new()),
+        move |stop, _| pooled(|| met(&bodies, stop), |_| Vec::new()),
         Vec::new,
     )
 }
 
-fn met(bodies: &[MeetingBody]) -> Vec<Meeting> {
+fn met(bodies: &[MeetingBody], stop: &AtomicBool) -> Vec<Meeting> {
     let bodies: Vec<Body<'_>> = bodies
         .iter()
         .map(|body| Body {
@@ -38,5 +40,5 @@ fn met(bodies: &[MeetingBody]) -> Vec<Meeting> {
             transform: body.transform,
         })
         .collect();
-    crossings(&bodies)
+    crossings_until(&bodies, &|| stop.load(Relaxed)).unwrap_or_default()
 }

@@ -334,3 +334,26 @@ fn a_model_standing_in_anothers_cavity_does_not_meet_it() {
         "the cavity is outside the wall, got {met:?}"
     );
 }
+
+#[test]
+fn a_search_given_up_on_answers_cancelled() {
+    let meshes = [
+        cuboid(Vec3::ZERO, Vec3::splat(10.0)),
+        cuboid(Vec3::splat(5.0), Vec3::splat(15.0)),
+    ];
+    let bodies: Vec<Body<'_>> = (meshes.iter().enumerate())
+        .map(|(owner, mesh)| Body {
+            owner,
+            kind: Model,
+            mesh,
+            bvh: None,
+            transform: Transform::default(),
+        })
+        .collect();
+    assert!(matches!(
+        crossings_until(&bodies, &|| true),
+        Err(PlateError::Cancelled)
+    ));
+    let met = crossings_until(&bodies, &|| false).expect("nobody gives this search up");
+    assert_eq!(met.len(), 1, "the cubes share x = 5..10 mm");
+}

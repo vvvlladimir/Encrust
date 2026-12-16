@@ -12,8 +12,8 @@ use crate::pick::Shown;
 use crate::scene::{ObjectId, Scene};
 use crate::ui::theme;
 
-/// Most pieces of one pair's seam drawn: a seam past it covers the models anyway, and each
-/// piece is uploaded every frame. A duplicate in place cuts some hundred thousand.
+/// Most pieces of seam drawn over the whole plate, shared by its pairs: each piece is uploaded
+/// every frame, and 29 models on each other cut over a million (ADR 0501).
 const SEAM_PIECES_MAX: usize = 10_000;
 
 /// The models last found to meet, and the search under way.
@@ -22,7 +22,7 @@ pub struct Meeting {
     /// What stood on the plate when `met` was found, as `Scene::standing_fingerprint` reads it.
     found_for: Option<u64>,
     met: Vec<Met>,
-    /// The seam every pair cuts, at most [`SEAM_PIECES_MAX`] pieces of each, plate mm.
+    /// The seam the pairs cut, at most [`SEAM_PIECES_MAX`] pieces of them all, plate mm.
     seam: Vec<[Vec3; 2]>,
     run: Option<Run>,
     /// The pairs the last presses asked for and how many there were, so the next press on
@@ -45,12 +45,20 @@ struct Run {
 
 impl Meeting {
     /// Starts a search once the plate has settled and differs from what was last searched;
-    /// one runs at a time, so a plate moved meanwhile is searched when it ends.
+    /// one runs at a time, and one for a plate moved since is given up.
     pub fn start(&mut self, scene: &Scene, settled: bool) {
-        if !settled || self.run.is_some() {
+        if !settled {
             return;
         }
         let asked_for = scene.standing_fingerprint();
+        if self
+            .run
+            .as_ref()
+            .is_some_and(|run| run.asked_for == asked_for)
+        {
+            return;
+        }
+        self.run = None;
         if self.found_for == Some(asked_for) {
             return;
         }
@@ -78,10 +86,8 @@ impl Meeting {
             return true;
         };
         self.found_for = Some(run.asked_for);
-        self.seam = met
-            .iter()
-            .flat_map(|meeting| drawn(&meeting.seam_mm))
-            .collect();
+        let seams: Vec<&[[Vec3; 2]]> = met.iter().map(|meeting| &meeting.seam_mm[..]).collect();
+        self.seam = drawn(&seams);
         self.met = met
             .into_iter()
             .map(|meeting| Met {
@@ -192,11 +198,25 @@ impl Meeting {
     }
 }
 
-/// What is drawn of one pair's `seam`: an even spread of at most [`SEAM_PIECES_MAX`] pieces.
-fn drawn(seam: &[[Vec3; 2]]) -> impl Iterator<Item = [Vec3; 2]> + '_ {
-    seam.iter()
-        .copied()
-        .step_by(seam.len().div_ceil(SEAM_PIECES_MAX).max(1))
+/// What is drawn of the pairs' `seams`: of each an even spread, at most [`SEAM_PIECES_MAX`] in
+/// all; shortest first, so what a short seam leaves of its share goes to the longer.
+fn drawn(seams: &[&[[Vec3; 2]]]) -> Vec<[Vec3; 2]> {
+    let mut order: Vec<&[[Vec3; 2]]> = seams.to_vec();
+    order.sort_by_key(|seam| seam.len());
+    let mut shown =
+        Vec::with_capacity(SEAM_PIECES_MAX.min(order.iter().map(|seam| seam.len()).sum()));
+    for (drawn, seam) in order.iter().enumerate() {
+        let share = (SEAM_PIECES_MAX - shown.len()) / (order.len() - drawn);
+        if share == 0 {
+            continue;
+        }
+        shown.extend(
+            seam.iter()
+                .copied()
+                .step_by(seam.len().div_ceil(share).max(1)),
+        );
+    }
+    shown
 }
 
 /// Each printable model of the plate being edited, by its place in the answer, and its
