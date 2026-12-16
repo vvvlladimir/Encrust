@@ -84,6 +84,7 @@ pub(super) fn jobs(stack: &mut Stack, window: &mut Window) {
     super::tool_jobs::tool_jobs(stack, window);
     prepare(stack, window);
     export(stack, window);
+    saving(stack, window);
     let network = window.machine.network.job.as_ref();
     let shown =
         network.map(|job| Running::of(job.label(), job.fraction()).stopping(job.is_cancelling()));
@@ -100,6 +101,13 @@ fn export(stack: &mut Stack, window: &mut Window) {
     if job_card(stack, "export", shown) {
         window.machine.exporting.give_up();
     }
+}
+
+/// A project being written, which has no Cancel: a file half written is no file.
+fn saving(stack: &mut Stack, window: &Window) {
+    let shown = (window.doc.project.writing())
+        .map(|name| Running::of(tr!("notice-saving-project", name = name), None).fixed());
+    job_card(stack, "project-saving", shown);
 }
 
 /// Prepare for print going, or waiting for Continue.

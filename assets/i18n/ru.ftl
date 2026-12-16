@@ -2472,6 +2472,8 @@ notice-delete-profiles = Удалить их
 notice-cutting-preview = Нарезка слоёв для предпросмотра
 notice-finding-walk = Поиск кратчайшего пути по поверхности
 notice-exporting = Экспорт моделей
+# A project file being written; $name is its file name.
+notice-saving-project = Сохранение { $name }
 notice-drain-reading = Чтение модели для отверстий и пробок
 notice-drain-drilling = Сверление отверстий
 notice-drain-plugs = { $count ->
@@ -2535,6 +2537,7 @@ project-opened-newer = Проект { $path } сохранён в более н�
 project-save-newer = Проект { $path } сохранён в более новой версии, Encrust { $release }, и не будет перезаписан: выберите новое имя для платформы.
 project-cannot-draw = не удалось создать миниатюру проекта
 project-cannot-write = не удалось записать проект { $path }
+project-write-lost = поток записи проекта остановился, не закончив
 project-unsaved = На этой платформе есть изменения, которых нет в файле проекта.
 project-recovered = Платформа восстановлена по последней копии; она ещё не сохранена.
 project-supports-behind = После сохранения проекта изменились профили групп: { $names }. Чтобы применить их, выберите «Обновить по профилю» в меню кнопки «Сохранить».

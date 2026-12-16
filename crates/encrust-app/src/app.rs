@@ -495,7 +495,8 @@ impl eframe::App for SlicerApp {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
         self.hand_written_file_to_the_network();
-        if self.machine.exporting.poll(&mut self.machine.status) {
+        let exporting = self.machine.exporting.poll(&mut self.machine.status);
+        if exporting | project::writing::poll(ui.ctx(), &mut self.window()) {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(100));
         }

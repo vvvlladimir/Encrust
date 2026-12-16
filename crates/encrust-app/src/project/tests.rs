@@ -172,3 +172,111 @@ fn a_plate_that_matches_its_file_or_holds_nothing_has_nothing_to_copy() {
     mark_saved(&mut window);
     assert!(unsaved(&window).is_none(), "a box as it was saved");
 }
+
+/// A file of its own in the temporary folder for the test `name`.
+fn temporary_project(name: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("encrust-{name}-{}.encrust", std::process::id()))
+}
+
+/// Polls the write under way until it ends, at most 10 s.
+fn finish_writing(window: &mut Window) {
+    let ctx = egui::Context::default();
+    for _ in 0..1000 {
+        if !writing::poll(&ctx, window) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("a one-box project writes well within 10 s");
+}
+
+#[test]
+fn a_save_is_told_while_it_is_written_and_counts_as_saved_once_on_disk() {
+    let path = temporary_project("saving");
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+
+    writing::start(&mut window, path.clone(), None);
+
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned());
+    assert_eq!(
+        window.doc.project.writing(),
+        name,
+        "its card names the file"
+    );
+    finish_writing(&mut window);
+    assert_eq!(window.doc.project.writing(), None, "the card goes");
+    assert!(path.exists(), "the project is on disk");
+    assert!(!is_dirty(&window), "the plate matches its file");
+    assert_eq!(window.doc.project.path, Some(path.clone()));
+    assert!(!window.machine.status.is_error());
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn save_and_start_over_waits_for_the_file_to_be_written() {
+    let path = temporary_project("save-and-new");
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+
+    writing::start(&mut window, path.clone(), Some(Asking::NewProject));
+
+    assert_eq!(
+        window.doc.scene.objects().len(),
+        1,
+        "kept while it is written"
+    );
+    finish_writing(&mut window);
+    assert!(window.doc.scene.is_empty(), "started over once on disk");
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn a_plate_moved_while_it_was_written_asks_again_before_it_goes() {
+    let path = temporary_project("moved-while-saving");
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+
+    writing::start(&mut window, path.clone(), Some(Asking::NewProject));
+    window.doc.scene = scene_of_boxes(&[(Vec3::ZERO, Vec3::ONE), (Vec3::ONE, Vec3::ONE)]);
+    finish_writing(&mut window);
+
+    assert_eq!(window.doc.scene.objects().len(), 2, "nothing thrown away");
+    assert!(
+        matches!(window.doc.project.asking, Some(Asking::NewProject)),
+        "the question stands again"
+    );
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn a_save_asked_for_while_one_is_written_writes_the_plate_again_once_that_one_is_on_disk() {
+    let path = temporary_project("saved-twice");
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+
+    writing::start(&mut window, path.clone(), None);
+    window.doc.scene = scene_of_boxes(&[(Vec3::ZERO, Vec3::ONE), (Vec3::ONE, Vec3::ONE)]);
+    save_open(&mut window);
+    finish_writing(&mut window);
+
+    assert!(!is_dirty(&window), "the moved plate is the one on disk");
+    assert_eq!(window.doc.project.path, Some(path.clone()));
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn a_write_that_fails_says_why_and_leaves_the_plate_unsaved() {
+    let path = temporary_project("no-folder").join("plate.encrust");
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+
+    writing::start(&mut window, path, Some(Asking::NewProject));
+    finish_writing(&mut window);
+
+    assert!(window.machine.status.is_error());
+    assert!(is_dirty(&window), "still unsaved");
+    assert_eq!(window.doc.scene.objects().len(), 1, "nothing thrown away");
+}

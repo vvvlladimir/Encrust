@@ -2457,6 +2457,8 @@ notice-delete-profiles = Delete them
 notice-cutting-preview = Cutting the layers to preview
 notice-finding-walk = Finding the shortest way along the surface
 notice-exporting = Exporting the models
+# A project file being written; $name is its file name.
+notice-saving-project = Saving { $name }
 notice-drain-reading = Reading the model for its holes and plugs
 notice-drain-drilling = Drilling the holes
 notice-drain-plugs = { $count ->
@@ -2523,6 +2525,7 @@ project-opened-newer = The project { $path } was saved by a newer version, Encru
 project-save-newer = The project { $path } was saved by a newer version, Encrust { $release }, and is not overwritten: choose a new name for the plate.
 project-cannot-draw = cannot draw the project's picture
 project-cannot-write = cannot write the project { $path }
+project-write-lost = the thread writing the project stopped without finishing
 project-unsaved = This plate has changes that are not in a project file.
 project-recovered = Restored the plate as Encrust last copied it; it is not saved yet.
 # $names lists support groups, comma separated. "Update to the saved profile" is the menu item under Save.

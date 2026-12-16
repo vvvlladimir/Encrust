@@ -6,11 +6,12 @@
 
 pub mod inserted;
 pub mod state;
+pub mod writing;
 
 use std::path::PathBuf;
 
 use anyhow::Context as _;
-use core_engine::project::{EXTENSION, Project, ProjectError, digest, load, newer_at, read_from};
+use core_engine::project::{EXTENSION, Project, digest, load, newer_at, read_from};
 
 use crate::files::{self, Handed, Wanted};
 use crate::i18n::tr;
@@ -38,6 +39,8 @@ pub struct Opened {
     saving: Option<Asking>,
     /// The answer was to close anyway, so the next close request is not questioned again.
     closing: bool,
+    /// The plate being written, off the drawing thread.
+    writing: Option<writing::Writing>,
 }
 
 /// What the window is about to do to a plate nobody has written down.
@@ -74,6 +77,12 @@ impl Opened {
     /// plate that has never been saved.
     pub fn name(&self) -> Option<&str> {
         self.path.as_ref()?.file_stem()?.to_str()
+    }
+
+    /// The file name the plate is being written under, while it is.
+    pub fn writing(&self) -> Option<String> {
+        let path = &self.writing.as_ref()?.path;
+        Some(path.file_name()?.to_string_lossy().into_owned())
     }
 }
 
@@ -233,10 +242,28 @@ pub fn unsaved(window: &Window) -> Option<(Project, u64)> {
 
 /// Writes over the file the plate came from, or asks for a name when it came from none or
 /// from a newer Encrust, whose file would lose what this one does not know.
-/// Answers whether the plate is on disk afterwards.
-pub fn save_open(window: &mut Window) -> bool {
+pub fn save_open(window: &mut Window) {
+    save_open_then(window, None);
+}
+
+/// Asks for a name and writes the plate under it.
+pub fn save_dialog(window: &mut Window) {
+    save_dialog_then(window, None);
+}
+
+/// Saves as `save_open` does, `then` waiting for the plate to be on disk; a dialog the user
+/// backed out of writes nothing, and `then` goes with it. One asked for while a write runs
+/// writes again to the same file once that one is on disk.
+fn save_open_then(window: &mut Window, then: Option<Asking>) {
+    if let Some(writing) = &window.doc.project.writing {
+        let path = writing
+            .again
+            .clone()
+            .unwrap_or_else(|| writing.path.clone());
+        return writing::start_or_queue(window, path, then);
+    }
     let Some(path) = window.doc.project.path.clone() else {
-        return save_dialog(window);
+        return save_dialog_then(window, then);
     };
     match newer_at(&path) {
         Some(release) => {
@@ -245,37 +272,35 @@ pub fn save_open(window: &mut Window) -> bool {
                 path = path.display().to_string(),
                 release = release
             ));
-            save_dialog(window)
+            save_dialog_then(window, then);
         }
-        None => write(window, path),
+        None => writing::start_or_queue(window, path, then),
     }
 }
 
-/// Asks for a name and writes the plate under it. Answers whether it was written: a
-/// dialog the user backed out of writes nothing.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn save_dialog(window: &mut Window) -> bool {
+fn save_dialog_then(window: &mut Window, then: Option<Asking>) {
     let Some(path) = rfd::FileDialog::new()
         .add_filter(tr!("filter-project"), &[EXTENSION])
         .set_file_name(format!("plate.{EXTENSION}"))
         .save_file()
     else {
-        return false;
+        return;
     };
-    write(window, with_extension(path))
+    writing::start_or_queue(window, with_extension(path), then);
 }
 
 /// A browser asks where to put a download itself, so the project goes out under the name
 /// it came in with.
 #[cfg(target_arch = "wasm32")]
-pub fn save_dialog(window: &mut Window) -> bool {
+fn save_dialog_then(window: &mut Window, then: Option<Asking>) {
     let name = window
         .doc
         .project
         .path
         .clone()
         .unwrap_or_else(|| PathBuf::from(format!("plate.{EXTENSION}")));
-    write(window, name)
+    writing::start_or_queue(window, name, then);
 }
 
 /// Puts the project first in the recent list, pictured by `preview` when it has one and
@@ -287,48 +312,6 @@ fn remember(window: &mut Window, path: &std::path::Path, preview: Option<Vec<u8>
         Some(png) => picture::keep_png(recent, path, png),
         None => picture::keep(recent, path, picture::of_plate(&window.doc.scene)),
     }
-}
-
-fn write(window: &mut Window, path: PathBuf) -> bool {
-    let mut project = captured(window);
-    let digest = digest(&project.manifest);
-    let written = picture::png(&picture::of_plate(&window.doc.scene))
-        .map_err(anyhow::Error::new)
-        .context(tr!("project-cannot-draw"))
-        .and_then(|preview| {
-            project.preview = preview;
-            store(&path, &project).map_err(anyhow::Error::new)
-        })
-        .with_context(|| tr!("project-cannot-write", path = path.display().to_string()));
-    let saved = window
-        .machine
-        .status
-        .report(
-            &tr!("status-saved", name = path.display().to_string()),
-            written,
-        )
-        .is_some();
-    if saved {
-        remember(window, &path, project.preview);
-        window.doc.project.path = Some(path);
-        window.doc.project.saved = Some(digest);
-    }
-    saved
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn store(path: &std::path::Path, project: &Project) -> Result<(), ProjectError> {
-    core_engine::project::save(path, project)
-}
-
-/// Written whole in memory and handed to the user as a download.
-#[cfg(target_arch = "wasm32")]
-fn store(path: &std::path::Path, project: &Project) -> Result<(), ProjectError> {
-    let mut sink = std::io::Cursor::new(Vec::new());
-    core_engine::project::write_to(&mut sink, project)?;
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    crate::web::files::download(&name, sink.get_ref())
-        .map_err(|error| ProjectError::Io(crate::web::opfs::failed(error)))
 }
 
 /// The plate as a project, which is both what gets written and what gets hashed.
@@ -371,18 +354,20 @@ pub fn guard_close(ui: &egui::Ui, window: &mut Window) {
     // under it is cancelled again, not only the first.
     let waiting = window.doc.project.asking.is_some() || window.doc.project.saving.is_some();
     if ui.ctx().input(|input| input.viewport().close_requested()) {
-        if !waiting && !is_dirty(window) {
+        let writing = window.doc.project.writing.is_some();
+        if !writing && !waiting && !is_dirty(window) {
             return;
         }
         ui.ctx()
             .send_viewport_cmd(egui::ViewportCommand::CancelClose);
-        window.doc.project.asking.get_or_insert(Asking::Close);
-    }
-    // A dialog the user backed out of writes nothing, and the plate stays as it is with it.
-    if let Some(asking) = window.doc.project.saving.take() {
-        if save_open(window) {
-            go_on(ui.ctx(), window, asking);
+        // A file half written is no file: the window closes once it is on disk.
+        match window.doc.project.writing.as_mut() {
+            Some(writing) => writing.then = Some(Asking::Close),
+            None => _ = window.doc.project.asking.get_or_insert(Asking::Close),
         }
+    }
+    if let Some(asking) = window.doc.project.saving.take() {
+        save_open_then(window, Some(asking));
         return;
     }
     let Some((save_and, without_saving)) = window

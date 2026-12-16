@@ -59,6 +59,9 @@ body (they are separate bodies that touch); keep in an STL which triangles were 
 - Save the whole job as an `.encrust` project: every plate, model, support tree, cavity and
   tool setting exactly as it stands. The print settings are not kept: a project opens with
   its printer's and resin's.
+- While a project is being saved, a card at the foot of the view says so, and *Saved*
+  follows once it is on disk. You keep working meanwhile; a second Save writes once the first
+  is on disk, and closing the window, or Save and close, waits for the file to be written.
 - It reopens instantly, without rebuilding anything, and the command line can slice it
   directly.
 - Opening a project, from the menu, the recent list or by dropping it on the window, over

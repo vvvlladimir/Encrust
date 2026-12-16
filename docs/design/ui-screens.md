@@ -267,10 +267,10 @@ track. With no stack it reads *No layers*.
   stage (*Reading*, *Repairing*, *Surfacing*, *Indexing*) and the file's name, with *and N
   more* for several; a sliced file's rebuild counts its layers then its surface, a mesh's
   read runs its bar, and Cancel drops every import under way. Prepare for print's is
-  *Preparing for print:* and its step; *Exporting the models*, no bar. A job shows here alone,
-  its panel holding the action, the tooltip what runs (ADR 0482); faces by hand have no Cancel.
-  A chat client's revision run on the plate (ADR 0462) is the same run, after *Showing
-  revision N of the chat client's job J* in the status line.
+  *Preparing for print:* and its step; *Exporting the models*, *Saving* and the file, no bar.
+  A job shows here alone, its panel holding the action, the tooltip what runs (ADR 0482); faces
+  by hand and a save have no Cancel. A chat client's revision run on the plate (ADR 0462) is
+  the same run, after *Showing revision N of the chat client's job J* in the status line.
   Drain holes taken out and plugs cut are one card: *Reading the model for its holes and
   plugs*, then *Cutting N plugs*, then *Drilling the holes*, at the share of whichever is least
   far along. Its Cancel leaves the holes cut approximately and the new ones without plugs, and
