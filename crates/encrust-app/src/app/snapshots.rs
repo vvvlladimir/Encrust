@@ -2,6 +2,7 @@
 //! viewport draws nothing here: its GPU resources are never installed, so these pin the
 //! chrome alone. Run by hand, see docs/decisions/0215.
 
+use crate::network::Landed;
 use std::path::PathBuf;
 
 use egui_kittest::kittest::Queryable as _;
@@ -13,6 +14,7 @@ use crate::workspace::Tool;
 
 mod network;
 mod notices;
+mod plates;
 mod tools;
 
 use network::{board, listed, on_the_network};
@@ -182,8 +184,8 @@ fn the_machine_and_resin_window() {
 
 /// This plate's card with two boards on the network: a profile listing one names it on a
 /// plain row, one listing both offers the other, an idle one puts Slice and send over the
-/// press, Send once the plate is sliced and Start print once the file landed, and the ring
-/// opens the first's sheet.
+/// press, Send once the plate is sliced and Start print once the file landed, the all-plates
+/// caret once two plates hold a model, on or off with the primary, and the ring opens a sheet.
 #[test]
 fn the_printers_on_the_network() {
     let (bench_a, bench_b) = (("Bench A", 133, "aa"), ("Bench B", 140, "bb"));
@@ -194,12 +196,36 @@ fn the_printers_on_the_network() {
         on_the_network(&[bench_a, bench_b]),
     ));
     results.extend(picture("plate_send_idle", on_the_network(&[bench_b])));
+    let mut every = on_the_network(&[bench_b]);
+    every.doc.scene.duplicate_plate(0);
+    every.doc.scene.show_plate(0);
+    results.extend(picture("plate_send_every", every));
+    let mut every_off = on_the_network(&[bench_b]);
+    every_off.doc.scene.duplicate_plate(0);
+    every_off.doc.scene.show_plate(0);
+    let cube = &mut every_off.doc.scene.objects_mut()[0];
+    let placed = cube.transform;
+    cube.supports
+        .add(core_geometry::Vec3::new(10.0, 10.0, 0.0), placed, 0);
+    results.extend(picture("plate_send_every_off", every_off));
+    let mut sheet = on_the_network(&[bench_a, bench_b]);
+    crate::profiles::follow_plate(&mut sheet.window());
+    sheet.doc.scene.duplicate_plate(0);
+    sheet.doc.scene.duplicate_plate(0);
+    let usb = (Some("elegoo-mars-3-pro".to_owned()), None);
+    sheet.doc.scene.set_plate_machine(2, usb);
+    sheet.doc.scene.show_plate(0);
+    sheet.machine.network.send_sheet = Some(crate::network::SendSheet::default());
+    results.extend(picture("send_plates", sheet));
     let mut landed = on_the_network(&[bench_b]);
-    (landed.machine.network.sent).insert("sdcp:bb".to_owned(), "Cube.goo".to_owned());
+    let plate = landed.doc.scene.active_key();
+    let file = "Cube.goo".to_owned();
+    (landed.machine.network.sent).insert("sdcp:bb".to_owned(), Landed { file, plate });
     results.extend(picture("plate_send_landed", landed));
     let mut sliced = on_the_network(&[bench_b]);
-    let inputs = crate::slicing::SliceInputs::of(&sliced.machine.slicing, &sliced.doc.scene);
-    (sliced.machine.slicing).keep("Cube.goo".into(), inputs, false);
+    let scene = &sliced.doc.scene;
+    let inputs = crate::slicing::SliceInputs::of(&sliced.machine.slicing, scene, 0);
+    (sliced.machine.slicing).keep(scene.active_key(), "Cube.goo".into(), inputs, false);
     results.extend(picture("plate_send_sliced", sliced));
     let mut sheet = on_the_network(&[bench_a]);
     sheet.machine.network.open = Some("sdcp:aa".to_owned());
@@ -216,7 +242,9 @@ fn the_notices_at_the_foot_of_the_stage() {
         .summary
         .diagnostics
         .boundary_edges = 3;
-    (app.machine.network.sent).insert("sdcp:bb".to_owned(), "Dragon bust.goo".to_owned());
+    let plate = app.doc.scene.active_key();
+    let file = "Dragon bust.goo".to_owned();
+    (app.machine.network.sent).insert("sdcp:bb".to_owned(), Landed { file, plate });
     app.machine.status = crate::status::Status::Info("Dragon bust.goo is on Workshop".to_owned());
     // Never polled, so the cut stays under way while the window is drawn.
     let cutting = app.machine.slicing.cutting();

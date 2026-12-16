@@ -33,10 +33,15 @@ pub struct Machine {
 }
 
 impl Machine {
-    /// The printer and resin `manifest` names, as `catalogue` has them.
-    pub fn named(manifest: &Manifest, catalogue: &Catalogue) -> Result<Self, EngineError> {
-        let printer_id = manifest.printer.as_deref().ok_or(EngineError::NoPrinter)?;
-        let resin_id = manifest.resin.as_deref().ok_or(EngineError::NoResin)?;
+    /// The printer and resin `manifest` names for `plate`, as `catalogue` has them.
+    pub fn named(
+        manifest: &Manifest,
+        plate: u32,
+        catalogue: &Catalogue,
+    ) -> Result<Self, EngineError> {
+        let (printer_id, resin_id) = manifest.machine_of(plate);
+        let printer_id = printer_id.ok_or(EngineError::NoPrinter)?;
+        let resin_id = resin_id.ok_or(EngineError::NoResin)?;
         Ok(Self {
             printer: catalogue.printer(printer_id)?.profile.clone(),
             printer_id: Some(printer_id.to_owned()),

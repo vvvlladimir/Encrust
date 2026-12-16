@@ -6,7 +6,7 @@ use anyhow::{Context, Result, anyhow, bail};
 use net_prusalink::Link;
 use net_sdcp::{Printer, Transport};
 use printer_link::{Command, SendError, State, Wire};
-use printer_profiles::{Connection, PrinterProfile};
+use printer_profiles::{Connection, NetworkMachine, PrinterProfile};
 use serde::Serialize;
 
 use crate::commands::GlobalArgs;
@@ -119,7 +119,7 @@ impl PrinterCommand {
 
 impl MachineArgs {
     /// Reaches the printer: a board is asked who it is, a Prusa machine is described.
-    fn wire(&self) -> Result<Wire> {
+    pub(crate) fn wire(&self) -> Result<Wire> {
         if self.prusalink {
             return Ok(Wire::Prusa(self.link()?));
         }
@@ -261,10 +261,7 @@ fn send(args: &SendArgs, global: &GlobalArgs, stop: &Stop) -> Result<()> {
     let wire = args.machine.wire()?;
     let filename = upload(&wire, &args.file, global.shows_progress(), stop)?;
     if args.start {
-        stop.check()?;
-        printer_link::start_print(&wire, &filename)
-            .map_err(|error| cancelled_or(error, stop))
-            .with_context(|| format!("cannot start {filename} on {}", wire.name()))?;
+        start_on(&wire, &filename, stop)?;
     }
     if global.json {
         return json::print(&SendReport {
@@ -283,7 +280,7 @@ fn send(args: &SendArgs, global: &GlobalArgs, stop: &Stop) -> Result<()> {
 }
 
 /// Sends `file` with a bar over its bytes where the protocol counts them and `shown` asks.
-fn upload(wire: &Wire, file: &Path, shown: bool, stop: &Stop) -> Result<String> {
+pub(crate) fn upload(wire: &Wire, file: &Path, shown: bool, stop: &Stop) -> Result<String> {
     let bar =
         (shown && wire.counts_bytes()).then(|| progress::bytes_bar(&format!("to {}", wire.name())));
     let mut progress = |transfer: printer_link::Transfer| {
@@ -305,12 +302,20 @@ fn upload(wire: &Wire, file: &Path, shown: bool, stop: &Stop) -> Result<String> 
 pub(crate) fn machine_of(profile: Option<&PrinterProfile>) -> Result<MachineArgs> {
     let profile =
         profile.context("sending needs the printer: name it with --printer or --profile")?;
+    machine_args(profile, profile.machines.first())
+}
+
+/// As [`machine_of`], how to reach `machine`, one of those `profile` lists.
+pub(crate) fn machine_args(
+    profile: &PrinterProfile,
+    machine: Option<&NetworkMachine>,
+) -> Result<MachineArgs> {
     let prusalink = match profile.connection {
         Connection::None => bail!("{} takes no file over the network", profile.name),
         Connection::Sdcp => false,
         Connection::PrusaLink => true,
     };
-    let machine = profile.machines.first().with_context(|| {
+    let machine = machine.with_context(|| {
         format!(
             "{} lists no printer on the network to send to",
             profile.name
@@ -340,6 +345,15 @@ pub(crate) fn send_to(
 ) -> Result<String> {
     let wire = machine.wire()?;
     upload(&wire, file, shown, stop)
+}
+
+/// Starts `filename`, already on the printer at the end of `wire`, as `printer send --start`
+/// does.
+pub(crate) fn start_on(wire: &Wire, filename: &str, stop: &Stop) -> Result<()> {
+    stop.check()?;
+    printer_link::start_print(wire, filename)
+        .map_err(|error| cancelled_or(error, stop))
+        .with_context(|| format!("cannot start {filename} on {}", wire.name()))
 }
 
 /// A transfer the user stopped is a cancellation, which exits 130, not a failure.

@@ -5,7 +5,7 @@ use printer_profiles::SupportProfile;
 
 use super::{
     Array, Axis, CutState, DrainState, FillProfiles, Group, HollowState, Keep, LineSettings,
-    Manifest, SlicingState, SupportState, VERSION,
+    Manifest, PlateEntry, SlicingState, SupportState, VERSION,
 };
 
 /// What the one support group a plate starts with is called.
@@ -79,15 +79,13 @@ impl Manifest {
         Self {
             version: VERSION,
             written_by: None,
-            printer,
-            resin,
             slicing: SlicingState::default(),
             supports: SupportState::default(),
             hollow: HollowState::default(),
             drain: DrainState::default(),
             cut: CutState::default(),
             array: Array::default(),
-            plates: vec![FIRST_PLATE.to_owned()],
+            plates: vec![PlateEntry::on(FIRST_PLATE, printer, resin)],
             active_plate: 0,
             objects: Vec::new(),
             next_id: None,
@@ -118,15 +116,14 @@ mod tests {
         let was = saved.manifest;
 
         assert_eq!(back.version, VERSION);
-        assert_eq!(back.printer, was.printer);
-        assert_eq!(back.resin, was.resin);
+        assert_eq!(back.plates, was.plates);
         assert_eq!(back.slicing, was.slicing);
         assert_eq!(back.supports, was.supports);
         assert_eq!(back.hollow, was.hollow);
         assert_eq!(back.drain, was.drain);
         assert_eq!(back.cut, was.cut);
         assert_eq!(back.array, was.array);
-        assert_eq!(back.plates, [FIRST_PLATE]);
+        assert_eq!(back.plates[0].name, FIRST_PLATE);
         assert_eq!(back.active_plate, 0);
         assert!(back.objects.is_empty());
     }

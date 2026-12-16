@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use anyhow::{Result, bail};
-use core_engine::project::Project;
+use core_engine::project::{Manifest, Project};
 
 use crate::args::JobArgs;
 use crate::batch::{ModelReport, PlateReport};
@@ -11,6 +11,8 @@ use crate::exit::{Exit, Stop};
 use crate::pipeline::{Outcome, Watch, slice_staged};
 use crate::stage::Staged;
 use crate::{json, project, recipe, stage};
+
+mod sending;
 
 /// Where the sliced output goes when `-o` does not say.
 const OUT: &str = "out";
@@ -29,6 +31,20 @@ pub struct SliceCommand {
     /// beside the output, as the window's Slice all plates does.
     #[arg(long, conflicts_with = "plate")]
     pub all_plates: bool,
+
+    /// Send each plate --all-plates writes to the printer on the network its project names
+    /// for it, as the window's Send all plates does; nothing is cut unless every one can go.
+    #[arg(long, requires = "all_plates")]
+    pub send: bool,
+
+    /// Start each plate sent once it is there.
+    #[arg(long, requires = "send")]
+    pub start: bool,
+
+    /// Leave plate N, counted from one, out of --all-plates, as a plate switched off in the
+    /// window's Send plates; repeat it for more.
+    #[arg(long = "skip-plate", value_name = "N", requires = "all_plates")]
+    pub skip_plates: Vec<u32>,
 
     #[command(flatten)]
     pub job: JobArgs,
@@ -87,45 +103,106 @@ impl SliceCommand {
 
     /// Each plate holding a model into its own file, one JSON document over them all.
     fn run_every_plate(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
-        let path = match self.plate.inputs.as_slice() {
-            [path] if stage::describes_a_project(path) => path,
-            _ => bail!("--all-plates slices the plates of one project (.encrust)"),
-        };
-        crate::project::refuse_for_projects(&self.job)?;
-        if project::shaped_by_flags(&self.job, self.plate.arrange) {
-            bail!("--all-plates slices the plates as saved; shape one with --plate N first");
-        }
-        let opened = project::updated((project::open(path)?, None), &self.job)?;
-        let (project, _) = self.job.edits.applied(opened)?;
-        let plates = project::printable_plates(&project.manifest);
+        let path = &self.plate.inputs[0];
+        let project = project::every_plate(&self.plate.inputs, (&self.job, self.plate.arrange))?;
+        let mut plates = project::printable_plates(&project.manifest);
+        plates.retain(|(plate, _)| !self.skip_plates.contains(&(plate + 1)));
         if plates.is_empty() {
             bail!("{} holds nothing to print", path.display());
         }
         let mut reports = Vec::with_capacity(plates.len());
         let mut clean = true;
-        let files: Vec<_> = plates
-            .iter()
-            .map(|&(plate, name)| core_engine::PlateFile {
-                plate,
-                name,
-                stem: None,
-            })
-            .collect();
+        let files = self.plate_files(&project.manifest, &plates)?;
         let output = self.output.clone().unwrap_or_else(|| PathBuf::from(OUT));
+        let to = self.destinations(&project.manifest, &plates)?;
+        let mut unsent = Vec::new();
         for (plate, output) in core_engine::plate_outputs(&output, &files) {
             stop.check()?;
             if global.talks() {
                 println!("Plate {} into {}", plate + 1, output.display());
             }
-            let (report, plate_clean) =
+            let (mut report, plate_clean) =
                 self.slice_plate(path, &project, plate, &output, global, stop)?;
-            reports.extend(report);
             clean &= plate_clean;
+            if let Some(to) = to.iter().find(|to| to.plate == plate) {
+                let sent = self.sent(to, &output, (global, stop), &mut unsent)?;
+                if let Some(report) = report.as_mut() {
+                    report["sent"] = sent;
+                }
+            }
+            reports.extend(report);
         }
         if global.json {
             json::print(&serde_json::json!({ "plates": reports }))?;
         }
+        if !unsent.is_empty() {
+            bail!("not every plate was sent: {}", unsent.join("; "));
+        }
         Ok(self.exit(clean))
+    }
+
+    /// Where each of `plates` goes under `--send`, every printer reached first; none without.
+    fn destinations(
+        &self,
+        manifest: &Manifest,
+        plates: &[(u32, &str)],
+    ) -> Result<Vec<sending::PlateDestination>> {
+        if !self.send {
+            return Ok(Vec::new());
+        }
+        let numbers: Vec<u32> = plates.iter().map(|&(plate, _)| plate).collect();
+        sending::destinations(manifest, &numbers, &self.job)
+    }
+
+    /// Each of `plates` as a file of the run, in its own printer's container.
+    fn plate_files<'m>(
+        &self,
+        manifest: &Manifest,
+        plates: &[(u32, &'m str)],
+    ) -> Result<Vec<core_engine::PlateFile<'m>>> {
+        (plates.iter())
+            .map(|&(plate, name)| {
+                Ok(core_engine::PlateFile {
+                    plate,
+                    name,
+                    stem: None,
+                    extension: self.extension_of(manifest, plate)?,
+                })
+            })
+            .collect()
+    }
+
+    /// What sending `output` to `to` reports; a failed upload is named in `unsent` and the run
+    /// goes on, a cancelled one ends it.
+    fn sent(
+        &self,
+        to: &sending::PlateDestination,
+        output: &Path,
+        (global, stop): (&GlobalArgs, &Stop),
+        unsent: &mut Vec<String>,
+    ) -> Result<serde_json::Value> {
+        match to.send(output, self.start, global, stop) {
+            Ok(sent) => Ok(sent),
+            Err(error) if crate::exit::is_cancelled(&error) => Err(error),
+            Err(error) => {
+                unsent.push(format!("plate {}: {error:#}", to.plate + 1));
+                Ok(serde_json::json!({ "error": format!("{error:#}") }))
+            }
+        }
+    }
+
+    /// The container `plate` is written into when it prints on another printer than the plate
+    /// the project was saved on, which `-o` names; none of its own under `--printer`.
+    fn extension_of(&self, manifest: &Manifest, plate: u32) -> Result<Option<&'static str>> {
+        if self.job.profile.profile.is_some() || self.job.profile.printer_id().is_some() {
+            return Ok(None);
+        }
+        let printer = project::machine(manifest, plate, &self.job)?.printer;
+        let typed_for = manifest.machine_of(manifest.active_plate).0;
+        let printer_id = manifest.machine_of(plate).0;
+        Ok(core_engine::plate_extension(
+            printer_id, typed_for, &printer,
+        ))
     }
 
     /// Slices what the inputs stage, the `--plate` of a project if given, into the output.

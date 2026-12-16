@@ -6,7 +6,7 @@ The whole pipeline from a terminal. See [`cli.md`](../cli.md) for every flag.
 
 | Command | What it does |
 |---|---|
-| `slice` | One model, several models on one plate, a plate file (TOML) or a project, to a printer file or PNGs. A project slices one plate of your choosing or all of them, a file each. Orient, support, hollow, drain, relief, exposure bands, adaptive layers and island removal are all flags. |
+| `slice` | One model, several models on one plate, a plate file (TOML) or a project, to a printer file or PNGs. A project slices one plate of your choosing or all of them, a file each, and `estimate --all-plates` checks them all. Orient, support, hollow, drain, relief, exposure bands, adaptive layers and island removal are all flags. |
 | `batch` | A whole folder of models, several at once, with a JSON report for each. A model that fails does not stop the rest. |
 | `estimate` | Time, resin, weight, cost and risky layers, without writing a file; the recipe the run took, your flags written into its steps, with `--recipe-out`. A project's plate edited first by a list of edits — a cut, a split, a part-off, a combine, a label, a repair, a mend by hand, a picture pressed in as relief (a hollow model hollowed again under it, as in the window), a hollowing, drain holes at points and by the engine's search with vents, a drainage channel, plugs for the holes, supports by a preset or sized automatically, at points, under a hollow's cavity and off what shows, a move, a turn, a scale, a delete, a duplicate, a mirror, an orientation by the search and the plate arranged — and the plate they leave written as a project; models are staged as such a plate and every flag that shapes them is one of those edits, so a flag and the same edit give one project. |
 | `inspect` | What is wrong with a model and whether it fits, repaired, turned and placed as `slice` would. |
@@ -48,7 +48,8 @@ with numbers you or the resin's maker give, the exposure, motion and waits, and 
 answers what Check finds — islands supported, suction cups vented, weak necks held — on every
 model of the job or the ones it names, a cut model's halves among them. Each
 model is prepared in a job of its own; `plate_jobs` lays several on one plate, spread apart,
-checks it and writes them as one file.
+checks it and writes them as one file; jobs on different printers get a plate each, written
+in each printer's format and, when you ask, sent each to its own printer.
 `compare_poses` shows each model or piece the best few ways the engine found to stand it,
 searching once for the numbers and every picture, and `set_pose` takes the way chosen for each
 piece without searching again — nor does the window when it stands the model that way;

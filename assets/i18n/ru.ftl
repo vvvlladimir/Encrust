@@ -487,6 +487,7 @@ action-close-line = Замкнуть линию
 action-next-view = Следующий вид
 action-previous-view = Предыдущий вид
 action-frame-view = Показать всё
+action-all-plates = Все платформы рядом
 action-interface-larger = Интерфейс крупнее
 action-interface-smaller = Интерфейс мельче
 action-interface-actual = Системный размер интерфейса
@@ -894,6 +895,7 @@ check-left-to-you = Осталось исправить вручную: { $count
 check-layers = В слоях
 check-card-way = Размещение
 check-card-resin = Полость и дренаж
+check-card-other-resin = Поддержки под другую смолу
 check-card-thin = Тонкие участки
 check-card-by-hand = вручную
 check-card-layers = слои { $first }–{ $last }
@@ -917,6 +919,7 @@ check-row-inset = в отступе от краёв
 check-row-meets = касается { $name }
 check-row-sealed = полая, без дренажного отверстия
 check-row-solid = стоит сделать полой
+check-row-other-resin = поддержки построены под смолу { $resin }
 check-row-hanging = нависает над пустотой · { $area } мм²
 check-row-islands =
     { $count ->
@@ -1974,6 +1977,8 @@ network-busy = { $name } занят: { $state }
 network-prusa-sl1 = Принтеры Prusa печатают .sl1; выберите его в поле «Формат файла» этого принтера.
 network-sending = Отправка на { $name }
 network-not-answering = { $name } не отвечает
+network-takes-no-files = { $printer } не принимает файлы по сети
+network-lists-no-printer = В профиле { $printer } нет сетевого принтера
 network-starting = Запуск { $file } на { $name }
 network-sent = { $file } передан на { $printer }
 network-cancelled = Передача отменена
@@ -2036,6 +2041,36 @@ slice-to = Нарезать в .{ $extension }
 slice-tooltip = Нарезать платформу в файл для печати
 slice-send-tooltip = Нарезать платформу и отправить файл на принтер
 slice-all = Нарезать все платформы ({ $count }) в .{ $extension }
+slice-all-files = Нарезать все платформы ({ $count })
+slice-send-all = Отправить все платформы ({ $count })…
+send-plates-title = Отправка платформ
+send-plates-plate = { $name } · { $count ->
+        [one] { $count } модель
+        [few] { $count } модели
+       *[many] { $count } моделей
+    }
+send-plates-no-resin = Выберите смолу
+send-plates-first-free = Первый свободный
+send-plates-no-network = Без сети
+send-plates-summary = { $count } из { $total ->
+        [one] { $total } платформы
+       *[other] { $total } платформ
+    } на { $printers ->
+        [one] { $printers } принтер
+        [few] { $printers } принтера
+       *[many] { $printers } принтеров
+    }
+send-plates-send = Отправить { $count ->
+        [one] { $count } платформу
+        [few] { $count } платформы
+       *[many] { $count } платформ
+    }
+send-plates-count = { $count } из { $total ->
+        [one] { $total } платформы
+       *[other] { $total } платформ
+    }
+send-plates-none = Включите платформу для отправки
+slice-every-tooltip = Все платформы с моделями: { $count }
 slice-send = Нарезать и отправить
 slice-send-sliced = Отправить
 slice-send-sliced-tooltip = Отправить на { $name } уже нарезанный файл, не нарезая заново
@@ -2055,6 +2090,8 @@ slicing-pick-machine = Выберите принтер: без него неиз
 slicing-add-resin = Добавьте смолу для этого принтера: экспозиция подбирается на вашем принтере.
 slicing-nothing-visible = На платформе нет видимых моделей для нарезки.
 slicing-supports-growing = Поддержки ещё строятся.
+slicing-plate-cannot = Платформа { $number }: { $reason }
+slicing-plate-no-printer = У платформы { $number } нет принтера
 slicing-steps-by-header = Этот принтер двигает платформу на высоту слоя из заголовка.
 slicing-no-printer = профиль принтера не загружен
 slicing-no-resin = смола не выбрана, а готовой экспозиции нет — её подбирают на своём принтере
@@ -3093,6 +3130,7 @@ select-how = Щёлкните по модели, чтобы выбрать её.
 ## panels/plate_strip.rs
 
 plates-gather = Переместить сюда выбранное
+plates-share-machine = Этот принтер и смолу — всем платформам
 plates-remove = Удалить вместе с содержимым
 
 ## panels/printer_card/history.rs

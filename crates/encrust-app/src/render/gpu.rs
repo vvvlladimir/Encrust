@@ -32,8 +32,8 @@ mod textures;
 mod timer;
 
 pub use draws::{
-    CutDraw, CutLine, Desk, DrainCut, ExposureBand, Floor, FrameInput, Look, ModelDraw, ReliefDraw,
-    TrapBox,
+    CutDraw, CutLine, Desk, DrainCut, ExposureBand, Floor, FrameInput, Look, ModelDraw, PlateBox,
+    ReliefDraw,
 };
 
 use buffers::{DynamicBuffer, Piece, pieces};
@@ -80,6 +80,10 @@ pub const MAX_BANDS: usize = 8;
 /// cavity to rethink rather than a picture; what is past it goes unpainted, never
 /// unreported. See `docs/decisions/0200`.
 pub const MAX_POCKETS: usize = 32;
+
+/// How many plates beside the one in front the globals carry a build volume for. Must
+/// match `MAX_BESIDE` in `shader.wgsl`; a plate past it is drawn unmarked.
+pub const MAX_BESIDE: usize = 32;
 
 /// A mesh already on the GPU, flat or smooth-shaded and ready to draw.
 ///

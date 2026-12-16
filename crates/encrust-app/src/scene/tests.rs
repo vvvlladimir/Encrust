@@ -192,13 +192,13 @@ fn a_new_plate_takes_a_name_nobody_is_using() {
     let (mut scene, _) = scene_with_cube();
     scene.add_plate();
     scene.add_plate();
-    assert_eq!(scene.plates(), ["Plate 1", "Plate 2", "Plate 3"]);
+    assert_eq!(scene.plate_names(), ["Plate 1", "Plate 2", "Plate 3"]);
 
     // Removing the middle one and adding another must not hand out "Plate 3" twice:
     // two tabs reading the same is what a duplicate name looks like.
     scene.remove_plate(1);
     scene.add_plate();
-    assert_eq!(scene.plates(), ["Plate 1", "Plate 3", "Plate 2"]);
+    assert_eq!(scene.plate_names(), ["Plate 1", "Plate 3", "Plate 2"]);
 }
 
 #[test]
@@ -250,7 +250,7 @@ fn a_removed_plate_takes_its_models_and_shifts_the_ones_above_it() {
 fn a_duplicated_plate_carries_copies_of_its_models_under_a_name_of_its_own() {
     let (mut scene, original) = scene_with_cube();
     let copy = scene.duplicate_plate(0).expect("plate 0 exists");
-    assert_eq!(scene.plates(), ["Plate 1", "Plate 1 copy"]);
+    assert_eq!(scene.plate_names(), ["Plate 1", "Plate 1 copy"]);
     assert_eq!(scene.active_plate(), copy, "the copy is the plate in front");
     let copied: Vec<ObjectId> = scene.here().map(|object| object.id).collect();
     assert_eq!(copied.len(), 1);
@@ -262,7 +262,7 @@ fn a_duplicated_plate_carries_copies_of_its_models_under_a_name_of_its_own() {
     );
 
     scene.duplicate_plate(0);
-    assert_eq!(scene.plates()[2], "Plate 1 copy 2");
+    assert_eq!(scene.plates()[2].entry.name, "Plate 1 copy 2");
     assert_eq!(scene.duplicate_plate(7), None);
 }
 

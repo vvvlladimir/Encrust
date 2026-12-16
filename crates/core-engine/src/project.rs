@@ -8,8 +8,10 @@ mod defaults;
 mod header;
 mod ids;
 mod link;
+mod made_on;
 mod merge;
 mod piece;
+mod plates;
 mod plugs_laid;
 mod precision;
 mod restore;
@@ -20,8 +22,10 @@ pub use defaults::{FIRST_GROUP, FIRST_PLATE};
 pub use header::{MIN_READER, VERSION, newer_at};
 pub use ids::{ObjectId, assign as assign_ids};
 pub use link::{Link, follow_profiles, is_built_to, link_groups, link_of, own_carried, renamed};
+pub use made_on::{SupportsMadeOn, other_resin, supports_key};
 pub use merge::{insert, join_groups, regroup};
 pub use piece::{PieceRole, english_title};
+pub use plates::PlateEntry;
 pub use plugs_laid::PlugsLaid;
 pub use precision::PartsPrecision;
 pub use restore::{hollow_of, supports_of, supports_without_drilled};
@@ -206,20 +210,16 @@ pub struct Manifest {
     /// The release that wrote the file it was read from, where that file says.
     #[serde(skip)]
     pub written_by: Option<String>,
-    /// The catalogue id of the printer, which the file names but does not carry: a plate
-    /// opens on a machine of that id, or on the one already in hand (ADR 0261).
-    pub printer: Option<String>,
-    /// The catalogue id of the resin, held the same way.
-    pub resin: Option<String>,
-    /// What the plate is cut with, taken up only together with the printer.
+    /// What the active plate is cut with, taken up only together with its printer.
     pub slicing: SlicingState,
     pub supports: SupportState,
     pub hollow: HollowState,
     pub drain: DrainState,
     pub cut: CutState,
     pub array: Array,
-    /// One name per plate, in the order the plate bar shows them.
-    pub plates: Vec<String>,
+    /// Each plate, with the printer and resin it prints on, in the order the plate bar
+    /// shows them (ADR 0498).
+    pub plates: Vec<PlateEntry>,
     pub active_plate: u32,
     pub objects: Vec<ObjectState>,
     /// The id the next object made takes, so one deleted is never given again; absent in an
@@ -482,6 +482,9 @@ pub struct ObjectSupportState {
     /// A file without it reads as a model no raft has lifted.
     #[serde(default)]
     pub raft_lift_mm: f32,
+    /// The resin they were made on (ADR 0500); a file without it reads as unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made_on: Option<SupportsMadeOn>,
 }
 
 /// One model's hollowing: the blockers, drains and channels placed on it, and the shell
@@ -502,9 +505,11 @@ pub fn write_to<W: Write + Seek>(sink: W, project: &Project) -> Result<(), Proje
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
 
+    let mut manifest = project.manifest.clone();
+    manifest.mark_supports_made_on();
     zip.start_file(MANIFEST, options)?;
     zip.write_all(&serde_json::to_vec_pretty(&header::Stamped::new(
-        &project.manifest,
+        &manifest,
     ))?)?;
     if let Some(png) = &project.preview {
         // A PNG is compressed already; deflating it again only costs time.

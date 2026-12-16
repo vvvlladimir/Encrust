@@ -8,7 +8,7 @@ use core_volume::{CUT_WEIGHT, Drilled, drill};
 use egui::Color32;
 
 use crate::highlight::Painted;
-use crate::render::gpu::{CutDraw, DrainCut, MAX_POCKETS, ModelDraw, ReliefDraw, TrapBox};
+use crate::render::gpu::{CutDraw, DrainCut, MAX_POCKETS, ModelDraw, PlateBox, ReliefDraw};
 use crate::render::lod::Light;
 use crate::render::vertex::{ModelInstance, NOT_MARKED};
 use crate::scene::{Mapped, Scene, SceneObject};
@@ -22,7 +22,7 @@ pub(crate) use holes::cuts_of;
 use holes::pockets_of;
 
 /// What `object` is drawn as: its shell or its own mesh, or a lighter level of that.
-fn shown(object: &SceneObject, light: Option<&Light>) -> Arc<Mesh> {
+pub(super) fn shown(object: &SceneObject, light: Option<&Light>) -> Arc<Mesh> {
     let mesh = object.printed();
     light
         .and_then(|light| light.meshes.get(&object.id))
@@ -48,7 +48,7 @@ pub(super) struct Draws {
     pub(super) solids: Vec<ModelDraw>,
     pub(super) cuts: Vec<DrainCut>,
     pub(super) cut_surfaces: Vec<CutDraw>,
-    pub(super) pockets: Vec<TrapBox>,
+    pub(super) pockets: Vec<PlateBox>,
     pub(super) reliefs: Vec<ReliefDraw>,
 }
 
@@ -339,7 +339,7 @@ impl Draws {
     }
 
     /// Counted into the stencil for the section cap, never drawn.
-    fn solid(&mut self, mesh: Arc<Mesh>, transform: Transform) {
+    pub(super) fn solid(&mut self, mesh: Arc<Mesh>, transform: Transform) {
         self.solids.push(ModelDraw::whole(
             mesh,
             ModelInstance::new(transform, theme::scene().section_cap, NOT_MARKED),

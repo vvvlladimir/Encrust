@@ -618,3 +618,78 @@ fn what_a_run_lands_on_the_plate_raises_its_version_though_it_joins_an_edit() {
         "a plate built on before the plug is stale"
     );
 }
+
+/// A plate's printer is a choice, as a resin is (ADR 0192): taking back a move leaves the
+/// plate on the printer picked since.
+#[test]
+fn undoing_an_edit_leaves_each_plate_on_its_printer() {
+    let mut bench = Bench::default();
+    let id = bench.add();
+    bench.observe(true);
+    bench
+        .scene
+        .set_plate_machine(0, (Some("elegoo-saturn-4-ultra".to_owned()), None));
+    if let Some(object) = bench.scene.get_mut(id) {
+        object.transform.translation.x = 7.0;
+    }
+    bench.observe(true);
+    bench
+        .scene
+        .set_plate_machine(0, (Some("elegoo-mars-3-pro".to_owned()), None));
+    bench
+        .scene
+        .set_plate_send_to(0, Some("10.0.4.17".to_owned()));
+    bench.observe(true);
+
+    assert!(bench.undo());
+    assert_eq!(
+        bench.scene.plates()[0].entry.send_to.as_deref(),
+        Some("10.0.4.17"),
+        "the printer it is sent to is a choice too (ADR 0499)"
+    );
+    assert_ne!(bench.x_of(id), Some(7.0), "the move is taken back");
+    assert_eq!(
+        bench.scene.plates()[0].entry.printer.as_deref(),
+        Some("elegoo-mars-3-pro"),
+        "the printer picked since stays"
+    );
+}
+
+#[test]
+fn every_plate_put_on_one_plates_printer_is_undone_and_redone() {
+    const SATURN: &str = "elegoo-saturn-4-ultra";
+    const MARS: &str = "elegoo-mars-3-pro";
+    let mut bench = Bench::default();
+    bench
+        .scene
+        .set_plate_machine(0, (Some(SATURN.to_owned()), None));
+    bench.scene.add_plate();
+    bench
+        .scene
+        .set_plate_machine(1, (Some(MARS.to_owned()), None));
+    bench.observe(true);
+    let printers = |bench: &Bench| -> Vec<Option<String>> {
+        (bench.scene.plates().iter())
+            .map(|plate| plate.entry.printer.clone())
+            .collect()
+    };
+
+    let before = bench.scene.share_plate_machine(0);
+    bench.history.record_machines(before);
+    bench.observe(true);
+
+    assert!(
+        bench.undo(),
+        "putting every plate on one printer is an edit"
+    );
+    assert_eq!(
+        printers(&bench),
+        [Some(SATURN.to_owned()), Some(MARS.to_owned())],
+        "each plate is back on its own printer"
+    );
+    assert!(bench.redo());
+    assert_eq!(
+        printers(&bench),
+        [Some(SATURN.to_owned()), Some(SATURN.to_owned())]
+    );
+}

@@ -8,17 +8,20 @@ use serde::{Deserialize, Serialize};
 use super::{Manifest, ProjectError, manifest_text};
 
 /// The format this build writes and reads up to.
-pub const VERSION: u32 = 8;
+pub const VERSION: u32 = 9;
 
 /// The oldest format whose reader opens what this build writes. Raised only when an older
 /// reader would misread it; see `docs/formats/encrust-project.md`.
-pub const MIN_READER: u32 = 8;
+pub const MIN_READER: u32 = 9;
 
 /// The oldest format still read: older ones hold no built geometry or diagnostics.
 const OLDEST: u32 = 4;
 
 /// The last format that carried its printer and resin whole rather than by id.
 const WHOLE_PROFILES: u32 = 4;
+
+/// The last format that named one printer and resin for every plate (ADR 0498).
+const ONE_MACHINE: u32 = 8;
 
 /// The Encrust release that writes, named in a file so a reader too old can say which.
 const WRITTEN_BY: &str = env!("CARGO_PKG_VERSION");
@@ -28,7 +31,10 @@ type Upgrade = fn(&mut serde_json::Value);
 
 /// Each step bringing an older manifest up, by the last format it applies to, oldest first.
 /// What serde's defaults and aliases already read needs none.
-const UPGRADES: [(u32, Upgrade); 1] = [(WHOLE_PROFILES, profiles_by_id)];
+const UPGRADES: [(u32, Upgrade); 2] = [
+    (WHOLE_PROFILES, profiles_by_id),
+    (ONE_MACHINE, machine_per_plate),
+];
 
 #[derive(Deserialize)]
 struct Header {
@@ -96,6 +102,8 @@ pub(super) fn manifest(text: &str) -> Result<Manifest, ProjectError> {
     };
     manifest.version = header.version;
     manifest.written_by = header.written_by;
+    // Before any edit: supports saved unmarked were made on their plate's resin as opened.
+    manifest.mark_supports_made_on();
     Ok(manifest)
 }
 
@@ -122,6 +130,27 @@ fn profiles_by_id(manifest: &mut serde_json::Value) {
     for key in ["printer", "resin"] {
         if let Some(chosen) = manifest.get_mut(key) {
             *chosen = chosen.get("id").cloned().unwrap_or_default();
+        }
+    }
+}
+
+/// The one printer and resin an older manifest named, given to each of its plates, which it
+/// named alone.
+fn machine_per_plate(manifest: &mut serde_json::Value) {
+    let mut machine = |key: &str| {
+        manifest
+            .as_object_mut()
+            .and_then(|fields| fields.remove(key))
+            .unwrap_or_default()
+    };
+    let (printer, resin) = (machine("printer"), machine("resin"));
+    if let Some(plates) = manifest
+        .get_mut("plates")
+        .and_then(serde_json::Value::as_array_mut)
+    {
+        for plate in plates {
+            let name = plate.take();
+            *plate = serde_json::json!({ "name": name, "printer": printer, "resin": resin });
         }
     }
 }

@@ -71,7 +71,9 @@ pub(super) struct Globals {
     mat: [f32; 4],
     cuts: [DrainCut; MAX_CUTS],
     bands: [ExposureBand; MAX_BANDS],
-    pockets: [TrapBox; MAX_POCKETS],
+    pockets: [PlateBox; MAX_POCKETS],
+    /// Each plate beside's build volume; `high.w` is 1.0 where it is given.
+    beside: [PlateBox; MAX_BESIDE],
 }
 
 impl Globals {
@@ -96,6 +98,7 @@ pub(super) fn globals_of(frame: &FrameInput<'_>) -> Globals {
     let (cuts, taken) = clamped::<_, MAX_CUTS>(frame.cuts);
     let (bands, banded) = clamped::<_, MAX_BANDS>(frame.bands);
     let (pockets, held) = clamped::<_, MAX_POCKETS>(frame.pockets);
+    let (beside, _) = clamped::<_, MAX_BESIDE>(frame.beside);
     let light = &theme::scene().light;
     let towards = |[x, y, z]: [f32; 3]| [x, y, z, 0.0];
     let desk = frame.look.map(|look| look.desk).unwrap_or_default();
@@ -165,6 +168,7 @@ pub(super) fn globals_of(frame: &FrameInput<'_>) -> Globals {
         cuts,
         bands,
         pockets,
+        beside,
     }
 }
 

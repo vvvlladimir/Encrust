@@ -3,7 +3,7 @@ use super::holes::{drilled_ball, hollowed_ball};
 use super::paint::{paint, paint_after};
 use crate::camera::OrbitCamera;
 use crate::render::gpu::{
-    CutDraw, CutLine, DrainCut, ExposureBand, Floor, Look, ModelDraw, TrapBox,
+    CutDraw, CutLine, DrainCut, ExposureBand, Floor, Look, ModelDraw, PlateBox,
 };
 use crate::render::vertex::{LineVertex, ModelInstance, NOT_MARKED, WideLine};
 use crate::ui::theme;
@@ -150,10 +150,12 @@ pub(super) struct Marks<'a> {
     /// of a hole is drawn from. See ADR 0201.
     pub(super) cut_surfaces: &'a [CutDraw],
     /// Where the drainage check found resin, which is the only place a volume paints.
-    pub(super) pockets: &'a [TrapBox],
+    pub(super) pockets: &'a [PlateBox],
     pub(super) bands: &'a [ExposureBand],
     pub(super) band_floor_mm: f32,
     pub(super) volume_mm: Option<[Vec3; 2]>,
+    /// The build volume of each plate beside the one in front (ADR 0498).
+    pub(super) beside: &'a [PlateBox],
     pub(super) cut_line: Option<CutLine>,
     /// The render view's look, or `None` for the working view.
     pub(super) look: Option<Look>,

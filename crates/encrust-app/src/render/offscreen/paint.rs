@@ -90,6 +90,7 @@ pub(super) fn frame_input<'a>(
         cuts: marks.cuts,
         cut_surfaces: marks.cut_surfaces,
         pockets: marks.pockets,
+        beside: marks.beside,
         bands: marks.bands,
         band_floor_mm: marks.band_floor_mm,
         volume_mm: marks.volume_mm,

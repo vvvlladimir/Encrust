@@ -72,15 +72,44 @@ named by a flag, `--profile` and `--material` included.
 
 A project of several plates slices the plate it was saved on and says so; `--plate N`
 picks another, counted from one as the plate bar shows them, for `slice` and `estimate`.
-`slice --all-plates` writes every plate holding a model into a file of its own named after
-it, `plate-small-parts.goo` beside `plate.goo`, as the window's Slice all plates does; its
-`--json` is one document with a report per plate under `plates`:
+Each plate prints on its own printer and resin, which `inspect plate.encrust` lists
+(ADR 0498); `--printer` and `--resin` replace them for the run, and with `--project-out`
+put that plate on them. A `--printer` alone keeps the plate's resin where it is set up on that
+printer, else takes the first of yours that is, as the window does; `--machine-on-every-plate` puts every plate on that plate's printer
+and resin, as the window's *Use its printer and resin on every plate*. A model whose supports
+were made while its plate printed another resin than it does now is reported with
+`supports.made_for_resin`, until its supports are made again (ADR 0500). `slice --all-plates` writes every plate holding a model into a file
+of its own named after it, `plate-small-parts.goo` beside `plate.goo`, each on its own
+printer; a plate on another printer than the one the project was saved on is written into
+that printer's container, `plate-small-parts.ctb`, as the window's Slice all plates does. Its
+`--json` is one document with a report per plate under `plates`. `--send` then sends each
+plate to the printer on the network its project names for it, else to a machine its printer
+profile lists that no other plate of the run takes, and `--start` starts it; `--send-to
+ADDRESS` names one listed machine where the run sends a single plate, and is refused for
+several; with `--plate N --project-out` it records the address on that plate (ADR 0499).
+A plate not bound to a machine goes past one that is silent or printing to the next free one;
+a plate on a printer that takes no files over the network is written and not sent, and
+`--skip-plate N`, repeated as needed, leaves plate N out of the run, as a plate switched off
+in the window's Send plates.
+`estimate --all-plates` checks the same plates, each on its own printer and resin, one
+report a plate under `plates` with its `printer` and `resin`.
+Several projects given to `--all-plates` are laid a plate to each printer and resin their
+saved plates name, the projects on one machine sharing its plate, spread over it with
+`--arrange`; a `--printer` for the run is refused. As in the window, nothing is cut unless every
+plate's printer answers and is not printing. An upload that fails then does not stop the others: each report carries `sent`
+(`printer`, `file`, `started`, or `error`), and the run names the plates left and exits 1:
 
 ```sh
 encrust slice plate.toml -o plate.goo
 encrust slice plate.encrust --resin my-grey -o plate.goo
 encrust slice plate.encrust --plate 2 -o small.goo
 encrust slice plate.encrust --all-plates -o plate.goo
+encrust slice plate.encrust --all-plates --send --start -o plate.goo
+encrust slice arm.encrust leg.encrust base.encrust --all-plates --arrange -o parts.goo
+encrust estimate arm.encrust leg.encrust base.encrust --all-plates --arrange --json
+encrust estimate plate.encrust --plate 2 --printer elegoo-mars-3-pro --resin my-grey \
+  --project-out plate.encrust
+encrust estimate plate.encrust --plate 2 --machine-on-every-plate --project-out plate.encrust
 ```
 
 A flag wins over the plate file or project, which wins over the profiles' own numbers.
@@ -94,7 +123,7 @@ encrust slice plate.encrust --update-profiles -o plate.goo
 ```
 
 Every object of a plate has an id, kept across saves (ADR 0456): `inspect plate.encrust` lists
-them — id, name, plate, where it stands, whether it is hollow, its support trees and the model a
+each plate with its printer and resin, then the objects — id, name, plate, where it stands, whether it is hollow, its support trees and the model a
 plug is for — and every model a report names carries its `id`, a piece of a cut or a copy
 named `input #id`. `--only 2,3` shapes those objects alone, on models as on a project, every
 object when left out; a point flag — `--drain-at X,Y,Z`, `--channel`, `--keep-solid`,

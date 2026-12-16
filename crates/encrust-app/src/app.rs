@@ -196,10 +196,11 @@ impl SlicerApp {
         let Some(written) = self.machine.slicing.take_written() else {
             return;
         };
-        if let Some(inputs) = written.to_send {
+        if let Some(sent) = written.to_send {
             let owned = crate::network::is_temporary(&written.path);
-            (self.machine.slicing).keep(written.path.clone(), inputs, owned);
-            self.machine.network.send_new(written.path);
+            let path = written.path.clone();
+            (self.machine.slicing).keep(sent.plate, path, sent.inputs, owned);
+            (self.machine.network).send_new(sent.to, written.path, sent.plate);
         }
     }
 
@@ -284,6 +285,8 @@ impl SlicerApp {
     /// itself is done first, so it is part of that edit: a model settling onto its raft, and
     /// the plugs for its holes started, which `land_plugs` lays into the same edit.
     fn record(&mut self, frame: Frame, ctx: &egui::Context) {
+        crate::profiles::follow_plate(&mut self.window());
+        self.doc.scene.mark_supports_made_on();
         self.tools.supports.settle_on_raft(&mut self.doc.scene);
         let drift_mm = self.machine.slicing.material.compensation.fit_drift_mm();
         let asked_by = self.doc.history.next_edit();
@@ -346,10 +349,16 @@ pub fn open_by_what_it_is(window: &mut Window, file: Handed) {
                 });
         let status = &mut window.machine.status;
         if let Some(placement) = status.report("", placement) {
-            window.doc.imports.open_sliced(file, placement);
+            window
+                .doc
+                .imports
+                .open_sliced(file, placement, (&window.doc.scene, &window.doc.plate));
         }
     } else {
-        window.doc.imports.open(file, &window.doc.plate);
+        window
+            .doc
+            .imports
+            .open(file, (&window.doc.scene, &window.doc.plate));
     }
 }
 
@@ -500,6 +509,7 @@ impl eframe::App for SlicerApp {
         crate::autosave::tick(&mut self.window(), ui.ctx());
 
         project::guard_close(ui, &mut self.window());
+        crate::profiles::follow_plate(&mut self.window());
         self.window().show(ui);
         self.finish_frame(ui.ctx());
         self.view.ui_ms = started.elapsed().as_secs_f32() * 1000.0;
@@ -509,7 +519,7 @@ impl eframe::App for SlicerApp {
         self.machine.updates.on_exit();
         self.machine.autosave.finish();
         crate::report::crash::forget();
-        self.machine.slicing.forget_kept();
+        self.machine.slicing.forget_every_kept();
         // Dropping the window resets its view's class under AppKit's Touch Bar observers,
         // which aborts the process: https://github.com/AccessKit/accesskit/issues/823
         #[cfg(target_os = "macos")]

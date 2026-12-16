@@ -4,6 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use core_geometry::{Mat3, Mat4, Mesh, Transform, UvMap, Vec2, Vec3};
 use egui::Color32;
 
+use crate::render::gpu::MAX_BESIDE;
 use crate::ui::theme;
 
 mod smooth;
@@ -192,6 +193,10 @@ pub struct ModelInstance {
 /// past it, because no surface leans less than nothing.
 pub const NOT_MARKED: f32 = -1.0;
 
+/// `surface` for a model on the first plate beside the one in front, the next plates' one
+/// more each: still a surface past 0.5, held to that plate's build volume past 1.5.
+const BESIDE: f32 = 2.0;
+
 impl ModelInstance {
     const ATTRIBUTES: [wgpu::VertexAttribute; 12] = wgpu::vertex_attr_array![
         2 => Float32x4,
@@ -251,6 +256,13 @@ impl ModelInstance {
     /// stands in front of it.
     pub fn as_volume(mut self) -> Self {
         self.surface = 0.0;
+        self
+    }
+
+    /// The same surface, standing on the plate beside the one in front whose build volume
+    /// is `index` of the frame's; one past [`MAX_BESIDE`] is never marked (ADR 0498).
+    pub fn beside(mut self, index: usize) -> Self {
+        self.surface = BESIDE + index.min(MAX_BESIDE) as f32;
         self
     }
 

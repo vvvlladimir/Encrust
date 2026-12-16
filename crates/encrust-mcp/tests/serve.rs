@@ -1681,6 +1681,66 @@ async fn two_jobs_are_laid_on_one_plate_apart_and_written_as_one_file() {
     client.cancel().await.expect("the server stops");
 }
 
+/// A job on `printer` and a resin of the user's set up on it, both by id.
+async fn start_on_own_resin(client: &Client, model: &Path, printer: &str) -> String {
+    let numbers = json!({
+        "printer": printer,
+        "name": format!("Grey for {printer}"),
+        "exposure_s": 2.5,
+        "bottom_exposure_s": 30.0,
+        "bottom_layers": 5,
+        "lift_speed_mm_min": 60.0,
+    });
+    let created = call(client, "create_resin", numbers).await;
+    assert!(!failed(&created), "{}", answer(&created));
+    let resin = answer(&created)["id"].as_str().expect("an id").to_owned();
+    let machine = json!({"model": model, "printer": printer, "resin": resin, "prepare": false});
+    let started = call(client, "start_job", machine).await;
+    assert!(!failed(&started), "start_job failed: {}", answer(&started));
+    answer(&started)["job"]
+        .as_str()
+        .expect("a job id")
+        .to_owned()
+}
+
+#[tokio::test]
+async fn jobs_on_two_printers_are_checked_a_plate_each_and_laid_only_by_ids() {
+    let dir = scratch("plate-jobs-machines");
+    let model = dir.join("cube.stl");
+    write_stl(&cuboid(Vec3::ZERO, Vec3::splat(20.0)), &model);
+    let client = serve_at_home(&encrust(), &dir.join("jobs"), &[], Some(&dir.join("home"))).await;
+    let first = start_on_own_resin(&client, &model, "elegoo-saturn-4-ultra").await;
+    let second = start_on_own_resin(&client, &model, "elegoo-mars-3-pro").await;
+
+    let checked = call(&client, "plate_jobs", json!({"jobs": [first, second]})).await;
+    let plates = answer(&checked)["report"]["plates"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(plates.len(), 2, "a plate a printer: {}", answer(&checked));
+
+    let unwritten = json!({"jobs": [first, second], "send": true});
+    let sent = call(&client, "plate_jobs", unwritten).await;
+    assert!(failed(&sent), "a plate is sent as the file written for it");
+    assert!(
+        answer_text(&sent).contains("name the output"),
+        "{}",
+        answer_text(&sent)
+    );
+
+    let by_file = json!({"job": second, "printer": profile("test-panel.toml"), "resin": profile("test-resin.toml")});
+    let moved = call(&client, "set_machine", by_file).await;
+    assert!(!failed(&moved), "{}", answer(&moved));
+    let refused = call(&client, "plate_jobs", json!({"jobs": [first, second]})).await;
+    assert!(failed(&refused), "a file names no plate's printer");
+    assert!(
+        answer_text(&refused).contains("by id"),
+        "{}",
+        answer_text(&refused)
+    );
+    client.cancel().await.expect("the server stops");
+}
+
 #[tokio::test]
 async fn a_cut_model_is_hollowed_and_supported_half_by_half_and_one_half_alone_by_its_id() {
     let dir = scratch("cut-objects");

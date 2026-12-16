@@ -256,6 +256,62 @@ impl PrinterProfile {
         }
     }
 
+    /// The printer it lists at `address`, matched past surrounding spaces.
+    pub fn machine_at(&self, address: &str) -> Option<&NetworkMachine> {
+        let address = address.trim();
+        self.machines
+            .iter()
+            .find(|machine| machine.address.trim() == address)
+    }
+
+    /// Where a plate on it goes in a run that already sends to `taken`: the printer listed at
+    /// `bound`, else the first free of `preferred` and the list, else those shared (ADR 0499).
+    pub fn machine_for(
+        &self,
+        bound: Option<&str>,
+        preferred: Option<&str>,
+        taken: &[&str],
+    ) -> Option<&NetworkMachine> {
+        if let Some(machine) = bound.and_then(|address| self.machine_at(address)) {
+            return Some(machine);
+        }
+        let preferred = preferred.and_then(|address| self.machine_at(address));
+        let mut order = preferred.into_iter().chain(&self.machines);
+        let is_taken = |machine: &&NetworkMachine| {
+            (taken.iter()).any(|address| address.trim() == machine.address.trim())
+        };
+        (order.find(|machine| !is_taken(machine)))
+            .or(preferred)
+            .or(self.machines.first())
+    }
+
+    /// The printer a plate goes to once `reach` takes it: `machine_for`'s pick, else, unbound,
+    /// the first other free printer listed that `reach` takes; `None` lists none (ADR 0499).
+    pub fn reach_for<T, E>(
+        &self,
+        bound: Option<&str>,
+        preferred: Option<&str>,
+        taken: &[&str],
+        mut reach: impl FnMut(&NetworkMachine) -> Result<T, E>,
+    ) -> Option<Result<(&NetworkMachine, T), E>> {
+        let first = self.machine_for(bound, preferred, taken)?;
+        let error = match reach(first) {
+            Ok(reached) => return Some(Ok((first, reached))),
+            Err(error) => error,
+        };
+        let is_free = |machine: &&NetworkMachine| {
+            machine.address != first.address
+                && !(taken.iter()).any(|address| address.trim() == machine.address.trim())
+        };
+        let other = (bound.is_none())
+            .then(|| {
+                (self.machines.iter().filter(is_free))
+                    .find_map(|machine| Some((machine, reach(machine).ok()?)))
+            })
+            .flatten();
+        Some(other.ok_or(error))
+    }
+
     pub fn from_toml_str(source: &str, path: &Path) -> Result<Self, ProfileError> {
         let parse_error = |source| ProfileError::Parse {
             path: path.to_owned(),

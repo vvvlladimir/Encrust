@@ -309,7 +309,7 @@ fn a_project_is_sliced_on_its_own() {
 fn projects_arranged_together_stand_on_the_printer_they_name() {
     let named = |name: &str| {
         let mut project = core_engine::project::load(&project_fixture()).expect("a fixture");
-        project.manifest.printer = Some("elegoo-saturn-4-ultra".to_owned());
+        project.manifest.plates[0].printer = Some("elegoo-saturn-4-ultra".to_owned());
         let path = output_file(&format!("{name}.encrust"));
         core_engine::project::save(&path, &project).expect("the temp dir is writable");
         path
@@ -337,7 +337,14 @@ fn two_plate_project(name: &str) -> PathBuf {
     copy.name = "copy".to_owned();
     project.manifest.objects.push(copy);
     project.models.push(project.models[0].clone());
-    project.manifest.plates.push("Small parts".to_owned());
+    let first = project.manifest.plates[0].clone();
+    project
+        .manifest
+        .plates
+        .push(core_engine::project::PlateEntry {
+            name: "Small parts".to_owned(),
+            ..first
+        });
     let path = output_file(&format!("{name}.encrust"));
     core_engine::project::save(&path, &project).expect("the temp dir is writable");
     path
@@ -409,6 +416,235 @@ fn all_plates_writes_each_plate_beside_the_output() {
         .cloned()
         .unwrap_or_default();
     assert_eq!(plates.len(), 2, "one report a plate");
+}
+
+/// The two-plate project with each plate on a shipped printer of its own container.
+fn two_printer_project(name: &str) -> PathBuf {
+    let path = two_plate_project(name);
+    let mut project = core_engine::project::load(&path).expect("just written");
+    project.manifest.plates[0].printer = Some("elegoo-saturn-4-ultra".to_owned());
+    project.manifest.plates[1].printer = Some("elegoo-mars-3-pro".to_owned());
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    path
+}
+
+#[test]
+fn all_plates_writes_each_plate_for_its_own_printer() {
+    let project = two_printer_project("plates-printers");
+    let out = output_file("plates-printers.goo");
+    let resin = test_resin();
+    let output = slice(&[
+        project.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--all-plates",
+        "-o",
+        out.to_str().unwrap(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let saturn = out.with_file_name("encrust-cli-out-plates-printers-plate-1.goo");
+    let mars = out.with_file_name("encrust-cli-out-plates-printers-small-parts.ctb");
+    assert!(
+        saturn.exists(),
+        "the typed container for the saved plate's printer"
+    );
+    assert!(
+        mars.exists(),
+        "the Mars 3 Pro's own container for its plate"
+    );
+}
+
+/// The cube fixture saved on `printer`.
+fn project_on(name: &str, printer: &str) -> PathBuf {
+    let mut project = core_engine::project::load(&project_fixture()).expect("a fixture");
+    project.manifest.plates[0].printer = Some(printer.to_owned());
+    let path = output_file(&format!("{name}.encrust"));
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    path
+}
+
+#[test]
+fn projects_on_several_printers_are_laid_a_plate_to_each_and_cut_in_its_container() {
+    let saturn = project_on("by-machine-saturn", "elegoo-saturn-4-ultra");
+    let mars = project_on("by-machine-mars", "elegoo-mars-3-pro");
+    let other_saturn = project_on("by-machine-saturn-2", "elegoo-saturn-4-ultra");
+    let out = output_file("by-machine.goo");
+    let resin = test_resin();
+    let output = slice(&[
+        saturn.to_str().unwrap(),
+        mars.to_str().unwrap(),
+        other_saturn.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--all-plates",
+        "--arrange",
+        "-o",
+        out.to_str().unwrap(),
+        "--json",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let plates = json(&output)["plates"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(plates.len(), 2, "one plate a printer");
+    assert_eq!(
+        plates[0]["models"].as_array().map(Vec::len),
+        Some(2),
+        "both Saturn projects share its plate"
+    );
+    let on_mars = out.with_file_name("encrust-cli-out-by-machine-plate-2.ctb");
+    assert!(
+        on_mars.exists(),
+        "the Mars 3 Pro's plate in its own container"
+    );
+}
+
+#[test]
+fn projects_on_several_printers_are_checked_a_plate_to_each() {
+    let saturn = project_on("by-machine-check-saturn", "elegoo-saturn-4-ultra");
+    let mars = project_on("by-machine-check-mars", "elegoo-mars-3-pro");
+    let resin = test_resin();
+    let output = estimate(&[
+        saturn.to_str().unwrap(),
+        mars.to_str().unwrap(),
+        saturn.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--all-plates",
+        "--arrange",
+        "--json",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let plates = json(&output)["plates"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let printers: Vec<&str> = plates
+        .iter()
+        .filter_map(|p| p["printer"].as_str())
+        .collect();
+    assert_eq!(printers, ["elegoo-saturn-4-ultra", "elegoo-mars-3-pro"]);
+    assert_eq!(
+        plates[0]["report"]["models"].as_array().map(Vec::len),
+        Some(2),
+        "both Saturn projects share its plate"
+    );
+}
+
+#[test]
+fn several_projects_refuse_one_printer_for_the_run() {
+    let saturn = project_on("by-machine-refused", "elegoo-saturn-4-ultra");
+    let out = output_file("by-machine-refused.goo");
+    let output = slice(&[
+        saturn.to_str().unwrap(),
+        saturn.to_str().unwrap(),
+        "--printer",
+        "elegoo-mars-3-pro",
+        "--all-plates",
+        "-o",
+        out.to_str().unwrap(),
+    ]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(
+        stderr(&output).contains("a plate to each printer"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn inspect_names_the_printer_each_plate_prints_on() {
+    let project = two_printer_project("plates-inspected");
+    let output = encrust(&["inspect", project.to_str().unwrap(), "--json"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let plates = json(&output)["plates"].clone();
+    assert_eq!(plates[0]["printer"], "elegoo-saturn-4-ultra");
+    assert_eq!(plates[1]["printer"], "elegoo-mars-3-pro");
+    assert_eq!(plates[1]["name"], "Small parts");
+}
+
+#[test]
+fn a_printer_named_for_a_plate_is_kept_on_that_plate() {
+    let project = two_plate_project("plate-machine");
+    let written = output_file("plate-machine-out.encrust");
+    let resin = test_resin();
+    let output = estimate(&[
+        project.to_str().unwrap(),
+        "--plate",
+        "2",
+        "--printer",
+        "elegoo-mars-3-pro",
+        "--material",
+        resin.to_str().unwrap(),
+        "--project-out",
+        written.to_str().unwrap(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let back = core_engine::project::load(&written).expect("written");
+    assert_eq!(back.manifest.machine_of(1).0, Some("elegoo-mars-3-pro"));
+    let first = core_engine::project::load(&project).expect("a fixture");
+    assert_eq!(
+        back.manifest.machine_of(0),
+        first.manifest.machine_of(0),
+        "the other plate stays on its own"
+    );
+}
+
+#[test]
+fn a_plates_printer_is_put_on_every_plate_when_asked() {
+    let project = two_plate_project("plate-machine-every");
+    let written = output_file("plate-machine-every-out.encrust");
+    let resin = test_resin();
+    let output = estimate(&[
+        project.to_str().unwrap(),
+        "--plate",
+        "2",
+        "--printer",
+        "elegoo-mars-3-pro",
+        "--material",
+        resin.to_str().unwrap(),
+        "--machine-on-every-plate",
+        "--project-out",
+        written.to_str().unwrap(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let back = core_engine::project::load(&written).expect("written");
+    assert_eq!(back.manifest.machine_of(0), back.manifest.machine_of(1));
+    assert_eq!(back.manifest.machine_of(0).0, Some("elegoo-mars-3-pro"));
+}
+
+#[test]
+fn supports_moved_onto_a_plate_of_another_resin_name_the_one_they_were_made_for() {
+    let path = output_file("made-for-resin.encrust");
+    let mut project = core_engine::project::load(&project_fixture()).expect("a fixture");
+    let printer = project.manifest.machine_of(0).0.map(str::to_owned);
+    project
+        .manifest
+        .set_machine(0, printer.clone(), Some("grey".to_owned()));
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    let mut project = core_engine::project::load(&path).expect("just written");
+    project
+        .manifest
+        .set_machine(1, printer, Some("clear".to_owned()));
+    project.manifest.objects[0].plate = 1;
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+
+    let panel = project_fixture().with_file_name("project-panel.toml");
+    let resin = test_resin();
+    let output = estimate(&[
+        path.to_str().unwrap(),
+        "--profile",
+        panel.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--plate",
+        "2",
+        "--json",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let supports = &json(&output)["models"][0]["supports"];
+    assert_eq!(supports["made_for_resin"], "grey", "{supports}");
 }
 
 #[test]
@@ -596,4 +832,208 @@ fn a_model_longer_than_the_plate_is_turned_onto_it_by_arrange() {
         "--json",
     ]);
     assert!(output.status.success(), "{}", stderr(&output));
+}
+
+/// The project's panel speaking SDCP and listing no printer on the network.
+fn networked_panel(name: &str) -> PathBuf {
+    let panel = project_fixture().with_file_name("project-panel.toml");
+    let text = std::fs::read_to_string(panel).expect("a fixture");
+    let path = output_file(&format!("{name}-panel.toml"));
+    std::fs::write(&path, format!("connection = \"sdcp\"\n{text}")).expect("writable");
+    path
+}
+
+/// The files `--all-plates` writes beside `out` for the two-plate project.
+fn plate_outputs(out: &Path, name: &str) -> [PathBuf; 2] {
+    ["plate-1", "small-parts"]
+        .map(|plate| out.with_file_name(format!("encrust-cli-out-{name}-{plate}.goo")))
+}
+
+#[test]
+fn send_cuts_nothing_unless_every_plate_can_go() {
+    let project = two_plate_project("plates-send");
+    let out = output_file("plates-send.goo");
+    let written = plate_outputs(&out, "plates-send");
+    for file in &written {
+        let _ = std::fs::remove_file(file);
+    }
+    let panel = networked_panel("plates-send");
+    let resin = test_resin();
+    let output = slice(&[
+        project.to_str().unwrap(),
+        "--profile",
+        panel.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--all-plates",
+        "--send",
+        "-o",
+        out.to_str().unwrap(),
+    ]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    let error = stderr(&output);
+    assert!(
+        error.contains("plate 1 cannot go"),
+        "no printer listed: {error}"
+    );
+    for file in &written {
+        assert!(!file.exists(), "{} was not cut", file.display());
+    }
+}
+
+#[test]
+fn a_plate_on_a_printer_with_no_network_is_written_and_not_sent() {
+    let project = two_plate_project("plates-send-usb");
+    let out = output_file("plates-send-usb.goo");
+    let output = slice_project(
+        &project,
+        &[
+            "--all-plates",
+            "--send",
+            "-o",
+            out.to_str().unwrap(),
+            "--json",
+        ],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    for file in plate_outputs(&out, "plates-send-usb") {
+        assert!(file.exists(), "{} was written", file.display());
+    }
+    let plates = json(&output)["plates"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert!(
+        plates.iter().all(|plate| plate["sent"].is_null()),
+        "nothing sent"
+    );
+}
+
+#[test]
+fn a_plate_skipped_is_left_out_of_all_plates() {
+    let project = two_plate_project("plates-skipped");
+    let out = output_file("plates-skipped.goo");
+    let [first, second] = plate_outputs(&out, "plates-skipped");
+    let _ = std::fs::remove_file(&second);
+    let output = slice_project(
+        &project,
+        &[
+            "--all-plates",
+            "--skip-plate",
+            "2",
+            "-o",
+            out.to_str().unwrap(),
+        ],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert!(first.exists(), "plate 1 is cut");
+    assert!(!second.exists(), "plate 2 is left out");
+}
+
+#[test]
+fn send_to_one_printer_is_refused_for_several_plates() {
+    let project = two_plate_project("plates-send-to-all");
+    let out = output_file("plates-send-to-all.goo");
+    let output = slice_project(
+        &project,
+        &[
+            "--all-plates",
+            "--send",
+            "--send-to",
+            "10.0.4.17",
+            "-o",
+            out.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    let error = stderr(&output);
+    assert!(
+        error.contains("--send-to names one printer"),
+        "two plates are not sent to one printer: {error}"
+    );
+}
+
+#[test]
+fn send_is_refused_without_all_plates() {
+    let project = two_plate_project("plates-send-one");
+    let out = output_file("plates-send-one.goo");
+    let output = slice_project(&project, &["--send", "-o", out.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+}
+
+#[test]
+fn send_to_is_put_on_the_plate_the_project_is_written_with() {
+    let project = two_plate_project("plates-send-to");
+    let written = output_file("plates-send-to-out.encrust");
+    let panel = project_fixture().with_file_name("project-panel.toml");
+    let resin = test_resin();
+    let output = estimate(&[
+        project.to_str().unwrap(),
+        "--profile",
+        panel.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--plate",
+        "2",
+        "--send-to",
+        "10.0.4.17",
+        "--project-out",
+        written.to_str().unwrap(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let saved = core_engine::project::load(&written).expect("the run wrote a project");
+    assert_eq!(saved.manifest.send_to_of(1), Some("10.0.4.17"));
+    assert_eq!(
+        saved.manifest.send_to_of(0),
+        None,
+        "the first plate is left alone"
+    );
+}
+
+/// A resin of the user's under `id` in `dir`, set up on `printer` alone.
+fn resin_set_up_on(dir: &Path, id: &str, printer: &str) {
+    let fixture = std::fs::read_to_string(test_resin()).expect("a fixture");
+    let base = fixture.split("[printers.").next().unwrap_or_default();
+    let resins = dir.join("resins");
+    std::fs::create_dir_all(&resins).expect("the temp dir is writable");
+    let own = format!("{base}\n[printers.{printer}]\nexposure_s = 3.0\n");
+    std::fs::write(resins.join(format!("{id}.toml")), own).expect("the temp dir is writable");
+}
+
+#[test]
+fn a_printer_named_alone_takes_the_first_resin_set_up_on_it_as_the_window_does() {
+    let dir = output_file("plate-resin-on-profiles");
+    let _ = std::fs::remove_dir_all(&dir);
+    resin_set_up_on(&dir, "grey", "elegoo-saturn-4-ultra");
+    resin_set_up_on(&dir, "clear", "elegoo-mars-3-pro");
+    let mut project =
+        core_engine::project::load(&two_plate_project("plate-resin-on")).expect("just written");
+    let saturn = Some("elegoo-saturn-4-ultra".to_owned());
+    project
+        .manifest
+        .set_machine(1, saturn, Some("grey".to_owned()));
+    let path = output_file("plate-resin-on-grey.encrust");
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    let written = output_file("plate-resin-on-out.encrust");
+
+    let output = encrust_with_profiles(
+        &dir,
+        &[
+            "estimate",
+            path.to_str().unwrap(),
+            "--plate",
+            "2",
+            "--printer",
+            "elegoo-mars-3-pro",
+            "--project-out",
+            written.to_str().unwrap(),
+        ],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    let back = core_engine::project::load(&written).expect("written");
+    assert_eq!(
+        back.manifest.machine_of(1),
+        (Some("elegoo-mars-3-pro"), Some("clear")),
+        "grey is not set up on the Mars"
+    );
 }

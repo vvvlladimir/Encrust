@@ -65,15 +65,19 @@ fn packed_status(placed: &Placed) -> Status {
     }
 }
 
-/// Stands each of `moving` where it is if clear, else on the free place nearest it, the rest
-/// left (ADR 0488); answers a line for what moved and one for what turned, where any did.
+/// Stands each of `moving` on plate `number` where it is if clear, else on the free place
+/// nearest it (ADR 0488); answers a line for what moved and one for what turned, if any.
 pub fn make_room_for(
     scene: &mut Scene,
-    plate: &BuildPlate,
+    (number, build): (u32, &BuildPlate),
     moving: &[ObjectId],
 ) -> Result<Vec<String>, Status> {
-    let room = room_of(plate, arrange_clearance_mm());
-    let placed = make_room_on(&mut ScenePlate::active(scene), (moving, &[]), &room);
+    let room = room_of(build, arrange_clearance_mm());
+    let placed = make_room_on(
+        &mut ScenePlate::numbered(scene, number),
+        (moving, &[]),
+        &room,
+    );
     placed.map(|placed| moved_lines(&placed)).map_err(refused)
 }
 

@@ -222,15 +222,35 @@ fn slice_items(ui: &mut egui::Ui, window: &mut Window) {
     if clicked(ui, &row) {
         crate::panels::slice_this_plate(window);
     }
-    let plates = window.doc.scene.plates().len();
-    if plates > 1 {
-        let every = tr!("slice-all", count = plates, extension = extension);
-        if clicked(ui, &MenuRow::new(None, &every).enabled(blocker.is_none())) {
-            crate::panels::slice_every_plate(window);
-        }
-    }
+    every_plate_items(ui, window);
     #[cfg(not(target_arch = "wasm32"))]
     send_file_row(ui, window);
+}
+
+/// Every plate holding a model at once, from two of them: each into a file of its own, and
+/// each to its own printer where some plate sends over the network.
+fn every_plate_items(ui: &mut egui::Ui, window: &mut Window) {
+    let Some(offer) = crate::panels::every_plate_offer(window) else {
+        return;
+    };
+    let every = match (window.machine.slicing).every_plate_extension(&window.doc.scene) {
+        Some(extension) => tr!("slice-all", count = offer.count, extension = extension),
+        None => tr!("slice-all-files", count = offer.count),
+    };
+    if clicked(
+        ui,
+        &MenuRow::new(None, &every).unless(offer.slice_blocker.as_deref()),
+    ) {
+        crate::panels::slice_every_plate(window);
+    }
+    let Some(send_blocker) = &offer.send_blocker else {
+        return;
+    };
+    let send = tr!("slice-send-all", count = offer.count);
+    let row = MenuRow::new(Some(icon::NETWORK), &send).unless(send_blocker.as_deref());
+    if clicked(ui, &row) {
+        crate::panels::open_send_sheet(window);
+    }
 }
 
 /// A file sliced before, sent as it is to the plate's printer; only where the printer in hand
@@ -248,7 +268,7 @@ fn send_file_row(ui: &mut egui::Ui, window: &mut Window) {
         .clicked();
     if pressed {
         ui.close();
-        crate::panels::send_file::send_file(window.machine);
+        crate::panels::send_file::send_file(window.machine, window.doc.scene.active_key());
     }
 }
 
@@ -346,6 +366,17 @@ pub(super) fn test_print_menu(ui: &mut egui::Ui, window: &mut Window) {
     }
 }
 
+/// Whether every plate is shown side by side, as the plate bar's toggle does.
+fn all_plates_row(ui: &mut egui::Ui, window: &mut Window) {
+    let all = window.view.options.all_plates;
+    if clicked(
+        ui,
+        &MenuRow::new(None, &tr!("action-all-plates")).ticked(all),
+    ) {
+        crate::panels::toggle_all_plates(window);
+    }
+}
+
 /// Framing, the camera as a choice of two, what is drawn over the plate, and the sheet.
 pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
     let frame = tr!("menu-frame-view");
@@ -372,6 +403,7 @@ pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
     }
     menu_rule(ui);
     crate::ui::chooser_group(ui, &tr!("menu-show"));
+    all_plates_row(ui, window);
     let options = &mut window.view.options;
     if clicked(
         ui,

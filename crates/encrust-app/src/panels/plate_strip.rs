@@ -1,18 +1,69 @@
 use crate::i18n::tr;
-use crate::scene::{ObjectId, Scene};
+use crate::scene::{ObjectId, Scene, ScenePlate};
 use crate::shortcuts::{self, Action};
 use crate::ui::theme;
-use crate::ui::{icon, numbered_square, small_icon_button};
+use crate::ui::{
+    MENU_W, MenuRow, icon, menu_row, menu_rule, numbered_square, small_icon_button,
+    small_icon_toggle,
+};
 
-/// The row at the head of the plate panel: one numbered square per plate and the way to add
-/// another, scrolling past `max_w` points. A one-plate project still shows it.
-/// Answers whether a plate was added.
-pub fn ui(ui: &mut egui::Ui, scene: &mut Scene, max_w: f32) -> bool {
-    let names: Vec<String> = scene.plates().to_vec();
+/// What the plate row asked of the window beyond the scene it changed.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Strip {
+    /// A plate was added.
+    pub added: bool,
+    /// Every plate in view was turned on or off.
+    pub overview: bool,
+    /// A plate was brought to the front by its square or by sending the picked models to it.
+    pub shown: bool,
+    /// Every plate was put on one plate's machine; the plates as they stood before.
+    pub shared: Option<Vec<ScenePlate>>,
+}
+
+/// The plate panel's head row: a numbered square a plate, hovered with its `machines` entry,
+/// + to add one, and from two plates All plates at the right, lit while `all_plates`.
+pub fn ui(
+    ui: &mut egui::Ui,
+    scene: &mut Scene,
+    (machines, all_plates): (&[String], bool),
+    max_w: f32,
+) -> Strip {
+    let many = scene.plates().len() > 1;
+    let toggle_w = if many {
+        theme::SMALL_ICON_SIZE + theme::NOTE_GAP
+    } else {
+        0.0
+    };
+    let mut strip = Strip::default();
+    ui.horizontal(|ui| {
+        let asked = squares(ui, scene, machines, max_w - toggle_w);
+        strip.added = matches!(asked, Some((_, Asked::Add)));
+        strip.shown = matches!(asked, Some((_, Asked::Show | Asked::Gather)));
+        if let Some((plate, asked)) = asked {
+            strip.shared = apply(scene, plate, asked);
+        }
+        if many {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let tip = shortcuts::tooltip(Action::AllPlates);
+                strip.overview =
+                    small_icon_toggle(ui, icon::ALL_PLATES, &tip, all_plates).clicked();
+            });
+        }
+    });
+    strip
+}
+
+/// The numbered squares and +, scrolling past `max_w`; answers what one of them asked for.
+fn squares(
+    ui: &mut egui::Ui,
+    scene: &Scene,
+    machines: &[String],
+    max_w: f32,
+) -> Option<(u32, Asked)> {
+    let names = scene.plate_names();
     let active = scene.active_plate();
-    let picked = !scene.selection().is_empty();
+    let (picked, differ) = (!scene.selection().is_empty(), scene.plates_differ());
     let mut asked = None;
-
     egui::ScrollArea::horizontal()
         .max_width(max_w)
         .auto_shrink([true, true])
@@ -27,9 +78,11 @@ pub fn ui(ui: &mut egui::Ui, scene: &mut Scene, max_w: f32) -> bool {
                         active: plate == active,
                         many: names.len() > 1,
                         picked,
+                        differ,
                     };
                     let count = scene.on_plate(plate).count();
-                    if let Some(tab) = square(ui, name, count, place) {
+                    let machine = machines.get(index).map_or("", String::as_str);
+                    if let Some(tab) = square(ui, (name, machine), count, place) {
                         asked = Some((plate, tab));
                     }
                 }
@@ -39,15 +92,12 @@ pub fn ui(ui: &mut egui::Ui, scene: &mut Scene, max_w: f32) -> bool {
                 }
             });
         });
-
-    let added = matches!(asked, Some((_, Asked::Add)));
-    if let Some((plate, asked)) = asked {
-        apply(scene, plate, asked);
-    }
-    added
+    asked
 }
 
-fn apply(scene: &mut Scene, plate: u32, asked: Asked) {
+/// Does what was `asked` of `plate`; answers the plates as they stood where it put every
+/// plate on one machine.
+fn apply(scene: &mut Scene, plate: u32, asked: Asked) -> Option<Vec<ScenePlate>> {
     match asked {
         Asked::Show => scene.show_plate(plate),
         Asked::Add => {
@@ -57,6 +107,7 @@ fn apply(scene: &mut Scene, plate: u32, asked: Asked) {
             scene.duplicate_plate(plate);
         }
         Asked::Remove => scene.remove_plate(plate),
+        Asked::Share => return Some(scene.share_plate_machine(plate)),
         // What is picked stands on the plate in front, so it is sent from there.
         Asked::Gather => {
             let picked: Vec<ObjectId> = scene.selection().to_vec();
@@ -66,6 +117,7 @@ fn apply(scene: &mut Scene, plate: u32, asked: Asked) {
             scene.show_plate(plate);
         }
     }
+    None
 }
 
 /// Where a plate stands among the others, which decides what its menu offers.
@@ -77,6 +129,8 @@ struct Place {
     many: bool,
     /// Whether anything is picked on the plate in front, to be sent here.
     picked: bool,
+    /// Whether the plates print on more than one printer or resin.
+    differ: bool,
 }
 
 /// What a press on a plate, or its menu, asked for.
@@ -86,47 +140,64 @@ enum Asked {
     Duplicate,
     Remove,
     Gather,
+    Share,
 }
 
-/// One plate: its number, lit while it is the plate in front, with its name and what
-/// stands on it on hover, and the rest on a right click.
-fn square(ui: &mut egui::Ui, name: &str, count: usize, place: Place) -> Option<Asked> {
+/// One plate: its number, lit while it is the plate in front, with its name, what stands
+/// on it and the `machine` it prints on on hover, and the rest on a right click.
+fn square(
+    ui: &mut egui::Ui,
+    (name, machine): (&str, &str),
+    count: usize,
+    place: Place,
+) -> Option<Asked> {
     let response = numbered_square(ui, place.plate as usize + 1, place.active, name);
 
     let models = tr!("start-models", count = count);
-    let response = response.on_hover_text(tr!(
-        "name-and-detail",
-        name = name.to_owned(),
-        detail = models
-    ));
+    let named = tr!("name-and-detail", name = name.to_owned(), detail = models);
+    let response = response.on_hover_text(format!("{named}\n{machine}"));
     let asked = menu(&response, place);
     asked.or_else(|| response.clicked().then_some(Asked::Show))
 }
 
-/// What a right click on a plate offers.
+/// What a right click on a plate offers, in the rows of the window's menus.
 fn menu(response: &egui::Response, place: Place) -> Option<Asked> {
     let mut asked = None;
     crate::ui::context_menu(response, |ui| {
-        if ui.button(tr!("action-duplicate")).clicked() {
-            asked = Some(Asked::Duplicate);
-            ui.close();
+        ui.set_width(MENU_W);
+        let duplicate = tr!("action-duplicate");
+        let gather = tr!("plates-gather");
+        let share = tr!("plates-share-machine");
+        let remove = tr!("plates-remove");
+        let rows = [
+            (icon::DUPLICATE, &duplicate, true, Asked::Duplicate),
+            (
+                icon::MOVE_TO_PLATE,
+                &gather,
+                place.picked && !place.active,
+                Asked::Gather,
+            ),
+            (icon::PRINTER, &share, place.differ, Asked::Share),
+        ];
+        for (glyph, name, enabled, what) in rows {
+            asked = asked.take().or(pressed(
+                ui,
+                &MenuRow::new(Some(glyph), name).enabled(enabled),
+                what,
+            ));
         }
-        let gather = place.picked && !place.active;
-        if ui
-            .add_enabled(gather, egui::Button::new(tr!("plates-gather")))
-            .clicked()
-        {
-            asked = Some(Asked::Gather);
-            ui.close();
-        }
-        ui.separator();
-        if ui
-            .add_enabled(place.many, egui::Button::new(tr!("plates-remove")))
-            .clicked()
-        {
-            asked = Some(Asked::Remove);
-            ui.close();
-        }
+        menu_rule(ui);
+        let row = MenuRow::new(Some(icon::REMOVE), &remove).enabled(place.many);
+        asked = asked.take().or(pressed(ui, &row, Asked::Remove));
     });
     asked
+}
+
+/// `what` where `row` was pressed, the menu then closed.
+fn pressed(ui: &mut egui::Ui, row: &MenuRow<'_>, what: Asked) -> Option<Asked> {
+    let pressed = menu_row(ui, row).clicked();
+    if pressed {
+        ui.close();
+    }
+    pressed.then_some(what)
 }

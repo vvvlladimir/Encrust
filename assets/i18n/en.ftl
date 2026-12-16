@@ -468,6 +468,8 @@ action-close-line = Close the line
 action-next-view = Next view
 action-previous-view = Previous view
 action-frame-view = Frame the view
+# Draws every plate of the project in a row beside the one being edited, or only that one.
+action-all-plates = All plates side by side
 action-interface-larger = Larger interface
 action-interface-smaller = Smaller interface
 action-interface-actual = Interface at the system's size
@@ -879,6 +881,8 @@ check-layers = In the layers
 check-card-way = Placement
 # A card of Check: models that hold resin they should not.
 check-card-resin = Hollow and drain
+# A card of Check: models whose supports were made while their plate printed another resin.
+check-card-other-resin = Supports for another resin
 check-card-thin = Thin sections
 # Beside a kind of issue that has no automatic fix.
 check-card-by-hand = by hand
@@ -909,6 +913,8 @@ check-row-meets = meets { $name }
 check-row-sealed = hollow with no drain hole
 # Beside the name of a solid model that hollowing would save much resin on.
 check-row-solid = worth hollowing
+# Beside a model's name: its supports were made while it stood on a plate printing this resin.
+check-row-other-resin = supports made for { $resin }
 check-row-hanging = hangs over nothing · { $area } mm²
 check-row-islands =
     { $count ->
@@ -1962,6 +1968,8 @@ network-busy = { $name } is busy: { $state }
 network-prusa-sl1 = A Prusa machine prints .sl1; set that as this printer's output.
 network-sending = Sending to { $name }
 network-not-answering = { $name } is not answering
+network-takes-no-files = { $printer } takes no files over the network
+network-lists-no-printer = { $printer } lists no printer on the network
 network-starting = Starting { $file } on { $name }
 network-sent = { $file } is on { $printer }
 network-cancelled = Transfer cancelled
@@ -2024,6 +2032,42 @@ slice-to = Slice to .{ $extension }
 slice-tooltip = Rasterise the plate into a printable file
 slice-send-tooltip = Rasterise the plate and send the file to the printer
 slice-all = Slice all { $count } plates to .{ $extension }
+# Plates on printers writing different containers: each file takes its printer's own.
+slice-all-files = Slice all { $count } plates
+# Each plate goes to the printer on the network it prints on.
+slice-send-all = Send all { $count } plates…
+# The Send plates sheet: where each plate goes before Send all starts.
+send-plates-title = Send plates
+# A plate's row: its name and how many models it holds.
+send-plates-plate = { $name } · { $count ->
+        [one] 1 model
+       *[other] { $count } models
+    }
+# The resin box of a plate whose printer has no resin set up.
+send-plates-no-resin = Pick a resin
+# The run picks the first machine of the plate's printer that no other plate takes.
+send-plates-first-free = First free
+# A plate whose printer takes files only on a drive, not over the network.
+send-plates-no-network = No network
+send-plates-summary = { $count } of { $total ->
+        [one] 1 plate
+       *[other] { $total } plates
+    } to { $printers ->
+        [one] 1 printer
+       *[other] { $printers } printers
+    }
+send-plates-send = Send { $count ->
+        [one] 1 plate
+       *[other] { $count } plates
+    }
+# The foot of the Send plates sheet while no plate has a printer to go to yet.
+send-plates-count = { $count } of { $total ->
+        [one] 1 plate
+       *[other] { $total } plates
+    }
+# Why Send cannot start: every plate is switched off.
+send-plates-none = Switch on a plate to send
+slice-every-tooltip = All plates with a model: { $count }
 slice-send = Slice and send
 # The send primary once the plate as it stands is sliced: the file goes as it is, not sliced twice.
 slice-send-sliced = Send
@@ -2044,6 +2088,9 @@ slicing-pick-machine = Pick a machine to know the panel to slice for.
 slicing-add-resin = Add a resin to this printer: an exposure is measured on your machine.
 slicing-nothing-visible = Nothing visible on the plate to slice.
 slicing-supports-growing = The supports are still being built.
+# Why a run over every plate cannot start, naming the plate by its number in the plate bar.
+slicing-plate-cannot = Plate { $number }: { $reason }
+slicing-plate-no-printer = Plate { $number } has no printer
 slicing-steps-by-header = This printer steps the plate by the header's layer height.
 slicing-no-printer = no printer profile is loaded
 slicing-no-resin = no resin is chosen, and an exposure is measured rather than shipped
@@ -3045,6 +3092,8 @@ select-how = Click a model to pick it. Cmd-click adds one to the selection and s
 ## panels/plate_strip.rs
 
 plates-gather = Move the selection here
+# Puts every plate of the project on the printer and resin of the plate right-clicked.
+plates-share-machine = Use its printer and resin on every plate
 plates-remove = Remove with what is on it
 
 ## panels/printer_card/history.rs

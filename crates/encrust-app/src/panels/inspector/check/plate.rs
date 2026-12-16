@@ -1,5 +1,5 @@
 //! What Check lists before any layer is read: models off the plate or in its inset, models
-//! that meet, and resin a model keeps (ADR 0392, 0393).
+//! that meet, resin a model keeps, and supports made on another resin (ADR 0392, 0393, 0500).
 
 use super::cards::{self, Board, Card};
 use super::fixes::{Offer, offer, report};
@@ -14,12 +14,21 @@ use crate::scene::{ObjectId, Scene};
 use crate::ui::{describe, icon, issue_line, issue_lines, section, theme};
 use crate::workspace::Tool;
 
+/// The kinds the plate can show, in the order they are laid out.
+const PLATE_KINDS: [IssueKind; 3] = [
+    IssueKind::InTheWay,
+    IssueKind::KeepsResin,
+    IssueKind::OtherResin,
+];
+
 /// One issue of the plate as it stands.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum PlateIssue {
     Astray(Astray),
     Meeting([ObjectId; 2]),
     Kept(KeptResin),
+    /// Its supports were made on another resin than the plate's.
+    OtherResin(ObjectId),
 }
 
 /// The plate's issues, found as soon as the models stand still; none of its bounds without
@@ -32,11 +41,15 @@ pub(super) fn issues(ctx: &egui::Context, window: &Window) -> Vec<PlateIssue> {
     };
     let meetings = window.doc.meeting.pairs(scene);
     let kept = kept_resin(ctx, scene, &window.tools.hollow);
+    let other_resin = (scene.here())
+        .filter(|object| scene.supports_on_other_resin(object.id).is_some())
+        .map(|object| PlateIssue::OtherResin(object.id));
     astray
         .into_iter()
         .map(PlateIssue::Astray)
         .chain(meetings.into_iter().map(PlateIssue::Meeting))
         .chain(kept.into_iter().map(PlateIssue::Kept))
+        .chain(other_resin)
         .collect()
 }
 
@@ -56,14 +69,14 @@ fn tint(issue: &PlateIssue) -> egui::Color32 {
     let colors = theme::colors();
     match issue {
         PlateIssue::Astray(Astray { past: true, .. }) | PlateIssue::Meeting(_) => colors.danger,
-        PlateIssue::Astray(_) | PlateIssue::Kept(_) => colors.warn,
+        PlateIssue::Astray(_) | PlateIssue::Kept(_) | PlateIssue::OtherResin(_) => colors.warn,
     }
 }
 
 /// The plate's issues in a section of their own, whatever the layers say; a row's press
 /// flies the camera to it, or opens Hollow or Drain on a model keeping resin.
 pub(super) fn ui(ui: &mut egui::Ui, window: &mut Window, board: &Board) {
-    let kinds = [IssueKind::InTheWay, IssueKind::KeepsResin];
+    let kinds = PLATE_KINDS;
     let shows = |kind| board.has(kind) || board.answer(kind).is_some();
     if !kinds.into_iter().any(shows) {
         return;
@@ -78,7 +91,8 @@ pub(super) fn ui(ui: &mut egui::Ui, window: &mut Window, board: &Board) {
                 }
                 match kind {
                     IssueKind::InTheWay => in_the_way(ui, window, &board.plate),
-                    _ => keeps_resin(ui, window, &board.plate),
+                    IssueKind::KeepsResin => keeps_resin(ui, window, &board.plate),
+                    _ => {}
                 }
             });
         }
@@ -92,13 +106,12 @@ fn rows(
     issues: &[PlateIssue],
     kind: IssueKind,
 ) -> Option<PlateIssue> {
-    let scene = &window.doc.scene;
     let marked = window.tools.check.stop();
     let name = format!("check-plate-{kind:?}");
     issue_lines(ui, &name, |ui| {
         let mut picked = None;
         for issue in issues.iter().filter(|issue| kind_of(issue) == kind) {
-            let (ink, place, detail) = words(scene, issue);
+            let (ink, place, detail) = words(window, issue);
             let ink = if kind == IssueKind::InTheWay {
                 ink
             } else {
@@ -119,6 +132,7 @@ fn go(window: &mut Window, picked: PlateIssue) {
     match picked {
         PlateIssue::Kept(KeptResin::Sealed(id)) => open_on(window, id, Tool::Drain),
         PlateIssue::Kept(KeptResin::Solid(id)) => open_on(window, id, Tool::Hollow),
+        PlateIssue::OtherResin(id) => open_on(window, id, Tool::Supports),
         issue => show(window, issue),
     }
 }
@@ -146,7 +160,8 @@ fn show(window: &mut Window, issue: PlateIssue) {
             let doc = &mut *window.doc;
             doc.meeting.fly_to(&doc.scene, |ids| ids == pair);
         }
-        PlateIssue::Kept(KeptResin::Sealed(id) | KeptResin::Solid(id)) => {
+        PlateIssue::Kept(KeptResin::Sealed(id) | KeptResin::Solid(id))
+        | PlateIssue::OtherResin(id) => {
             window.doc.scene.select(Some(id));
         }
     }
@@ -162,7 +177,8 @@ fn models_of(issue: &PlateIssue) -> [ObjectId; 2] {
     match *issue {
         PlateIssue::Astray(Astray { id, .. }) => [id, id],
         PlateIssue::Meeting(pair) => pair,
-        PlateIssue::Kept(KeptResin::Sealed(id) | KeptResin::Solid(id)) => [id, id],
+        PlateIssue::Kept(KeptResin::Sealed(id) | KeptResin::Solid(id))
+        | PlateIssue::OtherResin(id) => [id, id],
     }
 }
 
@@ -171,6 +187,7 @@ fn kind_of(issue: &PlateIssue) -> IssueKind {
     match issue {
         PlateIssue::Astray(_) | PlateIssue::Meeting(_) => IssueKind::InTheWay,
         PlateIssue::Kept(_) => IssueKind::KeepsResin,
+        PlateIssue::OtherResin(_) => IssueKind::OtherResin,
     }
 }
 
@@ -181,9 +198,9 @@ pub(super) fn cards(window: &Window, issues: &[PlateIssue], answered: &[IssueKin
     let fixable = |issue: &PlateIssue| match issue {
         PlateIssue::Astray(astray) => !too_big.contains(&astray.id),
         PlateIssue::Meeting(_) | PlateIssue::Kept(KeptResin::Sealed(_)) => true,
-        PlateIssue::Kept(KeptResin::Solid(_)) => false,
+        PlateIssue::Kept(KeptResin::Solid(_)) | PlateIssue::OtherResin(_) => false,
     };
-    [IssueKind::InTheWay, IssueKind::KeepsResin]
+    PLATE_KINDS
         .into_iter()
         .filter_map(|kind| {
             let of_kind: Vec<&PlateIssue> = issues
@@ -331,7 +348,8 @@ fn open_on(window: &mut Window, id: ObjectId, tool: Tool) {
 }
 
 /// A row's colour, the model it names and what is wrong with it.
-fn words(scene: &Scene, issue: &PlateIssue) -> (egui::Color32, String, String) {
+fn words(window: &Window, issue: &PlateIssue) -> (egui::Color32, String, String) {
+    let scene = &window.doc.scene;
     let name = |id| {
         scene
             .get(id)
@@ -345,6 +363,13 @@ fn words(scene: &Scene, issue: &PlateIssue) -> (egui::Color32, String, String) {
         }
         PlateIssue::Kept(KeptResin::Sealed(id)) => (name(id), tr!("check-row-sealed")),
         PlateIssue::Kept(KeptResin::Solid(id)) => (name(id), tr!("check-row-solid")),
+        PlateIssue::OtherResin(id) => {
+            let resin = scene.supports_on_other_resin(id).unwrap_or_default();
+            let catalogue = &window.machine.slicing.catalogue;
+            let resin = (catalogue.resin(resin))
+                .map_or_else(|_| resin.to_owned(), |e| e.profile.name.clone());
+            (name(id), tr!("check-row-other-resin", resin = resin))
+        }
     };
     (tint(issue), place, detail)
 }

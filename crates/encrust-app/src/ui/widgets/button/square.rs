@@ -13,6 +13,19 @@ pub fn small_icon_button(ui: &mut Ui, glyph: &str, tooltip: &str) -> Response {
     square(ui, glyph, tooltip, Square::small())
 }
 
+/// The small square, lit while `on`: a mode of a card's own row, such as every plate in view.
+pub fn small_icon_toggle(ui: &mut Ui, glyph: &str, tooltip: &str, on: bool) -> Response {
+    square(
+        ui,
+        glyph,
+        tooltip,
+        Square {
+            active: on,
+            ..Square::small()
+        },
+    )
+}
+
 /// An icon square that stays lit while `on`: a lock, a link, a mode held down.
 pub fn icon_toggle(ui: &mut Ui, glyph: &str, tooltip: &str, on: bool) -> Response {
     square(

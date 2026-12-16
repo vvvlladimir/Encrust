@@ -35,6 +35,8 @@ pub struct SupportReport {
     pub unheld: Vec<(Vec3, Unstood)>,
     pub trees: usize,
     pub faces: usize,
+    /// The resin they were made on, where the plate prints another (ADR 0500).
+    pub made_for_resin: Option<String>,
 }
 
 impl SupportReport {
@@ -54,6 +56,9 @@ impl fmt::Display for SupportReport {
         writeln!(f, "  standing       {}", self.standing)?;
         writeln!(f, "  trunks         {}", self.trees)?;
         writeln!(f, "  triangles      {}", self.faces)?;
+        if let Some(resin) = &self.made_for_resin {
+            writeln!(f, "  made for       {resin}, not the plate's resin")?;
+        }
         if self.unsupported() > 0 {
             writeln!(f, "  no room for    {}", self.unsupported())?;
         }

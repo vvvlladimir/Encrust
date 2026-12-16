@@ -18,6 +18,7 @@ mod scene_panel;
 pub(crate) mod section;
 #[cfg(not(target_arch = "wasm32"))]
 mod send_file;
+mod send_plates;
 mod settings;
 #[cfg(all(test, feature = "snapshots"))]
 pub(crate) use settings::unfold_recipe_steps;
@@ -42,10 +43,10 @@ pub(crate) use inspector::auto_orient;
 pub use scene_panel::duplicate_selection;
 pub use section::animate as animate_preview;
 pub use settings::{import_dropped, import_profile};
-pub use slice::{slice_every_plate, slice_this_plate};
+pub use slice::{every_plate_offer, open_send_sheet, slice_every_plate, slice_this_plate};
 pub use start::{open_recent, still_starting};
 pub use title_bar::{layers_and_exposure, open_machines, toggle_settings};
-pub use viewport_panel::{frame_view, set_orthographic};
+pub use viewport_panel::{fly_to_front, frame_view, set_orthographic, toggle_all_plates};
 
 use egui::emath::TSTransform;
 use egui::{Align2, Id, Pos2, Rect, Sense, pos2, vec2};
@@ -98,6 +99,7 @@ impl Window<'_> {
         settings::machines::window(ui.ctx(), self);
         self.machine.network.show_pictures(ui.ctx());
         printer_card::sheet::ui(ui.ctx(), self);
+        send_plates::ui(ui.ctx(), self);
         settings::window(ui.ctx(), self);
 
         if still_starting(self) {

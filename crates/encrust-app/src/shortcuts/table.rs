@@ -24,6 +24,7 @@ pub enum Action {
     /// Views to move along the strip's three, wrapping: the next is positive.
     View(i8),
     FrameView,
+    AllPlates,
     /// Steps of the interface's size: larger is positive, 0 the system's own.
     Scale(i8),
     Settings,
@@ -58,6 +59,7 @@ impl Action {
             Self::View(step) if step > 0 => tr!("action-next-view"),
             Self::View(_) => tr!("action-previous-view"),
             Self::FrameView => tr!("action-frame-view"),
+            Self::AllPlates => tr!("action-all-plates"),
             Self::Scale(by) if by > 0 => tr!("action-interface-larger"),
             Self::Scale(by) if by < 0 => tr!("action-interface-smaller"),
             Self::Scale(_) => tr!("action-interface-actual"),
@@ -96,6 +98,7 @@ impl Action {
             Self::View(step) if step > 0 => "next-view",
             Self::View(_) => "previous-view",
             Self::FrameView => "frame-view",
+            Self::AllPlates => "all-plates",
             Self::Scale(by) if by > 0 => "interface-larger",
             Self::Scale(by) if by < 0 => "interface-smaller",
             Self::Scale(_) => "interface-actual",
@@ -266,6 +269,7 @@ pub const BINDINGS: &[Binding] = &[
     bind(Group::View, Action::View(1), &[plain(Key::M)]),
     bind(Group::View, Action::View(-1), &[shift(Key::M)]),
     bind(Group::View, Action::FrameView, &[plain(Key::F)]),
+    bind(Group::View, Action::AllPlates, &[plain(Key::P)]),
     bind(Group::Window, Action::Settings, &[cmd(Key::Comma)]),
     bind(Group::Window, Action::Find, &[cmd(Key::K)]),
     // Cmd = as well as Cmd +, which a US layout reaches only with Shift.

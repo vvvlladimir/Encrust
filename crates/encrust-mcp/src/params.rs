@@ -234,14 +234,23 @@ pub struct SetSupports {
 
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct PlateJobs {
-    /// Two jobs or more, each laid on the plate as its latest revision stands; all on one
-    /// printer and resin.
+    /// Two jobs or more, each laid as its latest revision stands; jobs on one printer and resin
+    /// share a plate, and each other machine gets a plate of its own.
     pub jobs: Vec<String>,
-    /// Absolute path of the printer file to write; absent checks the plate and writes nothing.
+    /// Absolute path of the printer file to write; with several plates, each is written beside
+    /// it in its own printer's container. Absent checks the plates and writes nothing.
     pub output: Option<PathBuf>,
-    /// Writes the file though the check names defects, once the user accepts them.
+    /// Writes the files though the check names defects, once the user accepts them.
     #[serde(default)]
     pub accept_defects: bool,
+    /// Sends each plate written to its own printer, as the window's Send all; only when the
+    /// user asks. Nothing is cut unless every printer answers and is free.
+    #[serde(default)]
+    pub send: bool,
+    /// Starts each plate sent, only when the user asks and says every vat is filled and every
+    /// plate and film are clear.
+    #[serde(default)]
+    pub start: bool,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]

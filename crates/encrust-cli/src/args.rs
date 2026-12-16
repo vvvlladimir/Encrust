@@ -56,6 +56,11 @@ pub struct ProfileArgs {
     #[command(flatten)]
     pub set: ResinSet,
 
+    /// The printer on the network a project's plate is sent to, by the address its printer
+    /// profile lists; with --project-out it is put on that plate (ADR 0499).
+    #[arg(long, value_name = "ADDRESS")]
+    pub send_to: Option<String>,
+
     /// Checks on the standard printer with the stock resin numbers, as a chat client's job does
     /// until the user names theirs (ADR 0457); no file is written on it.
     #[arg(long, conflicts_with_all = ["profile", "printer", "material", "resin"])]

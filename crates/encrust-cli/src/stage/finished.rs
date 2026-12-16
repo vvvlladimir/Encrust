@@ -359,6 +359,7 @@ pub(crate) fn support_report(
         unheld,
         trees,
         faces: staging.support_faces(id),
+        made_for_resin: None,
     }
 }
 

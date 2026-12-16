@@ -12,16 +12,19 @@ use printer_profiles::{Catalogue, EdgeSmoothing, MaterialProfile, PrinterProfile
 
 use crate::i18n::tr;
 use crate::job::{Outcome, SliceJob, SliceRequest, SlicedFormat, models_of, worker_threads};
+use crate::network::Destination;
 use crate::preview::Fold;
 use crate::scene::Scene;
 use crate::status::Status;
 use core_pipeline::{PanelOverrides, Tolerance, raster_settings};
 
 mod kept;
+mod plates;
 mod print_settings;
 
 use kept::KeptSlice;
-pub use kept::SliceInputs;
+pub use kept::{SliceInputs, ToSend};
+pub use plates::{NotHere, PlateHands, Queued};
 pub use print_settings::PrintSettings;
 
 /// Bounds on the layer height field: ten microns is the finest an MSLA panel is worth
@@ -77,24 +80,27 @@ pub struct Slicing {
     /// The file the last job wrote, until someone takes it. What happens to it next is
     /// not this module's business; see `network`.
     written: Option<Written>,
-    /// What the running job writes from, when what it writes is a file to be sent on.
-    to_send: Option<SliceInputs>,
-    /// The last file written to be sent, for the next printer; see `kept`.
-    kept: Option<KeptSlice>,
+    /// What the running job writes from and where it goes, when it writes a file to be sent.
+    to_send: Option<ToSend>,
+    /// The last file written to be sent of each plate, for the next printer; see `kept`.
+    kept: std::collections::HashMap<crate::scene::PlateKey, KeptSlice>,
     /// How many times a printer or resin has been taken into hand this run; see
     /// `History::observe`.
     chosen: u64,
     /// Plates still to cut, most recent last, for a run over the whole project. One job
     /// runs at a time: the machine's cores go into the layers of one plate, not into two
     /// plates at once.
-    queued: Vec<(u32, PathBuf)>,
+    queued: Vec<Queued>,
+    /// Which plate's printer and resin are in hand, and the panel of each plate left.
+    plates: PlateHands,
 }
 
 /// A file a job wrote, and what it was written for.
 pub struct Written {
     pub path: PathBuf,
-    /// What it was written from, when it is to be sent on rather than kept where it is.
-    pub to_send: Option<SliceInputs>,
+    /// What it was written from and where it goes, when it is to be sent on rather than kept
+    /// where it is.
+    pub to_send: Option<ToSend>,
 }
 
 impl Default for Slicing {
@@ -122,9 +128,10 @@ impl Default for Slicing {
             job: None,
             written: None,
             to_send: None,
-            kept: None,
+            kept: std::collections::HashMap::new(),
             chosen: 0,
             queued: Vec::new(),
+            plates: PlateHands::default(),
         }
     }
 }
@@ -252,11 +259,10 @@ impl Slicing {
         if self.resin_id.is_some() && set_up {
             return;
         }
-        let Some(entry) = self.printer_id.as_deref().and_then(|printer| {
-            self.catalogue.resins().find(|entry| {
-                crate::settings::installed(&entry.source) && entry.profile.is_tuned_for(printer)
-            })
-        }) else {
+        let first = (self.printer_id.as_deref())
+            .and_then(|printer| self.catalogue.resin_on(printer, None))
+            .and_then(|id| self.catalogue.resin(id).ok());
+        let Some(entry) = first else {
             if self.resin_id.is_some() {
                 self.drop_resin();
             }
@@ -407,6 +413,22 @@ impl Slicing {
         if scene.supports_pending(scene.active_plate()) {
             return Some(tr!("slicing-supports-growing"));
         }
+        self.panel_blocker()
+    }
+
+    /// Why the printer and resin in hand, with the panel over them, cannot cut any plate.
+    fn machine_blocker(&self) -> Option<String> {
+        if self.printer.is_none() {
+            return Some(tr!("slicing-pick-machine"));
+        }
+        if !self.chosen_resin {
+            return Some(tr!("slicing-add-resin"));
+        }
+        self.panel_blocker()
+    }
+
+    /// Why the printer in hand cannot read what the panel over it is set to.
+    fn panel_blocker(&self) -> Option<String> {
         if !self.exposure.is_empty() && !self.printer_reads_per_layer() {
             return Some(tr!("layers-bands-refused"));
         }
@@ -531,55 +553,17 @@ impl Slicing {
         self.job.is_some() && self.to_send.is_some()
     }
 
-    /// Says the next file written, from the active plate of `scene` as it stands, is for
-    /// the machine rather than for a name the user chose, which is what sends it on.
-    pub fn send_when_written(&mut self, scene: &Scene) {
-        self.to_send = Some(SliceInputs::of(self, scene));
-    }
-
-    /// Cuts every plate that has anything on it, each into its own file beside `output`,
-    /// named by its own of `stems`, one a plate, when given. Returns how many were queued, which is zero
-    /// when the project is empty.
-    pub fn start_all(
-        &mut self,
-        scene: &Scene,
-        output: &Path,
-        stems: Option<&[String]>,
-        status: &mut Status,
-    ) -> usize {
-        let printable: Vec<core_engine::PlateFile<'_>> = (0..scene.plates().len() as u32)
-            .filter(|&plate| scene.has_printable(plate))
-            .map(|plate| core_engine::PlateFile {
-                plate,
-                name: scene.plates()[plate as usize].as_str(),
-                stem: stems.and_then(|stems| stems.get(plate as usize).cloned()),
-            })
-            .collect();
-        let mut queued = core_engine::plate_outputs(output, &printable);
-        // Popped from the end, so the first plate has to be the last in.
-        queued.reverse();
-        self.queued = queued;
-        let queued = self.queued.len();
-        self.start_queued(scene, status);
-        queued
-    }
-
-    /// Takes the next plate off the queue and starts it. Answers whether one is running.
-    fn start_queued(&mut self, scene: &Scene, status: &mut Status) -> bool {
-        let Some((plate, output)) = self.queued.pop() else {
-            return false;
+    /// Says the next file written, from `plate` of `scene` as it stands, is for the printer
+    /// `to` rather than for a name the user chose, which is what sends it on.
+    pub fn send_when_written(&mut self, scene: &Scene, plate: u32, to: Destination) {
+        let Some(entry) = scene.plates().get(plate as usize) else {
+            return;
         };
-        if let Err(error) = self.start(scene, plate, output.clone()).with_context(|| {
-            tr!(
-                "slice-cannot-slice-into",
-                path = output.display().to_string()
-            )
-        }) {
-            self.queued.clear();
-            *status = Status::failed(&error);
-            return false;
-        }
-        true
+        self.to_send = Some(ToSend {
+            inputs: SliceInputs::of(self, scene, plate),
+            plate: entry.key,
+            to,
+        });
     }
 }
 

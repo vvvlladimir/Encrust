@@ -1,6 +1,6 @@
 # 0098. A plate is a number on the object, not a scene of its own
 
-- **Status:** Accepted
+- **Status:** Accepted; superseded in part by 0498 (only the one printer and resin of every plate)
 - **Date:** 2026-09-26
 
 ## Context

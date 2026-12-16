@@ -171,7 +171,7 @@ paints from tokens only.
 | `release_hero`, `steps` | The release a sheet offers: its name, the line under it; the install's steps in a row, done ticked in `ok`, the one under way in the accent |
 | `dropdown_search_menu` | A `dropdown_menu` a click inside keeps open, headed by a field that filters its rows: the text tool's font families |
 | `choice_row`, `picker_row` | A named choice on one line, a `dropdown` with no glyph at a field box's width; or under a `field_label` of its own, for a choice too long for it |
-| `primary_button` | The one action a screen is for: its words alone, in Medium, `on_accent` on `accent`, no glyph — the tool's glyph already heads the card; unusable, it is the raised button's off look, bordered in `line`. There is never a second in view |
+| `primary_button`, `split_primary` | The one action a screen is for: its words alone, in Medium, `on_accent` on `accent`, no glyph — the tool's glyph already heads the card; unusable, it is the raised button's off look, bordered in `line`. Split, a caret 32 wide at its right in the primary's look, behind a rule in `accent_deep` (`line` when off), opens the other ways to run it; the caret answers clicks while the primary is off. There is never a second in view |
 | `companion_button` | A second action beside the primary, raised rather than accented and as tall |
 | `inline_button` | A button as wide as what it says, in a row of several |
 | `secondary_button` | The ordinary full-width button |
@@ -196,7 +196,7 @@ paints from tokens only.
 | `icon_button`, `icon_toggle` | A borderless square with one glyph; the toggle stays lit while on |
 | `mode_column` | Toggles stacked in one sunken group as narrow as they are, spaced as a `mode_group`, centred by its parent |
 | `chooser_frame`, `chooser_group`, `chooser_row`, `chooser_row_with`, `chooser_foot`, `chooser_switch` | A list a part of the chip opens, 300 wide on `raised` with a window's shadow: a capital group name, 44 tall two-line rows — a glyph or a colour's dot, name over detail, a dot or a figure at the right, washed and ticked while in hand, or, `with`, the row's own quiet squares at its right and its lines cut before them — and under a rule rows leading elsewhere or a switch in line with the names |
-| `small_icon_button` | The same square at 26, for a card's own rows: the plates, the actions under the models |
+| `small_icon_button`, `small_icon_toggle` | The same square at 26, for a card's own rows: the plates, the actions under the models; the toggle lit while on, All plates |
 | `chain_step`, `ChainStep`, `chain_seam`, `chain_drop_mark`, `chain_ghost` | Steps run one after another: a folding card on a rail, its number in a disc on it, a grip, glyph, name, a one-line summary, question mark, switch, caret and its actions, some only while open; seams with a + on the rail; where a dragged card lands, and the card by the pointer |
 | `tag` | A state named at the end of a row, a word in its tone on its wash, a pill; a click on it says more |
 | `found_row` | Something found that is not the user's yet: a dashed row of glyph, name, a figure and Add |
@@ -277,7 +277,7 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Machine, resin, network | `PRINTER`, `FLASK`, `WIFI_HIGH` |
 | Agents | `ROBOT` |
 | Model view, model beside layer, layer | `CUBE`, `COLUMNS`, `SQUARE_HALF` |
-| Frame, grid, see through, as printed, perspective | `FRAME_CORNERS`, `GRID_FOUR`, `CIRCLE_HALF`, `SPARKLE`, `PERSPECTIVE` |
+| Frame, grid, see through, as printed, perspective; all plates | `FRAME_CORNERS`, `GRID_FOUR`, `CIRCLE_HALF`, `SPARKLE`, `PERSPECTIVE`; `SQUARES_FOUR` |
 | Empty plate | `CUBE_FOCUS` |
 | Duplicate, array, arrange, remove | `COPY`, `GRID_NINE`, `LAYOUT`, `TRASH` |
 | Visible, hidden | `EYE`, `EYE_SLASH` |
@@ -362,7 +362,7 @@ its own states time, resin, weight and price in a `figure_grid`, the rest under 
 printer the file goes to, then Slice and send while that printer can take the file, held
 while it runs, Start print once the file landed; Slice to a file is the square
 beside it, or the primary when nothing can be sent. Every plate at once is in the File menu
-(ADR 0348, 0382).
+and, from two plates holding a model, a square at the row's end (ADR 0348, 0382, 0499).
 
 The layer strip stands the stage's full height at its right edge, in every view, its top
 the top of the print. It switches the view — the model, the model beside its layer, the

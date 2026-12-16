@@ -22,6 +22,7 @@ pub(super) fn frame(models: &[ModelDraw]) -> FrameInput<'_> {
         atlas: None,
         cuts: &[],
         pockets: &[],
+        beside: &[],
         reliefs: &[],
         bands: &[],
         band_floor_mm: 0.0,

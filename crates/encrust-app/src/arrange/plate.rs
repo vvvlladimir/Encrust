@@ -20,6 +20,11 @@ impl<'s> ScenePlate<'s> {
     /// The plate of `scene` being edited, its meetings looked for afresh.
     pub(crate) fn active(scene: &'s mut Scene) -> Self {
         let number = scene.active_plate();
+        Self::numbered(scene, number)
+    }
+
+    /// Plate `number` of `scene`, its meetings looked for afresh.
+    pub(crate) fn numbered(scene: &'s mut Scene, number: u32) -> Self {
         Self {
             scene,
             number,

@@ -1,7 +1,7 @@
 use super::marks::{Marks, paint_ball, paint_marked_ball};
 use super::paint::{ball, paint};
 use crate::camera::OrbitCamera;
-use crate::render::gpu::{CutLine, ExposureBand, Floor, ModelDraw};
+use crate::render::gpu::{CutLine, ExposureBand, Floor, ModelDraw, PlateBox};
 use crate::render::vertex::{ModelInstance, NOT_MARKED};
 use crate::ui::theme;
 use core_geometry::{Mesh, Transform, Vec2, Vec3};
@@ -59,6 +59,41 @@ fn a_model_past_the_build_volume_is_marked_there() {
         "a model clear of the inset is drawn as it was"
     );
     assert_ne!(plain, wide_band, "the part short of x = 50 mm has to show");
+}
+
+/// A model on a plate beside is marked past that plate's own volume, whatever the plate in
+/// front's is: the ball spans x = 35..115 mm.
+#[test]
+fn a_model_beside_is_marked_past_its_own_plates_volume() {
+    let (mesh, _, _) = super::holes::drilled_ball(false);
+    let beside = ModelInstance::new(Transform::default(), theme::scene().beside, NOT_MARKED);
+    let models = [ModelDraw::whole(mesh, beside.beside(0))];
+    let camera = OrbitCamera {
+        target: Vec3::new(75.0, 40.0, 45.0),
+        distance_mm: 170.0,
+        ..OrbitCamera::default()
+    };
+    let front = Some([Vec3::ZERO, Vec3::splat(200.0)]);
+    let paint_in = |high: Vec3| {
+        let volume = [PlateBox {
+            low: [0.0; 4],
+            high: high.extend(1.0).to_array(),
+        }];
+        let marks = Marks {
+            volume_mm: front,
+            beside: &volume,
+            ..Marks::default()
+        };
+        paint(camera, None, &models, &[], marks)
+    };
+    let Some(roomy) = paint_in(Vec3::splat(200.0)) else {
+        return;
+    };
+    let tight = paint_in(Vec3::new(100.0, 200.0, 200.0)).expect("the adapter drew once");
+    assert_ne!(
+        roomy, tight,
+        "the part past its own plate's x = 100 mm has to show"
+    );
 }
 
 /// The Cut tool's plane is traced where it crosses the model it is set on, and nowhere on

@@ -44,6 +44,22 @@ pub fn plate_lines(plate: &BuildPlate) -> Vec<LineVertex> {
     lines
 }
 
+/// The outline of a plate the overview draws beside the one in front, standing `offset_mm`
+/// from it: no axes, grid or volume, so it reads as somewhere else (ADR 0498).
+pub fn beside_outline(plate: &BuildPlate, offset_mm: Vec3) -> Vec<LineVertex> {
+    let [x, y] = [plate.x_mm, plate.y_mm];
+    let corners = [[0.0, 0.0], [x, 0.0], [x, y], [0.0, y]].map(|[cx, cy]| {
+        let at = offset_mm + Vec3::new(cx, cy, 0.0);
+        [at.x, at.y, at.z]
+    });
+    let mut lines = Vec::with_capacity(2 * corners.len());
+    for (index, from) in corners.iter().enumerate() {
+        let to = corners[(index + 1) % corners.len()];
+        push(&mut lines, *from, to, theme::scene().plate_border);
+    }
+    lines
+}
+
 /// The plate's outline at `height_mm`, dashed, which is where the section cuts.
 pub fn section_frame(plate: &BuildPlate, height_mm: f32) -> Vec<LineVertex> {
     let corners = [

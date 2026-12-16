@@ -17,7 +17,7 @@ use crate::job::{ImportJob, ImportOutcome, ImportStage};
 use crate::panels::frame_view;
 use crate::plate::BuildPlate;
 use crate::recent::picture::Parts;
-use crate::scene::{ImportSummary, Imported, Mapped, Scene};
+use crate::scene::{ImportSummary, Imported, Mapped, PlateKey, Scene};
 use crate::status::Status;
 
 /// The imports currently being read, one thread each.
@@ -26,21 +26,45 @@ use crate::status::Status;
 /// that draws; see `docs/decisions/0038`. Several files dropped at once open at once.
 #[derive(Debug, Default)]
 pub struct Imports {
-    jobs: Vec<ImportJob>,
+    jobs: Vec<Landing>,
     /// The files on disk that reached the plate since the window last took them, for the
     /// recent list, each with what its picture is drawn from.
     opened: Vec<(PathBuf, Parts)>,
 }
 
+/// An import and the plate in front when it started, which it lands on whichever plate is in
+/// front when it ends (#319).
+#[derive(Debug)]
+struct Landing {
+    job: ImportJob,
+    plate: PlateKey,
+    build: BuildPlate,
+}
+
 impl Imports {
-    /// Starts opening a mesh. The one way a model reaches the plate.
-    pub fn open(&mut self, file: Handed, plate: &BuildPlate) {
-        self.jobs.push(ImportJob::spawn(file, plate.clone()));
+    /// Starts opening a mesh onto the plate in front, of `build`'s size. The one way a model
+    /// reaches the plate.
+    pub fn open(&mut self, file: Handed, (scene, build): (&Scene, &BuildPlate)) {
+        let job = ImportJob::spawn(file, build.clone());
+        self.land(job, scene, build);
     }
 
     /// Starts building a sliced file back into a model, its panel lying as `placement` says.
-    pub fn open_sliced(&mut self, file: Handed, placement: crate::sliced::Placement) {
-        self.jobs.push(ImportJob::spawn_sliced(file, placement));
+    pub fn open_sliced(
+        &mut self,
+        file: Handed,
+        placement: crate::sliced::Placement,
+        (scene, build): (&Scene, &BuildPlate),
+    ) {
+        self.land(ImportJob::spawn_sliced(file, placement), scene, build);
+    }
+
+    fn land(&mut self, job: ImportJob, scene: &Scene, build: &BuildPlate) {
+        self.jobs.push(Landing {
+            job,
+            plate: scene.active_key(),
+            build: build.clone(),
+        });
     }
 
     /// The files that reached the plate since the last call.
@@ -66,22 +90,22 @@ impl Imports {
     /// that cannot count its work.
     pub fn fraction(&self) -> Option<f32> {
         match self.jobs.as_slice() {
-            [job] => job.fraction(),
+            [landing] => landing.job.fraction(),
             _ => None,
         }
     }
 
     /// What the stage notice says while files are being read.
     pub fn label(&self) -> Option<String> {
-        let first = self.jobs.first()?;
+        let first = &self.jobs.first()?.job;
         Some(match self.jobs.len() {
             1 => first.label(),
             rest => tr!("import-and-more", first = first.label(), count = rest - 1),
         })
     }
 
-    /// Puts every finished import on free room and points the camera at it; answers whether one
-    /// still runs, which keeps the window repainting.
+    /// Puts every finished import on free room of the plate it started on, or, that one gone,
+    /// of the plate in front, of `plate`'s size; answers whether one still runs.
     pub fn poll(
         &mut self,
         scene: &mut Scene,
@@ -90,29 +114,37 @@ impl Imports {
         status: &mut Status,
     ) -> bool {
         let mut opened = Vec::new();
-        self.jobs.retain_mut(|job| match job.poll() {
+        self.jobs.retain_mut(|landing| match landing.job.poll() {
             None => true,
             Some(outcome) => {
-                opened.push((job.path().to_path_buf(), job.is_on_disk(), outcome));
+                let job = &landing.job;
+                let on = (landing.plate, landing.build.clone());
+                opened.push((job.path().to_path_buf(), job.is_on_disk(), outcome, on));
                 false
             }
         });
 
-        for (path, on_disk, outcome) in opened {
+        for (path, on_disk, outcome, (key, build)) in opened {
+            let (number, build) = match scene.plate_keyed(key) {
+                Some(number) => (number, build),
+                None => (scene.active_plate(), plate.clone()),
+            };
             match outcome {
                 ImportOutcome::Opened(imported) => {
                     if on_disk {
                         let parts = vec![(Arc::clone(&imported.mesh), imported.transform)];
                         self.opened.push((path.clone(), parts));
                     }
-                    let id = scene.insert(*imported);
-                    *status = match make_room_for(scene, plate, &[id]) {
+                    let id = scene.insert_on(number, *imported);
+                    *status = match make_room_for(scene, (number, &build), &[id]) {
                         Ok(_) => {
                             Status::Info(tr!("status-opened", path = path.display().to_string()))
                         }
                         Err(refused) => refused,
                     };
-                    frame_view(scene, plate, camera);
+                    if number == scene.active_plate() {
+                        frame_view(scene, plate, camera);
+                    }
                 }
                 ImportOutcome::Failed(message) => *status = Status::Error(message),
             }

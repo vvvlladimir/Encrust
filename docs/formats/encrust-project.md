@@ -43,8 +43,8 @@ The header is read on its own before anything else (ADR 0496):
 
 | Key | What it says |
 |---|---|
-| `version` | the format written; this build writes 8 |
-| `min_reader` | the oldest format whose reader opens the file; this build writes 8 |
+| `version` | the format written; this build writes 9 |
+| `min_reader` | the oldest format whose reader opens the file; this build writes 9 |
 | `written_by` | the Encrust release that wrote it, such as `0.11.0` |
 
 A reader whose format is older than `min_reader` refuses the file and names `written_by`.
@@ -52,7 +52,8 @@ Any other reader opens it, reading past the keys it does not know, and never wri
 it: it saves the plate under another name. A file without `min_reader` is of format 7 or
 older, and reads as its `version`.
 
-Format 7 is read as well: its `array.gap_mm` is read past. Format 6 is read too, its layer
+Format 8 and below named one `printer` and `resin` for the project, and each plate only by
+name: every plate opens on that machine (ADR 0498). Format 7's `array.gap_mm` is read past. Format 6 is read too, its layer
 height, adaptive layers, bands, planes a layer and edge smoothing ignored: a project keeps
 no print settings (ADR 0380). Format 5 is read as well: its lattice had one `size_mm` for
 cells and walls, read as the `cell_mm`, and the fields it lacks take their defaults.
@@ -68,8 +69,7 @@ to the manifest raises `VERSION`.
 
 | Key | Type |
 |---|---|
-| `printer`, `resin` | the catalogue id, or `null`; never the profile itself (ADR 0261) |
-| `slicing` | island removal and its hanging passes, `OutputFormat`; taken up only with the printer. The print settings are the printer's and resin's (ADR 0380) |
+| `slicing` | island removal and its hanging passes, `OutputFormat`; the active plate's, taken up only with its printer. The print settings are the printer's and resin's (ADR 0380) |
 | `supports` | the group table, the active group, `ProjectSettings` for a fill, the brush |
 | `hollow` | what the Hollow tool is set to, not what it built; an older file's `blocker_mm` and `fit_blocker` are read past (ADR 0397) |
 | `hollow.infill` | the lattice's `pattern`, `cell_mm` and `density`, from which its walls and crossing holes follow; an older file's `wall_mm` reads as the density it made (ADR 0320); `null` for an empty cavity |
@@ -79,7 +79,8 @@ to the manifest raises `VERSION`.
 | `cut.parts` | what Split into its parts goes by: the smallest part (ADR 0307); absent in older files and read as the defaults, and the narrow-join fields of files written before it are ignored |
 | `cut.tilt_deg` | the cut plane's turn off square to `cut.axis`, degrees, about each of the two other axes in turn, round the point where it crosses its axis's line (ADR 0493); absent in older files and read as square |
 | `cut.joints` | how a cut's halves are joined and what each kind is set to (ADR 0306); absent in older files and read as a plain cut |
-| `plates`, `active_plate` | one name per build plate, and the one the project was left on |
+| `plates[]` | `{ name, printer, resin, send_to }` per build plate, in the plate bar's order: its name, the catalogue ids of the machine it prints on, either absent for none, never the profile itself (ADR 0261, 0498); and the address of the printer its profile lists that it is sent to, absent for the one last chosen (ADR 0499) |
+| `active_plate` | the plate the project was left on |
 | `objects[]` | name, plate, `Transform`, visibility, the import summary, and what each tool placed |
 | `objects[].id` | the object's id, unique on the plate and kept across saves, which an edit names it by (ADR 0456); absent in older files, and a repeated one, read as the next free id |
 | `next_id` | the id the next object made takes, so one deleted is never given again; absent in older files, and in those the window writes, and read as one past the highest id present |
@@ -88,6 +89,7 @@ to the manifest raises `VERSION`.
 | `objects[].supports.grown[].landing.pad_cut` | how far a tree's pad reaches in each of 16 sectors where the model cut it back, `reach_mm`, mm (ADR 0327); absent in older files and read as a whole pad |
 | `objects[].supports.grown[].landing.on_support` | the tree ends on the trunk of a thicker tree of another group, on `frozen` trees too (ADR 0248); absent in older files and read as false |
 | `objects[].supports.grown[].landing.in_plate` | the tree's head runs into the plate with no foot, under a part lower than a pad and the shortest pillar (ADR 0427); absent in older files and read as false |
+| `objects[].supports.made_on` | the resin the supports were made on, `{ resin, supports }`: its catalogue id and a key of the supports it was taken for, refreshed on every save (ADR 0500); absent for a model without supports; absent in an older file, the resin of its plate as opened |
 | `objects[].supports.raft_lift_mm` | how much of the height in `transform` is the raft's lift (ADR 0238); absent in older files and read as 0 |
 | `supports.raft` | the raft every model without its own stands on (ADR 0253); absent in older files, where it is read from the first group's profile |
 | `supports.groups[].link` | the saved support profile a group is built to, `{ id, base }`: its catalogue id and that profile as the group last took it up, the fields the group differs in being the plate's edits (ADR 0468); absent in older files, and linked on opening by the profile's numbers, else its name |
@@ -116,10 +118,11 @@ come back.
 The Relief tool has no entry here: what it is set to is remembered between runs instead,
 in `preferences.json` (ADR 0192).
 
-The printer and resin travel by id alone, so a file never changes the profiles of whoever
-opens it. Where the catalogue has that id the window takes it, and the plate's slicing with
-the printer; where it does not, the window keeps its own printer, resin and slicing and
-says so. The command line asks for `--printer` or `--resin` instead, and a browser's
+The printers and resins travel by id alone, so a file never changes the profiles of whoever
+opens it. Where the catalogue has the active plate's ids the window takes them, and the
+plate's slicing with the printer; where it does not, the window keeps its own printer, resin
+and slicing and says so. Another plate's machine is taken when that plate comes to the
+front. The command line asks for `--printer` or `--resin` instead, and a browser's
 `web-engine` is handed both as TOML (ADR 0261).
 
 ## A mesh blob

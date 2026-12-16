@@ -10,6 +10,7 @@ use printer_profiles::Connection;
 use super::step::Ended;
 use super::work::Saved;
 use crate::i18n::tr;
+use crate::network::Destination;
 use crate::scene::Scene;
 use crate::state::Machine;
 use crate::status::Status;
@@ -19,7 +20,8 @@ use crate::status::Status;
 #[derive(Debug)]
 pub(super) struct Saving {
     path: PathBuf,
-    send: bool,
+    /// The printer the file goes to, fixed when the run was asked for.
+    send: Option<Box<Destination>>,
     started: bool,
 }
 
@@ -37,7 +39,9 @@ impl Saving {
         let folder = folder_of(saved.folder.as_deref(), general.sliced_dir.as_deref());
         Ok(Self {
             path: path_in(folder, &name),
-            send: saved.send,
+            send: (saved.send.then(|| machine.network.destination()))
+                .flatten()
+                .map(Box::new),
             started: false,
         })
     }
@@ -71,8 +75,8 @@ impl Saving {
         {
             return Some(Ended::Stopped(Status::failed(&error)));
         }
-        if self.send {
-            slicing.send_when_written(scene);
+        if let Some(to) = self.send.as_deref() {
+            slicing.send_when_written(scene, scene.active_plate(), to.clone());
         }
         self.started = true;
         None

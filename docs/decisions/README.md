@@ -395,7 +395,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0392](0392-models-meeting-on-the-plate.md) | Warn of models that meet on the plate, by their faces and by winding, and of supports past it | Proposed; amended by 0472 |
 | [0472](0472-bodies-meet-where-they-share-room.md) | Take two bodies to meet only where they share room | Proposed |
 | [0393](0393-check-warns-of-a-sealed-cavity-and-a-solid-model-worth-hollowing.md) | Warn of a cavity with no drain hole and of a solid model worth hollowing | Proposed; amended by 0414 |
-| [0098](0098-a-plate-is-a-number-on-the-object.md) | A plate is a number on the object, not a scene of its own | Accepted |
+| [0098](0098-a-plate-is-a-number-on-the-object.md) | A plate is a number on the object, not a scene of its own | Accepted; superseded in part by 0498 |
 | [0101](0101-a-tool-works-on-the-selection-or-the-plate.md) | A tool works on what is picked, and on the whole plate only when nothing is | Superseded in part by 0485 |
 | [0227](0227-a-model-may-keep-its-own-hollow-and-drain-numbers.md) | Let a model keep its own Hollow and Drain numbers | Accepted; amended by 0246, 0319, 0397 |
 | [0319](0319-a-picked-model-is-edited-without-a-switch.md) | Edit the picked model's Hollow and Drain numbers without a switch | Accepted |
@@ -496,7 +496,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0263](0263-the-window-drives-the-printer-and-its-notices-stand-at-the-foot.md) | Let the window drive a printer, and stack its notices at the foot of the stage | Accepted; amended by 0264, 0482 |
 | [0264](0264-a-ring-in-the-top-bar-and-one-row-in-export.md) | Put a ring for the current printer in the top bar, and leave Export one row | Accepted; amended by 0265 |
 | [0265](0265-a-printer-profile-lists-its-printers-on-the-network.md) | A printer profile lists the printers of its model on the network | Accepted |
-| [0497](0497-a-file-sliced-to-send-is-kept-for-the-next-printer.md) | Keep a file sliced to send for the next printer | Proposed |
+| [0497](0497-a-file-sliced-to-send-is-kept-for-the-next-printer.md) | Keep a file sliced to send for the next printer | Proposed; amended by 0499 |
 
 ### The window and the command line
 
@@ -583,6 +583,9 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0494](0494-a-step-between-layers-is-dimmed-where-it-faces-the-plate.md) | Dim a step between layers where the surface faces the plate | Proposed |
 | [0495](0495-a-printer-writing-svgx-takes-masks-without-grey.md) | A printer writing `.svgx` takes masks without grey | Proposed |
 | [0496](0496-a-project-names-the-oldest-format-that-reads-it.md) | A project names the oldest format that reads it | Proposed |
+| [0498](0498-each-plate-prints-on-its-own-printer-and-resin.md) | Print each plate on its own printer and resin | Accepted; amended by 0499, 0500 |
+| [0499](0499-every-plate-is-sent-to-its-own-printer.md) | Send every plate to its own printer | Accepted |
+| [0500](0500-supports-remember-the-resin-they-were-made-on.md) | Mark supports with the resin they were made on | Accepted |
 
 ### Replaced outright
 

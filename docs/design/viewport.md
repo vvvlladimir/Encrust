@@ -290,8 +290,8 @@ apart, softens it into the second texture.
 The bake runs only when what casts it changes: `prepare` hashes the plate's rectangle and
 each model's mesh address, faces and instance row, which costs the same for a model of
 millions of triangles as for one of twelve, and `draw` bakes again only when that number
-moved. An orbit, a zoom, a scrub of the layer strip or the x-ray bakes nothing; a drag of
-the gizmo bakes every frame it moves a model.
+moved. An orbit, a zoom, a scrub of the layer strip, the x-ray or light copies standing still
+bake nothing; a drag, or another plate brought to the front, bakes every frame it moves one.
 
 Every frame a quad over the same rectangle at `z = 0` reads the blurred texture and lays
 black at `shadow`'s alpha times what it reads, over the backdrop the viewport is presented

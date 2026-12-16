@@ -1,11 +1,15 @@
 use std::path::{Path, PathBuf};
 
-/// One plate of a whole-project run: its index, its name, and the stem the name template
-/// gives its file, if the template was kept rather than a name typed over it.
+use core_pipeline::SlicedFormat;
+use printer_profiles::PrinterProfile;
+
+/// One plate of a whole-project run: its index, its name, the template's stem where it was
+/// kept, and its printer's container where it is not the typed one's (ADR 0498).
 pub struct PlateFile<'a> {
     pub plate: u32,
     pub name: &'a str,
     pub stem: Option<String>,
+    pub extension: Option<&'a str>,
 }
 
 /// Where each plate of a whole-project run is written, beside `output`: its own stem, or the
@@ -18,13 +22,14 @@ pub fn plate_outputs(output: &Path, plates: &[PlateFile<'_>]) -> Vec<(u32, PathB
     for file in plates {
         let stem = stem_of(file);
         let shared = plates.iter().filter(|other| stem_of(other) == stem).count() > 1;
+        let named = |stem: &str| named(output, stem, file.extension);
         let mut path = if file.stem.is_none() || shared {
-            named(output, &format!("{stem}-{}", slug(file.name)))
+            named(&format!("{stem}-{}", slug(file.name)))
         } else {
-            named(output, &stem)
+            named(&stem)
         };
         if outputs.iter().any(|(_, taken)| *taken == path) {
-            path = named(output, &format!("{stem}-plate-{}", file.plate + 1));
+            path = named(&format!("{stem}-plate-{}", file.plate + 1));
         }
         outputs.push((file.plate, path));
     }
@@ -36,10 +41,26 @@ fn slug(name: &str) -> String {
     name.replace(' ', "-").to_lowercase()
 }
 
-/// `output` renamed to `stem`, keeping its extension; a dot inside the stem stays its own.
-fn named(output: &Path, stem: &str) -> PathBuf {
-    match output.extension() {
-        Some(extension) => output.with_file_name(format!("{stem}.{}", extension.to_string_lossy())),
+/// The extension a plate on `printer` (id `printer_id`) takes in a run named for a plate on
+/// `typed_for`: `None`, the typed one, on that printer; else its printer's own (ADR 0498).
+pub fn plate_extension(
+    printer_id: Option<&str>,
+    typed_for: Option<&str>,
+    printer: &PrinterProfile,
+) -> Option<&'static str> {
+    (printer_id != typed_for).then(|| {
+        SlicedFormat::from(printer.output)
+            .or_default_for(printer)
+            .extension()
+    })
+}
+
+/// `output` renamed to `stem`, with `extension` or else its own; a dot inside the stem
+/// stays its own.
+fn named(output: &Path, stem: &str, extension: Option<&str>) -> PathBuf {
+    let typed = output.extension().map(|typed| typed.to_string_lossy());
+    match extension.or(typed.as_deref()) {
+        Some(extension) => output.with_file_name(format!("{stem}.{extension}")),
         None => output.with_file_name(stem),
     }
 }
@@ -55,8 +76,28 @@ mod tests {
                 plate,
                 name,
                 stem: None,
+                extension: None,
             })
             .collect()
+    }
+
+    #[test]
+    fn only_a_plate_on_another_printer_names_its_own_container() {
+        let printer = PrinterProfile {
+            output: printer_profiles::OutputFormat::Ctb4,
+            ..PrinterProfile::default()
+        };
+        assert_eq!(plate_extension(Some("a"), Some("a"), &printer), None);
+        assert_eq!(plate_extension(Some("b"), Some("a"), &printer), Some("ctb"));
+    }
+
+    #[test]
+    fn a_plate_on_another_printer_takes_its_containers_extension() {
+        let mut plates = typed(&[(0, "Saturn"), (1, "Mars")]);
+        plates[1].extension = Some("ctb");
+        let outputs = plate_outputs(Path::new("/tmp/batch.goo"), &plates);
+        assert_eq!(outputs[0].1, PathBuf::from("/tmp/batch-saturn.goo"));
+        assert_eq!(outputs[1].1, PathBuf::from("/tmp/batch-mars.ctb"));
     }
 
     #[test]
@@ -117,6 +158,7 @@ mod tests {
                 plate,
                 name,
                 stem: Some(stem.to_owned()),
+                extension: None,
             },
         );
         let outputs = plate_outputs(Path::new("/tmp/bracket_p2.goo"), &plates);

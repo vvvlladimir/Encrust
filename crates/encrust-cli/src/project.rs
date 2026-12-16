@@ -30,6 +30,10 @@ use crate::sliced_file::now_unix_s;
 use crate::stage::{Part, Seed, Staged, bounds, print_off_the_plate};
 use crate::steps::{Key, plate_key};
 
+mod by_machine;
+
+pub use by_machine::every_plate;
+
 /// A project to stage from, with its key where a server keeps steps: the plate this server
 /// wrote to `path` where the file is still as written, else the file as read.
 pub(crate) fn opened(path: &Path, watch: &Watch) -> Result<(Project, Seed)> {
@@ -81,8 +85,17 @@ pub fn open(path: &Path) -> Result<Project> {
 /// The plate each of `paths` was left on, laid on one in the order given, the first's settings
 /// kept; spread, where `arranged`, over the printer its flags or the first project name.
 pub fn laid_together(paths: &[PathBuf], arranged: Option<&JobArgs>) -> Result<Project> {
-    let mut opened = paths.iter().map(|path| open(path));
-    let first = opened.next().context("no project to lay on the plate")??;
+    let opened = paths
+        .iter()
+        .map(|path| open(path))
+        .collect::<Result<Vec<_>>>()?;
+    laid_of(opened, arranged)
+}
+
+/// `projects` laid as [`laid_together`] lays the files they were read from.
+fn laid_of(projects: Vec<Project>, arranged: Option<&JobArgs>) -> Result<Project> {
+    let mut opened = projects.into_iter();
+    let first = opened.next().context("no project to lay on the plate")?;
     let mut laid = Project {
         manifest: Manifest {
             plates: vec![first.manifest.plates[first.manifest.active_plate as usize].clone()],
@@ -95,12 +108,12 @@ pub fn laid_together(paths: &[PathBuf], arranged: Option<&JobArgs>) -> Result<Pr
     };
     insert(&mut laid, first, 0);
     for project in opened {
-        insert(&mut laid, project?, 0);
+        insert(&mut laid, project, 0);
     }
     let Some(job) = arranged else {
         return Ok(laid);
     };
-    let printer = machine(&laid.manifest, job)?.printer;
+    let printer = machine(&laid.manifest, 0, job)?.printer;
     let (low_mm, plate_mm) = crate::stage::usable_area(&printer);
     let spread = Edit::Arrange {
         room: Room::of(low_mm, plate_mm),
@@ -119,7 +132,7 @@ pub fn printable_plates(manifest: &Manifest) -> Vec<(u32, &str)> {
                 .iter()
                 .any(|object| object.printable_on(plate))
         })
-        .map(|plate| (plate, manifest.plates[plate as usize].as_str()))
+        .map(|plate| (plate, manifest.plates[plate as usize].name.as_str()))
         .collect()
 }
 
@@ -150,7 +163,7 @@ fn saved_plate(path: &Path, manifest: &Manifest) -> u32 {
         let name = manifest
             .plates
             .get(active as usize)
-            .map_or("", String::as_str);
+            .map_or("", |entry| entry.name.as_str());
         tracing::warn!(
             "{} has {others} more plate(s) with models; slicing plate {} \"{name}\", the one it \
              was saved on. --plate N or --all-plates slices the others",
@@ -193,7 +206,7 @@ pub(crate) fn stage(
 ) -> Result<Staged> {
     let manifest = &project.manifest;
     let plate = plate.unwrap_or_else(|| saved_plate(path, manifest));
-    let machine = machine(manifest, job)?;
+    let machine = machine(manifest, plate, job)?;
     let built = open_plate_of(
         models_of(project, plate, seed),
         project,
@@ -236,7 +249,7 @@ pub(crate) fn stage(
                 oriented: None,
                 hollow: saved_hollow(manifest, object, meshes),
                 drains: None,
-                supports: saved_supports(object, model),
+                supports: saved_supports(manifest, object, model),
                 standing: bounds(model).map(|bounds| FitCheck::of(&bounds, &built.printer)),
                 meets: Vec::new(),
                 prepared: None,
@@ -279,7 +292,11 @@ fn saved_hollow(
 
 /// What the supports `object` stands on as saved say of them, as `--supports` would have:
 /// trees a move dropped grow again from their points on opening, so those count.
-fn saved_supports(object: &ObjectState, model: &core_engine::Model) -> Option<SupportReport> {
+fn saved_supports(
+    manifest: &Manifest,
+    object: &ObjectState,
+    model: &core_engine::Model,
+) -> Option<SupportReport> {
     let held = &object.supports;
     let trees: Vec<_> = held.frozen.iter().chain(&held.grown).collect();
     let to_plate = object.transform.to_matrix();
@@ -303,13 +320,16 @@ fn saved_supports(object: &ObjectState, model: &core_engine::Model) -> Option<Su
         unheld: Vec::new(),
         trees: standing,
         faces: model.supports.iter().map(|mesh| mesh.faces.len()).sum(),
+        made_for_resin: manifest.supports_on_other_resin(object).map(str::to_owned),
     })
 }
 
-/// The printer and resin the flags name, or else the ones the project names by id, as
-/// the user's catalogue has them; the engine tunes the resin to the machine as the window does.
-pub(crate) fn machine(manifest: &Manifest, job: &JobArgs) -> Result<Machine> {
+/// The printer and resin the flags name, else those `plate` names, from the user's catalogue;
+/// the engine tunes the resin to the machine as the window does.
+pub(crate) fn machine(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
     let flags = &job.profile;
+    let (printer_named, resin_named) = manifest.machine_of(plate);
+    let number = plate + 1;
     let (printer, printer_id) = match (&flags.profile, flags.printer_id()) {
         (Some(path), _) => {
             let printer = PrinterProfile::load(path)
@@ -321,12 +341,12 @@ pub(crate) fn machine(manifest: &Manifest, job: &JobArgs) -> Result<Machine> {
             (printer_of(id, &why)?, Some(id.to_owned()))
         }
         (None, None) => {
-            let id = manifest
-                .printer
-                .as_deref()
-                .context("the project names no printer: pick one with --printer")?;
-            let why =
-                format!("the project's printer {id} is not among yours: pick one with --printer");
+            let id = printer_named.with_context(|| {
+                format!("plate {number} of the project names no printer: pick one with --printer")
+            })?;
+            let why = format!(
+                "the printer {id} of plate {number} is not among yours: pick one with --printer"
+            );
             (printer_of(id, &why)?, Some(id.to_owned()))
         }
     };
@@ -336,11 +356,12 @@ pub(crate) fn machine(manifest: &Manifest, job: &JobArgs) -> Result<Machine> {
         (None, Some(id)) => resin_of(id, &format!("--resin {id} is not among your resins"))?,
         (None, None) if flags.standard_machine => MaterialProfile::default(),
         (None, None) => {
-            let id = manifest
-                .resin
-                .as_deref()
-                .context("the project names no resin: pick one with --resin")?;
-            let why = format!("the project's resin {id} is not among yours: pick one with --resin");
+            let id = resin_named.with_context(|| {
+                format!("plate {number} of the project names no resin: pick one with --resin")
+            })?;
+            let why = format!(
+                "the resin {id} of plate {number} is not among yours: pick one with --resin"
+            );
             resin_of(id, &why)?
         }
     };

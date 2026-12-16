@@ -42,7 +42,7 @@ pub use egui_phosphor::regular::{APP_WINDOW as WINDOW, MOUSE as POINTER, TOOLBOX
 pub use egui_phosphor::regular::{
     ARROW_SQUARE_RIGHT as MOVE_TO_PLATE, ARROW_U_UP_LEFT as UNDO, ARROW_U_UP_RIGHT as REDO,
     CLOCK_COUNTER_CLOCKWISE as RECENT, FILE_PLUS as NEW_PROJECT, SELECTION_ALL as SELECT_ALL,
-    TEST_TUBE as TEST_PRINT,
+    SQUARES_FOUR as ALL_PLATES, TEST_TUBE as TEST_PRINT,
 };
 
 /// Settings' Appearance page; the update sheet's changes, and a step of its install not yet
@@ -178,6 +178,7 @@ mod tests {
         ("VARIABLE", VARIABLE),
         ("CHANGES", CHANGES),
         ("MOVE_TO_PLATE", MOVE_TO_PLATE),
+        ("ALL_PLATES", ALL_PLATES),
         ("UNDO", UNDO),
         ("REDO", REDO),
         ("RECENT", RECENT),

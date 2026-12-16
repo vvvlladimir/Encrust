@@ -25,7 +25,7 @@ mod target;
 mod watch;
 pub use reach::{Reach, Trouble};
 pub use scan::PrusaDraft;
-pub use send::{is_temporary, temporary_path};
+pub use send::{Destination, Landed, SendSheet, is_temporary, temporary_path};
 use target::resolve;
 pub use target::{Prusa, Target};
 pub use watch::Reading;
@@ -90,9 +90,17 @@ pub struct Network {
     pub hold: bool,
     /// The key of the printer whose sheet is open over the window.
     pub open: Option<String>,
+    /// The Send plates sheet, while it is open.
+    pub send_sheet: Option<SendSheet>,
     pub job: Option<SendJob>,
+    /// The plate whose file the running errand uploads.
+    uploading: Option<crate::scene::PlateKey>,
+    /// Files waiting their turn to go up.
+    uploads: std::collections::VecDeque<send::Upload>,
+    /// Why each upload that failed since the queue last emptied failed.
+    failed: Vec<String>,
     /// The file each printer holds and has not started yet, by the printer's key.
-    pub sent: BTreeMap<String, String>,
+    pub sent: BTreeMap<String, Landed>,
     /// The address being typed, until it parses and is added.
     pub draft: String,
     /// The Prusa machine being described, until it is added.
@@ -221,11 +229,15 @@ impl Network {
 
     /// Why the bound printer will not take a print now, as the press beside it says it.
     pub fn busy(&self) -> Option<String> {
-        let target = self.target()?;
-        let Some(Reading::State(state)) = self.reading(&target) else {
+        self.busy_at(&self.target()?)
+    }
+
+    /// Why `target` will not take a print now: it is printing, or busy otherwise.
+    fn busy_at(&self, target: &Target<'_>) -> Option<String> {
+        let Some(Reading::State(state)) = self.reading(target) else {
             return None;
         };
-        let name = self.label(&target);
+        let name = self.label(target);
         state.busy.then(|| match &state.file {
             Some(file) => tr!(
                 "network-printing",
@@ -274,6 +286,62 @@ impl Network {
         self.profile = id;
         self.listed = profile.map(|p| p.machines.clone()).unwrap_or_default();
         self.speaks = profile.map_or(Connection::None, |p| p.connection);
+    }
+
+    /// Where a plate on `profile` (id `id`) bound to `send_to` goes beside the run's `taken`
+    /// addresses, as `reach_for` picks preferring the last chosen. Adds its own to `taken`.
+    pub fn destination_for(
+        &self,
+        id: &str,
+        profile: &PrinterProfile,
+        send_to: Option<&str>,
+        taken: &mut Vec<String>,
+    ) -> Result<Destination, String> {
+        if profile.connection == Connection::None {
+            return Err(tr!(
+                "network-takes-no-files",
+                printer = profile.name.clone()
+            ));
+        }
+        let none_listed = || tr!("network-lists-no-printer", printer = profile.name.clone());
+        let chosen = self.chosen.get(id).map(String::as_str);
+        let taken_now: Vec<&str> = taken.iter().map(String::as_str).collect();
+        let reached = profile.reach_for(send_to, chosen, &taken_now, |machine| {
+            self.reached(profile, machine)
+        });
+        let (machine, to) = reached.ok_or_else(none_listed)??;
+        taken.push(machine.address.clone());
+        Ok(to)
+    }
+
+    /// Where `machine` of `profile` is, once it answers, speaks the profile's tongue and is
+    /// free; else why not.
+    fn reached(
+        &self,
+        profile: &PrinterProfile,
+        machine: &NetworkMachine,
+    ) -> Result<Destination, String> {
+        let answering = (self.resolve(machine)).filter(|t| self.reach(t) == Reach::Answered);
+        let target = answering
+            .ok_or_else(|| tr!("network-not-answering", name = machine.label().to_owned()))?;
+        if !target.speaks(profile.connection) {
+            return Err(tr!(
+                "slice-speaks-other",
+                name = self.label(&target),
+                theirs = target.protocol().label(),
+                ours = connection_label(profile.connection)
+            ));
+        }
+        if let Some(busy) = self.busy_at(&target) {
+            return Err(busy);
+        }
+        Ok(Destination::of(self, &target))
+    }
+
+    /// The address chosen for the profile in hand, where one was chosen rather than its first.
+    pub fn chosen_address(&self) -> Option<&str> {
+        let id = self.profile.as_ref()?;
+        self.chosen.get(id).map(String::as_str)
     }
 
     /// Puts back what the preferences file remembered: the boards last listed and which

@@ -167,6 +167,78 @@ pub fn apply_printer(window: &mut Window, profile: PrinterProfile, id: Option<St
     stand_on(window, plate);
 }
 
+/// Keeps the printer and resin in hand the plate in front's, both ways, a pick an undo step
+/// (ADR 0498), and binds the printer it is sent to (ADR 0499).
+pub fn follow_plate(window: &mut Window) {
+    let scene = &mut window.doc.scene;
+    let active = scene.active_plate();
+    let Some(plate) = scene.plates().get(active as usize).cloned() else {
+        return;
+    };
+    let followed = window.machine.slicing.follow(&plate);
+    if let Some(named) = followed.named {
+        if !followed.taken {
+            window.doc.history.record_machines(scene.plates().to_vec());
+        }
+        scene.set_plate_machine(active, named);
+    }
+    if followed.taken {
+        plate_follows_printer(window);
+    }
+    send_where_the_plate_goes(window);
+}
+
+/// Turns the bound printer to the one the plate in front is sent to, where its printer lists
+/// it (ADR 0499).
+fn send_where_the_plate_goes(window: &mut Window) {
+    let scene = &window.doc.scene;
+    let plate = scene.plates().get(scene.active_plate() as usize);
+    let Some(address) = plate.and_then(|plate| plate.entry.send_to.as_deref()) else {
+        return;
+    };
+    let network = &mut window.machine.network;
+    let listed = network.listed().iter().any(|m| m.address == address);
+    if listed && network.chosen_address() != Some(address) {
+        network.choose(address.to_owned());
+    }
+}
+
+/// What each plate prints on, as its hover names it: the printer and resin of the ids it
+/// names, the ones in hand for the plate in front.
+pub fn plate_machines(window: &Window) -> Vec<String> {
+    let pair = |(printer, resin): (Option<String>, Option<String>)| {
+        let printer = printer.unwrap_or_else(|| tr!("plate-select-printer"));
+        match resin {
+            Some(resin) => tr!("name-and-detail", name = printer, detail = resin),
+            None => printer,
+        }
+    };
+    plate_machine_names(window).into_iter().map(pair).collect()
+}
+
+/// The names of the printer and resin each plate prints on, where it names one the catalogue
+/// has; the ones in hand for the plate in front.
+pub fn plate_machine_names(window: &Window) -> Vec<(Option<String>, Option<String>)> {
+    let slicing = &window.machine.slicing;
+    let scene = &window.doc.scene;
+    let resin_of =
+        |plate: u32, on_scene: &crate::scene::ScenePlate| match plate == scene.active_plate() {
+            true => slicing.has_resin().then(|| slicing.resin_name()),
+            false => (on_scene.entry.resin.as_deref())
+                .and_then(|id| slicing.catalogue.resin(id).ok())
+                .map(|resin| resin.profile.name.clone()),
+        };
+    ((0u32..).zip(scene.plates()))
+        .map(|(plate, entry)| {
+            let (_, printer) = slicing.printer_of(scene, plate);
+            (
+                printer.map(|printer| printer.name.clone()),
+                resin_of(plate, entry),
+            )
+        })
+        .collect()
+}
+
 /// Redraws the plate under the printer in hand and binds the network to it; the models
 /// stay where they stand.
 pub fn plate_follows_printer(window: &mut Window) {

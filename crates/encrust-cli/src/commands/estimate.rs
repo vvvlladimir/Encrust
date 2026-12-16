@@ -15,6 +15,8 @@ use crate::exit::{Exit, Stop};
 use crate::pipeline::Watch;
 use crate::{estimate, json, stage};
 
+mod every_plate;
+
 #[derive(clap::Args, Debug)]
 pub struct EstimateCommand {
     #[command(flatten)]
@@ -39,11 +41,18 @@ pub struct EstimateCommand {
     /// the models alone, for a run whose plate the next run takes on.
     #[arg(long)]
     pub stage_only: bool,
+    /// Check every plate of a project holding a model on its own printer and resin, as
+    /// `slice --all-plates` cuts them; several projects are laid a plate to each machine.
+    #[arg(long, conflicts_with_all = ["plate", "stage_only", "against"])]
+    pub all_plates: bool,
 }
 
 impl EstimateCommand {
     pub fn run(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         self.plate.check()?;
+        if self.all_plates {
+            return self.run_every_plate(global, stop);
+        }
         if let Some(path) = &self.recipe_out {
             write_recipe(&self.job, path)?;
         }

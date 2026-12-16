@@ -198,15 +198,18 @@ fn a_project_names_its_printer_and_resin_and_carries_neither() {
     let mut saved = bench();
     saved.slicing.resin_id = Some("grey-0a1b2c3d".to_owned());
     let manifest = capture(saved.plate()).manifest;
-    assert_eq!(manifest.printer.as_deref(), Some(SATURN));
-    assert_eq!(manifest.resin.as_deref(), Some("grey-0a1b2c3d"));
+    assert_eq!(
+        manifest.machine_of(0),
+        (Some(SATURN), Some("grey-0a1b2c3d"))
+    );
 }
 
 #[test]
 fn a_printer_not_here_leaves_the_windows_printer_and_slicing() {
     let mut project = capture(bench().plate());
-    project.manifest.printer = Some("someone-elses-0a1b2c3d".to_owned());
-    project.manifest.resin = Some("their-grey-4e5f6a7b".to_owned());
+    let plate = &mut project.manifest.plates[0];
+    plate.printer = Some("someone-elses-0a1b2c3d".to_owned());
+    plate.resin = Some("their-grey-4e5f6a7b".to_owned());
     let window = Slicing::default();
 
     let (back, not_here) = reopened(project);
@@ -234,7 +237,7 @@ fn a_printer_not_here_leaves_the_windows_printer_and_slicing() {
 #[test]
 fn a_shipped_printer_the_user_never_added_is_not_taken() {
     let mut project = capture(bench().plate());
-    project.manifest.printer = Some(MARS.to_owned());
+    project.manifest.plates[0].printer = Some(MARS.to_owned());
     let mut window = Bench {
         slicing: on_saturn(),
         ..bench()
@@ -350,11 +353,22 @@ fn the_plates_and_what_stands_on_each_survive_a_round_trip() {
         Transform::default(),
         summary(),
     ));
+    saved
+        .scene
+        .set_plate_send_to(0, Some("10.0.4.17".to_owned()));
     saved.scene.show_plate(1);
 
     let back = round_trip(&saved);
 
-    assert_eq!(back.scene.plates(), ["Plate 1", "Small parts"]);
+    assert_eq!(back.scene.plate_names(), ["Plate 1", "Small parts"]);
+    let sent_to: Vec<Option<&str>> = (back.scene.plates().iter())
+        .map(|plate| plate.entry.send_to.as_deref())
+        .collect();
+    assert_eq!(
+        sent_to,
+        [Some("10.0.4.17"), None],
+        "each plate keeps its printer"
+    );
     assert_eq!(
         back.scene.active_plate(),
         1,

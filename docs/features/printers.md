@@ -109,7 +109,18 @@ encrypted profile, and a bundle of several materials in one file, cannot be read
   since. The card names the printer and what it is doing; a press on it lists the others and
   scans again. A printer busy printing gets no file: Slice
   saves it instead, its tooltip says why. **File > Slice to .goo** (Cmd Enter, named for the
-  format in hand) writes a file too.
+  format in hand) writes a file too. A file goes to the printer it was sent to even if you
+  switch plates while it is sliced.
+- **A printer for each plate.** The printer picked on the card is remembered by the plate in
+  front and saved with the project, so two plates on two printers of one model go each to
+  its own. **Send all N plates…**, from the arrow on the card's button or the File menu,
+  opens **Send plates**: every plate with its printer, resin and the machine it goes to,
+  each changed right there (and undone like any edit), and a switch to leave a plate out.
+  A plate on a printer with no network is listed but left for a file. **Send** slices every
+  plate switched on on its own printer and resin and sends each to its own machine, one
+  upload after another; a plate left on *First free* takes the next machine that answers and
+  is not printing. It starts only when every plate switched on can go, and the row of one
+  that cannot says why. Each plate keeps its Start print and its sliced file for Send.
 - **File > Send a sliced file** sends a file sliced earlier, by Encrust or another program,
   as it is: pick it, watch its notice at the foot of the view, then Start print on the plate's
   card. It goes to the printer the plate's card names, once it answers and is free; a Prusa

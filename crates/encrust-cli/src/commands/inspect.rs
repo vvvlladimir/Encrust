@@ -59,21 +59,30 @@ impl InspectCommand {
         })
     }
 
-    /// Lists the project's objects, one a line, or as `objects` in JSON.
+    /// Lists the project's plates with the printer and resin each prints on, then its
+    /// objects, one a line, or as `plates` and `objects` in JSON.
     fn list_objects(&self, global: &GlobalArgs) -> Result<Exit> {
         let project = crate::project::open(&self.input)?;
         let objects = plate_objects(&project);
+        let plates = &project.manifest.plates;
         if global.json {
             json::print(&serde_json::json!({
                 "input": self.input.display().to_string(),
+                "plates": plates,
                 "objects": objects,
             }))?;
         } else if !global.quiet {
-            println!(
-                "{}
-  id   name                         where",
-                self.input.display()
-            );
+            println!("{}", self.input.display());
+            for (number, plate) in (1..).zip(plates) {
+                let named = |id: &Option<String>| id.clone().unwrap_or_else(|| "none".to_owned());
+                println!(
+                    "  plate {number} \"{}\": printer {}, resin {}",
+                    plate.name,
+                    named(&plate.printer),
+                    named(&plate.resin)
+                );
+            }
+            println!("  id   name                         where");
             for object in &objects {
                 print!("{object}");
             }

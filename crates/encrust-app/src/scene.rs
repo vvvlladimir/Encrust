@@ -14,6 +14,7 @@ use core_engine::project::PlugsLaid;
 #[cfg(test)]
 pub mod fixtures;
 mod import_summary;
+mod made_on;
 mod model_name;
 mod object;
 mod plates;
@@ -22,10 +23,12 @@ mod shown_patch;
 mod support_surface;
 mod visibility;
 pub use import_summary::{ImportSummary, Imported, Mapped};
+pub use made_on::MadeOn;
 pub use model_name::ModelName;
 use object::PlacedBounds;
 pub use object::{OwnSettings, SceneObject, Taken};
 use plates::plate_name;
+pub use plates::{MachineIds, PlateKey, ScenePlate};
 pub use shown_patch::ShownPatch;
 
 /// A mesh with what the window keeps beside it: its hierarchy, its centre of mass and what
@@ -76,8 +79,9 @@ impl SceneObject {}
 #[derive(Debug, Clone)]
 pub struct Scene {
     objects: Vec<SceneObject>,
-    /// One name per plate, and never empty: plate 0 always exists.
-    plates: Vec<String>,
+    /// Each plate with the printer and resin it prints on, and never empty: plate 0 always
+    /// exists.
+    plates: Vec<ScenePlate>,
     active: u32,
     /// What the tools work on, in the order it was picked. The last one is the primary:
     /// what the inspector reads and writes. Empty means the tools take the whole plate;
@@ -93,7 +97,7 @@ impl Default for Scene {
     fn default() -> Self {
         Self {
             objects: Vec::new(),
-            plates: vec![plate_name(0)],
+            plates: vec![ScenePlate::named(plate_name(0))],
             active: 0,
             selected: Vec::new(),
             anchor: None,
@@ -115,12 +119,17 @@ impl Scene {
         &self.objects
     }
 
-    pub fn plates(&self) -> &[String] {
+    pub fn plates(&self) -> &[ScenePlate] {
         &self.plates
     }
 
     pub fn active_plate(&self) -> u32 {
         self.active
+    }
+
+    /// What tells the plate in front from the others while plates come and go.
+    pub fn active_key(&self) -> PlateKey {
+        self.plates[self.active as usize].key
     }
 
     /// Models standing on the plate being edited, hidden ones included.
@@ -222,6 +231,7 @@ impl Scene {
             summary: imported.summary,
             visible: true,
             supports: ModelSupports::default(),
+            made_on: MadeOn::default(),
             hollow: ModelHollow::default(),
             printed_supports: PrintedSupports::default(),
             traps: Traps::default(),

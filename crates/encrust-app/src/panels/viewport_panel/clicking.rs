@@ -25,6 +25,9 @@ pub(super) fn answer_clicks(
 
 /// What a click on the plate does, which is the tool's to say.
 fn click(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, cursor: egui::Pos2) {
+    if super::overview::click(window, rect, cursor) {
+        return;
+    }
     if picks_instead(ui) {
         select_under_cursor(window, rect, cursor, true);
         return;

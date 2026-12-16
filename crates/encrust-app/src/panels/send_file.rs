@@ -9,6 +9,7 @@ use printer_profiles::PrinterProfile;
 use crate::i18n::tr;
 use crate::network::Target;
 use crate::panels::destination;
+use crate::scene::PlateKey;
 use crate::state::Machine;
 use crate::status::Status;
 
@@ -24,9 +25,9 @@ pub fn offer(machine: &Machine) -> Option<(String, Option<String>)> {
     Some((name, refused.or(slicing)))
 }
 
-/// Asks for a sliced file and sends it to the bound printer, refused when its extension
-/// names no sliced file or one the printer does not print.
-pub fn send_file(machine: &mut Machine) {
+/// Asks for a sliced file the bound printer prints and sends it there, to be started from
+/// `active`'s card.
+pub fn send_file(machine: &mut Machine, active: PlateKey) {
     if !matches!(offer(machine), Some((_, None))) {
         return;
     }
@@ -43,7 +44,7 @@ pub fn send_file(machine: &mut Machine) {
     };
     match refused {
         Some(why) => machine.status = Status::Error(why),
-        None => machine.network.send(path),
+        None => machine.network.send(path, active),
     }
 }
 

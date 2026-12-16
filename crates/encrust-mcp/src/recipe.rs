@@ -250,10 +250,21 @@ impl Recipe {
         ]
     }
 
+    /// Whether the printer or the resin is named by a file, which a plate cannot record.
+    pub fn names_a_machine_by_file(&self) -> bool {
+        is_toml(&self.printer) || is_toml(&self.resin)
+    }
+
     /// The flags a check of a plate takes from this recipe: the machine and the slicing.
     pub fn machine_flags(&self) -> Vec<String> {
         let mut flags = self.machine_named();
-        flags.push("--check-drainage".into());
+        flags.extend(self.check_flags());
+        flags
+    }
+
+    /// The flags a check takes from this recipe but its machine: the slicing.
+    pub fn check_flags(&self) -> Vec<String> {
+        let mut flags = vec!["--check-drainage".to_owned()];
         if self.points_in_object {
             flags.push("--points-in-object".into());
         }
@@ -433,10 +444,14 @@ impl Pose {
 
 /// A catalogue id takes its own flag, a TOML file of the user's the path flag.
 fn profile_flag(named: &str, by_id: &str, by_path: &str) -> String {
-    let is_toml = Path::new(named)
+    format!("{}={named}", if is_toml(named) { by_path } else { by_id })
+}
+
+/// Whether a printer or resin is named by the path of its TOML rather than by id.
+fn is_toml(named: &str) -> bool {
+    Path::new(named)
         .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("toml"));
-    format!("{}={named}", if is_toml { by_path } else { by_id })
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("toml"))
 }
 
 /// The kebab-case name serde gives a unit variant, which is the command line's value too.

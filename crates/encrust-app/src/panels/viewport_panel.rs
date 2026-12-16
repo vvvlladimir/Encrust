@@ -36,6 +36,8 @@ mod on_line;
 use marks::fly_to_marked;
 mod drawing;
 mod overlays;
+mod overview;
+pub use overview::{fly_to_front, toggle_all_plates};
 mod paint;
 mod picking;
 mod refusal;
@@ -331,11 +333,21 @@ fn show_gizmo(ui: &egui::Ui, window: &mut Window, viewport: egui::Rect) {
             .max_rect(viewport),
     );
     over_viewport.set_clip_rect(viewport.intersect(ui.clip_rect()));
+    let moving = |window: &Window| {
+        matches!(
+            window.view.gizmo.drag(),
+            Some(crate::gizmo::GizmoDrag::Move { .. })
+        )
+    };
+    let was_moving = moving(window);
     let moved = window
         .view
         .gizmo
         .show(&over_viewport, viewport, &window.view.camera, &pivots);
     draw_gizmo_drag(&over_viewport, window, viewport);
+    if was_moving && !moving(window) {
+        overview::set_down(window);
+    }
     let Some(moved) = moved else {
         return;
     };

@@ -12,8 +12,6 @@ pub(super) fn project(objects: usize) -> Project {
         manifest: Manifest {
             version: VERSION,
             written_by: None,
-            printer: Some("elegoo-saturn-4-ultra".to_owned()),
-            resin: None,
             slicing: SlicingState {
                 remove_islands: false,
                 hanging_passes: 0,
@@ -57,7 +55,11 @@ pub(super) fn project(objects: usize) -> Project {
                 brush_radius_mm: PARTS_BRUSH_MM,
             },
             array: Array::default(),
-            plates: vec!["Plate 1".to_owned()],
+            plates: vec![PlateEntry::on(
+                "Plate 1",
+                Some("elegoo-saturn-4-ultra".to_owned()),
+                None,
+            )],
             active_plate: 0,
             objects: (0..objects).map(object).collect(),
             next_id: None,
@@ -117,6 +119,7 @@ pub(super) fn object(index: usize) -> ObjectState {
             frozen: Vec::new(),
             grown: Vec::new(),
             raft_lift_mm: 0.5,
+            made_on: None,
         },
         hollow: ObjectHollowState {
             blockers: vec![Blocker::ball(Vec3::ZERO, 1.5)],
@@ -546,8 +549,7 @@ fn an_empty_plate_round_trips() {
 fn a_plate_brings_its_printer_by_id_and_its_picture_back() {
     let saved = project(1);
     let back = round_trip(&saved);
-    assert_eq!(back.manifest.printer, saved.manifest.printer);
-    assert_eq!(back.manifest.resin, None);
+    assert_eq!(back.manifest.plates, saved.manifest.plates);
     assert_eq!(back.preview, saved.preview);
 
     let mut bare = project(1);
@@ -611,6 +613,39 @@ fn a_project_missing_a_mesh_is_refused() {
 
     let error = read_from(bytes).expect_err("the first model has no shell in the file");
     assert!(matches!(error, ProjectError::BadMesh { .. }));
+}
+
+#[test]
+fn each_plate_keeps_its_own_machine() {
+    let mut saved = project(1);
+    let mars = PlateEntry::on("Mars", Some("elegoo-mars-4-ultra".to_owned()), None);
+    saved.manifest.plates.push(mars.clone());
+    let back = round_trip(&saved);
+    assert_eq!(back.manifest.plates[1], mars);
+    assert_eq!(back.manifest.machine_of(0).0, Some("elegoo-saturn-4-ultra"));
+}
+
+#[test]
+fn supports_moved_to_a_plate_on_another_resin_are_named_with_the_one_they_were_made_on() {
+    let mut saved = project(1);
+    saved
+        .manifest
+        .set_machine(0, Some("a".to_owned()), Some("grey".to_owned()));
+    saved
+        .manifest
+        .set_machine(1, Some("a".to_owned()), Some("clear".to_owned()));
+    let mut back = round_trip(&saved);
+    let object = &back.manifest.objects[0];
+    assert_eq!(
+        back.manifest.supports_on_other_resin(object),
+        None,
+        "made where it stands"
+    );
+
+    back.manifest.objects[0].plate = 1;
+    let moved = round_trip(&back);
+    let object = &moved.manifest.objects[0];
+    assert_eq!(moved.manifest.supports_on_other_resin(object), Some("grey"));
 }
 
 /// An archive of `manifest` as written by hand, holding `saved`'s first model as its source

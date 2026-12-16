@@ -19,13 +19,28 @@ fn written() -> serde_json::Value {
     serde_json::to_value(Stamped::new(&saved.manifest)).expect("a manifest serialises")
 }
 
-/// The manifest as a release of format `found` wrote it: before format 8, `version` alone.
+/// The manifest as a release of format `found` wrote it: one printer and resin for the
+/// project and each plate a name, and before format 8 `version` alone.
 fn aged(found: u32) -> serde_json::Value {
+    let saved = project(1);
     let mut older = written();
     older["version"] = found.into();
-    let header = older.as_object_mut().expect("a manifest is a JSON object");
-    header.remove("min_reader");
-    header.remove("written_by");
+    older["min_reader"] = found.into();
+    let (printer, resin) = saved.manifest.machine_of(0);
+    older["printer"] = serde_json::json!(printer);
+    older["resin"] = serde_json::json!(resin);
+    let names: Vec<&str> = saved
+        .manifest
+        .plates
+        .iter()
+        .map(|plate| plate.name.as_str())
+        .collect();
+    older["plates"] = serde_json::json!(names);
+    if found < 8 {
+        let header = older.as_object_mut().expect("a manifest is a JSON object");
+        header.remove("min_reader");
+        header.remove("written_by");
+    }
     older
 }
 
@@ -115,8 +130,11 @@ fn a_format_4_file_keeps_the_ids_of_the_profiles_it_carried() {
     older["resin"] = serde_json::json!({ "id": null, "profile": { "name": "From a file" } });
 
     let back = opened(&older).expect("a format 4 file reads");
-    assert_eq!(back.manifest.printer.as_deref(), Some("my-saturn"));
-    assert_eq!(back.manifest.resin, None, "a resin with no id names none");
+    assert_eq!(
+        back.manifest.machine_of(0),
+        (Some("my-saturn"), None),
+        "a resin with no id names none"
+    );
 }
 
 #[test]
@@ -137,6 +155,23 @@ fn a_format_7_file_reads_past_its_array_gap() {
 
     let back = opened(&older).expect("a format 7 file reads");
     assert_eq!(back.manifest.array, project(1).manifest.array);
+}
+
+#[test]
+fn every_plate_of_a_format_8_file_prints_on_the_projects_machine() {
+    let mut older = aged(ONE_MACHINE);
+    older["resin"] = "grey-0a1b2c3d".into();
+    older["plates"] = serde_json::json!([crate::project::FIRST_PLATE, "Small parts"]);
+
+    let back = opened(&older).expect("a release 0.10 file reads");
+    let machine = (Some("elegoo-saturn-4-ultra"), Some("grey-0a1b2c3d"));
+    assert_eq!(back.manifest.machine_of(0), machine);
+    assert_eq!(
+        back.manifest.machine_of(1),
+        machine,
+        "the second plate is on it too"
+    );
+    assert_eq!(back.manifest.plates[1].name, "Small parts");
 }
 
 #[test]
@@ -162,4 +197,28 @@ fn a_project_of_a_newer_format_on_disk_is_not_written_over() {
         None,
         "a file of this build's format is not newer"
     );
+}
+
+#[test]
+fn supports_of_a_format_8_file_are_made_on_the_resin_they_were_opened_on() {
+    let mut older = aged(ONE_MACHINE);
+    older["resin"] = "grey".into();
+    older["plates"] = serde_json::json!([crate::project::FIRST_PLATE, "Clear parts"]);
+    let supports = &mut older["objects"][0]["supports"];
+    supports
+        .as_object_mut()
+        .expect("supports are an object")
+        .remove("made_on");
+
+    let mut back = opened(&older).expect("a release 0.10 file reads");
+    let printer = back.manifest.machine_of(1).0.map(str::to_owned);
+    back.manifest
+        .set_machine(1, printer, Some("clear".to_owned()));
+    back.manifest.objects[0].plate = 1;
+    let mut bytes = Cursor::new(Vec::new());
+    write_to(&mut bytes, &back).expect("a project in memory writes");
+    bytes.set_position(0);
+    let moved = read_from(bytes).expect("what was just written reads");
+    let object = &moved.manifest.objects[0];
+    assert_eq!(moved.manifest.supports_on_other_resin(object), Some("grey"));
 }

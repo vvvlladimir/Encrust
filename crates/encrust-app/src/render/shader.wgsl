@@ -12,6 +12,9 @@ const MAX_BANDS = 8u;
 // in gpu.rs.
 const MAX_POCKETS = 32u;
 
+// How many plates beside the one in front carry a build volume. Must match MAX_BESIDE in gpu.rs.
+const MAX_BESIDE = 32u;
+
 // Whether a model's fragment may be cut away, and whose light it is under: 0 the frame's, 1
 // the working view's, 2 the studio's, 3 the studio's while the camera moves. See viewport.md.
 override CLIPPED: bool = true;
@@ -42,9 +45,9 @@ struct ExposureBand {
     tint: vec4<f32>,
 };
 
-// The box one pocket of trapped resin stands in, plate millimetres. See
-// docs/decisions/0200.
-struct TrapBox {
+// A box in plate millimetres: a pocket of trapped resin (docs/decisions/0200), or a plate
+// beside's build volume, high.w 1.0 where one is given (0498).
+struct PlateBox {
     low: vec4<f32>,
     high: vec4<f32>,
 };
@@ -115,7 +118,8 @@ struct Globals {
     mat: vec4<f32>,
     cuts: array<DrainCut, MAX_CUTS>,
     bands: array<ExposureBand, MAX_BANDS>,
-    pockets: array<TrapBox, MAX_POCKETS>,
+    pockets: array<PlateBox, MAX_POCKETS>,
+    beside: array<PlateBox, MAX_BESIDE>,
 };
 
 @group(0) @binding(0) var<uniform> globals: Globals;
@@ -142,8 +146,8 @@ struct ModelVertex {
     // Sine of the lean a surface may have before it needs holding up, or a negative
     // number on a mesh that is not the model: supports do not mark themselves.
     @location(10) overhang: f32,
-    // 1.0 for a surface of a model, 0.0 for a volume painted in its own colour. 11 and 12
-    // belong to the relief pass.
+    // 1.0 for a surface of a model, 2.0 plus its plate's index for one beside, 0.0 for a
+    // volume painted in its own colour. 11 and 12 belong to the relief pass.
     @location(13) surface: f32,
     // Share of the way to the eye the depth is taken from, so that of two coplanar faces
     // of different meshes the same one wins every frame.
@@ -186,6 +190,21 @@ const BAND_WASH = 0.45;
 // Millimetres a surface may stand past the build volume before it is marked, so a foot
 // lying on the plate is not painted for the rounding of its underside.
 const VOLUME_SLACK = 0.01;
+
+// Whether `world` on a surface stands past its own plate's build volume: the plate in
+// front's, or for one on a plate beside (2.0 plus its index, ADR 0498) that plate's.
+fn outside_own_volume(world: vec3<f32>, surface: f32) -> bool {
+    if (surface < 1.5) {
+        return outside_volume(world);
+    }
+    let index = u32(surface - 1.5);
+    if (index >= MAX_BESIDE || globals.beside[index].high.w < 0.5) {
+        return false;
+    }
+    let volume = globals.beside[index];
+    return any(world < volume.low.xyz - vec3<f32>(VOLUME_SLACK))
+        || any(world > volume.high.xyz + vec3<f32>(VOLUME_SLACK));
+}
 
 fn outside_volume(world: vec3<f32>) -> bool {
     if (globals.volume.w < 0.5) {
@@ -532,7 +551,7 @@ fn model_colour(in: ModelFragment, front_facing: bool) -> vec4<f32> {
 
     base = banded(base, in.world.z);
 
-    if (outside_volume(in.world)) {
+    if (outside_own_volume(in.world, in.surface)) {
         base = mix(base, globals.outside_color.rgb, mix(OUTSIDE_GAP, OUTSIDE_STRIPE, stripe));
     }
 

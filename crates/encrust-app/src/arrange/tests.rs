@@ -338,7 +338,7 @@ fn a_model_landing_on_another_moves_to_free_room_and_the_other_stays() {
         (Vec3::new(65.0, 30.0, 0.0), Vec3::new(85.0, 50.0, 10.0)),
     ]);
     let ids: Vec<ObjectId> = scene.objects().iter().map(|object| object.id).collect();
-    make_room_for(&mut scene, &plate(), &ids[1..]).expect("boxes have footprints");
+    make_room_for(&mut scene, (0, &plate()), &ids[1..]).expect("boxes have footprints");
     let bounds: Vec<Aabb> = (scene.objects().iter())
         .filter_map(|object| object.world_bounds())
         .collect();

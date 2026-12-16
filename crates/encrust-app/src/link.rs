@@ -54,7 +54,10 @@ impl Followed {
     /// The job's plate, while one of the window's plates still bears its name.
     fn plate_in(&self, scene: &Scene) -> Option<u32> {
         let name = self.plate.as_ref()?;
-        let index = scene.plates().iter().position(|plate| plate == name)?;
+        let index = scene
+            .plates()
+            .iter()
+            .position(|plate| plate.entry.name == *name)?;
         u32::try_from(index).ok()
     }
 }
@@ -255,7 +258,7 @@ fn new_plate(scene: &mut Scene, request: &Show) -> String {
             1 => stem.clone(),
             number => tr!("link-plate-numbered", model = stem.clone(), number = number),
         })
-        .find(|name| !scene.plates().contains(name))
+        .find(|name| !scene.has_plate_named(name))
         .unwrap_or(stem);
     let plate = scene.add_plate();
     scene.rename_plate(plate, name.clone());

@@ -1,6 +1,6 @@
 use super::import_summary::{ImportSummary, Mapped};
 use super::support_surface::SupportShell;
-use super::{ModelName, ObjectId, Scene, Shaped, ShownPatch};
+use super::{MadeOn, ModelName, ObjectId, Scene, Shaped, ShownPatch};
 use crate::drain::Traps;
 use crate::drilling::{PrintedSupports, SupportsUnder};
 use core_engine::project::HollowState;
@@ -37,6 +37,8 @@ pub struct SceneObject {
     pub visible: bool,
     /// Where the user put supports on this model, and the columns built from them.
     pub supports: ModelSupports,
+    /// The resin those supports were made on (ADR 0500).
+    pub made_on: MadeOn,
     /// The cavity inside this model, and where its wall is to stay solid.
     pub hollow: ModelHollow,
     /// Its supports as they print, its cuts taken out, and their hierarchies.

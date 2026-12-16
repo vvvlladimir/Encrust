@@ -15,7 +15,7 @@ use crate::relief::Textures;
 use crate::render::frame_time::CardTime;
 use crate::render::gpu::{
     CutDraw, CutLine, Desk, DrainCut, ExposureBand, Floor, FrameInput, Look, MAX_BANDS, ModelDraw,
-    ReliefDraw, TrapBox,
+    PlateBox, ReliefDraw,
 };
 use crate::render::grid::{plate_lines, section_frame};
 use crate::render::label;
@@ -73,7 +73,9 @@ pub struct ViewportCallback {
     cut_surfaces: Vec<CutDraw>,
     /// Where the last drainage check found resin with no way out, in plate millimetres:
     /// the cavity is painted red inside these boxes and nowhere else; see ADR 0200.
-    pockets: Vec<TrapBox>,
+    pockets: Vec<PlateBox>,
+    /// The build volume of each plate drawn beside the one in front (ADR 0498).
+    beside_volumes: Vec<PlateBox>,
     /// The models drawn with their own texture on them: only the Relief tool asks for it,
     /// and only a model that still carries one can be drawn that way.
     reliefs: Vec<ReliefDraw>,
@@ -161,6 +163,12 @@ pub struct Shading<'a> {
     pub print_look: Option<PrintLook>,
 }
 
+/// `plate`'s build volume less its inset, low and high corner: where a model stands unmarked.
+fn volume_of(plate: &BuildPlate) -> [Vec3; 2] {
+    let (low, high) = plate.usable_area();
+    [low.extend(0.0), high.extend(plate.z_mm)]
+}
+
 impl ViewportCallback {
     /// `rect` is the panel the viewport fills, in points.
     pub fn new(
@@ -218,13 +226,11 @@ impl ViewportCallback {
             cuts,
             cut_surfaces,
             pockets,
+            beside_volumes: Vec::new(),
             reliefs,
             bands: bands_of(banding.ranges),
             band_floor_mm: banding.floor_mm,
-            volume_mm: {
-                let (low, high) = plate.usable_area();
-                [low.extend(0.0), high.extend(plate.z_mm)]
-            },
+            volume_mm: volume_of(plate),
             cut_line,
             look: print_look.map(|look| Look {
                 desk: stage.desk,
@@ -354,28 +360,42 @@ fn bands_of(ranges: &[ExposureRange]) -> Vec<ExposureBand> {
 /// stencil decides which of their fragments survive, so the quad only has to be big
 /// enough, never exact.
 fn cap_quad(scene: &Scene, plate: &BuildPlate, height_mm: Scalar) -> Vec<LineVertex> {
-    let (mut min_x, mut min_y) = (0.0_f32, 0.0_f32);
-    let (mut max_x, mut max_y) = (plate.x_mm, plate.y_mm);
+    let (mut low, mut high) = (Vec2::ZERO, Vec2::new(plate.x_mm, plate.y_mm));
     if let Some(bounds) = scene.world_bounds() {
-        min_x = min_x.min(bounds.mins.x);
-        min_y = min_y.min(bounds.mins.y);
-        max_x = max_x.max(bounds.maxs.x);
-        max_y = max_y.max(bounds.maxs.y);
+        low = low.min(bounds.mins.truncate());
+        high = high.max(bounds.maxs.truncate());
     }
-    let corner = |x: f32, y: f32| {
-        LineVertex::new(
-            Vec3::new(x - CAP_MARGIN_MM, y - CAP_MARGIN_MM, height_mm),
-            theme::scene().section_cap,
-        )
+    quad_at(low, high, height_mm)
+}
+
+/// `cap`, a cap quad at its own height, grown to cover `low..high` too; none stays none.
+fn cap_over(cap: &[LineVertex], (low, high): (Vec2, Vec2)) -> Vec<LineVertex> {
+    let Some(first) = cap.first() else {
+        return Vec::new();
     };
-    let (right, top) = (max_x + 2.0 * CAP_MARGIN_MM, max_y + 2.0 * CAP_MARGIN_MM);
+    let margin = Vec2::splat(CAP_MARGIN_MM);
+    let corners = cap.iter().map(|v| Vec2::new(v.position[0], v.position[1]));
+    let (low, high) = corners.fold((low, high), |(low, high), at| {
+        (low.min(at + margin), high.max(at - margin))
+    });
+    quad_at(low, high, first.position[2])
+}
+
+/// Two triangles over `low..high` at `height_mm`, `CAP_MARGIN_MM` past it on every side.
+fn quad_at(low: Vec2, high: Vec2, height_mm: Scalar) -> Vec<LineVertex> {
+    let corner =
+        |x: f32, y: f32| LineVertex::new(Vec3::new(x, y, height_mm), theme::scene().section_cap);
+    let (low, high) = (
+        low - Vec2::splat(CAP_MARGIN_MM),
+        high + Vec2::splat(CAP_MARGIN_MM),
+    );
     vec![
-        corner(min_x, min_y),
-        corner(right, min_y),
-        corner(right, top),
-        corner(min_x, min_y),
-        corner(right, top),
-        corner(min_x, top),
+        corner(low.x, low.y),
+        corner(high.x, low.y),
+        corner(high.x, high.y),
+        corner(low.x, low.y),
+        corner(high.x, high.y),
+        corner(low.x, high.y),
     ]
 }
 
@@ -421,6 +441,7 @@ impl CallbackTrait for ViewportCallback {
                     cuts: &self.cuts,
                     cut_surfaces: &self.cut_surfaces,
                     pockets: &self.pockets,
+                    beside: &self.beside_volumes,
                     reliefs: &self.reliefs,
                     bands: &self.bands,
                     band_floor_mm: self.band_floor_mm,
@@ -458,6 +479,7 @@ impl CallbackTrait for ViewportCallback {
     }
 }
 
+mod beside;
 mod draws;
 mod highlight;
 

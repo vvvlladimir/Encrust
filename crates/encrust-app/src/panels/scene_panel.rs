@@ -16,8 +16,8 @@ use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::shortcuts::{self, Action};
 use crate::ui::theme::layout::scene_panel::{HEADER_H, PLATES_MARGIN, POPUP_W};
 use crate::ui::{
-    Inline, body_and_foot, count_row, empty_state, hairline, heading, icon, inline_button,
-    secondary_button, small_icon_button, theme, tone,
+    Inline, MENU_W, MenuRow, body_and_foot, count_row, empty_state, hairline, heading, icon,
+    inline_button, menu_row, menu_sub, secondary_button, small_icon_button, theme, tone,
 };
 use crate::ui::{ModelRow, model_row, name_line};
 
@@ -31,8 +31,22 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, max_h: f32) {
         .inner_margin(PLATES_MARGIN)
         .show(ui, |ui| {
             let room = ui.available_width();
-            if plate_strip::ui(ui, &mut window.doc.scene, room) {
-                window.machine.slicing.take_profile_settings();
+            let machines = crate::profiles::plate_machines(window);
+            let all_plates = window.view.options.all_plates;
+            let was = window.doc.scene.active_plate();
+            let strip = plate_strip::ui(ui, &mut window.doc.scene, (&machines, all_plates), room);
+            if strip.added {
+                crate::profiles::follow_plate(window);
+            }
+            if strip.shown && window.doc.scene.active_plate() != was {
+                crate::profiles::follow_plate(window);
+                crate::panels::fly_to_front(ui, window, was);
+            }
+            if strip.overview {
+                crate::panels::toggle_all_plates(window);
+            }
+            if let Some(before) = strip.shared {
+                window.doc.history.record_machines(before);
             }
         });
     hairline(ui);
@@ -201,7 +215,7 @@ fn rows(ui: &mut egui::Ui, window: &mut Window) {
     // What a click means, as every list on the desktop reads it: plain picks one, cmd
     // adds or drops one, shift takes everything between the last pick and this.
     let (spanning, adding) = ui.input(|input| (input.modifiers.shift, input.modifiers.command));
-    let plates: Vec<String> = window.doc.scene.plates().to_vec();
+    let plates = window.doc.scene.plate_names();
     let active = window.doc.scene.active_plate();
     let mut select = None;
     let mut clicked = None;
@@ -365,23 +379,23 @@ fn row_menu(
 ) -> Option<Clicked> {
     let mut clicked = None;
     crate::ui::context_menu(response, |ui| {
-        if !object.summary.is_sound() && ui.button(tr!("notice-repair")).clicked() {
+        ui.set_width(MENU_W);
+        let repair = tr!("notice-repair");
+        let row = MenuRow::new(Some(icon::REPAIR), &repair);
+        if !object.summary.is_sound() && menu_row(ui, &row).clicked() {
             clicked = Some(Clicked::Repair);
             ui.close();
         }
-        ui.add_enabled_ui(plates.len() > 1, |ui| {
-            crate::ui::menu_button(ui, tr!("menu-move-to-plate"), |ui| {
-                for (index, name) in plates.iter().enumerate() {
-                    let plate = index as u32;
-                    if ui
-                        .add_enabled(plate != active, egui::Button::new(name))
-                        .clicked()
-                    {
-                        clicked = Some(Clicked::MoveTo(plate));
-                        ui.close();
-                    }
+        let move_to = tr!("menu-move-to-plate");
+        let row = MenuRow::new(Some(icon::MOVE_TO_PLATE), &move_to).enabled(plates.len() > 1);
+        menu_sub(ui, &row, |ui| {
+            for (plate, name) in (0u32..).zip(plates) {
+                let here = plate == active;
+                if menu_row(ui, &MenuRow::new(None, name).ticked(here).enabled(!here)).clicked() {
+                    clicked = Some(Clicked::MoveTo(plate));
+                    ui.close();
                 }
-            });
+            }
         });
     });
     clicked

@@ -86,10 +86,11 @@ pub fn new_project(window: &mut Window) {
     clear(window);
 }
 
-/// Adds an empty plate, which starts from the printer's and resin's print settings.
+/// Adds an empty plate on the printer and resin in hand, which starts from their print
+/// settings; the plate it replaces in front keeps its own (ADR 0498).
 pub fn new_plate(window: &mut Window) {
     window.doc.scene.add_plate();
-    window.machine.slicing.take_profile_settings();
+    crate::profiles::follow_plate(window);
 }
 
 /// Takes everything off the plate and forgets which file it came from. The chosen
