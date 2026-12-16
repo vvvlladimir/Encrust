@@ -74,7 +74,8 @@ A project of several plates slices the plate it was saved on and says so; `--pla
 picks another, counted from one as the plate bar shows them, for `slice` and `estimate`.
 Each plate prints on its own printer and resin, which `inspect plate.encrust` lists
 (ADR 0498); `--printer` and `--resin` replace them for the run, and with `--project-out`
-put that plate on them; `--machine-on-every-plate` puts every plate on that plate's printer
+put that plate on them. A `--printer` alone keeps the plate's resin where it is set up on that
+printer, else takes the first of yours that is, as the window does; `--machine-on-every-plate` puts every plate on that plate's printer
 and resin, as the window's *Use its printer and resin on every plate*. A model whose supports
 were made while its plate printed another resin than it does now is reported with
 `supports.made_for_resin`, until its supports are made again (ADR 0500). `slice --all-plates` writes every plate holding a model into a file
@@ -90,6 +91,8 @@ A plate not bound to a machine goes past one that is silent or printing to the n
 a plate on a printer that takes no files over the network is written and not sent, and
 `--skip-plate N`, repeated as needed, leaves plate N out of the run, as a plate switched off
 in the window's Send plates.
+`estimate --all-plates` checks the same plates, each on its own printer and resin, one
+report a plate under `plates` with its `printer` and `resin`.
 Several projects given to `--all-plates` are laid a plate to each printer and resin their
 saved plates name, the projects on one machine sharing its plate, spread over it with
 `--arrange`; a `--printer` for the run is refused. As in the window, nothing is cut unless every
@@ -103,6 +106,7 @@ encrust slice plate.encrust --plate 2 -o small.goo
 encrust slice plate.encrust --all-plates -o plate.goo
 encrust slice plate.encrust --all-plates --send --start -o plate.goo
 encrust slice arm.encrust leg.encrust base.encrust --all-plates --arrange -o parts.goo
+encrust estimate arm.encrust leg.encrust base.encrust --all-plates --arrange --json
 encrust estimate plate.encrust --plate 2 --printer elegoo-mars-3-pro --resin my-grey \
   --project-out plate.encrust
 encrust estimate plate.encrust --plate 2 --machine-on-every-plate --project-out plate.encrust

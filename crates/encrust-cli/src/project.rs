@@ -32,7 +32,7 @@ use crate::steps::{Key, plate_key};
 
 mod by_machine;
 
-pub use by_machine::laid_by_machine;
+pub use by_machine::every_plate;
 
 /// A project to stage from, with its key where a server keeps steps: the plate this server
 /// wrote to `path` where the file is still as written, else the file as read.

@@ -501,6 +501,38 @@ fn projects_on_several_printers_are_laid_a_plate_to_each_and_cut_in_its_containe
 }
 
 #[test]
+fn projects_on_several_printers_are_checked_a_plate_to_each() {
+    let saturn = project_on("by-machine-check-saturn", "elegoo-saturn-4-ultra");
+    let mars = project_on("by-machine-check-mars", "elegoo-mars-3-pro");
+    let resin = test_resin();
+    let output = estimate(&[
+        saturn.to_str().unwrap(),
+        mars.to_str().unwrap(),
+        saturn.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--all-plates",
+        "--arrange",
+        "--json",
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let plates = json(&output)["plates"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    let printers: Vec<&str> = plates
+        .iter()
+        .filter_map(|p| p["printer"].as_str())
+        .collect();
+    assert_eq!(printers, ["elegoo-saturn-4-ultra", "elegoo-mars-3-pro"]);
+    assert_eq!(
+        plates[0]["report"]["models"].as_array().map(Vec::len),
+        Some(2),
+        "both Saturn projects share its plate"
+    );
+}
+
+#[test]
 fn several_projects_refuse_one_printer_for_the_run() {
     let saturn = project_on("by-machine-refused", "elegoo-saturn-4-ultra");
     let out = output_file("by-machine-refused.goo");
@@ -955,5 +987,53 @@ fn send_to_is_put_on_the_plate_the_project_is_written_with() {
         saved.manifest.send_to_of(0),
         None,
         "the first plate is left alone"
+    );
+}
+
+/// A resin of the user's under `id` in `dir`, set up on `printer` alone.
+fn resin_set_up_on(dir: &Path, id: &str, printer: &str) {
+    let fixture = std::fs::read_to_string(test_resin()).expect("a fixture");
+    let base = fixture.split("[printers.").next().unwrap_or_default();
+    let resins = dir.join("resins");
+    std::fs::create_dir_all(&resins).expect("the temp dir is writable");
+    let own = format!("{base}\n[printers.{printer}]\nexposure_s = 3.0\n");
+    std::fs::write(resins.join(format!("{id}.toml")), own).expect("the temp dir is writable");
+}
+
+#[test]
+fn a_printer_named_alone_takes_the_first_resin_set_up_on_it_as_the_window_does() {
+    let dir = output_file("plate-resin-on-profiles");
+    let _ = std::fs::remove_dir_all(&dir);
+    resin_set_up_on(&dir, "grey", "elegoo-saturn-4-ultra");
+    resin_set_up_on(&dir, "clear", "elegoo-mars-3-pro");
+    let mut project =
+        core_engine::project::load(&two_plate_project("plate-resin-on")).expect("just written");
+    let saturn = Some("elegoo-saturn-4-ultra".to_owned());
+    project
+        .manifest
+        .set_machine(1, saturn, Some("grey".to_owned()));
+    let path = output_file("plate-resin-on-grey.encrust");
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    let written = output_file("plate-resin-on-out.encrust");
+
+    let output = encrust_with_profiles(
+        &dir,
+        &[
+            "estimate",
+            path.to_str().unwrap(),
+            "--plate",
+            "2",
+            "--printer",
+            "elegoo-mars-3-pro",
+            "--project-out",
+            written.to_str().unwrap(),
+        ],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    let back = core_engine::project::load(&written).expect("written");
+    assert_eq!(
+        back.manifest.machine_of(1),
+        (Some("elegoo-mars-3-pro"), Some("clear")),
+        "grey is not set up on the Mars"
     );
 }

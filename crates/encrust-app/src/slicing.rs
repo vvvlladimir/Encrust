@@ -259,11 +259,10 @@ impl Slicing {
         if self.resin_id.is_some() && set_up {
             return;
         }
-        let Some(entry) = self.printer_id.as_deref().and_then(|printer| {
-            self.catalogue.resins().find(|entry| {
-                crate::settings::installed(&entry.source) && entry.profile.is_tuned_for(printer)
-            })
-        }) else {
+        let first = (self.printer_id.as_deref())
+            .and_then(|printer| self.catalogue.resin_on(printer, None))
+            .and_then(|id| self.catalogue.resin(id).ok());
+        let Some(entry) = first else {
             if self.resin_id.is_some() {
                 self.drop_resin();
             }

@@ -12,6 +12,7 @@ use crate::{
 
 mod edits;
 mod recipes;
+mod resin_on;
 mod unreadable;
 
 pub use unreadable::Unreadable;

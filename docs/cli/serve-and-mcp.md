@@ -99,9 +99,9 @@ the command line's flags; `fix_issues` runs Check's answers as `--support-island
 `--drill-cups` and `--hold-necks`, last, on the `objects` it names by `--only`; `plate_jobs` lays two jobs or more, each as its latest
 revision stands, on one plate with `--arrange`, checks it and, with `output`, writes it under
 `--strict` unless `accept_defects`. Jobs on several printers or resins get a plate each:
-checked one plate at a time without `output`, written by `slice --all-plates` with it, each
-plate's file in its printer's container, and with `send` (and `start`) sent as `--send`; a
-plate records its machine by id, so writing them needs every job's printer and resin by id.
+checked by `estimate --all-plates` without `output`, written by `slice --all-plates` with it,
+each plate's file in its printer's container, and with `send` (and `start`) sent as `--send`;
+a plate records its machine by id, so laying them needs every job's printer and resin by id.
 `set_hollow` takes the mode, precision, `keep_solid_at_mm`, `keep_solid_reach_mm` and
 `keep_solid_under_mm`,
 `set_drains` the hole's depth, taper, sides, turn, walled holes, holes into the supports and

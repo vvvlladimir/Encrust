@@ -37,11 +37,12 @@ and some users want every plate in view to move parts between them.
   `machine` read the plate's ids. A plate on another printer than the one the output was named
   for is written into its own printer's container (`core_engine::plate_extension`). This
   applies to the window's Slice all and to `slice --all-plates`. `--plate N --printer --resin
-  --project-out` records the machine on that plate, and `--machine-on-every-plate` puts every
-  plate on it (`PlateEntry::take_machine_of`, as the window's menu). Several projects given to
-  `slice --all-plates` are laid a plate to each printer and resin they name. MCP's
-  `plate_jobs` asks for exactly that where its jobs name several machines, and with `send`
-  passes `--send`.
+  --project-out` records the machine on that plate; a printer put on a plate without a resin
+  takes `Catalogue::resin_on`'s, in the window and the CLI alike. `--machine-on-every-plate`
+  puts every plate on it (`PlateEntry::take_machine_of`, as the window's menu). Several
+  projects given to `slice` or `estimate --all-plates` are laid a plate to each printer and
+  resin they name; MCP's `plate_jobs` runs exactly that where its jobs name several machines,
+  and with `send` passes `--send`.
 - **The overview is optional and off by default.** All plates side by side (P, View menu, a
   square at the plates' right from two plates on) lays every plate at its printer's size in
   plate-bar order, each in the middle of its cell, in the rows whose whole is nearest twice as

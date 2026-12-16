@@ -102,22 +102,28 @@ fn answered(
 
 /// `opened` with `plate` on the printer and resin the flags name by id, every plate on them
 /// where asked, and sent to `--send-to` (ADR 0498, 0499); a changed machine drops kept steps.
+/// A printer named alone takes its resin as the window's does (`Catalogue::resin_on`).
 pub(crate) fn named_on_plate(
     (mut project, seed): (Project, Seed),
     plate: u32,
     job: &JobArgs,
-) -> (Project, Seed) {
+) -> Result<(Project, Seed)> {
     let manifest = &mut project.manifest;
     let flags = &job.profile;
-    let (printer, resin) = manifest.machine_of(plate);
-    let printer = match (&flags.profile, flags.printer_id()) {
-        (None, Some(id)) => Some(id.to_owned()),
-        _ => printer.map(str::to_owned),
+    let (was_printer, was_resin) = manifest.machine_of(plate);
+    let named_printer = match (&flags.profile, flags.printer_id()) {
+        (None, Some(id)) => Some(id),
+        _ => None,
     };
-    let resin = match (&flags.material, &flags.resin) {
-        (None, Some(id)) => Some(id.clone()),
-        _ => resin.map(str::to_owned),
+    let resin = match (&flags.material, &flags.resin, named_printer) {
+        (None, Some(id), _) => Some(id.clone()),
+        (None, None, Some(id)) if Some(id) != was_printer => {
+            let catalogue = crate::profiles::catalogue()?;
+            catalogue.resin_on(id, was_resin).map(str::to_owned)
+        }
+        _ => was_resin.map(str::to_owned),
     };
+    let printer = named_printer.or(was_printer).map(str::to_owned);
     let mut changed = manifest.machine_of(plate) != (printer.as_deref(), resin.as_deref());
     if changed {
         manifest.set_machine(plate, printer, resin);
@@ -128,8 +134,8 @@ pub(crate) fn named_on_plate(
     if let Some(address) = &flags.send_to {
         manifest.set_send_to(plate, Some(address.clone()));
     }
-    match changed {
+    Ok(match changed {
         true => (project, None),
         false => (project, seed),
-    }
+    })
 }

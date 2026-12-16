@@ -63,8 +63,7 @@ fn machine_boxes(ui: &mut Ui, window: &Window, plate: u32, box_w: f32) -> Option
     resin.or(printer)
 }
 
-/// The printer box: each printer the user has; one picked keeps the plate's resin where it is
-/// set up on it, else takes its first.
+/// The printer box: each printer the user has, one picked taking its resin by `resin_on`.
 fn printer_box(
     ui: &mut Ui,
     window: &Window,
@@ -86,9 +85,9 @@ fn printer_box(
         picked
     })
     .flatten()?;
-    let resins: Vec<&str> = resins_of(catalogue, &picked).map(|(own, _)| own).collect();
-    let kept = (resin_id.as_deref()).filter(|resin| resins.contains(resin));
-    let resin = kept.or(resins.first().copied()).map(str::to_owned);
+    let resin = catalogue
+        .resin_on(&picked, resin_id.as_deref())
+        .map(str::to_owned);
     Some(Asked::Machine(plate, (Some(picked), resin)))
 }
 
