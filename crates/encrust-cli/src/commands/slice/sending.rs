@@ -20,14 +20,21 @@ pub(super) struct PlateDestination {
     wire: Wire,
 }
 
-/// Where each of `plates` goes: `--send-to`, else the address its project names, else a
-/// listed printer no other plate of the run takes; refused unless every one answers, free.
+/// Where each of `plates` goes: `--send-to` for a lone plate, else the address its project
+/// names, else a listed printer no other plate takes; refused unless every one answers, free.
 pub(super) fn destinations(
     manifest: &Manifest,
     plates: &[u32],
     job: &JobArgs,
 ) -> Result<Vec<PlateDestination>> {
     let asked = job.profile.send_to.as_deref();
+    if asked.is_some() && plates.len() > 1 {
+        bail!(
+            "--send-to names one printer for {} plates; put each plate's on it with \
+             --plate N --send-to ADDRESS --project-out",
+            plates.len()
+        );
+    }
     let mut taken: Vec<String> = Vec::new();
     let mut to = Vec::with_capacity(plates.len());
     for &plate in plates {

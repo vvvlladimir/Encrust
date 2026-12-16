@@ -44,7 +44,7 @@ Start print away from the first. Slice all was only in the File menu.
   named with its own plate's printer, resin and layer height. It is written in the container
   picked for that plate while it was in front, where its printer reads that container.
 - **The command line.** `slice --all-plates --send [--start]` picks each plate's machine by
-  the same rule, or `--send-to ADDRESS`, and like the window cuts nothing unless every
+  the same rule, or `--send-to ADDRESS` where one plate goes, and like the window cuts nothing unless every
   printer answers and is free. An upload that fails is named at the end and the run exits 1.
   `--send-to` with `--project-out` records the address on the plate. MCP jobs are one plate
   each and take nothing new.

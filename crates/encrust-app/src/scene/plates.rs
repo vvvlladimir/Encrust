@@ -23,6 +23,9 @@ impl PlateKey {
     }
 }
 
+/// The catalogue ids of a printer and a resin.
+pub type MachineIds = (Option<String>, Option<String>);
+
 /// One plate: its entry in the project, the catalogue ids `None` for the ones in hand
 /// (ADR 0498), and the key that follows it through the session.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -37,7 +40,7 @@ impl ScenePlate {
     }
 
     /// A plate called `name` on the printer and resin of these ids.
-    pub fn on(name: String, (printer, resin): (Option<String>, Option<String>)) -> Self {
+    pub fn on(name: String, (printer, resin): MachineIds) -> Self {
         Self {
             entry: PlateEntry::on(name, printer, resin),
             key: PlateKey::new(),
@@ -45,7 +48,7 @@ impl ScenePlate {
     }
 
     /// The printer and resin ids it prints on.
-    pub fn machine(&self) -> (Option<String>, Option<String>) {
+    pub fn machine(&self) -> MachineIds {
         (self.entry.printer.clone(), self.entry.resin.clone())
     }
 
@@ -91,7 +94,7 @@ impl Scene {
 
     /// Puts `plate` on the printer and resin of these ids; moved to another printer, it
     /// forgets where it was sent, an address that printer does not list.
-    pub fn set_plate_machine(&mut self, plate: u32, machine: (Option<String>, Option<String>)) {
+    pub fn set_plate_machine(&mut self, plate: u32, machine: MachineIds) {
         if let Some(slot) = self.plates.get_mut(plate as usize) {
             slot.entry.put_on(machine.0, machine.1);
         }

@@ -366,6 +366,17 @@ pub(super) fn test_print_menu(ui: &mut egui::Ui, window: &mut Window) {
     }
 }
 
+/// Whether every plate is shown side by side, as the plate bar's toggle does.
+fn all_plates_row(ui: &mut egui::Ui, window: &mut Window) {
+    let all = window.view.options.all_plates;
+    if clicked(
+        ui,
+        &MenuRow::new(None, &tr!("action-all-plates")).ticked(all),
+    ) {
+        crate::panels::toggle_all_plates(window);
+    }
+}
+
 /// Framing, the camera as a choice of two, what is drawn over the plate, and the sheet.
 pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
     let frame = tr!("menu-frame-view");
@@ -392,13 +403,7 @@ pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
     }
     menu_rule(ui);
     crate::ui::chooser_group(ui, &tr!("menu-show"));
-    let all = window.view.options.all_plates;
-    if clicked(
-        ui,
-        &MenuRow::new(None, &tr!("action-all-plates")).ticked(all),
-    ) {
-        crate::panels::toggle_all_plates(window);
-    }
+    all_plates_row(ui, window);
     let options = &mut window.view.options;
     if clicked(
         ui,

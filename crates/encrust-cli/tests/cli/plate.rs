@@ -708,6 +708,29 @@ fn send_cuts_nothing_unless_every_plate_can_go() {
 }
 
 #[test]
+fn send_to_one_printer_is_refused_for_several_plates() {
+    let project = two_plate_project("plates-send-to-all");
+    let out = output_file("plates-send-to-all.goo");
+    let output = slice_project(
+        &project,
+        &[
+            "--all-plates",
+            "--send",
+            "--send-to",
+            "10.0.4.17",
+            "-o",
+            out.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    let error = stderr(&output);
+    assert!(
+        error.contains("--send-to names one printer"),
+        "two plates are not sent to one printer: {error}"
+    );
+}
+
+#[test]
 fn send_is_refused_without_all_plates() {
     let project = two_plate_project("plates-send-one");
     let out = output_file("plates-send-one.goo");

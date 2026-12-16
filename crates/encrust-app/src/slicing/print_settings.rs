@@ -8,12 +8,13 @@ use core_slicer::{AdaptiveSettings, ONE_SAMPLE};
 use printer_profiles::{EdgeSmoothing, MaterialProfile};
 
 use super::{Rescaled, Slicing};
+use crate::scene::MachineIds;
 
 /// The print settings as they stand, which only the undo stack keeps.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PrintSettings {
     /// The printer and resin ids they were set on; another pair is not given them back.
-    machine: (Option<String>, Option<String>),
+    machine: MachineIds,
     material: MaterialProfile,
     adaptive: Option<AdaptiveSettings>,
     exposure: Vec<ExposureRange>,
@@ -75,7 +76,7 @@ impl Slicing {
     }
 
     /// The ids of the printer and resin in hand.
-    pub fn machine_ids(&self) -> (Option<String>, Option<String>) {
+    pub fn machine_ids(&self) -> MachineIds {
         (self.printer_id.clone(), self.resin_id.clone())
     }
 }

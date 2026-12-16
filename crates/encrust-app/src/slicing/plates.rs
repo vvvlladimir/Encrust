@@ -8,10 +8,7 @@ use printer_profiles::{MaterialProfile, PrinterProfile};
 use super::{PrintSettings, Slicing};
 use crate::i18n::tr;
 use crate::job::SlicedFormat;
-use crate::scene::{PlateKey, Scene, ScenePlate};
-
-/// The catalogue ids of a printer and a resin.
-pub type MachineIds = (Option<String>, Option<String>);
+use crate::scene::{MachineIds, PlateKey, Scene, ScenePlate};
 
 /// Which plate's machine is in hand, and what each plate left keeps of the panel.
 #[derive(Default)]

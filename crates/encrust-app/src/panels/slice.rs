@@ -102,9 +102,8 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     }
 }
 
-/// The card's primary, its caret opening the every-plate runs from two plates holding a model,
-/// and Slice to a file's square (`label`, `tip`) where the primary sends; answers what was
-/// pressed (`docs/design/ui-screens.md`).
+/// The card's primary with its every-plate caret, and Slice to a file's square where the
+/// primary sends; answers what was pressed (`docs/design/ui-screens.md`).
 fn action_row(
     ui: &mut egui::Ui,
     (slot, every): (Option<&SendSlot>, Option<&every_plate::Offer>),

@@ -26,7 +26,7 @@ pub use model_name::ModelName;
 use object::PlacedBounds;
 pub use object::{OwnSettings, SceneObject, Taken};
 use plates::plate_name;
-pub use plates::{PlateKey, ScenePlate};
+pub use plates::{MachineIds, PlateKey, ScenePlate};
 pub use shown_patch::ShownPatch;
 
 /// A mesh with what the window keeps beside it: its hierarchy, its centre of mass and what
