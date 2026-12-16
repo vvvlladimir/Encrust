@@ -25,7 +25,7 @@ fn builds(window: &Window) -> Vec<BuildPlate> {
     (scene.plates().iter().enumerate())
         .map(|(index, plate)| {
             let own = (index as u32 != scene.active_plate())
-                .then(|| catalogue.printer(plate.printer.as_deref()?).ok())
+                .then(|| catalogue.printer(plate.entry.printer.as_deref()?).ok())
                 .flatten();
             own.map_or_else(
                 || window.doc.plate.clone(),

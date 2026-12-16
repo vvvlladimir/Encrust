@@ -360,7 +360,7 @@ pub(crate) fn edited_fingerprint(scene: &Scene) -> u64 {
     let mut hasher = DefaultHasher::new();
     scene.objects().len().hash(&mut hasher);
     for plate in scene.plates() {
-        plate.name.hash(&mut hasher);
+        plate.entry.name.hash(&mut hasher);
     }
 
     for object in scene.objects() {

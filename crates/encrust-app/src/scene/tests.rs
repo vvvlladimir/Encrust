@@ -262,7 +262,7 @@ fn a_duplicated_plate_carries_copies_of_its_models_under_a_name_of_its_own() {
     );
 
     scene.duplicate_plate(0);
-    assert_eq!(scene.plates()[2].name, "Plate 1 copy 2");
+    assert_eq!(scene.plates()[2].entry.name, "Plate 1 copy 2");
     assert_eq!(scene.duplicate_plate(7), None);
 }
 

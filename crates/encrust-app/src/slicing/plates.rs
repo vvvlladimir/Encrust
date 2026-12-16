@@ -202,7 +202,7 @@ impl Slicing {
         let id = scene
             .plates()
             .get(plate as usize)
-            .and_then(|e| e.printer.as_deref());
+            .and_then(|e| e.entry.printer.as_deref());
         let profile = id
             .and_then(|id| self.catalogue.printer(id).ok())
             .map(|e| &e.profile);
@@ -232,7 +232,7 @@ impl Slicing {
             .bound
             .as_ref()
             .is_some_and(|b| b.key == plate.key);
-        let id = plate.printer.as_deref().filter(|_| !in_hand)?;
+        let id = plate.entry.printer.as_deref().filter(|_| !in_hand)?;
         let printer = &self.catalogue.printer(id).ok()?.profile;
         let own = core_engine::plate_extension(Some(id), self.printer_id.as_deref(), printer);
         let picked = (self.plates.parked.get(&plate.key))

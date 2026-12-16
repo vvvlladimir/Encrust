@@ -1,5 +1,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use core_engine::project::PlateEntry;
+
 use super::object::SceneObject;
 use super::{ObjectId, Scene};
 use crate::i18n::tr;
@@ -21,15 +23,11 @@ impl PlateKey {
     }
 }
 
-/// One plate: what the bar calls it, the catalogue ids of the printer and resin it prints
-/// on, `None` for the ones in hand (ADR 0498), and the address it is sent to (ADR 0499).
+/// One plate: its entry in the project, the catalogue ids `None` for the ones in hand
+/// (ADR 0498), and the key that follows it through the session.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ScenePlate {
-    pub name: String,
-    pub printer: Option<String>,
-    pub resin: Option<String>,
-    /// The listed printer it goes to, `None` for the one last chosen for its printer.
-    pub send_to: Option<String>,
+    pub entry: PlateEntry,
     pub key: PlateKey,
 }
 
@@ -41,29 +39,19 @@ impl ScenePlate {
     /// A plate called `name` on the printer and resin of these ids.
     pub fn on(name: String, (printer, resin): (Option<String>, Option<String>)) -> Self {
         Self {
-            name,
-            printer,
-            resin,
-            send_to: None,
+            entry: PlateEntry::on(name, printer, resin),
             key: PlateKey::new(),
         }
     }
 
     /// The printer and resin ids it prints on.
     pub fn machine(&self) -> (Option<String>, Option<String>) {
-        (self.printer.clone(), self.resin.clone())
-    }
-
-    fn put_on(&mut self, (printer, resin): (Option<String>, Option<String>)) {
-        if self.printer != printer {
-            self.send_to = None;
-        }
-        (self.printer, self.resin) = (printer, resin);
+        (self.entry.printer.clone(), self.entry.resin.clone())
     }
 
     /// Whether the plate is named `name`.
     fn is_named(&self, name: &str) -> bool {
-        self.name == name
+        self.entry.name == name
     }
 }
 
@@ -97,7 +85,7 @@ impl Scene {
 
     pub fn rename_plate(&mut self, plate: u32, name: String) {
         if let Some(slot) = self.plates.get_mut(plate as usize) {
-            slot.name = name;
+            slot.entry.name = name;
         }
     }
 
@@ -105,14 +93,14 @@ impl Scene {
     /// forgets where it was sent, an address that printer does not list.
     pub fn set_plate_machine(&mut self, plate: u32, machine: (Option<String>, Option<String>)) {
         if let Some(slot) = self.plates.get_mut(plate as usize) {
-            slot.put_on(machine);
+            slot.entry.put_on(machine.0, machine.1);
         }
     }
 
     /// Sends `plate` to the listed printer at `address`, `None` for the one last chosen.
     pub fn set_plate_send_to(&mut self, plate: u32, address: Option<String>) {
         if let Some(slot) = self.plates.get_mut(plate as usize) {
-            slot.send_to = address;
+            slot.entry.send_to = address;
         }
     }
 
@@ -122,7 +110,7 @@ impl Scene {
             return;
         };
         for slot in &mut self.plates {
-            slot.put_on(machine.clone());
+            slot.entry.put_on(machine.0.clone(), machine.1.clone());
         }
     }
 
@@ -131,8 +119,8 @@ impl Scene {
     pub fn keep_machines_of(&mut self, other: &Scene) {
         for slot in &mut self.plates {
             if let Some(kept) = other.plates.iter().find(|kept| kept.key == slot.key) {
-                (slot.printer, slot.resin) = kept.machine();
-                slot.send_to.clone_from(&kept.send_to);
+                (slot.entry.printer, slot.entry.resin) = kept.machine();
+                slot.entry.send_to.clone_from(&kept.entry.send_to);
             }
         }
     }
@@ -152,7 +140,10 @@ impl Scene {
 
     /// What each plate is called, in the order the bar shows them.
     pub fn plate_names(&self) -> Vec<String> {
-        self.plates.iter().map(|plate| plate.name.clone()).collect()
+        self.plates
+            .iter()
+            .map(|plate| plate.entry.name.clone())
+            .collect()
     }
 
     pub(crate) fn has_plate_named(&self, name: &str) -> bool {
@@ -183,10 +174,10 @@ impl Scene {
         let original = self.plates.get(plate as usize)?;
         let name = (1..)
             .map(|count| match count {
-                1 => tr!("settings-copy-name", name = original.name.clone()),
+                1 => tr!("settings-copy-name", name = original.entry.name.clone()),
                 count => tr!(
                     "scene-copy-numbered",
-                    name = original.name.clone(),
+                    name = original.entry.name.clone(),
                     count = count
                 ),
             })

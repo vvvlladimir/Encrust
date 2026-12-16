@@ -290,7 +290,11 @@ fn a_revision_stands_on_a_plate_of_its_own_and_is_undone_as_one_edit() {
     let scene = &bench.doc.scene;
     assert_eq!(scene.plates().len(), 2, "the job's plate beside the user's");
     assert_eq!(scene.active_plate(), 1, "the job's plate is shown");
-    assert_eq!(scene.plates()[1].name, "cube", "named for the job's model");
+    assert_eq!(
+        scene.plates()[1].entry.name,
+        "cube",
+        "named for the job's model"
+    );
     assert_eq!(scene.on_plate(0).count(), 1, "the user's box is left alone");
     assert_eq!(bench.lows_x(), [50.0, 0.0]);
     assert!(bench.undo());
@@ -430,7 +434,7 @@ fn a_revision_the_user_asks_for_is_read_from_the_servers_jobs_and_shown() {
     bench.run_to_end();
     assert_eq!(bench.lows_x(), [5.0]);
     assert_eq!(
-        bench.doc.scene.plates()[1].name,
+        bench.doc.scene.plates()[1].entry.name,
         "cube",
         "on the job's own plate"
     );
@@ -459,7 +463,7 @@ fn a_revision_the_user_asks_for_is_read_from_the_servers_jobs_and_shown() {
         .scene
         .plates()
         .iter()
-        .position(|p| p.name == "cube");
+        .position(|p| p.entry.name == "cube");
     let cube = u32::try_from(cube.expect("the job's plate")).expect("few plates");
     bench.doc.scene.remove_plate(cube);
     plate_at(&job.join("4.encrust"), Vec3::new(7.0, 0.0, 0.0));

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted; amended by 0499 (each plate sent to its own printer)
 - **Date:** 2026-12-15
+- **Supersedes:** 0098 in part (only the one printer and resin of every plate)
 
 ## Context
 

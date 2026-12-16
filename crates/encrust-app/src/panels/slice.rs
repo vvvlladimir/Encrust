@@ -16,7 +16,7 @@ use crate::ui::{companion_square, icon, primary_button, theme};
 
 mod every_plate;
 
-pub use every_plate::{send_blocker as every_plate_send_blocker, send_every_plate};
+pub use every_plate::{offer as every_plate_offer, send_every_plate};
 
 /// What the keyboard shortcut and the File menu do: this plate into a file, refused for the
 /// same reasons the press is greyed out.

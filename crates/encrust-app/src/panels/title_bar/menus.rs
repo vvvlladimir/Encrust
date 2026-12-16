@@ -230,25 +230,23 @@ fn slice_items(ui: &mut egui::Ui, window: &mut Window) {
 /// Every plate holding a model at once, from two of them: each into a file of its own, and
 /// each to its own printer where some plate sends over the network.
 fn every_plate_items(ui: &mut egui::Ui, window: &mut Window) {
-    let scene = &window.doc.scene;
-    let plates = scene.printable_plates().count();
-    if plates < 2 {
+    let Some(offer) = crate::panels::every_plate_offer(window) else {
         return;
-    }
-    let slicing = &window.machine.slicing;
-    let blocker = slicing.every_plate_blocker(scene);
-    let every = match slicing.every_plate_extension(scene) {
-        Some(extension) => tr!("slice-all", count = plates, extension = extension),
-        None => tr!("slice-all-files", count = plates),
     };
-    if clicked(ui, &MenuRow::new(None, &every).unless(blocker.as_deref())) {
+    let every = match (window.machine.slicing).every_plate_extension(&window.doc.scene) {
+        Some(extension) => tr!("slice-all", count = offer.count, extension = extension),
+        None => tr!("slice-all-files", count = offer.count),
+    };
+    if clicked(
+        ui,
+        &MenuRow::new(None, &every).unless(offer.slice_blocker.as_deref()),
+    ) {
         crate::panels::slice_every_plate(window);
     }
-    let Some(send_blocker) = crate::panels::every_plate_send_blocker(window, blocker.as_ref())
-    else {
+    let Some(send_blocker) = &offer.send_blocker else {
         return;
     };
-    let send = tr!("slice-send-all", count = plates);
+    let send = tr!("slice-send-all", count = offer.count);
     let row = MenuRow::new(Some(icon::NETWORK), &send).unless(send_blocker.as_deref());
     if clicked(ui, &row) {
         crate::panels::send_every_plate(window);

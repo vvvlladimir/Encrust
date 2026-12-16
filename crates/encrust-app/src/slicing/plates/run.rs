@@ -71,11 +71,11 @@ impl Slicing {
         stems: Option<&[String]>,
     ) -> Vec<(u32, PathBuf)> {
         let printable: Vec<core_engine::PlateFile<'_>> = (scene.printable_plates())
-            .map(|(plate, entry)| core_engine::PlateFile {
+            .map(|(plate, on_scene)| core_engine::PlateFile {
                 plate,
-                name: entry.name.as_str(),
+                name: on_scene.entry.name.as_str(),
                 stem: stems.and_then(|stems| stems.get(plate as usize).cloned()),
-                extension: self.extension_of(entry),
+                extension: self.extension_of(on_scene),
             })
             .collect();
         core_engine::plate_outputs(output, &printable)

@@ -57,7 +57,7 @@ impl Followed {
         let index = scene
             .plates()
             .iter()
-            .position(|plate| plate.name == *name)?;
+            .position(|plate| plate.entry.name == *name)?;
         u32::try_from(index).ok()
     }
 }

@@ -190,7 +190,7 @@ pub fn follow_plate(window: &mut Window) {
 fn send_where_the_plate_goes(window: &mut Window) {
     let scene = &window.doc.scene;
     let plate = scene.plates().get(scene.active_plate() as usize);
-    let Some(address) = plate.and_then(|plate| plate.send_to.as_deref()) else {
+    let Some(address) = plate.and_then(|plate| plate.entry.send_to.as_deref()) else {
         return;
     };
     let network = &mut window.machine.network;
@@ -219,9 +219,9 @@ pub fn plate_machine_names(window: &Window) -> Vec<(Option<String>, Option<Strin
     let slicing = &window.machine.slicing;
     let scene = &window.doc.scene;
     let resin_of =
-        |plate: u32, entry: &crate::scene::ScenePlate| match plate == scene.active_plate() {
+        |plate: u32, on_scene: &crate::scene::ScenePlate| match plate == scene.active_plate() {
             true => slicing.has_resin().then(|| slicing.resin_name()),
-            false => (entry.resin.as_deref())
+            false => (on_scene.entry.resin.as_deref())
                 .and_then(|id| slicing.catalogue.resin(id).ok())
                 .map(|resin| resin.profile.name.clone()),
         };

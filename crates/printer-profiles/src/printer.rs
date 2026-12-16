@@ -259,7 +259,9 @@ impl PrinterProfile {
     /// The printer it lists at `address`, matched past surrounding spaces.
     pub fn machine_at(&self, address: &str) -> Option<&NetworkMachine> {
         let address = address.trim();
-        self.machines.iter().find(|m| m.address.trim() == address)
+        self.machines
+            .iter()
+            .find(|machine| machine.address.trim() == address)
     }
 
     /// Where a plate on it goes in a run that already sends to `taken`: the printer listed at
@@ -275,8 +277,10 @@ impl PrinterProfile {
         }
         let preferred = preferred.and_then(|address| self.machine_at(address));
         let mut order = preferred.into_iter().chain(&self.machines);
-        let is_taken = |m: &&NetworkMachine| taken.iter().any(|t| t.trim() == m.address.trim());
-        (order.find(|m| !is_taken(m)))
+        let is_taken = |machine: &&NetworkMachine| {
+            (taken.iter()).any(|address| address.trim() == machine.address.trim())
+        };
+        (order.find(|machine| !is_taken(machine)))
             .or(preferred)
             .or(self.machines.first())
     }

@@ -643,13 +643,13 @@ fn undoing_an_edit_leaves_each_plate_on_its_printer() {
 
     assert!(bench.undo());
     assert_eq!(
-        bench.scene.plates()[0].send_to.as_deref(),
+        bench.scene.plates()[0].entry.send_to.as_deref(),
         Some("10.0.4.17"),
         "the printer it is sent to is a choice too (ADR 0499)"
     );
     assert_ne!(bench.x_of(id), Some(7.0), "the move is taken back");
     assert_eq!(
-        bench.scene.plates()[0].printer.as_deref(),
+        bench.scene.plates()[0].entry.printer.as_deref(),
         Some("elegoo-mars-3-pro"),
         "the printer picked since stays"
     );

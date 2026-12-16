@@ -77,15 +77,12 @@ pub fn capture_plate(plate: Captured<'_>, index: Option<u32>) -> Project {
 
 /// `entry`, plate `index`, as the file names it: the plate in front on the machine in hand,
 /// which it may not have followed yet this frame.
-fn plate_entry(plate: &Captured<'_>, index: u32, entry: &ScenePlate) -> PlateEntry {
-    let (printer, resin) = match index == plate.scene.active_plate() {
-        true => plate.slicing.machine_ids(),
-        false => entry.machine(),
-    };
-    PlateEntry {
-        send_to: entry.send_to.clone(),
-        ..PlateEntry::on(entry.name.clone(), printer, resin)
+fn plate_entry(plate: &Captured<'_>, index: u32, on_scene: &ScenePlate) -> PlateEntry {
+    let mut entry = on_scene.entry.clone();
+    if index == plate.scene.active_plate() {
+        (entry.printer, entry.resin) = plate.slicing.machine_ids();
     }
+    entry
 }
 
 fn project_of(
@@ -230,16 +227,7 @@ pub fn apply(project: Project, plate: CapturedMut<'_>) -> NotHere {
     }
     .apply(tools, slicing);
 
-    *scene = Scene::default();
-    for (index, entry) in manifest.plates.iter().enumerate() {
-        if index > 0 {
-            scene.add_plate();
-        }
-        scene.rename_plate(index as u32, entry.name.clone());
-        let machine = (entry.printer.clone(), entry.resin.clone());
-        scene.set_plate_machine(index as u32, machine);
-        scene.set_plate_send_to(index as u32, entry.send_to.clone());
-    }
+    *scene = plates_of(&manifest.plates);
     let (table, raft) = (tools.supports.table(), tools.supports.raft);
     restore_objects(scene, manifest.objects, models, &table, raft);
     scene.select(None);
@@ -248,6 +236,20 @@ pub fn apply(project: Project, plate: CapturedMut<'_>) -> NotHere {
     scene.set_plate_machine(scene.active_plate(), slicing.machine_ids());
     slicing.bind(&front);
     not_here
+}
+
+/// An empty scene holding `plates` as the file names them.
+fn plates_of(plates: &[PlateEntry]) -> Scene {
+    let mut scene = Scene::default();
+    for (index, entry) in (0u32..).zip(plates) {
+        if index > 0 {
+            scene.add_plate();
+        }
+        scene.rename_plate(index, entry.name.clone());
+        scene.set_plate_machine(index, (entry.printer.clone(), entry.resin.clone()));
+        scene.set_plate_send_to(index, entry.send_to.clone());
+    }
+    scene
 }
 
 /// Puts every object the file holds back on `scene`, with the shell, the cuts and the

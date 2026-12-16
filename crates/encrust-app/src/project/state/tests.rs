@@ -362,7 +362,7 @@ fn the_plates_and_what_stands_on_each_survive_a_round_trip() {
 
     assert_eq!(back.scene.plate_names(), ["Plate 1", "Small parts"]);
     let sent_to: Vec<Option<&str>> = (back.scene.plates().iter())
-        .map(|plate| plate.send_to.as_deref())
+        .map(|plate| plate.entry.send_to.as_deref())
         .collect();
     assert_eq!(
         sent_to,

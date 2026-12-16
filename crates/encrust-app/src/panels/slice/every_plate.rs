@@ -9,10 +9,10 @@ use crate::ui::{MENU_W, MenuRow, companion_square, icon, menu_row, menu_style, p
 
 /// What the every-plate square offers: how many plates, and why each run cannot start.
 pub struct Offer {
-    count: usize,
-    slice_blocker: Option<String>,
+    pub(in crate::panels) count: usize,
+    pub(in crate::panels) slice_blocker: Option<String>,
     /// `None` where no plate prints on a printer that takes files over the network.
-    send_blocker: Option<Option<String>>,
+    pub(in crate::panels) send_blocker: Option<Option<String>>,
 }
 
 /// Which run the square's menu was pressed for.
@@ -37,7 +37,7 @@ pub fn offer(window: &Window) -> Option<Offer> {
 }
 
 /// Why Send all cannot start, `None` inside when it can; `None` where no plate sends.
-pub fn send_blocker(window: &Window, slice_blocker: Option<&String>) -> Option<Option<String>> {
+fn send_blocker(window: &Window, slice_blocker: Option<&String>) -> Option<Option<String>> {
     if cfg!(target_arch = "wasm32") || !any_plate_sends(window) {
         return None;
     }
@@ -118,13 +118,13 @@ fn destinations(window: &Window) -> Result<Vec<(u32, Destination)>, String> {
     let network = &window.machine.network;
     let mut taken: Vec<String> = Vec::new();
     let mut to = Vec::new();
-    for (plate, entry) in scene.printable_plates() {
+    for (plate, on_scene) in scene.printable_plates() {
         let number = plate + 1;
         let (Some(id), Some(printer)) = slicing.printer_of(scene, plate) else {
             return Err(tr!("slicing-plate-no-printer", number = number));
         };
         let destination = network
-            .destination_for(id, printer, entry.send_to.as_deref(), &mut taken)
+            .destination_for(id, printer, on_scene.entry.send_to.as_deref(), &mut taken)
             .map_err(|reason| tr!("slicing-plate-cannot", number = number, reason = reason))?;
         to.push((plate, destination));
     }

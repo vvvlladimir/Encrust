@@ -64,7 +64,7 @@ fn plate(ui: &mut egui::Ui, window: &Window) {
     let name = scene.plates().get(scene.active_plate() as usize);
     title_row(
         ui,
-        name.map_or("", |plate| plate.name.as_str()),
+        name.map_or("", |plate| plate.entry.name.as_str()),
         Some(&material.name),
     );
     broken_verdict(ui, scene);

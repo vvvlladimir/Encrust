@@ -6,7 +6,7 @@ use super::Manifest;
 
 /// One plate as the project names it: what the plate bar calls it, and the catalogue ids of
 /// the machine it prints on, which the file names but does not carry (ADR 0261).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PlateEntry {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -29,6 +29,15 @@ impl PlateEntry {
             send_to: None,
         }
     }
+
+    /// Puts it on the printer and resin of these ids; moved to another printer, it forgets
+    /// where it was sent, an address that printer does not list.
+    pub fn put_on(&mut self, printer: Option<String>, resin: Option<String>) {
+        if self.printer != printer {
+            self.send_to = None;
+        }
+        (self.printer, self.resin) = (printer, resin);
+    }
 }
 
 impl Manifest {
@@ -50,15 +59,10 @@ impl Manifest {
         self.plate(plate)?.send_to.as_deref()
     }
 
-    /// Puts `plate` on the printer and resin of these ids, naming the plates up to it where
-    /// they are not; one moved to another printer forgets where it was sent.
+    /// Puts `plate` on the printer and resin of these ids as [`PlateEntry::put_on`], naming
+    /// the plates up to it where they are not.
     pub fn set_machine(&mut self, plate: u32, printer: Option<String>, resin: Option<String>) {
-        let entry = self.plate_mut(plate);
-        if entry.printer != printer {
-            entry.send_to = None;
-        }
-        entry.printer = printer;
-        entry.resin = resin;
+        self.plate_mut(plate).put_on(printer, resin);
     }
 
     /// Sends `plate` to the printer at `address`, `None` for the one last chosen for its

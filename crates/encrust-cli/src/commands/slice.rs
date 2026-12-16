@@ -114,17 +114,7 @@ impl SliceCommand {
         }
         let mut reports = Vec::with_capacity(plates.len());
         let mut clean = true;
-        let files = plates
-            .iter()
-            .map(|&(plate, name)| {
-                Ok(core_engine::PlateFile {
-                    plate,
-                    name,
-                    stem: None,
-                    extension: self.extension_of(&project.manifest, plate)?,
-                })
-            })
-            .collect::<Result<Vec<_>>>()?;
+        let files = self.plate_files(&project.manifest, &plates)?;
         let output = self.output.clone().unwrap_or_else(|| PathBuf::from(OUT));
         let to = match self.send {
             true => {
@@ -143,14 +133,7 @@ impl SliceCommand {
                 self.slice_plate(path, &project, plate, &output, global, stop)?;
             clean &= plate_clean;
             if let Some(to) = to.iter().find(|to| to.plate == plate) {
-                let sent = match to.send(&output, self.start, global, stop) {
-                    Ok(sent) => sent,
-                    Err(error) if crate::exit::is_cancelled(&error) => return Err(error),
-                    Err(error) => {
-                        unsent.push(format!("plate {}: {error:#}", plate + 1));
-                        serde_json::json!({ "error": format!("{error:#}") })
-                    }
-                };
+                let sent = self.sent(to, &output, (global, stop), &mut unsent)?;
                 if let Some(report) = report.as_mut() {
                     report["sent"] = sent;
                 }
@@ -164,6 +147,43 @@ impl SliceCommand {
             bail!("not every plate was sent: {}", unsent.join("; "));
         }
         Ok(self.exit(clean))
+    }
+
+    /// Each of `plates` as a file of the run, in its own printer's container.
+    fn plate_files<'m>(
+        &self,
+        manifest: &Manifest,
+        plates: &[(u32, &'m str)],
+    ) -> Result<Vec<core_engine::PlateFile<'m>>> {
+        (plates.iter())
+            .map(|&(plate, name)| {
+                Ok(core_engine::PlateFile {
+                    plate,
+                    name,
+                    stem: None,
+                    extension: self.extension_of(manifest, plate)?,
+                })
+            })
+            .collect()
+    }
+
+    /// What sending `output` to `to` reports; a failed upload is named in `unsent` and the run
+    /// goes on, a cancelled one ends it.
+    fn sent(
+        &self,
+        to: &sending::PlateDestination,
+        output: &Path,
+        (global, stop): (&GlobalArgs, &Stop),
+        unsent: &mut Vec<String>,
+    ) -> Result<serde_json::Value> {
+        match to.send(output, self.start, global, stop) {
+            Ok(sent) => Ok(sent),
+            Err(error) if crate::exit::is_cancelled(&error) => Err(error),
+            Err(error) => {
+                unsent.push(format!("plate {}: {error:#}", to.plate + 1));
+                Ok(serde_json::json!({ "error": format!("{error:#}") }))
+            }
+        }
     }
 
     /// The container `plate` is written into when it prints on another printer than the plate

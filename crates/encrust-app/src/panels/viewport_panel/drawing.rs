@@ -107,6 +107,29 @@ fn painted(window: &Window) -> Option<Painted> {
     sides.or_else(|| cut_parts::painted(window))
 }
 
+/// How the print looks under the render view, where it is on.
+fn print_look(window: &Window) -> Option<PrintLook> {
+    let slicing = &window.machine.slicing;
+    window.view.options.render.then(|| PrintLook {
+        resin: theme::resin_swatch(slicing.material.details.color),
+        layer_height_mm: slicing.layer_height_mm(),
+        clarity: slicing.material.details.clarity,
+        depth_of_field: window.view.options.depth_of_field,
+    })
+}
+
+/// Asks for the next frame while the picture at rest still sharpens, a frame at a time
+/// until it has averaged enough.
+fn keep_settling(ui: &egui::Ui, window: &Window, light_settling: bool) {
+    let settled = window
+        .view
+        .settled
+        .load(std::sync::atomic::Ordering::Relaxed);
+    if window.view.options.render && !light_settling && settled <= SETTLED_SAMPLES {
+        ui.ctx().request_repaint();
+    }
+}
+
 /// Hands the 3D pass its frame: the models, the plate, the section and the shading.
 pub(super) fn paint_plate(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, ghosts: &[Ghost]) {
     let textures = (*window.tool == Tool::Relief
@@ -156,12 +179,7 @@ pub(super) fn paint_plate(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, 
             light: Some(&levels.light),
             stand_in: stand_in.as_ref().map(|(id, mesh)| (*id, mesh)),
             painted: painted.as_ref(),
-            print_look: window.view.options.render.then(|| PrintLook {
-                resin: theme::resin_swatch(window.machine.slicing.material.details.color),
-                layer_height_mm: window.machine.slicing.layer_height_mm(),
-                clarity: window.machine.slicing.material.details.clarity,
-                depth_of_field: window.view.options.depth_of_field,
-            }),
+            print_look: print_look(window),
         },
         rect,
     )
@@ -178,14 +196,7 @@ pub(super) fn paint_plate(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, 
     ))
     .timed(window.view.ui_ms, window.view.budget.report(), levels.faces)
     .settling(std::sync::Arc::clone(&window.view.settled));
-    // The picture at rest sharpens a frame at a time until it has averaged enough.
-    let settled = window
-        .view
-        .settled
-        .load(std::sync::atomic::Ordering::Relaxed);
-    if window.view.options.render && !levels.light.settling && settled <= SETTLED_SAMPLES {
-        ui.ctx().request_repaint();
-    }
+    keep_settling(ui, window, levels.light.settling);
     ui.painter()
         .add(egui_wgpu::Callback::new_paint_callback(rect, callback));
     draw_axis_letters(ui, window, rect);
