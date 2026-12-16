@@ -1,4 +1,6 @@
+use super::rotate::{about_plate, reset_picked_turn, turn_picked, typed_turn};
 use super::*;
+use core_geometry::Quat;
 
 #[test]
 fn a_turn_is_about_the_plates_axes_or_the_models_own() {
@@ -36,7 +38,8 @@ fn a_local_move_steps_along_the_models_own_axes() {
 #[test]
 fn a_local_rotation_turns_by_the_angle_about_the_models_own_axis() {
     let lying = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
-    let turn = typed_turn(lying, Vec3::new(0.0, 0.0, 90.0), Axes::Local);
+    let asked = typed_turn(lying, Vec3::new(0.0, 0.0, 90.0), Axes::Local);
+    let turn = about_plate(lying, asked, Axes::Local);
     let own_z = turn * lying * Vec3::Z;
     assert!(
         own_z.abs_diff_eq(lying * Vec3::Z, 1e-5),
@@ -147,4 +150,121 @@ fn a_new_size_keeps_the_axes_a_mirror_flipped() {
         Vec3::new(-MIN_SCALE, MIN_SCALE, -MIN_SCALE),
         "a size of nothing is the smallest one, still mirrored"
     );
+}
+
+/// Three 10 mm boxes apart on the plate, the first and last picked in that order.
+fn two_of_three_picked() -> Scene {
+    let corner = |x: f32| (Vec3::new(x, 0.0, 0.0), Vec3::new(x + 10.0, 10.0, 10.0));
+    let mut scene =
+        crate::scene::fixtures::scene_of_boxes(&[corner(0.0), corner(20.0), corner(40.0)]);
+    let ids: Vec<ObjectId> = scene.objects().iter().map(|object| object.id).collect();
+    scene.select_many(&[ids[0], ids[2]]);
+    scene
+}
+
+fn floor_mm(object: &SceneObject) -> f32 {
+    object.world_bounds().expect("a box has bounds").mins.z
+}
+
+#[test]
+fn a_turn_button_turns_every_picked_model() {
+    let mut scene = two_of_three_picked();
+    turn_picked(
+        &mut scene,
+        Quat::from_rotation_z(TURN_DEG.to_radians()),
+        Axes::Global,
+    );
+    let turned: Vec<bool> = scene
+        .objects()
+        .iter()
+        .map(|object| object.pivot().rotation.angle_between(Quat::IDENTITY) > 0.1)
+        .collect();
+    assert_eq!(
+        turned,
+        [true, false, true],
+        "both picked boxes turn 45 degrees, the other stays"
+    );
+}
+
+#[test]
+fn a_local_turn_turns_each_picked_model_about_its_own_axis() {
+    let mut scene = two_of_three_picked();
+    let lying = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
+    let first = scene.objects()[0].id;
+    let object = scene.get_mut(first).expect("the first box is on the plate");
+    let pivot = object.pivot();
+    object.settle(pivot.turned(lying));
+    turn_picked(
+        &mut scene,
+        Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+        Axes::Local,
+    );
+    let own_z = |object: &SceneObject| object.pivot().rotation * Vec3::Z;
+    let objects = scene.objects();
+    assert!(
+        own_z(&objects[0]).abs_diff_eq(lying * Vec3::Z, 1e-5),
+        "the laid box spins about its own Z, which stays along -Y, got {:?}",
+        own_z(&objects[0])
+    );
+    assert!(
+        own_z(&objects[2]).abs_diff_eq(Vec3::Z, 1e-5),
+        "the standing box spins about its own Z, which stays up, got {:?}",
+        own_z(&objects[2])
+    );
+}
+
+#[test]
+fn a_rotation_reset_stands_every_picked_model_back_upright() {
+    let mut scene = two_of_three_picked();
+    turn_picked(
+        &mut scene,
+        Quat::from_rotation_x(TURN_DEG.to_radians()),
+        Axes::Global,
+    );
+    reset_picked_turn(&mut scene);
+    for object in scene.picked_targets() {
+        assert!(
+            object.pivot().rotation.abs_diff_eq(Quat::IDENTITY, 1e-5),
+            "each picked box is upright again, got {:?}",
+            object.pivot().rotation
+        );
+        assert!(
+            floor_mm(object).abs() < 1e-4,
+            "and on the plate, got {}",
+            floor_mm(object)
+        );
+    }
+}
+
+#[test]
+fn a_lift_stands_every_picked_model_that_high() {
+    let mut scene = two_of_three_picked();
+    place::lift_picked(&mut scene, 5.0);
+    let floors: Vec<f32> = scene.objects().iter().map(floor_mm).collect();
+    for (floor, expected) in floors.iter().zip([5.0, 0.0, 5.0]) {
+        assert!(
+            (floor - expected).abs() < 1e-4,
+            "picked boxes stand 5 mm up, the other on the plate: {floors:?}"
+        );
+    }
+    assert_eq!(
+        scene.objects()[0].lift_mm,
+        Some(5.0),
+        "the lift asked is kept"
+    );
+}
+
+#[test]
+fn on_plate_stands_every_picked_model_down() {
+    let mut scene = two_of_three_picked();
+    place::lift_picked(&mut scene, 5.0);
+    place::stand_on_plate(&mut scene);
+    for object in scene.picked_targets() {
+        assert!(
+            floor_mm(object).abs() < 1e-4,
+            "each picked box is down, got {}",
+            floor_mm(object)
+        );
+        assert_eq!(object.lift_mm, None, "and its typed lift is forgotten");
+    }
 }

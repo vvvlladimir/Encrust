@@ -8,7 +8,7 @@ use crate::arrange::copies_of;
 use crate::i18n::tr;
 use crate::panels::Window;
 use crate::plate::BuildPlate;
-use crate::scene::{Axis, ObjectId, Scene};
+use crate::scene::{Axis, ObjectId, Scene, SceneObject};
 use crate::ui::{
     Segment, Segmented, describe, icon, kept, nested, number_row, secondary_button, section, switch,
 };
@@ -27,7 +27,7 @@ pub(super) fn place(ui: &mut egui::Ui, window: &mut Window, id: ObjectId) {
         ui.columns(2, |columns| {
             let on_plate = tr!("position-on-plate");
             if secondary_button(&mut columns[0], icon::DROP_TO_PLATE, &on_plate).clicked() {
-                stand_on_plate(&mut window.doc.scene, id);
+                stand_on_plate(&mut window.doc.scene);
             }
             if secondary_button(&mut columns[1], icon::CENTRE, &tr!("position-centre")).clicked() {
                 centre(&mut window.doc.scene, &window.doc.plate, id);
@@ -65,9 +65,9 @@ fn lay_on_face(ui: &mut egui::Ui, window: &mut Window) {
     }
 }
 
-/// Stands the model on the plate, forgetting a lift typed for it.
-pub(super) fn stand_on_plate(scene: &mut Scene, id: ObjectId) {
-    if let Some(object) = scene.get_mut(id) {
+/// Stands every picked model on the plate, forgetting a lift typed for it.
+pub(super) fn stand_on_plate(scene: &mut Scene) {
+    for object in scene.picked_targets_mut() {
         object.stand_on_plate();
         object.lift_mm = None;
     }
@@ -113,13 +113,10 @@ fn mirror(ui: &mut egui::Ui, window: &mut Window, copy: bool) {
     }
 }
 
-/// How high the model stands over the plate, a millimetre a press. The height typed is the
-/// one auto-orient stands it on supports at; nought hands that back to the support profile.
-fn lift(ui: &mut egui::Ui, scene: &mut Scene, id: ObjectId) {
-    let Some(object) = scene.get_mut(id) else {
-        return;
-    };
-    let Some(now_mm) = object.lift() else {
+/// How high the picked models stand over the plate, a millimetre a press; auto-orient keeps
+/// the height typed for a pose on supports, and nought hands that back to the support profile.
+pub(in crate::panels::inspector) fn lift(ui: &mut egui::Ui, scene: &mut Scene, id: ObjectId) {
+    let Some(now_mm) = scene.get(id).and_then(SceneObject::lift) else {
         return;
     };
     // A model resting on the plate can sit a rounding error under it; that shows as -0.00.
@@ -133,6 +130,13 @@ fn lift(ui: &mut egui::Ui, scene: &mut Scene, id: ObjectId) {
         0.0..=MAX_LIFT_MM,
         2,
     ) {
+        lift_picked(scene, lift_mm);
+    }
+}
+
+/// Stands every picked model `lift_mm` over its raft.
+pub(super) fn lift_picked(scene: &mut Scene, lift_mm: f32) {
+    for object in scene.picked_targets_mut() {
         object.lift_to(lift_mm);
     }
 }

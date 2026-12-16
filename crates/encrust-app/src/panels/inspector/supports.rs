@@ -13,7 +13,7 @@ use crate::status::Status;
 use crate::supports::{Placing, Side, SupportTool};
 use crate::ui::{
     SquareLook, bin_button, blocked_hover, compact_button, companion_button, describe, icon,
-    icon_toggle, number_row, primary_button, readings, secondary_button, section, theme,
+    icon_toggle, primary_button, readings, secondary_button, section, theme,
 };
 use crate::workspace::Tool;
 
@@ -112,7 +112,7 @@ pub fn modes(ui: &mut egui::Ui, window: &mut Window) {
     }
 }
 
-/// Where an automatic run puts supports, the lift of the one model picked, and the faces it
+/// Where an automatic run puts supports, the lift of the picked models, and the faces it
 /// holds sparser as the side meant to be seen.
 fn where_fields(ui: &mut egui::Ui, window: &mut Window) {
     scope::editing_supports(window, |window| {
@@ -124,33 +124,12 @@ fn where_fields(ui: &mut egui::Ui, window: &mut Window) {
                 saved_as(&window.machine.slicing.catalogue, profile).map(|entry| &entry.profile);
             held_up(ui, profile, saved);
         }
-        if let [id] = *window.doc.scene.selection() {
-            lift_row(ui, &mut window.doc.scene, id);
+        if let Some(id) = window.doc.scene.selected() {
+            super::position::lift(ui, &mut window.doc.scene, id);
         }
     });
     let about = tr!("supports-clean-surface-about");
     super::shown::clean_surface(ui, window, &about);
-}
-
-/// How far the one picked model stands off the plate, the same number as in Position.
-fn lift_row(ui: &mut egui::Ui, scene: &mut Scene, id: ObjectId) {
-    let Some(object) = scene.get_mut(id) else {
-        return;
-    };
-    let Some(mut lift_mm) = object.lift() else {
-        return;
-    };
-    if number_row(
-        ui,
-        &tr!("position-lift"),
-        &mut lift_mm,
-        &tr!("unit-mm"),
-        super::position::POSITION_DRAG,
-        0.0..=super::position::MAX_LIFT_MM,
-        2,
-    ) {
-        object.lift_to(lift_mm);
-    }
 }
 
 /// Why supports were left out, then the run's progress, or the cavity's button for a hollow

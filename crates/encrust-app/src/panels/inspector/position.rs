@@ -1,7 +1,9 @@
 mod place;
+mod rotate;
 
-use core_geometry::glam::EulerRot;
-use core_geometry::{Mat3, Quat, Transform, Vec3};
+pub(super) use place::lift;
+
+use core_geometry::{Mat3, Transform, Vec3};
 
 use crate::gizmo::Axes;
 use crate::i18n::tr;
@@ -9,10 +11,10 @@ use crate::import::recenter;
 use crate::panels::Window;
 use crate::plate::BuildPlate;
 use crate::scene::{ObjectId, Scene, SceneObject};
-use crate::ui::theme::layout::inspector_position::{AXIS_W, CAPTION_H, TURN_W};
+use crate::ui::theme::layout::inspector_position::{AXIS_W, CAPTION_H};
 use crate::ui::{
-    Segment, Segmented, axis_label, compact_button, field_label, hairline, icon, kept,
-    secondary_button, section_with_action, section_with_actions, switch, theme, unit_field,
+    Segment, Segmented, axis_label, field_label, hairline, icon, kept, secondary_button,
+    section_with_action, section_with_actions, switch, theme, unit_field,
 };
 
 /// Millimetres, degrees and percent per point of drag on the transform fields.
@@ -44,7 +46,7 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     axes(ui, &mut window.view.gizmo.axes);
     let axes = window.view.gizmo.axes;
     position(ui, &mut window.doc.scene, &window.doc.plate, id, axes);
-    rotation(ui, window, id, axes);
+    rotate::rotation(ui, window, id, axes);
     scale(ui, &mut window.doc.scene, &window.doc.plate, id, axes);
     place::place(ui, window, id);
     place::auto_orient_section(ui, window, id);
@@ -116,7 +118,7 @@ fn position(ui: &mut egui::Ui, scene: &mut Scene, plate: &BuildPlate, id: Object
     });
     match pressed {
         Some(0) => recentre(scene, plate, id),
-        Some(_) => place::stand_on_plate(scene, id),
+        Some(_) => place::stand_on_plate(scene),
         None => {}
     }
 }
@@ -128,78 +130,6 @@ fn moved_to(pivot: Transform, typed: Vec3, axes: Axes) -> Vec3 {
         Axes::Global => typed,
         Axes::Local => pivot.translation + pivot.rotation * typed,
     }
-}
-
-/// Euler angles are written back only on frames the user changed one: round-tripping the
-/// quaternion every frame accumulates rounding and drifts near gimbal lock.
-fn rotation(ui: &mut egui::Ui, window: &mut Window, id: ObjectId, axes: Axes) {
-    let tooltip = tr!("position-rotation-reset");
-    let (reset, _) = section_with_action(
-        ui,
-        &tr!("position-rotation"),
-        (icon::RESET, &tooltip),
-        |ui| {
-            if let Some(object) = window.doc.scene.get_mut(id) {
-                let pivot = object.pivot();
-                if let Some(turn) = rotation_rows(ui, pivot.rotation, axes) {
-                    object.settle(pivot.turned(turn));
-                }
-            }
-        },
-    );
-    if reset && let Some(object) = window.doc.scene.get_mut(id) {
-        let pivot = object.pivot();
-        object.settle(pivot.turned(pivot.rotation.inverse()));
-        object.stand_on_plate();
-    }
-}
-
-/// The angles the model is turned to on the plate, or zero on its own axes, and the buttons
-/// that turn it further. Answers the turn about the plate's axes, so a stretch turns with it.
-fn rotation_rows(ui: &mut egui::Ui, rotation: Quat, axes: Axes) -> Option<Quat> {
-    let step_id = ui.id().with("turn-step");
-    let mut degrees = match axes {
-        Axes::Global => {
-            let (x, y, z) = rotation.to_euler(EulerRot::XYZ);
-            // Rounded to what the field shows, plus zero, so float dust never reads as "-0.0".
-            let shown = |radians: f32| (radians.to_degrees() * 10.0).round() / 10.0 + 0.0;
-            Vec3::new(shown(x), shown(y), shown(z))
-        }
-        Axes::Local => held_step(ui, step_id),
-    };
-    let before = degrees;
-    let mut typed = false;
-    let mut turn = Quat::IDENTITY;
-    for axis in 0..3 {
-        ui.horizontal(|ui| {
-            label_column(ui, axis);
-            let spacing = ui.spacing().item_spacing.x;
-            let width = ui.available_width() - 2.0 * (TURN_W + spacing);
-            let degrees = &mut degrees[axis];
-            let name = tr!("position-rotation-about", axis = AXIS_NAMES[axis]);
-            let deg = tr!("unit-deg");
-            typed |= unit_field(ui, &name, degrees, &deg, ANGLE_DRAG, ANY, Some(1), width);
-            for sign in [-1.0, 1.0] {
-                // The true minus sign, as the standard writes a negative figure.
-                let text = format!("{:+}°", sign * TURN_DEG).replace('-', "\u{2212}");
-                let clicked = compact_button(ui, &text, TURN_W).clicked();
-                if clicked {
-                    let about = Vec3::AXES[axis];
-                    turn = Quat::from_axis_angle(about, (sign * TURN_DEG).to_radians()) * turn;
-                }
-            }
-        });
-    }
-    if typed {
-        keep_step(ui, step_id, degrees);
-        let asked = if axes == Axes::Local {
-            degrees - before
-        } else {
-            degrees
-        };
-        return Some(typed_turn(rotation, asked, axes));
-    }
-    (turn != Quat::IDENTITY).then(|| about_plate(rotation, turn, axes))
 }
 
 /// What the Local fields at `id` have been stepped by since the button went down: shown while
@@ -215,26 +145,6 @@ fn held_step(ui: &egui::Ui, id: egui::Id) -> Vec3 {
 
 fn keep_step(ui: &egui::Ui, id: egui::Id, step: Vec3) {
     ui.data_mut(|data| data.insert_temp(id, step));
-}
-
-/// The turn about the plate's axes the Rotate fields ask for: to `degrees` on the plate, or by
-/// `degrees` about the model's own axes.
-fn typed_turn(rotation: Quat, degrees: Vec3, axes: Axes) -> Quat {
-    let radians = degrees * std::f32::consts::PI / 180.0;
-    let asked = Quat::from_euler(EulerRot::XYZ, radians.x, radians.y, radians.z);
-    match axes {
-        Axes::Global => asked * rotation.inverse(),
-        Axes::Local => about_plate(rotation, asked, axes),
-    }
-}
-
-/// `turn`, asked about the plate's axes or about the model's own, as a turn about the
-/// plate's.
-fn about_plate(rotation: Quat, turn: Quat, axes: Axes) -> Quat {
-    match axes {
-        Axes::Global => turn,
-        Axes::Local => rotation * turn * rotation.inverse(),
-    }
 }
 
 /// The model's size and stretch along the plate's axes or along its own.

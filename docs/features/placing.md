@@ -14,6 +14,8 @@ whole-surface fill is Cmd-Shift-click.
 - Scale uniformly or per axis, keep the proportions, scale to fit the build volume, or go
   back to the imported size.
 - **Mirror** the model, or mirror a copy beside it.
+- With several models picked, the fields show the last one picked; a turn, **Reset**,
+  **On the plate**, a lift and a mirror act on every picked model, each about its own centre.
 - **Lay on face:** click a face and the model lies on it.
 - Put a model back in the middle of the plate — inside the plate inset where the printer keeps
   one, as the Mars 2, Mars 2 Pro and Mars Pro do — back on the plate, or lift it off by a set

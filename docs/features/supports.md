@@ -107,7 +107,7 @@ Part of [what Encrust can do](../features.md).
   becomes **Delete the cavity supports** once they stand. With the section cut open, the
   supports inside can be clicked and edited like any other. A hole is seen once it has
   been cut exactly.
-- **Lift off the plate** stands the picked model that high, so supports have room. It is
+- **Lift off the plate** stands every picked model that high, so supports have room. It is
   the same number in Position and in Supports.
 
 ## Manual
