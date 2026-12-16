@@ -172,4 +172,6 @@ pub(super) struct Marks<'a> {
     pub(super) moving: bool,
     /// Frames of the same picture drawn before the one read, as a window at rest draws them.
     pub(super) rested: u32,
+    /// Lighter levels with the meshes drawn in their place until they are on the card.
+    pub(super) stand_ins: &'a [(Arc<Mesh>, Arc<Mesh>)],
 }

@@ -273,7 +273,12 @@ impl ModelInstance {
 
     /// Whether the placement mirrors the model, which turns its winding on screen.
     pub fn is_mirrored(&self) -> bool {
-        Mat3::from_mat4(Mat4::from_cols_array_2d(&self.model)).determinant() < 0.0
+        Mat3::from_mat4(self.placement()).determinant() < 0.0
+    }
+
+    /// The matrix that places the mesh on the plate.
+    pub fn placement(&self) -> Mat4 {
+        Mat4::from_cols_array_2d(&self.model)
     }
 }
 

@@ -92,6 +92,7 @@ pub(super) fn paint_textured(camera: OrbitCamera, draw: &ReliefDraw) -> Option<V
             lines: &[],
             wide_lines: &[],
             models: &[],
+            stand_ins: &[],
             markers: &[],
             seen_through: 0,
             solids: &[],

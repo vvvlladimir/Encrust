@@ -25,15 +25,16 @@ impl ViewportResources {
     }
 
     /// Triangles sent to the card this frame and the mesh draws that sent them, every pass
-    /// counted: the models once, the solids once a cap, a cut's body three times and its
-    /// object once (ADR 0201), and the models again when the shadow was baked.
+    /// counted: the models seen once, the solids once a cap, a cut's body three times and its
+    /// object once (ADR 0201), and every model again when the shadow was baked.
     fn sent(&self) -> (usize, u32) {
         let caps = usize::from(self.frame.cutting) + usize::from(self.frame.cutting_bottom);
         let shadow = usize::from(self.shadow_baked);
         let drawn = self.scene_faces() + shadow * faces(&self.frame.models);
-        let draws = self.frame.models.len() * (1 + shadow)
-            + self.frame.solids.len() * caps
-            + 4 * self.frame.cuts.len()
+        let draws = seen(&self.frame.models).count()
+            + self.frame.models.len() * shadow
+            + seen(&self.frame.solids).count() * caps
+            + 4 * self.frame.cuts.iter().filter(|(body, _)| body.seen).count()
             + self.frame.reliefs.len();
         (drawn, draws as u32)
     }
@@ -45,12 +46,20 @@ impl ViewportResources {
             .frame
             .cuts
             .iter()
-            .map(|(body, solid)| 3 * body.faces.len() + solid.faces.len())
+            .map(|(body, solid)| 3 * seen_faces([body]) + seen_faces([solid]))
             .sum();
-        faces(&self.frame.models) + faces(&self.frame.solids) * caps + cuts
+        seen_faces(&self.frame.models) + seen_faces(&self.frame.solids) * caps + cuts
     }
 }
 
 fn faces(draws: &[Drawn]) -> usize {
     draws.iter().map(|draw| draw.faces.len()).sum()
+}
+
+fn seen<'a>(draws: impl IntoIterator<Item = &'a Drawn>) -> impl Iterator<Item = &'a Drawn> {
+    draws.into_iter().filter(|draw| draw.seen)
+}
+
+fn seen_faces<'a>(draws: impl IntoIterator<Item = &'a Drawn>) -> usize {
+    seen(draws).map(|draw| draw.faces.len()).sum()
 }

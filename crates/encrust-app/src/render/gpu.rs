@@ -14,7 +14,9 @@ use crate::render::vertex::{LineVertex, ModelInstance};
 use crate::scene::Mapped;
 use crate::ui::theme;
 
+mod baking;
 mod buffers;
+mod cache;
 mod can_print;
 mod clear;
 mod cost;
@@ -30,6 +32,7 @@ mod settle;
 mod shadow;
 mod textures;
 mod timer;
+mod visible;
 
 pub use draws::{
     CutDraw, CutLine, Desk, DrainCut, ExposureBand, Floor, FrameInput, Look, ModelDraw, PlateBox,
@@ -94,6 +97,8 @@ pub const MAX_BESIDE: usize = 32;
 struct CachedMesh {
     _mesh: Arc<Mesh>,
     pieces: Vec<Piece>,
+    /// The box round the mesh in its own frame, which says whether a draw of it is seen.
+    bounds: Option<core_geometry::Aabb>,
     /// The breaks the pieces were cut at. A mesh is first seen drawn whole and only later
     /// drawn in part — the drainage check lands frames after the shell does — so a cache
     /// entry whose breaks no longer cover what is asked for is uploaded again.
@@ -115,6 +120,9 @@ struct Drawn {
     mirrored: bool,
     faces: Range<usize>,
     opaque: bool,
+    /// Whether it may paint a pixel of the frame; one that cannot is drawn only by the
+    /// passes seen from a light.
+    seen: bool,
 }
 
 /// One textured model on the card: its triangles with their coordinates, and its images
@@ -171,6 +179,7 @@ pub struct ViewportResources {
     cap: DynamicBuffer,
     label: DynamicBuffer,
     meshes: HashMap<usize, CachedMesh>,
+    baking: baking::Baking,
     frame: Frame,
     target: SceneTarget,
     shadow: ContactShadow,
@@ -292,6 +301,7 @@ impl ViewportResources {
             cap: DynamicBuffer::new(device, "viewport_section_cap"),
             label: DynamicBuffer::new(device, "viewport_label"),
             meshes: HashMap::new(),
+            baking: baking::Baking::default(),
             frame: Frame::default(),
             target: SceneTarget::new(device, target_format),
             shadow,
@@ -396,60 +406,6 @@ impl ViewportResources {
         self.frame.cuts.clear();
     }
 
-    /// Uploads every mesh the frame draws and records which piece of it to paint.
-    fn record(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &FrameInput<'_>) {
-        // Every draw of a mesh is read before any of it is uploaded: a shell drawn whole
-        // and its cavity drawn on its own share one cache entry, whose pieces have to
-        // break where either of them starts and ends.
-        let splits = splits_of(
-            frame
-                .models
-                .iter()
-                .chain(frame.markers)
-                .chain(frame.solids)
-                .chain(cut_draws(frame)),
-        );
-        let kinds = [
-            (frame.models, false),
-            (frame.markers, false),
-            (frame.solids, true),
-        ];
-        for (draws, solid) in kinds {
-            for draw in draws {
-                let drawn = self.drawn(device, draw, &splits);
-                match solid {
-                    true => self.frame.solids.push(drawn),
-                    false => self.frame.models.push(drawn),
-                }
-            }
-        }
-        for draw in frame.reliefs {
-            let key = self.cache_relief(device, queue, draw);
-            self.frame.reliefs.push((key, draw.instance.is_mirrored()));
-        }
-        for cut in frame.cut_surfaces {
-            let body = self.drawn(device, &cut.body, &splits);
-            let solid = self.drawn(device, &cut.solid, &splits);
-            self.frame.cuts.push((body, solid));
-        }
-    }
-
-    /// One draw's mesh in the cache, and which of its pieces this draw paints.
-    fn drawn(&mut self, device: &wgpu::Device, draw: &ModelDraw, splits: &Splits) -> Drawn {
-        let key = self.cache(
-            device,
-            &draw.mesh,
-            &splits[&(Arc::as_ptr(&draw.mesh) as usize)],
-            draw.normals.as_deref(),
-        );
-        Drawn {
-            key,
-            mirrored: draw.instance.is_mirrored(),
-            faces: draw.faces.clone(),
-            opaque: draw.instance.is_opaque(),
-        }
-    }
-
     /// Sends on what the card took over the frames it has finished, to whoever asked.
     fn read_card_times(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         let Some(timer) = &mut self.timer else {
@@ -469,66 +425,5 @@ impl ViewportResources {
     pub fn report_to(&mut self, report: Option<Sender<CardTime>>, faces: Option<usize>) {
         self.report = report;
         self.planned_faces = faces;
-    }
-
-    /// Lets go of every mesh no frame has drawn for `KEEP_UNDRAWN`, and every texture
-    /// nobody drew this frame: it was taken off the plate or replaced.
-    fn drop_what_nobody_drew(&mut self) {
-        let live: HashSet<usize> = self
-            .frame
-            .models
-            .iter()
-            .chain(&self.frame.solids)
-            .chain(
-                self.frame
-                    .cuts
-                    .iter()
-                    .flat_map(|(body, solid)| [body, solid]),
-            )
-            .map(|drawn| drawn.key)
-            .collect();
-        let now = web_time::Instant::now();
-        self.meshes.retain(|key, held| {
-            if live.contains(key) {
-                held.drawn_at = now;
-            }
-            now.duration_since(held.drawn_at) < KEEP_UNDRAWN
-        });
-        let textured: HashSet<usize> = self.frame.reliefs.iter().map(|(key, _)| *key).collect();
-        self.reliefs.retain(|key, _| textured.contains(key));
-    }
-
-    /// Uploads a mesh the first time it is seen, or again once a draw asks for a part of
-    /// it the pieces do not break at, and returns its cache key. `splits` are face indices
-    /// no piece may straddle, so that a draw of part of the mesh is a whole number of
-    /// pieces. A smooth upload serves a flat draw too, as the section's stencil only counts.
-    fn cache(
-        &mut self,
-        device: &wgpu::Device,
-        mesh: &Arc<Mesh>,
-        splits: &[usize],
-        normals: Option<&SmoothNormals>,
-    ) -> usize {
-        let key = Arc::as_ptr(mesh) as usize;
-        let smooth = normals.is_some();
-        if self
-            .meshes
-            .get(&key)
-            .is_some_and(|held| held.splits == splits && (held.smooth || !smooth))
-        {
-            return key;
-        }
-        self.uploaded_faces += mesh.faces.len();
-        self.meshes.insert(
-            key,
-            CachedMesh {
-                _mesh: Arc::clone(mesh),
-                pieces: pieces(device, mesh, splits, normals),
-                splits: splits.to_vec(),
-                smooth,
-                drawn_at: web_time::Instant::now(),
-            },
-        );
-        key
     }
 }

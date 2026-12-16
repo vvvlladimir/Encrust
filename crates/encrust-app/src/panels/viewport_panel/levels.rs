@@ -1,5 +1,5 @@
 //! Which level each model is drawn at this frame, from what the card can draw, camera and
-//! model motion and apparent size; see `docs/design/viewport.md`.
+//! model motion and apparent size; see `docs/design/viewport-levels.md`.
 
 use std::sync::Arc;
 
@@ -7,7 +7,9 @@ use core_geometry::{FastMap, Mesh, Transform};
 
 use crate::camera::OrbitCamera;
 use crate::panels::Window;
-use crate::render::{Budget, Candidate, Level, Light, Lods, Step, allot, px_per_mm, refine};
+use crate::render::{
+    Budget, Candidate, Level, Light, Lods, Step, allot, out_of_view, px_per_mm, refine,
+};
 use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::state::View;
 
@@ -38,9 +40,15 @@ struct Model {
     lighter: Vec<Arc<Mesh>>,
 }
 
-/// The levels this frame draws in a view `height_px` tall: within the card's 60 Hz budget
-/// while the camera moves, detail back a level a frame at rest. A capped cut draws whole.
-pub(super) fn levels(ui: &egui::Ui, window: &mut Window, capped: bool, height_px: f32) -> Levels {
+/// The levels this frame draws in a view `height_px` tall and `aspect` wide for its height:
+/// within the card's 60 Hz budget while the camera moves, detail back a level a frame at
+/// rest. A capped cut draws whole.
+pub(super) fn levels(
+    ui: &egui::Ui,
+    window: &mut Window,
+    capped: bool,
+    (height_px, aspect): (f32, f32),
+) -> Levels {
     let view = &mut *window.view;
     view.budget_for(view.options.render);
     let turning = camera_moving(ui, view, capped);
@@ -54,18 +62,26 @@ pub(super) fn levels(ui: &egui::Ui, window: &mut Window, capped: bool, height_px
             faces: None,
         };
     }
+    let view_projection = view.camera.view_projection(aspect);
     let models: Vec<Model> = scene
         .printable(scene.active_plate())
         .map(|object| {
             let picked = scene.is_selected(object.id);
-            model(
+            let mut model = model(
                 object,
                 &mut view.lods,
                 &view.camera,
                 height_px,
                 moving,
                 picked,
-            )
+            );
+            if object
+                .world_bounds()
+                .is_some_and(|bounds| out_of_view(view_projection, &bounds))
+            {
+                unseen(&mut model.steps);
+            }
+            model
         })
         .collect();
     let wanted = wanted(&view.budget, &models, moving);
@@ -223,6 +239,15 @@ fn model(
     }
 }
 
+/// A model the frame cannot see costs it no faces, and any level of it shows nothing: the
+/// faces go to those seen, and it is drawn light for the light's passes alone.
+fn unseen(steps: &mut Candidate) {
+    for step in steps {
+        step.faces = 0;
+        step.error_px = 0.0;
+    }
+}
+
 /// How many of a model's lighter `levels` it may be drawn at: all, or for a picked model
 /// those keeping at least `PICKED_LEAST_SHARE` of its `faces`.
 fn kept_levels(faces: usize, levels: &[Level], picked: bool) -> usize {
@@ -303,6 +328,19 @@ mod tests {
             !moved(&before, &[(two, at(1.0))]),
             "another plate moves none"
         );
+    }
+
+    #[test]
+    fn a_model_out_of_view_spends_none_of_the_budget_on_one_in_it() {
+        let model = || -> Candidate {
+            [(1_000_000, 0.0), (500_000, 1.0), (250_000, 2.0)]
+                .map(|(faces, error_px)| Step { faces, error_px })
+                .to_vec()
+        };
+        let mut away = model();
+        unseen(&mut away);
+        let levels = allot(&[model(), away], 1_000_000, MOVING_MOST_PX);
+        assert_eq!(levels[0], 0, "the model in view is drawn whole");
     }
 
     #[test]

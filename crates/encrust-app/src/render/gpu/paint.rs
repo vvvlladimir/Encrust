@@ -280,8 +280,22 @@ impl ViewportResources {
         }
     }
 
-    /// Draws the pieces of one mesh that lie inside the range the draw covers.
+    /// Draws the pieces of one mesh that lie inside the range the draw covers, if the draw
+    /// can be seen at all.
     pub(super) fn draw_mesh(
+        &self,
+        render_pass: &mut wgpu::RenderPass<'static>,
+        pipelines: &Facing,
+        draw: &Drawn,
+        instance: u32,
+    ) {
+        if draw.seen {
+            self.draw_pieces(render_pass, pipelines, draw, instance);
+        }
+    }
+
+    /// The same, seen or not, for a pass drawn from a light rather than the eye.
+    pub(super) fn draw_pieces(
         &self,
         render_pass: &mut wgpu::RenderPass<'static>,
         pipelines: &Facing,

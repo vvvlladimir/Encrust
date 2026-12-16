@@ -4,6 +4,7 @@
 mod accumulate;
 mod callback;
 mod frame_time;
+mod frustum;
 mod gpu;
 mod grid;
 mod label;
@@ -17,6 +18,7 @@ mod target;
 mod vertex;
 
 pub use callback::{Banding, Ghost, GhostShape, Shading, ViewportCallback};
+pub use frustum::out_of_view;
 #[cfg(not(target_arch = "wasm32"))]
 pub use gpu::MULTISAMPLING;
 pub use gpu::{CutLine, SETTLED_SAMPLES};

@@ -11,10 +11,12 @@ mod holes;
 mod look;
 mod marks;
 mod opaque;
+mod out_of_view;
 mod paint;
 mod plate;
 mod release;
 mod shadow;
+mod stand_in;
 mod texture;
 
 const SIZE: u32 = 768;
