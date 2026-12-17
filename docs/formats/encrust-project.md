@@ -74,8 +74,9 @@ to the manifest raises `VERSION`.
 | `hollow` | what the Hollow tool is set to, not what it built; an older file's `blocker_mm` and `fit_blocker` are read past (ADR 0397) |
 | `hollow.infill` | the lattice's `pattern`, `cell_mm` and `density`, from which its walls and crossing holes follow; an older file's `wall_mm` reads as the density it made (ADR 0320); `null` for an empty cavity |
 | `hollow.open_floor` | whether a shell opens through the floor it stands on (ADR 0313); absent in older files and read as closed |
-| `drain`, `cut`, `array` | what the next hole, the cut plane and the copy grid are set to; of `drain`, only `plug_gap_mm` is taken up on opening, the hole being the window's (ADR 0397) |
+| `drain`, `cut`, `array` | what the next hole, the cut plane and the copy grid are set to; of `drain`, only `plug_gap_mm` and `plugs` are taken up on opening, the hole being the window's (ADR 0397) |
 | `drain.shape`, `drain.turn_deg`, `drain.plug_gap_mm` | the next hole's outline, its turn from the plate's level in degrees, and a plug's gap a side (ADR 0313); absent in older files and read as round, unturned and 0.15 mm |
+| `drain.plugs` | whether a hole the Drain tool drills gets a plug (ADR 0504); absent in older files and read as on |
 | `cut.parts` | what Split into its parts goes by: the smallest part (ADR 0307); absent in older files and read as the defaults, and the narrow-join fields of files written before it are ignored |
 | `cut.tilt_deg` | the cut plane's turn off square to `cut.axis`, degrees, about each of the two other axes in turn, round the point where it crosses its axis's line (ADR 0493); absent in older files and read as square |
 | `cut.joints` | how a cut's halves are joined and what each kind is set to (ADR 0306); absent in older files and read as a plain cut |
@@ -103,7 +104,7 @@ to the manifest raises `VERSION`.
 | `objects[].hollow.drains[]`, `objects[].hollow.channels[]` | `shape` and `turn_deg`, the outline and its turn in the model's own space (ADR 0313); absent in older files and read as round |
 | `objects[].roles` | what edits made this object of the model it is named after, in order: `"lower"`, `"upper"`, `{ "dowel": n }`, `{ "part": n }` or `{ "plug": n }` (ADR 0483); absent for a model no edit made, and in older files, whose pieces carry their role in `name` |
 | `objects[].plug_of` | the place in `objects[]` of the model this one is a plug for (ADR 0313); absent on any other model, and in older files |
-| `objects[].plugs_laid` | `{ holes, wall_mm, gap_mm }`, what this model's plugs were last cut for in its own space, so the next cut keeps those that still hold (ADR 0490); absent when unknown, and in older files, which cut every plug again |
+| `objects[].plugs_laid` | `{ holes, wall_mm, gap_mm, unplugged }`, what this model's plugs were last cut for in its own space, so the next cut keeps those that still hold (ADR 0490); absent when unknown, and in older files, which cut every plug again; `unplugged`, the holes drilled with plugs off (ADR 0504), absent when none |
 | `objects[].relief_painted` | the faces the Relief brush painted, the only ones a texture is pressed into, as `supports.painted` writes a set of faces (ADR 0318); absent while none are painted, and in older files |
 | `objects[].hollow.built` | the shell standing on the model, or `null` for a solid one |
 | `objects[].hollow.built.wall.open_toward` | the way to the plate its floor was opened toward (ADR 0313); absent for a closed shell, and in older files |

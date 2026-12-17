@@ -326,6 +326,9 @@ pub struct DrainState {
     pub turn_deg: Scalar,
     #[serde(default = "plug_gap")]
     pub plug_gap_mm: Scalar,
+    /// Whether each hole gets a plug beside its model; a file without it reads them on.
+    #[serde(default = "plugs_on")]
+    pub plugs: bool,
 }
 
 /// What a model keeps of the Drain tool's settings as its own: its plugs' gap, millimetres a
@@ -346,6 +349,7 @@ impl DrainState {
             shape: HoleShape::Round,
             turn_deg: 0.0,
             plug_gap_mm: PLUG_GAP_MM,
+            plugs: true,
         }
     }
 }
@@ -356,6 +360,10 @@ fn inline_spacing() -> Scalar {
 
 fn plug_gap() -> Scalar {
     PLUG_GAP_MM
+}
+
+fn plugs_on() -> bool {
+    true
 }
 
 /// One model on a plate: where it stands, and what was done to it.

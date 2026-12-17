@@ -454,10 +454,11 @@ fn a_models_own_hollow_numbers_are_saved_with_it() {
 }
 
 #[test]
-fn opening_a_project_keeps_the_windows_next_hole_and_blocker_and_takes_its_plug_gap() {
+fn opening_a_project_keeps_the_windows_next_hole_and_blocker_and_takes_its_plugs() {
     let mut saved = bench();
     saved.tools.drain.state.diameter_mm = 6.0;
     saved.tools.drain.state.plug_gap_mm = 0.3;
+    saved.tools.drain.state.plugs = false;
     saved.tools.hollow.blocker = BlockerSize {
         fit: false,
         reach_mm: 7.0,
@@ -475,6 +476,7 @@ fn opening_a_project_keeps_the_windows_next_hole_and_blocker_and_takes_its_plug_
         (back.tools.drain.state.plug_gap_mm - 0.3).abs() < 1e-6,
         "the plugs' gap is the plate's"
     );
+    assert!(!back.tools.drain.state.plugs, "so is the plugs switch");
 }
 
 #[test]

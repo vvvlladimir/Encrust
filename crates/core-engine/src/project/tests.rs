@@ -474,6 +474,7 @@ fn hole_shapes_an_open_floor_and_plugs_come_back_and_a_file_from_before_reads() 
     saved.manifest.objects[1].plug_of = Some(0);
     saved.manifest.drain.shape = HoleShape::Polygon { sides: 6 };
     saved.manifest.drain.plug_gap_mm = 0.2;
+    saved.manifest.drain.plugs = false;
     saved.manifest.hollow.open_floor = true;
     let back = round_trip(&saved);
     assert_eq!(back.manifest.drain, saved.manifest.drain);

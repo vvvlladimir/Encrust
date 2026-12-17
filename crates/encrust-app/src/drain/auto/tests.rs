@@ -59,7 +59,7 @@ fn the_holes_a_search_lands_are_one_undo_that_puts_the_old_holes_back() {
     let before = scene.objects()[0].hollow.drains().to_vec();
 
     let proposed = proposed_for(&scene);
-    let landed = land(&mut scene, vec![proposed]);
+    let landed = land(&mut scene, vec![proposed], true);
     observe(&mut history, &scene, &tools, &slicing);
     assert_eq!(landed.holes, 2);
     assert_eq!(
@@ -82,7 +82,7 @@ fn a_model_moved_while_the_search_ran_gets_nothing() {
     let proposed = proposed_for(&scene);
     scene.objects_mut()[0].transform.translation.x += 5.0;
 
-    let landed = land(&mut scene, vec![proposed]);
+    let landed = land(&mut scene, vec![proposed], true);
     assert_eq!(
         landed,
         Landed {
@@ -105,7 +105,7 @@ fn what_no_hole_drains_is_marked_as_the_drainage_check_marks_it() {
         bounds: core_geometry::Aabb::new(Vec3::splat(2.0), Vec3::splat(18.0)),
     }];
 
-    let landed = land(&mut scene, vec![proposed]);
+    let landed = land(&mut scene, vec![proposed], true);
     assert_eq!(landed.trapped, 1);
     assert_eq!(scene.objects()[0].traps.found().len(), 1, "painted red");
 }
@@ -179,7 +179,7 @@ fn a_search_on_named_models_ignores_what_is_picked() {
             None => std::thread::yield_now(),
         }
     };
-    tool.land_found(&mut scene, found);
+    tool.land_found(&mut scene, found, true);
     let drilled = |id| scene.get(id).map(|object| object.hollow.drains().len());
     assert_eq!(
         drilled(cube),

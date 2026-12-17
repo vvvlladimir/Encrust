@@ -15,7 +15,7 @@ mod auto;
 mod plugs;
 mod points;
 
-pub use plugs::land_ended;
+pub use plugs::{land_ended, plug_last};
 pub use points::drill_at_fractions;
 
 /// What a click in the viewport puts down.
@@ -155,6 +155,9 @@ impl DrainTool {
             object
                 .hollow
                 .drill_into(&object.mesh, &object.bvh, target, size, object.transform);
+        if drilled {
+            plug_last(object, self.state.plugs);
+        }
         object.traps.remove(index);
         drilled
     }
@@ -210,6 +213,7 @@ impl DrainTool {
                     size,
                     object.transform,
                 ) {
+                    plug_last(object, self.state.plugs);
                     drilled += 1;
                 }
             }

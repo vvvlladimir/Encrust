@@ -229,7 +229,9 @@ impl Going {
                 outcome => Ended::Stopped(tools.hollow.land(scene, outcome)),
             }),
             Self::Drain(job) => Some(match job.poll()? {
-                DrainsOutcome::Found(found) => Ended::Landed(tools.drain.land_found(scene, found)),
+                DrainsOutcome::Found(found) => {
+                    Ended::Landed(tools.drain.land_found(scene, found, true))
+                }
                 DrainsOutcome::Cancelled => {
                     Ended::Stopped(Status::Info(tr!("drain-auto-cancelled")))
                 }

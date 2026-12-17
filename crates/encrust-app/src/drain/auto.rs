@@ -85,7 +85,9 @@ impl DrainTool {
         };
         self.auto = None;
         match outcome {
-            DrainsOutcome::Found(found) => *status = self.land_found(scene, found),
+            DrainsOutcome::Found(found) => {
+                *status = self.land_found(scene, found, self.state.plugs);
+            }
             DrainsOutcome::Cancelled => *status = Status::Info(tr!("drain-auto-cancelled")),
             DrainsOutcome::Failed(message) => *status = Status::Error(message),
         }
@@ -94,9 +96,14 @@ impl DrainTool {
 }
 
 impl DrainTool {
-    /// Lands what a search found and says what it drilled.
-    pub fn land_found(&mut self, scene: &mut Scene, found: Vec<Proposed>) -> Status {
-        let landed = land(scene, found);
+    /// Lands what a search found and says what it drilled, each hole with a plug if `plugging`.
+    pub fn land_found(
+        &mut self,
+        scene: &mut Scene,
+        found: Vec<Proposed>,
+        plugging: bool,
+    ) -> Status {
+        let landed = land(scene, found, plugging);
         self.checked = landed.moved == 0;
         told(landed)
     }
@@ -104,7 +111,7 @@ impl DrainTool {
 
 /// Drills what the search chose as clicks drill holes and marks what is left trapped as the
 /// check does, all in one frame so one undo takes it back (ADR 0257).
-pub fn land(scene: &mut Scene, found: Vec<Proposed>) -> Landed {
+pub fn land(scene: &mut Scene, found: Vec<Proposed>, plugging: bool) -> Landed {
     let mut landed = Landed::default();
     for proposed in found {
         let Some(object) = scene.get_mut(proposed.id) else {
@@ -116,7 +123,9 @@ pub fn land(scene: &mut Scene, found: Vec<Proposed>) -> Landed {
             continue;
         }
         for hole in proposed.holes {
-            object.drill_hole(hole);
+            if object.drill_hole(hole) {
+                super::plug_last(object, plugging);
+            }
             landed.holes += 1;
         }
         landed.trapped += proposed.trapped.len();

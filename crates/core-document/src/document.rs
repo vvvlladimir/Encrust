@@ -4,7 +4,7 @@ use std::sync::Arc;
 use core_edit::ObjectId;
 use core_engine::project::{
     BuiltCavity, Group, HollowState, Manifest, ModelMeshes, ObjectHollowState, ObjectState,
-    ObjectSupportState, Project, Summary, SupportState, assign_ids,
+    ObjectSupportState, PlugsLaid, Project, Summary, SupportState, assign_ids,
 };
 use core_engine::{Model, object_model, plate_models};
 use core_geometry::{Mesh, Orientation, Region, Transform, diagnose};
@@ -330,7 +330,7 @@ impl Document {
         let mut state = self.project.manifest.objects[index].clone();
         let meshes = self.project.models[index].clone();
         state.id = ObjectId(self.next_id);
-        state.plugs_laid = None;
+        state.plugs_laid = state.plugs_laid.as_ref().map(PlugsLaid::for_copy);
         self.next_id += 1;
         changed(&mut state);
         let copy = state.id;
