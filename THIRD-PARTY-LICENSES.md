@@ -1999,11 +1999,11 @@ Apache License
 
 Used by:
 
-- [ab_glyph 0.2.32](https://github.com/alexheretic/ab-glyph)
+- [ab_glyph 0.2.33](https://github.com/alexheretic/ab-glyph)
 - [ab_glyph_rasterizer 0.1.10](https://github.com/alexheretic/ab-glyph)
 - [accesskit_winit 0.32.2](https://github.com/AccessKit/accesskit)
 - [constant_time_eq 0.6.1](https://codeberg.org/cesarb/constant_time_eq)
-- [owned_ttf_parser 0.25.1](https://github.com/alexheretic/owned-ttf-parser)
+- [owned_ttf_parser 0.25.3](https://github.com/alexheretic/owned-ttf-parser)
 - [parry3d 0.31.1](https://github.com/dimforge/parry)
 - [rmcp-macros 3.12.1](https://github.com/modelcontextprotocol/rust-sdk/)
 - [rmcp 3.12.1](https://github.com/modelcontextprotocol/rust-sdk/)
