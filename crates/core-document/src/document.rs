@@ -7,7 +7,7 @@ use core_engine::project::{
     ObjectSupportState, PlugsLaid, Project, Summary, SupportState, assign_ids,
 };
 use core_engine::{Model, object_model, plate_models};
-use core_geometry::{Mesh, Orientation, Region, Transform, diagnose};
+use core_geometry::{Mesh, Orientation, Region, Scalar, Transform, diagnose};
 
 use core_supports::{SupportPoint, SupportTree};
 use core_volume::{Blocker, Channel, DrainHole};
@@ -348,6 +348,13 @@ impl Document {
         }
     }
 
+    /// Keeps `lift_mm` as how high over its raft object `id` was asked to stand, `None` for none.
+    pub(crate) fn set_lift(&mut self, id: ObjectId, lift_mm: Option<Scalar>) {
+        if let Some(index) = self.index_of(id) {
+            self.project.manifest.objects[index].lift_mm = lift_mm;
+        }
+    }
+
     /// Stands object `id` at `transform`; nothing changes when it is not on the plate.
     pub(crate) fn set_transform(&mut self, id: ObjectId, transform: Transform) {
         if let Some(index) = self.index_of(id) {
@@ -432,6 +439,7 @@ fn bare_object(
         plugs_laid: None,
         relief_painted: Region::default(),
         shown_painted: Region::default(),
+        lift_mm: None,
     }
 }
 

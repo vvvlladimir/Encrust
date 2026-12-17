@@ -110,6 +110,7 @@ to the manifest raises `VERSION`.
 | `objects[].plugs_laid` | `{ holes, wall_mm, gap_mm, unplugged }`, what this model's plugs were last cut for in its own space, so the next cut keeps those that still hold (ADR 0490); absent when unknown, and in older files, which cut every plug again; `unplugged`, the holes drilled with plugs off (ADR 0504), absent when none |
 | `objects[].relief_painted` | the faces the Relief brush painted, the only ones a texture is pressed into, as `supports.painted` writes a set of faces (ADR 0318); absent while none are painted, and in older files |
 | `objects[].hollow.built` | the shell standing on the model, or `null` for a solid one |
+| `objects[].lift_mm` | how high over its raft the model was asked to stand, mm, which an orient onto supports lifts it by in place of the profile's (ADR 0507); absent when none was asked, and in older files |
 | `objects[].hollow.drilled` | `{ made_of, cavity }` for its `drilled.mesh`: the SHA-256, as hex, of the mesh it was cut out of and of its cuts, and which of its faces bound the cavity (ADR 0506); absent where none was kept and in older files; the command line keeps the one it read and makes none |
 | `objects[].hollow.built.wall.open_toward` | the way to the plate its floor was opened toward (ADR 0313); absent for a closed shell, and in older files |
 

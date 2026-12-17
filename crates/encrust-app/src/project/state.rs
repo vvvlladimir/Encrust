@@ -167,6 +167,7 @@ fn object_state(scene: &Scene, object: &SceneObject) -> ObjectState {
         plugs_laid: object.plugs_laid.clone(),
         relief_painted: object.relief_painted.clone(),
         shown_painted: object.shown_painted.clone(),
+        lift_mm: object.lift_mm,
         own_supports: object
             .own
             .supports
@@ -340,6 +341,7 @@ pub(super) fn restore_objects(
         object.made_on = MadeOn::read(state.supports.made_on.as_ref(), &object.supports);
         object.relief_painted = state.relief_painted;
         object.shown_painted = state.shown_painted;
+        object.lift_mm = state.lift_mm;
         object.own = own;
     }
     link_plugs(scene, plugs)

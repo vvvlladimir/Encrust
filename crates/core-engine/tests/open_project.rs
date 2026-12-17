@@ -73,6 +73,7 @@ fn object(name: &str, mesh: &Mesh, transform: Transform) -> ObjectState {
         plugs_laid: None,
         relief_painted: Region::default(),
         shown_painted: Region::default(),
+        lift_mm: None,
     }
 }
 

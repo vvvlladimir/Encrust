@@ -276,7 +276,7 @@ pub(crate) fn ranked_poses(
     let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
     let plan = lifted(
         orient_plan_of(document, state)?.unwrap_or_else(default_plan),
-        asked.lift_mm,
+        asked.lift_mm.or(state.lift_mm),
     );
     let z_lift_mm = plan.placing().z_lift_mm;
     let volume = &printer.build_volume;

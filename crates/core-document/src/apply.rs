@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use core_edit::{Edit, ObjectId};
 use core_engine::project::hollow_of;
 use core_geometry::{Mesh, Scalar, Transform, Vec3};
@@ -15,7 +17,7 @@ use crate::line_cut::{LineAsked, apply_cut_along};
 use crate::orient::{OrientAsked, apply_orient};
 use crate::parts::{PartsAsked, apply_parts};
 use crate::piece::Role;
-use crate::placement::{moved, sized_to, turned_to};
+use crate::placement::{lifted_to, moved, sized_to, turned_to};
 use crate::plate_contents::{delete, duplicate, mirrored};
 use crate::relief::{ReliefAsked, apply_relief};
 use crate::repair::{HandMended, MendAsked, apply_mend, apply_repair};
@@ -318,6 +320,7 @@ pub fn apply(
             let asked = OrientAsked::of(edit).ok_or(ApplyError::NoObject(object))?;
             apply_orient(document, object, &asked, cancel)
         }
+        Edit::Lift { object, lift_mm } => lift(document, object, lift_mm, cancel),
         Edit::Move { object, .. }
         | Edit::Rotate { object, .. }
         | Edit::Scale { object, .. }
@@ -343,6 +346,24 @@ fn apply_placement(
         Edit::Mirror { axis, .. } => Ok(mirrored(transform, mesh, axis)),
         _ => Ok(transform),
     })
+}
+
+/// Stands object `id` `lift_mm` over its raft and keeps that as the lift asked for, as the
+/// window's Lift row does; nought forgets it.
+fn lift(
+    document: &mut Document,
+    id: ObjectId,
+    lift_mm: Scalar,
+    cancel: Cancel<'_>,
+) -> Result<Applied, ApplyError> {
+    let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
+    let raft_mm = state.supports.raft_lift_mm;
+    let source = Arc::clone(&meshes.source);
+    let applied = place(document, id, cancel, |transform, _| {
+        Ok(lifted_to(transform, &source, raft_mm, lift_mm).unwrap_or(transform))
+    })?;
+    document.set_lift(id, (lift_mm > 0.0).then_some(lift_mm));
+    Ok(applied)
 }
 
 /// Sets the transform of `id` to what `to` makes of it and the object's own mesh.

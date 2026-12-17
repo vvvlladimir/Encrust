@@ -422,6 +422,10 @@ pub struct ObjectState {
     /// what it reads off the shape (ADR 0410). A file without it reads as a model with none.
     #[serde(default, skip_serializing_if = "Region::is_empty")]
     pub shown_painted: Region,
+    /// How high over its raft the model was asked to stand, mm: what an orient onto supports
+    /// lifts it by in place of the profile's (ADR 0507). A file without it asks none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lift_mm: Option<Scalar>,
 }
 
 impl ObjectState {

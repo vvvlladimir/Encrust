@@ -167,6 +167,7 @@ pub(super) fn object(index: usize) -> ObjectState {
         plugs_laid: None,
         relief_painted: marked(&[0]),
         shown_painted: marked(&[1, 2]),
+        lift_mm: (index == 0).then_some(2.5),
     }
 }
 
@@ -214,6 +215,11 @@ fn a_plate_comes_back_as_it_was_saved() {
     assert_eq!(
         object.hollow.channels,
         saved.manifest.objects[0].hollow.channels
+    );
+    assert_eq!(object.lift_mm, Some(2.5), "the lift asked for it");
+    assert_eq!(
+        back.manifest.objects[1].lift_mm, None,
+        "and none for the other"
     );
     assert_eq!(back.manifest.slicing.format, OutputFormat::Ctb5);
     assert_eq!(back.manifest.hollow.mode, HollowMode::External);

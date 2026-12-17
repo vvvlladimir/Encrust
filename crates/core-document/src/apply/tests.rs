@@ -245,6 +245,32 @@ fn a_cube_moved_by_five_millimetres_stands_five_further_along_x() {
 }
 
 #[test]
+fn a_cube_lifted_four_millimetres_stands_there_and_keeps_the_lift_till_lifted_to_nought() {
+    let mut document = Document::from_project(cube());
+    let lift = |lift_mm| Edit::Lift {
+        object: CUBE,
+        lift_mm,
+    };
+    apply(&mut document, &lift(4.0), Cancel::never()).expect("a cube lifts");
+    let bottom = standing(&document)
+        .aabb()
+        .expect("the cube has faces")
+        .mins
+        .z;
+    assert!(
+        (bottom - 4.0).abs() < 1e-4,
+        "its bottom at 4 mm, got {bottom}"
+    );
+    assert_eq!(
+        document.object(CUBE).expect("the cube").0.lift_mm,
+        Some(4.0)
+    );
+
+    apply(&mut document, &lift(0.0), Cancel::never()).expect("a cube stands down");
+    assert_eq!(document.object(CUBE).expect("the cube").0.lift_mm, None);
+}
+
+#[test]
 fn a_cube_turned_a_quarter_about_x_is_still_a_cube_standing_on_the_plate() {
     let mut document = Document::from_project(cube());
 

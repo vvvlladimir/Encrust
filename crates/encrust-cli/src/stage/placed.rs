@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use anyhow::{Context, Result, anyhow};
-use core_document::{ApplyError, Report, area_of, degrees_of, euler_degrees, landing_mm, lift_by};
+use core_document::{ApplyError, Report, area_of, degrees_of, euler_degrees, landing_mm};
 use core_edit::{Edit, ObjectId, OrientAim};
 use core_geometry::{Quat, Vec2, Vec3, drop_to_plate};
 use printer_profiles::{Catalogue, PrinterProfile};
@@ -157,12 +157,9 @@ fn stand_at(staging: &mut Staging, object: ObjectId, position: Vec2, watch: &Wat
     Ok(())
 }
 
-/// Stands the object `lift_mm` over its raft, as the window's Lift row does.
+/// Stands the object `lift_mm` over its raft and keeps the lift, as the window's Lift row does.
 fn lift(staging: &mut Staging, object: ObjectId, lift_mm: f32, watch: &Watch) -> Result<()> {
-    let bounds =
-        (staging.mesh(object).and_then(|mesh| mesh.aabb())).context("mesh has no vertices")?;
-    let by_mm = lift_by(&bounds, staging.raft_lift_mm(object), lift_mm);
-    let edit = Edit::Move { object, by_mm };
+    let edit = Edit::Lift { object, lift_mm };
     staging.apply(&edit, object, watch.stop).map_err(said)?;
     Ok(())
 }

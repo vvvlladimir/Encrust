@@ -592,6 +592,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0504](0504-plugs-off-leaves-new-holes-bare.md) | A switch leaves the holes drilled while it is off without a plug | Proposed |
 | [0505](0505-project-meshes-are-packed-by-meshoptimizers-codec.md) | Pack a project's meshes with meshoptimizer's codec | Proposed |
 | [0506](0506-a-project-keeps-its-models-drilled.md) | Keep each model with its holes taken out in the project, as a cache | Proposed |
+| [0507](0507-a-project-keeps-the-lift-asked.md) | Keep the lift asked for a model in the project, and lift by one edit | Proposed |
 
 ### Replaced outright
 

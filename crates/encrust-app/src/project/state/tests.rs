@@ -641,3 +641,15 @@ fn a_plate_reopens_with_the_ids_its_file_keeps_and_new_models_go_above_them() {
         "{added:?} after {kept:?}"
     );
 }
+
+#[test]
+fn a_lift_typed_for_a_model_comes_back_with_it() {
+    let mut saved = bench();
+    saved.scene.objects_mut()[0].lift_to(3.0);
+    let back = round_trip(&saved);
+    assert_eq!(
+        back.scene.objects()[0].lift_mm,
+        Some(3.0),
+        "auto-orient's lift"
+    );
+}

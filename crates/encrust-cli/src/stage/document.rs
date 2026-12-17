@@ -169,11 +169,6 @@ impl Staging {
             .collect()
     }
 
-    /// How high object `id`'s raft lifts it, mm; nought off a raft or off the plate.
-    pub(crate) fn raft_lift_mm(&self, id: ObjectId) -> f32 {
-        (self.document.object(id)).map_or(0.0, |(state, _)| state.supports.raft_lift_mm)
-    }
-
     /// `points` in object `id`'s own frame, carried onto the plate where it stands now.
     pub(crate) fn carried(&self, id: ObjectId, points: &[Vec3]) -> Vec<Vec3> {
         let matrix = self.transform(id).to_matrix();

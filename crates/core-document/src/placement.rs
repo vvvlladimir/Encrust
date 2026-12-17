@@ -20,6 +20,18 @@ pub fn lift_by(bounds: &Aabb, raft_lift_mm: Scalar, lift_mm: Scalar) -> Vec3 {
     Vec3::new(0.0, 0.0, lift_mm - (bounds.mins.z - raft_lift_mm))
 }
 
+/// `transform` moved up or down so `mesh`, the object's source as the window measures it, stands
+/// `lift_mm` over the raft it stands `raft_lift_mm` above; `None` for a mesh with no vertices.
+pub fn lifted_to(
+    transform: Transform,
+    mesh: &Mesh,
+    raft_lift_mm: Scalar,
+    lift_mm: Scalar,
+) -> Option<Transform> {
+    let bounds = transform_mesh(mesh, transform).aabb()?;
+    Some(moved(transform, lift_by(&bounds, raft_lift_mm, lift_mm)))
+}
+
 /// `transform` with its translation moved by `by_mm`.
 pub fn moved(transform: Transform, by_mm: Vec3) -> Transform {
     Transform {
