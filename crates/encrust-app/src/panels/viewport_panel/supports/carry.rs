@@ -9,7 +9,7 @@ use printer_profiles::SupportProfile;
 
 use crate::camera::OrbitCamera;
 use crate::panels::Window;
-use crate::pick::ray_through;
+use crate::pick::crossing;
 use crate::render::{Ghost, GhostShape};
 use crate::scene::{ObjectId, SceneObject};
 use crate::state::{Doc, Tools};
@@ -19,10 +19,6 @@ use crate::viewport_input::Pointer;
 use crate::workspace::Tool;
 
 use super::super::picking::{Aimed, grab_under_cursor, surface_under};
-
-/// A ray flatter than this against the drag's plane, as the cosine between them, has no
-/// crossing worth using: the part would shoot off to the horizon.
-const PLANE_GRAZE: f32 = 0.05;
 
 /// The frozen trees of one object a carry moves, each with its index.
 type Moved = Vec<(usize, SupportTree)>;
@@ -178,23 +174,6 @@ fn on_drag_plane(
         (camera.sight_to(through) - through).normalize_or_zero()
     };
     crossing(camera, viewport, cursor, through, normal)
-}
-
-/// Where the cursor's ray crosses the plane through `through` square to `normal`, or `None`
-/// when it runs too nearly along it.
-fn crossing(
-    camera: &OrbitCamera,
-    viewport: egui::Rect,
-    cursor: egui::Pos2,
-    through: Vec3,
-    normal: Vec3,
-) -> Option<Vec3> {
-    let ray = ray_through(camera, viewport, cursor)?;
-    let facing = ray.direction.dot(normal);
-    if facing.abs() < PLANE_GRAZE {
-        return None;
-    }
-    Some(ray.at((through - ray.origin).dot(normal) / facing))
 }
 
 /// Carries what is held `target` from where the drag began: drawn there whatever the model

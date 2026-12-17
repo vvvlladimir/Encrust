@@ -100,10 +100,10 @@ selection and a point on the cut for a Keep solid blocker (`pick_material`).
 ## The gizmo
 
 `transform-gizmo-egui` draws the handles with egui shapes after the wgpu callback and with
-no depth test, so they are never hidden inside the model. It is two of the crate's gizmos on one
-pivot, the arrows longer than the rings, since the crate draws both at one size; where
-both catch a press the arrow wins, and while one is dragged the other is not drawn. There is
-no view ring. Shift keeps a drag to 1 mm and 15° steps, and the rings show the steps as ticks.
+no depth test, so they are never hidden inside the model. Three of its gizmos share a pivot:
+arrows, the circle, shorter rings, and no view ring. It only draws the circle, whose drag is
+ours: on the plate's level through the pivot or, in a flat view, upright facing the camera. A
+press goes to the circle, an arrow, then a ring; the others hide during a drag. Shift keeps 1 mm and 15° steps, ticked on the rings.
 A drag shows its amount by the cursor and, for a move, a dot where the pivot started and the
 arrow's line through it (`gizmo_drag.rs`); the size labels step off the rings' disc. The bounds brackets are egui shapes too, cut into
 pieces and each tested with a ray from the eye through the `Bvh`, so the model hides them. `gizmo.rs` is the only module

@@ -27,6 +27,27 @@ pub fn ray_through(camera: &OrbitCamera, viewport: egui::Rect, cursor: egui::Pos
     Some(Ray::new(near, far - near))
 }
 
+/// A ray flatter than this against a drag's plane, as the cosine between them, has no
+/// crossing worth using: what is held would shoot off to the horizon.
+const PLANE_GRAZE: f32 = 0.05;
+
+/// Where the cursor's ray crosses the plane through `through` square to `normal`, or `None`
+/// when it runs too nearly along it.
+pub fn crossing(
+    camera: &OrbitCamera,
+    viewport: egui::Rect,
+    cursor: egui::Pos2,
+    through: Vec3,
+    normal: Vec3,
+) -> Option<Vec3> {
+    let ray = ray_through(camera, viewport, cursor)?;
+    let facing = ray.direction.dot(normal);
+    if facing.abs() < PLANE_GRAZE {
+        return None;
+    }
+    Some(ray.at((through - ray.origin).dot(normal) / facing))
+}
+
 fn unproject(inverse_view_projection: &Mat4, clip: Vec3) -> Option<Vec3> {
     let point = *inverse_view_projection * clip.extend(1.0);
     (point.w.abs() > Scalar::EPSILON).then(|| point.truncate() / point.w)

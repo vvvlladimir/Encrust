@@ -190,6 +190,8 @@ fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, poin
     }
     if shows_gizmo(window) {
         show_gizmo(ui, window, rect);
+    } else {
+        put_gizmo_away(window);
     }
     if *window.tool == Tool::Measure {
         draw_measure(ui, window, rect);
@@ -315,11 +317,30 @@ fn picked_pivots(window: &Window) -> Vec<core_geometry::Transform> {
     picked.map(|object| object.pivot()).collect()
 }
 
+/// A move of the handles is under way.
+fn moving(window: &Window) -> bool {
+    matches!(
+        window.view.gizmo.drag(),
+        Some(crate::gizmo::GizmoDrag::Move { .. })
+    )
+}
+
+/// Lets go of the handles on a frame they are not shown, setting down what a move left
+/// beside the plate as a release would.
+fn put_gizmo_away(window: &mut Window) {
+    let was_moving = moving(window);
+    window.view.gizmo.put_away();
+    if was_moving {
+        overview::set_down(window);
+    }
+}
+
 /// Draws the handles over the selected objects and writes back what the user dragged.
 fn show_gizmo(ui: &egui::Ui, window: &mut Window, viewport: egui::Rect) {
     let picked: Vec<ObjectId> = window.doc.scene.selection().to_vec();
     let pivots = picked_pivots(window);
     if pivots.is_empty() {
+        put_gizmo_away(window);
         return;
     }
 
@@ -333,12 +354,6 @@ fn show_gizmo(ui: &egui::Ui, window: &mut Window, viewport: egui::Rect) {
             .max_rect(viewport),
     );
     over_viewport.set_clip_rect(viewport.intersect(ui.clip_rect()));
-    let moving = |window: &Window| {
-        matches!(
-            window.view.gizmo.drag(),
-            Some(crate::gizmo::GizmoDrag::Move { .. })
-        )
-    };
     let was_moving = moving(window);
     let moved = window
         .view
