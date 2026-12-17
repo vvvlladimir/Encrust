@@ -1,3 +1,5 @@
+mod superseded;
+
 use crate::scene::fixtures::drained;
 use std::sync::Arc;
 

@@ -11,7 +11,7 @@ use crate::status::Status;
 use core_edit::defaults::arrange_clearance_mm;
 
 /// Lays the plugs a worker has cut into the edit that asked for them; answers whether any is
-/// still being cut.
+/// still being cut or waits to start, so frames go on until it has.
 pub fn land_ended(doc: &mut Doc, drain: &mut DrainTool, status: &mut Status) -> bool {
     let area = plug_area(&doc.plate);
     for ended in drain.plugs_to_land(&doc.drilling) {
@@ -19,7 +19,7 @@ pub fn land_ended(doc: &mut Doc, drain: &mut DrainTool, status: &mut Status) -> 
             DrainTool::land_plugs(scene, &ended, area, status);
         });
     }
-    drain.laying_plugs()
+    drain.laying_plugs() || !drain.waiting.is_empty()
 }
 
 /// Where plugs are laid: the usable area of `plate`, as every placing takes it.

@@ -1,46 +1,12 @@
-use crate::scene::fixtures::drained;
-use core_geometry::{Bvh, Transform, Vec3, cuboid, diagnose, signed_volume};
+use core_geometry::{Vec3, cuboid, signed_volume};
 use core_volume::HoleSize;
 
+use super::fixtures::{a_block_drilled_by, settle};
 use super::*;
-use crate::scene::{ImportSummary, Imported};
 
 /// A 10 mm block with a 3 mm hole 5 mm down into the middle of its top.
 fn a_drilled_block() -> (Scene, ObjectId) {
     a_block_drilled_by(HoleSize::round(3.0, 5.0, 1.0))
-}
-
-fn a_block_drilled_by(size: HoleSize) -> (Scene, ObjectId) {
-    let mesh = cuboid(Vec3::ZERO, Vec3::splat(10.0));
-    let mut scene = Scene::default();
-    let id = scene.insert(Imported::new(
-        "block".to_owned(),
-        Arc::new(mesh.clone()),
-        Transform::default(),
-        ImportSummary::made(diagnose(&mesh)),
-    ));
-    let object = scene.get_mut(id).expect("the block is on the plate");
-    let bvh = Bvh::build(&mesh);
-    let at = Vec3::new(5.0, 5.0, 10.0);
-    drained(
-        &mut object.hollow,
-        (&mesh, &bvh, Transform::default()),
-        (at, Vec3::Z),
-        size,
-    );
-    (scene, id)
-}
-
-/// Runs frames until no cut is being taken out, as the frames after an edit do.
-fn settle(drilling: &mut Drilling, scene: &mut Scene, status: &mut Status) {
-    for _ in 0..10_000 {
-        drilling.start(scene, true);
-        if !drilling.poll(scene, status) {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(1));
-    }
-    panic!("the cuts were still being taken out after ten seconds");
 }
 
 #[test]
@@ -165,4 +131,30 @@ fn a_run_reading_a_mesh_of_its_own_moves_the_bar() {
     let (step, share) = least_along(std::iter::once((Some(own), &read))).expect("one run");
     assert_eq!(step, Step::Reading);
     assert!((share - 0.3).abs() < 1e-6, "expected 0.3, got {share}");
+}
+
+#[test]
+fn a_run_for_holes_since_changed_is_stopped_and_its_end_dropped_even_after_an_undo() {
+    let (mut scene, id) = a_drilled_block();
+    let mut drilling = Drilling::default();
+    drilling.start(&scene, true);
+    let object = scene.get_mut(id).expect("the block");
+    let before = object.hollow.clone();
+    object.hollow.clear_drains();
+    drilling.start(&scene, true);
+    assert!(
+        drilling.runs.iter().all(|run| run.superseded),
+        "the run for the hole taken back is asked to stop"
+    );
+
+    scene.get_mut(id).expect("the block").hollow = before;
+    let mut status = Status::default();
+    settle(&mut drilling, &mut scene, &mut status);
+    assert_eq!(status, Status::Idle, "a run stopped is no refusal");
+    let object = scene.get(id).expect("the block");
+    let volume = signed_volume(object.printed());
+    assert!(
+        volume < 1000.0 - 30.0,
+        "the hole put back is taken out by a run of its own, got {volume} of 1000 mm3"
+    );
 }

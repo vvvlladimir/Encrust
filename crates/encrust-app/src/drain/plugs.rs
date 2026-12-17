@@ -24,8 +24,8 @@ pub struct Laying {
     wanted: PlugsLaid,
     /// For each hole wanted, the hole laid before whose plug still holds and is kept.
     kept: Vec<Option<usize>>,
-    /// The model asks for other plugs now: these are thrown away when they land, and the
-    /// next cut starts then rather than beside this one, which cannot be stopped.
+    /// The model asks for other plugs now: the cut is asked to stop at its next step and thrown
+    /// away when it ends, even after an undo, and the next cut starts then, not beside it.
     stale: bool,
     /// The number of the edit that asked for them, `History::next_edit` when they started.
     asked_by: u64,
@@ -112,7 +112,7 @@ impl DrainTool {
         }
     }
 
-    /// Marks stale a cut, and drops a cut held or waiting, for what its model no longer asks, as
+    /// Stops a cut, and drops a cut held or waiting, for what its model no longer asks, as
     /// after an undo, or from a mesh since replaced: none of them is laid.
     fn drop_what_no_model_asks(&mut self, scene: &Scene, due: &[(ObjectId, PlugsLaid, bool)]) {
         let asked = |model: ObjectId, wanted: &PlugsLaid| {
@@ -124,8 +124,11 @@ impl DrainTool {
                 .is_some_and(|object| mesh.as_ptr() == Arc::as_ptr(&object.mesh));
             same_mesh && asked(model, wanted)
         };
-        for laying in &mut self.laying {
-            laying.stale = !stands(laying.model, &laying.mesh, &laying.wanted);
+        for laying in self.laying.iter_mut().filter(|laying| !laying.stale) {
+            if !stands(laying.model, &laying.mesh, &laying.wanted) {
+                laying.stale = true;
+                laying.job.give_up();
+            }
         }
         self.held
             .retain(|held| stands(held.model, &held.mesh, &held.wanted));

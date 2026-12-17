@@ -245,7 +245,9 @@ Part of [what Encrust can do](../features.md).
 - A hole or a channel cuts only the model it was made in and the raft under it, which the
   viewport shows open as they print, and never a support tree: a model set down in another's
   hole is printed whole. The cut is made for real in the
-  background a moment after each change; a model that cannot be read as a solid, even
+  background a moment after each change, and a change while one is under way stops it at its
+  next step and starts over with every hole, plugs too, so holes can be clicked one after
+  another without waiting; a model that cannot be read as a solid, even
   mended, keeps an approximate cut that also reaches what stands in it, and the window
   says so.
 - A hole or a channel is **round** or a **polygon** of 3 to 12 sides that you can turn about
