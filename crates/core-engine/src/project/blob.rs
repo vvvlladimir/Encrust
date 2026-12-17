@@ -1,80 +1,124 @@
-//! A mesh as bytes inside a project file. Not STL: painted `core_supports::Region` patches are face
-//! indices, so faces must keep their order.
+//! A mesh as bytes inside a project file, packed by meshoptimizer's codec (ADR 0505); a file
+//! written before it holds them raw. Faces keep their order and their corners exactly.
 
 use core_geometry::{Mesh, Vec3};
+use meshoptimizer_rs::Workspace;
+use meshoptimizer_rs::codec::{
+    IndexEncoding, VertexEncoding, decode_index_sequence, decode_vertex_buffer,
+    encode_index_sequence, encode_vertex_buffer,
+};
 
 use crate::project::ProjectError;
 
-const MAGIC: [u8; 4] = *b"ENCM";
-const HEADER: usize = 12;
+mod raw;
+
+const PACKED: [u8; 4] = *b"ENCP";
+/// Magic, vertex count, face count, length of the packed vertices.
+const HEADER: usize = 16;
+const VERTEX_BYTES: usize = 12;
+const INDEX_BYTES: usize = 4;
+/// What a reader's workspace may hold, the codec's default; a mesh whose vertices or indices
+/// pass half of it is written raw.
+const MOST_UNPACKED_BYTES: usize = 1 << 30;
 
 pub fn write(mesh: &Mesh) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(HEADER + mesh.vertices.len() * 12 + mesh.faces.len() * 12);
-    bytes.extend_from_slice(&MAGIC);
-    bytes.extend_from_slice(&(mesh.vertices.len() as u32).to_le_bytes());
-    bytes.extend_from_slice(&(mesh.faces.len() as u32).to_le_bytes());
-    for vertex in &mesh.vertices {
-        for axis in [vertex.x, vertex.y, vertex.z] {
-            bytes.extend_from_slice(&axis.to_le_bytes());
-        }
+    packed(mesh).unwrap_or_else(|| raw::write(mesh))
+}
+
+/// `mesh` packed, or `None` where it is too large for a reader to unpack.
+fn packed(mesh: &Mesh) -> Option<Vec<u8>> {
+    let count = mesh.vertices.len();
+    let indices: Vec<u32> = mesh.faces.iter().flatten().copied().collect();
+    let largest = (count * VERTEX_BYTES).max(indices.len() * INDEX_BYTES);
+    if largest > MOST_UNPACKED_BYTES / 2 {
+        return None;
     }
-    for face in &mesh.faces {
-        for index in face {
-            bytes.extend_from_slice(&index.to_le_bytes());
-        }
+    let vertices: Vec<u8> = (mesh.vertices.iter())
+        .flat_map(|vertex| [vertex.x, vertex.y, vertex.z])
+        .flat_map(f32::to_le_bytes)
+        .collect();
+    let mut workspace = Workspace::default();
+    let vertices = encode_vertex_buffer(
+        &vertices,
+        count,
+        VERTEX_BYTES,
+        VertexEncoding::DEFAULT,
+        &mut workspace,
+    )
+    .ok()?;
+    let indices = encode_index_sequence(&indices, IndexEncoding::DEFAULT, &mut workspace).ok()?;
+    if !plausible(count, mesh.faces.len(), vertices.len(), indices.len()) {
+        return None;
     }
-    bytes
+    let mut bytes = Vec::with_capacity(HEADER + vertices.len() + indices.len());
+    bytes.extend_from_slice(&PACKED);
+    for number in [count, mesh.faces.len(), vertices.len()] {
+        bytes.extend_from_slice(&(number as u32).to_le_bytes());
+    }
+    bytes.extend_from_slice(&vertices);
+    bytes.extend_from_slice(&indices);
+    Some(bytes)
 }
 
 pub fn read(name: &str, bytes: &[u8]) -> Result<Mesh, ProjectError> {
     let bad = || ProjectError::BadMesh {
         name: name.to_owned(),
     };
-    if bytes.len() < HEADER || bytes[..4] != MAGIC {
-        return Err(bad());
+    let mesh = match bytes.get(..4) {
+        Some(magic) if magic == PACKED => unpacked(bytes),
+        Some(magic) if magic == raw::MAGIC => raw::read(bytes),
+        _ => None,
     }
-    let vertices = u32_at(bytes, 4) as usize;
-    let faces = u32_at(bytes, 8) as usize;
-    if bytes.len() != HEADER + vertices * 12 + faces * 12 {
-        return Err(bad());
-    }
-
-    let mesh = Mesh::new(
-        (0..vertices)
-            .map(|i| {
-                let at = HEADER + i * 12;
-                Vec3::new(
-                    f32_at(bytes, at),
-                    f32_at(bytes, at + 4),
-                    f32_at(bytes, at + 8),
-                )
-            })
-            .collect(),
-        (0..faces)
-            .map(|i| {
-                let at = HEADER + vertices * 12 + i * 12;
-                [
-                    u32_at(bytes, at),
-                    u32_at(bytes, at + 4),
-                    u32_at(bytes, at + 8),
-                ]
-            })
-            .collect(),
-    );
-
-    let limit = vertices as u32;
+    .ok_or_else(bad)?;
+    let limit = mesh.vertices.len() as u32;
     if mesh.faces.iter().flatten().any(|index| *index >= limit) {
         return Err(bad());
     }
     Ok(mesh)
 }
 
-fn u32_at(bytes: &[u8], at: usize) -> u32 {
-    u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+/// Whether a header's counts fit the bytes behind them, so nothing is unpacked for a count alone:
+/// an index packs into a byte at least, a vertex into no less than 1/128 of one (ADR 0505).
+fn plausible(vertices: usize, faces: usize, vertex_bytes: usize, index_bytes: usize) -> bool {
+    let indices = faces.saturating_mul(3);
+    indices <= index_bytes && vertices <= indices.saturating_add(vertex_bytes.saturating_mul(128))
 }
 
-fn f32_at(bytes: &[u8], at: usize) -> f32 {
-    f32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
+/// The mesh packed in `bytes`, or `None` where they do not hold one.
+fn unpacked(bytes: &[u8]) -> Option<Mesh> {
+    let vertices = u32_at(bytes, 4)? as usize;
+    let faces = u32_at(bytes, 8)? as usize;
+    let packed_vertices = u32_at(bytes, 12)? as usize;
+    let (vertex_bytes, index_bytes) = bytes.get(HEADER..)?.split_at_checked(packed_vertices)?;
+    if !plausible(vertices, faces, vertex_bytes.len(), index_bytes.len()) {
+        return None;
+    }
+    let mut workspace = Workspace::default();
+    let vertex_bytes =
+        decode_vertex_buffer(vertices, VERTEX_BYTES, vertex_bytes, &mut workspace).ok()?;
+    let indices = faces.checked_mul(3)?;
+    let index_bytes =
+        decode_index_sequence(indices, INDEX_BYTES, index_bytes, &mut workspace).ok()?;
+    let (floats, _) = vertex_bytes.as_chunks::<4>();
+    let floats: Vec<f32> = floats.iter().copied().map(f32_of).collect();
+    let (indices, _) = index_bytes.as_chunks::<4>();
+    let indices: Vec<u32> = indices.iter().copied().map(u32::from_le_bytes).collect();
+    let (corners, _) = indices.as_chunks::<3>();
+    Some(Mesh::new(
+        (floats.as_chunks::<3>().0.iter())
+            .map(|&[x, y, z]| Vec3::new(x, y, z))
+            .collect(),
+        corners.to_vec(),
+    ))
+}
+
+fn u32_at(bytes: &[u8], at: usize) -> Option<u32> {
+    let four = bytes.get(at..at.checked_add(4)?)?;
+    four.try_into().ok().map(u32::from_le_bytes)
+}
+
+fn f32_of(four: [u8; 4]) -> f32 {
+    f32::from_le_bytes(four)
 }
 
 #[cfg(test)]
@@ -101,6 +145,78 @@ mod tests {
             back, mesh,
             "a face index is what a painted patch is stored as"
         );
+    }
+
+    #[test]
+    fn a_mesh_written_raw_before_packing_reads_the_same() {
+        let mesh = tetrahedron();
+        let bytes = raw::write(&mesh);
+        assert_eq!(bytes[..4], raw::MAGIC, "the old layout");
+        let back = read("models/0.mesh", &bytes).expect("an older project's mesh reads");
+        assert_eq!(back, mesh);
+    }
+
+    #[test]
+    fn a_truncated_raw_blob_is_refused() {
+        let bytes = raw::write(&tetrahedron());
+        let error =
+            read("models/0.mesh", &bytes[..bytes.len() - 4]).expect_err("the body is short");
+        assert!(matches!(error, ProjectError::BadMesh { .. }));
+    }
+
+    #[test]
+    fn a_packed_blob_claiming_more_faces_than_it_holds_is_refused() {
+        let mut bytes = write(&tetrahedron());
+        bytes[8..12].copy_from_slice(&u32::MAX.to_le_bytes());
+        let error = read("models/0.mesh", &bytes).expect_err("four billion faces are not there");
+        assert!(matches!(error, ProjectError::BadMesh { .. }));
+    }
+
+    #[test]
+    fn a_mesh_is_written_packed() {
+        let bytes = write(&tetrahedron());
+        assert_eq!(bytes[..4], PACKED, "a mesh this small is packed");
+    }
+
+    #[test]
+    fn a_ball_comes_back_bit_for_bit_with_every_corner_where_it_was() {
+        let mut ball = core_geometry::ball(Vec3::new(0.1, -7.3, 2.9), 12.345, 40, 64);
+        for (index, face) in ball.faces.iter_mut().enumerate() {
+            face.rotate_left(index % 3);
+        }
+        let back = read("models/0.mesh", &write(&ball)).expect("a packed ball reads");
+        assert_eq!(
+            back.faces, ball.faces,
+            "each face, its corners in their order"
+        );
+        let bits = |mesh: &Mesh| -> Vec<[u32; 3]> {
+            let bits = |vertex: &Vec3| [vertex.x.to_bits(), vertex.y.to_bits(), vertex.z.to_bits()];
+            mesh.vertices.iter().map(bits).collect()
+        };
+        assert_eq!(bits(&back), bits(&ball), "every coordinate to the bit");
+    }
+
+    #[test]
+    fn a_header_counting_more_vertices_than_its_bytes_could_hold_is_refused() {
+        let mut bytes = write(&tetrahedron());
+        bytes[4..8].copy_from_slice(&50_000_000_u32.to_le_bytes());
+        let error =
+            read("models/0.mesh", &bytes).expect_err("fifty million vertices in a few bytes");
+        assert!(matches!(error, ProjectError::BadMesh { .. }));
+    }
+
+    #[test]
+    fn the_densest_mesh_the_codec_packs_still_reads() {
+        // A million equal vertices and no face pack at some 85 vertices a byte.
+        let loose = Mesh::new(vec![Vec3::ZERO; 1_000_000], Vec::new());
+        let bytes = write(&loose);
+        assert_eq!(
+            bytes[..4],
+            PACKED,
+            "packed, its counts within what a reader allows"
+        );
+        let back = read("models/0.mesh", &bytes).expect("what was just written reads");
+        assert_eq!(back.vertices.len(), 1_000_000);
     }
 
     #[test]

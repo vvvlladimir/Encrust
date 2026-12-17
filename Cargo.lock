@@ -1078,6 +1078,7 @@ dependencies = [
  "criterion",
  "format-chitu",
  "jiff",
+ "meshoptimizer-rs",
  "printer-profiles",
  "rayon",
  "serde",

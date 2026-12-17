@@ -129,6 +129,20 @@ front. The command line asks for `--printer` or `--resin` instead, and a browser
 ## A mesh blob
 
 ```
+"ENCP"            4 bytes
+vertex count      u32 le
+face count        u32 le
+packed length     u32 le, of the vertices
+vertices          meshoptimizer's vertex codec, 12-byte vertices of f32 le x3
+indices           meshoptimizer's index-sequence codec, u32
+```
+
+A reader refuses a packed blob whose counts outrun its bytes rather than unpack for a count
+alone: more indices than packed index bytes, or more vertices than three a face and 128 a
+packed vertex byte. A mesh whose vertices or indices unpack past 512 MB is written raw, as
+every file before ADR 0505 holds it, and both are read:
+
+```
 "ENCM"          4 bytes
 vertex count    u32 le
 face count      u32 le
@@ -138,7 +152,8 @@ faces           u32 le x3, per face
 
 Not STL, and not re-welded on load. A painted patch is a set of **face indices**
 (`core_supports::Region`, ADR 0092), so a format that renumbered or dropped a face would
-move every patch on the model. The index buffer is written as it stands.
+move every patch on the model. The index buffer is written as it stands: the sequence codec
+keeps each face's corners in order, which the triangle codec does not.
 
 ## What is not in the file
 

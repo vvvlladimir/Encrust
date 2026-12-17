@@ -590,6 +590,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0502](0502-the-meeting-search-asks-only-what-changed.md) | Ask the meeting search only what changed, a place at a time, on half the cores | Proposed |
 | [0503](0503-supports-drawn-whole-as-tips-or-as-contacts.md) | Draw the supports whole, as their tips or as their contacts, and tips from under the plate | Proposed |
 | [0504](0504-plugs-off-leaves-new-holes-bare.md) | A switch leaves the holes drilled while it is off without a plug | Proposed |
+| [0505](0505-project-meshes-are-packed-by-meshoptimizers-codec.md) | Pack a project's meshes with meshoptimizer's codec | Proposed |
 
 ### Replaced outright
 
