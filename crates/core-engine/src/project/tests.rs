@@ -68,6 +68,7 @@ pub(super) fn project(objects: usize) -> Project {
             .map(|_| ModelMeshes {
                 source: Arc::new(mesh.clone()),
                 shell: Some(Arc::new(mesh.clone())),
+                drilled: None,
             })
             .collect(),
         preview: Some(b"a picture of the plate".to_vec()),
@@ -149,6 +150,7 @@ pub(super) fn object(index: usize) -> ObjectState {
                     Vec3::new(0.0, 0.25, 1.5),
                 )),
             }),
+            drilled: None,
         },
         own_hollow: None,
         own_drain: (index == 1).then_some(OwnDrain { plug_gap_mm: 0.3 }),
@@ -176,7 +178,7 @@ fn marked(faces: &[usize]) -> Region {
     region
 }
 
-fn round_trip(project: &Project) -> Project {
+pub(super) fn round_trip(project: &Project) -> Project {
     let mut bytes = Cursor::new(Vec::new());
     write_to(&mut bytes, project).expect("a project in memory writes");
     bytes.set_position(0);

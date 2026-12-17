@@ -1,3 +1,5 @@
+mod drilled;
+
 use std::io::Cursor;
 
 use core_geometry::{Mesh, Quat, Transform, Vec3, diagnose};

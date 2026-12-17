@@ -15,13 +15,16 @@ project.json            the manifest, UTF-8
 preview.png             the plate as a grey and alpha picture, 480 x 320, stored
 models/0/source.mesh    the first object as it was imported and repaired
 models/0/shell.mesh     the shell hollowing built from it, if it was hollowed
+models/0/drilled.mesh   what prints, its holes and channels taken out, if the window had it
 models/1/source.mesh    the second object
 ...
 ```
 
 `models/<n>/` matches `objects[n]` of the manifest, by position. A `shell.mesh` is written
 when and only when that object's `hollow.built` is there, and a file whose manifest names
-a mesh the archive does not have is refused. `preview.png` is the start page's picture of
+a mesh the archive does not have is refused. A `drilled.mesh` is a cache: written beside
+`hollow.drilled`, and a missing or damaged one, or one whose `made_of` is not the model's,
+is cut again on opening rather than refused (ADR 0506). `preview.png` is the start page's picture of
 the plate, there for whatever lists the file before opening it (ADR 0261): grey the shade,
 alpha the coverage, tinted when shown (ADR 0385). A file without one reads, and a plate with
 nothing on it has none.
@@ -107,6 +110,7 @@ to the manifest raises `VERSION`.
 | `objects[].plugs_laid` | `{ holes, wall_mm, gap_mm, unplugged }`, what this model's plugs were last cut for in its own space, so the next cut keeps those that still hold (ADR 0490); absent when unknown, and in older files, which cut every plug again; `unplugged`, the holes drilled with plugs off (ADR 0504), absent when none |
 | `objects[].relief_painted` | the faces the Relief brush painted, the only ones a texture is pressed into, as `supports.painted` writes a set of faces (ADR 0318); absent while none are painted, and in older files |
 | `objects[].hollow.built` | the shell standing on the model, or `null` for a solid one |
+| `objects[].hollow.drilled` | `{ made_of, cavity }` for its `drilled.mesh`: the SHA-256, as hex, of the mesh it was cut out of and of its cuts, and which of its faces bound the cavity (ADR 0506); absent where none was kept and in older files; the command line keeps the one it read and makes none |
 | `objects[].hollow.built.wall.open_toward` | the way to the plate its floor was opened toward (ADR 0313); absent for a closed shell, and in older files |
 
 `built` is what the run measured, not what it was asked for: `wall` is the thickness, mode,

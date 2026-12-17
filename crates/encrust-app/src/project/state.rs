@@ -21,7 +21,7 @@ use crate::tool_settings::ToolSettings;
 use core_engine::project::{
     BuiltCavity, DrainState, FIRST_PLATE, Manifest, ModelMeshes, ObjectHollowState, ObjectState,
     ObjectSupportState, OwnDrain, OwnSupportState, PlateEntry, Project, Summary, VERSION,
-    hollow_of, supports_of,
+    hollow_of, saved_drilled, supports_of,
 };
 use printer_profiles::{Raft, SupportProfile};
 
@@ -120,6 +120,7 @@ fn model_meshes(object: &SceneObject) -> ModelMeshes {
     ModelMeshes {
         source: Arc::clone(&object.mesh),
         shell: object.hollow.shell().map(Arc::clone),
+        drilled: (object.hollow.drilled(object.uncut())).map(|drilled| Arc::clone(&drilled.mesh)),
     }
 }
 
@@ -151,6 +152,7 @@ fn object_state(scene: &Scene, object: &SceneObject) -> ObjectState {
             drains: object.hollow.drains().to_vec(),
             channels: object.hollow.channels().to_vec(),
             built: built_cavity(object),
+            drilled: saved_drilled(&object.hollow, object.uncut()),
         },
         own_hollow: object.own.hollow.clone(),
         own_drain: object

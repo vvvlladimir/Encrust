@@ -148,6 +148,7 @@ fn project() -> Project {
         models: vec![ModelMeshes {
             source: Arc::new(cube),
             shell: None,
+            drilled: None,
         }],
         preview: None,
     }
@@ -331,10 +332,12 @@ fn only_what_is_visible_on_the_opened_plate_is_taken() {
         ModelMeshes {
             source: Arc::clone(&cube),
             shell: None,
+            drilled: None,
         },
         ModelMeshes {
             source: cube,
             shell: None,
+            drilled: None,
         },
     ]);
 

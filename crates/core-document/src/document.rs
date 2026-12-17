@@ -69,6 +69,7 @@ impl Document {
             meshes.push(ModelMeshes {
                 source: Arc::new(model.mesh),
                 shell: None,
+                drilled: None,
             });
         }
         let project = Project {
@@ -176,6 +177,7 @@ impl Document {
             let meshes = ModelMeshes {
                 source: Arc::new(piece.mesh),
                 shell: None,
+                drilled: None,
             };
             self.put_at(index + offset, state, meshes);
         }
@@ -212,6 +214,7 @@ impl Document {
         self.project.models[index] = ModelMeshes {
             source: Arc::new(mesh),
             shell: None,
+            drilled: None,
         };
     }
 

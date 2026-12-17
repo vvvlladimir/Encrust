@@ -5,6 +5,7 @@ mod blob;
 mod cavity;
 mod cut_state;
 mod defaults;
+mod drilled;
 mod header;
 mod ids;
 mod link;
@@ -19,6 +20,7 @@ mod restore;
 pub use cavity::{BuiltCavity, Cavity, inner_faces};
 pub use cut_state::{CutState, LineSettings, PARTS_BRUSH_MM};
 pub use defaults::{FIRST_GROUP, FIRST_PLATE};
+pub use drilled::{SavedDrilled, saved_drilled};
 pub use header::{MIN_READER, VERSION, newer_at};
 pub use ids::{ObjectId, assign as assign_ids};
 pub use link::{Link, follow_profiles, is_built_to, link_groups, link_of, own_carried, renamed};
@@ -166,8 +168,13 @@ pub enum ProjectError {
 /// painted patch. Asked when the window is being closed, and nowhere else.
 pub fn digest(manifest: &Manifest) -> u64 {
     use std::hash::{Hash, Hasher};
+    // The drilled models are a cache: one landing after a save edits nothing.
+    let mut manifest = manifest.clone();
+    for object in &mut manifest.objects {
+        object.hollow.drilled = None;
+    }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    serde_json::to_vec(manifest)
+    serde_json::to_vec(&manifest)
         .unwrap_or_default()
         .hash(&mut hasher);
     hasher.finish()
@@ -190,6 +197,9 @@ pub struct ModelMeshes {
     pub source: Arc<Mesh>,
     /// The hollowed shell as it stands, or `None` for a model that is still solid.
     pub shell: Option<Arc<Mesh>>,
+    /// What prints with its cuts taken out, as `ObjectHollowState::drilled` says it was cut;
+    /// a cache, so `None` wherever it was not kept.
+    pub drilled: Option<Arc<Mesh>>,
 }
 
 impl ModelMeshes {
@@ -505,6 +515,10 @@ pub struct ObjectHollowState {
     /// The shell as it was built, or `None` for a model that is still solid. Its geometry
     /// is the object's `shell.mesh`.
     pub built: Option<BuiltCavity>,
+    /// The model with its cuts taken out as last saved, its geometry the object's
+    /// `drilled.mesh`; a file without it cuts them again (ADR 0506).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drilled: Option<SavedDrilled>,
 }
 
 /// Writes the project into `sink`, which is the only thing a browser can offer.
@@ -531,6 +545,10 @@ pub fn write_to<W: Write + Seek>(sink: W, project: &Project) -> Result<(), Proje
         if let Some(shell) = &model.shell {
             zip.start_file(shell_name(index), options)?;
             zip.write_all(&blob::write(shell))?;
+        }
+        if let Some(drilled) = &model.drilled {
+            zip.start_file(drilled_name(index), options)?;
+            zip.write_all(&blob::write(drilled))?;
         }
     }
     zip.finish()?;
@@ -566,7 +584,15 @@ pub fn read_from<R: Read + Seek>(source: R) -> Result<Project, ProjectError> {
             Some(_) => Some(Arc::new(mesh_at(&mut zip, &shell_name(index))?)),
             None => None,
         };
-        models.push(ModelMeshes { source, shell });
+        // A cache: one missing or damaged is cut again rather than refusing the project.
+        let drilled = (object.hollow.drilled.as_ref())
+            .and_then(|_| mesh_at(&mut zip, &drilled_name(index)).ok())
+            .map(Arc::new);
+        models.push(ModelMeshes {
+            source,
+            shell,
+            drilled,
+        });
     }
 
     let preview = match zip.by_name(PREVIEW) {
@@ -616,6 +642,10 @@ fn source_name(index: usize) -> String {
 
 fn shell_name(index: usize) -> String {
     format!("models/{index}/shell.mesh")
+}
+
+fn drilled_name(index: usize) -> String {
+    format!("models/{index}/drilled.mesh")
 }
 
 impl From<zip::result::ZipError> for ProjectError {

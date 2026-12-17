@@ -148,6 +148,9 @@ fn support_table(manifest: &Manifest) -> Vec<SupportProfile> {
 /// The object's cuts taken out of what it prints from exactly, as the window takes them
 /// out, or `None` without cuts or where that fails and the winding rule takes them out.
 fn drilled_of(hollow: &ModelHollow, meshes: &ModelMeshes) -> Option<Arc<Mesh>> {
+    if let Some(saved) = hollow.drilled(meshes.printed()) {
+        return Some(Arc::clone(&saved.mesh));
+    }
     let cuts = hollow.cut_bodies()?;
     let read = ModelRead::new(Arc::clone(&meshes.source));
     let cavity = hollow.cavity_faces();
