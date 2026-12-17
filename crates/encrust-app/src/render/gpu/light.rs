@@ -225,11 +225,15 @@ impl ViewportResources {
         }
         // A clear resin lets the key through; its contact shadow is what it leaves.
         let (models, markers) = self.frame.models.split_at(self.frame.markers_from);
-        if !self.frame.clear {
-            self.draw_meshes(&mut pass, &self.key.cast, models, 0);
-        }
         let from = self.frame.markers_from as u32;
-        self.draw_meshes(&mut pass, &self.key.cast, markers, from);
+        let models = if self.frame.clear {
+            &models[..0]
+        } else {
+            models
+        };
+        for (instance, draw) in (0..).zip(models).chain((from..).zip(markers)) {
+            self.draw_pieces(&mut pass, &self.key.cast, draw, instance);
+        }
         drop(pass);
         self.key.bake.mark_baked();
     }

@@ -92,6 +92,8 @@ pub struct ViewportCallback {
     grid: bool,
     /// Whether the models' levels are still changing from frame to frame.
     light: bool,
+    /// Each lighter level drawn with the mesh it lightens, drawn until it is on the card.
+    stand_ins: Vec<(Arc<Mesh>, Arc<Mesh>)>,
     /// The plate the models cast their shadow on.
     floor: Floor,
     /// How long the window's pass over its panels took on the frame before, milliseconds.
@@ -239,6 +241,7 @@ impl ViewportCallback {
             xray: view.xray,
             grid: view.grid && print_look.is_none(),
             light: light.is_some_and(|light| light.settling),
+            stand_ins: stand_ins_of(scene, light),
             floor: Floor {
                 near_corner_mm: Vec2::ZERO,
                 size_mm: Vec2::new(plate.x_mm, plate.y_mm),
@@ -399,6 +402,17 @@ fn quad_at(low: Vec2, high: Vec2, height_mm: Scalar) -> Vec<LineVertex> {
     ]
 }
 
+/// Each lighter level `light` draws, with the mesh of the model it lightens.
+fn stand_ins_of(scene: &Scene, light: Option<&Light>) -> Vec<(Arc<Mesh>, Arc<Mesh>)> {
+    let levels = light.into_iter().flat_map(|light| &light.meshes);
+    levels
+        .filter_map(|(id, level)| {
+            let object = scene.get(*id)?;
+            Some((Arc::clone(level), Arc::clone(object.printed())))
+        })
+        .collect()
+}
+
 /// The angle a surface may lean from vertical, as the sine the shader compares against.
 /// A wall is zero and a ceiling one, which is what a face normal's downward part reads.
 fn marking(overhang_deg: f32) -> f32 {
@@ -452,6 +466,7 @@ impl CallbackTrait for ViewportCallback {
                     floor: Some(self.floor),
                     grid: self.grid,
                     light: self.light,
+                    stand_ins: &self.stand_ins,
                 },
             );
             // The same pixels egui hands `paint` its viewport for, so the copy lands

@@ -63,6 +63,7 @@ pub fn meeting_of(standing: &[Standing<'_>]) -> Vec<[usize; 2]> {
             mesh: one.mesh,
             bvh: None,
             transform: one.transform,
+            key: None,
         });
         bodies.extend(one.supports.iter().map(|mesh| Body {
             owner,
@@ -70,6 +71,7 @@ pub fn meeting_of(standing: &[Standing<'_>]) -> Vec<[usize; 2]> {
             mesh,
             bvh: None,
             transform: one.moved,
+            key: None,
         }));
     }
     crossings(&bodies)

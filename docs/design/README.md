@@ -15,6 +15,7 @@ another**, that is an ADR and belongs in `docs/decisions/`.
 | [slicing.md](slicing.md) | Plane intersection, degenerate cases, contour stitching |
 | [rasterisation.md](rasterisation.md) | Pixel mapping, fill rule, coverage anti-aliasing |
 | [viewport.md](viewport.md) | Plate coordinates, orbit camera, the wgpu frame, vertex layouts |
+| [viewport-levels.md](viewport-levels.md) | Lighter levels of a heavy model, what the card affords, a level going up |
 | [preview.md](preview.md) | The preview stack, shrinking a layer to a texture, what the panel reports |
 | [thumbnail.md](thumbnail.md) | The view, the depth buffer and the resampling behind a sliced file's previews |
 | [profiles.md](profiles.md) | The profile catalogue, the user directory, and one resin retuned per printer |

@@ -1,6 +1,6 @@
 # 0392. Warn of models that meet on the plate, by their faces and by winding, and of supports past it
 
-- **Status:** Proposed; amended by 0472
+- **Status:** Proposed; amended by 0472, 0501, 0502
 - **Date:** 2026-11-01
 
 ## Context

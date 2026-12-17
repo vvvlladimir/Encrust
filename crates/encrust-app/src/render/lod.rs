@@ -1,5 +1,5 @@
 //! Lighter levels of heavy meshes and which of them a frame draws, so a plate of many
-//! large models keeps up on whatever card it is shown on; see `docs/design/viewport.md`.
+//! large models keeps up on whatever card it is shown on; see `docs/design/viewport-levels.md`.
 
 mod allot;
 mod budget;

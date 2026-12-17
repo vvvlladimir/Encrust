@@ -26,6 +26,7 @@ fn a_crowd_of_models_touching_one_another_is_searched_to_the_end() {
                 mesh,
                 bvh: None,
                 transform: Transform::default(),
+                key: None,
             })
             .collect();
         let met: Vec<usize> = (0..SEARCHES).map(|_| crossings(&bodies).len()).collect();

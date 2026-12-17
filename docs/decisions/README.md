@@ -392,7 +392,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0488](0488-a-model-lands-on-free-room-and-arrange-scores-its-places.md) | Land a model on free room, keep the plugs laid, and let Arrange score its places | Proposed; amended by 0490 |
 | [0489](0489-every-front-end-places-models-by-one-core-call.md) | Place models by one core call from the window, the command line and the agents | Proposed |
 | [0490](0490-a-project-keeps-what-its-plugs-were-cut-for.md) | Keep what a model's plugs were cut for in the project, and keep them in the core | Proposed |
-| [0392](0392-models-meeting-on-the-plate.md) | Warn of models that meet on the plate, by their faces and by winding, and of supports past it | Proposed; amended by 0472 |
+| [0392](0392-models-meeting-on-the-plate.md) | Warn of models that meet on the plate, by their faces and by winding, and of supports past it | Proposed; amended by 0472, 0501, 0502 |
 | [0472](0472-bodies-meet-where-they-share-room.md) | Take two bodies to meet only where they share room | Proposed |
 | [0393](0393-check-warns-of-a-sealed-cavity-and-a-solid-model-worth-hollowing.md) | Warn of a cavity with no drain hole and of a solid model worth hollowing | Proposed; amended by 0414 |
 | [0098](0098-a-plate-is-a-number-on-the-object.md) | A plate is a number on the object, not a scene of its own | Accepted; superseded in part by 0498 |
@@ -586,6 +586,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0498](0498-each-plate-prints-on-its-own-printer-and-resin.md) | Print each plate on its own printer and resin | Accepted; amended by 0499, 0500 |
 | [0499](0499-every-plate-is-sent-to-its-own-printer.md) | Send every plate to its own printer | Accepted |
 | [0500](0500-supports-remember-the-resin-they-were-made-on.md) | Mark supports with the resin they were made on | Accepted |
+| [0501](0501-the-seam-drawn-is-one-budget-for-the-plate.md) | Draw the seam of every meeting within one budget, and give up a search the plate left behind | Proposed |
+| [0502](0502-the-meeting-search-asks-only-what-changed.md) | Ask the meeting search only what changed, a place at a time, on half the cores | Proposed |
 
 ### Replaced outright
 

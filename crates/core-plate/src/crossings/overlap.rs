@@ -1,6 +1,12 @@
 //! Whether two bodies whose faces cross share room there, or only lie against each other.
 
-use core_geometry::{Bvh, Crossing, Mat4, Mesh, Scalar, Transform, Vec3, Winding, smallest_scale};
+use core_geometry::{
+    Bvh, Crossing, FastMap, Mat4, Mesh, Scalar, Transform, Vec3, Winding, cell_of_point,
+    smallest_scale,
+};
+use rayon::prelude::*;
+
+use super::places::ONE_PLACE_MM;
 
 /// How deep in both bodies a point is for them to share room, mm: past what rounding leaves
 /// of a surface they share, and far under a pixel.
@@ -65,9 +71,31 @@ impl<'a> Solid<'a> {
     }
 }
 
+/// The crossings beside which `one` and `other` share room, asked a cell [`ONE_PLACE_MM`] wide
+/// at a time: a cell where one piece of seam shares room keeps all its pieces (ADR 0502).
+pub(super) fn sharing(one: &Solid<'_>, other: &Solid<'_>, crossed: &[Crossing]) -> Vec<Crossing> {
+    let (mut cells, mut level): (FastMap<[i32; 3], Vec<Crossing>>, Vec<Crossing>) =
+        (FastMap::default(), Vec::new());
+    for crossing in crossed {
+        match crossing.seam_mm {
+            Some([from, to]) => cells
+                .entry(cell_of_point(from.midpoint(to), ONE_PLACE_MM))
+                .or_default()
+                .push(*crossing),
+            None => level.push(*crossing),
+        }
+    }
+    let lying = (level.into_par_iter()).filter(|crossing| overlap(one, other, crossing));
+    (cells.into_par_iter())
+        .filter(|(_, pieces)| pieces.iter().any(|crossing| overlap(one, other, crossing)))
+        .flat_map_iter(|(_, pieces)| pieces)
+        .chain(lying)
+        .collect()
+}
+
 /// Whether `one` and `other` share room beside where two of their faces cross: below both
 /// faces there is a point deep in both.
-pub(super) fn overlap(one: &Solid<'_>, other: &Solid<'_>, crossing: &Crossing) -> bool {
+fn overlap(one: &Solid<'_>, other: &Solid<'_>, crossing: &Crossing) -> bool {
     let corners = [
         one.corners(crossing.faces[0]),
         other.corners(crossing.faces[1]),

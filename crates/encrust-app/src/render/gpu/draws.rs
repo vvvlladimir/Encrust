@@ -130,6 +130,9 @@ pub struct FrameInput<'a> {
     /// coming back. The shadow is
     /// not cast again from one: what the camera does never moves it.
     pub light: bool,
+    /// Each lighter level drawn this frame with the mesh it lightens, which is drawn in its
+    /// place while the level is still being cut into pieces on a worker.
+    pub stand_ins: &'a [(Arc<Mesh>, Arc<Mesh>)],
 }
 
 /// The render view's set as the shader paints it: the mat's corners in plate millimetres,
