@@ -106,17 +106,19 @@ impl ContactShadow {
 
     /// Notes what this frame's shadow is cast by, or that there is none to cast.
     pub(super) fn want(&mut self, frame: &FrameInput<'_>) {
-        let wanted = frame
-            .floor
-            .filter(|_| !frame.light)
-            .map(|floor| cast_by(frame, floor));
-        self.bake.want(wanted, placed_by(frame), frame.light);
+        self.bake
+            .want(wanted_by(frame), placed_by(frame), frame.light);
     }
 
     /// Whether the plate is to be darkened this frame.
     pub(super) fn shows(&self) -> bool {
         self.bake.wanted.is_some()
     }
+}
+
+/// What `frame` would bake the shadow from, `None` with no plate to lay it on.
+fn wanted_by(frame: &FrameInput<'_>) -> Option<u64> {
+    frame.floor.map(|floor| cast_by(frame, floor))
 }
 
 /// What the shadow is cast by, as one number: the plate, and every model's mesh, faces
@@ -307,6 +309,28 @@ mod tests {
             ..floor()
         };
         assert_ne!(first, cast_by(&frame(&still), wider));
+    }
+
+    /// Another model picked while the levels settle changes its colour on a light frame: the
+    /// plate, its grid and its shadow stay, cast again from the light copies.
+    #[test]
+    fn a_light_frame_whose_models_changed_still_lays_the_plate() {
+        let mesh = Arc::new(Mesh::new(vec![Vec3::ZERO; 3], vec![[0, 1, 2]]));
+        let (still, moved) = ([placed(&mesh, Vec3::ZERO)], [placed(&mesh, Vec3::X)]);
+        let mut bake = Bake::default();
+        let whole = frame(&still);
+        bake.want(wanted_by(&whole), placed_by(&whole), whole.light);
+        bake.mark_baked();
+        let light = FrameInput {
+            light: true,
+            ..frame(&moved)
+        };
+        bake.want(wanted_by(&light), placed_by(&light), light.light);
+        assert!(
+            bake.wanted.is_some(),
+            "the plate is laid on the light frame"
+        );
+        assert!(bake.due(), "and the light copies cast its shadow at once");
     }
 
     /// An orbit's light copies keep the last shadow, even one wanted and never baked:
