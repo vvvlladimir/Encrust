@@ -137,7 +137,7 @@ asks by a second press; **Import** and **Export** carry a recipe as its file.
   model, are found once the plate stops moving, and the seam they cut is traced in a thin
   red line in every tool, only where the section leaves the models drawn, and never in the
   render view. Where many models meet, each seam is traced sparser. A model moved while the
-  plate is searched starts a new search at once.
+  plate is searched starts a new search once it stops.
   Their rows in the models card are tagged **Meets**, naming the others on hover. Mirrored
   models use the same overlap test.
   Touching does not count, as the parts of a cut model left in place do, though models that

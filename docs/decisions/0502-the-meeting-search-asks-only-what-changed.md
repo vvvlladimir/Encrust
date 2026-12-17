@@ -16,8 +16,8 @@ standing it. On 8 cores the search took 7 threads, the 70 to 90 % of issue #314.
 **The depth test is asked a cell at a time.** The crossings of a pair are grouped by the
 cell 1 mm wide (`ONE_PLACE_MM`) holding their seam's midpoint; a cell is kept whole once one of
 its crossings shares room, and dropped once none does. Crossings in one plane are still
-asked one by one. A pair meets exactly where it did; a cell is the unit a place is
-already built of.
+asked one by one. A pair meets in the places it did, to the cell; a cell is the unit a
+place is already built of.
 
 **One mesh is read for its inside once**, shared by every body standing it.
 

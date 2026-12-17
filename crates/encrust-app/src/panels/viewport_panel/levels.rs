@@ -62,28 +62,7 @@ pub(super) fn levels(
             faces: None,
         };
     }
-    let view_projection = view.camera.view_projection(aspect);
-    let models: Vec<Model> = scene
-        .printable(scene.active_plate())
-        .map(|object| {
-            let picked = scene.is_selected(object.id);
-            let mut model = model(
-                object,
-                &mut view.lods,
-                &view.camera,
-                height_px,
-                moving,
-                picked,
-            );
-            if object
-                .world_bounds()
-                .is_some_and(|bounds| out_of_view(view_projection, &bounds))
-            {
-                unseen(&mut model.steps);
-            }
-            model
-        })
-        .collect();
+    let models = models(scene, view, (height_px, aspect), moving);
     let wanted = wanted(&view.budget, &models, moving);
     // A model in hand casts its shadow from its light level, or the shadow would stay behind.
     let (chosen, settling) = if moving {
@@ -241,6 +220,36 @@ fn model(
 
 /// A model the frame cannot see costs it no faces, and any level of it shows nothing: the
 /// faces go to those seen, and it is drawn light for the light's passes alone.
+/// Every printable model of the active plate weighed for this frame, those out of view
+/// weighing nothing.
+fn models(
+    scene: &Scene,
+    view: &mut View,
+    (height_px, aspect): (f32, f32),
+    moving: bool,
+) -> Vec<Model> {
+    let view_projection = view.camera.view_projection(aspect);
+    scene
+        .printable(scene.active_plate())
+        .map(|object| {
+            let picked = scene.is_selected(object.id);
+            let mut model = model(
+                object,
+                &mut view.lods,
+                &view.camera,
+                height_px,
+                moving,
+                picked,
+            );
+            let bounds = object.world_bounds();
+            if bounds.is_some_and(|bounds| out_of_view(view_projection, &bounds)) {
+                unseen(&mut model.steps);
+            }
+            model
+        })
+        .collect()
+}
+
 fn unseen(steps: &mut Candidate) {
     for step in steps {
         step.faces = 0;
