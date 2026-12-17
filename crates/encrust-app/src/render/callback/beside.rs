@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use core_geometry::{Transform, Vec3};
 
-use super::ViewportCallback;
 use super::draws::Draws;
+use super::{ViewportCallback, supports};
 use crate::plate::overview::{Beside, Tag};
 use crate::render::gpu::{ModelDraw, PlateBox};
 use crate::render::grid::beside_outline;
@@ -15,6 +15,7 @@ use crate::render::lod::Light;
 use crate::render::vertex::{LabelVertex, ModelInstance, NOT_MARKED};
 use crate::scene::{Scene, SceneObject};
 use crate::ui::theme;
+use crate::workspace::SupportsView;
 
 impl ViewportCallback {
     /// The same frame with `beside` drawn round the plate in front, what stands on each
@@ -27,11 +28,13 @@ impl ViewportCallback {
                 .extend(beside_outline(&plate.build, plate.offset));
             self.beside_volumes.push(build_volume(plate));
             for object in scene.printable(plate.plate) {
-                draws.beside(object, (index, plate.offset), light);
+                draws.beside(object, (index, plate.offset), light, self.supports);
             }
         }
         self.models.extend(draws.models);
         self.solids.extend(draws.solids);
+        let needles = supports::cut_between(draws.needles, self.bottom_cut_mm, self.section_mm);
+        self.lines.thin.extend(needles);
         // The cut is capped over every plate, so a model beside it is filled where it is cut.
         for plate in beside {
             let bounds = plate.bounds();
@@ -111,12 +114,13 @@ fn tag_vertices(tag: &Tag) -> Vec<LabelVertex> {
 
 impl Draws {
     /// `object`, standing on the plate beside `index` of the frame's, `offset` from the one
-    /// in front, with its supports.
+    /// in front, with its supports as `supports` draws them.
     fn beside(
         &mut self,
         object: &SceneObject,
         (index, offset): (usize, Vec3),
         light: Option<&Light>,
+        view: SupportsView,
     ) {
         let colour = theme::scene().beside;
         let shown = super::draws::shown(object, light);
@@ -129,14 +133,13 @@ impl Draws {
             self.solid(shown, placed);
         }
         let shift = moved_by(object.supports.drawn_shift(object.transform), offset);
-        let raft = object.raft_shown();
-        for shaded in object.supports.drawn().iter().chain(raft) {
-            if !shaded.mesh.is_empty() {
-                let instance = ModelInstance::new(shift, colour, NOT_MARKED).beside(index);
-                self.models.push(ModelDraw::smooth(shaded, instance));
-                self.solid(Arc::clone(&shaded.mesh), shift);
-            }
+        for (_, shaded) in supports::meshes(object, view) {
+            let instance = ModelInstance::new(shift, colour, NOT_MARKED).beside(index);
+            self.models.push(ModelDraw::smooth(shaded, instance));
+            self.solid(Arc::clone(&shaded.mesh), shift);
         }
+        let needles = supports::needles(object, view, shift, |_| true, |_| colour);
+        self.needles.extend(needles);
     }
 }
 

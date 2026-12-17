@@ -3,6 +3,17 @@ use crate::SupportPoint;
 use crate::fixtures::{profile, trees_on};
 use core_geometry::{Mesh, Transform};
 
+/// Which support `ray` takes, as the index of its `SupportPoint`: what a click removes.
+fn support_under(
+    trees: &[SupportTree],
+    ray: &Ray,
+    profiles: Profiles,
+    slack: Slack,
+) -> Option<usize> {
+    let hit = grab(trees, ray, profiles, slack)?;
+    point_of(trees.get(hit.tree)?, hit.part)
+}
+
 /// Supports standing on the plate at each of `positions`, all 20 mm tall.
 fn standing(positions: &[(Scalar, Scalar)], profile: &SupportProfile) -> Vec<SupportTree> {
     let points: Vec<SupportPoint> = positions
@@ -282,5 +293,128 @@ fn a_tip_is_aimed_at_its_contact_and_the_trunk_along_its_axis() {
     assert!(
         (top.x - 10.0).abs() < 1e-4 && (bottom.x - 10.0).abs() < 1e-4 && top.z > bottom.z,
         "the trunk stands upright under (10, 10), got {top}..{bottom}"
+    );
+}
+
+#[test]
+fn a_ray_through_a_pillar_takes_nothing_when_only_tips_are_kept() {
+    let profile = profile();
+    let trees = standing(&[(10.0, 10.0)], &profile);
+    let profiles = Profiles::single(&profile);
+    let keep_tips = |grab: Grab, aim| in_tips(&trees[grab.tree], profiles, grab.part, aim);
+    let across_at = |z_mm: Scalar| Ray::new(Vec3::new(-50.0, 10.0, z_mm), Vec3::X);
+
+    assert!(grab_along(&trees, &across_at(10.0), profiles, Slack::default()).is_some());
+    assert_eq!(
+        grab_along_where(&trees, &across_at(10.0), profiles, HALF_MM, keep_tips),
+        None,
+        "the pillar at 10 mm is not drawn, so it is not taken"
+    );
+
+    let (hit, _) = grab_along_where(&trees, &across_at(20.0), profiles, HALF_MM, keep_tips)
+        .expect("the contact at 20 mm is drawn");
+    assert!(
+        matches!(hit.part, Part::Node(node) if trees[0].nodes()[node].is_leaf()),
+        "the tip is taken, got {hit:?}"
+    );
+    assert_eq!(point_of(&trees[0], hit.part), Some(0));
+}
+
+#[test]
+fn among_tips_a_head_is_taken_down_to_its_neck_and_not_past_it() {
+    let profile = profile();
+    let trees = standing(&[(10.0, 10.0)], &profile);
+    let profiles = Profiles::single(&profile);
+    let keep_tips = |grab: Grab, aim| in_tips(&trees[grab.tree], profiles, grab.part, aim);
+    let across_at = |z_mm: Scalar| Ray::new(Vec3::new(-50.0, 10.0, z_mm), Vec3::X);
+    let neck_z = 20.0 - profile.top.length_mm;
+    let ball_mm = profile.pillar_radius_mm() * 1.6;
+    let below_ball = 20.0 - ball_mm - 0.1;
+    assert!(below_ball > neck_z, "the head reaches past the tip's ball");
+
+    let hit = grab_along_where(
+        &trees,
+        &across_at(below_ball),
+        profiles,
+        Slack::default(),
+        keep_tips,
+    );
+    assert!(
+        hit.is_some_and(|(hit, _)| point_of(&trees[0], hit.part) == Some(0)),
+        "the head is drawn down to {neck_z} mm, so {below_ball} mm takes it, got {hit:?}"
+    );
+    let past_neck = neck_z - profile.pillar_radius_mm() - 0.1;
+    assert_eq!(
+        grab_along_where(
+            &trees,
+            &across_at(past_neck),
+            profiles,
+            Slack::default(),
+            keep_tips
+        ),
+        None,
+        "nothing is drawn under the neck at {neck_z} mm"
+    );
+}
+
+#[test]
+fn a_head_of_another_group_is_hidden_with_its_own_group() {
+    let profile = profile();
+    let table = [profile.clone(), profile.clone()];
+    let profiles = Profiles::new(&table).expect("two groups");
+    let points = [
+        SupportPoint::new(Vec3::new(10.0, 10.0, 20.0)),
+        SupportPoint {
+            group: 1,
+            ..SupportPoint::new(Vec3::new(12.0, 10.0, 20.0))
+        },
+    ];
+    let trees = trees_on(&points, &Mesh::default(), Transform::default(), profiles);
+    let (tree, leaf) = (trees.iter())
+        .find_map(|tree| {
+            let leaf = (0..tree.nodes().len()).find(|leaf| tree.head_group(*leaf) != tree.group());
+            leaf.map(|leaf| (tree, leaf))
+        })
+        .expect("the two tips meet on one trunk, one head of the other group");
+
+    assert_eq!(group_of(tree, Part::Node(leaf)), tree.head_group(leaf));
+    assert_eq!(group_of(tree, Part::Trunk), tree.group());
+}
+
+#[test]
+fn a_small_pillar_is_taken_whole_among_tips_and_by_its_ends_among_contacts() {
+    let profile = profile();
+    let profiles = Profiles::single(&profile);
+    let shelf = crate::fixtures::box_mesh(Vec3::ZERO, Vec3::splat(10.0));
+    let contact = SupportPoint::new(Vec3::new(5.0, 5.0, 20.0));
+    let trees = trees_on(&[contact], &shelf, Transform::default(), profiles);
+    let pillar = &trees[0];
+    assert!(
+        is_small(pillar, &profile),
+        "it runs from the shelf to the contact"
+    );
+    let aim_of = |part| {
+        let (from, to) = axis_of(pillar, &profile, part).expect("a part of the pillar");
+        Aim {
+            radius_mm: profile.base_radius_mm(),
+            from,
+            to,
+        }
+    };
+
+    assert!(
+        in_tips(pillar, profiles, Part::Trunk, aim_of(Part::Trunk)).is_some(),
+        "drawn whole among tips"
+    );
+    assert_eq!(
+        in_contacts(pillar, profiles, Part::Trunk, aim_of(Part::Trunk)),
+        None,
+        "only its ends among contacts"
+    );
+    let foot = in_contacts(pillar, profiles, Part::Foot, aim_of(Part::Foot));
+    let ball_mm = profile.pillar_radius_mm() * 1.6;
+    assert!(
+        foot.is_some_and(|foot| (foot.radius_mm - ball_mm).abs() < 1e-6),
+        "the end on the shelf is aimed at as the tip's ball of {ball_mm} mm, got {foot:?}"
     );
 }

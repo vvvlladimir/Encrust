@@ -1374,6 +1374,16 @@ menu-plate-grid = Plate grid
 menu-xray = See through models
 menu-render = Show as printed
 menu-depth-of-field = Depth of field when shown as printed
+menu-supports = Supports
+# View menu: how the supports are shown. Whole turns to tips alone while the view is from under the plate.
+menu-supports-whole = Whole
+menu-supports-tips = Tips only
+# A ball on each contact and a line along the way its tip leaves the model.
+menu-supports-contacts = Contacts and direction
+# View tools: the supports button's tooltip in each of its three states; a click steps to the next.
+view-supports-whole = Supports are shown whole
+view-supports-tips = Only the tips of the supports are shown
+view-supports-contacts = Only the contacts and direction of the supports are shown
 menu-orthographic = Orthographic view
 menu-import = Import
 menu-clear-recent = Clear the list

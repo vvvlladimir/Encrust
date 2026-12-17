@@ -5,6 +5,7 @@ use crate::panels::{Window, frame_view, set_orthographic};
 use crate::shortcuts::{self, Action};
 use crate::ui::theme;
 use crate::ui::{card, icon, icon_button, icon_toggle};
+use crate::workspace::SupportsView;
 
 /// The bottom right of the viewport, beside this plate's card: how the viewport is looked
 /// at. Answers where the card stands.
@@ -42,6 +43,7 @@ fn view_tools(ui: &mut egui::Ui, window: &mut Window) {
         if icon_toggle(ui, icon::XRAY, &tr!("menu-xray"), *xray).clicked() {
             *xray = !*xray;
         }
+        supports_button(ui, &mut window.view.options.supports);
         let render = &mut window.view.options.render;
         if icon_toggle(ui, icon::RENDER, &tr!("menu-render"), *render).clicked() {
             *render = !*render;
@@ -51,4 +53,17 @@ fn view_tools(ui: &mut egui::Ui, window: &mut Window) {
             set_orthographic(window.view, !flat);
         }
     });
+}
+
+/// One square stepping the supports from whole to tips to contacts; lit off whole.
+fn supports_button(ui: &mut egui::Ui, supports: &mut SupportsView) {
+    let (glyph, tooltip) = match supports {
+        SupportsView::Whole => (icon::SUPPORTS, tr!("view-supports-whole")),
+        SupportsView::Tips => (icon::SUPPORT_TIPS, tr!("view-supports-tips")),
+        SupportsView::Contacts => (icon::SUPPORT_CONTACTS, tr!("view-supports-contacts")),
+    };
+    let lit = *supports != SupportsView::Whole;
+    if icon_toggle(ui, glyph, &tooltip, lit).clicked() {
+        *supports = supports.next();
+    }
 }

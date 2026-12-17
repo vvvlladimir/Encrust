@@ -26,6 +26,7 @@ fn the_render_view_draws_every_model_in_the_resin() {
             print_look: Some(look()),
             ..Shading::default()
         },
+        SupportsView::default(),
     );
     let expected = ModelInstance::new(scene.objects()[0].transform, resin(), NOT_MARKED);
     assert_eq!(draws.models.len(), 1, "one box, one model drawn");

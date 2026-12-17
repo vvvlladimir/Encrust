@@ -10,11 +10,12 @@ use egui::Color32;
 use crate::highlight::Painted;
 use crate::render::gpu::{CutDraw, DrainCut, MAX_POCKETS, ModelDraw, PlateBox, ReliefDraw};
 use crate::render::lod::Light;
-use crate::render::vertex::{ModelInstance, NOT_MARKED};
+use crate::render::vertex::{LineVertex, ModelInstance, NOT_MARKED};
 use crate::scene::{Mapped, Scene, SceneObject};
 use crate::ui::theme;
+use crate::workspace::SupportsView;
 
-use super::{GROUP_PULL, Ghost, GhostShape, Shading, marking};
+use super::{GROUP_PULL, Ghost, GhostShape, Shading, marking, supports};
 
 mod holes;
 
@@ -50,11 +51,14 @@ pub(super) struct Draws {
     pub(super) cut_surfaces: Vec<CutDraw>,
     pub(super) pockets: Vec<PlateBox>,
     pub(super) reliefs: Vec<ReliefDraw>,
+    /// The axis of each tip, while the supports are drawn as their contacts.
+    pub(super) needles: Vec<LineVertex>,
 }
 
 impl Draws {
-    /// `scene`'s models and supports as `shading` paints them, its ghosts left out.
-    pub(super) fn of(scene: &Scene, shading: &Shading<'_>) -> Self {
+    /// `scene`'s models as `shading` paints them and their supports as `supports` shows
+    /// them, its ghosts left out.
+    pub(super) fn of(scene: &Scene, shading: &Shading<'_>, supports: SupportsView) -> Self {
         let &Shading {
             textures,
             light,
@@ -72,7 +76,7 @@ impl Draws {
             });
             if let Some((_, mesh)) = stand_in.filter(|(id, _)| *id == object.id) {
                 draws.stand_in(object, mesh, colour, mark);
-                draws.supports(object, hidden, resin);
+                draws.supports(object, (hidden, supports), resin);
                 continue;
             }
             let texture = textures.and_then(|textures| textures.get(&object.id));
@@ -93,7 +97,7 @@ impl Draws {
             };
             draws.model(object, &shown, colour, mark, skin, drilled);
             draws.hollowing(object, &shown, colour, drilled);
-            draws.supports(object, hidden, resin);
+            draws.supports(object, (hidden, supports), resin);
             if let Some(patch) = object.shown_patch.mesh() {
                 draws.flat(
                     Arc::clone(patch),
@@ -291,7 +295,12 @@ impl Draws {
     /// Patches and columns are already in plate coordinates: they were built against the
     /// placed model; columns still growing for a new placement are carried to it meanwhile.
     /// `resin` draws every group in it rather than its tint.
-    fn supports(&mut self, object: &SceneObject, hidden: &[bool], resin: Option<Color32>) {
+    fn supports(
+        &mut self,
+        object: &SceneObject,
+        (hidden, view): (&[bool], SupportsView),
+        resin: Option<Color32>,
+    ) {
         let (painted, blocked) = object.supports.patches();
         for (patch, colour) in [
             (painted, theme::scene().painted),
@@ -302,24 +311,20 @@ impl Draws {
             }
         }
 
-        let groups = object.supports.drawn();
         let shift = object.supports.drawn_shift(object.transform);
-        // The raft is built to the first group's profile, so it is drawn and hidden with it.
-        let raft = object.raft_shown().map(|raft| (0, raft));
-        for (group, shaded) in groups
-            .iter()
-            .enumerate()
-            .chain(raft)
-            .filter(|(group, shaded)| !shaded.mesh.is_empty() && hidden.get(*group) != Some(&true))
-        {
-            // A column holds nothing up but the model, so marking its own overhangs would
-            // only paint the scaffolding red.
-            let tint = resin.unwrap_or_else(|| theme::support_tint(group));
-            let instance = ModelInstance::new(shift, tint, NOT_MARKED)
-                .pulled(GROUP_PULL * (groups.len() - group) as f32);
+        let shown = |group: usize| hidden.get(group) != Some(&true);
+        // A column holds nothing up but the model, so marking its own overhangs would only
+        // paint the scaffolding red.
+        let tint = |group: usize| resin.unwrap_or_else(|| theme::support_tint(group));
+        let meshes = supports::meshes(object, view);
+        let count = object.supports.drawn().len();
+        for (group, shaded) in meshes.into_iter().filter(|(group, _)| shown(*group)) {
+            let instance = ModelInstance::new(shift, tint(group), NOT_MARKED)
+                .pulled(GROUP_PULL * count.saturating_sub(group) as f32);
             self.models.push(ModelDraw::smooth(shaded, instance));
             self.solid(Arc::clone(&shaded.mesh), shift);
         }
+        (self.needles).extend(supports::needles(object, view, shift, shown, tint));
     }
 
     /// Drawn in one flat colour and never marked for overhangs.

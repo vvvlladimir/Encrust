@@ -256,8 +256,8 @@ track. With no stack it reads *No layers*.
 - **Refused carry:** while a carried support may not stand where the cursor puts it, a
   plate in `danger` 36 right and 22 below the cursor names why in one short phrase; the
   cursor stays the closed hand, so no glyph covers the plate.
-- **View tools:** Frame the view, Plate grid, See through, As printed, Perspective, as 26
-  squares in one card; the on ones washed.
+- **View tools:** Frame, Grid, See through, Supports (`SUPPORT_TIPS`, `SUPPORT_CONTACTS` off
+  whole), As printed, Perspective, as 26 squares in one card; the on ones, and Supports off whole, washed.
 - **Notices:** each a card 40 tall: glyph in its colour (`warn` warning, `danger`
   warning-octagon, a turning circle-notch for a job), the words, at most one action as a
   small button washed in the accent, and a close square. A message: `INFO` in `accent_soft` or

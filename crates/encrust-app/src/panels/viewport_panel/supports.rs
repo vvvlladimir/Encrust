@@ -3,16 +3,15 @@
 use std::sync::Arc;
 
 use core_geometry::{PlacedHit, Scalar, Transform, Vec3};
-use core_supports::{Profiles, WallSide, inline, preview, stands, support_under};
+use core_supports::{Profiles, WallSide, inline, point_of, preview, stands};
 use core_volume::markers;
 
 use crate::panels::Window;
-use crate::pick::ray_through;
 use crate::render::{Ghost, GhostShape};
 use crate::scene::{ObjectId, SceneObject};
 use crate::ui::theme;
 
-use super::picking::{Aimed, aim_slack, grab_under_cursor, surface_under};
+use super::picking::{Aimed, grab_under_cursor, surface_under};
 
 mod carry;
 pub(super) use carry::{carried_ghost, drag_support, show_carrying};
@@ -163,15 +162,8 @@ pub(super) fn remove_support_under_cursor(
                 .retain(|picked| picked.id != id || (!thawed && picked.frozen < frozen));
         }
         None => {
-            let Some(ray) = ray_through(&window.view.camera, viewport, cursor) else {
-                return;
-            };
-            let table = window.tools.supports.table_for(object);
-            let Some(profiles) = Profiles::new(&table) else {
-                return;
-            };
-            let slack = aim_slack(&window.view.camera, viewport, cursor);
-            if let Some(point) = support_under(object.supports.trees(), &ray, profiles, slack) {
+            let tree = object.supports.trees().get(hit.tree);
+            if let Some(point) = tree.and_then(|tree| point_of(tree, hit.part)) {
                 object.supports.remove(point);
             }
         }

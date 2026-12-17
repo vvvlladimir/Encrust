@@ -27,14 +27,14 @@ fn a_painted_model_is_drawn_as_its_patches_alone_and_capped_as_itself() {
         ..Shading::default()
     };
 
-    let draws = Draws::of(&scene, &shading);
+    let draws = Draws::of(&scene, &shading, SupportsView::default());
     let drawn: Vec<_> = draws.models.iter().map(|draw| &draw.mesh).collect();
     assert_eq!(drawn.len(), 2, "no model under its paint");
     assert!((drawn.iter().zip(&patches)).all(|(drawn, patch)| Arc::ptr_eq(drawn, patch)));
     assert!(Arc::ptr_eq(&draws.solids[0].mesh, &scene.objects()[0].mesh));
 
     scene.get_mut(id).expect("the box is there").visible = false;
-    let hidden = Draws::of(&scene, &shading);
+    let hidden = Draws::of(&scene, &shading, SupportsView::default());
     assert!(hidden.models.is_empty(), "its paint is hidden with it");
 }
 
@@ -48,7 +48,9 @@ fn a_model_painted_on_its_own_faces_has_its_holes_cut_by_the_shader() {
             painted: Some(&painted),
             ..Shading::default()
         };
-        Draws::of(&scene, &shading).cuts.len()
+        Draws::of(&scene, &shading, SupportsView::default())
+            .cuts
+            .len()
     };
 
     assert_eq!(cuts(true), 0, "the patches have the hole already");

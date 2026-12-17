@@ -25,7 +25,7 @@ use crate::render::references;
 use crate::render::vertex::{LabelVertex, LineVertex, WideLine};
 use crate::scene::{ObjectId, Scene};
 use crate::ui::theme;
-use crate::workspace::ViewOptions;
+use crate::workspace::{SupportsView, ViewOptions};
 
 /// How far each support group is drawn pulled towards the eye over the one after it, as a
 /// share of its distance: pads of two groups, or a pad and the raft, lie in one plane, and
@@ -76,6 +76,8 @@ pub struct ViewportCallback {
     pockets: Vec<PlateBox>,
     /// The build volume of each plate drawn beside the one in front (ADR 0498).
     beside_volumes: Vec<PlateBox>,
+    /// How the supports are drawn this frame, the camera taken in.
+    supports: SupportsView,
     /// The models drawn with their own texture on them: only the Relief tool asks for it,
     /// and only a model that still carries one can be drawn that way.
     reliefs: Vec<ReliefDraw>,
@@ -181,7 +183,8 @@ impl ViewportCallback {
         shading: Shading<'_>,
         rect: egui::Rect,
     ) -> Self {
-        let draws = drawn(scene, &shading);
+        let supports = view.supports.seen_by(camera);
+        let draws = drawn(scene, &shading, supports);
         let Shading {
             section_mm,
             bottom_cut_mm,
@@ -202,10 +205,12 @@ impl ViewportCallback {
             cut_surfaces,
             pockets,
             reliefs,
+            needles,
         } = draws;
         let cuts_mm = section_mm.into_iter().chain(bottom_cut_mm);
-        let stage = Stage::of(scene, plate, print_look.is_some(), cuts_mm);
+        let mut stage = Stage::of(scene, plate, print_look.is_some(), cuts_mm);
         markers.extend(stage.props);
+        (stage.lines.thin).extend(supports::cut_between(needles, bottom_cut_mm, section_mm));
         Self {
             rect,
             view_projection: camera.view_projection(rect.width() / rect.height()),
@@ -217,18 +222,15 @@ impl ViewportCallback {
             markers,
             seen_through,
             solids,
-            cap: section_mm
-                .map(|height| cap_quad(scene, plate, height))
-                .unwrap_or_default(),
-            bottom_cap: bottom_cut_mm
-                .map(|height| cap_quad(scene, plate, height))
-                .unwrap_or_default(),
+            cap: cap_at(scene, plate, section_mm),
+            bottom_cap: cap_at(scene, plate, bottom_cut_mm),
             label: stage.label,
             atlas: stage.atlas,
             cuts,
             cut_surfaces,
             pockets,
             beside_volumes: Vec::new(),
+            supports,
             reliefs,
             bands: bands_of(banding.ranges),
             band_floor_mm: banding.floor_mm,
@@ -309,8 +311,8 @@ impl Stage {
 }
 
 /// What the objects on the plate come to this frame, the ghost of a click included.
-fn drawn(scene: &Scene, shading: &Shading<'_>) -> Draws {
-    let mut draws = Draws::of(scene, shading);
+fn drawn(scene: &Scene, shading: &Shading<'_>, supports: SupportsView) -> Draws {
+    let mut draws = Draws::of(scene, shading, supports);
     for ghost in shading.ghosts {
         draws.ghost(scene, shading.light, ghost);
     }
@@ -357,6 +359,11 @@ fn bands_of(ranges: &[ExposureRange]) -> Vec<ExposureBand> {
             ExposureBand::new(range.from_mm, range.to_mm, theme::band_tint(index))
         })
         .collect()
+}
+
+/// The cap quad at `height_mm`, or none while nothing is cut there.
+fn cap_at(scene: &Scene, plate: &BuildPlate, height_mm: Option<Scalar>) -> Vec<LineVertex> {
+    height_mm.map_or_else(Vec::new, |height| cap_quad(scene, plate, height))
 }
 
 /// Two triangles lying in the cutting plane, covering everything that could be cut. The
@@ -497,6 +504,7 @@ impl CallbackTrait for ViewportCallback {
 mod beside;
 mod draws;
 mod highlight;
+mod supports;
 
 use draws::Draws;
 #[cfg(test)]

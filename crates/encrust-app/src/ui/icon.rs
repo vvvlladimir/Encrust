@@ -32,6 +32,9 @@ pub use egui_phosphor::regular::{
     PUZZLE_PIECE as PARTS, SLIDERS as PROFILES, TEXT_AA as FONT, WARNING_OCTAGON as ERROR,
 };
 
+/// The view tools' supports button off whole: tips alone, or contacts and their way.
+pub use egui_phosphor::regular::{PUSH_PIN as SUPPORT_CONTACTS, TRIANGLE as SUPPORT_TIPS};
+
 /// A stage message that is neither a failure nor a warning.
 pub use egui_phosphor::regular::INFO;
 
@@ -164,6 +167,8 @@ mod tests {
         ("PROFILES", PROFILES),
         ("TEXTURE", TEXTURE),
         ("POINTS", POINTS),
+        ("SUPPORT_TIPS", SUPPORT_TIPS),
+        ("SUPPORT_CONTACTS", SUPPORT_CONTACTS),
         ("PLANES", PLANES),
         ("CUT_LINE", CUT_LINE),
         ("PARTS", PARTS),

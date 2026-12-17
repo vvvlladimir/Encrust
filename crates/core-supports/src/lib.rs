@@ -52,16 +52,22 @@ pub use group::Profiles;
 pub use inline::{INLINE_SPACING_MM, inline};
 pub use lost::{Lost, Unstood, lost};
 pub use low::low_points;
-pub use mesher::{FOOT_TAPER, GroupMeshes, foot_bevel_mm, mesh_alone, mesh_groups, mesh_trees};
+pub use mesher::{
+    FOOT_TAPER, GroupMeshes, TipMeshes, foot_bevel_mm, mesh_alone, mesh_groups, mesh_tips,
+    mesh_trees,
+};
 pub use model::{Grown, Growth, ModelSupports};
 pub use need::{Need, Reason};
 pub use pad::{PAD_SECTORS, PadCut};
-pub use pick::{Grab, Part, Slack, axis_of, grab, grab_along, support_under};
+pub use pick::{
+    Aim, Grab, Part, Slack, axis_of, grab, grab_along, grab_along_where, group_of, in_contacts,
+    in_tips, point_of,
+};
 pub use placed::Placed;
 pub use preview::{Preview, preview, stands};
 pub use project::{InfillPattern, ProjectSettings, Projected, project};
 pub use raft::{GRID_BAR_MM, GRID_HOLE_MM, LIP_WIDTH_MM};
 pub use region::{Blocked, Shown, WallSide};
-pub use shaded::{CREASE_DEG, Shaded, ShadedSupports, shaded};
+pub use shaded::{CREASE_DEG, Shaded, ShadedSupports, ShadedTips, shaded};
 pub use trapped::{TrapScan, Trapped};
 pub use tree::{SupportTree, TreeNode};

@@ -66,7 +66,7 @@ fn a_model_with_resin_trapped_in_it_has_its_cavity_drawn_in_its_own_colour() {
         .expect("the ball is hollow");
     assert!(!cavity.is_empty(), "and the cavity has faces of its own");
 
-    let draws = Draws::of(&scene, &Shading::default());
+    let draws = Draws::of(&scene, &Shading::default(), SupportsView::default());
     let painted = draws
         .models
         .iter()
@@ -75,7 +75,7 @@ fn a_model_with_resin_trapped_in_it_has_its_cavity_drawn_in_its_own_colour() {
     assert_eq!(painted, 1, "the cavity is drawn once over the shell");
 
     scene.objects_mut()[0].traps.set(Vec::new());
-    let drained = Draws::of(&scene, &Shading::default());
+    let drained = Draws::of(&scene, &Shading::default(), SupportsView::default());
     assert!(
         drained.models.iter().all(|draw| draw.faces() != cavity),
         "and not at all once the resin can get out"
@@ -99,7 +99,7 @@ fn hole() -> DrainHole {
 #[test]
 fn a_hole_about_to_be_drilled_is_cut_into_its_model_and_never_capped() {
     let scene = a_hollowed_ball_with_resin_in_it();
-    let mut draws = Draws::of(&scene, &Shading::default());
+    let mut draws = Draws::of(&scene, &Shading::default(), SupportsView::default());
     let (cuts, surfaces, solids) = (
         draws.cuts.len(),
         draws.cut_surfaces.len(),
@@ -162,7 +162,7 @@ fn drilled_box() -> (Scene, ObjectId) {
 #[test]
 fn a_textured_model_drilled_exactly_still_has_its_holes_cut_on_screen() {
     let (scene, id) = drilled_box();
-    let plain = Draws::of(&scene, &Shading::default());
+    let plain = Draws::of(&scene, &Shading::default(), SupportsView::default());
     assert!(
         plain.cuts.is_empty(),
         "drilled, the hole is faces of the mesh"
@@ -180,6 +180,7 @@ fn a_textured_model_drilled_exactly_still_has_its_holes_cut_on_screen() {
             textures: Some(&textures),
             ..Shading::default()
         },
+        SupportsView::default(),
     );
     assert_eq!(
         textured.cuts.len(),
@@ -370,7 +371,7 @@ fn an_open_box() -> Scene {
 #[test]
 fn a_model_that_is_not_closed_is_drawn_but_never_counted_into_the_cap() {
     let scene = an_open_box();
-    let draws = Draws::of(&scene, &Shading::default());
+    let draws = Draws::of(&scene, &Shading::default(), SupportsView::default());
 
     assert_eq!(draws.models.len(), 1, "an open model is still drawn");
     assert!(
@@ -395,7 +396,12 @@ fn a_closed_box() -> Scene {
 #[test]
 fn a_closed_model_is_counted_into_the_cap() {
     let scene = a_closed_box();
-    assert_eq!(Draws::of(&scene, &Shading::default()).solids.len(), 1);
+    assert_eq!(
+        Draws::of(&scene, &Shading::default(), SupportsView::default())
+            .solids
+            .len(),
+        1
+    );
 }
 
 #[test]
@@ -409,6 +415,7 @@ fn a_model_standing_in_is_capped_as_its_stand_in() {
             stand_in: Some((id, &stand_in)),
             ..Shading::default()
         },
+        SupportsView::default(),
     );
 
     assert_eq!(draws.solids.len(), 1);
@@ -435,6 +442,7 @@ fn a_model_standing_in_is_drawn_as_its_stand_in_and_the_rest_as_their_own() {
             stand_in: Some((second, &stand_in)),
             ..Shading::default()
         },
+        SupportsView::default(),
     );
 
     let standing_in = draws
@@ -459,3 +467,4 @@ fn selection_outranks_the_repair_warning() {
 mod beside;
 mod painted;
 mod print_look;
+mod supports;

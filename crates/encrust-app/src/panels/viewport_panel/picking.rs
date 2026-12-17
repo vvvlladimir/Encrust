@@ -1,9 +1,12 @@
 //! What the cursor is over: the model a click selects, the face it lays down or washes, the
 //! corner a measurement snaps to, and the part of a support a ray meets.
 
-use core_supports::{Grab, Profiles, Slack, SupportTree, axis_of, grab_along};
+use core_supports::{
+    Aim, Grab, Profiles, Slack, SupportTree, axis_of, grab_along_where, group_of, in_contacts,
+    in_tips,
+};
 
-use core_geometry::{Aabb, PlacedHit, Ray, Vec3, ray_aabb};
+use core_geometry::{Aabb, PlacedHit, Vec3, ray_aabb};
 
 use crate::camera::OrbitCamera;
 use crate::measure;
@@ -12,6 +15,7 @@ use crate::pick::{
     Printed, pick, pick_material, pick_printed, pick_surface, ray_through, seen_along,
 };
 use crate::scene::{ObjectId, Scene, SceneObject};
+use crate::workspace::SupportsView;
 
 /// The model under the cursor through the section this frame shows; see [`pick`].
 pub(super) fn object_under(
@@ -333,17 +337,22 @@ pub(super) fn grab_under_cursor(
     viewport: egui::Rect,
     cursor: egui::Pos2,
 ) -> Option<Aimed> {
-    let ray = ray_through(&window.view.camera, viewport, cursor)?;
-    let slack = aim_slack(&window.view.camera, viewport, cursor);
+    let camera = &window.view.camera;
+    let ray = ray_through(camera, viewport, cursor)?;
+    let slack = aim_slack(camera, viewport, cursor);
+    let view = window.view.options.supports.seen_by(camera);
+    let hidden = window.tools.supports.hidden();
 
-    // Only what is seen can be aimed at: not behind a model, cut away or in a hidden group,
-    // but inside a cavity the section opens.
-    let (near_mm, wall_mm) = seen_along(&window.doc.scene, &ray, section::shown(window))?;
-    window.doc.scene.here().find_map(|object| {
+    // Only what is seen can be aimed at: not behind a model, cut away, on a hidden model, in
+    // a hidden group or a part the view leaves out, but inside a cavity the section opens.
+    let scene = &window.doc.scene;
+    let (near_mm, wall_mm) = seen_along(scene, &ray, section::shown(window))?;
+    scene.printable(scene.active_plate()).find_map(|object| {
         let table = window.tools.supports.table_for(object);
         let profiles = Profiles::new(&table)?;
-        let hidden = window.tools.supports.hidden();
-        let (hit, along_mm) = grab_shown(object.supports.trees(), &hidden, &ray, profiles, slack)?;
+        let trees = object.supports.trees();
+        let shown = drawn_part(trees, profiles, &hidden, view);
+        let (hit, along_mm) = grab_along_where(trees, &ray, profiles, slack, shown)?;
         (near_mm - BEHIND_MM..=wall_mm + BEHIND_MM)
             .contains(&along_mm)
             .then_some(Aimed {
@@ -355,29 +364,25 @@ pub(super) fn grab_under_cursor(
     })
 }
 
-/// What `grab_along` answers among the trees whose group is not `hidden`, numbered as
-/// `trees` numbers them: a support left out of the view is not in the way of one behind.
-fn grab_shown(
-    trees: &[SupportTree],
-    hidden: &[bool],
-    ray: &Ray,
-    profiles: Profiles,
-    slack: Slack,
-) -> Option<(Grab, f32)> {
-    let shown: Vec<usize> = (0..trees.len())
-        .filter(|tree| {
-            !hidden
-                .get(trees[*tree].group() as usize)
-                .is_some_and(|out| *out)
-        })
-        .collect();
-    if shown.len() == trees.len() {
-        return grab_along(trees, ray, profiles, slack);
+/// What is drawn of a part of `trees`: nothing in a `hidden` group, else what `view` keeps of
+/// it; one left out is not in the way of one behind it.
+fn drawn_part<'a>(
+    trees: &'a [SupportTree],
+    profiles: Profiles<'a>,
+    hidden: &'a [bool],
+    view: SupportsView,
+) -> impl Fn(Grab, Aim) -> Option<Aim> + 'a {
+    move |grab, aim| {
+        let tree = &trees[grab.tree];
+        if hidden.get(usize::from(group_of(tree, grab.part))) == Some(&true) {
+            return None;
+        }
+        match view {
+            SupportsView::Whole => Some(aim),
+            SupportsView::Tips => in_tips(tree, profiles, grab.part, aim),
+            SupportsView::Contacts => in_contacts(tree, profiles, grab.part, aim),
+        }
     }
-    let visible: Vec<SupportTree> = shown.iter().map(|tree| trees[*tree].clone()).collect();
-    let (hit, along_mm) = grab_along(&visible, ray, profiles, slack)?;
-    let tree = *shown.get(hit.tree)?;
-    Some((Grab { tree, ..hit }, along_mm))
 }
 
 #[cfg(test)]

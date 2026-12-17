@@ -1,8 +1,9 @@
 use core_geometry::{Ray, Scalar, Vec3};
 use printer_profiles::SupportProfile;
 
-use crate::SupportTree;
 use crate::group::Profiles;
+use crate::mesher::{head_neck, is_small};
+use crate::{SupportTree, TreeNode};
 
 /// Below this the ray runs parallel to the strut's axis and the two have no single
 /// closest pair; the ray's own origin is then as good a place to measure from as any.
@@ -24,6 +25,15 @@ pub enum Part {
     Trunk,
     /// Where the trunk stands.
     Foot,
+}
+
+/// What the pointer aims at for a part: a capsule `from`..`to` `radius_mm` wide, a ball
+/// where the two ends meet.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Aim {
+    pub radius_mm: Scalar,
+    pub from: Vec3,
+    pub to: Vec3,
 }
 
 /// What a ray met, and on which of the trees it was given.
@@ -62,9 +72,21 @@ pub fn grab_along(
     profiles: Profiles,
     slack: Slack,
 ) -> Option<(Grab, Scalar)> {
-    let near = |what: Grab, radius: Scalar, from: Vec3, to: Vec3| {
-        let (along_ray, distance) = closest_approach(ray, from, to);
-        let miss = (distance - radius).max(0.0);
+    grab_along_where(trees, ray, profiles, slack, |_, aim| Some(aim))
+}
+
+/// [`grab_along`] among the parts as `keep` aims at them, none for one the view leaves
+/// out: it is neither taken nor in the way of one behind it.
+pub fn grab_along_where(
+    trees: &[SupportTree],
+    ray: &Ray,
+    profiles: Profiles,
+    slack: Slack,
+    keep: impl Fn(Grab, Aim) -> Option<Aim>,
+) -> Option<(Grab, Scalar)> {
+    let near = |what: Grab, aim: Aim| {
+        let (along_ray, distance) = closest_approach(ray, aim.from, aim.to);
+        let miss = (distance - aim.radius_mm).max(0.0);
         let reach = slack.at(along_ray);
         // Misses compared as the screen sees them: a far part's millimetre is fewer points.
         let on_screen = if reach > 0.0 { miss / reach } else { miss };
@@ -75,10 +97,9 @@ pub fn grab_along(
         .enumerate()
         .flat_map(|(tree, support)| {
             let profile = profiles.of(support.group());
-            parts_of(support, profile)
-                .map(move |(part, radius, from, to)| (Grab { tree, part }, radius, from, to))
+            parts_of(support, profile).map(move |(part, aim)| (Grab { tree, part }, aim))
         })
-        .filter_map(|(what, radius, from, to)| near(what, radius, from, to))
+        .filter_map(|(what, aim)| near(what, keep(what, aim)?))
         .min_by(|a, b| {
             a.1.total_cmp(&b.1)
                 .then_with(|| a.2.total_cmp(&b.2))
@@ -90,33 +111,74 @@ pub fn grab_along(
 /// The axis `part` of `tree` is aimed along, plate mm: a joint, a tip or the foot is one point.
 pub fn axis_of(tree: &SupportTree, profile: &SupportProfile, part: Part) -> Option<(Vec3, Vec3)> {
     parts_of(tree, profile)
-        .find(|(each, ..)| *each == part)
-        .map(|(_, _, from, to)| (from, to))
+        .find(|(each, _)| *each == part)
+        .map(|(_, aim)| (aim.from, aim.to))
 }
 
-/// Which support `ray` passes through or within `slack` of, as the index of its `SupportPoint`;
-/// a shared trunk alone hits nothing, as no one support could be taken away.
-pub fn support_under(
-    trees: &[SupportTree],
-    ray: &Ray,
-    profiles: Profiles,
-    slack: Slack,
-) -> Option<usize> {
-    let hit = grab(trees, ray, profiles, slack)?;
-    let tree = trees.get(hit.tree)?;
-    match hit.part {
-        Part::Node(node) => tree
-            .nodes()
-            .get(node)
-            .and_then(|node| node.point)
-            .or_else(|| lone_point(tree)),
-        Part::Strut(node) => tree
+/// The index of the `SupportPoint` `part` of `tree` belongs to; a shared trunk's is none.
+pub fn point_of(tree: &SupportTree, part: Part) -> Option<usize> {
+    match part {
+        Part::Node(node) | Part::Strut(node) => tree
             .nodes()
             .get(node)
             .and_then(|node| node.point)
             .or_else(|| lone_point(tree)),
         Part::Trunk | Part::Foot => lone_point(tree),
     }
+}
+
+/// `aim` cut to what is drawn of `part` with the supports drawn as their tips: a tip's head,
+/// or any of a small pillar, whose whole is its two tips (ADR 0503).
+pub fn in_tips(tree: &SupportTree, profiles: Profiles, part: Part, aim: Aim) -> Option<Aim> {
+    if is_small(tree, profiles.of(tree.group())) || tip_of(tree, part).is_some() {
+        return Some(aim);
+    }
+    let leaf = stick_under_tip(tree, part)?;
+    let neck = head_neck(tree, profiles, leaf)?;
+    Some(Aim { to: neck, ..aim })
+}
+
+/// [`in_tips`] with the supports drawn as their contacts: a tip, or a small pillar's two ends
+/// alike.
+pub fn in_contacts(tree: &SupportTree, profiles: Profiles, part: Part, aim: Aim) -> Option<Aim> {
+    let profile = profiles.of(tree.group());
+    match part {
+        Part::Foot if is_small(tree, profile) => Some(Aim {
+            radius_mm: profile.pillar_radius_mm() * JOINT_REACH,
+            ..aim
+        }),
+        _ => tip_of(tree, part).map(|_| aim),
+    }
+}
+
+/// The group `part` of `tree` is drawn and hidden with: a tip and the stick under it its
+/// head's, the rest the tree's.
+pub fn group_of(tree: &SupportTree, part: Part) -> u16 {
+    tip_of(tree, part)
+        .or_else(|| stick_under_tip(tree, part))
+        .map_or(tree.group(), |leaf| tree.head_group(leaf))
+}
+
+/// The tip `part` is, if it is one.
+fn tip_of(tree: &SupportTree, part: Part) -> Option<usize> {
+    match part {
+        Part::Node(node) if is_leaf(tree, node) => Some(node),
+        _ => None,
+    }
+}
+
+/// The tip whose head runs along `part`: the strut under it, or the trunk under a lone tip.
+fn stick_under_tip(tree: &SupportTree, part: Part) -> Option<usize> {
+    let node = match part {
+        Part::Strut(node) => node,
+        Part::Trunk => tree.root_index(),
+        Part::Node(_) | Part::Foot => return None,
+    };
+    is_leaf(tree, node).then_some(node)
+}
+
+fn is_leaf(tree: &SupportTree, node: usize) -> bool {
+    tree.nodes().get(node).is_some_and(TreeNode::is_leaf)
 }
 
 /// The one support a tree carries, or `None` when it carries several and no single part
@@ -135,38 +197,33 @@ fn rank(part: Part) -> u8 {
     }
 }
 
-/// Every part of `tree` as the segment it is aimed at and the radius it is aimed with.
-/// A joint is a ball, so its segment has no length.
+/// Every part of `tree` as the pointer aims at it. A joint is a ball, so its segment has no
+/// length.
 fn parts_of<'a>(
     tree: &'a SupportTree,
     profile: &'a SupportProfile,
-) -> impl Iterator<Item = (Part, Scalar, Vec3, Vec3)> + 'a {
-    let radius = profile.pillar_radius_mm();
+) -> impl Iterator<Item = (Part, Aim)> + 'a {
+    let radius_mm = profile.pillar_radius_mm();
+    let aim = move |radius_mm: Scalar, from: Vec3, to: Vec3| Aim {
+        radius_mm,
+        from,
+        to,
+    };
     let nodes = tree.nodes().iter().enumerate().map(move |(index, node)| {
-        (
-            Part::Node(index),
-            radius * JOINT_REACH,
-            node.position,
-            node.position,
-        )
+        let at = node.position;
+        (Part::Node(index), aim(radius_mm * JOINT_REACH, at, at))
     });
     let struts = tree.struts().map(move |(child, parent)| {
-        (
-            Part::Strut(child),
-            radius,
-            tree.nodes()[child].position,
-            tree.nodes()[parent].position,
-        )
+        let nodes = tree.nodes();
+        let stick = aim(radius_mm, nodes[child].position, nodes[parent].position);
+        (Part::Strut(child), stick)
     });
 
     let (top, bottom) = trunk_of(tree, profile);
-    let trunk = std::iter::once((Part::Trunk, radius, top, bottom));
-    let foot = std::iter::once((
-        Part::Foot,
-        profile.base_radius_mm().max(radius * JOINT_REACH),
-        tree.landing().base,
-        tree.landing().base,
-    ));
+    let trunk = std::iter::once((Part::Trunk, aim(radius_mm, top, bottom)));
+    let base = tree.landing().base;
+    let foot_mm = profile.base_radius_mm().max(radius_mm * JOINT_REACH);
+    let foot = std::iter::once((Part::Foot, aim(foot_mm, base, base)));
 
     nodes.chain(struts).chain(trunk).chain(foot)
 }

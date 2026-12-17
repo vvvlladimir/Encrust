@@ -288,7 +288,7 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Mirror, mirror a copy, auto-orient and auto drains, fit | `FLIP_HORIZONTAL`, `COPY_SIMPLE`, `MAGIC_WAND`, `ARROWS_OUT` |
 | Prepare for print | `SEAL_CHECK` |
 | Pause | `PAUSE` |
-| Points, planes | `LINE_SEGMENT`, `PARALLELOGRAM` |
+| Points, planes; supports as tips, as contacts | `LINE_SEGMENT`, `PARALLELOGRAM`; `TRIANGLE`, `PUSH_PIN` |
 | Pick, place, paint, shape | `CURSOR`, `PLUS`, `PAINT_BRUSH`, `WRENCH` |
 | Texture, text, combine | `CHECKERBOARD`, `TEXT_T`, `UNITE` |
 | A cut's line, its parts | `LINE_SEGMENTS`, `PUZZLE_PIECE` |

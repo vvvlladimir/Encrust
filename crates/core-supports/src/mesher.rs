@@ -21,6 +21,7 @@ use tube::{
 mod foot;
 mod head;
 mod sound;
+mod tips;
 pub(crate) use foot::footing_radius_mm;
 use foot::{FOOT_BITE, flare, foot, foot_tip, trunk_base_mm, trunk_bottom};
 pub use foot::{FOOT_TAPER, foot_bevel_mm};
@@ -29,6 +30,8 @@ pub(crate) use head::mesh_head;
 use head::{apex_of, head};
 use sound::radius_at;
 pub(crate) use sound::{Fault, bodies, faults, sound};
+pub(crate) use tips::head_neck;
+pub use tips::{TipMeshes, mesh_tips};
 
 /// Which set of measurements a support is built from.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -114,9 +117,11 @@ pub(crate) fn is_small(tree: &SupportTree, profile: &SupportProfile) -> bool {
 /// fill unions; `placed` is kept clear of (ADR 0008, 0041, 0094, 0252, 0325).
 pub fn mesh_trees(trees: &[SupportTree], placed: &Placed, profiles: Profiles) -> Mesh {
     let trees = &propped(trees, placed, profiles);
-    let mut mesh = in_groups(trees, 1, profiles, placed)
-        .pop()
-        .unwrap_or_default();
+    let mut mesh = in_groups(trees, 1, |slots, tree| {
+        mesh_tree(slots, tree, profiles, placed);
+    })
+    .pop()
+    .unwrap_or_default();
     for (from, to, radius_mm, group) in braces(trees, placed, profiles) {
         sweep(&mut mesh, &brace(from, to, radius_mm, profiles.of(group)));
     }
@@ -137,10 +142,11 @@ pub struct GroupMeshes {
 /// tree, a brace with its group.
 pub fn mesh_groups(trees: &[SupportTree], placed: &Placed, profiles: Profiles) -> GroupMeshes {
     let trees = &propped(trees, placed, profiles);
-    let mut meshes = in_groups(trees, profiles.groups().count(), profiles, placed);
+    let mut meshes = in_groups(trees, profiles.groups().count(), |slots, tree| {
+        mesh_tree(slots, tree, profiles, placed);
+    });
     for (from, to, radius_mm, group) in braces(trees, placed, profiles) {
-        let slot = usize::from(group);
-        let slot = if slot < meshes.len() { slot } else { 0 };
+        let slot = slot_of(group, meshes.len());
         sweep(
             &mut meshes[slot],
             &brace(from, to, radius_mm, profiles.of(group)),
@@ -172,20 +178,19 @@ pub fn mesh_alone(tree: &SupportTree, profiles: Profiles, placed: &Placed) -> Me
     mesh
 }
 
-/// Every tree of `trees` meshed into `slots` meshes, a chunk of trees per thread, joined in
-/// order so the mesh is the one meshing them one by one gives.
+/// Every tree of `trees` meshed by `mesh` into `slots` meshes, a chunk of trees per thread,
+/// joined in order so the mesh is the one meshing them one by one gives.
 fn in_groups(
     trees: &[SupportTree],
     slots: usize,
-    profiles: Profiles,
-    placed: &Placed,
+    mesh: impl Fn(&mut Slots, &SupportTree) + Sync,
 ) -> Vec<Mesh> {
     let chunks: Vec<Vec<Mesh>> = trees
         .par_chunks(TREES_PER_THREAD)
         .map(|chunk| {
             let mut meshes = vec![Mesh::default(); slots];
             for tree in chunk {
-                mesh_tree(&mut Slots(&mut meshes), tree, profiles, placed);
+                mesh(&mut Slots(&mut meshes), tree);
             }
             meshes
         })
@@ -209,10 +214,14 @@ struct Slots<'a>(&'a mut [Mesh]);
 impl Slots<'_> {
     /// The mesh `group` is drawn in: group 0's when there is no slot of its own.
     fn of(&mut self, group: u16) -> &mut Mesh {
-        let slot = usize::from(group);
-        let slot = if slot < self.0.len() { slot } else { 0 };
-        &mut self.0[slot]
+        &mut self.0[slot_of(group, self.0.len())]
     }
+}
+
+/// The slot of `slots` `group` is drawn in: group 0's when there is no slot of its own.
+pub(super) fn slot_of(group: u16, slots: usize) -> usize {
+    let slot = usize::from(group);
+    if slot < slots { slot } else { 0 }
 }
 
 fn mesh_tree(slots: &mut Slots, tree: &SupportTree, profiles: Profiles, placed: &Placed) {

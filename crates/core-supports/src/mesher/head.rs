@@ -14,6 +14,13 @@ pub(super) const SPHERE_RINGS: u32 = 6;
 /// The tip alone, from `contact` out to `neck`: what a support that cannot stand is shown
 /// as before it is put down.
 pub(crate) fn mesh_head(contact: Vec3, neck: Vec3, profile: &SupportProfile) -> Mesh {
+    let mut mesh = Mesh::default();
+    sweep_head(&mut mesh, contact, neck, profile);
+    mesh
+}
+
+/// [`mesh_head`] added to `mesh` as a solid of its own.
+pub(super) fn sweep_head(mesh: &mut Mesh, contact: Vec3, neck: Vec3, profile: &SupportProfile) {
     let radius_mm = profile.pillar_radius_mm();
     let nodes = vec![
         TreeNode {
@@ -40,23 +47,13 @@ pub(crate) fn mesh_head(contact: Vec3, neck: Vec3, profile: &SupportProfile) -> 
         in_plate: false,
     };
     let tree = SupportTree::new(nodes, 1, landing);
-    let mut mesh = Mesh::default();
-    sweep(
-        &mut mesh,
-        &strut(
-            &tree,
-            0,
-            1,
-            profile,
-            Style {
-                small: false,
-                bite_limit_mm: Scalar::INFINITY,
-                face: None,
-                ground: None,
-            },
-        ),
-    );
-    mesh
+    let style = Style {
+        small: false,
+        bite_limit_mm: Scalar::INFINITY,
+        face: None,
+        ground: None,
+    };
+    sweep(mesh, &strut(&tree, 0, 1, profile, style));
 }
 
 /// The rings a tube along `direction` starts with: the tip and widening top segment at a contact,

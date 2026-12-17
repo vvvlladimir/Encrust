@@ -101,7 +101,7 @@ pub fn seen_along(scene: &Scene, ray: &Ray, shown: Shown) -> Option<(Scalar, Sca
     let (near, far) = shown.span(ray)?;
     let from_cut = Ray::new(ray.at(near), ray.direction);
     let wall = scene
-        .here()
+        .printable(scene.active_plate())
         .filter_map(|object| {
             let (surface, bvh) = object.support_surface();
             let hit = raycast_placed(surface, bvh, object.transform, &from_cut)?;

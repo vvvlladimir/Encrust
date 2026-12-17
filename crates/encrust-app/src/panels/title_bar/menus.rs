@@ -11,6 +11,7 @@ use crate::shortcuts::{self, Action};
 use crate::ui::theme::layout::title_bar_menus::RECENT_W;
 pub(super) use crate::ui::theme::layout::title_bar_menus::{MENU_GAP, MENU_PAD};
 use crate::ui::{MENU_W, MenuRow, icon, menu_row, menu_rule, menu_style, menu_sub, theme};
+use crate::workspace::SupportsView;
 use edit::edit_menu;
 use egui::containers::menu::MenuConfig;
 use egui::{Align, Layout, vec2};
@@ -377,6 +378,20 @@ fn all_plates_row(ui: &mut egui::Ui, window: &mut Window) {
     }
 }
 
+/// How the supports are drawn, as a choice of three (ADR 0503).
+fn supports_rows(ui: &mut egui::Ui, supports: &mut SupportsView) {
+    crate::ui::chooser_group(ui, &tr!("menu-supports"));
+    for (view, label) in [
+        (SupportsView::Whole, tr!("menu-supports-whole")),
+        (SupportsView::Tips, tr!("menu-supports-tips")),
+        (SupportsView::Contacts, tr!("menu-supports-contacts")),
+    ] {
+        if clicked(ui, &MenuRow::new(None, &label).ticked(*supports == view)) {
+            *supports = view;
+        }
+    }
+}
+
 /// Framing, the camera as a choice of two, what is drawn over the plate, and the sheet.
 pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
     let frame = tr!("menu-frame-view");
@@ -429,6 +444,8 @@ pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
     ) {
         options.depth_of_field = !options.depth_of_field;
     }
+    menu_rule(ui);
+    supports_rows(ui, &mut options.supports);
     menu_rule(ui);
     let sheet = tr!("shortcuts-title");
     if clicked(ui, &action_row(Some(icon::KEYBOARD), &sheet, Action::Sheet)) {

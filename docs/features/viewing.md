@@ -13,6 +13,11 @@ Part of [what Encrust can do](../features.md).
   so a small model beside a large one is reached without panning; over empty space it zooms
   on the middle of the view. Zooming out keeps the centre of rotation where it is.
 - **See through models** (x-ray) to find cavities and trapped resin.
+- **Supports whole, tips only, or contacts and direction:** one button in the view tools, or
+  the View menu. Tips only draws each support's head, and a small pillar whole; contacts
+  and direction a ball where it touches, at both ends of a small pillar, and a line the way it leaves. From under the plate, whole supports are drawn as
+  tips only, so the underside can be read. Only what is drawn can be picked or moved, and
+  nothing of a hidden model. A view only: the project and the file are the same.
 - **Show as printed:** the printer put away and the models in a light studio, standing on a
   cutting mat with real things round them at their real size: a pen, a ruler, a one-euro
   coin, a 330 ml can and a banana, each casting a soft shadow. The models

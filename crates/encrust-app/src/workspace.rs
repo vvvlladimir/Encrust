@@ -155,6 +155,8 @@ pub struct ViewOptions {
     /// Whether the plate is drawn as it will be printed: resin colour, layers and references
     /// of known size. The view tools and the View menu are the only things that turn it on.
     pub render: bool,
+    /// How the supports are drawn; the view tools step through it (ADR 0503).
+    pub supports: SupportsView,
     /// Whether the render view at rest blurs what stands off the point the camera turns
     /// about, as a lens focused on it does. The View menu turns it on.
     pub depth_of_field: bool,
@@ -183,6 +185,39 @@ pub struct ViewOptions {
     pub mask_split: f32,
 }
 
+/// How the viewport draws the supports: a view only, never the project or the file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SupportsView {
+    /// Whole from above the plate; from under it, as [`Self::Tips`].
+    #[default]
+    Whole,
+    /// Each tip's head alone, from its contact out to its neck.
+    Tips,
+    /// A ball on each contact and a line along the way its tip leaves the model, from
+    /// above and under the plate alike.
+    Contacts,
+}
+
+impl SupportsView {
+    /// The one the view tools' button steps to.
+    pub fn next(self) -> Self {
+        match self {
+            Self::Whole => Self::Tips,
+            Self::Tips => Self::Contacts,
+            Self::Contacts => Self::Whole,
+        }
+    }
+
+    /// What it comes to seen by `camera`: from under the plate the whole supports stand
+    /// between the eye and the underside, so only their tips are drawn (ADR 0503).
+    pub fn seen_by(self, camera: &crate::camera::OrbitCamera) -> Self {
+        match self {
+            Self::Whole if camera.eye().z < 0.0 => Self::Tips,
+            other => other,
+        }
+    }
+}
+
 impl ViewOptions {
     /// Whether a sheet over the window holds the pointer, so the plate under it takes none.
     pub fn modal(&self) -> bool {
@@ -196,6 +231,7 @@ impl Default for ViewOptions {
             grid: true,
             xray: false,
             render: false,
+            supports: SupportsView::Whole,
             depth_of_field: false,
             all_plates: false,
             inspector: true,

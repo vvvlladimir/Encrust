@@ -1,8 +1,6 @@
 use super::ModelSupports;
 use super::growth::{Forest, with_frozen};
-use crate::{
-    Placed, Profiles, ShadedSupports, SupportTree, columns, grow_beside, lost, mesh_groups,
-};
+use crate::{Placed, Profiles, ShadedSupports, SupportTree, columns, grow_beside, lost};
 use core_geometry::{Bvh, Mesh, Region, Transform};
 use printer_profiles::SupportProfile;
 use std::sync::Arc;
@@ -75,7 +73,7 @@ impl ModelSupports {
             blocked: self.blocked.clone(),
         });
         let meshed = self.meshed_of(&trees, standing);
-        let shaded = ShadedSupports::of(mesh_groups(&meshed, &placed, profiles));
+        let shaded = ShadedSupports::of(&meshed, &placed, profiles);
         let (meshes, raft) = self.draw(shaded, transform);
         self.built = Some(Built {
             meshes,
@@ -162,7 +160,7 @@ impl ModelSupports {
         let trees = with_frozen(&grown_trees, &self.frozen, transform);
 
         let meshed = self.meshed_of(&trees, grown);
-        let shaded = ShadedSupports::of(mesh_groups(&meshed, &placed, profiles));
+        let shaded = ShadedSupports::of(&meshed, &placed, profiles);
         let (meshes, raft) = self.draw(shaded, transform);
         self.built = Some(Built {
             meshes,

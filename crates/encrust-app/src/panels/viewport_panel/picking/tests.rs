@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use super::*;
+use core_geometry::Ray;
 
 #[test]
 fn a_hidden_support_is_not_in_the_way_of_the_one_behind_it() {
@@ -24,13 +25,27 @@ fn a_hidden_support_is_not_in_the_way_of_the_one_behind_it() {
     // Level with the middle of both pillars, the first group's nearer the eye.
     let ray = Ray::new(Vec3::new(-50.0, 0.0, 10.0), Vec3::X);
     let group_met = |hidden: &[bool]| {
-        grab_shown(trees, hidden, &ray, profiles, Slack::default())
+        let shown = drawn_part(trees, profiles, hidden, SupportsView::Whole);
+        grab_along_where(trees, &ray, profiles, Slack::default(), shown)
             .map(|(hit, _)| trees[hit.tree].group())
     };
 
     assert_eq!(group_met(&[false, false]), Some(0), "the nearer one");
     assert_eq!(group_met(&[true, false]), Some(1), "the one behind it");
     assert_eq!(group_met(&[true, true]), None);
+
+    let at_contacts = Ray::new(Vec3::new(-50.0, 0.0, 20.0), Vec3::X);
+    let tip_met = |hidden: &[bool]| {
+        let shown = drawn_part(trees, profiles, hidden, SupportsView::Tips);
+        grab_along_where(trees, &at_contacts, profiles, Slack::default(), shown)
+            .map(|(hit, _)| core_supports::group_of(&trees[hit.tree], hit.part))
+    };
+    assert_eq!(tip_met(&[false, false]), Some(0), "the nearer tip");
+    assert_eq!(
+        tip_met(&[true, false]),
+        Some(1),
+        "among tips, the one behind it"
+    );
 }
 
 /// BUG: the cap was no surface, so the zoom closed on the plate under it and a notch
@@ -54,12 +69,13 @@ fn a_scroll_over_a_cut_zooms_towards_its_cap() {
     );
 }
 
-#[test]
-fn a_click_on_a_support_measures_from_it_and_the_next_from_the_model() {
+/// A box from 10 to 20 mm on one support under its middle, seen level with the middle of
+/// the pillar from 200 mm, `tool` in hand.
+fn a_box_on_a_support_seen_level(tool: crate::workspace::Tool) -> crate::panels::fixtures::Parts {
     let mut doc = crate::state::Doc::default();
     let (low, high) = (Vec3::new(40.0, 40.0, 10.0), Vec3::new(60.0, 60.0, 20.0));
     doc.scene = crate::scene::fixtures::scene_of_boxes(&[(low, high)]);
-    let mut parts = crate::panels::fixtures::Parts::of(doc, crate::workspace::Tool::Measure);
+    let mut parts = crate::panels::fixtures::Parts::of(doc, tool);
     let table = parts
         .tools
         .supports
@@ -72,10 +88,46 @@ fn a_click_on_a_support_measures_from_it_and_the_next_from_the_model() {
     object
         .supports
         .refresh(&mesh, &bvh, object.transform, &table);
-    // Level with the middle of the pillar under the box.
     let camera = &mut parts.view.camera;
     (camera.target, camera.pitch_rad, camera.distance_mm) =
         (Vec3::new(50.0, 50.0, 5.0), 0.0, 200.0);
+    parts
+}
+
+#[test]
+fn a_support_drawn_as_its_tips_or_on_a_hidden_model_is_not_aimed_at() {
+    let mut parts = a_box_on_a_support_seen_level(crate::workspace::Tool::Supports);
+    let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+    let aimed = |parts: &mut crate::panels::fixtures::Parts| {
+        grab_under_cursor(&parts.window(), viewport, viewport.center()).is_some()
+    };
+    // Level with 2 mm, well under the head reaching from the contact at 10 mm down to 7.
+    parts.view.camera.target.z = 2.0;
+    assert!(aimed(&mut parts), "the pillar at 2 mm, drawn whole");
+
+    parts.view.options.supports = SupportsView::Tips;
+    assert!(
+        !aimed(&mut parts),
+        "its head alone is drawn, 5 mm over the cursor"
+    );
+    parts.view.camera.target.z = 8.0;
+    assert!(aimed(&mut parts), "the head is taken along its length");
+    parts.view.camera.target.z = 2.0;
+    parts.view.options.supports = SupportsView::Contacts;
+    assert!(!aimed(&mut parts), "its contact alone is drawn");
+
+    parts.view.options.supports = SupportsView::Whole;
+    parts.doc.scene.objects_mut()[0].visible = false;
+    assert!(
+        !aimed(&mut parts),
+        "the model is hidden, and its supports with it"
+    );
+}
+
+#[test]
+fn a_click_on_a_support_measures_from_it_and_the_next_from_the_model() {
+    let mut parts = a_box_on_a_support_seen_level(crate::workspace::Tool::Measure);
+    // Level with the middle of the pillar under the box.
     let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
 
     measure_under_cursor(&mut parts.window(), viewport, viewport.center(), false);

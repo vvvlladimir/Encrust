@@ -588,6 +588,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0500](0500-supports-remember-the-resin-they-were-made-on.md) | Mark supports with the resin they were made on | Accepted |
 | [0501](0501-the-seam-drawn-is-one-budget-for-the-plate.md) | Draw the seam of every meeting within one budget, and give up a search the plate left behind | Proposed |
 | [0502](0502-the-meeting-search-asks-only-what-changed.md) | Ask the meeting search only what changed, a place at a time, on half the cores | Proposed |
+| [0503](0503-supports-drawn-whole-as-tips-or-as-contacts.md) | Draw the supports whole, as their tips or as their contacts, and tips from under the plate | Proposed |
 
 ### Replaced outright
 

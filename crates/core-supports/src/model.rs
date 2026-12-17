@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use core_geometry::{Mesh, Region, Scalar, Transform, Vec3};
 
-use crate::{Clearances, Shaded, ShadedSupports, SupportPoint, SupportTree};
+use crate::{Clearances, Shaded, ShadedSupports, ShadedTips, SupportPoint, SupportTree};
 
 mod build;
 mod follow;
@@ -199,6 +199,11 @@ impl ModelSupports {
     /// The raft drawn under [`Self::drawn`], by the same rule.
     pub fn drawn_raft(&self) -> Option<&Shaded> {
         self.drawn.raft.as_ref()
+    }
+
+    /// The tips of [`Self::drawn`] alone, one per group in the same order.
+    pub fn drawn_tips(&self) -> &[ShadedTips] {
+        &self.drawn.tips
     }
 
     /// Every mesh drawn, the columns and the raft.
