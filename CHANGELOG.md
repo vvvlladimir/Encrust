@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.11.0](https://github.com/vvvlladimir/Encrust/compare/v0.10.0...v0.11.0) (2026-12-18)
+
+
+### ✨ New
+
+* **AA:** Add Z-AA raster layer handling ([#312](https://github.com/vvvlladimir/Encrust/issues/312)) ([d8eb2b7](https://github.com/vvvlladimir/Encrust/commit/d8eb2b7cd5bb7d5aa39a595cb99d2480dbea394a))
+* **cut:** Implement angled plane cuts and improve point selection accuracy ([#311](https://github.com/vvvlladimir/Encrust/issues/311)) ([1d7a1be](https://github.com/vvvlladimir/Encrust/commit/1d7a1be8c8fe49403e9d0aedea4771f34305695f))
+* **drain:** Enhance drilling and project management features ([#325](https://github.com/vvvlladimir/Encrust/issues/325)) ([a3cb3e8](https://github.com/vvvlladimir/Encrust/commit/a3cb3e8533b18d5b31985bf2581955050ef480a8))
+* **export:** write the plate's models as a 3MF or an STL ([b9f3445](https://github.com/vvvlladimir/Encrust/commit/b9f3445a412bb734eb898272e5268fcdec032b4a))
+* **gizmo:** slide models across the plate at their height with the ([09441cd](https://github.com/vvvlladimir/Encrust/commit/09441cda3f1f17b5fd00df60b4209a1e49cf83f8))
+* **plates:** each plate on its own printer and resin, all plates side by side, Send all to each plate's printer ([#323](https://github.com/vvvlladimir/Encrust/issues/323)) ([c15549d](https://github.com/vvvlladimir/Encrust/commit/c15549d8e2ef87a692407da137cf42bb5abc5799))
+* **project:** name the oldest format that reads a project ([1303e59](https://github.com/vvvlladimir/Encrust/commit/1303e5955640f1e7c81a84e06a1aa3fd7a656346))
+* **settings:** show each motion move as stretches near the film and ([8334eb8](https://github.com/vvvlladimir/Encrust/commit/8334eb81155c39169bdb66bd44db990c84122645)), refs [#308](https://github.com/vvvlladimir/Encrust/issues/308)
+* **supports:** carry one end of a support and leave the other where it ([b4db9d8](https://github.com/vvvlladimir/Encrust/commit/b4db9d822c13c3eced469d255716deb6634e6a33))
+* **supports:** carry picked supports along an axis or plane with ([148d6b9](https://github.com/vvvlladimir/Encrust/commit/148d6b9b348b2009705a1dcffff1caabe3b44913))
+* **viewport:** draw supports whole, as tips or as contacts; tips from ([6fc9d0a](https://github.com/vvvlladimir/Encrust/commit/6fc9d0a0feb020275caeaef4ee061491a8214ef4))
+
+
+### 🐛 Fixed
+
+* **ci:** box the server's edit future, unlink private constants in ([9590870](https://github.com/vvvlladimir/Encrust/commit/9590870d4768d232e43f505e71fce286036aa2ac))
+* **engine:** leave what stands past the plate out of the file's picture ([c54adda](https://github.com/vvvlladimir/Encrust/commit/c54adda7d7715d8a0fb1e693a6e595b9eebb6562)), refs [#296](https://github.com/vvvlladimir/Encrust/issues/296)
+* **hollow:** Fix cavity handling in hollow models with relief or labels ([#300](https://github.com/vvvlladimir/Encrust/issues/300)) ([c71c9e9](https://github.com/vvvlladimir/Encrust/commit/c71c9e9d071a54f36bdec58fb153e28d16f6c4ca))
+* **position:** turn, reset, lift and stand every picked model, not only ([d811b44](https://github.com/vvvlladimir/Encrust/commit/d811b44fb56d187da1e06026097aacfe3e192fb2))
+* **profiles:** refuse an import Encrust cannot read with what the ([41e716d](https://github.com/vvvlladimir/Encrust/commit/41e716d4f07a57cb010cba9d9f5b27130802a486))
+* **project:** show a card while the project saves, Saved once on disk. ([b7cb911](https://github.com/vvvlladimir/Encrust/commit/b7cb911ab24a2151b489219194b897dcf47dac90))
+* **resin:** keep a rest typed on a printer that only rests. Closes [#318](https://github.com/vvvlladimir/Encrust/issues/318) ([28256c9](https://github.com/vvvlladimir/Encrust/commit/28256c93e48630d5c70742c00ddbb819d98dcf21))
+* **send:** start a file only where it landed, send a sliced file to the ([d37a3e5](https://github.com/vvvlladimir/Encrust/commit/d37a3e59408a6bf86cd1e9258fe176350e651c7a))
+* **support:** Fix leaning support level handling ([#304](https://github.com/vvvlladimir/Encrust/issues/304)) ([c788680](https://github.com/vvvlladimir/Encrust/commit/c788680fbb14efe339da794e4c6d5df13affe4ce))
+* **supports:** act on the picked models only ([#287](https://github.com/vvvlladimir/Encrust/issues/287)) ([c4637c1](https://github.com/vvvlladimir/Encrust/commit/c4637c109e7f93864383736553a5f22c096123a0))
+
+
+### ⚡ Faster
+
+* **drain:** cut a hole through the faces near it alone ([418add3](https://github.com/vvvlladimir/Encrust/commit/418add33a1ea3d196aa74d4841e7ece0484e70a4))
+* **meeting, viewport:** keep many overlapping models responsive ([#324](https://github.com/vvvlladimir/Encrust/issues/324)) ([1b3a78a](https://github.com/vvvlladimir/Encrust/commit/1b3a78af052ab5372d28a8aeb02e918245df653f))
+
 ## [0.10.0](https://github.com/vvvlladimir/Encrust/compare/v0.9.0...v0.10.0) (2026-12-10)
 
 
