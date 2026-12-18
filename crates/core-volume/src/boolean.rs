@@ -12,7 +12,8 @@ use crate::hollow::{coarsening, lattice_mm};
 use crate::mend::readable;
 use crate::sdf::Sdf;
 use crate::sign::SignMode;
-use local::Whole;
+
+pub(crate) use local::{CLEARANCE_MM, Whole};
 
 mod local;
 
@@ -98,7 +99,7 @@ pub fn combine_exact_toward(
     match local::local(models, op, toward) {
         Ok(mesh) if !mesh.faces.is_empty() => Ok(mesh),
         // Every reason it was not done near the others is one the whole model is tried for.
-        Ok(_) | Err(Whole::NotLocal | Whole::Seam | Whole::Engine) => combine_exact(models, op),
+        Ok(_) | Err(_) => combine_exact(models, op),
     }
 }
 
@@ -190,7 +191,7 @@ pub(crate) fn united(mesh: &Mesh) -> Option<Result<Mesh, CsgError>> {
 }
 
 /// The shells of `mesh` when there are several and every one is wound outward.
-fn outward_shells(mesh: &Mesh) -> Option<Vec<Mesh>> {
+pub(crate) fn outward_shells(mesh: &Mesh) -> Option<Vec<Mesh>> {
     let shells = split(mesh);
     (shells.len() >= 2 && shells.iter().all(|shell| signed_volume(shell) >= 0.0)).then_some(shells)
 }

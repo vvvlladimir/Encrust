@@ -70,7 +70,7 @@ impl ModelRead {
         let begins_with_model = cavity.start == model.faces.len()
             && shell.faces.get(..cavity.start) == Some(&model.faces[..])
             && shell.vertices.get(..model.vertices.len()) == Some(&model.vertices[..]);
-        if !begins_with_model || cavity.end > shell.faces.len() {
+        if !begins_with_model || shell.faces.get(cavity.clone()).is_none() {
             return None;
         }
         let going = || (!cancel.asked()).then_some(());

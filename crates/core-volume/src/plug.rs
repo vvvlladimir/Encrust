@@ -1,5 +1,5 @@
 use core_csg::Solid;
-use core_geometry::{Aabb, Bvh, Mesh, Quat, Ray, Scalar, Transform, Vec3, cuboid, transform_mesh};
+use core_geometry::{Aabb, Bvh, Mesh, Quat, Ray, Scalar, Transform, Vec3, transform_mesh};
 use rayon::prelude::*;
 
 use crate::cancel::{Cancel, Step};
@@ -10,8 +10,11 @@ use crate::hollow::HollowMode;
 use crate::model_read::ModelRead;
 
 mod kept;
+mod source;
 
 pub use kept::plugs_kept;
+pub use source::PlugSource;
+use source::source_for;
 
 /// Rings the outer face of a plug is sampled on between its middle and its rim. Four on a
 /// twenty-millimetre hole is a sample every two and a half millimetres, where a surface
@@ -29,92 +32,6 @@ pub const PLUG_GAP_MM: Scalar = 0.15;
 /// Space left between a model and the plugs laid beside it, and between one plug and the
 /// next, millimetres.
 pub const PLUG_SPACING_MM: Scalar = 3.0;
-
-/// How far past the holes the model read for their plugs is kept, millimetres: room for a
-/// hole moved or added beside them to be cut from the same piece.
-const CROP_MARGIN_MM: Scalar = 5.0;
-
-/// The piece of a model round its holes, read once as the solid their plugs are cut from:
-/// a change of gap, or a hole moved nearby, cuts only the plugs again (ADR 0321).
-#[derive(Debug)]
-pub struct PlugSource {
-    solid: Option<Solid>,
-    /// The boxes, one a hole, the solid holds the model in; `None`, all of it, where the
-    /// crop failed or would keep the whole.
-    regions: Option<Vec<Aabb>>,
-    /// The plugs are cut from the whole model as its [`ModelRead`] holds it, not from a crop.
-    whole: bool,
-}
-
-impl PlugSource {
-    /// `whole`, `model` as the engine read it, kept only round what `holes` cut through a
-    /// wall of `wall_mm`. A model it refused even mended holds nothing, and its plugs are sampled.
-    fn read(
-        whole: Option<&Solid>,
-        model: &Mesh,
-        holes: &[DrainHole],
-        wall_mm: Option<Scalar>,
-    ) -> Self {
-        let Some(whole) = whole else {
-            return Self {
-                solid: None,
-                regions: None,
-                whole: false,
-            };
-        };
-        let margin = Vec3::splat(CROP_MARGIN_MM);
-        let regions: Vec<Aabb> = reaches(holes, wall_mm)
-            .map(|reach| Aabb::new(reach.mins - margin, reach.maxs + margin))
-            .collect();
-        let crops = model
-            .aabb()
-            .is_some_and(|bounds| !regions.iter().any(|region| contains(region, &bounds)));
-        match crops.then(|| cropped(whole, &regions)).flatten() {
-            Some(solid) => Self {
-                solid: Some(solid),
-                regions: Some(regions),
-                whole: false,
-            },
-            None => Self {
-                solid: None,
-                regions: None,
-                whole: true,
-            },
-        }
-    }
-
-    /// Whether every plug `holes` ask for, at any gap, lies in what was kept.
-    fn covers(&self, holes: &[DrainHole], wall_mm: Option<Scalar>) -> bool {
-        let Some(regions) = &self.regions else {
-            return true;
-        };
-        reaches(holes, wall_mm).all(|reach| regions.iter().any(|region| contains(region, &reach)))
-    }
-
-    /// Whether it holds the whole model read, which is too big to keep for the next cut.
-    fn is_whole(&self) -> bool {
-        self.whole
-    }
-
-    /// The solid plugs are cut from, where the model was read as one with an inside.
-    fn readable(&self) -> Option<&Solid> {
-        self.solid.as_ref().filter(|solid| !solid.is_empty())
-    }
-}
-
-/// What of `whole` lies in any of `regions`, or `None` where the engine fails.
-fn cropped(whole: &Solid, regions: &[Aabb]) -> Option<Solid> {
-    let boxes = regions
-        .iter()
-        .map(|region| Solid::new(&cuboid(region.mins, region.maxs)))
-        .collect::<Result<Vec<_>, _>>()
-        .ok()?;
-    whole.intersection(&Solid::union_all(&boxes).ok()?).ok()
-}
-
-fn contains(outer: &Aabb, inner: &Aabb) -> bool {
-    outer.mins.cmple(inner.mins).all() && outer.maxs.cmpge(inner.maxs).all()
-}
 
 /// The box round each body `holes` could leave a plug, at no gap and so at the widest.
 fn reaches(holes: &[DrainHole], wall_mm: Option<Scalar>) -> impl Iterator<Item = Aabb> {
@@ -197,12 +114,7 @@ pub fn plugs_of_some(
         .as_ref()
         .is_some_and(|read| read.covers(holes, wall_mm))
     {
-        let whole = read.solid(cancel);
-        // Given up, the read is no refusal to remember.
-        if cancel.asked() {
-            return Err(VolumeError::Cancelled);
-        }
-        *source = Some(PlugSource::read(whole.ok(), model, holes, wall_mm));
+        *source = Some(source_for(read, holes, wall_mm, cancel)?);
     }
     let solid = match source.as_ref() {
         Some(kept) if kept.is_whole() => read.solid(cancel).ok(),

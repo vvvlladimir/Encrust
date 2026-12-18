@@ -5,9 +5,9 @@ use rayon::prelude::*;
 use super::{Boolean, exact};
 use crate::cancel::Cancel;
 
-/// How far under the lowest point of the others the model is cut, in millimetres: clear of
-/// every face the engine adds where they meet it, so the cap passes through untouched.
-const CLEARANCE_MM: Scalar = 0.5;
+/// How far from what meets a model it is parted, millimetres: clear of every face the engine
+/// adds where they meet, so the seam comes back as it went in.
+pub(crate) const CLEARANCE_MM: Scalar = 0.5;
 
 /// A point this close to the plane is on the cut, millimetres: the cut's own band.
 const ON_CUT_MM: Scalar = 1e-4;
@@ -16,16 +16,27 @@ const ON_CUT_MM: Scalar = 1e-4;
 /// saves too little to be worth it.
 const MOST_ABOVE: f32 = 0.5;
 
-/// Why the model went through the engine whole instead.
-#[derive(Debug)]
-pub(super) enum Whole {
-    /// The others stand over too much of the model, or over none of it.
+/// Why a model has to go through the engine whole instead.
+#[derive(Debug, PartialEq)]
+pub(crate) enum Whole {
+    /// What meets the model reaches too much of it or too many places on it, or none.
     NotLocal,
-    /// The cut left a loop open, or the stitch did not close.
+    /// The model is not closed, so what is inside it near the cuts is not known.
+    Torn,
+    /// The cavity named is no range of the model's faces.
+    Cavity,
+    /// The part taken off could not be closed on its own, or did not join back.
     Seam,
-    /// The engine refused the side that was cut off; the whole model is asked again, and
-    /// answers for itself.
-    Engine,
+    /// The engine refused that part; the whole model answers for itself.
+    Engine(CsgError),
+    /// The run was given up, which the caller answers before it tries the whole.
+    Cancelled,
+}
+
+impl From<CsgError> for Whole {
+    fn from(refused: CsgError) -> Self {
+        Self::Engine(refused)
+    }
 }
 
 /// `models` combined by `op`, the first cut by a plane square to `toward` under all the
@@ -60,7 +71,7 @@ fn near_plane(model: &Mesh, others: &[Mesh], op: Boolean, plane: Plane) -> Resul
     }
     let mut near = vec![halves.above];
     near.extend(others.iter().cloned());
-    let combined = exact(&near, op, Cancel::never()).map_err(|_: CsgError| Whole::Engine)?;
+    let combined = exact(&near, op, Cancel::never())?;
     stitched(&halves.below, halves.cap_faces, &combined, plane)
 }
 

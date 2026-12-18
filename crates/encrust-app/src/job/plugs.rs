@@ -26,7 +26,7 @@ pub struct PlugsRequest {
 pub type PlugsOutcome = (Option<PlugSource>, Result<Plugs, String>);
 
 /// Plugs cut on their own thread: each is the model met with its hole through the engine,
-/// a second on a dense model read for the first time (ADR 0321).
+/// seconds on a dense model that has to be read whole (ADR 0321).
 pub type PlugsJob = Worker<PlugsOutcome>;
 
 /// Starts the cut. The thread is detached: it ends on its own.

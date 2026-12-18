@@ -22,8 +22,8 @@ pub struct DrillRequest {
 /// The model drilled, or why the engine could not, which leaves its cuts to the winding rule.
 pub type DrillOutcome = Result<Drilled, String>;
 
-/// Cuts taken out on their own thread: the engine reads the whole model, a second or so on a
-/// dense one (ADR 0322).
+/// Cuts taken out on their own thread: where they cannot be cut near the holes alone the
+/// engine reads the whole model, seconds on a dense one (ADR 0322).
 pub type DrillJob = Worker<DrillOutcome>;
 
 /// Starts the cut. The thread is detached: it ends on its own.

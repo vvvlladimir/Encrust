@@ -272,7 +272,7 @@ track. With no stack it reads *No layers*.
   by hand and a save have no Cancel. A chat client's revision run on the plate (ADR 0462) is
   the same run, after *Showing revision N of the chat client's job J* in the status line.
   Drain holes taken out and plugs cut are one card: *Reading the model for its holes and
-  plugs*, then *Cutting N plugs*, then *Drilling the holes*, at the share of whichever is least
+  plugs*, passed at once where they are cut near the holes alone, then *Cutting N plugs*, then *Drilling the holes*, at the share of whichever is least
   far along. Its Cancel leaves the holes cut approximately and the new ones without plugs, and
   says so; a model's plugs land, and say where, only once its holes are out. The Cut tool's are *Reading the model's shape* then *Painting the model into parts*, at the share done, and *Cutting the model*, or the cuts made of how many once counted. *Cut into N parts* that would leave a cut without its joint waits as a `warn` notice instead: *2 cuts would get no joint*, the cuts' numbers and what to change on the small line, *Cut anyway* as its action, its close leaving the model whole; it goes once a cut or a joint changes.
   Waiting, it is a notice instead: the pause glyph in `accent_soft` or the warning glyph in

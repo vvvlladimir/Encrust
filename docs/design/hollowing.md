@@ -258,9 +258,9 @@ surface curving away under a hole that wide — so the mouth is never left cappe
 are taken out of their own model through `core-csg` (`drilled`, ADR 0322): the shell, its
 cavity's ceiling and the lattice bonded into the wall in one boolean, and the support trees
 the bodies reach one tree at a time (`drilled_pieces`), so nothing beside the model loses
-anything. A model the engine refuses even mended keeps the old cut: the bodies appended
-wound inward and `CUT_WEIGHT` deep, which outweighs whatever stands where they land, the
-model's lattice and supports and any other model too (ADR 0188).
+anything, and only the faces near a hole go through ([`csg.md`](csg.md#drilling)). A model
+refused even mended keeps the old cut: the bodies appended wound inward and `CUT_WEIGHT` deep,
+which outweighs whatever stands there, any other model too (ADR 0188).
 
 | | What it is | Where it comes from |
 |---|---|---|
@@ -325,8 +325,8 @@ by `gap / cos(π/n)` at a corner, so every side clears by the gap — and as lon
 where the model is hollow, as deep as the hole otherwise or where it is walled, and none for a
 hole in the supports. A taper the gap closes first ends
 the body where its radius is `THINNEST_MM`, and a mouth it closes leaves that hole an empty
-plug, counted in `Plugs::closed`, without failing the others. The model, read once as a solid
-with its shells unioned, is intersected with each body through `core-csg`, so its inner end
+plug, counted in `Plugs::closed`, without failing the others. The model round the holes, its
+shells unioned, is intersected with each body through `core-csg`, so its inner end
 is flat and its outer face is the model's surface itself, over a cone's tip as over a flat
 face. Each body first loses the holes drilled before its own that meet it, so a hole drilled
 over an earlier one takes a plug with that hole through it, and one wholly inside an earlier
@@ -370,8 +370,8 @@ never kept, and in a browser they make way for a field being built or a plate be
 
 The window drills each model on a worker a moment after its cuts or mesh change, and its
 raft on another — only the pieces a body's box reaches are cut and shaded again — and
-draws what it gets with the cavity's faces found again on it — those within a micrometre of the
-shell's cavity — and hands it to `bake`, which otherwise drills the model itself. Until it
+draws what it gets with the cavity's faces found again near the holes — within a micrometre of
+the shell's cavity — and hands it to `bake`, which otherwise drills the model itself. Until it
 lands, and on a model the engine refuses, the cut is drawn as follows. Nothing meshes the
 surface of a hole: the bodies are already there, wound inward, so the face that survives culling is the
 far wall of the tube — the one a hole is looked into. Four passes resolve it per object:

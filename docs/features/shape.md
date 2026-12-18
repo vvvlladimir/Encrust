@@ -275,8 +275,8 @@ Part of [what Encrust can do](../features.md).
   plug the gap narrows to nothing before its end stops there; a hole whose mouth the gap
   closes gets no plug, the window says so, and the other holes keep theirs. A model
   with flaws in its surface is mended for this first; one that cannot be mended gets plugs that follow its surface only
-  approximately, and the window says so. The plugs are cut in the background, the model read
-  once for them and for its holes, with a notice at the foot of the view saying how far it has
+  approximately, and the window says so. The plugs are cut in the background from the model near
+  their holes, all of it read, once for both, only where that cannot be done, with a notice at the foot of the view saying how far it has
   got and a Cancel that leaves the holes cut approximately and the new ones without plugs;
   the plugs appear once the holes are out, so a dense model keeps its old plugs for a moment after you change the holes or the gap; while you
   drag the gap, they follow when you let go. If the resin's tolerance compensation is off,

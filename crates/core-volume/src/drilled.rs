@@ -12,15 +12,24 @@ use crate::drain::CUT_WEIGHT;
 use crate::error::VolumeError;
 use crate::mend::readable;
 use crate::model_read::ModelRead;
+use local::cut_near;
 
-/// `mesh` with the cuts [`crate::drill`] made taken out of it exactly, through the engine:
-/// a hole leaves its bore in the model it was drilled in and in nothing beside it (ADR 0322).
-///
-/// A model the engine refuses is mended first; one it refuses even then, or one that leaves
-/// nothing, is an error, and its cuts are left to the winding rule.
+pub(crate) use local::held_in;
+
+mod cap;
+mod chain;
+mod local;
+mod site;
+
+/// `mesh` with the cuts [`crate::drill`] made taken out of it exactly, mended first where the
+/// engine refuses it (ADR 0322); only the faces near them go through where it is closed.
 pub fn drilled(mesh: &Mesh, cuts: &Mesh) -> Result<Mesh, VolumeError> {
-    let cutter = solid_of(&once_over(cuts)?)?;
-    cut_by(mesh, &cutter)
+    let once = once_over(cuts)?;
+    // Every reason it was not cut near the cuts is one the whole model is tried for.
+    if let Ok((left, _)) = cut_near(mesh, None, &once, Cancel::never()) {
+        return Ok(left);
+    }
+    cut_by(mesh, &solid_of(&once)?)
 }
 
 /// `mesh`, mended where the engine refuses it, less `cutter`.
@@ -62,9 +71,7 @@ impl Drilled {
         cavity: Option<Range<usize>>,
         cuts: &Mesh,
     ) -> Result<Self, VolumeError> {
-        let cutter = solid_of(&once_over(cuts)?)?;
-        let printed = readable(source, Cancel::never())?;
-        Self::finished(&printed, &cutter, source, cavity, Cancel::never())
+        Self::of_printed(source, cavity, false, cuts)
     }
 
     /// `source` drilled as the window drills it where no read is at hand: built on a read of its
@@ -75,12 +82,20 @@ impl Drilled {
         on_its_model: bool,
         cuts: &Mesh,
     ) -> Result<Self, VolumeError> {
+        let never = Cancel::never();
+        let once = once_over(cuts)?;
+        if let Some(drilled) = Self::near(source, cavity.as_ref(), &once, never) {
+            return Ok(drilled);
+        }
         match cavity {
             Some(range) if on_its_model => {
                 let read = ModelRead::of_shell(source, &range);
-                Self::of_read(&read, source, Some(range), cuts, Cancel::never())
+                Self::on_read(&read, source, Some(range), &once, never)
             }
-            cavity => Self::of(source, cavity, cuts),
+            cavity => {
+                let cutter = solid_of(&once)?;
+                Self::finished(&readable(source, never)?, &cutter, source, cavity, never)
+            }
         }
     }
 
@@ -93,7 +108,29 @@ impl Drilled {
         cuts: &Mesh,
         cancel: Cancel<'_>,
     ) -> Result<Self, VolumeError> {
-        let cutter = solid_of(&once_over(cuts)?)?;
+        if cancel.asked() {
+            return Err(VolumeError::Cancelled);
+        }
+        let once = once_over(cuts)?;
+        let near = Self::near(source, cavity.as_ref(), &once, cancel);
+        if cancel.asked() {
+            return Err(VolumeError::Cancelled);
+        }
+        if let Some(drilled) = near {
+            return Ok(drilled);
+        }
+        Self::on_read(read, source, cavity, &once, cancel)
+    }
+
+    /// [`Self::of_read`] through the engine whole, less the outward bodies `once`.
+    fn on_read(
+        read: &ModelRead,
+        source: &Mesh,
+        cavity: Option<Range<usize>>,
+        once: &Mesh,
+        cancel: Cancel<'_>,
+    ) -> Result<Self, VolumeError> {
+        let cutter = solid_of(once)?;
         let shared = match &cavity {
             None if std::ptr::eq(source, read.model().as_ref()) => {
                 Some(Cow::Borrowed(read.solid(cancel)?))
@@ -112,6 +149,21 @@ impl Drilled {
             return Err(VolumeError::Cancelled);
         }
         Self::finished(&printed, &cutter, source, cavity, cancel)
+    }
+
+    /// `source` less `once`, cut near each body alone with its cavity followed; `None` where
+    /// the whole of it has to go through the engine.
+    fn near(
+        source: &Mesh,
+        cavity: Option<&Range<usize>>,
+        once: &Mesh,
+        cancel: Cancel<'_>,
+    ) -> Option<Self> {
+        let (mesh, cavity) = cut_near(source, cavity, once, cancel).ok()?;
+        Some(Self {
+            mesh: Arc::new(mesh),
+            cavity,
+        })
     }
 
     /// `printed` less `cutter`, laid out as `source` is.

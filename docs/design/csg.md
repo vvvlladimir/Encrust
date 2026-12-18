@@ -90,6 +90,39 @@ one side and back by the other, or the whole model is combined after all. A mode
 torn or of several shells is combined whole from the start: cut, the side below would keep
 what the whole cut refuses, or count twice what crossing shells share.
 
+## Drilling
+
+A hole costs the faces near it, not the model's (`core-volume/src/drilled/local.rs`). Bodies
+whose boxes meet, each 0.5 mm wider, or that one face reaches together, are one site. The faces
+whose boxes meet a site's are its patch; no face outside it can be cut, and those keep their
+corners bit for bit and their place in the shell, cavity or infill. Only the patch is searched
+for the cavity's faces.
+
+The engine wants a closed solid, so the patch is closed over each loop of its rim: straight
+out from the box's centre to a sphere past the patch, then round that sphere to the pole
+nearest the loop. The box is convex and the rim outside it, so a cap run straight out misses it;
+the rest is checked to stay clear of the ball round it. Patch and cap together then differ from
+the model by a closed surface that does not enter the box, hence by one whole winding number all
+through it. The solid angles of both, summed at the box's centre, give that number, and as many
+boxes about everything make it up. So a patch of an outer wall, of a cavity's or of both, or no
+patch at all for a body buried in solid, is cut as the whole model would be.
+
+In the answer the cap is every face with a corner on those spheres. What is left must have the
+rim the patch had, compared as a 64-bit sum over directed edges in which an edge cancels its
+reverse; the same sum over the whole model, zero, says beforehand that it is closed. A model
+that is not, a patch over half of it, a rim still tangled after four growths, a cap that will
+not clear the box or an answer that does not join back sends the whole model through the
+engine. Shells that cross stay crossed, as in a model with no hole, and print the same.
+
+On an M1 with 8 GB, one 7.85 mm hole in a hollowed model of 3.8 M faces takes 0.07 s where the
+whole model took 7.6 to 8.8 s; a pass over the model's faces, one more a site, is most of it. So
+the cost grows with the sites, and past 64 of them, where 2 M faces take 1.1 s against 1.6 s, the
+whole model goes through instead. `benches/boolean.rs` measures both a solid ball and a hollow one.
+
+A plug is cut from the same closed patches, met with the box kept round its hole rather than
+put back. There each shell of a model of several is closed on its own and they are unioned, as
+a read of the whole unions them, or a plug where two cross would hold what they share twice.
+
 ## Primitives
 
 `core-geometry` builds the closed meshes a boolean is usually handed: `cuboid`,

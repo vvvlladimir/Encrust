@@ -619,3 +619,31 @@ fn only_the_plugs_asked_for_are_cut() {
     assert!(!made.meshes[1].is_empty(), "the second is cut");
     assert_eq!(made.closed, 0, "a plug kept is not a closed one");
 }
+
+#[test]
+fn a_plug_in_a_dense_model_is_cut_without_reading_all_of_it() {
+    let dense = core_geometry::ball(Vec3::ZERO, 20.0, 128, 128);
+    let bvh = Bvh::build(&dense);
+    let hole = crate::hole_at(
+        &dense,
+        &bvh,
+        Vec3::X * 25.0,
+        crate::HoleSize::round(5.0, 4.0, 1.0),
+    )
+    .expect("the ball has a surface");
+    let read = read(&dense);
+    let mut source = None;
+    let never = Cancel::never();
+    let made = plugs(&mut source, &read, &bvh, &[hole], None, 0.1, never).expect("a sound hole");
+    assert_eq!(made.sampled, 0, "the plug is cut from the model");
+    assert_eq!(read.progress().read(), None, "the model was never read");
+
+    let whole = PlugSource::read(read.solid(never).ok(), &dense, &[hole], None);
+    let from_all = plugs(&mut Some(whole), &read, &bvh, &[hole], None, 0.1, never);
+    let from_all = signed_volume(&from_all.expect("a sound hole").meshes[0]);
+    let got = signed_volume(&made.meshes[0]);
+    assert!(
+        (got - from_all).abs() < 1e-2,
+        "the plug cut from all of the ball holds {from_all} mm3, got {got}"
+    );
+}

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use core_geometry::{Bvh, Mat3, Mesh, Scalar, Vec3, ball, cuboid};
 use core_volume::{
-    Boolean, Cancel, HoleSize, HollowMode, HollowSettings, ModelRead, carve, cavity_field,
+    Boolean, Cancel, Drilled, HoleSize, HollowMode, HollowSettings, ModelRead, carve, cavity_field,
     combine_exact, drill, drilled, drilled_pieces, hole_at, plugs,
 };
 use criterion::{Criterion, criterion_group, criterion_main};
@@ -117,6 +117,14 @@ fn drill_benchmarks(c: &mut Criterion) {
     group.sample_size(10);
     group.bench_function("three holes out of a dense ball", |b| {
         b.iter(|| drilled(&dense, &cuts).expect("a ball is a solid"));
+    });
+    let mut hollow = dense.clone();
+    let inside = ball(Vec3::ZERO, 16.0, 512, 512);
+    let faces = inside.faces.iter().map(|[a, b, c]| [*a, *c, *b]).collect();
+    hollow.append(&Mesh::new(inside.vertices, faces));
+    let cavity = dense.faces.len()..hollow.faces.len();
+    group.bench_function("three holes into a dense hollow ball", |b| {
+        b.iter(|| Drilled::of(&hollow, Some(cavity.clone()), &cuts).expect("a shell is a solid"));
     });
     // Twenty by twenty columns under a plate, a hole at two opposite corners: two reached.
     let mut forest = Mesh::default();
