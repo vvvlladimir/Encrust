@@ -1,6 +1,6 @@
 # 0505. Pack a project's meshes with meshoptimizer's codec
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-17
 
 ## Context

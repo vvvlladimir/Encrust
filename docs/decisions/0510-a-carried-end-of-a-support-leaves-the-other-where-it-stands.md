@@ -1,6 +1,6 @@
 # 0510. A carried end of a support leaves the other where it stands
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-18
 
 ## Context

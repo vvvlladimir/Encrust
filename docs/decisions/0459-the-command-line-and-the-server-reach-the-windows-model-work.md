@@ -1,6 +1,6 @@
 # 0459. The command line and the server reach the window's model work
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0489 (placing is one core call)
 - **Date:** 2026-11-03
 
 ## Context

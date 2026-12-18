@@ -1,6 +1,7 @@
 # 0192. A tool value is remembered between runs and taken back on its own entry
 
-- **Status:** Accepted; a tool value as always an entry of its own is superseded by 0257, remembering the print settings by 0380
+- **Status:** Accepted; a tool value as always an entry of its own is superseded by 0257, remembering the print settings by 0380;
+  a plate's printer and resin are an edit of the plate by 0498
 - **Date:** 2026-10-06
 
 ## Context

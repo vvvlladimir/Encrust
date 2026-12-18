@@ -145,7 +145,7 @@ fn right_words(
     painter.galley(at, galley, ink);
 }
 
-/// A card's rows on `sunken`, past [`LINES_SHOWN`] scrolling inside it.
+/// A card's rows on `sunken`, past `LINES_SHOWN` scrolling inside it.
 pub fn issue_lines<R>(ui: &mut Ui, name: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     let height = LINES_SHOWN * LINE_H + (LINES_SHOWN - 1.0) * LINE_GAP;
     sunken_group()

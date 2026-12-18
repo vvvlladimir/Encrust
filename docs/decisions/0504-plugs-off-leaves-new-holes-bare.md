@@ -1,6 +1,6 @@
 # 0504. A switch leaves the holes drilled while it is off without a plug
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-17
 
 ## Context

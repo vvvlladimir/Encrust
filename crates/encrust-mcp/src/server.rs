@@ -329,7 +329,7 @@ impl Server {
             recipe.relief = set.relief;
             None
         });
-        Ok(answer(Box::pin(edited).await))
+        Ok(answer(edited.await))
     }
 
     /// Sets the repair the model gets and the faces and shells changed by hand, by the numbers

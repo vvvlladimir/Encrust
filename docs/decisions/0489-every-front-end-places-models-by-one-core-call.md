@@ -1,6 +1,6 @@
 # 0489. Place models by one core call from the window, the command line and the agents
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context

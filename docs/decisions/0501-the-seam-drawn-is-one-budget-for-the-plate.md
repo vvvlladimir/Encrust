@@ -1,6 +1,6 @@
 # 0501. Draw the seam of every meeting within one budget, and give up a search the plate left behind
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context

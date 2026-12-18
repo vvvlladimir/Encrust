@@ -1,6 +1,6 @@
 # 0490. Keep what a model's plugs were cut for in the project, and keep them in the core
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context

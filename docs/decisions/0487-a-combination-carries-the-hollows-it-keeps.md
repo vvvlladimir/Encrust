@@ -1,6 +1,6 @@
 # 0487. Carry the cavities of hollow models into what a combination makes
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context

@@ -1,6 +1,6 @@
 # 0485. The Supports panel acts on what is picked, never on the plate unasked
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 
 ## Context

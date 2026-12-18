@@ -1,6 +1,7 @@
 # 0348. Slice and send from the plate's card, and stand the rail over the inspector
 
-- **Status:** Accepted; the rail over the inspector and Slice to a file under the primary are superseded by 0382
+- **Status:** Accepted; the rail over the inspector and Slice to a file under the primary are superseded by 0382; amended by 0497
+  (a sent file is kept for the next printer)
 - **Date:** 2026-10-25
 
 ## Context

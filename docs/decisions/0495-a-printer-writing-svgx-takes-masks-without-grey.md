@@ -1,6 +1,6 @@
 # 0495. A printer writing `.svgx` takes masks without grey
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 
 ## Context

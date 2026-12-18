@@ -1,6 +1,6 @@
 # 0484. Export the models as a 3MF or an STL, as they print
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 
 ## Context

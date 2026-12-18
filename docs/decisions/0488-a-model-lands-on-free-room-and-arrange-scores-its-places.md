@@ -1,6 +1,6 @@
 # 0488. Land a model on free room, keep the plugs laid, and let Arrange score its places
 
-- **Status:** Proposed
+- **Status:** Accepted; keeping the plugs in the window alone is superseded by 0490
 - **Date:** 2026-12-11
 
 ## Context

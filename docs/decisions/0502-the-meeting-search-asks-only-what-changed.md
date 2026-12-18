@@ -1,6 +1,6 @@
 # 0502. Ask the meeting search only what changed, a place at a time, on half the cores
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 
 ## Context

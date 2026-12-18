@@ -1,6 +1,6 @@
 # 0497. Keep a file sliced to send for the next printer
 
-- **Status:** Proposed; amended by 0499 (a waiting file belongs to its plate)
+- **Status:** Accepted; amended by 0499 (a waiting file belongs to its plate)
 - **Date:** 2026-12-15
 
 ## Context

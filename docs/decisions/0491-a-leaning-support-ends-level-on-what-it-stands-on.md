@@ -1,6 +1,6 @@
 # 0491. End a leaning support level on what it stands on
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 
 ## Context

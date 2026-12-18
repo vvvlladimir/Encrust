@@ -1,6 +1,6 @@
 # 0506. Keep each model with its holes taken out in the project, as a cache
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-17
 
 ## Context

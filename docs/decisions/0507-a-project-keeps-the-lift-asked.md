@@ -1,6 +1,6 @@
 # 0507. Keep the lift asked for a model in the project, and lift by one edit
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-17
 
 ## Context

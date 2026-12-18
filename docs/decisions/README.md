@@ -76,9 +76,9 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0399](0399-a-reload-opens-a-newer-browser-build-and-the-page-keeps-the-module.md) | A reload opens a newer browser build, and the page keeps the module it downloaded | Proposed |
 | [0288](0288-the-windows-binaries-carry-their-c-runtime-and-the-window-no-console.md) | The Windows binaries carry their C runtime, and the window opens no console | Accepted |
 | [0466](0466-documents-are-held-to-a-size-their-links-resolve-and-a-replaced-record-is-archived.md) | Hold documents to a size, check their links, and archive a record replaced whole | Proposed |
-| [0467](0467-ci-checks-a-tree-once-on-three-linux-jobs-that-keep-their-caches.md) | CI checks a tree once, on three Linux jobs that keep their caches | Proposed |
-| [0508](0508-ci-builds-the-tests-once-and-runs-them-in-shards.md) | CI builds the tests once and runs them in shards, and keeps main's caches under a week old | Proposed |
-| [0509](0509-the-windows-widgets-and-languages-are-a-crate.md) | The window's widgets and languages are a crate, `encrust-ui` | Proposed |
+| [0467](0467-ci-checks-a-tree-once-on-three-linux-jobs-that-keep-their-caches.md) | CI checks a tree once, on three Linux jobs that keep their caches | Proposed; amended by 0508 |
+| [0508](0508-ci-builds-the-tests-once-and-runs-them-in-shards.md) | CI builds the tests once and runs them in shards, and keeps main's caches under a week old | Accepted |
+| [0509](0509-the-windows-widgets-and-languages-are-a-crate.md) | The window's widgets and languages are a crate, `encrust-ui` | Accepted |
 | [0468](0468-a-group-follows-the-saved-profile-it-is-linked-to.md) | A group follows the saved profile it is linked to, keeping what the plate edited | Proposed |
 
 ### Geometry
@@ -131,6 +131,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0310](0310-a-field-is-moved-as-it-is-built-and-flat-faces-collapse.md) | Move a relief's field as it is built, and collapse faces with no area | Accepted |
 | [0318](0318-a-relief-is-pressed-only-where-it-is-painted.md) | Press a relief only where it is painted, by moving the painted faces | Accepted |
 | [0400](0400-a-walk-over-a-surface-is-a-corridor-pulled-taut.md) | Find a walk over a surface as an A* corridor pulled taut | Accepted |
+| [0493](0493-a-plane-cut-stands-at-any-angle.md) | Stand a plane cut at any angle, by its normal or through three points | Accepted |
 
 ### Mesh and texture input
 
@@ -144,6 +145,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0115](0115-uvs-are-a-sidecar-beside-the-mesh.md) | UVs are a sidecar beside the mesh, and the OBJ loader reads `map_Kd` | Accepted |
 | [0121](0121-a-map-may-cover-part-of-a-mesh.md) | A UV map may cover part of a mesh; what it misses does not move | Accepted |
 | [0123](0123-a-face-names-its-own-image.md) | A face names its own image, so a model is textured by material | Accepted |
+| [0484](0484-the-plate-is-exported-as-a-3mf-or-an-stl-as-it-prints.md) | Export the models as a 3MF or an STL, as they print | Accepted |
 
 ### Slicing
 
@@ -184,6 +186,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0377](0377-a-machine-may-take-masks-without-grey-only.md) | A machine may take masks without grey only | Accepted |
 | [0378](0378-an-edge-grey-is-spread-over-the-machines-grey-range.md) | Spread an edge grey over the machine's grey range | Accepted |
 | [0380](0380-print-settings-start-from-the-profiles-and-last-while-the-plate-is-in-hand.md) | Print settings start from the profiles and last while the plate is in hand | Accepted |
+| [0494](0494-a-step-between-layers-is-dimmed-where-it-faces-the-plate.md) | Dim a step between layers where the surface faces the plate | Accepted |
+| [0495](0495-a-printer-writing-svgx-takes-masks-without-grey.md) | A printer writing `.svgx` takes masks without grey | Accepted |
 
 ### Exposure and the written stack
 
@@ -276,7 +280,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0436](0436-the-joints-beside-a-carried-part-give-way.md) | The joints beside a carried part give way before the carry is refused | Proposed |
 | [0437](0437-one-footing-rule-for-growing-and-carrying.md) | Growing and carrying stand a foot by one rule, and a refusal says why | Proposed |
 | [0438](0438-a-carried-small-pillar-is-grown-again-from-its-contact.md) | A carried small pillar is grown again from its contact | Proposed; amended by 0510 |
-| [0510](0510-a-carried-end-of-a-support-leaves-the-other-where-it-stands.md) | A carried end of a support leaves the other where it stands, and a hand keeps 0.2 mm of air | Proposed |
+| [0510](0510-a-carried-end-of-a-support-leaves-the-other-where-it-stands.md) | A carried end of a support leaves the other where it stands, and a hand keeps 0.2 mm of air | Accepted |
 | [0439](0439-growth-stands-beside-frozen-supports-and-counts-what-each-trunk-carries.md) | Growth stands beside frozen supports, counts what each trunk carries, and frozen supports follow their model | Proposed |
 | [0440](0440-picked-supports-merge-into-one-tree-by-the-growth-rule.md) | Merge picked supports into one tree by the rule growth joins two fronts by | Proposed |
 | [0327](0327-a-pad-is-tested-from-its-middle-and-cut-back.md) | Test a pad from its middle out, and cut it back where it cannot move | Accepted; amended by 0492 |
@@ -297,6 +301,11 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0341](0341-supports-are-drawn-round-filleted-and-shaded-smooth.md) | Draw supports round and filleted on twelve sides, end a buried strut flat, and shade them smooth | Accepted |
 | [0342](0342-support-trees-grow-off-the-drawing-thread-on-every-core.md) | Grow and mesh support trees off the drawing thread, on every core, keeping each model's clearance answers | Accepted; amended by 0492 |
 | [0255](0255-a-small-pillar-has-a-longest-run.md) | Thin a support between two surfaces only up to a longest run | Accepted; amended by 0340 |
+| [0485](0485-the-supports-panel-acts-on-what-is-picked.md) | The Supports panel acts on what is picked, never on the plate unasked | Accepted |
+| [0491](0491-a-leaning-support-ends-level-on-what-it-stands-on.md) | End a leaning support level on what it stands on | Accepted |
+| [0492](0492-a-model-keeps-what-its-pads-looked-out-and-found.md) | Keep what a model's pads looked out and found, beside its clearance answers | Accepted |
+| [0500](0500-supports-remember-the-resin-they-were-made-on.md) | Mark supports with the resin they were made on | Accepted |
+| [0503](0503-supports-drawn-whole-as-tips-or-as-contacts.md) | Draw the supports whole, as their tips or as their contacts, and tips from under the plate | Accepted |
 
 ### Volume: hollowing, infill and relief
 
@@ -364,6 +373,9 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0448](0448-a-cavity-keeps-only-what-lies-inside-the-model.md) | Sign by pseudonormal only on one manifold shell, and keep only the cavity inside the model | Accepted |
 | [0449](0449-the-wall-asked-for-is-the-thinnest.md) | Cut the cavity half a voxel past the wall, so the wall asked for is the thinnest | Accepted |
 | [0450](0450-faces-buried-in-another-body-are-left-out-of-the-field.md) | Leave out of the field the faces a closed body of the surface buries | Accepted |
+| [0486](0486-a-hollow-is-kept-under-a-relief-or-a-label.md) | Keep a hollow as it was cut under a relief or a label | Accepted |
+| [0487](0487-a-combination-carries-the-hollows-it-keeps.md) | Carry the cavities of hollow models into what a combination makes | Accepted |
+| [0504](0504-plugs-off-leaves-new-holes-bare.md) | A switch leaves the holes drilled while it is off without a plug | Accepted |
 
 ### The plate
 
@@ -392,9 +404,9 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0343](0343-a-proof-stands-supports-to-the-plan-the-window-builds-them-to.md) | A proof stands supports to the plan the window builds them to, automatic sizing included | Accepted |
 | [0088](0088-the-plate-is-packed-as-a-bitmap.md) | The plate is packed as a bitmap into the corner, and the block centred | Accepted; amended by 0256, 0488 |
 | [0256](0256-a-footprint-carries-the-supports-and-the-raft.md) | Pack a model with its supports and its raft | Accepted; amended by 0488 |
-| [0488](0488-a-model-lands-on-free-room-and-arrange-scores-its-places.md) | Land a model on free room, keep the plugs laid, and let Arrange score its places | Proposed; amended by 0490 |
-| [0489](0489-every-front-end-places-models-by-one-core-call.md) | Place models by one core call from the window, the command line and the agents | Proposed |
-| [0490](0490-a-project-keeps-what-its-plugs-were-cut-for.md) | Keep what a model's plugs were cut for in the project, and keep them in the core | Proposed |
+| [0488](0488-a-model-lands-on-free-room-and-arrange-scores-its-places.md) | Land a model on free room, keep the plugs laid, and let Arrange score its places | Accepted; amended by 0490 |
+| [0489](0489-every-front-end-places-models-by-one-core-call.md) | Place models by one core call from the window, the command line and the agents | Accepted |
+| [0490](0490-a-project-keeps-what-its-plugs-were-cut-for.md) | Keep what a model's plugs were cut for in the project, and keep them in the core | Accepted |
 | [0392](0392-models-meeting-on-the-plate.md) | Warn of models that meet on the plate, by their faces and by winding, and of supports past it | Proposed; amended by 0472, 0501, 0502 |
 | [0472](0472-bodies-meet-where-they-share-room.md) | Take two bodies to meet only where they share room | Proposed |
 | [0393](0393-check-warns-of-a-sealed-cavity-and-a-solid-model-worth-hollowing.md) | Warn of a cavity with no drain hole and of a solid model worth hollowing | Proposed; amended by 0414 |
@@ -414,6 +426,13 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0266](0266-a-support-on-a-raft-flares-onto-it-without-a-pad.md) | Stand a support on a raft by its flare, without a pad | Accepted |
 | [0191](0191-a-project-holds-the-plate-as-it-stands.md) | A project holds the plate as it stands, and opening it builds nothing | Accepted; amended by 0261, 0380 |
 | [0261](0261-a-project-names-its-printer-and-resin-by-id.md) | Name a project's printer and resin by id, give the user's own ids a random tail, and picture the plate in the file | Accepted |
+| [0496](0496-a-project-names-the-oldest-format-that-reads-it.md) | A project names the oldest format that reads it | Accepted |
+| [0498](0498-each-plate-prints-on-its-own-printer-and-resin.md) | Print each plate on its own printer and resin | Accepted; amended by 0499, 0500 |
+| [0501](0501-the-seam-drawn-is-one-budget-for-the-plate.md) | Draw the seam of every meeting within one budget, and give up a search the plate left behind | Accepted |
+| [0502](0502-the-meeting-search-asks-only-what-changed.md) | Ask the meeting search only what changed, a place at a time, on half the cores | Accepted |
+| [0505](0505-project-meshes-are-packed-by-meshoptimizers-codec.md) | Pack a project's meshes with meshoptimizer's codec | Accepted |
+| [0506](0506-a-project-keeps-its-models-drilled.md) | Keep each model with its holes taken out in the project, as a cache | Accepted |
+| [0507](0507-a-project-keeps-the-lift-asked.md) | Keep the lift asked for a model in the project, and lift by one edit | Accepted |
 
 ### Sliced-file formats
 
@@ -499,7 +518,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0263](0263-the-window-drives-the-printer-and-its-notices-stand-at-the-foot.md) | Let the window drive a printer, and stack its notices at the foot of the stage | Accepted; amended by 0264, 0482 |
 | [0264](0264-a-ring-in-the-top-bar-and-one-row-in-export.md) | Put a ring for the current printer in the top bar, and leave Export one row | Accepted; amended by 0265 |
 | [0265](0265-a-printer-profile-lists-its-printers-on-the-network.md) | A printer profile lists the printers of its model on the network | Accepted |
-| [0497](0497-a-file-sliced-to-send-is-kept-for-the-next-printer.md) | Keep a file sliced to send for the next printer | Proposed; amended by 0499 |
+| [0497](0497-a-file-sliced-to-send-is-kept-for-the-next-printer.md) | Keep a file sliced to send for the next printer | Accepted; amended by 0499 |
+| [0499](0499-every-plate-is-sent-to-its-own-printer.md) | Send every plate to its own printer | Accepted |
 
 ### The window and the command line
 
@@ -561,7 +581,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0233](0233-settings-is-a-window-and-a-profile-travels-as-its-file.md) | Make Settings a window like Machine and resin, and carry a profile out as its file | Accepted; amended by 0235 |
 | [0234](0234-recent-files-are-pictured-and-share-a-shelf-with-test-prints.md) | Show the recent files as pictures, and switch between them and the test prints | Accepted |
 | [0394](0394-a-test-print-too-large-to-bundle-is-fetched-from-the-repository.md) | A test print too large to bundle is fetched from the repository on its first click | Proposed |
-| [0192](0192-a-tool-value-is-remembered-and-taken-back-on-its-own-entry.md) | A tool value is remembered between runs and taken back on its own entry | Accepted; amended by 0257, 0380 |
+| [0192](0192-a-tool-value-is-remembered-and-taken-back-on-its-own-entry.md) | A tool value is remembered between runs and taken back on its own entry | Accepted; amended by 0257, 0380, 0498 |
 | [0257](0257-what-an-edit-sets-off-is-part-of-it.md) | Record what an edit sets off as part of it, and do it again after an undo | Accepted |
 | [0193](0193-the-window-reads-its-own-input-before-egui-does.md) | The window reads its own input before egui does | Accepted; amended by 0229 |
 | [0455](0455-a-chat-client-drives-the-command-line-over-mcp.md) | A chat client drives the command line over MCP: jobs of revisions, a bench, an extension per release, `agent-link` | Accepted |
@@ -576,26 +596,6 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0465](0465-a-chat-client-is-answered-short-by-one-encrust-serve-that-keeps-each-step.md) | Answer a chat client short, from one `encrust serve` that keeps each step by its hash | Accepted |
 | [0482](0482-a-job-shows-its-progress-only-at-the-stages-foot.md) | Show a job's progress and Cancel only in the notice stack at the stage's foot | Proposed |
 | [0483](0483-a-piece-keeps-what-it-is-apart-from-its-name.md) | Keep what a piece is apart from its model's name | Proposed |
-| [0484](0484-the-plate-is-exported-as-a-3mf-or-an-stl-as-it-prints.md) | Export the models as a 3MF or an STL, as they print | Proposed |
-| [0485](0485-the-supports-panel-acts-on-what-is-picked.md) | The Supports panel acts on what is picked, never on the plate unasked | Proposed |
-| [0486](0486-a-hollow-is-kept-under-a-relief-or-a-label.md) | Keep a hollow as it was cut under a relief or a label | Proposed |
-| [0487](0487-a-combination-carries-the-hollows-it-keeps.md) | Carry the cavities of hollow models into what a combination makes | Proposed |
-| [0491](0491-a-leaning-support-ends-level-on-what-it-stands-on.md) | End a leaning support level on what it stands on | Proposed |
-| [0492](0492-a-model-keeps-what-its-pads-looked-out-and-found.md) | Keep what a model's pads looked out and found, beside its clearance answers | Proposed |
-| [0493](0493-a-plane-cut-stands-at-any-angle.md) | Stand a plane cut at any angle, by its normal or through three points | Proposed |
-| [0494](0494-a-step-between-layers-is-dimmed-where-it-faces-the-plate.md) | Dim a step between layers where the surface faces the plate | Proposed |
-| [0495](0495-a-printer-writing-svgx-takes-masks-without-grey.md) | A printer writing `.svgx` takes masks without grey | Proposed |
-| [0496](0496-a-project-names-the-oldest-format-that-reads-it.md) | A project names the oldest format that reads it | Proposed |
-| [0498](0498-each-plate-prints-on-its-own-printer-and-resin.md) | Print each plate on its own printer and resin | Accepted; amended by 0499, 0500 |
-| [0499](0499-every-plate-is-sent-to-its-own-printer.md) | Send every plate to its own printer | Accepted |
-| [0500](0500-supports-remember-the-resin-they-were-made-on.md) | Mark supports with the resin they were made on | Accepted |
-| [0501](0501-the-seam-drawn-is-one-budget-for-the-plate.md) | Draw the seam of every meeting within one budget, and give up a search the plate left behind | Proposed |
-| [0502](0502-the-meeting-search-asks-only-what-changed.md) | Ask the meeting search only what changed, a place at a time, on half the cores | Proposed |
-| [0503](0503-supports-drawn-whole-as-tips-or-as-contacts.md) | Draw the supports whole, as their tips or as their contacts, and tips from under the plate | Proposed |
-| [0504](0504-plugs-off-leaves-new-holes-bare.md) | A switch leaves the holes drilled while it is off without a plug | Proposed |
-| [0505](0505-project-meshes-are-packed-by-meshoptimizers-codec.md) | Pack a project's meshes with meshoptimizer's codec | Proposed |
-| [0506](0506-a-project-keeps-its-models-drilled.md) | Keep each model with its holes taken out in the project, as a cache | Proposed |
-| [0507](0507-a-project-keeps-the-lift-asked.md) | Keep the lift asked for a model in the project, and lift by one edit | Proposed |
 
 ### Replaced outright
 

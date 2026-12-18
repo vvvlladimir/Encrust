@@ -106,8 +106,8 @@ impl Server {
         ctx: &Context,
         change: impl FnOnce(&mut Recipe) -> Option<&'static str>,
     ) -> Result<Reply> {
-        self.edit_on_latest(job, ctx, |recipe, _| Ok(change(recipe)))
-            .await
+        // Boxed: on Windows it passes the 16 KB clippy allows a future.
+        Box::pin(self.edit_on_latest(job, ctx, |recipe, _| Ok(change(recipe)))).await
     }
 
     /// As `edit`, with the change reading the revision it is made on under the same lock.

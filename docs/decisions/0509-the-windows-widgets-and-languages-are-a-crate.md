@@ -1,6 +1,6 @@
 # 0509. The window's widgets and languages are a crate
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-18
 
 ## Context

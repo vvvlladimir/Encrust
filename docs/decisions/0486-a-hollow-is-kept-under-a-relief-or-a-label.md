@@ -1,6 +1,6 @@
 # 0486. Keep a hollow as it was cut under a relief or a label
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 
 ## Context

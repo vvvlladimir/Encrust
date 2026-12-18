@@ -1,6 +1,6 @@
 # 0496. A project names the oldest format that reads it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 
 ## Context

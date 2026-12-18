@@ -12,7 +12,7 @@ const KEEP_RUNS: u64 = 20;
 /// Every choice kept, by the id of the widget that made it, and the run it was last used in.
 ///
 /// An id is a hash of where the widget stands, so one that moved, or a hash that changed
-/// with egui, finds nothing; what it left is forgotten after [`KEEP_RUNS`] (ADR 0345).
+/// with egui, finds nothing; what it left is forgotten after `KEEP_RUNS` (ADR 0345).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(from = "Stored")]
 pub struct Kept {
@@ -60,7 +60,7 @@ impl From<Stored> for Kept {
 }
 
 impl Kept {
-    /// Everything chosen and still in use, in this run or one of the last [`KEEP_RUNS`].
+    /// Everything chosen and still in use, in this run or one of the last `KEEP_RUNS`.
     pub fn of(ctx: &egui::Context) -> Self {
         let mut kept = ctx.data_mut(|data| data.get_temp_mut_or_default::<Self>(store()).clone());
         let run = kept.run;

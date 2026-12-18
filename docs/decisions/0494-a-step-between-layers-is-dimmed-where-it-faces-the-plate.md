@@ -1,6 +1,6 @@
 # 0494. Dim a step between layers where the surface faces the plate
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 
 ## Context

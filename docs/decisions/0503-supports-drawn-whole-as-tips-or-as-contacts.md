@@ -1,6 +1,6 @@
 # 0503. Draw the supports whole, as their tips or as their contacts, and tips from under the plate
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-17
 
 ## Context

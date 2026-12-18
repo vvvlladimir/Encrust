@@ -1,6 +1,6 @@
 # 0493. Stand a plane cut at any angle, by its normal or through three points
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
 
 ## Context

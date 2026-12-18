@@ -1,6 +1,6 @@
 # 0467. CI checks a tree once, on three Linux jobs that keep their caches
 
-- **Status:** Proposed
+- **Status:** Proposed; its one test job, `xtask` on it and the nightly caches amended by 0508
 - **Date:** 2026-11-28
 
 ## Context
