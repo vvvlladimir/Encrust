@@ -6857,7 +6857,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [if-addrs 0.15.0](https://github.com/messense/if-addrs)
+- [if-addrs 0.16.0](https://github.com/messense/if-addrs)
 
 ```text
 Copyright 2018 MaidSafe.net limited.
