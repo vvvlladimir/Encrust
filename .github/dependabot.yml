@@ -29,6 +29,12 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: transform-gizmo-egui
         update-types: ["version-update:semver-major"]
+      # Moves with egui-wgpu, which still asks for wgpu 30.
+      - dependency-name: wgpu
+        update-types: ["version-update:semver-major"]
+      # 3.6 swaps ring for aws-lc-rs, a C build to prove on every release target first.
+      - dependency-name: ureq
+        update-types: ["version-update:semver-minor"]
     commit-message:
       prefix: build
       include: scope
