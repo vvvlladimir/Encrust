@@ -1,6 +1,6 @@
 # 0438. Grow a carried small pillar again from its contact
 
-- **Status:** Proposed
+- **Status:** Proposed; amended by 0510
 - **Date:** 2026-11-12
 
 ## Context

@@ -630,15 +630,15 @@ support lifts its tree out of them and renumbers the rest, and carrying, regroup
 cutting a frozen one only meshes again. A table changed while a field is still dragged is
 grown to once the pointer is let go.
 
-`grab` names what a ray met: `Node`, `Strut`, `Trunk` or `Foot`. Nodes and the foot are
-aimed at as balls 1.6 pillars wide and win a tie with the stick they sit on. A ray that
+`grab` names what a ray met: `Node`, `Strut`, `Trunk` or `Foot`: first whose drawn width the ray
+enters first, then its part, nodes as balls 1.6 times their width winning a tie. A ray that
 goes through nothing takes the part it passes nearest on screen, within a `Slack` the
 viewport sets to six points of screen at whatever depth the part stands: a pillar seen from
 far away is a point wide, and a part the ray does go through always wins over one it only
 passes (ADR 0435). The part a press would take is drawn fainter than what is held before the
 button goes down, under an open hand.
 A part met further along the ray than the first printed surface is behind that model and is
-not taken, hover or press: `grab_along` answers how far along the part stands. The ray is
+neither taken, hover or press, nor in the way of one in sight (`grab_along_where`). The ray is
 measured from where the section lets it in, and a cut standing in material is a cap that
 hides what is behind it, so a part inside a cavity the section opens is taken (ADR 0332).
 
@@ -672,8 +672,8 @@ A tip held alone is not slid by a step but aimed, like a new support: `tip_carri
 it where the cursor's ray meets its model, or on the surface nearest the cursor at the
 tip's own depth when the ray misses or that place is refused. Its neck goes with it, one
 `[top]` out along the face it now holds — a neck other branches hang from stays as their
-joint and the tip takes a new one — and a support that is one tip on one trunk drops its trunk
-from the neck again, so the whole of it follows the cursor.
+joint and the tip takes a new one. Its foot stays while 45 degrees reach it; past that a support
+of one tip stands under its neck again. A small pillar keeps its other end and bends (ADR 0510).
 
 A support standing on another — a branch ended on its trunk or a strut, a small pillar run
 into it — is frozen with it when it is taken hold of, and carried with it: `standing_on`
@@ -700,7 +700,7 @@ whole tree as beams with the profile's clearance — tip heads apart, since a ti
 touch, and a trunk standing on the model swept only down to where its rim may meet the face
 it sinks into. A tree that fitted must fit after; one that did not, from an older build, need
 only keep what the carry moved out of the model and within 45 degrees. A hand is held to
-`LEAST_AIR_MM`, 0.2 mm, not the clearance; a small pillar grows with it where it can, and what
+`LEAST_AIR_MM`, 0.2 mm, not the clearance; small pillars grow with it where they can, and what
 stood nearer may again. What a `Part` moves, the foot on the plate, is settled there (ADR 0208).
 
 ## A line of supports

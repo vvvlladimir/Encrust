@@ -33,7 +33,7 @@ pub fn carried_held(
             .find(|(taken, _)| taken == index)
             .map_or_else(|| was.landing(), |(_, tree)| tree.landing());
         let now = if is_pillar(was, placed, profiles) {
-            out.regrow((standing, *index), parts, step, placed, profiles)
+            out.carry_pillar((standing, *index), parts, step, placed, profiles)
         } else {
             let now = carried(was, stood, parts, step, placed, &by_hand(profile))?;
             out.ease(was, now, placed, profile)
@@ -85,9 +85,9 @@ impl Carried {
         Some(())
     }
 
-    /// Small pillar `index` of `standing` with `parts` carried by `step` and grown again; else
-    /// as it was, its refusal kept.
-    fn regrow(
+    /// Small pillar `index` of `standing` with `parts` carried by `step`; else as it was, its
+    /// refusal kept.
+    fn carry_pillar(
         &mut self,
         (standing, index): (&[SupportTree], usize),
         parts: &[Part],

@@ -4,11 +4,9 @@ use printer_profiles::SupportProfile;
 use crate::Landing;
 use crate::clear::{Beam, clear};
 use crate::column::{
-    MAX_HEAD_LEAN_DEG, MAX_LEAN_PER_DROP, face_normal, foot_clear, has_head, head_of,
-    swept_bottom_z,
+    MAX_HEAD_LEAN_DEG, MAX_LEAN_PER_DROP, face_normal, foot_clear, swept_bottom_z,
 };
 use crate::group::Profiles;
-use crate::lost::Unstood;
 use crate::mesher::{LEAST_AIR_MM, sound};
 use crate::pick::Part;
 use crate::placed::Placed;
@@ -22,21 +20,24 @@ mod joint;
 mod merge;
 mod pillar;
 mod refused;
+mod renamed;
 mod riders;
 mod rises;
+mod tip;
 pub use give_way::eased;
 pub use held::{Carried, carried_held, with_riders};
 pub use merge::merged;
 pub use refused::Refused;
+pub use renamed::renamed;
 pub(crate) use riders::{carrying, unseated};
 pub use riders::{followed, standing_on};
 pub use rises::rises;
+pub use tip::tip_carried;
 
 use crate::space::Space;
-use column::carry_column;
-use footing::{footing_near, footing_under};
+use column::{carry_column, lower_root};
+use footing::footing_near;
 use joint::{carry_node, settle, shift};
-use pillar::{is_pillar, regrown};
 
 /// Whether every body of `tree` (plate coordinates) keeps out of the model, tip apart: swept as
 /// beams with the profile's clearance (ADR 0077), then drawn bodies are tested too (ADR 0337).
@@ -233,59 +234,10 @@ pub fn carried(
         let (at, under) = footing_near(placed, space.node(&carried, root), width, profile, last)?;
         space.put(&mut carried, root, at);
         carried.stand_on(space.model_landing(under));
+        // Stood a little aside of where it was carried, it leans its branches further.
+        lower_root(&mut carried, space, profile);
     }
     Some(carried)
-}
-
-/// Tree `index` of `frozen` (model space) with tip `tip` put down at `to` (plate), neck and all,
-/// or why not; a small pillar is grown again there (ADR 0244, 0436, 0438, 0439).
-pub fn tip_carried(
-    frozen: &[SupportTree],
-    index: usize,
-    tip: usize,
-    to: Vec3,
-    placed: &Placed,
-    profiles: Profiles,
-) -> Result<SupportTree, Refused> {
-    let tree = frozen.get(index).ok_or(Refused::NoHold)?;
-    let space = Space::of(placed).ok_or(Refused::NoHold)?;
-    let node = tree
-        .nodes()
-        .get(tip)
-        .filter(|node| node.is_leaf())
-        .ok_or(Refused::NoHold)?;
-    let contact = on_model(placed, to).ok_or(Refused::NoHold)?;
-    if is_pillar(tree, placed, profiles) {
-        return regrown((frozen, index), contact, placed, profiles);
-    }
-    let profile = &by_hand(profiles.of(tree.group()));
-    let neck = head_of(placed, contact, profile).map_err(|why| match why {
-        Unstood::FacesUp => Refused::NoHold,
-        Unstood::HeadBlocked | Unstood::NoGround => Refused::Collides,
-    })?;
-
-    let mut carried = tree.clone();
-    space.put(&mut carried, tip, contact);
-    if let Some(parent) = node.parent {
-        // A head with no room under it would run through the model.
-        if !has_head(contact, neck) {
-            return Err(Refused::Collides);
-        }
-        let shared =
-            (tree.nodes().iter()).any(|other| other.parent == Some(parent) && other != node);
-        if shared {
-            // A neck other branches hang from is their joint: the tip takes a neck of its own.
-            carried.bend_under(tip, space.model(neck), node.radius_mm);
-        } else {
-            space.put(&mut carried, parent, neck);
-        }
-        let alone = parent == tree.root_index() && tree.tip_count() == 1;
-        let radius_mm = tree.root().radius_mm;
-        if alone && let Some(under) = footing_under(placed, neck, radius_mm, 1, profile) {
-            carried.stand_on(space.model_landing(under));
-        }
-    }
-    eased(tree, &carried, placed, profile)
 }
 
 /// Moves one part of `tree`, which is kept in the model's own space while the step is a

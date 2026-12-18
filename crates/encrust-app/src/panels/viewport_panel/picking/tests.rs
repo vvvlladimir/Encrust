@@ -26,8 +26,14 @@ fn a_hidden_support_is_not_in_the_way_of_the_one_behind_it() {
     let ray = Ray::new(Vec3::new(-50.0, 0.0, 10.0), Vec3::X);
     let group_met = |hidden: &[bool]| {
         let shown = drawn_part(trees, profiles, hidden, SupportsView::Whole);
-        grab_along_where(trees, &ray, profiles, Slack::default(), shown)
-            .map(|(hit, _)| trees[hit.tree].group())
+        grab_along_where(
+            trees,
+            &ray,
+            profiles,
+            (Slack::default(), 0.0..=f32::INFINITY),
+            shown,
+        )
+        .map(|(hit, _)| trees[hit.tree].group())
     };
 
     assert_eq!(group_met(&[false, false]), Some(0), "the nearer one");
@@ -37,8 +43,14 @@ fn a_hidden_support_is_not_in_the_way_of_the_one_behind_it() {
     let at_contacts = Ray::new(Vec3::new(-50.0, 0.0, 20.0), Vec3::X);
     let tip_met = |hidden: &[bool]| {
         let shown = drawn_part(trees, profiles, hidden, SupportsView::Tips);
-        grab_along_where(trees, &at_contacts, profiles, Slack::default(), shown)
-            .map(|(hit, _)| core_supports::group_of(&trees[hit.tree], hit.part))
+        grab_along_where(
+            trees,
+            &at_contacts,
+            profiles,
+            (Slack::default(), 0.0..=f32::INFINITY),
+            shown,
+        )
+        .map(|(hit, _)| core_supports::group_of(&trees[hit.tree], hit.part))
     };
     assert_eq!(tip_met(&[false, false]), Some(0), "the nearer tip");
     assert_eq!(

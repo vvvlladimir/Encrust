@@ -52,6 +52,22 @@ pub(super) fn lowest_top_mm(landing: &Landing, profile: &SupportProfile) -> Scal
     landing.pillar_bottom_z(profile) + MIN_PILLAR_HEIGHT_MM
 }
 
+/// Lowers the root of `tree` until no branch above it leans past 45 degrees; answers whether a
+/// pillar as short as the shortest still stands under it, and leaves it alone where none does.
+pub(super) fn lower_root(tree: &mut SupportTree, space: Space, profile: &SupportProfile) -> bool {
+    let root = tree.root_index();
+    let at = space.node(tree, root);
+    let highest = highest_under_branches(tree, root, at.truncate(), space);
+    if at.z <= highest {
+        return true;
+    }
+    let stands = highest >= lowest_top_mm(&space.plate_landing(tree.landing()), profile);
+    if stands {
+        space.put(tree, root, at.with_z(highest));
+    }
+    stands
+}
+
 /// Carries the column of `tree` standing on the model `across` the plate whole: its trunk
 /// stays upright and `carried` stands it again on whatever is under it there.
 fn slide_column(tree: &mut SupportTree, space: Space, across: Vec3) {
@@ -96,4 +112,4 @@ fn knee_over_foot(tree: &mut SupportTree, space: Space, from: Vec3, profile: &Su
 }
 
 /// How near straight over its foot a root must stand to be the knee a drag moves with it, mm.
-const KNEE_OVER_FOOT_MM: Scalar = 1e-3;
+pub(super) const KNEE_OVER_FOOT_MM: Scalar = 1e-3;

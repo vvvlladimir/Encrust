@@ -149,10 +149,11 @@ Part of [what Encrust can do](../features.md).
   and are grown again if those go. Raising or turning a model keeps its edited supports on the
   plate; tilting or resizing it grows them again from the same contacts. While supports grow
   again after a model is moved or turned about the vertical, they are shown moving with it,
-  not where it stood. A small pillar moves
-  by where it touches: whichever part you drag, its tip goes along the face it holds, and it is
-  built again there as Grow would build it, a small pillar where one fits and a whole support
-  where none does, never half of each. Dragged out from under every face, it stays put.
+  not where it stood. The two ends of a support move
+  apart: drag its tip and the foot stays, drag its foot and the tip stays, the support bending up
+  to 45 degrees between them. A tip taken further than that stands straight on a foot of its own
+  again. A small pillar does the same and keeps the bends you gave it; only where its tip is taken
+  somewhere it cannot reach is it built again, as Grow would build it.
 - What is picked carries **arrows** along the plate's X, Y and Z and **squares** between them:
   drag one to move it along that line or plane alone, the amount beside the cursor, in 1 mm
   steps with Shift. The same rules hold as for a drag on the part: a joint carried aside still

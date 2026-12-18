@@ -352,15 +352,14 @@ pub(super) fn grab_under_cursor(
         let profiles = Profiles::new(&table)?;
         let trees = object.supports.trees();
         let shown = drawn_part(trees, profiles, &hidden, view);
-        let (hit, along_mm) = grab_along_where(trees, &ray, profiles, slack, shown)?;
-        (near_mm - BEHIND_MM..=wall_mm + BEHIND_MM)
-            .contains(&along_mm)
-            .then_some(Aimed {
-                id: object.id,
-                hit,
-                at: ray.at(along_mm),
-                along_mm,
-            })
+        let seen = near_mm - BEHIND_MM..=wall_mm + BEHIND_MM;
+        let (hit, along_mm) = grab_along_where(trees, &ray, profiles, (slack, seen), shown)?;
+        Some(Aimed {
+            id: object.id,
+            hit,
+            at: ray.at(along_mm),
+            along_mm,
+        })
     })
 }
 

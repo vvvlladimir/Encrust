@@ -118,7 +118,7 @@ fn retake(window: &mut Window, viewport: egui::Rect, cursor: egui::Pos2, level: 
     let Some(carry) = window.tools.supports.carry.take() else {
         return;
     };
-    repick(window, &carry.before);
+    repick(window, &carry);
     let through = carry.from + carry.taken;
     let taken = carry_from(window, viewport, cursor, through, level).map(|fresh| Carry {
         shown: carry.shown.clone(),
@@ -379,14 +379,18 @@ fn tip_targets(
 /// The tip and what stands on its support at the first of `targets` that takes it, or why the
 /// tip finds no surface to hold there.
 fn tip_carried(window: &Window, tip: Picked, targets: &[Vec3]) -> Result<Found, Refused> {
-    let Part::Node(node) = tip.part else {
-        return Err(Refused::NoHold);
-    };
     let gone = Refused::NoHold;
     let object = window.doc.scene.get(tip.id).ok_or(gone)?;
+    // From how it stood at the press, so taking the hand back takes the support back.
+    let carry = window.tools.supports.carry.as_ref().ok_or(gone)?;
+    let before = carry.before.iter().find(|(id, _)| *id == tip.id);
+    let (_, frozen) = before.ok_or(gone)?;
+    let point = held_point(window.doc, tip).ok_or(gone)?;
+    let tree = frozen.get(tip.frozen).ok_or(gone)?;
+    let node = (tree.nodes().iter()).position(|node| node.point == Some(point));
+    let node = node.ok_or(gone)?;
     let table = window.tools.supports.table_for(object);
     let profiles = Profiles::new(&table).ok_or(gone)?;
-    let frozen = object.supports.frozen();
     let keep_out = object.supports.keep_out(&object.mesh, object.transform);
     let placed = object.support_placed().blocking(keep_out.as_ref());
     let mut why = gone;
@@ -424,7 +428,7 @@ fn held_point(doc: &Doc, tip: Picked) -> Option<usize> {
 }
 
 /// Names the held tip by its place in its tree as carried: a small pillar grown again from its
-/// contact may be built of other nodes (ADR 0438).
+/// contact may be built of other nodes (ADR 0438, 0510).
 fn follow_tip(window: &mut Window, tip: Picked, point: Option<usize>) {
     let Some(point) = point else {
         return;
@@ -444,25 +448,23 @@ fn follow_tip(window: &mut Window, tip: Picked, point: Option<usize>) {
     }
 }
 
-/// Names each part picked on a tree the carry built again by its tip: a small pillar grown
-/// again from its contact is built of other nodes than `before` named (ADR 0438).
-fn repick(window: &mut Window, before: &[(ObjectId, Vec<SupportTree>)]) {
+/// Names each part picked as `carry` left its tree, which may be built of other nodes than it
+/// was at the press (ADR 0510); a lone tip was followed as it went.
+fn repick(window: &mut Window, carry: &Carry) {
+    if lone_tip(window).is_some() {
+        return;
+    }
     let scene = &window.doc.scene;
     for picked in &mut window.tools.supports.picked {
-        let was = before
-            .iter()
+        let was = (carry.before.iter())
             .find(|(id, _)| *id == picked.id)
             .and_then(|(_, trees)| trees.get(picked.frozen));
-        let now = scene
-            .get(picked.id)
-            .and_then(|object| object.supports.frozen().get(picked.frozen));
-        let (Some(was), Some(now)) = (was, now) else {
+        let Some((was, object)) = was.zip(scene.get(picked.id)) else {
             continue;
         };
-        let kept = was.nodes().len() <= now.nodes().len()
-            && (was.nodes().iter().zip(now.nodes())).all(|(a, b)| a.point == b.point);
-        if !kept && let Some(tip) = now.nodes().iter().position(|node| node.is_leaf()) {
-            picked.part = Part::Node(tip);
+        if let Some(now) = object.supports.frozen().get(picked.frozen) {
+            picked.part =
+                core_supports::renamed(picked.part, was, now, carry.taken, object.transform);
         }
     }
     let mut seen = Vec::new();
@@ -509,7 +511,7 @@ fn set_down(window: &mut Window) {
     let Some(carry) = window.tools.supports.carry.take() else {
         return;
     };
-    repick(window, &carry.before);
+    repick(window, &carry);
     for (id, _) in carry.before {
         if let Some(object) = window.doc.scene.get_mut(id) {
             object.supports.lift(Vec::new());

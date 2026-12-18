@@ -79,6 +79,7 @@ pub fn merge_refusal(why: Refused) -> &'static str {
         Refused::Leans => "a strut would lean past 45 degrees",
         Refused::NoFooting => "the trunk has nowhere to stand",
         Refused::NoHold => "a tip has no surface to hold",
+        Refused::TooLong => "a small pillar would run too long",
     }
 }
 

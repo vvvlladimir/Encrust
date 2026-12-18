@@ -47,5 +47,6 @@ fn refusal_reason(why: Refused) -> String {
         Refused::Leans => tr!("supports-refused-leans"),
         Refused::NoFooting => tr!("supports-refused-no-footing"),
         Refused::NoHold => tr!("supports-refused-no-hold"),
+        Refused::TooLong => tr!("supports-refused-too-long"),
     }
 }

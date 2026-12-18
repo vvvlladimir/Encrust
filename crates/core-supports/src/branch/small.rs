@@ -144,7 +144,11 @@ const STRAIGHTER_RAD: Scalar = 0.09;
 
 /// `tree` with a small pillar's ends leaving their faces along the normal for [`square_mm`],
 /// so only the half ball meets each; `None` where a bend would lean a strut past 45 degrees.
-fn squared(tree: &SupportTree, placed: &Placed, profile: &SupportProfile) -> Option<SupportTree> {
+pub(crate) fn squared(
+    tree: &SupportTree,
+    placed: &Placed,
+    profile: &SupportProfile,
+) -> Option<SupportTree> {
     let landing = tree.landing();
     if !landing.on_model || landing.on_support || !is_small(tree, profile) {
         return Some(tree.clone());
@@ -207,6 +211,20 @@ fn directions() -> impl Iterator<Item = Vec3> {
     });
     std::iter::once(-Vec3::Z).chain(leaning)
 }
+
+/// Whether a bend at `bend` is the one [`squared`] makes to leave the face at `end` along `normal`.
+pub(crate) fn is_square_bend(
+    bend: Vec3,
+    end: Vec3,
+    normal: Vec3,
+    profile: &SupportProfile,
+) -> bool {
+    bend.abs_diff_eq(end + normal * square_mm(profile), SQUARE_BEND_MM)
+}
+
+/// How near where [`squared`] puts its bend one must be to be taken for it, mm: float noise from
+/// the model's transform.
+const SQUARE_BEND_MM: Scalar = 1e-2;
 
 fn same_way(along: Vec3, normal: Vec3) -> bool {
     along.normalize_or_zero().dot(normal) >= SQUARE_ENOUGH_COS

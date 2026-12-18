@@ -10,8 +10,8 @@ tip is put by `put_tip` on the surface nearest where it stood plus the step. Eve
 holds: a joint carried aside drops to the height its branches allow, so the support may stand below
 or short of the handles, and one that may not stand is drawn refused.
 
-`core_supports::rises` says which parts a step up or down moves. A foot, and a column a head hangs
-from with that head, keep their height; where nothing picked rises, only X, Y and the level square
+`core_supports::rises` says which parts a step up or down moves. A foot, the lowest run of a
+small pillar, and a column a head hangs from with that head, keep their height; where nothing picked rises, only X, Y and the level square
 are shown.
 
 ## What is drawn

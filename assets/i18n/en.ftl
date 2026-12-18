@@ -585,6 +585,7 @@ supports-refused-collides = Touches the model
 supports-refused-leans = Leans too far
 supports-refused-no-footing = Nowhere for the foot to stand
 supports-refused-no-hold = No surface for the tip to hold
+supports-refused-too-long = Too long for a small pillar
 supports-nothing-visible-error = nothing visible on the plate to hold up
 supports-placed =
     { $count ->
@@ -698,6 +699,7 @@ supports-merge-refused-collides = These supports cannot be merged: the model is 
 supports-merge-refused-leans = These supports cannot be merged: a strut would lean too far.
 supports-merge-refused-no-footing = These supports cannot be merged: the trunk has nowhere to stand.
 supports-merge-refused-no-hold = These supports cannot be merged: a tip has no surface to hold.
+supports-merge-refused-too-long = These supports cannot be merged: a small pillar would be too long.
 supports-remove-these = Remove these supports
 supports-grow-again = Grow them again
 supports-grow = Grow the supports

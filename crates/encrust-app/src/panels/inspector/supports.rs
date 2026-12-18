@@ -392,6 +392,7 @@ fn merge_refused(why: core_supports::Refused) -> String {
         core_supports::Refused::Leans => tr!("supports-merge-refused-leans"),
         core_supports::Refused::NoFooting => tr!("supports-merge-refused-no-footing"),
         core_supports::Refused::NoHold => tr!("supports-merge-refused-no-hold"),
+        core_supports::Refused::TooLong => tr!("supports-merge-refused-too-long"),
     }
 }
 

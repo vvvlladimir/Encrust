@@ -42,6 +42,9 @@ fn a_part_is_met_as_far_along_the_ray_as_it_stands() {
     );
 }
 
+/// The whole of a ray.
+const ANYWHERE: std::ops::RangeInclusive<Scalar> = 0.0..=Scalar::INFINITY;
+
 /// Half a millimetre of aim at any depth.
 const HALF_MM: Slack = Slack {
     mm: 0.5,
@@ -306,13 +309,25 @@ fn a_ray_through_a_pillar_takes_nothing_when_only_tips_are_kept() {
 
     assert!(grab_along(&trees, &across_at(10.0), profiles, Slack::default()).is_some());
     assert_eq!(
-        grab_along_where(&trees, &across_at(10.0), profiles, HALF_MM, keep_tips),
+        grab_along_where(
+            &trees,
+            &across_at(10.0),
+            profiles,
+            (HALF_MM, ANYWHERE),
+            keep_tips
+        ),
         None,
         "the pillar at 10 mm is not drawn, so it is not taken"
     );
 
-    let (hit, _) = grab_along_where(&trees, &across_at(20.0), profiles, HALF_MM, keep_tips)
-        .expect("the contact at 20 mm is drawn");
+    let (hit, _) = grab_along_where(
+        &trees,
+        &across_at(20.0),
+        profiles,
+        (HALF_MM, ANYWHERE),
+        keep_tips,
+    )
+    .expect("the contact at 20 mm is drawn");
     assert!(
         matches!(hit.part, Part::Node(node) if trees[0].nodes()[node].is_leaf()),
         "the tip is taken, got {hit:?}"
@@ -336,7 +351,7 @@ fn among_tips_a_head_is_taken_down_to_its_neck_and_not_past_it() {
         &trees,
         &across_at(below_ball),
         profiles,
-        Slack::default(),
+        (Slack::default(), ANYWHERE),
         keep_tips,
     );
     assert!(
@@ -349,7 +364,7 @@ fn among_tips_a_head_is_taken_down_to_its_neck_and_not_past_it() {
             &trees,
             &across_at(past_neck),
             profiles,
-            Slack::default(),
+            (Slack::default(), ANYWHERE),
             keep_tips
         ),
         None,
@@ -394,12 +409,9 @@ fn a_small_pillar_is_taken_whole_among_tips_and_by_its_ends_among_contacts() {
         "it runs from the shelf to the contact"
     );
     let aim_of = |part| {
-        let (from, to) = axis_of(pillar, &profile, part).expect("a part of the pillar");
-        Aim {
-            radius_mm: profile.base_radius_mm(),
-            from,
-            to,
-        }
+        (parts_of(pillar, &profile).find(|(each, _)| *each == part))
+            .map(|(_, aim)| aim)
+            .expect("a part of the pillar")
     };
 
     assert!(
@@ -411,10 +423,49 @@ fn a_small_pillar_is_taken_whole_among_tips_and_by_its_ends_among_contacts() {
         None,
         "only its ends among contacts"
     );
-    let foot = in_contacts(pillar, profiles, Part::Foot, aim_of(Part::Foot));
-    let ball_mm = profile.pillar_radius_mm() * 1.6;
-    assert!(
-        foot.is_some_and(|foot| (foot.radius_mm - ball_mm).abs() < 1e-6),
-        "the end on the shelf is aimed at as the tip's ball of {ball_mm} mm, got {foot:?}"
+    let foot = in_contacts(pillar, profiles, Part::Foot, aim_of(Part::Foot))
+        .expect("its foot is one of its ends");
+    let leaf = (pillar.nodes().iter().position(TreeNode::is_leaf)).expect("it has a tip");
+    let tip = aim_of(Part::Node(leaf));
+    let radius_mm = profile.small_pillar.radius_mm();
+    for (end, aim) in [("tip", tip), ("foot", foot)] {
+        assert!(
+            (aim.drawn_mm.0 - radius_mm).abs() < 1e-6
+                && (aim.radius_mm - radius_mm * JOINT_REACH).abs() < 1e-6,
+            "its {end} is drawn {radius_mm} mm in radius and aimed at 1.6 times that, got {aim:?}"
+        );
+    }
+}
+
+#[test]
+fn a_foot_is_aimed_at_where_its_pad_lies_and_not_in_the_air_over_it() {
+    let profile = profile();
+    let trees = standing(&[(10.0, 10.0), (40.0, 10.0)], &profile);
+    assert_eq!(trees.len(), 2, "too far apart to share a trunk");
+    // 2.5 mm beside the first pillar, over its 4 mm pad, and through the second one.
+    let from = Vec3::new(-20.0, 15.0, 3.0);
+    let ray = Ray::new(from, (Vec3::new(40.0, 10.0, 3.0) - from).normalize());
+    assert_eq!(
+        support_under(&trees, &ray, Profiles::single(&profile), HALF_MM),
+        Some(1),
+        "the pillar the ray runs into, not the one whose pad it passes over"
     );
+}
+
+#[test]
+fn a_support_out_of_sight_is_not_in_the_way_of_one_the_ray_just_misses() {
+    let profile = profile();
+    let trees = standing(&[(10.0, 10.0), (40.0, 10.0)], &profile);
+    let profiles = Profiles::single(&profile);
+    let off = 10.0 + trees[0].root().radius_mm + 0.4;
+    // Level with y = `off` where the first stands, down to the second's axis 30 mm on.
+    let from = Vec3::new(-50.0, 3.0 * off - 20.0, 12.0);
+    let ray = Ray::new(from, (Vec3::new(40.0, 10.0, 12.0) - from).normalize());
+    let met = |seen: std::ops::RangeInclusive<Scalar>| {
+        let (hit, _) =
+            grab_along_where(&trees, &ray, profiles, (HALF_MM, seen), |_, aim| Some(aim))?;
+        point_of(&trees[hit.tree], hit.part)
+    };
+    assert_eq!(met(ANYWHERE), Some(1), "the ray runs into the second");
+    assert_eq!(met(0.0..=70.0), Some(0), "a wall 70 mm off hides it");
 }

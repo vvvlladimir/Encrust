@@ -604,6 +604,7 @@ supports-refused-collides = Касается модели
 supports-refused-leans = Слишком большой наклон
 supports-refused-no-footing = Основанию не на что встать
 supports-refused-no-hold = Наконечнику не за что держаться
+supports-refused-too-long = Слишком длинная для малой колонны
 supports-nothing-visible-error = на платформе нет видимых моделей, которые нужно поддерживать
 supports-placed =
     { $count ->
@@ -700,6 +701,7 @@ supports-merge-refused-collides = Не удалось слить поддерж�
 supports-merge-refused-leans = Не удалось слить поддержки: у ветви был бы слишком большой наклон.
 supports-merge-refused-no-footing = Не удалось слить поддержки: стволу негде встать.
 supports-merge-refused-no-hold = Не удалось слить поддержки: наконечнику не за что держаться.
+supports-merge-refused-too-long = Не удалось слить поддержки: малая колонна вышла бы слишком длинной.
 supports-remove-these = Удалить эти поддержки
 supports-grow-again = Построить заново
 supports-grow = Построить поддержки

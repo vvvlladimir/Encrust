@@ -83,6 +83,18 @@ impl Style {
     }
 }
 
+/// How wide the run under each node of `tree` is drawn, mm: a strut one width, and the trunk from
+/// its width under the root to the one it stands on.
+pub(crate) fn drawn_radii_mm(
+    tree: &SupportTree,
+    profile: &SupportProfile,
+) -> (Vec<Scalar>, (Scalar, Scalar)) {
+    let style = Style::of(tree, profile);
+    let of = |node: &TreeNode| style.body_radius_mm(node.radius_mm, profile);
+    let trunk = (of(tree.root()), trunk_base_mm(tree, profile, style));
+    (tree.nodes().iter().map(of).collect(), trunk)
+}
+
 /// How many of its own diameters long a small pillar may run: a resin wire about 35 times as long
 /// as it is wide starts to wave as it prints, and the peel pulls on it too (ADR 0340).
 const SLENDER: Scalar = 30.0;

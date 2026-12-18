@@ -10,4 +10,6 @@ pub enum Refused {
     NoFooting,
     /// The tip has no surface it may hold there.
     NoHold,
+    /// A small pillar would run longer than so thin a strut may.
+    TooLong,
 }

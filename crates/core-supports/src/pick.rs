@@ -1,8 +1,10 @@
+use std::ops::RangeInclusive;
+
 use core_geometry::{Ray, Scalar, Vec3};
 use printer_profiles::SupportProfile;
 
 use crate::group::Profiles;
-use crate::mesher::{head_neck, is_small};
+use crate::mesher::{drawn_radii_mm, head_neck, is_small};
 use crate::{SupportTree, TreeNode};
 
 /// Below this the ray runs parallel to the strut's axis and the two have no single
@@ -27,11 +29,12 @@ pub enum Part {
     Foot,
 }
 
-/// What the pointer aims at for a part: a capsule `from`..`to` `radius_mm` wide, a ball
-/// where the two ends meet.
+/// What the pointer aims at for a part: a capsule `from`..`to` of radius `radius_mm`, a ball
+/// where the two ends meet, and the radius it is drawn with at each of them, mm.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Aim {
     pub radius_mm: Scalar,
+    pub drawn_mm: (Scalar, Scalar),
     pub from: Vec3,
     pub to: Vec3,
 }
@@ -58,8 +61,8 @@ impl Slack {
     }
 }
 
-/// Which part of which support `ray` passes through, nearest first, else the nearest on screen
-/// within `slack`. Sticks are capsules, joints wider balls that win ties; slack never beats a hit.
+/// Which part of which support `ray` takes: the support whose drawn width it enters first, else
+/// passes nearest on screen within `slack`, then its part, joints as wider balls that win ties.
 pub fn grab(trees: &[SupportTree], ray: &Ray, profiles: Profiles, slack: Slack) -> Option<Grab> {
     grab_along(trees, ray, profiles, slack).map(|(what, _)| what)
 }
@@ -72,40 +75,108 @@ pub fn grab_along(
     profiles: Profiles,
     slack: Slack,
 ) -> Option<(Grab, Scalar)> {
-    grab_along_where(trees, ray, profiles, slack, |_, aim| Some(aim))
+    let anywhere = 0.0..=Scalar::INFINITY;
+    grab_along_where(trees, ray, profiles, (slack, anywhere), |_, aim| Some(aim))
 }
 
-/// [`grab_along`] among the parts as `keep` aims at them, none for one the view leaves
-/// out: it is neither taken nor in the way of one behind it.
+/// [`grab_along`] among the parts as `keep` aims at them, met within `seen` along the ray: what
+/// is left out or out of sight is neither taken nor in the way of one behind it.
 pub fn grab_along_where(
     trees: &[SupportTree],
     ray: &Ray,
     profiles: Profiles,
-    slack: Slack,
+    (slack, seen): (Slack, RangeInclusive<Scalar>),
     keep: impl Fn(Grab, Aim) -> Option<Aim>,
 ) -> Option<(Grab, Scalar)> {
-    let near = |what: Grab, aim: Aim| {
-        let (along_ray, distance) = closest_approach(ray, aim.from, aim.to);
-        let miss = (distance - aim.radius_mm).max(0.0);
-        let reach = slack.at(along_ray);
-        // Misses compared as the screen sees them: a far part's millimetre is fewer points.
-        let on_screen = if reach > 0.0 { miss / reach } else { miss };
-        (miss <= reach).then_some((what, on_screen, along_ray, rank(what.part)))
+    let of_tree = |(tree, support): (usize, &SupportTree)| {
+        let profile = profiles.of(support.group());
+        let met: Vec<Met> = parts_of(support, profile)
+            .filter_map(|(part, aim)| {
+                let what = Grab { tree, part };
+                let on_pad = part == Part::Foot && !support.landing().on_model;
+                let pad_mm = on_pad.then(|| profile.footing_height_mm());
+                Met::of(what, keep(what, aim)?, pad_mm, ray, slack)
+            })
+            .filter(|met| seen.contains(&met.along_mm) || seen.contains(&met.enters_mm))
+            .collect();
+        // The support is told by what is drawn of it, its part then by the wider aim.
+        let drawn = met
+            .iter()
+            .map(|met| (met.off_drawn, met.enters_mm))
+            .min_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)))?;
+        let part = met.into_iter().min_by(|a, b| {
+            a.off_aim
+                .total_cmp(&b.off_aim)
+                .then_with(|| a.along_mm.total_cmp(&b.along_mm))
+                .then_with(|| rank(a.what.part).cmp(&rank(b.what.part)))
+        })?;
+        Some((drawn, part))
     };
     trees
         .iter()
         .enumerate()
-        .flat_map(|(tree, support)| {
-            let profile = profiles.of(support.group());
-            parts_of(support, profile).map(move |(part, aim)| (Grab { tree, part }, aim))
+        .filter_map(of_tree)
+        .min_by(|(a, _), (b, _)| a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)))
+        .map(|(_, met)| (met.what, met.along_mm))
+}
+
+/// How a ray passes one part. Misses are in shares of the slack there, so compared as the screen
+/// shows them: a far part's millimetre is fewer points.
+struct Met {
+    what: Grab,
+    along_mm: Scalar,
+    /// Where along the ray what is drawn of the part begins, mm.
+    enters_mm: Scalar,
+    off_aim: Scalar,
+    off_drawn: Scalar,
+}
+
+impl Met {
+    /// How `ray` passes `aim`, a foot's pad `pad_mm` high when there is one; `None` past the slack.
+    fn of(what: Grab, aim: Aim, pad_mm: Option<Scalar>, ray: &Ray, slack: Slack) -> Option<Self> {
+        let (along_mm, distance, share) = closest_approach(ray, aim.from, aim.to);
+        let reach = slack.at(along_mm);
+        let share_of = |off_mm: Scalar| if reach > 0.0 { off_mm / reach } else { off_mm };
+        let miss = (distance - aim.radius_mm).max(0.0);
+        let drawn_mm = aim.drawn_mm.0 + (aim.drawn_mm.1 - aim.drawn_mm.0) * share;
+        let (off_mm, enters_mm) = if let Some(pad_mm) = pad_mm {
+            off_disc(ray, aim.from + Vec3::Z * pad_mm, drawn_mm).unwrap_or((distance, along_mm))
+        } else {
+            let half_chord = (drawn_mm * drawn_mm - distance * distance).max(0.0).sqrt();
+            let across = ray.direction.cross((aim.to - aim.from).normalize_or_zero());
+            let slant = if aim.from == aim.to {
+                1.0
+            } else {
+                across.length().max(LEAST_SLANT)
+            };
+            (
+                (distance - drawn_mm).max(0.0),
+                along_mm - half_chord / slant,
+            )
+        };
+        (miss <= reach || off_mm <= reach).then(|| Self {
+            what,
+            along_mm,
+            enters_mm,
+            off_aim: share_of(miss),
+            off_drawn: share_of(off_mm),
         })
-        .filter_map(|(what, aim)| near(what, keep(what, aim)?))
-        .min_by(|a, b| {
-            a.1.total_cmp(&b.1)
-                .then_with(|| a.2.total_cmp(&b.2))
-                .then_with(|| a.3.cmp(&b.3))
-        })
-        .map(|(what, _, along_ray, _)| (what, along_ray))
+    }
+}
+
+/// The least sine of the angle between a ray and a stick its way in is reckoned at: along the
+/// stick itself it would begin endlessly far off.
+const LEAST_SLANT: Scalar = 0.2;
+
+/// How far outside the level disc `radius_mm` wide about `centre` `ray` crosses its level, and
+/// where along the ray, mm; `None` for a ray that never does.
+fn off_disc(ray: &Ray, centre: Vec3, radius_mm: Scalar) -> Option<(Scalar, Scalar)> {
+    if ray.direction.z.abs() < PARALLEL_EPSILON {
+        return None;
+    }
+    let along_mm = (centre.z - ray.origin.z) / ray.direction.z;
+    let off_mm = (ray.at(along_mm) - centre).length() - radius_mm;
+    (along_mm >= 0.0).then_some((off_mm.max(0.0), along_mm))
 }
 
 /// The axis `part` of `tree` is aimed along, plate mm: a joint, a tip or the foot is one point.
@@ -138,17 +209,11 @@ pub fn in_tips(tree: &SupportTree, profiles: Profiles, part: Part, aim: Aim) -> 
     Some(Aim { to: neck, ..aim })
 }
 
-/// [`in_tips`] with the supports drawn as their contacts: a tip, or a small pillar's two ends
-/// alike.
+/// [`in_tips`] with the supports drawn as their contacts: a tip, or either end of a small
+/// pillar.
 pub fn in_contacts(tree: &SupportTree, profiles: Profiles, part: Part, aim: Aim) -> Option<Aim> {
-    let profile = profiles.of(tree.group());
-    match part {
-        Part::Foot if is_small(tree, profile) => Some(Aim {
-            radius_mm: profile.pillar_radius_mm() * JOINT_REACH,
-            ..aim
-        }),
-        _ => tip_of(tree, part).map(|_| aim),
-    }
+    let is_end = part == Part::Foot && is_small(tree, profiles.of(tree.group()));
+    (is_end || tip_of(tree, part).is_some()).then_some(aim)
 }
 
 /// The group `part` of `tree` is drawn and hidden with: a tip and the stick under it its
@@ -199,33 +264,66 @@ fn rank(part: Part) -> u8 {
 
 /// Every part of `tree` as the pointer aims at it. A joint is a ball, so its segment has no
 /// length.
-fn parts_of<'a>(
-    tree: &'a SupportTree,
-    profile: &'a SupportProfile,
-) -> impl Iterator<Item = (Part, Aim)> + 'a {
-    let radius_mm = profile.pillar_radius_mm();
-    let aim = move |radius_mm: Scalar, from: Vec3, to: Vec3| Aim {
+fn parts_of(
+    tree: &SupportTree,
+    profile: &SupportProfile,
+) -> impl Iterator<Item = (Part, Aim)> + use<> {
+    let (widths, trunk_mm) = drawn_radii_mm(tree, profile);
+    let nodes = tree.nodes();
+    // A head narrows to its contact; a small pillar is one width throughout.
+    let narrows = !is_small(tree, profile);
+    let top_mm = |node: usize| {
+        if narrows && nodes[node].is_leaf() {
+            profile.contact_radius_mm().min(widths[node])
+        } else {
+            widths[node]
+        }
+    };
+
+    let mut parts = Vec::with_capacity(2 * nodes.len() + 2);
+    parts.extend((nodes.iter().enumerate()).map(|(index, node)| {
+        let aim = ball(widths[index] * JOINT_REACH, top_mm(index), node.position);
+        (Part::Node(index), aim)
+    }));
+    parts.extend(tree.struts().map(|(child, parent)| {
+        let wide = (top_mm(child), widths[child]);
+        let aim = stick(wide, nodes[child].position, nodes[parent].position);
+        (Part::Strut(child), aim)
+    }));
+    let (top, bottom) = trunk_of(tree, profile);
+    let wide = (top_mm(tree.root_index()), trunk_mm.1);
+    parts.push((Part::Trunk, stick(wide, top, bottom)));
+    parts.push((Part::Foot, foot_of(tree, profile, trunk_mm.1)));
+    parts.into_iter()
+}
+
+fn ball(radius_mm: Scalar, drawn_mm: Scalar, at: Vec3) -> Aim {
+    Aim {
         radius_mm,
+        drawn_mm: (drawn_mm, drawn_mm),
+        from: at,
+        to: at,
+    }
+}
+
+fn stick(drawn_mm: (Scalar, Scalar), from: Vec3, to: Vec3) -> Aim {
+    Aim {
+        radius_mm: drawn_mm.0.max(drawn_mm.1),
+        drawn_mm,
         from,
         to,
-    };
-    let nodes = tree.nodes().iter().enumerate().map(move |(index, node)| {
-        let at = node.position;
-        (Part::Node(index), aim(radius_mm * JOINT_REACH, at, at))
-    });
-    let struts = tree.struts().map(move |(child, parent)| {
-        let nodes = tree.nodes();
-        let stick = aim(radius_mm, nodes[child].position, nodes[parent].position);
-        (Part::Strut(child), stick)
-    });
+    }
+}
 
-    let (top, bottom) = trunk_of(tree, profile);
-    let trunk = std::iter::once((Part::Trunk, aim(radius_mm, top, bottom)));
-    let base = tree.landing().base;
-    let foot_mm = profile.base_radius_mm().max(radius_mm * JOINT_REACH);
-    let foot = std::iter::once((Part::Foot, aim(foot_mm, base, base)));
-
-    nodes.chain(struts).chain(trunk).chain(foot)
+/// The foot of `tree` under a trunk of `trunk_mm`: its pad on the plate, the trunk's end on the
+/// model.
+fn foot_of(tree: &SupportTree, profile: &SupportProfile, trunk_mm: Scalar) -> Aim {
+    let landing = tree.landing();
+    if landing.on_model {
+        return ball(trunk_mm * JOINT_REACH, trunk_mm, landing.base);
+    }
+    let pad_mm = profile.base_radius_mm().max(trunk_mm);
+    ball(pad_mm, pad_mm, landing.base)
 }
 
 /// The trunk of `tree`: from the node everything hangs off down to the top of its foot.
@@ -243,8 +341,8 @@ fn trunk_of(tree: &SupportTree, profile: &SupportProfile) -> (Vec3, Vec3) {
 }
 
 /// Distance along `ray` of its closest approach to the segment `from`..`to` and how far apart
-/// they are there, mm; the clamped closest-points solve, ray forward only.
-fn closest_approach(ray: &Ray, from: Vec3, to: Vec3) -> (Scalar, Scalar) {
+/// they are there, mm, and the share of the segment that is down it; ray forward only.
+fn closest_approach(ray: &Ray, from: Vec3, to: Vec3) -> (Scalar, Scalar, Scalar) {
     let segment = to - from;
     let offset = ray.origin - from;
     let segment_length_sq = segment.length_squared();
@@ -253,7 +351,7 @@ fn closest_approach(ray: &Ray, from: Vec3, to: Vec3) -> (Scalar, Scalar) {
 
     if segment_length_sq < PARALLEL_EPSILON {
         let along_ray = (-along_ray_offset).max(0.0);
-        return (along_ray, (ray.at(along_ray) - from).length());
+        return (along_ray, (ray.at(along_ray) - from).length(), 0.0);
     }
 
     let projection = ray.direction.dot(segment);
@@ -271,7 +369,7 @@ fn closest_approach(ray: &Ray, from: Vec3, to: Vec3) -> (Scalar, Scalar) {
     along_ray = (on_segment * projection - along_ray_offset).max(0.0);
 
     let distance = (ray.at(along_ray) - (from + segment * on_segment)).length();
-    (along_ray, distance)
+    (along_ray, distance, on_segment)
 }
 
 #[cfg(test)]

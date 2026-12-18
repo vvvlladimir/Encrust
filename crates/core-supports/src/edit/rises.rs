@@ -10,7 +10,8 @@ use crate::tree::SupportTree;
 pub fn rises(tree: &SupportTree, part: Part, placed: &Placed, profiles: Profiles) -> bool {
     match part {
         Part::Foot => false,
-        _ if is_pillar(tree, placed, profiles) => true,
+        // A small pillar's lowest run goes with its foot.
+        _ if is_pillar(tree, placed, profiles) => part != Part::Trunk,
         Part::Trunk => !holds_a_head(tree),
         // A tip on its trunk is aimed along the face it holds, whichever way that runs.
         Part::Node(node) => {

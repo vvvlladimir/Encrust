@@ -8,10 +8,13 @@ use crate::mesher::{airy, is_small, sound};
 use crate::pick::Part;
 use crate::placed::Placed;
 use crate::space::Space;
-use crate::tree::SupportTree;
+use crate::tree::{SupportTree, TreeNode};
 
-/// Whether `tree` (model space) is a small pillar, which a hand moves by its contact alone and
-/// growing builds again from there (ADR 0438).
+mod shape;
+use shape::reshaped;
+
+/// Whether `tree` (model space) is a small pillar, whose ends a hand moves apart and which is
+/// grown again only where its tip leaves that shape nowhere to stand (ADR 0510).
 pub(super) fn is_pillar(tree: &SupportTree, placed: &Placed, profiles: Profiles) -> bool {
     is_small(
         &tree.moved(placed.transform.to_matrix()),
@@ -33,26 +36,19 @@ pub(super) fn regrown(
         .filter(|(other, _)| *other != index)
         .map(|(_, other)| space.plate_tree(other))
         .collect();
-    let tip = tree
-        .nodes()
-        .iter()
-        .find(|node| node.is_leaf())
-        .ok_or(Refused::NoHold)?;
+    let tip = tree.nodes()[tip_of(tree).ok_or(Refused::NoHold)?];
     let point = tip.point.ok_or(Refused::NoHold)?;
     let group = tip.head.unwrap_or(tree.group());
     let grown =
         grown_alone(contact, point, group, &beside, placed, profiles).ok_or(Refused::NoFooting)?;
-    // Held to what growth holds it to; one that stood nearer than the least air may again.
-    let stood_near = !airy(&space.plate_tree(tree), profiles, placed);
-    let stands = airy(&grown, profiles, placed) || stood_near && sound(&grown, profiles, placed);
-    if !stands {
+    if !stands(&space.plate_tree(tree), &grown, placed, profiles) {
         return Err(Refused::Collides);
     }
     Ok(space.model_tree(&grown))
 }
 
-/// Small pillar `index` of `frozen` (model space) with whichever `parts` held carried by `step`
-/// (plate mm): its contact carried, onto a face looking down, and the pillar grown again there.
+/// Small pillar `index` of `frozen` (model space) with `parts` carried by `step` (plate mm) and the
+/// rest left where it stood; its shape failing with the tip in hand, grown again (ADR 0510).
 pub(super) fn pillar_carried(
     (frozen, index): (&[SupportTree], usize),
     parts: &[Part],
@@ -60,32 +56,73 @@ pub(super) fn pillar_carried(
     placed: &Placed,
     profiles: Profiles,
 ) -> Result<SupportTree, Refused> {
-    // A foot stays on what it stands on, so only the step across moves it.
-    let step = if parts.iter().all(|part| *part == Part::Foot) {
-        step.with_z(0.0)
-    } else {
-        step
-    };
     let space = Space::of(placed).ok_or(Refused::NoHold)?;
-    let tip = (frozen.get(index).ok_or(Refused::NoHold)?.nodes().iter())
-        .find(|node| node.is_leaf())
-        .ok_or(Refused::NoHold)?;
-    let at = space.plate(tip.position) + step;
-    let contact = held_over(placed, at).ok_or(Refused::NoHold)?;
-    regrown((frozen, index), contact, placed, profiles)
+    let tree = frozen.get(index).ok_or(Refused::NoHold)?;
+    let tip = tip_of(tree).ok_or(Refused::NoHold)?;
+    let contact = if moves_tip(tree, tip, parts) {
+        let at = space.node(tree, tip) + step;
+        Some(held_over(placed, at).ok_or(Refused::NoHold)?)
+    } else {
+        None
+    };
+    let kept = reshaped(tree, parts, step, contact, placed, profiles);
+    match contact {
+        Some(contact) => kept.or_else(|_| regrown((frozen, index), contact, placed, profiles)),
+        None => kept,
+    }
+}
+
+/// Small pillar `index` of `frozen` (model space) with its tip at `contact` (plate) and its foot
+/// where it stood, or grown again from there where that shape may not stand (ADR 0510).
+pub(super) fn pillar_tip_carried(
+    (frozen, index): (&[SupportTree], usize),
+    contact: Vec3,
+    placed: &Placed,
+    profiles: Profiles,
+) -> Result<SupportTree, Refused> {
+    let tree = frozen.get(index).ok_or(Refused::NoHold)?;
+    let tip = tip_of(tree).ok_or(Refused::NoHold)?;
+    let held = [Part::Node(tip)];
+    reshaped(tree, &held, Vec3::ZERO, Some(contact), placed, profiles)
+        .or_else(|_| regrown((frozen, index), contact, placed, profiles))
+}
+
+fn tip_of(tree: &SupportTree) -> Option<usize> {
+    tree.nodes().iter().position(TreeNode::is_leaf)
+}
+
+/// Whether carrying `parts` of `tree` carries its tip `tip`: a pillar of one strut is all trunk.
+fn moves_tip(tree: &SupportTree, tip: usize, parts: &[Part]) -> bool {
+    parts.iter().any(|part| match part {
+        Part::Node(node) | Part::Strut(node) => *node == tip,
+        Part::Trunk => tip == tree.root_index(),
+        Part::Foot => false,
+    })
+}
+
+/// Whether `now` (plate) stands as growth would let it; one carried from `was`, nearer the model
+/// than the least air, may stand as near again.
+fn stands(was: &SupportTree, now: &SupportTree, placed: &Placed, profiles: Profiles) -> bool {
+    airy(now, profiles, placed) || !airy(was, profiles, placed) && sound(now, profiles, placed)
 }
 
 /// The point of a face looking down that a contact carried to `at` (plate) holds: the nearest
 /// surface within [`HOLD_REACH_MM`] where it looks down, else the first one straight over `at`.
 fn held_over(placed: &Placed, at: Vec3) -> Option<Vec3> {
-    let looks_down = |point: Vec3| face_normal(placed, point).is_some_and(|normal| normal.z < 0.0);
-    let near =
-        on_model(placed, at).filter(|near| near.distance(at) <= HOLD_REACH_MM && looks_down(*near));
+    face_near(placed, at, Vec3::Z, |normal| normal.z < 0.0)
+}
+
+/// The point of a face `takes` likes the normal of that an end carried to `at` (plate) is put on:
+/// the nearest surface within [`HOLD_REACH_MM`], else the first met `along` from `at`.
+fn face_near(placed: &Placed, at: Vec3, along: Vec3, takes: impl Fn(Vec3) -> bool) -> Option<Vec3> {
+    let near = on_model(placed, at).filter(|near| {
+        near.distance(at) <= HOLD_REACH_MM && face_normal(placed, *near).is_some_and(&takes)
+    });
     near.or_else(|| {
-        let up = Ray::new(at - Vec3::Z * SURFACE_EPSILON_MM, Vec3::Z);
+        let ray = Ray::new(at - along * SURFACE_EPSILON_MM, along);
         placed
-            .raycast(&up)
-            .filter(|hit| hit.normal.z < 0.0 && !placed.blocks_at(hit.point))
+            .raycast(&ray)
+            .filter(|hit| takes(hit.normal) && !placed.blocks_at(hit.point))
             .map(|hit| hit.point)
     })
 }

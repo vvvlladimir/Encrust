@@ -243,39 +243,79 @@ fn a_support_stood_on_a_steep_face_as_a_last_resort_still_fits() {
     );
 }
 
-#[test]
-fn a_tip_carried_along_the_surface_takes_its_neck_and_its_trunk_with_it() {
-    let model = shelf();
+/// The tip of a support at x = 5 under a long shelf carried to x = `x`, and what stands there.
+fn tip_carried_to(x: Scalar) -> (crate::SupportTree, crate::SupportTree) {
+    let model = box_mesh(Vec3::new(0.0, 0.0, 10.0), Vec3::new(30.0, 10.0, 20.0));
     let bvh = Bvh::build(&model);
     let placed = Placed::new(&model, &bvh, Transform::default());
     let tree = under_the_shelf(&model);
-    let tip = tip_of(&tree);
-
-    // Aimed 3 mm along and well under the shelf: the cursor need not be on the model.
     let moved = tip_carried(
         std::slice::from_ref(&tree),
         0,
-        tip,
-        Vec3::new(8.0, 5.0, 6.0),
+        tip_of(&tree),
+        // Well under the shelf: the cursor need not be on the model.
+        Vec3::new(x, 5.0, 6.0),
         &placed,
         Profiles::single(&profile()),
     )
-    .expect("the underside of the shelf is clear at x = 8");
+    .expect("the underside of the shelf is clear");
+    (tree, moved)
+}
 
-    let at = moved.nodes()[tip].position;
+#[test]
+fn a_tip_carried_along_the_surface_takes_its_neck_and_leaves_its_foot() {
+    let (tree, moved) = tip_carried_to(8.0);
+    let tip = &moved.nodes()[tip_of(&moved)];
     assert!(
-        at.abs_diff_eq(Vec3::new(8.0, 5.0, 10.0), 1e-4),
-        "the tip sits on the underside straight over where it was aimed, got {at}"
+        tip.position.abs_diff_eq(Vec3::new(8.0, 5.0, 10.0), 1e-4),
+        "the tip sits on the underside straight over where it was aimed, got {}",
+        tip.position
     );
-    let neck = moved.root().position;
+    let neck = moved.nodes()[tip.parent.expect("a headed tip has a neck")].position;
     assert!(
         neck.abs_diff_eq(Vec3::new(8.0, 5.0, 10.0 - profile().top.length_mm), 1e-4),
         "the neck hangs one top segment under the tip, got {neck}"
     );
+    assert_eq!(moved.landing(), tree.landing(), "the foot stays");
+    let knee = moved.root().position;
+    assert!(
+        knee.abs_diff_eq(Vec3::new(5.0, 5.0, 5.0), 1e-3),
+        "a knee 3 mm down and 3 mm back stands over the foot, got {knee}"
+    );
+}
+
+#[test]
+fn a_tip_carried_out_of_its_foots_reach_stands_straight_again() {
+    let (_, moved) = tip_carried_to(16.0);
+    let (neck, base) = (moved.root().position, moved.landing().base);
+    assert_eq!(moved.nodes().len(), 2, "a head on a trunk");
+    assert!(
+        (neck.x - 16.0).abs() < 1e-4 && (base - neck.with_z(0.0)).length() < 1e-4,
+        "the foot stands under the neck at x = 16, got {base}"
+    );
+}
+
+#[test]
+fn a_tip_on_a_knee_carried_out_of_its_foots_reach_stands_straight_again() {
+    let model = box_mesh(Vec3::new(0.0, 0.0, 10.0), Vec3::new(30.0, 10.0, 20.0));
+    let bvh = Bvh::build(&model);
+    let placed = Placed::new(&model, &bvh, Transform::default());
+    let (_, on_knee) = tip_carried_to(8.0);
+    assert_eq!(on_knee.nodes().len(), 3, "a head, its neck and a knee");
+    let moved = tip_carried(
+        std::slice::from_ref(&on_knee),
+        0,
+        tip_of(&on_knee),
+        Vec3::new(16.0, 5.0, 10.0),
+        &placed,
+        Profiles::single(&profile()),
+    )
+    .expect("the plate under x = 16 is clear");
+    assert_eq!(moved.nodes().len(), 2, "a head on a trunk");
     let base = moved.landing().base;
     assert!(
-        (base.x - 8.0).abs() < 1e-4 && base.z.abs() < 1e-4,
-        "a lone column stands under its neck again, got {base}"
+        base.abs_diff_eq(Vec3::new(16.0, 5.0, 0.0), 1e-3),
+        "the foot stands under the tip, got {base}"
     );
 }
 
@@ -791,6 +831,25 @@ fn a_tip_carried_from_a_neck_others_hang_from_leaves_their_branches_alone() {
             "the other tip's head stays where it was grown"
         );
     }
+    assert!(within_45_degrees(&moved), "no strut leans past 45 degrees");
+}
+
+#[test]
+fn a_tip_of_a_branched_support_carried_out_leaves_the_foot() {
+    let model = box_mesh(Vec3::new(-20.0, 0.0, 20.0), Vec3::new(30.0, 30.0, 25.0));
+    let bvh = Bvh::build(&model);
+    let placed = Placed::new(&model, &bvh, Transform::default());
+    let tree = merged_pair();
+    let moved = tip_carried(
+        std::slice::from_ref(&tree),
+        0,
+        tip_holding(&tree, 0),
+        Vec3::new(8.0, 10.0, 20.0),
+        &placed,
+        Profiles::single(&profile()),
+    )
+    .expect("the joint drops 2 mm to lean within 45 degrees");
+    assert_eq!(moved.landing(), tree.landing(), "the foot stays");
     assert!(within_45_degrees(&moved), "no strut leans past 45 degrees");
 }
 

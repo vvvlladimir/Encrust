@@ -27,6 +27,7 @@ use carriers::{Carriers, THICKER_BY_MM};
 pub(crate) use merge::{lower, meeting_point};
 use rescue::rescue;
 use small::tidy_small_pillars;
+pub(crate) use small::{is_square_bend, squared};
 use sound::{only_sound, stand_small_pillars_on_supports};
 
 /// Two tips this close together stand in the same place, and the direction between them
