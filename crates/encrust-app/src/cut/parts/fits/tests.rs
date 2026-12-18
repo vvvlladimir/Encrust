@@ -1,6 +1,6 @@
 use core_joint::{JointKind, Joints};
 
-use crate::cut::parts::fixtures::{at_joints, settle};
+use crate::cut::parts::fixtures::{at_joints, painted, settle};
 use crate::cut::parts::{PartsStep, PartsTool};
 use crate::job::FitRead;
 use crate::status::Status;
@@ -161,7 +161,7 @@ fn a_cut_at_the_cuts_step_waits_for_cut_anyway() {
 }
 
 fn check_plain_cut(step: PartsStep) {
-    let (mut tool, mut scene, id) = at_joints();
+    let (mut tool, mut scene, id) = painted();
     // A 2 mm neck takes no magnet; the check reads it though the Joints step is not shown.
     tool.state.joints.kind = Some(JointKind::Magnets);
     tool.parts.step = step;
@@ -184,8 +184,9 @@ fn check_plain_cut(step: PartsStep) {
 
 #[test]
 fn a_cut_asked_for_whose_plain_joints_are_turned_off_is_made_at_once() {
-    let (mut tool, mut scene, id) = at_joints();
+    let (mut tool, mut scene, id) = painted();
     tool.state.joints.kind = Some(JointKind::Magnets);
+    tool.parts.step = PartsStep::Joints;
     settle(&mut tool, &mut scene);
     let plain: Vec<usize> = (tool.parts.fits().enumerate())
         .filter_map(|(index, read)| read.is_plain().then_some(index))
@@ -220,8 +221,9 @@ fn a_cut_taken_away_leaves_no_read_to_the_cut_after_it() {
 
 #[test]
 fn editing_the_joint_while_its_cut_is_waiting_keeps_the_model_whole() {
-    let (mut tool, mut scene, id) = at_joints();
+    let (mut tool, mut scene, id) = painted();
     tool.state.joints.kind = Some(JointKind::Magnets);
+    tool.parts.step = PartsStep::Joints;
     tool.parts
         .ask_start(&scene, id, tool.joints())
         .expect("the figure is painted");
@@ -237,8 +239,9 @@ fn editing_the_joint_while_its_cut_is_waiting_keeps_the_model_whole() {
 
 #[test]
 fn confirmation_rechecks_the_joint_even_before_the_next_poll() {
-    let (mut tool, mut scene, id) = at_joints();
+    let (mut tool, mut scene, id) = painted();
     tool.state.joints.kind = Some(JointKind::Magnets);
+    tool.parts.step = PartsStep::Joints;
     tool.parts
         .ask_start(&scene, id, tool.joints())
         .expect("the figure is painted");

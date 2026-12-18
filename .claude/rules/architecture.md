@@ -1,7 +1,7 @@
 # Architecture rules
 
 1. **Cores know nothing about the UI.** No `core-*` crate touches `egui`, `eframe`, `wgpu`,
-   `winit` or any graphics or windowing crate; only the two binaries and `encrust-web` do.
+   `winit` or any graphics or windowing crate; only the binaries, `encrust-ui` and `encrust-web` do.
    Every core runs from a CLI, a test and a benchmark with no window.
 2. **Traits, not enum switches** — once a second implementation or a crate boundary demands
    it, never before.

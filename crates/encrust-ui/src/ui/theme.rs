@@ -408,6 +408,20 @@ pub fn apply(ctx: &egui::Context) {
     });
 }
 
+/// `add` drawn in the window's fonts and tokens by a test's harness. The faces reach a context
+/// a frame later, so its first frame only dresses it.
+pub fn dressed<S>(mut add: impl FnMut(&mut egui::Ui, &mut S)) -> impl FnMut(&mut egui::Ui, &mut S) {
+    let mut dressed = false;
+    move |ui, state| {
+        if dressed {
+            add(ui, state);
+        } else {
+            apply(ui.ctx());
+            dressed = true;
+        }
+    }
+}
+
 fn style(style: &mut egui::Style, theme: Theme, colors: &Palette) {
     style.text_styles = [
         (TextStyle::Body, body()),

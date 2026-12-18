@@ -54,7 +54,7 @@ of `docs/design/ui-standards.md`, and for each language its `<code>-style.md` an
 
 ## Finish
 
-1. `cargo test -p encrust-app --lib i18n` and `cargo xtask i18n <code>` for each language.
+1. `cargo test -p encrust-ui --lib i18n` and `cargo xtask i18n <code>` for each language.
 2. If any label on screen changed: `cargo test -p encrust-app --features snapshots --lib
    snapshots`; on mismatch retake with `UPDATE_SNAPSHOTS=1` and look at the changed pictures.
 3. Report: a table per language — key, before, after, why in a few words — then the labels

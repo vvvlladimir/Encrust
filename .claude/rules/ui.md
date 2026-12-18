@@ -1,6 +1,7 @@
 ---
 paths:
   - "crates/encrust-app/**"
+  - "crates/encrust-ui/**"
   - "crates/encrust-web/**"
   - "assets/i18n/**"
 ---

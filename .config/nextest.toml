@@ -1,4 +1,4 @@
-# CI's test run (ADR 0467): every failure of the run, not only the first.
+# CI's test run (ADR 0467, 0508): every failure of the run, not only the first.
 [profile.ci]
 fail-fast = false
 

@@ -1,0 +1,35 @@
+[package]
+name = "encrust-ui"
+description = "What the Encrust window is drawn with: its design tokens, widgets, fonts and languages."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+core-geometry.workspace = true
+core-thumbnail.workspace = true
+printer-profiles.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+egui.workspace = true
+egui-phosphor.workspace = true
+fluent-bundle.workspace = true
+unic-langid.workspace = true
+sys-locale.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+egui_kittest.workspace = true
+# The catalogues read as syntax, so a test can compare their messages and arguments.
+fluent-syntax.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# A browser names its languages through `navigator.languages`.
+sys-locale = { workspace = true, features = ["js"] }

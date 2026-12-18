@@ -4,8 +4,9 @@
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
+pub use fluent_bundle::FluentArgs;
+use fluent_bundle::FluentResource;
 use fluent_bundle::concurrent::FluentBundle;
-use fluent_bundle::{FluentArgs, FluentResource};
 use serde::{Deserialize, Serialize};
 use unic_langid::{LanguageIdentifier, langid};
 
@@ -177,17 +178,18 @@ fn catalogue(language: Language) -> FluentBundle<FluentResource> {
 /// The message `key` in the current language, with named arguments:
 /// `tr!("layers-count", count = layers.len())`. The key is always a literal, so a test can
 /// find every one the code uses.
+#[macro_export]
 macro_rules! tr {
     ($key:literal) => {
         $crate::i18n::text($key, None)
     };
     ($key:literal, $($name:ident = $value:expr),+ $(,)?) => {{
-        let mut args = fluent_bundle::FluentArgs::new();
+        let mut args = $crate::i18n::FluentArgs::new();
         $(args.set(stringify!($name), $value);)+
         $crate::i18n::text($key, Some(&args))
     }};
 }
-pub(crate) use tr;
+pub use tr;
 
 #[cfg(test)]
 mod tests;

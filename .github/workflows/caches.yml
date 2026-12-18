@@ -1,0 +1,26 @@
+name: Caches
+
+# A pull request's caches are read by its own runs alone, so once it is closed they only crowd
+# main's out of the repository's 10 GB. See ADR-0508.
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  drop:
+    # A fork's token may not delete, and what it saved is evicted in a week.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: |
+          gh cache list --ref "$REF" --limit 100 --json id --jq '.[].id' |
+          while read -r id; do gh cache delete "$id"; done

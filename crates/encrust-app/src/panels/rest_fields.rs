@@ -55,7 +55,7 @@ mod tests {
     use egui_kittest::kittest::Queryable as _;
 
     use super::*;
-    use crate::ui::fixtures::dressed;
+    use crate::ui::theme::dressed;
 
     fn every_layers_before_lift<'h>(
         harness: &'h egui_kittest::Harness<'_, Waits>,
@@ -69,9 +69,12 @@ mod tests {
     #[test]
     fn a_rest_typed_over_a_light_off_resin_is_kept_and_makes_it_rest() {
         let builder = egui_kittest::Harness::builder().with_size(egui::vec2(480.0, 400.0));
-        let mut harness = dressed(builder, Waits::default(), |ui, waits| {
-            rows(ui, waits, 0.05);
-        });
+        let mut harness = builder.build_ui_state(
+            dressed(|ui, waits| {
+                rows(ui, waits, 0.05);
+            }),
+            Waits::default(),
+        );
         harness.run_steps(3);
         every_layers_before_lift(&harness).click();
         harness.run_steps(3);

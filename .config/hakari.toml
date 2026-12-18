@@ -9,6 +9,7 @@ platforms = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu", "x86_64-pc-wind
 [final-excludes]
 third-party = [{ name = "objc2" }, { name = "block2" }, { name = "ureq" }]
 
-# The MCP server's async runtime and SDK stay its own, out of every core's build (ADR 0455).
+# The MCP server's async runtime and SDK stay its own, out of every core's build (ADR 0455), and
+# so do egui and wgpu, which two crates would otherwise unify into it (rule 1, ADR 0509).
 [traversal-excludes]
-workspace-members = ["encrust-mcp"]
+workspace-members = ["encrust-mcp", "encrust-ui"]

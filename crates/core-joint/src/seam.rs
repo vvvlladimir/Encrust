@@ -141,7 +141,10 @@ impl Seam {
         };
         let normal = self.plane.normal;
         let up = surface.raycast(&Ray::new(at, normal)).map(|hit| hit.t);
-        let down = surface.raycast(&Ray::new(at, -normal)).map(|hit| -hit.t);
+        // No further than the hit above, past which the one below is not the nearer.
+        let down = surface
+            .raycast_within(&Ray::new(at, -normal), up.unwrap_or(Scalar::INFINITY))
+            .map(|hit| -hit.t);
         match (up, down) {
             (Some(up), Some(down)) if -down < up => down,
             (Some(up), _) => up,

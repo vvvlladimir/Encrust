@@ -33,6 +33,7 @@ core-document = { path = "crates/core-document" }
 agent-link = { path = "crates/agent-link" }
 encrust-cli = { path = "crates/encrust-cli" }
 encrust-app = { path = "crates/encrust-app" }
+encrust-ui = { path = "crates/encrust-ui" }
 core-format = { path = "crates/core-format" }
 core-samples = { path = "crates/core-samples" }
 core-thumbnail = { path = "crates/core-thumbnail" }

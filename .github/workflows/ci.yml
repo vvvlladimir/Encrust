@@ -68,8 +68,9 @@ jobs:
   # with no push to main has nothing new to check. See ADR-0467.
   gate:
     runs-on: ubuntu-latest
+    # `write` deletes main's old caches at night; nothing of the repository runs in this job.
     permissions:
-      actions: read
+      actions: write
       contents: read
     outputs:
       skip: ${{ steps.tree.outputs.skip == 'true' || steps.nightly.outputs.skip == 'true' }}
@@ -101,11 +102,25 @@ jobs:
           while read -r id sha; do
             [ "$(tree_of "$sha")" = "$tree" ] || continue
             gh run view "$id" --repo "$GITHUB_REPOSITORY" --json jobs --jq '[.jobs[]
-              | select(.name | IN("lint (ubuntu)", "test (ubuntu)", "browser (wasm32)"))
-              | select(.conclusion == "success")] | length == 3' | grep -qx true || continue
+              | select(.name | test("^(lint|tree|build|test|browser) \\("))]
+              | length == 7 and all(.conclusion == "success")' | grep -qx true || continue
             echo "run $id passed this tree"
             echo skip=true >> "$GITHUB_OUTPUT"
             break
+          done
+
+      # rust-cache drops what is over a week old from a cache whose lockfile moved, so main's are
+      # built again before they are that old; the step below sees them gone and runs the night.
+      - name: Drop main's Linux caches twice a week
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          case "$(date -u +%u)" in 1 | 4) ;; *) exit 0 ;; esac
+          for key in linux-test linux-lint wasm; do
+            gh cache list --repo "$GITHUB_REPOSITORY" --ref refs/heads/main --key "v0-rust-$key-" \
+              --limit 100 --json id --jq '.[].id' |
+            while read -r id; do gh cache delete "$id" --repo "$GITHUB_REPOSITORY"; done
           done
 
       - id: nightly
@@ -205,8 +220,8 @@ jobs:
           git commit -am "build(deps): regenerate workspace-hack and third-party licences"
           git push
 
-  # Linux is three jobs side by side, each with its own cache, so a pull request waits for the
-  # longest of them rather than their sum; a pull request saves its caches too. See ADR-0467.
+  # Linux is jobs side by side, so a pull request waits for the longest chain of them, the tests'
+  # build and one shard, rather than their sum; it saves its caches too. See ADR-0508.
   lint:
     name: lint (ubuntu)
     needs: [gate, sync-generate]
@@ -253,8 +268,8 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
 
-  test:
-    name: test (ubuntu)
+  build:
+    name: build (ubuntu)
     needs: [gate, sync-generate]
     if: *linux
     runs-on: ubuntu-latest
@@ -266,7 +281,7 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup show
 
-      # Shared with the licence check in audit.yml, which runs xtask from it.
+      # Shared with the `tree` job below and the licence check in audit.yml, which only read it.
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: linux-test
@@ -275,15 +290,73 @@ jobs:
         with:
           tool: cargo-nextest
 
-      # There is no GPU on a runner, so nothing here opens a window: these are the cores' tests,
-      # and the app is only compiled, by the lint job. Profile `ci`: .config/nextest.toml.
-      - name: Test
-        run: cargo nextest run --workspace --locked --profile ci
+      - name: Build the tests
+        run: cargo nextest archive --workspace --locked --archive-file tests.tar.zst
 
-      # After the tests, whose build already holds every dependency xtask needs. The graph
-      # docs/architecture.md draws, against what the manifests declare.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tests
+          path: tests.tar.zst
+          compression-level: 0
+          retention-days: 1
+
+  # There is no GPU on a runner, so nothing here opens a window: these are the cores' tests and
+  # what the window computes. Another shard is another job in the count the gate looks for.
+  test:
+    name: test (${{ matrix.shard }}/3)
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/linux-gui-deps
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: tests
+          path: ${{ runner.temp }}
+
+      # Unpacked where it was built: a test that runs a binary holds its path from the build.
+      - name: Test
+        run: >
+          cargo-nextest nextest run --profile ci --archive-file "$RUNNER_TEMP/tests.tar.zst"
+          --extract-to . --partition slice:${{ matrix.shard }}/3
+
+  # What the tree says of itself, checked by xtask and the command line; neither needs the tests.
+  tree:
+    name: tree (ubuntu)
+    needs: [gate, sync-generate]
+    if: *linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/linux-gui-deps
+
+      - name: Install the pinned toolchain
+        run: rustup show
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: linux-test
+          save-if: false
+
+      # The graph docs/architecture.md draws, against what the manifests declare.
       - name: Architecture
         run: cargo run -q -p xtask --locked -- arch
+
+      # Every relative link in the Markdown resolves, anchor and all (ADR 0466).
+      - name: Links
+        run: cargo run -q -p xtask --locked -- links
 
       # The latest release opens a project this tree writes, or refuses it by its format; never
       # reads it as damaged (ADR 0496).
@@ -301,10 +374,6 @@ jobs:
             cat "$RUNNER_TEMP/last/said"
             grep -qE "is of format|newer than this one" "$RUNNER_TEMP/last/said"
           fi
-
-      # Every relative link in the Markdown resolves, anchor and all (ADR 0466).
-      - name: Links
-        run: cargo run -q -p xtask --locked -- links
 
   # Everything but the command line, the MCP server and xtask builds for a browser, the window
   # too: it comes in under `encrust-web`, its binary being the desk's (ADR 0181). Compiling is
@@ -386,11 +455,7 @@ jobs:
           rustup toolchain install nightly --profile minimal --component rust-src
           rustup target add wasm32-unknown-unknown --toolchain nightly
 
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: web
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
+      # No rust-cache: it keys on the compiler, and a nightly is another one every night.
       - run: cargo xtask web --check
 
   # One source of truth: the toolchain checked here is the one Cargo.toml claims as its floor.

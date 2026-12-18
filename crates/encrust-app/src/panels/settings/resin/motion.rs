@@ -336,15 +336,18 @@ mod tests {
     use printer_profiles::SecondStage;
 
     use super::*;
-    use crate::ui::fixtures::dressed;
+    use crate::ui::theme::dressed;
 
     /// The motion rows of a default resin under `locked`.
     fn harness(locked: PrinterTuning) -> egui_kittest::Harness<'static, MaterialProfile> {
         let limits = PrinterLimits::default();
         let builder = egui_kittest::Harness::builder().with_size(egui::vec2(480.0, 1100.0));
-        let mut harness = dressed(builder, MaterialProfile::default(), move |ui, values| {
-            rows(ui, values, &locked, &limits);
-        });
+        let mut harness = builder.build_ui_state(
+            dressed(move |ui, values| {
+                rows(ui, values, &locked, &limits);
+            }),
+            MaterialProfile::default(),
+        );
         harness.run_steps(3);
         harness
     }

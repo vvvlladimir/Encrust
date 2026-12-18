@@ -87,12 +87,20 @@ pub fn settle(tool: &mut CutTool, scene: &mut Scene) -> Status {
     status
 }
 
-/// The necked body painted into parts, at the Joints step with dowels asked.
-pub fn at_joints() -> (CutTool, Scene, ObjectId) {
+/// The necked body painted into parts, at the Parts step: no cut's joint is read yet.
+pub fn painted() -> (CutTool, Scene, ObjectId) {
     let (mut scene, id) = scene_of(necked());
     let mut tool = in_parts();
     let object = scene.get(id).expect("the body is on the plate");
     tool.parts.start_painting(object, tool.state.precision);
+    tool.parts.step = PartsStep::Parts;
+    settle(&mut tool, &mut scene);
+    (tool, scene, id)
+}
+
+/// The same at the Joints step with dowels asked, and read, which is seconds of a test.
+pub fn at_joints() -> (CutTool, Scene, ObjectId) {
+    let (mut tool, mut scene, id) = painted();
     tool.state.joints.kind = Some(JointKind::Dowels);
     tool.parts.step = PartsStep::Joints;
     settle(&mut tool, &mut scene);

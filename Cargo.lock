@@ -1166,6 +1166,7 @@ version = "0.10.0"
 dependencies = [
  "core-csg",
  "core-geometry",
+ "criterion",
  "rayon",
  "serde",
  "serde_json",
@@ -1869,12 +1870,10 @@ dependencies = [
  "core-volume",
  "eframe",
  "egui",
- "egui-phosphor",
  "egui-wgpu",
  "egui_kittest",
+ "encrust-ui",
  "flate2",
- "fluent-bundle",
- "fluent-syntax",
  "fontdb",
  "format-goo",
  "image",
@@ -1894,13 +1893,11 @@ dependencies = [
  "rfd",
  "serde",
  "serde_json",
- "sys-locale",
  "tar",
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
  "transform-gizmo-egui",
- "unic-langid",
  "ureq",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -1972,6 +1969,26 @@ dependencies = [
  "serde_json",
  "tokio",
  "toml",
+]
+
+[[package]]
+name = "encrust-ui"
+version = "0.10.0"
+dependencies = [
+ "anyhow",
+ "core-geometry",
+ "core-thumbnail",
+ "egui",
+ "egui-phosphor",
+ "egui_kittest",
+ "fluent-bundle",
+ "fluent-syntax",
+ "printer-profiles",
+ "serde",
+ "serde_json",
+ "sys-locale",
+ "tracing",
+ "unic-langid",
 ]
 
 [[package]]
@@ -6940,7 +6957,6 @@ dependencies = [
  "smallvec",
  "syn 2.0.119",
  "syn 3.0.10",
- "tinystr",
  "toml_datetime",
  "toml_parser",
  "tracing",
@@ -6948,10 +6964,7 @@ dependencies = [
  "ttf-parser",
  "windows-sys 0.61.2",
  "winnow",
- "yoke",
- "zerofrom",
  "zeroize",
- "zerovec",
 ]
 
 [[package]]

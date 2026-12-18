@@ -108,7 +108,8 @@ that bind it are in `.claude/rules/architecture.md`.
 | `agent-link` | What `encrust-mcp` and the window say to each other and where they keep it (ADR 0455): the link's lines and answers (`Show`, `PlateLine`, `ApplyReply`, …), `WindowFile`, `AgentFile`, and the jobs' folders under `cache_dir` |
 | `web-engine` | The browser's front end without a window (ADR 0177): `slice_project`, the bytes of a project into the bytes of a sliced file with no file system, thread or clock, and the `wasm-bindgen` exports of it; `www/` the page, its worker and the Node measurement |
 | `xtask` | `xtask` binary: `web`, the browser build; `man`, the command line's man pages from its own clap definition (ADR 0183); `arch`, the dependency graph below against every crate's manifest; `mcpb`, the chat-app extension for a target (ADR 0455); `hygiene` and `links`, the size limits of code and docs and the Markdown's links (ADR 0466) |
-| `encrust-app` | `encrust-gui` binary, the egui/wgpu window: `Scene`, `BuildPlate`, `OrbitCamera`, picking, gizmo, `History`, the tools and their jobs, `prepare` running a recipe, `link` taking what `encrust-mcp` hands over (ADR 0456, 0462), `Settings`, `prefs`, `project` — the `Scene` ↔ `Manifest` conversion — `updates`, `report`, `i18n` (ADR 0300), `files` and, in a browser, `web` (ADR 0181). Its screens: `docs/design/ui-screens.md` |
+| `encrust-ui` | What the window is drawn with, knowing nothing of what it shows (ADR 0509): `ui`, the design tokens, fonts, icons and widgets; `i18n`, its catalogues and `tr!` (ADR 0300); `Status`, the notice over the stage; `interface_scale` |
+| `encrust-app` | `encrust-gui` binary, the egui/wgpu window: `Scene`, `BuildPlate`, `OrbitCamera`, picking, gizmo, `History`, the tools and their jobs, `prepare` running a recipe, `link` taking what `encrust-mcp` hands over (ADR 0456, 0462), `Settings`, `prefs`, `project` — the `Scene` ↔ `Manifest` conversion — `updates`, `report`, `files` and, in a browser, `web` (ADR 0181). Its screens: `docs/design/ui-screens.md` |
 
 ## The allowed dependency graph
 
@@ -117,15 +118,16 @@ Arrows point at what a crate may depend on. Anything not drawn is forbidden, and
 not drawn: a test may reach for a fixture the crate itself must not.
 
 ```
-encrust-app ──> core-engine, every core-*, printer-profiles, printer-link, agent-link,
+encrust-app ──> encrust-ui, core-engine, every core-*, printer-profiles, printer-link, agent-link,
                net-sdcp, net-prusalink,
                egui, eframe, egui-wgpu, wgpu, transform-gizmo-egui, meshoptimizer-rs,
                bytemuck, image, rfd, rayon, serde, serde_json, zip,
-               ureq (with TLS at the desk), minisign-verify, tar, flate2, web-time,
-               fluent-bundle, unic-langid, sys-locale, jiff, fontdb at the desk;
+               ureq (with TLS at the desk), minisign-verify, tar, flate2, web-time, jiff, fontdb at the desk;
                in a browser wasm-bindgen, wasm-bindgen-futures, js-sys, web-sys;
                on macOS objc2-app-kit, objc2-foundation, raw-window-handle;
                winresource at build time, for the Windows icon
+encrust-ui ──> core-geometry, core-thumbnail, printer-profiles, egui, egui-phosphor,
+               fluent-bundle, unic-langid, sys-locale, serde, serde_json, anyhow, tracing
 encrust-web ──> encrust-app, wasm-bindgen, wasm-bindgen-futures, web-sys, getrandom
 encrust-cli ──> core-engine, core-document, core-edit, core-analysis, core-format, core-geometry, core-joint,
                core-mesh-io, core-pipeline, core-plate, core-raster, core-recipe, core-slicer,
@@ -349,9 +351,7 @@ profiles.rs  loading a profile from a file dialog
 network.rs   printers a scan found, where the Slice button sends, and the errand running
 prefs.rs     the machine, resin, tool values and printer addresses remembered between runs
 report.rs    the bug report the window writes, and the issue it is carried into (ADR 0212)
-i18n.rs      the language the window is written in, its catalogues and `tr!` (ADR 0300)
 web/         a browser's threads, dialogs, downloads, private storage and page storage
-ui/          design tokens, fonts, icons, widgets
 render/      wgpu resources and the frame they prepare, its pipelines, buffers and
              textures, the paint callback, shader.wgsl
 ```

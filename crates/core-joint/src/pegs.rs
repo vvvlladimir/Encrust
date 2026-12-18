@@ -327,13 +327,7 @@ impl Context<'_> {
         let at = self.seam.onto(self.frame.lift(point));
         let into = [-self.frame.normal, self.frame.normal];
         let rise_mm = self.rise(point, at, fixing);
-        let sounded = |direction| self.depth(&self.material, at, direction, fixing);
-        let mut depth = into.map(sounded);
-        // What stands out of the seam goes no further than the halves go together.
-        let stroke = self.free_mm + fixing.wall_mm + fixing.clearance_mm.max(0.0);
-        for side in fixing.stands_into() {
-            depth[*side] = depth[*side].min(stroke);
-        }
+        let depth = self.depths(at, into, (fixing, rise_mm))?;
         let length_mm = fixing.length_for(depth, rise_mm)?;
         let pillars = [LOWER, UPPER].map(|side| {
             let need = fixing.socket_depth(side, length_mm, rise_mm) + WALL_MM;
@@ -351,14 +345,59 @@ impl Context<'_> {
         })
     }
 
-    /// How deep a socket and the floor under it may go along `direction` from `at`: no deeper
-    /// than leaves the wall round it inside as far down as the socket goes.
-    fn depth(&self, probe: &Probe, at: Vec3, direction: Vec3, fixing: &Fixing) -> Scalar {
+    /// How deep `fixing` may go into each half, or `None` as soon as the rings sounded refuse it:
+    /// the rest only bring a depth down.
+    fn depths(
+        &self,
+        at: Vec3,
+        into: [Vec3; 2],
+        (fixing, rise_mm): (&Fixing, Scalar),
+    ) -> Option<[Scalar; 2]> {
+        // What stands out of the seam goes no further than the halves go together.
+        let stroke = self.free_mm + fixing.wall_mm + fixing.clearance_mm.max(0.0);
+        let mut depth = [Scalar::MAX; 2];
+        for side in fixing.stands_into() {
+            depth[*side] = stroke;
+        }
+        // A leaning side comes to too thin a tip where it goes deep, so only the last ring tells.
+        let refuses = |depth| fixing.lean <= 0.0 && fixing.length_for(depth, rise_mm).is_none();
+        for ring in self.rings(fixing) {
+            if refuses(depth) {
+                return None;
+            }
+            for (depth, direction) in depth.iter_mut().zip(into) {
+                *depth = depth.min(self.ring_depth(&self.material, (at, direction), ring));
+            }
+        }
+        Some(depth)
+    }
+
+    /// The rings a socket is sounded at, each its radius, lean and how much deeper the socket's
+    /// floor may go than the material there.
+    fn rings(&self, fixing: &Fixing) -> [(Scalar, Scalar, Scalar); 3] {
         let (rim, wall) = (fixing.socket_radius(), fixing.wall_mm);
         // Two cells in: a spot is told its distance to the edge to within them.
         let round = rim + (wall - 2.0 * self.cell_mm).max(0.0);
-        let sound = |radius| probe.sound(at, (self.seam, direction), (radius, fixing.lean), false);
-        sound(rim).min(sound(rim / 2.0)).min(sound(round) + wall)
+        [(rim, 0.0), (rim / 2.0, 0.0), (round, wall)]
+            .map(|(radius, deeper)| (radius, fixing.lean, deeper))
+    }
+
+    fn ring_depth(
+        &self,
+        probe: &Probe,
+        (at, direction): (Vec3, Vec3),
+        (radius, lean, deeper): (Scalar, Scalar, Scalar),
+    ) -> Scalar {
+        probe.sound(at, (self.seam, direction), (radius, lean), false) + deeper
+    }
+
+    /// How deep a socket and the floor under it may go along `direction` from `at`: no deeper
+    /// than leaves the wall round it inside as far down as the socket goes.
+    fn depth(&self, probe: &Probe, at: Vec3, direction: Vec3, fixing: &Fixing) -> Scalar {
+        self.rings(fixing)
+            .map(|ring| self.ring_depth(probe, (at, direction), ring))
+            .into_iter()
+            .fold(Scalar::MAX, Scalar::min)
     }
 
     /// How far the seam rises or falls round `fixing` at `at`: round its socket, and all over

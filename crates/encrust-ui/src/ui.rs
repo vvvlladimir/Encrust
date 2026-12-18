@@ -1,9 +1,9 @@
 //! The Encrust design layer: the tokens the window is painted with and the widgets built
 //! from them. See `docs/design/ui-design-system.md`.
 //!
-//! No colour, radius, gap or font size is written anywhere else in the crate.
+//! No colour, radius, gap or font size is written anywhere else in the window.
 
-pub(crate) mod fonts;
+pub mod fonts;
 pub mod icon;
 pub mod kept;
 pub mod theme;

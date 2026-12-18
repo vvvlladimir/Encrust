@@ -5,8 +5,8 @@ is [`ui-standards.md`](ui-standards.md); where each sits on each screen, and how
 [`ui-screens.md`](ui-screens.md) (ADR 0382). Why not stock egui: ADR 0024; why the layout is
 fixed: ADR 0025.
 
-Everything here is `crates/encrust-app/src/ui/`, and the rule the module exists for is:
-**no colour, radius, gap or font size is written anywhere else in the crate.** It is
+Everything here is `crates/encrust-ui/src/ui/`, and the rule the module exists for is:
+**no colour, radius, gap or font size is written anywhere else in the window.** It is
 enforced, not asked for: `clippy.toml` bans every `Color32` constructor and `ui/theme.rs`
 carries the one `#![expect]` that licenses them, while the renderer's constructors take a
 token rather than floats so a raw colour does not type-check. See `docs/decisions/0107`.

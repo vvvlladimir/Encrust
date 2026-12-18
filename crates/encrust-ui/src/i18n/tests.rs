@@ -60,10 +60,12 @@ fn inline_variables(inline: &InlineExpression<&str>, out: &mut BTreeSet<String>)
     }
 }
 
-/// Every key a `tr!` in this crate's sources names, this module's own examples aside.
+/// Every key a `tr!` names in the window's sources and this crate's, this module's own
+/// examples aside.
 fn keys_in_code() -> BTreeSet<String> {
     let mut keys = BTreeSet::new();
-    let mut dirs = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut dirs = vec![here.join("src"), here.join("../encrust-app/src")];
     while let Some(dir) = dirs.pop() {
         for entry in std::fs::read_dir(&dir).expect("the sources are readable") {
             let path = entry.expect("a directory entry").path();

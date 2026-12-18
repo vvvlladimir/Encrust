@@ -24,9 +24,7 @@ mod gizmo;
 mod growth;
 mod highlight;
 mod hollow;
-mod i18n;
 mod import;
-mod interface_scale;
 mod job;
 mod landing;
 mod launch;
@@ -56,7 +54,6 @@ mod shortcuts;
 mod sliced;
 mod slicing;
 mod state;
-mod status;
 mod supports;
 mod surfaces;
 #[cfg(target_os = "macos")]
@@ -65,7 +62,6 @@ mod text;
 mod tool_settings;
 #[cfg(target_os = "macos")]
 mod traffic_lights;
-mod ui;
 mod undo;
 mod updates;
 mod viewport_input;
@@ -73,13 +69,15 @@ mod viewport_input;
 mod web;
 mod workspace;
 
+use encrust_ui::{i18n, interface_scale, status, ui};
+
 // What a test needs to put a model on the plate and slice it the way the window does.
+pub use encrust_ui::status::Status;
 pub use files::Handed;
 pub use import::prepare;
 pub use plate::BuildPlate;
 pub use scene::Scene;
 pub use slicing::Slicing;
-pub use status::Status;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use launch::run;
