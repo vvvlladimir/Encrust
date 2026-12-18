@@ -43,19 +43,18 @@ answers it, and report: login, number, what they gave, what shipped, yes or no.
   author is the maintainer or a bot.
 - A row you could not read is named when handing back, never dropped silently.
 
-## Choose what goes in
+## Everything, in few words
 
-Nobody reads two pages about an update. Aim for 250 to 400 words, even for a big release; a small
-one takes far fewer. `CHANGELOG.md` already lists every commit, so the notes carry what matters.
+Leave no change out, and spend few words on each. Nobody reads two pages about an update, so the
+notes get short by tight wording and by joining neighbours, never by dropping something.
 
-- In: what changes how someone prints, what they'd go and try, a bug they'd have hit, and
-  anything updating can cost them.
-- One bullet a change, one or two short sentences: the fact, then where to click or what to
-  watch for, when that helps. Join small neighbours into one bullet.
-- Three to five bullets an area, four areas at most, the most useful first.
-- Out: what no user sees, rare corner cases, polish nobody would look for, how it works inside.
-- Read every commit and doc change before choosing. Report what you left out when handing back,
-  so the maintainer can put a line back.
+- Every change a user can see goes in: each inventory item and each `feat`, `fix` and `perf`
+  commit has a bullet or shares one. Only what no user sees stays out: tests, refactors, CI,
+  release bumps, internal tooling.
+- One short sentence a bullet, two at most: the fact, then where to click or what to watch for
+  when that helps. Details of how a feature behaves belong to `docs/features/`.
+- Small changes to the same thing share a bullet; new command-line flags share one line.
+- Two to five bullets an area, the most useful first.
 
 ## Voice
 
@@ -149,18 +148,17 @@ report and idea, and they make the app better for all of us. Keep them coming!
 
 ## Before handing back
 
-1. Go through the inventory and the commit list once more: is anything missing that a user would
-   miss? Then count the words, and cut until the notes fit.
+1. Tick every inventory item and commit off against the notes and add what is missing. Then
+   shorten the sentences, not the list.
 2. Check every "yes" from the credits is named under Thank you, each login spelled as GitHub
    spells it.
 3. Reread the whole as that person at the workbench, aloud, and rewrite what nobody would say.
 
 ## Hand back
 
-The path, the notes, what you left out and why, who is credited for what and who
-was considered and left out,
-and this one command with the tag filled in. It also puts the notes into the release's
-`latest.json`, which the window shows, and stamps it with the time it runs as the release's
+The path, the notes, the commits no user sees that you left out, who is credited for what and
+who was considered and left out, and this one command with the tag filled in. It also puts the
+notes into the release's `latest.json`, which the window shows, and stamps it with the time it runs as the release's
 date, so it runs only once the build has attached that file and just before the draft is
 published; each `&&` keeps a failed step from uploading a stale one.
 
