@@ -7,8 +7,10 @@ Part of [what Encrust can do](../features.md).
 **You can:**
 - Open **STL, OBJ and 3MF** models. OBJ and 3MF keep their UVs and one texture per
   material, which the Relief tool uses.
-- Open an **`.encrust` project**. It opens exactly as it was saved, with its supports and
-  cavities already built, so nothing is recalculated.
+- Open an **`.encrust` project**. It opens exactly as it was saved, with its supports,
+  cavities and drain holes already cut, so nothing is recalculated. A project whose holes
+  were last changed on the command line, or saved by a version before this, cuts them again
+  once on opening.
 - **Double-click an `.encrust` project** to open it in Encrust: after the macOS app, the Windows
   installer or Store copy, or the `.deb` is installed. On macOS an open window takes the project,
   and a drop on the Dock icon or `open` does the same. On Windows and Linux it opens in a window of

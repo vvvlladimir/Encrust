@@ -1,6 +1,6 @@
 use std::sync::{Arc, Weak};
 
-use core_document::{plugs_asked, plugs_holding};
+use core_document::{plugs_asked, plugs_holding, plugs_to_cut};
 use core_engine::project::PlugsLaid;
 use core_geometry::{Mesh, Scalar};
 use core_plate::PlateArea;
@@ -24,8 +24,8 @@ pub struct Laying {
     wanted: PlugsLaid,
     /// For each hole wanted, the hole laid before whose plug still holds and is kept.
     kept: Vec<Option<usize>>,
-    /// The model asks for other plugs now: these are thrown away when they land, and the
-    /// next cut starts then rather than beside this one, which cannot be stopped.
+    /// The model asks for other plugs now: the cut is asked to stop at its next step and thrown
+    /// away when it ends, even after an undo, and the next cut starts then, not beside it.
     stale: bool,
     /// The number of the edit that asked for them, `History::next_edit` when they started.
     asked_by: u64,
@@ -87,8 +87,9 @@ impl DrainTool {
             .iter()
             .filter(|object| object.plug_of.is_none())
             .filter_map(|object| {
-                let wanted = self.plugs_for(object, drift_mm);
+                let wanted = self.plugs_for(object, drift_mm, true);
                 let kept = match &object.plugs_laid {
+                    _ if object.plugs_read => true,
                     Some(laid) if *laid == wanted => return None,
                     Some(_) => false,
                     None => true,
@@ -105,6 +106,7 @@ impl DrainTool {
                 }
                 if let Some(object) = scene.get_mut(id) {
                     object.plugs_laid = Some(wanted);
+                    object.plugs_read = false;
                 }
             } else if !self.held.iter().any(|held| held.model == id) {
                 self.ask(scene, id, wanted, settled, asked_by, reads);
@@ -112,7 +114,7 @@ impl DrainTool {
         }
     }
 
-    /// Marks stale a cut, and drops a cut held or waiting, for what its model no longer asks, as
+    /// Stops a cut, and drops a cut held or waiting, for what its model no longer asks, as
     /// after an undo, or from a mesh since replaced: none of them is laid.
     fn drop_what_no_model_asks(&mut self, scene: &Scene, due: &[(ObjectId, PlugsLaid, bool)]) {
         let asked = |model: ObjectId, wanted: &PlugsLaid| {
@@ -124,8 +126,11 @@ impl DrainTool {
                 .is_some_and(|object| mesh.as_ptr() == Arc::as_ptr(&object.mesh));
             same_mesh && asked(model, wanted)
         };
-        for laying in &mut self.laying {
-            laying.stale = !stands(laying.model, &laying.mesh, &laying.wanted);
+        for laying in self.laying.iter_mut().filter(|laying| !laying.stale) {
+            if !stands(laying.model, &laying.mesh, &laying.wanted) {
+                laying.stale = true;
+                laying.job.give_up();
+            }
         }
         self.held
             .retain(|held| stands(held.model, &held.mesh, &held.wanted));
@@ -185,7 +190,7 @@ impl DrainTool {
             bvh: Arc::clone(&object.bvh),
             source,
             holes: wanted.holes.clone(),
-            cut: kept.iter().map(Option::is_none).collect(),
+            cut: plugs_to_cut(&wanted, &kept),
             wall_mm: wanted.wall_mm,
             gap_mm: wanted.gap_mm,
         });
@@ -304,16 +309,29 @@ impl DrainTool {
     /// Lays no plug for model `id`'s holes as they are cut now, keeping those laid already:
     /// what a recipe's drain step with `plugs = false` asks.
     pub fn leave_unplugged(&self, scene: &mut Scene, id: ObjectId, drift_mm: Scalar) {
-        let wanted = scene.get(id).map(|object| self.plugs_for(object, drift_mm));
+        let wanted = (scene.get(id)).map(|object| self.plugs_for(object, drift_mm, false));
         if let Some((object, wanted)) = scene.get_mut(id).zip(wanted) {
             object.plugs_laid = Some(wanted);
         }
     }
 
-    /// The plugs `object` asks for now: one a hole as it is cut.
-    fn plugs_for(&self, object: &SceneObject, drift_mm: Scalar) -> PlugsLaid {
+    /// The plugs `object` asks for now: one a hole as it is cut, but none for a hole left
+    /// unplugged, nor, unless `plugging`, for a hole its record was not cut for.
+    fn plugs_for(&self, object: &SceneObject, drift_mm: Scalar, plugging: bool) -> PlugsLaid {
         let gap_mm = self.plug_gap_for(object) - drift_mm;
         plugs_asked(&object.hollow, object.transform.least_scale(), gap_mm)
+            .unplugged_after(object.plugs_laid.as_ref(), plugging)
+    }
+}
+
+/// Leaves the hole last drilled into `object` with no plug, unless `plugging`: the Drain tool's
+/// switch, which holes drilled before keep as they were.
+pub fn plug_last(object: &mut SceneObject, plugging: bool) {
+    if plugging {
+        return;
+    }
+    if let (Some(laid), Some(hole)) = (object.plugs_laid.as_mut(), object.hollow.drains().last()) {
+        laid.unplugged.push(*hole);
     }
 }
 

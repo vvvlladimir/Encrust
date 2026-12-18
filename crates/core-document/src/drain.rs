@@ -19,7 +19,7 @@ mod raft;
 
 pub use auto::{SearchAsked, drains_proven, plate_under};
 use plugs::apply_plugs;
-pub use plugs::{PlugsLaidOut, PlugsPlate, lay_plugs, plugs_asked, plugs_holding};
+pub use plugs::{PlugsLaidOut, PlugsPlate, lay_plugs, plugs_asked, plugs_holding, plugs_to_cut};
 pub use raft::holes_in_raft;
 use raft::raft_holes;
 

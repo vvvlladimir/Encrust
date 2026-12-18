@@ -12,7 +12,7 @@ use crate::job::{
     Counted, DrillJob, DrillRequest, PrintedSupportsJob, PrintedSupportsRequest, spawn_drill,
     spawn_printed_supports,
 };
-use crate::scene::{ObjectId, Scene};
+use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::status::Status;
 
 mod reads;
@@ -45,17 +45,32 @@ struct Run {
     read: Arc<ModelRead>,
     source: Weak<Mesh>,
     cuts: Weak<Mesh>,
+    /// Asked to stop for cuts since changed: what it ends with is thrown away, even after an undo.
+    superseded: bool,
     job: DrillJob,
+}
+
+impl Run {
+    /// Whether `object` still has the mesh and the cuts this run was started for.
+    fn stands_for(&self, object: &SceneObject) -> bool {
+        let source = self.source.upgrade();
+        let cuts = self.cuts.upgrade();
+        source.is_some_and(|source| Arc::ptr_eq(object.uncut(), &source))
+            && (object.hollow.cut_bodies())
+                .zip(cuts)
+                .is_some_and(|(now, cuts)| Arc::ptr_eq(now, &cuts))
+    }
 }
 
 impl Drilling {
     /// Starts taking the cuts out of every model whose cuts or mesh changed since they last
-    /// were and that has no run under way. None starts while `settled` is false, in the
-    /// middle of a drag: the cuts follow once it ends.
+    /// were and that has no run under way, asking a run for cuts since changed to stop first.
+    /// None starts while `settled` is false, in the middle of a drag: the cuts follow once it ends.
     pub fn start(&mut self, scene: &Scene, settled: bool) {
         if !settled {
             return;
         }
+        self.supersede_stale(scene);
         for object in scene.objects() {
             let source = object.uncut();
             let busy = self.runs.iter().any(|run| run.model == object.id);
@@ -77,10 +92,25 @@ impl Drilling {
                 read,
                 source: Arc::downgrade(source),
                 cuts: Arc::downgrade(cuts),
+                superseded: false,
                 job,
             });
         }
         self.start_supports(scene);
+    }
+
+    /// Asks each run whose model's mesh or cuts have changed since it started to stop at its
+    /// next step; the next run starts once it has, on the model read it leaves (ADR 0412).
+    fn supersede_stale(&mut self, scene: &Scene) {
+        for run in self.runs.iter_mut().filter(|run| !run.superseded) {
+            if !scene
+                .get(run.model)
+                .is_some_and(|object| run.stands_for(object))
+            {
+                run.superseded = true;
+                run.job.give_up();
+            }
+        }
     }
 
     /// Starts building the printed raft of every model whose raft, cuts or placement changed
@@ -131,8 +161,10 @@ impl Drilling {
     }
 
     /// Keeps what each run that has ended took out, where its model still has the mesh and
-    /// the cuts it was started for. Returns whether any run is still going.
+    /// the cuts it was started for. Returns whether any run is still going, or one stopped
+    /// has ended, so the next frame starts the run that waited on it.
     pub fn poll(&mut self, scene: &mut Scene, status: &mut Status) -> bool {
+        let mut superseded = false;
         let mut index = 0;
         while index < self.runs.len() {
             let Some(outcome) = self.runs[index].job.poll() else {
@@ -140,6 +172,10 @@ impl Drilling {
                 continue;
             };
             let run = self.runs.swap_remove(index);
+            if run.superseded {
+                superseded = true;
+                continue;
+            }
             let (Some(source), Some(cuts)) = (run.source.upgrade(), run.cuts.upgrade()) else {
                 continue;
             };
@@ -159,7 +195,7 @@ impl Drilling {
             object.hollow.keep_drilled(&source, &cuts, outcome.ok());
         }
         self.poll_supports(scene);
-        self.is_running()
+        self.is_running() || superseded
     }
 
     /// The step and share of the model's cut least far along, a run not yet counting reading;
@@ -212,5 +248,7 @@ pub fn least_along<'a>(
     .min_by(|(_, one), (_, other)| one.total_cmp(other))
 }
 
+#[cfg(test)]
+pub(crate) mod fixtures;
 #[cfg(test)]
 mod tests;

@@ -311,7 +311,7 @@ impl SlicerApp {
     }
 
     /// Lays the plugs a worker has cut into the edit that asked for them. Returns whether
-    /// any is still being cut.
+    /// any is still being cut or waits to start.
     fn land_plugs(&mut self) -> bool {
         land_ended(
             &mut self.doc,

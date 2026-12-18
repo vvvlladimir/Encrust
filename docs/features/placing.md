@@ -21,8 +21,8 @@ whole-surface fill is Cmd-Shift-click.
 - Put a model back in the middle of the plate — inside the plate inset where the printer keeps
   one, as the Mars 2, Mars 2 Pro and Mars Pro do — back on the plate, or lift it off by a set
   height, typed or a millimetre a press of − or +. Auto-orient keeps that height for a pose
-  on supports; nought, or **On the plate**, hands it back to the support profile's lift. On
-  the command line, `--lift`; `--center` stands it in the same middle. A model opened from a
+  on supports, and a project keeps it; nought, or **On the plate**, hands it back to the
+  support profile's lift. On the command line, `--lift`, kept as the window keeps it; `--center` stands it in the same middle. A model opened from a
   file starts there too, or, where another model stands there, on the free room nearest it,
   in the window, on the command line and for an agent alike. With no printer chosen, the
   window's plate is the standard printer's, the one the command line places on.

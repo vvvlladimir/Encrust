@@ -21,7 +21,7 @@ use crate::tool_settings::ToolSettings;
 use core_engine::project::{
     BuiltCavity, DrainState, FIRST_PLATE, Manifest, ModelMeshes, ObjectHollowState, ObjectState,
     ObjectSupportState, OwnDrain, OwnSupportState, PlateEntry, Project, Summary, VERSION,
-    hollow_of, supports_of,
+    hollow_of, saved_drilled, supports_of,
 };
 use printer_profiles::{Raft, SupportProfile};
 
@@ -120,6 +120,7 @@ fn model_meshes(object: &SceneObject) -> ModelMeshes {
     ModelMeshes {
         source: Arc::clone(&object.mesh),
         shell: object.hollow.shell().map(Arc::clone),
+        drilled: (object.hollow.drilled(object.uncut())).map(|drilled| Arc::clone(&drilled.mesh)),
     }
 }
 
@@ -151,6 +152,7 @@ fn object_state(scene: &Scene, object: &SceneObject) -> ObjectState {
             drains: object.hollow.drains().to_vec(),
             channels: object.hollow.channels().to_vec(),
             built: built_cavity(object),
+            drilled: saved_drilled(&object.hollow, object.uncut()),
         },
         own_hollow: object.own.hollow.clone(),
         own_drain: object
@@ -165,6 +167,7 @@ fn object_state(scene: &Scene, object: &SceneObject) -> ObjectState {
         plugs_laid: object.plugs_laid.clone(),
         relief_painted: object.relief_painted.clone(),
         shown_painted: object.shown_painted.clone(),
+        lift_mm: object.lift_mm,
         own_supports: object
             .own
             .supports
@@ -209,9 +212,10 @@ pub fn apply(project: Project, plate: CapturedMut<'_>) -> NotHere {
         },
         supports: manifest.supports,
         hollow: manifest.hollow,
-        // The next hole's size is the window's; a project brings only its plugs' gap (ADR 0397).
+        // The next hole's size is the window's; a project brings only its plugs (ADR 0397, 0504).
         drain: DrainState {
             plug_gap_mm: manifest.drain.plug_gap_mm,
+            plugs: manifest.drain.plugs,
             ..tools.drain.state.clone()
         },
         cut: manifest.cut,
@@ -305,8 +309,9 @@ pub(super) fn restore_objects(
         };
         object.visible = state.visible;
         object.plate = state.plate;
-        // Opened as it was saved: the plugs standing are the ones it has.
-        object.plugs_laid = None;
+        // Opened as it was saved: the plugs standing are the ones it has, its bare holes bare.
+        object.plugs_laid = state.plugs_laid;
+        object.plugs_read = true;
         let own_supports: BTreeMap<u16, SupportProfile> = state
             .own_supports
             .into_iter()
@@ -336,6 +341,7 @@ pub(super) fn restore_objects(
         object.made_on = MadeOn::read(state.supports.made_on.as_ref(), &object.supports);
         object.relief_painted = state.relief_painted;
         object.shown_painted = state.shown_painted;
+        object.lift_mm = state.lift_mm;
         object.own = own;
     }
     link_plugs(scene, plugs)

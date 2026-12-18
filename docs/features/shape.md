@@ -245,7 +245,9 @@ Part of [what Encrust can do](../features.md).
 - A hole or a channel cuts only the model it was made in and the raft under it, which the
   viewport shows open as they print, and never a support tree: a model set down in another's
   hole is printed whole. The cut is made for real in the
-  background a moment after each change; a model that cannot be read as a solid, even
+  background a moment after each change, and a change while one is under way stops it at its
+  next step and starts over with every hole, plugs too, so holes can be clicked one after
+  another without waiting; a model that cannot be read as a solid, even
   mended, keeps an approximate cut that also reaches what stands in it, and the window
   says so.
 - A hole or a channel is **round** or a **polygon** of 3 to 12 sides that you can turn about
@@ -256,7 +258,10 @@ Part of [what Encrust can do](../features.md).
   **Auto** chooses, and those a trapped pocket's button drills, always go through into the
   cavity. A hole drilled before hollowing is part of the model's shape: it keeps its depth
   and its plug, the cavity keeps a wall around it, and it does not drain.
-- **Plugs:** every hole gets a plug standing on the plate beside its model as soon as it is
+- **Plugs:** a switch on the Plugs heading, on at first and saved with the project, decides
+  whether the holes you drill from then on get a plug: off, a new hole gets none and stays
+  without one, and the plugs already laid stay where they are. A recipe, an agent and Check's
+  repairs plug their holes as the command line does. A hole with a plug gets it standing on the plate beside its model as soon as it is
   cut, at the nearest spot clear of every model, support and raft, and on the plate wherever
   there is room left on it; where there is none, it stands past the plate's right edge and
   the window says so. Each plug is numbered after its hole. Adding or clearing a hole cuts

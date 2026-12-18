@@ -243,6 +243,7 @@ impl Scene {
             lift_mm: None,
             plug_of: None,
             plugs_laid: Some(PlugsLaid::default()),
+            plugs_read: false,
             bounds: PlacedBounds::default(),
             support_shell: None,
         });
@@ -260,7 +261,12 @@ impl Scene {
         self.next_id += 1;
         copy.transform.translation += offset;
         // A copy lays plugs of its own, and a copied plug is the user's, not its model's.
-        copy.plugs_laid = Some(PlugsLaid::default());
+        copy.plugs_laid = Some(
+            copy.plugs_laid
+                .as_ref()
+                .map_or_else(PlugsLaid::default, PlugsLaid::for_copy),
+        );
+        copy.plugs_read = false;
         copy.plug_of = None;
 
         let copy_id = copy.id;

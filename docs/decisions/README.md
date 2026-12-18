@@ -589,6 +589,10 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0501](0501-the-seam-drawn-is-one-budget-for-the-plate.md) | Draw the seam of every meeting within one budget, and give up a search the plate left behind | Proposed |
 | [0502](0502-the-meeting-search-asks-only-what-changed.md) | Ask the meeting search only what changed, a place at a time, on half the cores | Proposed |
 | [0503](0503-supports-drawn-whole-as-tips-or-as-contacts.md) | Draw the supports whole, as their tips or as their contacts, and tips from under the plate | Proposed |
+| [0504](0504-plugs-off-leaves-new-holes-bare.md) | A switch leaves the holes drilled while it is off without a plug | Proposed |
+| [0505](0505-project-meshes-are-packed-by-meshoptimizers-codec.md) | Pack a project's meshes with meshoptimizer's codec | Proposed |
+| [0506](0506-a-project-keeps-its-models-drilled.md) | Keep each model with its holes taken out in the project, as a cache | Proposed |
+| [0507](0507-a-project-keeps-the-lift-asked.md) | Keep the lift asked for a model in the project, and lift by one edit | Proposed |
 
 ### Replaced outright
 

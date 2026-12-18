@@ -58,6 +58,9 @@ pub enum Edit {
     },
     /// Moves `object` by `by_mm`.
     Move { object: ObjectId, by_mm: Vec3 },
+    /// Stands `object` `lift_mm` over its raft and keeps that as the lift an orient onto
+    /// supports takes, as the window's Lift row does; nought forgets it (ADR 0507).
+    Lift { object: ObjectId, lift_mm: Scalar },
     /// Sets the turn of `object` to `degrees` about X, then Y, then Z of the plate, about its
     /// centre of mass, and stands it on the plate.
     Rotate { object: ObjectId, degrees: Vec3 },
@@ -338,6 +341,7 @@ impl Edit {
             | Self::CutAlong { object, .. }
             | Self::Parts { object, .. }
             | Self::Move { object, .. }
+            | Self::Lift { object, .. }
             | Self::Rotate { object, .. }
             | Self::Scale { object, .. }
             | Self::Delete { object }

@@ -82,8 +82,10 @@ pub(super) fn place_drain_under_cursor(
         .scene
         .get(id)
         .and_then(|object| hole_under(window, object, printed, &hit));
-    if let (Some(hole), Some(object)) = (hole, window.doc.scene.get_mut(id)) {
-        object.drill_hole(hole);
+    if let (Some(hole), Some(object)) = (hole, window.doc.scene.get_mut(id))
+        && object.drill_hole(hole)
+    {
+        crate::drain::plug_last(object, window.tools.drain.state.plugs);
     }
 }
 

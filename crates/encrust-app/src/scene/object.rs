@@ -60,9 +60,11 @@ pub struct SceneObject {
     pub lift_mm: Option<f32>,
     /// The model this one is a plug for, laid beside it by the Drain tool (ADR 0313).
     pub plug_of: Option<ObjectId>,
-    /// What this model's plugs were last laid for; `None` for one read back from a project,
-    /// which takes its plugs as they stand.
+    /// What this model's plugs were last laid for; `None` where a project did not say.
     pub plugs_laid: Option<PlugsLaid>,
+    /// Read back from a project: the plugs standing are taken as they are, the record giving
+    /// only which holes go bare, until the next lay records them anew (ADR 0313, 0504).
+    pub plugs_read: bool,
     pub(super) bounds: PlacedBounds,
     /// The printed surface supports stand against and its hierarchy, once built; see
     /// [`SceneObject::support_surface`].

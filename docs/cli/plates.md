@@ -149,7 +149,7 @@ staged as one such plate, an object each, and every shaping flag is an edit of i
 window's order (`docs/design/cli-on-document.md`, ADR 0458): `--edits` follows the flags' own
 and `--project-out` writes the plate both leave, so a flag and the same edit by `--edits` write
 one project. A recipe prepares a plate of its own, so `--edits` with `--recipe` or `--prepare`
-is refused, and `--project-out` writes the plate it prepared; a plate file takes neither yet. Besides `cut`, `move` (`by_mm`),
+is refused, and `--project-out` writes the plate it prepared; a plate file takes neither yet. Besides `cut`, `move` (`by_mm`), `lift` (`lift_mm`, kept for an orient onto supports),
 `rotate` (`degrees`) and `scale` (`factors`), each `[x, y, z]`, place an object; `delete`
 takes it and its plugs off, `duplicate` (`offset_mm`, `[x, y, z]`) puts a copy beside it and
 `mirror` (`axis`, `x`, `y` or `z`) flips it in place; `split` (`smallest_mm3`, optional)

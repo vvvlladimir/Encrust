@@ -34,7 +34,7 @@ pub use cut::{CutAsked, CutModel, cut, joinable_cut, pieces};
 pub use document::{Document, ImportedModel};
 pub use drain::{
     PlugsLaidOut, PlugsPlate, SearchAsked, channel_in, drains_proven, hole_near, holes_in_raft,
-    lay_plugs, plate_under, plugs_asked, plugs_holding,
+    lay_plugs, plate_under, plugs_asked, plugs_holding, plugs_to_cut,
 };
 pub use error::ApplyError;
 pub use hollow::{
@@ -52,8 +52,8 @@ pub use parts::{
 };
 pub use piece::{Piece, Role};
 pub use placement::{
-    Footing, degrees_of, euler_degrees, lift_by, moved, onto_plate, sized_to, stood_turned,
-    turned_to,
+    Footing, degrees_of, euler_degrees, lift_by, lifted_to, moved, onto_plate, sized_to,
+    stood_turned, turned_to,
 };
 pub use plate_contents::mirrored;
 pub use relief::{ReliefAsked, Relieved, press_picture, read_picture, relieved};

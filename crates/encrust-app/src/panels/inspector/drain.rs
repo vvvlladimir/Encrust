@@ -11,7 +11,7 @@ use crate::state::Tools;
 use crate::ui::{
     Inline, Segment, Segmented, count_row, describe, figure_line, hint, icon, inline_button, inset,
     notice, number_row, primary_button, primary_with_companion, secondary_button, section,
-    status_dot, theme, tone,
+    section_with_switch, status_dot, theme, tone,
 };
 
 /// Per point of drag, in millimetres for the sizes and hundredths for the taper.
@@ -71,11 +71,14 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
         });
         placed(ui, window);
     });
-    section(ui, &tr!("drain-plugs"), None, |ui| {
-        describe(ui, &tr!("drain-plugs-note"));
+    // The body reads the switch as it stood before this frame's click, as Infill's does.
+    let mut on = window.tools.drain.state.plugs;
+    section_with_switch(ui, &tr!("drain-plugs"), &mut on, |ui| {
+        describe(ui, &tr!("drain-plugs-switch-note"));
         scope::editing(window, own, &scoped, |window| plug_gap(ui, window.tools));
         drift(ui, window);
     });
+    window.tools.drain.state.plugs = on;
 }
 
 /// How many pockets hold resin, for the inspector's heading.

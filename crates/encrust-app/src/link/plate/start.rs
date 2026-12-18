@@ -88,6 +88,7 @@ pub(super) fn start_edit(edit: &Edit, window: &mut Window) -> Result<Option<Obje
         | Edit::Array { .. } => start_arrange(window, edit),
         Edit::Orient { .. } => start_orient(window, edit),
         Edit::Move { .. }
+        | Edit::Lift { .. }
         | Edit::Rotate { .. }
         | Edit::Scale { .. }
         | Edit::Delete { .. }
@@ -333,6 +334,11 @@ fn start_placing(window: &mut Window, edit: &Edit) -> Result<Option<ObjectId>, S
             sized_to(transform, mesh, factors)
                 .ok_or_else(|| ApplyError::BadScale(object).to_string())
         }),
+        Edit::Lift { object, lift_mm } => {
+            let model = (window.doc.scene.get_mut(object)).ok_or_else(|| no_object(object))?;
+            model.lift_to(lift_mm);
+            Ok(None)
+        }
         Edit::Delete { object } => take_off(window, object),
         Edit::Duplicate { object, offset_mm } => {
             (window.doc.scene.duplicate(object, offset_mm)).ok_or_else(|| no_object(object))?;

@@ -18,9 +18,19 @@ pub fn hollow_of(state: &ObjectHollowState, meshes: &ModelMeshes) -> ModelHollow
         state.drains.clone(),
         state.channels.clone(),
     );
-    let (Some(built), Some(mesh)) = (&state.built, &meshes.shell) else {
-        return hollow;
-    };
+    if let Some(built) = &state.built
+        && let Some(mesh) = &meshes.shell
+    {
+        take_shell(&mut hollow, built, mesh);
+    }
+    if let (Some(saved), Some(drilled)) = (&state.drilled, &meshes.drilled) {
+        super::drilled::adopt(&mut hollow, meshes.printed(), (saved, drilled));
+    }
+    hollow
+}
+
+/// Stands `mesh`, the shell `built` describes, in `hollow`.
+fn take_shell(hollow: &mut ModelHollow, built: &super::BuiltCavity, mesh: &Arc<Mesh>) {
     let settings = hollow.asking(&built.wall.settings());
     hollow.take(Shell {
         mesh: Arc::clone(mesh),
@@ -31,7 +41,6 @@ pub fn hollow_of(state: &ObjectHollowState, meshes: &ModelMeshes) -> ModelHollow
         shape: built.shape(),
         settings,
     });
-    hollow
 }
 
 /// The supports `state` keeps, less every one whose tip a hole of `drains` drills out, and how

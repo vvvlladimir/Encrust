@@ -4,10 +4,10 @@ use std::sync::Arc;
 use core_edit::ObjectId;
 use core_engine::project::{
     BuiltCavity, Group, HollowState, Manifest, ModelMeshes, ObjectHollowState, ObjectState,
-    ObjectSupportState, Project, Summary, SupportState, assign_ids,
+    ObjectSupportState, PlugsLaid, Project, Summary, SupportState, assign_ids,
 };
 use core_engine::{Model, object_model, plate_models};
-use core_geometry::{Mesh, Orientation, Region, Transform, diagnose};
+use core_geometry::{Mesh, Orientation, Region, Scalar, Transform, diagnose};
 
 use core_supports::{SupportPoint, SupportTree};
 use core_volume::{Blocker, Channel, DrainHole};
@@ -69,6 +69,7 @@ impl Document {
             meshes.push(ModelMeshes {
                 source: Arc::new(model.mesh),
                 shell: None,
+                drilled: None,
             });
         }
         let project = Project {
@@ -176,6 +177,7 @@ impl Document {
             let meshes = ModelMeshes {
                 source: Arc::new(piece.mesh),
                 shell: None,
+                drilled: None,
             };
             self.put_at(index + offset, state, meshes);
         }
@@ -212,6 +214,7 @@ impl Document {
         self.project.models[index] = ModelMeshes {
             source: Arc::new(mesh),
             shell: None,
+            drilled: None,
         };
     }
 
@@ -330,7 +333,7 @@ impl Document {
         let mut state = self.project.manifest.objects[index].clone();
         let meshes = self.project.models[index].clone();
         state.id = ObjectId(self.next_id);
-        state.plugs_laid = None;
+        state.plugs_laid = state.plugs_laid.as_ref().map(PlugsLaid::for_copy);
         self.next_id += 1;
         changed(&mut state);
         let copy = state.id;
@@ -342,6 +345,13 @@ impl Document {
     pub(crate) fn set_orientation(&mut self, id: ObjectId, orientation: Orientation) {
         if let Some(index) = self.index_of(id) {
             self.project.manifest.objects[index].summary.orientation = orientation;
+        }
+    }
+
+    /// Keeps `lift_mm` as how high over its raft object `id` was asked to stand, `None` for none.
+    pub(crate) fn set_lift(&mut self, id: ObjectId, lift_mm: Option<Scalar>) {
+        if let Some(index) = self.index_of(id) {
+            self.project.manifest.objects[index].lift_mm = lift_mm;
         }
     }
 
@@ -429,6 +439,7 @@ fn bare_object(
         plugs_laid: None,
         relief_painted: Region::default(),
         shown_painted: Region::default(),
+        lift_mm: None,
     }
 }
 

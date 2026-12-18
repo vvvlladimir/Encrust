@@ -15,13 +15,16 @@ project.json            the manifest, UTF-8
 preview.png             the plate as a grey and alpha picture, 480 x 320, stored
 models/0/source.mesh    the first object as it was imported and repaired
 models/0/shell.mesh     the shell hollowing built from it, if it was hollowed
+models/0/drilled.mesh   what prints, its holes and channels taken out, if the window had it
 models/1/source.mesh    the second object
 ...
 ```
 
 `models/<n>/` matches `objects[n]` of the manifest, by position. A `shell.mesh` is written
 when and only when that object's `hollow.built` is there, and a file whose manifest names
-a mesh the archive does not have is refused. `preview.png` is the start page's picture of
+a mesh the archive does not have is refused. A `drilled.mesh` is a cache: written beside
+`hollow.drilled`, and a missing or damaged one, or one whose `made_of` is not the model's,
+is cut again on opening rather than refused (ADR 0506). `preview.png` is the start page's picture of
 the plate, there for whatever lists the file before opening it (ADR 0261): grey the shade,
 alpha the coverage, tinted when shown (ADR 0385). A file without one reads, and a plate with
 nothing on it has none.
@@ -74,8 +77,9 @@ to the manifest raises `VERSION`.
 | `hollow` | what the Hollow tool is set to, not what it built; an older file's `blocker_mm` and `fit_blocker` are read past (ADR 0397) |
 | `hollow.infill` | the lattice's `pattern`, `cell_mm` and `density`, from which its walls and crossing holes follow; an older file's `wall_mm` reads as the density it made (ADR 0320); `null` for an empty cavity |
 | `hollow.open_floor` | whether a shell opens through the floor it stands on (ADR 0313); absent in older files and read as closed |
-| `drain`, `cut`, `array` | what the next hole, the cut plane and the copy grid are set to; of `drain`, only `plug_gap_mm` is taken up on opening, the hole being the window's (ADR 0397) |
+| `drain`, `cut`, `array` | what the next hole, the cut plane and the copy grid are set to; of `drain`, only `plug_gap_mm` and `plugs` are taken up on opening, the hole being the window's (ADR 0397) |
 | `drain.shape`, `drain.turn_deg`, `drain.plug_gap_mm` | the next hole's outline, its turn from the plate's level in degrees, and a plug's gap a side (ADR 0313); absent in older files and read as round, unturned and 0.15 mm |
+| `drain.plugs` | whether a hole the Drain tool drills gets a plug (ADR 0504); absent in older files and read as on |
 | `cut.parts` | what Split into its parts goes by: the smallest part (ADR 0307); absent in older files and read as the defaults, and the narrow-join fields of files written before it are ignored |
 | `cut.tilt_deg` | the cut plane's turn off square to `cut.axis`, degrees, about each of the two other axes in turn, round the point where it crosses its axis's line (ADR 0493); absent in older files and read as square |
 | `cut.joints` | how a cut's halves are joined and what each kind is set to (ADR 0306); absent in older files and read as a plain cut |
@@ -103,9 +107,11 @@ to the manifest raises `VERSION`.
 | `objects[].hollow.drains[]`, `objects[].hollow.channels[]` | `shape` and `turn_deg`, the outline and its turn in the model's own space (ADR 0313); absent in older files and read as round |
 | `objects[].roles` | what edits made this object of the model it is named after, in order: `"lower"`, `"upper"`, `{ "dowel": n }`, `{ "part": n }` or `{ "plug": n }` (ADR 0483); absent for a model no edit made, and in older files, whose pieces carry their role in `name` |
 | `objects[].plug_of` | the place in `objects[]` of the model this one is a plug for (ADR 0313); absent on any other model, and in older files |
-| `objects[].plugs_laid` | `{ holes, wall_mm, gap_mm }`, what this model's plugs were last cut for in its own space, so the next cut keeps those that still hold (ADR 0490); absent when unknown, and in older files, which cut every plug again |
+| `objects[].plugs_laid` | `{ holes, wall_mm, gap_mm, unplugged }`, what this model's plugs were last cut for in its own space, so the next cut keeps those that still hold (ADR 0490); absent when unknown, and in older files, which cut every plug again; `unplugged`, the holes drilled with plugs off (ADR 0504), absent when none |
 | `objects[].relief_painted` | the faces the Relief brush painted, the only ones a texture is pressed into, as `supports.painted` writes a set of faces (ADR 0318); absent while none are painted, and in older files |
 | `objects[].hollow.built` | the shell standing on the model, or `null` for a solid one |
+| `objects[].lift_mm` | how high over its raft the model was asked to stand, mm, which an orient onto supports lifts it by in place of the profile's (ADR 0507); absent when none was asked, and in older files |
+| `objects[].hollow.drilled` | `{ made_of, cavity }` for its `drilled.mesh`: the SHA-256, as hex, of the mesh it was cut out of and of its cuts, and which of its faces bound the cavity (ADR 0506); absent where none was kept and in older files; the command line keeps the one it read and makes none |
 | `objects[].hollow.built.wall.open_toward` | the way to the plate its floor was opened toward (ADR 0313); absent for a closed shell, and in older files |
 
 `built` is what the run measured, not what it was asked for: `wall` is the thickness, mode,
@@ -128,6 +134,20 @@ front. The command line asks for `--printer` or `--resin` instead, and a browser
 ## A mesh blob
 
 ```
+"ENCP"            4 bytes
+vertex count      u32 le
+face count        u32 le
+packed length     u32 le, of the vertices
+vertices          meshoptimizer's vertex codec, 12-byte vertices of f32 le x3
+indices           meshoptimizer's index-sequence codec, u32
+```
+
+A reader refuses a packed blob whose counts outrun its bytes rather than unpack for a count
+alone: more indices than packed index bytes, or more vertices than three a face and 128 a
+packed vertex byte. A mesh whose vertices or indices unpack past 512 MB is written raw, as
+every file before ADR 0505 holds it, and both are read:
+
+```
 "ENCM"          4 bytes
 vertex count    u32 le
 face count      u32 le
@@ -137,7 +157,8 @@ faces           u32 le x3, per face
 
 Not STL, and not re-welded on load. A painted patch is a set of **face indices**
 (`core_supports::Region`, ADR 0092), so a format that renumbered or dropped a face would
-move every patch on the model. The index buffer is written as it stands.
+move every patch on the model. The index buffer is written as it stands: the sequence codec
+keeps each face's corners in order, which the triangle codec does not.
 
 ## What is not in the file
 

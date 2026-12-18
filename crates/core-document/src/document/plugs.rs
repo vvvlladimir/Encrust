@@ -71,6 +71,7 @@ impl PlugsPlate for Document {
             let meshes = ModelMeshes {
                 source: Arc::new(piece.mesh),
                 shell: None,
+                drilled: None,
             };
             let end = self.project.manifest.objects.len();
             self.put_at(end, state, meshes);

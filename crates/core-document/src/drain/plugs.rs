@@ -74,6 +74,7 @@ fn numbered_beside(
 /// a side on the plate: one a hole as it is cut, in its own space.
 pub fn plugs_asked(hollow: &ModelHollow, least_scale: Scalar, gap_mm: Scalar) -> PlugsLaid {
     PlugsLaid {
+        unplugged: Vec::new(),
         holes: hollow.cut().0.to_vec(),
         wall_mm: (hollow.asked())
             .and_then(|asked| plug_wall_mm(asked.mode, asked.thickness_mm / least_scale)),
@@ -100,6 +101,14 @@ fn plugs_still_holding(
         .collect()
 }
 
+/// Which holes of `wanted` get a plug cut: those whose plug is not `kept` and that are not left
+/// without one.
+pub fn plugs_to_cut(wanted: &PlugsLaid, kept: &[Option<usize>]) -> Vec<bool> {
+    (kept.iter().zip(wanted.plugged()))
+        .map(|(kept, plugged)| kept.is_none() && plugged)
+        .collect()
+}
+
 /// Lays a plug `gap_mm` narrower a side than each hole of object `id`, keeping those laid
 /// before that still hold: the rest in a row past it, or at the nearest clear spot of
 /// `area`.
@@ -112,9 +121,11 @@ pub(crate) fn apply_plugs(
 ) -> Result<Applied, ApplyError> {
     let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
     let hollow = hollow_of(&state.hollow, meshes);
+    let laid = state.plugs_laid.as_ref();
     let wanted = plugs_asked(&hollow, state.transform.least_scale(), gap_mm);
-    let kept = plugs_holding(document, id, state.plugs_laid.as_ref(), &wanted);
-    let cut: Vec<bool> = kept.iter().map(Option::is_none).collect();
+    let wanted = wanted.unplugged_after(laid, true);
+    let kept = plugs_holding(document, id, laid, &wanted);
+    let cut = plugs_to_cut(&wanted, &kept);
     let read = ModelRead::new(Arc::clone(&meshes.source));
     let made = plugs_of_some(
         &mut None,

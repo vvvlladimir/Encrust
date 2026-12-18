@@ -68,6 +68,7 @@ pub(super) fn project(objects: usize) -> Project {
             .map(|_| ModelMeshes {
                 source: Arc::new(mesh.clone()),
                 shell: Some(Arc::new(mesh.clone())),
+                drilled: None,
             })
             .collect(),
         preview: Some(b"a picture of the plate".to_vec()),
@@ -149,6 +150,7 @@ pub(super) fn object(index: usize) -> ObjectState {
                     Vec3::new(0.0, 0.25, 1.5),
                 )),
             }),
+            drilled: None,
         },
         own_hollow: None,
         own_drain: (index == 1).then_some(OwnDrain { plug_gap_mm: 0.3 }),
@@ -165,6 +167,7 @@ pub(super) fn object(index: usize) -> ObjectState {
         plugs_laid: None,
         relief_painted: marked(&[0]),
         shown_painted: marked(&[1, 2]),
+        lift_mm: (index == 0).then_some(2.5),
     }
 }
 
@@ -176,7 +179,7 @@ fn marked(faces: &[usize]) -> Region {
     region
 }
 
-fn round_trip(project: &Project) -> Project {
+pub(super) fn round_trip(project: &Project) -> Project {
     let mut bytes = Cursor::new(Vec::new());
     write_to(&mut bytes, project).expect("a project in memory writes");
     bytes.set_position(0);
@@ -212,6 +215,11 @@ fn a_plate_comes_back_as_it_was_saved() {
     assert_eq!(
         object.hollow.channels,
         saved.manifest.objects[0].hollow.channels
+    );
+    assert_eq!(object.lift_mm, Some(2.5), "the lift asked for it");
+    assert_eq!(
+        back.manifest.objects[1].lift_mm, None,
+        "and none for the other"
     );
     assert_eq!(back.manifest.slicing.format, OutputFormat::Ctb5);
     assert_eq!(back.manifest.hollow.mode, HollowMode::External);
@@ -474,6 +482,7 @@ fn hole_shapes_an_open_floor_and_plugs_come_back_and_a_file_from_before_reads() 
     saved.manifest.objects[1].plug_of = Some(0);
     saved.manifest.drain.shape = HoleShape::Polygon { sides: 6 };
     saved.manifest.drain.plug_gap_mm = 0.2;
+    saved.manifest.drain.plugs = false;
     saved.manifest.hollow.open_floor = true;
     let back = round_trip(&saved);
     assert_eq!(back.manifest.drain, saved.manifest.drain);

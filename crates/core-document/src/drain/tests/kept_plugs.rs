@@ -162,6 +162,37 @@ fn a_file_saying_nothing_of_its_plugs_cuts_them_all_again() {
     assert_eq!((again.removed.len(), again.added.len()), (2, 2));
 }
 
+#[test]
+fn a_copy_leaves_bare_the_holes_its_original_left_bare() {
+    let mut document = drained_at(&[(5.0, 15.0)]);
+    plugged(&mut document, 0.1);
+    drill(&mut document, &[(25.0, 15.0)]);
+    let mut project = document.into_project();
+    let cube = (project.manifest.objects.iter_mut())
+        .find(|object| object.id == CUBE)
+        .expect("the cube");
+    let laid = cube.plugs_laid.as_mut().expect("its plugs were laid");
+    let bare = *cube.hollow.drains.last().expect("the hole drilled last");
+    laid.unplugged.push(bare);
+    let mut document = Document::from_project(project);
+    let duplicate = Edit::Duplicate {
+        object: CUBE,
+        offset_mm: Vec3::new(40.0, 0.0, 0.0),
+    };
+    let copy = apply(&mut document, &duplicate, Cancel::never()).expect("the cube copies");
+    let (copy, _) = copy.added[0];
+
+    let edit = Edit::Plugs {
+        object: copy,
+        gap_mm: 0.1,
+        plate_mm: None,
+        low_mm: [0.0, 0.0],
+    };
+    let made = apply(&mut document, &edit, Cancel::never()).expect("the copy's plugs are cut");
+
+    assert_eq!(made.added.len(), 1, "only the hole its original plugged");
+}
+
 /// Where the plugs of the cube, on plate 1, are laid on a 200 mm area while plate 0 is active
 /// and holds a cube at `other_at_mm` across.
 fn plugs_laid_off_the_active_plate(other_at_mm: f32) -> Vec<Aabb> {

@@ -91,6 +91,7 @@ pub(super) fn start_plugs(
     model.own.plug_gap_mm = Some(gap_mm + drift_mm);
     // A model read from a plate keeps its plugs as read; an edit asking for plugs lays them anew.
     model.plugs_laid.get_or_insert_with(PlugsLaid::default);
+    model.plugs_read = false;
     let asked_by = window.doc.history.next_edit();
     window.tools.drain.lay_plugs(
         &mut window.doc.scene,

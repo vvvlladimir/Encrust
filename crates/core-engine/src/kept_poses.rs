@@ -78,6 +78,11 @@ fn key_of(printed: &Printed, settings: &OrientSettings, trial: Option<&Trial>) -
         ))
     );
     hash.update(asked);
+    hex_of(hash)
+}
+
+/// `hash` finished, as lower-case hex.
+pub(crate) fn hex_of(hash: Sha256) -> String {
     hash.finalize()
         .iter()
         .fold(String::with_capacity(64), |mut hex, byte| {
@@ -86,7 +91,8 @@ fn key_of(printed: &Printed, settings: &OrientSettings, trial: Option<&Trial>) -
         })
 }
 
-fn hash_mesh(hash: &mut Sha256, mesh: Option<&Mesh>) {
+/// Feeds `mesh` into `hash`, every coordinate and index, and whether there is one.
+pub(crate) fn hash_mesh(hash: &mut Sha256, mesh: Option<&Mesh>) {
     let Some(mesh) = mesh else {
         hash.update([0]);
         return;

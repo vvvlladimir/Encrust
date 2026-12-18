@@ -13,6 +13,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+core-engine = { path = "../crates/core-engine" }
 core-format = { path = "../crates/core-format" }
 core-mesh-io = { path = "../crates/core-mesh-io" }
 core-pipeline = { path = "../crates/core-pipeline" }
@@ -154,3 +155,10 @@ bench = false
 
 [profile.release]
 debug = 1
+
+[[bin]]
+name = "project"
+path = "fuzz_targets/project.rs"
+test = false
+doc = false
+bench = false
