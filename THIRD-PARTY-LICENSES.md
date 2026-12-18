@@ -2005,8 +2005,8 @@ Used by:
 - [constant_time_eq 0.6.1](https://codeberg.org/cesarb/constant_time_eq)
 - [owned_ttf_parser 0.25.3](https://github.com/alexheretic/owned-ttf-parser)
 - [parry3d 0.31.1](https://github.com/dimforge/parry)
-- [rmcp-macros 3.12.1](https://github.com/modelcontextprotocol/rust-sdk/)
-- [rmcp 3.12.1](https://github.com/modelcontextprotocol/rust-sdk/)
+- [rmcp-macros 3.16.0](https://github.com/modelcontextprotocol/rust-sdk/)
+- [rmcp 3.16.0](https://github.com/modelcontextprotocol/rust-sdk/)
 - [spirv 0.4.0+sdk-1.4.341.0](https://github.com/gfx-rs/rspirv)
 
 ```text
@@ -5546,7 +5546,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [getrandom 0.4.3](https://github.com/rust-random/getrandom)
+- [getrandom 0.4.4](https://github.com/rust-random/getrandom)
 
 ```text
 Copyright (c) 2018-2026 The rust-random Project Developers
@@ -5782,11 +5782,11 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [tracing-attributes 0.1.31](https://github.com/tokio-rs/tracing)
-- [tracing-core 0.1.36](https://github.com/tokio-rs/tracing)
+- [tracing-attributes 0.1.32](https://github.com/tokio-rs/tracing)
+- [tracing-core 0.1.37](https://github.com/tokio-rs/tracing)
 - [tracing-log 0.2.0](https://github.com/tokio-rs/tracing)
-- [tracing-subscriber 0.3.23](https://github.com/tokio-rs/tracing)
-- [tracing 0.1.44](https://github.com/tokio-rs/tracing)
+- [tracing-subscriber 0.3.24](https://github.com/tokio-rs/tracing)
+- [tracing 0.1.45](https://github.com/tokio-rs/tracing)
 
 ```text
 Copyright (c) 2019 Tokio Contributors
@@ -6600,7 +6600,7 @@ Used by:
 - [once_cell_polyfill 1.70.2](https://github.com/polyfill-rs/once_cell_polyfill)
 - [roff 1.1.1](https://github.com/rust-cli/roff-rs)
 - [serde_spanned 1.1.3](https://github.com/toml-rs/toml)
-- [toml 1.2.1+spec-1.1.0](https://github.com/toml-rs/toml)
+- [toml 1.2.3+spec-1.1.0](https://github.com/toml-rs/toml)
 - [toml_datetime 1.1.3+spec-1.1.0](https://github.com/toml-rs/toml)
 - [toml_edit 0.25.15+spec-1.1.0](https://github.com/toml-rs/toml)
 - [toml_parser 1.1.7+spec-1.1.0](https://github.com/toml-rs/toml)
@@ -6703,7 +6703,7 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [tar 0.4.46](https://github.com/composefs/tar-rs)
+- [tar 0.4.47](https://github.com/composefs/tar-rs)
 
 ```text
 Copyright (c) The tar-rs Project Contributors
@@ -6821,7 +6821,7 @@ SOFTWARE.
 
 Used by:
 
-- [rand 0.10.4](https://github.com/rust-random/rand)
+- [rand 0.10.5](https://github.com/rust-random/rand)
 
 ```text
 Copyright 2018 Developers of the Rand project
@@ -7990,10 +7990,10 @@ Used by:
 - [epaint 0.36.2](https://github.com/emilk/egui/tree/main/crates/epaint)
 - [fluent-langneg 0.13.1](https://github.com/projectfluent/fluent-langneg-rs)
 - [i_key_sort 0.12.0](https://github.com/iShape-Rust/iKeySort)
-- [i_overlay 9.2.1](https://github.com/iShape-Rust/iOverlay)
+- [i_overlay 9.3.0](https://github.com/iShape-Rust/iOverlay)
 - [intl_pluralrules 7.0.2](https://github.com/zbraniecki/pluralrules)
 - [libm 0.2.16](https://github.com/rust-lang/compiler-builtins)
-- [minisign-verify 0.3.0](https://github.com/jedisct1/rust-minisign-verify)
+- [minisign-verify 0.3.2](https://github.com/jedisct1/rust-minisign-verify)
 - [objc-sys 0.3.5](https://github.com/madsmtm/objc2)
 - [objc2-app-kit 0.2.2](https://github.com/madsmtm/objc2)
 - [objc2-app-kit 0.3.2](https://github.com/madsmtm/objc2)
@@ -8073,7 +8073,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 Used by:
 
 - [tokio-util 0.7.20](https://github.com/tokio-rs/tokio)
-- [tokio 1.54.1](https://github.com/tokio-rs/tokio)
+- [tokio 1.54.2](https://github.com/tokio-rs/tokio)
 
 ```text
 MIT License
@@ -8695,7 +8695,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 Used by:
 
-- [tracing-core 0.1.36](https://github.com/tokio-rs/tracing)
+- [tracing-core 0.1.37](https://github.com/tokio-rs/tracing)
 - [zip 9.9.0](https://github.com/zip-rs/zip2)
 
 ```text
@@ -8793,11 +8793,11 @@ Used by:
 
 - [byteorder-lite 0.1.0](https://github.com/image-rs/byteorder-lite)
 - [byteorder 1.5.0](https://github.com/BurntSushi/byteorder)
-- [jiff-core 1.0.2](https://github.com/BurntSushi/jiff)
+- [jiff-core 1.1.1](https://github.com/BurntSushi/jiff)
 - [jiff-tzdb-platform 1.0.0](https://github.com/BurntSushi/jiff)
 - [jiff-tzdb 1.0.0](https://github.com/BurntSushi/jiff)
-- [jiff 1.0.3](https://github.com/BurntSushi/jiff)
-- [memchr 2.8.3](https://github.com/BurntSushi/memchr)
+- [jiff 1.1.1](https://github.com/BurntSushi/jiff)
+- [memchr 2.8.4](https://github.com/BurntSushi/memchr)
 
 ```text
 The MIT License (MIT)
