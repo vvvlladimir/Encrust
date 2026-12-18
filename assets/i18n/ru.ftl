@@ -3234,6 +3234,7 @@ hint-supports-pick = по части поддержки, чтобы выбрат
 hint-supports-carry = перенести выбранное
 hint-supports-level = перенести по платформе
 hint-supports-add = добавить к выбранному
+hint-supports-steps = за ручку шагами по 1 мм
 hint-hollow-solid = по модели, чтобы оставить там сплошную стенку
 hint-hollow-rod = стержень от последнего блокиратора
 hint-area-paint = где нужны поддержки

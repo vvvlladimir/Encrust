@@ -2,7 +2,7 @@ use core_geometry::{Scalar, Vec3, turns};
 use printer_profiles::SupportProfile;
 
 use super::column::lowest_top_mm;
-use super::{Refused, allowed, strut_fit, trunk_fit};
+use super::{Refused, allowed, by_hand, strut_fit, trunk_fit};
 use crate::column::MAX_LEAN_PER_DROP;
 use crate::placed::Placed;
 use crate::space::Space;
@@ -16,6 +16,7 @@ pub fn eased(
     placed: &Placed,
     profile: &SupportProfile,
 ) -> Result<SupportTree, Refused> {
+    let profile = &by_hand(profile);
     let Err(refused) = allowed(before, after, placed, profile) else {
         return Ok(after.clone());
     };

@@ -14,7 +14,9 @@ use crate::ui::theme;
 use super::picking::{Aimed, grab_under_cursor, surface_under};
 
 mod carry;
+mod handles;
 pub(super) use carry::{carried_ghost, drag_support, show_carrying};
+pub(super) use handles::show_handles;
 
 /// Radius of a dot marking where a line of supports would stand, millimetres.
 const LINE_DOT_MM: Scalar = 0.4;

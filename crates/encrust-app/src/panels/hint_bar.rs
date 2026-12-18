@@ -145,12 +145,7 @@ fn pairs(window: &Window, keys: &Keys) -> Option<Vec<(String, String)>> {
             ReliefMode::Texture if tools.relief.paints() => brush(keys, tr!("hint-paint")),
             _ => return None,
         },
-        Tool::Supports => vec![
-            click(tr!("hint-supports-pick")),
-            (keys.drag.clone(), tr!("hint-supports-carry")),
-            (keys.drag_with(&keys.alt), tr!("hint-supports-level")),
-            (keys.click_with(&keys.shift), tr!("hint-supports-add")),
-        ],
+        Tool::Supports => supports(keys, !tools.supports.picked.is_empty()),
         Tool::Paint => match tools.supports.placing {
             Supports::Point => vec![
                 click(tr!("hint-supports-place")),
@@ -172,6 +167,21 @@ fn pairs(window: &Window, keys: &Keys) -> Option<Vec<(String, String)>> {
         _ => return None,
     };
     Some(pairs)
+}
+
+/// Supports' keys in Pick: picking and carrying, and the handles' steps once something is
+/// `picked`.
+fn supports(keys: &Keys, picked: bool) -> Vec<(String, String)> {
+    let mut pairs = vec![
+        (keys.click.clone(), tr!("hint-supports-pick")),
+        (keys.drag.clone(), tr!("hint-supports-carry")),
+        (keys.drag_with(&keys.alt), tr!("hint-supports-level")),
+        (keys.click_with(&keys.shift), tr!("hint-supports-add")),
+    ];
+    if picked {
+        pairs.push((keys.drag_with(&keys.shift), tr!("hint-supports-steps")));
+    }
+    pairs
 }
 
 /// The Cut tool's keys for its mode and what is in hand.

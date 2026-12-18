@@ -1,10 +1,10 @@
 use core_geometry::{Ray, Scalar, Vec3};
 
-use super::{Refused, allowed, on_model};
+use super::{Refused, on_model};
 use crate::branch::grown_alone;
 use crate::column::{SURFACE_EPSILON_MM, face_normal};
 use crate::group::Profiles;
-use crate::mesher::is_small;
+use crate::mesher::{airy, is_small, sound};
 use crate::pick::Part;
 use crate::placed::Placed;
 use crate::space::Space;
@@ -42,9 +42,13 @@ pub(super) fn regrown(
     let group = tip.head.unwrap_or(tree.group());
     let grown =
         grown_alone(contact, point, group, &beside, placed, profiles).ok_or(Refused::NoFooting)?;
-    let grown = space.model_tree(&grown);
-    allowed(tree, &grown, placed, profiles.of(grown.group()))?;
-    Ok(grown)
+    // Held to what growth holds it to; one that stood nearer than the least air may again.
+    let stood_near = !airy(&space.plate_tree(tree), profiles, placed);
+    let stands = airy(&grown, profiles, placed) || stood_near && sound(&grown, profiles, placed);
+    if !stands {
+        return Err(Refused::Collides);
+    }
+    Ok(space.model_tree(&grown))
 }
 
 /// Small pillar `index` of `frozen` (model space) with whichever `parts` held carried by `step`

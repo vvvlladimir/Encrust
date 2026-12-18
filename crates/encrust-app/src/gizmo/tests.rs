@@ -126,6 +126,21 @@ fn the_matrix_is_handed_over_row_by_row() {
 /// The pivot dragged by the circle at its middle from where it stands on screen to where
 /// `to` stands, seen by `camera`, the button still down; where the pivot ends.
 fn slide_circle(gizmo: &mut TransformGizmo, camera: OrbitCamera, from: Vec3, to: Vec3) -> Vec3 {
+    let mut placed = vec![Transform {
+        translation: from,
+        ..Transform::default()
+    }];
+    drag(camera, from, to, |ui, viewport| {
+        if let Some(now) = gizmo.show(ui, viewport, &camera, &placed) {
+            placed = now;
+        }
+    });
+    placed[0].translation
+}
+
+/// Draws `show` while the cursor, seen by `camera`, presses at `from` and goes to `to`, plate
+/// mm, the button still down.
+fn drag(camera: OrbitCamera, from: Vec3, to: Vec3, mut show: impl FnMut(&egui::Ui, egui::Rect)) {
     let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
     let on_screen = |point: Vec3| {
         let ndc = camera.view_projection(800.0 / 600.0).project_point3(point);
@@ -146,24 +161,15 @@ fn slide_circle(gizmo: &mut TransformGizmo, camera: OrbitCamera, from: Vec3, to:
         vec![egui::Event::PointerMoved(release)],
     ];
     let context = egui::Context::default();
-    let mut placed = vec![Transform {
-        translation: from,
-        ..Transform::default()
-    }];
     for events in frames {
         let input = egui::RawInput {
             screen_rect: Some(viewport),
             events,
             ..egui::RawInput::default()
         };
-        let mut output = context.run_ui(input, |ui| {
-            if let Some(now) = gizmo.show(ui, viewport, &camera, &placed) {
-                placed = now;
-            }
-        });
+        let mut output = context.run_ui(input, |ui| show(ui, viewport));
         output.textures_delta.clear();
     }
-    placed[0].translation
 }
 
 /// BUG #320: the circle moved the model in the screen's plane, so up or down as well.
@@ -240,4 +246,109 @@ fn a_drag_left_over_from_a_frame_without_handles_is_dropped_once_the_button_is_u
     });
     output.textures_delta.clear();
     assert_eq!(gizmo.drag(), None, "no button is down, so no drag stands");
+}
+
+/// A view in which no axis is seen near its end nor two over each other.
+const ASLANT: OrbitCamera = OrbitCamera {
+    target: Vec3::ZERO,
+    yaw_rad: -0.9,
+    pitch_rad: 0.6,
+    distance_mm: 300.0,
+    fov_y_rad: 0.8,
+    orthographic: false,
+};
+
+/// How far the steps' handles at `at` go when dragged from `from` by `by`, plate mm, `rises`
+/// turning over once the drag is under way.
+fn drag_steps(at: Vec3, from: Vec3, by: Vec3, rises: bool) -> Option<Vec3> {
+    let mut gizmo = TransformGizmo::default();
+    let camera = ASLANT;
+    let mut gone = None;
+    drag(camera, from, from + by, |ui, viewport| {
+        let rises = rises != gizmo.drag().is_some();
+        gone = gizmo.show_steps(ui, viewport, &camera, at, rises).or(gone);
+    });
+    gone
+}
+
+/// How long the arrows are at `at`, plate mm: they keep their size on screen.
+fn arrow_mm(at: Vec3) -> f32 {
+    let camera = ASLANT;
+    let seen = seen(
+        egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0)),
+        &camera,
+        false,
+        1.0,
+    );
+    let clip = camera.view_projection(800.0 / 600.0) * at.extend(1.0);
+    let wide = DMat4::from(seen.projection_matrix).x_axis.x as f32;
+    steps::STEP_SIZE * clip.w / wide / 800.0 * 2.0
+}
+
+#[test]
+fn an_arrow_steps_along_its_axis_alone_wherever_the_cursor_goes() {
+    let at = Vec3::new(0.0, 0.0, 10.0);
+    for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+        let from = at + axis * arrow_mm(at) * 0.7;
+        let gone = drag_steps(at, from, axis * 8.0, true).expect("the arrow takes the press");
+        assert!(
+            gone.abs_diff_eq(axis * 8.0, 0.05),
+            "expected 8 mm along {axis}, got {gone}"
+        );
+    }
+}
+
+#[test]
+fn a_square_steps_in_its_plane_alone() {
+    let at = Vec3::new(0.0, 0.0, 10.0);
+    let from = at + Vec3::new(0.5, 0.5, 0.0) * arrow_mm(at);
+    let by = Vec3::new(6.0, -4.0, 0.0);
+    let gone = drag_steps(at, from, by, false).expect("the square takes the press");
+    assert!(gone.abs_diff_eq(by, 0.05), "expected {by}, got {gone}");
+}
+
+#[test]
+fn what_does_not_rise_has_no_arrow_up() {
+    let at = Vec3::new(0.0, 0.0, 10.0);
+    let from = at + Vec3::Z * arrow_mm(at) * 0.7;
+    assert_eq!(drag_steps(at, from, Vec3::Z * 8.0, false), None);
+}
+
+/// The handles of one kind must not keep the pointer once the other kind is shown.
+#[test]
+fn the_steps_shown_let_go_of_the_circle_a_model_was_slid_by() {
+    let mut gizmo = TransformGizmo::default();
+    let camera = OrbitCamera::default();
+    slide_circle(&mut gizmo, camera, Vec3::ZERO, Vec3::X * 20.0);
+    let mut output = egui::Context::default().run_ui(egui::RawInput::default(), |ui| {
+        let viewport = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        gizmo.show_steps(ui, viewport, &camera, Vec3::ZERO, true);
+    });
+    output.textures_delta.clear();
+    assert!(
+        !gizmo.is_focused(),
+        "no button is down and no cursor is near"
+    );
+    assert_eq!(gizmo.drag(), None);
+}
+
+/// A key that opens another tool mid-drag shows a model's handles with the button still down.
+#[test]
+fn a_models_handles_do_not_take_over_a_drag_of_the_steps() {
+    let mut gizmo = TransformGizmo::default();
+    let camera = ASLANT;
+    let at = Vec3::new(0.0, 0.0, 10.0);
+    let from = at + Vec3::X * arrow_mm(at) * 0.7;
+    let model = [Transform::default()];
+    let mut stepped = false;
+    drag(camera, from, from + Vec3::X * 8.0, |ui, viewport| {
+        if stepped {
+            gizmo.show(ui, viewport, &camera, &model);
+        } else {
+            gizmo.show_steps(ui, viewport, &camera, at, true);
+            stepped = gizmo.drag().is_some();
+        }
+    });
+    assert!(stepped, "the arrow takes the press");
+    assert_eq!(gizmo.drag(), None, "the models were never dragged");
 }

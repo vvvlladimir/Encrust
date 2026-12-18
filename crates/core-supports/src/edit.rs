@@ -9,7 +9,7 @@ use crate::column::{
 };
 use crate::group::Profiles;
 use crate::lost::Unstood;
-use crate::mesher::sound;
+use crate::mesher::{LEAST_AIR_MM, sound};
 use crate::pick::Part;
 use crate::placed::Placed;
 use crate::tree::SupportTree;
@@ -23,12 +23,14 @@ mod merge;
 mod pillar;
 mod refused;
 mod riders;
+mod rises;
 pub use give_way::eased;
 pub use held::{Carried, carried_held, with_riders};
 pub use merge::merged;
 pub use refused::Refused;
 pub(crate) use riders::{carrying, unseated};
 pub use riders::{followed, standing_on};
+pub use rises::rises;
 
 use crate::space::Space;
 use column::carry_column;
@@ -55,8 +57,17 @@ fn fit(tree: &SupportTree, placed: &Placed, profile: &SupportProfile) -> Result<
     }
 }
 
+/// `profile` as a hand is held to it: no more air from the model than [`LEAST_AIR_MM`], where
+/// growth, with every other place to choose from, keeps the whole clearance.
+fn by_hand(profile: &SupportProfile) -> SupportProfile {
+    SupportProfile {
+        clearance_mm: profile.clearance_mm.min(LEAST_AIR_MM),
+        ..profile.clone()
+    }
+}
+
 /// Whether `after`, carried from `before` (model space), may stand: it [`fits`], or `before` did
-/// not and nothing moved hits the model or leans too far; else why not (ADR 0435, 0437).
+/// not and nothing moved leans too far or, `after` not being sound, hits the model (ADR 0435, 0437).
 pub fn allowed(
     before: &SupportTree,
     after: &SupportTree,
@@ -72,15 +83,20 @@ pub fn allowed(
     }
     let at = |tree: &SupportTree, node: usize| tree.nodes().get(node).map(|node| node.position);
     let moved = |node: usize| at(&was, node) != at(&now, node);
+    let is_sound = sound(&now, Profiles::single(profile), placed);
+    let near = |fitted: Result<(), Refused>| match fitted {
+        Err(Refused::Collides) if is_sound => Ok(()),
+        fitted => fitted,
+    };
     for (child, parent) in now
         .struts()
         .filter(|(child, parent)| moved(*child) || moved(*parent))
     {
-        strut_fit(&now, child, parent, placed, profile)?;
+        near(strut_fit(&now, child, parent, placed, profile))?;
     }
     let trunk_moved = moved(now.root_index()) || was.landing() != now.landing();
     if trunk_moved {
-        trunk_fit(&now, placed, profile)?;
+        near(trunk_fit(&now, placed, profile))?;
     }
     Ok(())
 }
@@ -242,7 +258,7 @@ pub fn tip_carried(
     if is_pillar(tree, placed, profiles) {
         return regrown((frozen, index), contact, placed, profiles);
     }
-    let profile = profiles.of(tree.group());
+    let profile = &by_hand(profiles.of(tree.group()));
     let neck = head_of(placed, contact, profile).map_err(|why| match why {
         Unstood::FacesUp => Refused::NoHold,
         Unstood::HeadBlocked | Unstood::NoGround => Refused::Collides,

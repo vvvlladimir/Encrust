@@ -10,6 +10,8 @@ use crate::camera::OrbitCamera;
 use crate::pick::crossing;
 use crate::ui::theme;
 
+mod steps;
+
 /// Length of the arrows and radius of the rings, points. The rings sit well inside the
 /// arrows so each handle reads on its own; the crate draws both kinds at one size.
 const ARROW_SIZE: f32 = 100.0;
@@ -61,6 +63,8 @@ pub struct TransformGizmo {
     /// slide across the plate is ours.
     circle: Gizmo,
     rings: Gizmo,
+    /// The arrows and squares a part of a support is carried by; see [`Self::show_steps`].
+    steps: Gizmo,
     drag: Option<GizmoDrag>,
     slide: Option<Slide>,
     pub axes: Axes,
@@ -109,6 +113,7 @@ impl TransformGizmo {
             || self.arrows.is_focused()
             || self.circle.is_focused()
             || self.rings.is_focused()
+            || self.steps.is_focused()
     }
 
     /// Lets go of every handle on a frame they are not shown, as when what they stood on has
@@ -118,15 +123,15 @@ impl TransformGizmo {
             return;
         }
         self.drag = None;
+        self.put_away_turning();
+        let_go(&mut self.steps);
+    }
+
+    /// Lets go of the handles a model is moved and turned by, and of no others.
+    fn put_away_turning(&mut self) {
         self.slide = None;
-        let idle = GizmoInteraction {
-            cursor_pos: (0.0, 0.0),
-            hovered: false,
-            drag_started: false,
-            dragging: false,
-        };
         for gizmo in [&mut self.arrows, &mut self.circle, &mut self.rings] {
-            gizmo.update(idle, &[]);
+            let_go(gizmo);
         }
     }
 
@@ -145,14 +150,11 @@ impl TransformGizmo {
         camera: &OrbitCamera,
         placements: &[Transform],
     ) -> Option<Vec<Transform>> {
-        let (pressed, down) = ui.input(|input| {
-            let pointer = &input.pointer;
-            (pointer.primary_pressed(), pointer.primary_down())
-        });
-        // A drag may end on a frame the handles are not shown; a fresh press starts anew.
-        if pressed || !down {
+        let pressed = self.start_anew(ui);
+        // A drag the steps had hold of is no drag of the models.
+        if self.steps.is_focused() {
             self.drag = None;
-            self.slide = None;
+            let_go(&mut self.steps);
         }
         if viewport.width() <= 0.0 || viewport.height() <= 0.0 {
             return None;
@@ -177,6 +179,20 @@ impl TransformGizmo {
             return Some(self.slid(slide, now, placements, snapping));
         }
         self.drag_handles(ui, &targets, placements)
+    }
+
+    /// Forgets a drag that is over, which may have ended on a frame the handles were not shown;
+    /// a fresh press starts anew. Answers whether this frame is one.
+    fn start_anew(&mut self, ui: &egui::Ui) -> bool {
+        let (pressed, down) = ui.input(|input| {
+            let pointer = &input.pointer;
+            (pointer.primary_pressed(), pointer.primary_down())
+        });
+        if pressed || !down {
+            self.drag = None;
+            self.slide = None;
+        }
+        pressed
     }
 
     /// The arrows and rings, which the crate drags; the circle has taken no press.
@@ -265,28 +281,53 @@ impl TransformGizmo {
         snapping: bool,
         pixels_per_point: f32,
     ) {
-        let aspect = viewport.width() / viewport.height();
+        let orientation = match self.axes {
+            Axes::Global => GizmoOrientation::Global,
+            Axes::Local => GizmoOrientation::Local,
+        };
+        let seen = seen(viewport, camera, snapping, pixels_per_point);
         let config = |modes, size| GizmoConfig {
-            view_matrix: row_matrix(camera.view()),
-            projection_matrix: row_matrix(camera.projection(aspect)),
-            viewport,
-            pixels_per_point,
             modes,
-            orientation: match self.axes {
-                Axes::Global => GizmoOrientation::Global,
-                Axes::Local => GizmoOrientation::Local,
-            },
-            snapping,
-            snap_angle: SNAP_ANGLE,
-            snap_distance: SNAP_MM,
+            orientation,
             visuals: visuals(size),
-            ..GizmoConfig::default()
+            ..seen
         };
         self.rings.update_config(config(rings(), RING_SIZE));
         self.arrows.update_config(config(arrows(), ARROW_SIZE));
         let circle = GizmoMode::TranslateView.into();
         self.circle.update_config(config(circle, ARROW_SIZE));
     }
+}
+
+/// What every handle shares: the camera's view of `viewport`, and the steps while `snapping`.
+fn seen(
+    viewport: egui::Rect,
+    camera: &OrbitCamera,
+    snapping: bool,
+    pixels_per_point: f32,
+) -> GizmoConfig {
+    let aspect = viewport.width() / viewport.height();
+    GizmoConfig {
+        view_matrix: row_matrix(camera.view()),
+        projection_matrix: row_matrix(camera.projection(aspect)),
+        viewport,
+        pixels_per_point,
+        snapping,
+        snap_angle: SNAP_ANGLE,
+        snap_distance: SNAP_MM,
+        ..GizmoConfig::default()
+    }
+}
+
+/// Tells `gizmo` the pointer is elsewhere and nothing is dragged.
+fn let_go(gizmo: &mut Gizmo) {
+    let idle = GizmoInteraction {
+        cursor_pos: (0.0, 0.0),
+        hovered: false,
+        drag_started: false,
+        dragging: false,
+    };
+    gizmo.update(idle, &[]);
 }
 
 /// The slide a press at `cursor` starts on the circle over `pivot`: read on the plate's level

@@ -37,7 +37,7 @@ pub(super) fn carry_column(
 }
 
 /// Whether the root of `tree` is a tip, or the neck a tip's head hangs from.
-fn holds_a_head(tree: &SupportTree) -> bool {
+pub(super) fn holds_a_head(tree: &SupportTree) -> bool {
     let root = tree.root_index();
     tree.root().is_leaf()
         || tree

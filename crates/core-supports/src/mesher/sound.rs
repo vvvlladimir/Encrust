@@ -117,12 +117,23 @@ impl Style {
 /// finest printer, under which a facet of the model and a facet of the body only touch.
 pub(super) const GRAZE_MM: Scalar = 0.05;
 
+/// The least air a small pillar and a support moved by hand keep from the model, mm: cured
+/// resin spreads less than this, so neither grows onto the wall beside it.
+pub(crate) const LEAST_AIR_MM: Scalar = 0.2;
+
 /// Whether every body of `tree`, as it is drawn, keeps out of the model past the ends
 /// built to meet it: the one test a finished support is held to. See ADR 0337.
 pub(crate) fn sound(tree: &SupportTree, profiles: Profiles, placed: &Placed) -> bool {
     bodies(tree, profiles, placed)
         .iter()
-        .all(|body| body_clear(placed, body))
+        .all(|body| body_clear(placed, body, -GRAZE_MM))
+}
+
+/// Whether every body of `tree` also keeps [`LEAST_AIR_MM`] past the ends built to meet the model.
+pub(crate) fn airy(tree: &SupportTree, profiles: Profiles, placed: &Placed) -> bool {
+    bodies(tree, profiles, placed)
+        .iter()
+        .all(|body| body_clear(placed, body, LEAST_AIR_MM))
 }
 
 /// What of a tree fails [`sound`].
@@ -138,7 +149,7 @@ pub(crate) enum Fault {
 pub(crate) fn faults(tree: &SupportTree, profiles: Profiles, placed: &Placed) -> Option<Fault> {
     let mut heads = Vec::new();
     for body in bodies(tree, profiles, placed) {
-        if body_clear(placed, &body) {
+        if body_clear(placed, &body, -GRAZE_MM) {
             continue;
         }
         match body.point {
@@ -149,8 +160,8 @@ pub(crate) fn faults(tree: &SupportTree, profiles: Profiles, placed: &Placed) ->
     (!heads.is_empty()).then_some(Fault::Heads(heads))
 }
 
-/// Whether `body` meets the model only where an end of it is built to.
-pub(super) fn body_clear(placed: &Placed, body: &Body) -> bool {
+/// Whether `body`, widened by `air_mm`, meets the model only where an end of it is built to.
+fn body_clear(placed: &Placed, body: &Body, air_mm: Scalar) -> bool {
     let rings = &body.tube.rings;
     let (Some(first), Some(last)) = (rings.first(), rings.last()) else {
         return true;
@@ -165,14 +176,26 @@ pub(super) fn body_clear(placed: &Placed, body: &Body) -> bool {
         .meets_bottom
         .map_or(drawn_mm, |(_, face_mm)| face_mm.min(drawn_mm));
     let from_mm = match body.meets_top {
-        Some(face) => match leaves(rings, body.tube.direction, face, (start, end), body.seat_mm) {
+        Some(face) => match leaves(
+            rings,
+            body.tube.direction,
+            face,
+            (start, end),
+            (air_mm, body.seat_mm),
+        ) {
             Some(along) => along,
             None => return false,
         },
         None => start,
     };
     let to_mm = match body.meets_bottom {
-        Some((face, _)) => match leaves(rings, -body.tube.direction, face, (end, start), 0.0) {
+        Some((face, _)) => match leaves(
+            rings,
+            -body.tube.direction,
+            face,
+            (end, start),
+            (air_mm, 0.0),
+        ) {
             Some(along) => along,
             None => return false,
         },
@@ -190,21 +213,21 @@ pub(super) fn body_clear(placed: &Placed, body: &Body) -> bool {
         let beam = Beam {
             from: at(pair[0]),
             to: at(pair[1]),
-            from_radius_mm: (radius_at(rings, pair[0]) - GRAZE_MM).max(0.0),
-            to_radius_mm: (radius_at(rings, pair[1]) - GRAZE_MM).max(0.0),
+            from_radius_mm: (radius_at(rings, pair[0]) + air_mm).max(0.0),
+            to_radius_mm: (radius_at(rings, pair[1]) + air_mm).max(0.0),
         };
         pair[1] - pair[0] < RING_EPSILON_MM || clear(placed, &beam)
     })
 }
 
 /// How far along the axis, `from_mm` towards `to_mm`, a body leaving the face with outward normal
-/// `face` towards `away` stands a graze off its plane raised by `seat_mm`, or `None` if it never does.
+/// `face` towards `away`, widened by `air_mm`, stands a graze off its plane raised by `seat_mm`.
 pub(super) fn leaves(
     rings: &[Ring],
     away: Vec3,
     face: Vec3,
     (from_mm, to_mm): (Scalar, Scalar),
-    seat_mm: Scalar,
+    (air_mm, seat_mm): (Scalar, Scalar),
 ) -> Option<Scalar> {
     let off = away.dot(face);
     if off <= 0.0 {
@@ -216,7 +239,7 @@ pub(super) fn leaves(
     let mut gone = 0.0;
     while gone <= span {
         let along = toward.mul_add(gone, from_mm);
-        let radius_mm = (radius_at(rings, along) - GRAZE_MM).max(0.0);
+        let radius_mm = (radius_at(rings, along) + air_mm).max(0.0);
         if gone * off >= radius_mm.mul_add(slant, GRAZE_MM + seat_mm) {
             return Some(along);
         }

@@ -665,7 +665,7 @@ nodes, and a joint carried aside drops to the height its branches allow.
 
 While a drag lasts its trees are lifted out of the meshes (`ModelSupports::lift`): what was
 built is built once without them, `carry_to` puts each step in place without building
-anything, and the window meshes only the carried trees, `mesh_alone`, as the ghost. A frame
+anything, and the window meshes only the carried trees, `mesh_alone`, as the ghost ([handles](support-handles.md) ask for the same carry). A frame
 costs one carry, one judgement and one mesh per tree carried, whatever else the model holds.
 
 A tip held alone is not slid by a step but aimed, like a new support: `tip_carried` puts
@@ -699,9 +699,9 @@ the nearest surface it holds, and `allowed` answers whether they may stand. `fit
 whole tree as beams with the profile's clearance — tip heads apart, since a tip is meant to
 touch, and a trunk standing on the model swept only down to where its rim may meet the face
 it sinks into. A tree that fitted must fit after; one that did not, from an older build, need
-only keep what the carry moved out of the model and within 45 degrees. Which nodes a `Part`
-moves, and that the foot stays on the plate, are settled there too and not in the panel that
-reads the drag (ADR 0208).
+only keep what the carry moved out of the model and within 45 degrees. A hand is held to
+`LEAST_AIR_MM`, 0.2 mm, not the clearance; a small pillar grows with it where it can, and what
+stood nearer may again. What a `Part` moves, the foot on the plate, is settled there (ADR 0208).
 
 ## A line of supports
 

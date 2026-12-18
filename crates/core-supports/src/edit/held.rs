@@ -1,7 +1,7 @@
 use printer_profiles::SupportProfile;
 
 use super::pillar::{is_pillar, pillar_carried};
-use super::{Refused, carried, eased, followed};
+use super::{Refused, by_hand, carried, eased, followed};
 use crate::group::Profiles;
 use crate::pick::Part;
 use crate::placed::Placed;
@@ -35,7 +35,7 @@ pub fn carried_held(
         let now = if is_pillar(was, placed, profiles) {
             out.regrow((standing, *index), parts, step, placed, profiles)
         } else {
-            let now = carried(was, stood, parts, step, placed, profile)?;
+            let now = carried(was, stood, parts, step, placed, &by_hand(profile))?;
             out.ease(was, now, placed, profile)
         };
         out.moved.push((*index, now));

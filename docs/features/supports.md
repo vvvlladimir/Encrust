@@ -153,6 +153,13 @@ Part of [what Encrust can do](../features.md).
   by where it touches: whichever part you drag, its tip goes along the face it holds, and it is
   built again there as Grow would build it, a small pillar where one fits and a whole support
   where none does, never half of each. Dragged out from under every face, it stays put.
+- What is picked carries **arrows** along the plate's X, Y and Z and **squares** between them:
+  drag one to move it along that line or plane alone, the amount beside the cursor, in 1 mm
+  steps with Shift. The same rules hold as for a drag on the part: a joint carried aside still
+  drops as far as its branches need, and a tip keeps to the surface it holds. A support moved by
+  hand may stand as near the model as 0.2 mm, whatever its Clearance. What cannot move
+  up and down, a foot or a trunk with a head on it and that head's neck, shows only the handles
+  level with the plate.
 - Pick two or more supports of one model and **Merge into one** joins them into a single tree
   on one trunk, each tip kept however many there are; where the model is in the way or the
   trunk has nowhere to stand, the supports stay as they were and the stage says why.

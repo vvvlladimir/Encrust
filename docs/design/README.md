@@ -33,6 +33,7 @@ another**, that is an ADR and belongs in `docs/decisions/`.
 | [segmentation.md](segmentation.md) | How a figure is painted into parts by its spectrum, and the loops that cut them off |
 | [joints.md](joints.md) | Where a cut's pins, dowels, magnets and key go, how big they are, and the pillars under them |
 | [supports.md](supports.md) | Where a column can stand, the shape it is meshed as, placing one by hand |
+| [support-handles.md](support-handles.md) | The arrows and squares on picked supports, what they carry and when they give way |
 | [support-springs.md](support-springs.md) | How a grown support gives at each tip, and how placement is firmed on it |
 | [prominence.md](prominence.md) | How much each face of a model shows: its exposure to the open and its detail |
 | [analysis.md](analysis.md) | A layer's pieces from its runs, the pull on the film, islands and levers |

@@ -128,3 +128,43 @@ fn a_support_put_down_by_hand_takes_the_one_standing_on_it_along() {
         "the rider stands on the host where it was put"
     );
 }
+
+/// A hand is held to 0.2 mm of air, not to the 0.5 mm growth keeps a column at.
+#[test]
+fn a_column_is_carried_as_near_a_wall_as_the_least_air() {
+    let profile = profile();
+    let profiles = Profiles::single(&profile);
+    let standing = trees_on(
+        &[SupportPoint::new(Vec3::new(10.0, 10.0, 20.0))],
+        &Mesh::default(),
+        Transform::default(),
+        profiles,
+    );
+    let radius_mm = standing[0].root().radius_mm;
+    // Over the pad and under the knee, so only the upright trunk comes beside it.
+    let wall_mm = 12.0 + radius_mm;
+    let wall = crate::fixtures::box_mesh(
+        Vec3::new(wall_mm, 0.0, 5.0),
+        Vec3::new(wall_mm + 1.0, 20.0, 12.0),
+    );
+    let bvh = Bvh::build(&wall);
+    let placed = Placed::new(&wall, &bvh, Transform::default());
+    let air_at = |asked_mm: f32| {
+        let step = Vec3::X * (2.0 - asked_mm);
+        let held = [(0, vec![Part::Trunk])];
+        let carried = carried_held(&standing, &[], &held, step, &placed, profiles)
+            .expect("the plate is clear");
+        assert_eq!(carried.refused, None, "{asked_mm} mm asked for");
+        wall_mm - radius_mm - carried.moved[0].1.landing().base.x
+    };
+    let kept_mm = air_at(0.3);
+    assert!(
+        (kept_mm - 0.3).abs() < 1e-3,
+        "expected 0.3 mm, got {kept_mm}"
+    );
+    let kept_mm = air_at(0.1);
+    assert!(
+        kept_mm >= 0.2,
+        "expected it eased to 0.2 mm or more, got {kept_mm}"
+    );
+}

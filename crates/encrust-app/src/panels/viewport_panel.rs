@@ -58,6 +58,7 @@ use picking::{
 };
 use supports::{
     drag_support, place_support_under_cursor, remove_support_under_cursor, show_carrying,
+    show_handles,
 };
 
 /// Radians of orbit per point of cursor movement. A drag across a 600 point wide panel is
@@ -190,7 +191,7 @@ fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, poin
     }
     if shows_gizmo(window) {
         show_gizmo(ui, window, rect);
-    } else {
+    } else if *window.tool != Tool::Supports {
         put_gizmo_away(window);
     }
     if *window.tool == Tool::Measure {
@@ -221,10 +222,11 @@ fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, poin
     }
     if *window.tool == Tool::Supports {
         draw_picked(ui, window, rect);
-        // A press paints what shows while that brush is out: it takes hold of nothing.
-        if !paint::paints_shown(window) {
+        // A press paints what shows while that brush is out, or takes a handle over the part.
+        if !paint::paints_shown(window) && !window.view.gizmo.is_focused() {
             draw_aimed(ui, window, rect, pointer);
         }
+        show_handles(ui, window, rect);
         draw_refusal(ui, window, rect);
     }
 }
@@ -317,12 +319,13 @@ fn picked_pivots(window: &Window) -> Vec<core_geometry::Transform> {
     picked.map(|object| object.pivot()).collect()
 }
 
-/// A move of the handles is under way.
+/// A move of the models by the handles is under way, not of their supports.
 fn moving(window: &Window) -> bool {
-    matches!(
-        window.view.gizmo.drag(),
-        Some(crate::gizmo::GizmoDrag::Move { .. })
-    )
+    window.tools.supports.carry.is_none()
+        && matches!(
+            window.view.gizmo.drag(),
+            Some(crate::gizmo::GizmoDrag::Move { .. })
+        )
 }
 
 /// Lets go of the handles on a frame they are not shown, setting down what a move left
@@ -335,6 +338,20 @@ fn put_gizmo_away(window: &mut Window) {
     }
 }
 
+/// A `Ui` over `viewport` for the handles: the crate listens wherever the pointer is within the
+/// clip of the one it is handed, and the stage's would take every press on the layer strip too.
+fn over_stage(ui: &egui::Ui, viewport: egui::Rect) -> egui::Ui {
+    let mut over = egui::Ui::new(
+        ui.ctx().clone(),
+        ui.id().with("gizmo"),
+        egui::UiBuilder::new()
+            .layer_id(ui.layer_id())
+            .max_rect(viewport),
+    );
+    over.set_clip_rect(viewport.intersect(ui.clip_rect()));
+    over
+}
+
 /// Draws the handles over the selected objects and writes back what the user dragged.
 fn show_gizmo(ui: &egui::Ui, window: &mut Window, viewport: egui::Rect) {
     let picked: Vec<ObjectId> = window.doc.scene.selection().to_vec();
@@ -344,16 +361,7 @@ fn show_gizmo(ui: &egui::Ui, window: &mut Window, viewport: egui::Rect) {
         return;
     }
 
-    // The crate listens wherever the pointer is, within the clip of the `Ui` it is handed;
-    // the stage's would take every press on the layer strip as well.
-    let mut over_viewport = egui::Ui::new(
-        ui.ctx().clone(),
-        ui.id().with("gizmo"),
-        egui::UiBuilder::new()
-            .layer_id(ui.layer_id())
-            .max_rect(viewport),
-    );
-    over_viewport.set_clip_rect(viewport.intersect(ui.clip_rect()));
+    let over_viewport = over_stage(ui, viewport);
     let was_moving = moving(window);
     let moved = window
         .view

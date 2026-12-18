@@ -138,6 +138,11 @@ fn carry_from(
     level: bool,
 ) -> Option<Carry> {
     let from = on_drag_plane(&window.view.camera, viewport, cursor, through, level)?;
+    Some(carry_at(window, from, level))
+}
+
+/// A carry of everything held as it now stands, measured from `from`, plate mm.
+pub(super) fn carry_at(window: &Window, from: Vec3, level: bool) -> Carry {
     let before = held_objects(window.tools)
         .into_iter()
         .filter_map(|id| Some((id, window.doc.scene.get(id)?.supports.frozen().to_vec())))
@@ -146,7 +151,7 @@ fn carry_from(
         let object = window.doc.scene.get(picked.id)?;
         Some(object.supports.frozen().get(picked.frozen)?.group())
     });
-    Some(Carry {
+    Carry {
         from,
         taken: Vec3::ZERO,
         aimed: Vec3::NAN,
@@ -156,7 +161,7 @@ fn carry_from(
         shown: None,
         group: group.unwrap_or_default(),
         refused: None,
-    })
+    }
 }
 
 /// Where the cursor now points on the drag's plane through `through`: square to the camera, so
@@ -178,7 +183,7 @@ fn on_drag_plane(
 
 /// Carries what is held `target` from where the drag began: drawn there whatever the model
 /// says, and put there in the scene only where it may stand.
-fn aim(window: &mut Window, target: Vec3) {
+pub(super) fn aim(window: &mut Window, target: Vec3) {
     let found = window
         .tools
         .supports
@@ -299,7 +304,7 @@ fn carried_by(held: &[Held<'_>], carry: &Carry, offset: Vec3) -> Option<Found> {
 
 /// The tip in hand, when a tip is the one thing held: it is carried to where the cursor
 /// points rather than by the step the cursor took.
-fn lone_tip(window: &Window) -> Option<Picked> {
+pub(super) fn lone_tip(window: &Window) -> Option<Picked> {
     let [picked] = window.tools.supports.picked.as_slice() else {
         return None;
     };
@@ -317,16 +322,22 @@ fn lone_tip(window: &Window) -> Option<Picked> {
 }
 
 /// Puts the held tip where the cursor points on its own model, else on the nearest surface
-/// at the tip's depth (ADR 0244); where neither may hold it, it stays and is shown refused.
+/// at the tip's depth (ADR 0244).
 fn aim_tip(window: &mut Window, viewport: egui::Rect, cursor: egui::Pos2, tip: Picked) {
     let targets = tip_targets(window, viewport, cursor, tip);
+    put_tip(window, tip, &targets);
+}
+
+/// Puts the held tip at the first of `targets`, plate mm, a surface takes it at; where none
+/// does, it stays and is shown refused.
+pub(super) fn put_tip(window: &mut Window, tip: Picked, targets: &[Vec3]) {
     // NaN where nothing is pointed at, which never matches: a refusal is cheap to ask again.
     let aimed = targets.first().copied().unwrap_or(Vec3::NAN);
     let carry = window.tools.supports.carry.as_ref();
     if carry.is_some_and(|carry| carry.aimed == aimed) {
         return;
     }
-    let found = tip_carried(window, tip, &targets);
+    let found = tip_carried(window, tip, targets);
     let Some(mut carry) = window.tools.supports.carry.take() else {
         return;
     };
@@ -581,7 +592,7 @@ fn freeze_and_pick(
 }
 
 /// Where a held part stands, in plate coordinates.
-fn part_position(doc: &Doc, picked: Picked) -> Option<Vec3> {
+pub(super) fn part_position(doc: &Doc, picked: Picked) -> Option<Vec3> {
     let object = doc.scene.get(picked.id)?;
     let matrix = object.transform.to_matrix();
     let tree = object.supports.frozen().get(picked.frozen)?;

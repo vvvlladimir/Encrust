@@ -3199,6 +3199,7 @@ hint-supports-pick = a part of a support to pick it
 hint-supports-carry = carry what is picked
 hint-supports-level = carry across the plate
 hint-supports-add = add to what is picked
+hint-supports-steps = a handle in 1 mm steps
 hint-hollow-solid = the model to keep it solid there
 hint-hollow-rod = a rod on from the last blocker
 hint-area-paint = where supports must go

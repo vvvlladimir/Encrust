@@ -62,13 +62,18 @@ fn on_screen(harness: &Harness<'_, SlicerApp>, tree: usize) -> egui::Pos2 {
     let nodes = trees.get(tree).expect("both supports stand").nodes();
     let top = nodes.first().expect("a support has a tip").position;
     let foot = nodes.last().expect("and a foot").position;
-    let middle = (top + foot) / 2.0;
+    projected(harness, (top + foot) / 2.0)
+}
+
+/// Where `point`, plate mm, stands on the screen.
+fn projected(harness: &Harness<'_, SlicerApp>, point: Vec3) -> egui::Pos2 {
+    let app = harness.state();
     let viewport = egui::Rect::from_min_max(
         egui::pos2(0.0, crate::ui::theme::TOP_BAR_H),
         egui::pos2(SIZE.x, SIZE.y),
     );
     let aspect = viewport.width() / viewport.height();
-    let clip = app.view.camera.view_projection(aspect) * middle.extend(1.0);
+    let clip = app.view.camera.view_projection(aspect) * point.extend(1.0);
     let ndc = clip.truncate() / clip.w;
     egui::pos2(
         viewport.left() + (ndc.x * 0.5 + 0.5) * viewport.width(),
@@ -106,4 +111,93 @@ fn shift_adds_a_second_support_to_the_picked() {
     assert_eq!(picked(&harness), 1, "a click picks the support under it");
     click(&mut harness, second, egui::Modifiers::SHIFT);
     assert_eq!(picked(&harness), 2, "shift adds the second");
+}
+
+/// Moves the cursor to `at` with the primary button `pressed`, or let go.
+fn button(harness: &mut Harness<'_, SlicerApp>, at: egui::Pos2, pressed: bool) {
+    harness.hover_at(at);
+    harness.run_steps(2);
+    harness.event(egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    });
+    harness.run_steps(2);
+}
+
+/// Presses the arrow along the plate's X of the handles standing at `at`, plate mm, carries it
+/// 20 points out and lets go.
+fn pull_x_arrow(harness: &mut Harness<'_, SlicerApp>, at: Vec3) {
+    let pivot = projected(harness, at);
+    // Along the screen's image of X: 55 points out is on the arrow at any zoom.
+    let along = (projected(harness, at + Vec3::X) - pivot).normalized();
+    button(harness, pivot + along * 55.0, true);
+    assert!(
+        harness.state().view.gizmo.drag().is_some(),
+        "the press takes the arrow"
+    );
+    harness.hover_at(pivot + along * 75.0);
+    harness.run_steps(2);
+    button(harness, pivot + along * 75.0, false);
+}
+
+/// The tip and the foot of the support picked, plate mm.
+fn tip_and_foot(harness: &Harness<'_, SlicerApp>) -> (Vec3, Vec3) {
+    let app = harness.state();
+    let object = &app.doc.scene.objects()[0];
+    let tree = &object.supports.frozen()[app.tools.supports.picked[0].frozen];
+    let tip = tree.nodes().iter().find(|node| node.is_leaf());
+    let matrix = object.transform.to_matrix();
+    (
+        matrix.transform_point3(tip.expect("a support has a tip").position),
+        matrix.transform_point3(tree.landing().base),
+    )
+}
+
+#[test]
+fn an_arrow_carries_the_picked_column_along_its_axis_and_leaves_the_camera() {
+    let mut harness = two_supports();
+    let trunk = &harness.state().doc.scene.objects()[0].supports.trees()[0];
+    let middle = trunk.root().position.lerp(trunk.landing().base, 0.5);
+    let at = projected(&harness, middle);
+    click(&mut harness, at, egui::Modifiers::NONE);
+    let (_, stood) = tip_and_foot(&harness);
+    let camera = harness.state().view.camera;
+
+    pull_x_arrow(&mut harness, middle);
+
+    let gone = tip_and_foot(&harness).1 - stood;
+    assert!(gone.x > 0.1, "expected the foot to follow, got {gone}");
+    assert!(
+        gone.y.abs() < 1e-3 && gone.z.abs() < 1e-3,
+        "expected nothing off the arrow's axis, got {gone}"
+    );
+    let app = harness.state();
+    assert!(app.tools.supports.carry.is_none(), "a release sets it down");
+    assert_eq!(app.view.gizmo.drag(), None);
+    assert_eq!(app.view.camera, camera, "a handle's drag turns no camera");
+}
+
+#[test]
+fn an_arrow_carries_a_lone_tip_along_the_face_it_holds() {
+    let mut harness = two_supports();
+    let nodes = harness.state().doc.scene.objects()[0].supports.trees()[0].nodes();
+    let leaf = (nodes.iter().position(|node| node.is_leaf())).expect("a support has a tip");
+    let tip = nodes[leaf].position;
+    let at = projected(&harness, tip);
+    click(&mut harness, at, egui::Modifiers::NONE);
+    // The click takes the neck under the tip, which its face hides; the tip itself is picked.
+    harness.state_mut().tools.supports.picked[0].part = core_supports::Part::Node(leaf);
+    harness.run_steps(2);
+    let (held, _) = tip_and_foot(&harness);
+
+    pull_x_arrow(&mut harness, tip);
+
+    let gone = tip_and_foot(&harness).0 - held;
+    assert!(gone.x > 0.1, "expected the tip to follow, got {gone}");
+    assert!(
+        gone.y.abs() < 1e-3 && gone.z.abs() < 1e-3,
+        "expected it on the cube's level floor, got {gone}"
+    );
 }

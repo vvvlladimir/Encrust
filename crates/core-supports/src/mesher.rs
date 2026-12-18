@@ -29,7 +29,7 @@ pub(crate) use head::ground_normal;
 pub(crate) use head::mesh_head;
 use head::{apex_of, head};
 use sound::radius_at;
-pub(crate) use sound::{Fault, bodies, faults, sound};
+pub(crate) use sound::{Fault, LEAST_AIR_MM, airy, bodies, faults, sound};
 pub(crate) use tips::head_neck;
 pub use tips::{TipMeshes, mesh_tips};
 

@@ -3,7 +3,7 @@ use crate::column::{
     LAST_RESORT_SLOPE_DEG, MAX_LEAN_PER_DROP, PLATE_Z_MM, SURFACE_EPSILON_MM, face_normal,
 };
 use crate::group::Profiles;
-use crate::mesher::{ground_normal, is_small, longest_run_mm, run_mm, sound};
+use crate::mesher::{airy, ground_normal, is_small, longest_run_mm, run_mm, sound};
 use crate::placed::Placed;
 use crate::tree::{SupportTree, TreeNode};
 use core_geometry::{Ray, Scalar, Vec3, turns};
@@ -62,10 +62,14 @@ pub(super) fn small_pillar(
         })
         .collect();
     found.sort_by(|(a, _), (b, _)| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
-    found
-        .into_iter()
-        .map(|(_, tree)| tree)
-        .find(|tree| sound(tree, profiles, placed))
+    // One nearer the model than it should be still holds better than none.
+    let mut standing = (found.into_iter().map(|(_, tree)| tree))
+        .filter(|tree| sound(tree, profiles, placed))
+        .peekable();
+    let nearest = standing.peek().cloned();
+    standing
+        .find(|tree| airy(tree, profiles, placed))
+        .or(nearest)
 }
 
 /// How near two nodes of a path are taken as one, mm.
@@ -112,8 +116,9 @@ pub(super) fn tidy_small_pillars(forest: &mut [SupportTree], placed: &Placed, pr
             .filter(|squared| squared == tree || sound(squared, profiles, placed))
             .unwrap_or_else(|| tree.clone());
         let turned = turn_rad(&squared);
+        let has_air = airy(&squared, profiles, placed);
         // Nothing turns less than none, so a pillar this straight is not searched for again.
-        if turned <= STRAIGHTER_RAD {
+        if has_air && turned <= STRAIGHTER_RAD {
             *tree = squared;
             return;
         }
@@ -124,7 +129,11 @@ pub(super) fn tidy_small_pillars(forest: &mut [SupportTree], placed: &Placed, pr
                 let group = tip.head.unwrap_or(tree.group());
                 small_pillar(tip.position, point, group, placed, profiles)
             })
-            .filter(|found| turn_rad(found) + STRAIGHTER_RAD < turned);
+            .filter(|found| match (has_air, airy(found, profiles, placed)) {
+                (true, false) => false,
+                (false, true) => true,
+                _ => turn_rad(found) + STRAIGHTER_RAD < turned,
+            });
         *tree = straighter.unwrap_or(squared);
     });
 }

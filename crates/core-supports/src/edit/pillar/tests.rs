@@ -172,3 +172,43 @@ fn a_small_pillar_carried_out_from_under_everything_is_refused_where_it_stood() 
     assert_eq!(carried.refused, Some(Refused::NoHold));
     assert_eq!(carried.moved[0].1, standing[0], "it waits where it stood");
 }
+
+/// Growth keeps a small pillar out of the model and no further: a hand asks no more of it.
+#[test]
+fn a_small_pillar_is_carried_along_walls_nearer_than_a_column_keeps() {
+    let mut model = box_mesh(Vec3::new(0.0, -5.0, 10.0), Vec3::new(20.0, 5.0, 12.0));
+    model.append(&box_mesh(
+        Vec3::new(0.0, -5.0, 0.0),
+        Vec3::new(8.0, 5.0, 5.2),
+    ));
+    // Walls 0.4 mm either side of x = 4, nearer than the 0.5 mm a column keeps.
+    for x in [3.5, 4.4] {
+        model.append(&box_mesh(
+            Vec3::new(x, -5.0, 5.2),
+            Vec3::new(x + 0.1, 5.0, 9.0),
+        ));
+    }
+    let bvh = Bvh::build(&model);
+    let placed = Placed::new(&model, &bvh, Transform::default());
+    let fixture = profile();
+    let profiles = Profiles::single(&fixture);
+    let standing = [grown_at(&model, Vec3::new(4.0, 0.0, 10.0))];
+    assert!(
+        is_small(&standing[0], &fixture),
+        "between them it grows thin"
+    );
+
+    let held = [(0, vec![Part::Trunk])];
+    let step = Vec3::Y * 2.0;
+    let carried =
+        carried_held(&standing, &[], &held, step, &placed, profiles).expect("the carry is built");
+
+    assert_eq!(carried.refused, None);
+    let (_, moved) = &carried.moved[0];
+    assert!(is_small(moved, &fixture), "still built thin");
+    let contact = moved.nodes()[tip_of(moved)].position;
+    assert!(
+        contact.abs_diff_eq(Vec3::new(4.0, 2.0, 10.0), 1e-3),
+        "expected its tip 2 mm along the walls, got {contact}"
+    );
+}

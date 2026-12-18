@@ -58,6 +58,34 @@ fn the_supports_tool_sizing_automatically() {
     results.extend(picture("tool_supports_auto", app));
 }
 
+/// Two tips under the raised cube sharing a trunk, the joint they meet at picked: arrows and
+/// squares stand on it.
+#[test]
+fn the_supports_tool_with_its_handles_on_a_joint() {
+    use core_geometry::Vec3;
+    use core_supports::Part;
+
+    let mut app = pictured();
+    app.tool = Tool::Supports;
+    let object = &mut app.doc.scene.objects_mut()[0];
+    object.transform.translation.z += 30.0;
+    let middle = object.transform.translation;
+    for x in [-1.5, 1.5] {
+        let contact = middle + Vec3::X * x;
+        object.supports.add(contact, object.transform, 0);
+    }
+    let table = app.tools.supports.table_for(object);
+    object.refresh_supports(&table);
+    let frozen = (object.supports.freeze(0, object.transform)).expect("the two tips stand");
+    let part = Part::Node(object.supports.frozen()[frozen].root_index());
+    app.tools.supports.picked = vec![crate::supports::Picked {
+        id: object.id,
+        frozen,
+        part,
+    }];
+    picture("tool_supports_handles", app);
+}
+
 #[test]
 fn the_supports_tool_opening_its_groups() {
     let mut app = pictured();
