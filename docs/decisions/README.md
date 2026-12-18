@@ -74,6 +74,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0381](0381-dependabot-pull-requests-regenerate-what-the-lockfile-drives.md) | A dependabot pull request regenerates what the lockfile drives | Accepted |
 | [0398](0398-the-browser-build-is-opened-in-chromium-before-and-after-it-ships.md) | The browser build is opened in Chromium before it ships and once a week after | Proposed |
 | [0399](0399-a-reload-opens-a-newer-browser-build-and-the-page-keeps-the-module.md) | A reload opens a newer browser build, and the page keeps the module it downloaded | Proposed |
+| [0511](0511-the-browser-module-ships-in-parts.md) | The browser module ships in parts under the host's limit for one file | Accepted |
 | [0288](0288-the-windows-binaries-carry-their-c-runtime-and-the-window-no-console.md) | The Windows binaries carry their C runtime, and the window opens no console | Accepted |
 | [0466](0466-documents-are-held-to-a-size-their-links-resolve-and-a-replaced-record-is-archived.md) | Hold documents to a size, check their links, and archive a record replaced whole | Proposed |
 | [0467](0467-ci-checks-a-tree-once-on-three-linux-jobs-that-keep-their-caches.md) | CI checks a tree once, on three Linux jobs that keep their caches | Proposed; amended by 0508 |

@@ -471,15 +471,15 @@ jobs:
           name: web-smoke
           path: ${{ runner.temp }}/web-smoke
 
-      # Cloudflare serves no single file over 25 MiB, so a module past that could never go live.
+      # Cloudflare serves no single file over 25 MiB, so a build holding one could never go live.
       - name: Pack and attach to the draft
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag }}
         run: |
-          size=$(stat -c %s target/web/dist/encrust_web_bg.wasm)
-          test "$size" -le 26214400 || {
-            echo "encrust_web_bg.wasm is $size bytes, over Cloudflare's 25 MiB per file" >&2
+          over=$(find target/web/dist -type f -size +26214400c -printf '%P is %s bytes\n')
+          test -z "$over" || {
+            echo "over Cloudflare's 25 MiB per file: $over" >&2
             exit 1
           }
           tar -czf encrust-web.tar.gz -C target/web/dist .

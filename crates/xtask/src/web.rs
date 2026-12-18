@@ -40,6 +40,12 @@ const RUSTFLAGS: &str = concat!(
 /// Kept apart from the single-threaded builds, whose flags would otherwise rebuild it all.
 const TARGET_DIR: &str = "target/web";
 
+/// The module `wasm-bindgen` writes, and the name its first part keeps.
+const MODULE: &str = "encrust_web_bg.wasm";
+
+/// Under the 25 MiB the site's host takes per file; see ADR 0511.
+const PART_BYTES: usize = 20 * 1024 * 1024;
+
 const WASM: &str = "target/web/wasm32-unknown-unknown/release/encrust_web.wasm";
 
 pub fn run(args: &Args) -> Result<()> {
@@ -75,7 +81,7 @@ pub fn run(args: &Args) -> Result<()> {
         "wasm-bindgen",
     )?;
     if !args.no_opt {
-        let module = pkg.join("encrust_web_bg.wasm");
+        let module = pkg.join(MODULE);
         step(
             Command::new("wasm-opt")
                 .arg("-O3")
@@ -94,6 +100,7 @@ pub fn run(args: &Args) -> Result<()> {
             "wasm-opt",
         )?;
     }
+    let parts = split_module(&pkg, PART_BYTES)?;
     copy_page(&root.join("crates/encrust-web/www"), &pkg)?;
     copy_icons(&root.join("assets/icon"), &pkg.join("icons"))?;
     // Served over a network is still handed over: the terms of the libraries in the module
@@ -105,7 +112,7 @@ pub fn run(args: &Args) -> Result<()> {
             notices.display()
         )
     })?;
-    stamp_build(&pkg)?;
+    stamp_build(&pkg, &parts)?;
     println!("{}", pkg.display());
     Ok(())
 }
@@ -118,6 +125,21 @@ fn step(command: &mut Command, name: &str) -> Result<()> {
         bail!("{name} failed with {status}");
     }
     Ok(())
+}
+
+/// Cuts the module into files of at most `part_bytes` and returns their names in order.
+fn split_module(pkg: &Path, part_bytes: usize) -> Result<Vec<String>> {
+    let module = std::fs::read(pkg.join(MODULE)).context("cannot read the module")?;
+    let mut names = Vec::new();
+    for (index, part) in module.chunks(part_bytes).enumerate() {
+        let name = match index {
+            0 => MODULE.to_owned(),
+            _ => format!("encrust_web_bg.{index}.wasm"),
+        };
+        std::fs::write(pkg.join(&name), part).with_context(|| format!("cannot write {name}"))?;
+        names.push(name);
+    }
+    Ok(names)
 }
 
 fn copy_page(from: &Path, to: &Path) -> Result<()> {
@@ -149,8 +171,8 @@ fn copy_icons(from: &Path, to: &Path) -> Result<()> {
 }
 
 /// Writes a build id taken from every file's bytes into the service worker, with the files it
-/// keeps offline, and into the page, with the module's size for its progress bar.
-fn stamp_build(pkg: &Path) -> Result<()> {
+/// keeps offline, and into the page, with the module's parts and size.
+fn stamp_build(pkg: &Path, parts: &[String]) -> Result<()> {
     let mut files = Vec::new();
     listed(pkg, pkg, &mut files)?;
     // The worker itself and the header file are not pages, and the licence file is read
@@ -164,9 +186,12 @@ fn stamp_build(pkg: &Path) -> Result<()> {
     }
     let build = format!("{}-{:016x}", env!("CARGO_PKG_VERSION"), hasher.finish());
     let kept: Vec<String> = std::iter::once("./".to_owned()).chain(files).collect();
-    let module_bytes = std::fs::metadata(pkg.join("encrust_web_bg.wasm"))
-        .context("cannot read the module's size")?
-        .len();
+    let mut module_bytes = 0;
+    for part in parts {
+        module_bytes += std::fs::metadata(pkg.join(part))
+            .with_context(|| format!("cannot read the size of {part}"))?
+            .len();
+    }
     stamp(
         &pkg.join("sw.js"),
         &[
@@ -179,6 +204,7 @@ fn stamp_build(pkg: &Path) -> Result<()> {
         &[
             ("__BUILD__", build),
             ("__MODULE_BYTES__", module_bytes.to_string()),
+            ("__MODULE_PARTS__", format!("{parts:?}")),
         ],
     )
 }
@@ -213,4 +239,40 @@ fn workspace_root() -> Result<PathBuf> {
         .nth(2)
         .map(Path::to_path_buf)
         .context("xtask is not inside the workspace")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn split(name: &str, module: &[u8]) -> (Vec<String>, Vec<Vec<u8>>) {
+        let dir = std::env::temp_dir().join(format!("encrust-web-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("the temporary directory is writable");
+        std::fs::write(dir.join(MODULE), module).expect("the directory was just made");
+        let names = split_module(&dir, 4).expect("the module was just written");
+        let parts = names
+            .iter()
+            .map(|name| std::fs::read(dir.join(name)).expect("the split names files it wrote"))
+            .collect();
+        std::fs::remove_dir_all(&dir).expect("the directory is this test's own");
+        (names, parts)
+    }
+
+    #[test]
+    fn a_long_module_is_cut_into_parts_that_join_back_into_it() {
+        let (names, parts) = split("long", b"0123456789");
+        assert_eq!(
+            names,
+            [MODULE, "encrust_web_bg.1.wasm", "encrust_web_bg.2.wasm"]
+        );
+        assert!(parts.iter().all(|part| part.len() <= 4));
+        assert_eq!(parts.concat(), b"0123456789");
+    }
+
+    #[test]
+    fn a_module_of_exactly_one_part_stays_one_file() {
+        let (names, parts) = split("short", b"0123");
+        assert_eq!(names, [MODULE]);
+        assert_eq!(parts.concat(), b"0123");
+    }
 }

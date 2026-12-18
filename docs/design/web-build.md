@@ -32,6 +32,10 @@ the files, with their list, so the window opens offline after the first visit. T
 is the exception: the page downloads it once, showing its progress against the size
 `xtask` writes into the page, and puts it into that cache itself (ADR 0399).
 
+The host takes no file over 25 MiB, so `xtask` cuts the module into parts of 20 MiB, as many
+as it needs: `encrust_web_bg.wasm`, `encrust_web_bg.1.wasm` and so on. The page fetches them
+together and compiles them as one stream (ADR 0511). No part but the whole is a valid module.
+
 A new build installs in the background. Before it imports anything, a starting page asks it
 to take over, and it does if that page is the build's only tab, so one reload opens it. It
 never takes over a running page: that page's threads import the module script as they

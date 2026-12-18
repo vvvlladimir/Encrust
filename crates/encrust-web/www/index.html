@@ -50,9 +50,10 @@
     // The window runs on threads that share memory, which a browser allows only on a page
     // isolated from other origins; see docs/design/web-build.md.
 
-    // `cargo xtask web` writes the build id and the module's size in.
+    // `cargo xtask web` writes the build id, the module's size and its parts in.
     const BUILD = "__BUILD__";
     const MODULE_BYTES = __MODULE_BYTES__;
+    const MODULE_PARTS = __MODULE_PARTS__;
     // How long a start waits on a newer build before opening the one it has (ADR 0399).
     const UPDATE_CHECK_MS = 5_000;
     const INSTALL_MS = 15_000;
@@ -103,7 +104,8 @@
       const bindings = new URL("./encrust_web.js", import.meta.url).href;
       try {
         const { default: init, start } = await import(bindings);
-        await init({ module_or_path: await download(new URL("./encrust_web_bg.wasm", bindings)) });
+        const parts = MODULE_PARTS.map((name) => new URL(name, bindings));
+        await init({ module_or_path: await download(parts) });
         await start(document.getElementById("encrust"), bindings);
         loading.remove();
       } catch (error) {
@@ -140,42 +142,45 @@
       }));
     }
 
-    // The module, counted as it arrives, and kept for working offline once it is whole.
-    async function download(url) {
+    // The module's parts as one stream, counted as they arrive, and each kept for working
+    // offline once it is whole (ADR 0511).
+    async function download(urls) {
       const cache = await globalThis.caches?.open(`encrust-${BUILD}`).catch(() => null);
-      const kept = Boolean(await cache?.match(url));
-      const response = await fetch(url);
-      if (!response.ok || !response.body) return response;
-      // The body is decoded already: a stated encoding or length would describe other bytes.
-      const headers = new Headers(response.headers);
-      headers.delete("Content-Encoding");
-      headers.delete("Content-Length");
-      const reader = response.body.getReader();
-      // Kept from the stream rather than a clone of it, whose copy Chromium broke off.
-      const chunks = cache && !kept ? [] : null;
+      const parts = await Promise.all(urls.map(async (url) => {
+        const kept = Boolean(await cache?.match(url));
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
+        // Kept from the stream rather than a clone of it, whose copy Chromium broke off.
+        return { url, reader: response.body.getReader(), chunks: cache && !kept ? [] : null };
+      }));
+      const headers = { "Content-Type": "application/wasm" };
+      const keep = ({ url, chunks }) => {
+        if (!chunks) return;
+        cache.put(url, new Response(new Blob(chunks), { headers }))
+          .catch((error) => console.warn("Encrust will not open offline:", error));
+      };
       let received = 0;
       const body = new ReadableStream({
         async pull(controller) {
-          const { done, value } = await reader.read();
-          if (done) {
-            say("Starting…", 1);
-            controller.close();
-            if (chunks) {
-              cache.put(url, new Response(new Blob(chunks), { status: response.status, headers }))
-                .catch((error) => console.warn("Encrust will not open offline:", error));
+          while (parts.length > 0) {
+            const { done, value } = await parts[0].reader.read();
+            if (!done) {
+              parts[0].chunks?.push(value);
+              received += value.byteLength;
+              say("Loading…", MODULE_BYTES > 0 ? received / MODULE_BYTES : undefined);
+              controller.enqueue(value);
+              return;
             }
-            return;
+            keep(parts.shift());
           }
-          chunks?.push(value);
-          received += value.byteLength;
-          say("Loading…", MODULE_BYTES > 0 ? received / MODULE_BYTES : undefined);
-          controller.enqueue(value);
+          say("Starting…", 1);
+          controller.close();
         },
         cancel(reason) {
-          return reader.cancel(reason);
+          return Promise.all(parts.map(({ reader }) => reader.cancel(reason)));
         },
       });
-      return new Response(body, { status: response.status, headers });
+      return new Response(body, { headers });
     }
   </script>
 </body>
