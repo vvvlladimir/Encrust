@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/vvvlladimir/Encrust/compare/v0.11.0...v0.11.1) (2026-12-19)
+
+
+### 🐛 Fixed
+
+* **web:** ship the browser module in parts under the host's file limit ([d2cdb6c](https://github.com/vvvlladimir/Encrust/commit/d2cdb6c31aa587ebf36ec2b01126a70d226ee341))
+
 ## [0.11.0](https://github.com/vvvlladimir/Encrust/compare/v0.10.0...v0.11.0) (2026-12-18)
 
 
