@@ -394,3 +394,57 @@ fn showcase_repair() {
         app
     });
 }
+
+/// The project's plates side by side, each on a printer of its own, with the Crustling at a size
+/// for each in the middle of it.
+#[test]
+fn showcase_plates() {
+    in_every_look("plates", |name| {
+        let mut app = with_crustling(name);
+        app.tool = Tool::Position;
+        crate::profiles::follow_plate(&mut app.window());
+        let middle = |plate: &crate::plate::BuildPlate| {
+            core_geometry::Vec3::new(plate.x_mm / 2.0, plate.y_mm / 2.0, 0.0)
+        };
+        let front = middle(&app.doc.plate);
+        let catalogue = &app.machine.slicing.catalogue;
+        let scene = &mut app.doc.scene;
+        let crustling = scene.objects()[0].id;
+        for (plate, printer) in [(1, "anycubic-photon-mono-m5s"), (2, "elegoo-mars-3-pro")] {
+            let profile = &catalogue.printer(printer).expect("it ships").profile;
+            let other = crate::plate::BuildPlate::from_profile(profile);
+            scene.add_plate();
+            let copy = scene.duplicate(crustling, middle(&other) - front);
+            scene.move_to_plate(copy.expect("the Crustling is copied"), plate);
+            let resin = Some(RENDER_RESIN.to_owned());
+            scene.set_plate_machine(plate, (Some(printer.to_owned()), resin));
+        }
+        for (object, scale) in scene.objects_mut().iter_mut().zip(PLATES_SCALES) {
+            object.transform.scale *= scale;
+            object.lift_to(0.0);
+            object.transform.translation.y += PLATES_BACK_MM;
+        }
+        scene.show_plate(0);
+        scene.select(None);
+        crate::panels::toggle_all_plates(&mut app.window());
+        let camera = &mut app.view.camera;
+        camera.yaw_rad = PLATES_YAW_RAD;
+        camera.pitch_rad = PLATES_PITCH_RAD;
+        camera.distance_mm *= PLATES_DISTANCE;
+        camera.target.x += PLATES_ASIDE_MM;
+        camera.target.y -= PLATES_ASIDE_MM;
+        app
+    });
+}
+
+/// How many times its size the Crustling stands on each of the pictured plates.
+const PLATES_SCALES: [f32; 3] = [2.7, 2.5, 1.7];
+
+/// The plates picture's camera: round to the side and high enough to read every label.
+const PLATES_YAW_RAD: f32 = -1.3;
+const PLATES_PITCH_RAD: f32 = 0.85;
+const PLATES_DISTANCE: f32 = 0.93;
+/// How far right of the plates' middle the camera looks, clear of the cards on the right, mm.
+const PLATES_ASIDE_MM: f32 = 22.0;
+/// How far behind the middle of its plate each model stands, off the plate's label, mm.
+const PLATES_BACK_MM: f32 = 12.0;
