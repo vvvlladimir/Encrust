@@ -8696,7 +8696,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 Used by:
 
 - [tracing-core 0.1.37](https://github.com/tokio-rs/tracing)
-- [zip 9.9.0](https://github.com/zip-rs/zip2)
+- [zip 9.10.0](https://github.com/zip-rs/zip2)
 
 ```text
 The MIT License (MIT)
