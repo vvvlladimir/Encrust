@@ -144,6 +144,7 @@
           say("Starting the graphics…", 1);
           await start(document.getElementById("encrust"), bindings);
           loading.remove();
+          for (const event of ["error", "unhandledrejection"]) addEventListener(event, stopped);
         } else {
           notice(`This device does not have enough free memory for Encrust right now. Close
             other tabs and apps and open this page again, or use
@@ -152,6 +153,14 @@
       } catch (error) {
         notice(`Encrust could not start in this browser: ${error}. ${source}`);
       }
+    }
+
+    // A trap on the page's own thread leaves the window's picture standing with nothing behind it.
+    // WebKit hands the event no error, only its message.
+    function stopped({ error, reason, message }) {
+      if (!/RuntimeError/.test(error ?? reason ?? message)) return;
+      notice(`Encrust stopped, most likely because this browser ran out of memory. Reload the
+        page to open it again. ${source}`);
     }
 
     // The memory every thread shares. WebKit keeps that of the page before a reload as long as

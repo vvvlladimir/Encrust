@@ -1,6 +1,6 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::mpsc::TryRecvError;
 
 use core_document::{NoRoom, shell_from};
 use core_geometry::{Bvh, Mat3, Mesh, Scalar};
@@ -11,6 +11,7 @@ use core_volume::{
 use crate::i18n::tr;
 use crate::job::Counted;
 use crate::job::pipeline::{thread_pool, worker_threads};
+use crate::job::reports::{Reports, reports};
 
 mod fields;
 
@@ -79,7 +80,7 @@ enum Report {
 /// frame; the window keeps drawing while it goes, the way slicing and placement do.
 #[derive(Debug)]
 pub struct HollowJob {
-    reports: Receiver<Report>,
+    reports: Reports<Report>,
     cancel: Arc<AtomicBool>,
     /// How far the model in hand has got, written by the worker and read every frame.
     progress: Arc<Progress>,
@@ -91,7 +92,7 @@ impl HollowJob {
     /// Starts the run. The thread is detached: it ends on its own, and dropping the
     /// handle cancels it.
     pub fn spawn(request: HollowRequest) -> Self {
-        let (sender, reports) = mpsc::channel();
+        let (sender, reports) = reports();
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = Arc::clone(&cancel);
         let progress = Arc::new(Progress::default());
@@ -378,7 +379,7 @@ mod tests {
 
     /// A handle with no worker behind it, so that the counters can be driven by hand.
     fn job(done: usize, total: usize) -> HollowJob {
-        let (_sender, reports) = mpsc::channel();
+        let (_sender, reports) = reports();
         HollowJob {
             reports,
             cancel: Arc::new(AtomicBool::new(false)),

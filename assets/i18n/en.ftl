@@ -3166,6 +3166,10 @@ relief-no-pixels = the picture has no pixels
 
 web-no-storage = this browser has no private file storage
 
+## app.rs, in a browser
+
+web-thread-lost = Encrust stopped part way, most likely because the browser ran out of memory. Save the project and reload the page before going on.
+
 ## profiles.rs
 
 picker-no-machine = No machine yet. Add one in Machine and resin.

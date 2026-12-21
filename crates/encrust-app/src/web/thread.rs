@@ -2,6 +2,7 @@
 //! memory, and the page's thread hands it a task over a channel. See
 //! `docs/design/web-build.md`.
 
+use std::cell::Cell;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -29,6 +30,16 @@ extern "C" {
     fn start_thread(bindings: &str, module: JsValue, memory: JsValue);
 }
 
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console, js_name = error)]
+    fn log_error(message: &str);
+}
+
+thread_local! {
+    static ON_WORKER: Cell<bool> = const { Cell::new(false) };
+}
+
 /// Readies threads, on the page's thread and before anything is spawned: `bindings` is the
 /// URL of the module's own script.
 ///
@@ -49,6 +60,26 @@ pub fn init(bindings: String) {
         // The page's thread stays a member for as long as the page is open.
         std::mem::forget(pool);
     }
+}
+
+/// Leaves a worker's panic to end its worker alone. The hook eframe sets, which has to be in
+/// place by now, stops the window for good on a panic of any thread.
+pub fn keep_worker_panics_from_the_window() {
+    let window = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |panic| {
+        if ON_WORKER.get() {
+            log_error(&panic.to_string());
+        } else {
+            window(panic);
+        }
+    }));
+}
+
+/// What the page calls when a worker ended on a panic or a trap.
+#[wasm_bindgen(js_name = encrustThreadLost)]
+pub fn thread_lost() {
+    crate::job::thread_lost();
+    crate::web::repaint();
 }
 
 /// Runs `work` on a thread of its own.
@@ -108,6 +139,7 @@ fn start(task: Task) {
 /// What a new worker calls once the module is up on it: takes a task and runs it.
 #[wasm_bindgen(js_name = encrustRunThread)]
 pub async fn run_thread() {
+    ON_WORKER.set(true);
     let Some(queue) = QUEUE.get() else {
         return;
     };

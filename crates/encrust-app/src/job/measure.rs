@@ -1,6 +1,6 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::mpsc::TryRecvError;
 
 use core_analysis::Measured;
 use core_pipeline::Tolerance;
@@ -9,6 +9,7 @@ use core_slicer::{Solid, Windows};
 
 use crate::i18n::tr;
 use crate::job::pipeline::{measure_stack, thread_pool};
+use crate::job::reports::{Reports, reports};
 
 /// How a measuring pass ended.
 #[derive(Debug, Clone, PartialEq)]
@@ -21,7 +22,7 @@ pub enum MeasureOutcome {
 /// The stack Preview shows, rasterised and measured on its own thread without a file.
 /// Dropping the handle stops it at the next window.
 pub struct MeasureJob {
-    result: Receiver<MeasureOutcome>,
+    result: Reports<MeasureOutcome>,
     cancel: Arc<AtomicBool>,
 }
 
@@ -34,7 +35,7 @@ impl MeasureJob {
         (tolerance, fold): (Tolerance, Measured),
         threads: usize,
     ) -> Self {
-        let (sender, result) = mpsc::channel();
+        let (sender, result) = reports();
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = Arc::clone(&cancel);
 

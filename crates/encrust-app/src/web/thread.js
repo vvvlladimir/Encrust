@@ -6,6 +6,8 @@
 const STACK_BYTES = 2 << 20;
 const NAME = "encrust-thread";
 
+let started = 0;
+
 const IN_WORKER = typeof WorkerGlobalScope !== "undefined" && self.name === NAME;
 
 // Every thread is started by the page. A worker's own child starts only once that worker
@@ -15,14 +17,22 @@ export function startThread(bindings, module, memory) {
     self.postMessage({ start: { bindings, module, memory } });
     return;
   }
-  const worker = new Worker(new URL(import.meta.url), { type: "module", name: NAME });
+  const lost = async () => (await import(bindings)).encrustThreadLost();
+  // An address of its own: WebKit takes a script it has just loaded from memory, and a worker
+  // started so is outside the service worker, which offline is all that has the bindings.
+  const script = new URL(`?${started++}`, import.meta.url);
+  const worker = new Worker(script, { type: "module", name: NAME });
   worker.onmessage = ({ data }) => {
     if (data.start) {
       startThread(data.start.bindings, data.start.module, data.start.memory);
     } else if (data.offer) {
       offerFile(data.offer.name, data.offer.blob);
+    } else if (data.lost) {
+      lost();
     }
   };
+  // A worker whose script or module never came up.
+  worker.onerror = lost;
   worker.postMessage({ bindings, module, memory });
 }
 
@@ -53,8 +63,10 @@ if (IN_WORKER) {
       // Hands the stack and thread-locals back to the shared allocator.
       exports.__wbindgen_thread_destroy();
     } catch (error) {
-      // A panic ends here: the page has no other way to hear of it.
+      // A panic or a trap, such as memory running out: it drops nothing, so the window
+      // would wait on this thread for good.
       console.error("encrust thread:", error);
+      self.postMessage({ lost: true });
     }
     close();
   };

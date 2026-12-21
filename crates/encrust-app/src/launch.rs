@@ -41,7 +41,9 @@ pub async fn run_web(
     crate::web::keys::keep_from_browser()?;
     let mut options = eframe::WebOptions::default();
     crate::render::ask_for_timestamps(&mut options.wgpu_options);
-    eframe::WebRunner::new()
+    let runner = eframe::WebRunner::new();
+    crate::web::thread::keep_worker_panics_from_the_window();
+    runner
         .start(
             canvas,
             options,

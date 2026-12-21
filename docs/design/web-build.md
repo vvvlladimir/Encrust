@@ -66,7 +66,8 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
   page starts workers: Chromium starts a worker's child only once that worker returns to
   its event loop, which one blocked building a pool never does. The first job builds
   rayon's global pool; the page's thread is a pool of one with `use_current_thread`, so
-  nothing it runs in parallel ever waits.
+  nothing it runs in parallel ever waits. Each worker's script has an address of its own, or
+  WebKit starts all but the first outside the service worker and none of them runs offline.
 - **Memory.** The page makes the shared memory and hands it to the module, at a
   limit of 4 GiB. Refused, it goes once through `fresh.html`, which `sw.js` answers and which
   gives the tab a new process, then takes the first of 4, 2, 1 and 0.5 GiB it is granted
@@ -74,6 +75,12 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
 - **Starting.** The page names the stage it is in: *Loading* the module, *Preparing* it, which
   is compiling, and *Starting the graphics*, which is the GPU and the window. A stage that
   stands for 10 s offers a reload.
+- **A thread that dies.** A panic, or a trap such as memory running out, drops nothing in
+  wasm, so a job's channel stays open and nobody hears of it. The worker tells the page, which
+  counts the thread as lost, and every job running then ends as failed (`job/reports.rs`),
+  since any of them may be waiting on it. The window goes on, on one thread fewer and without
+  the memory that thread held, and asks for the project to be saved and the page reloaded. A
+  trap on the page's own thread leaves no window: the page says so in its place.
 - **Never block the page's thread.** No contended lock, no blocking `recv`, no parallel
   loop expecting help there: wasm traps on `Atomics.wait` on that thread. Jobs report over
   channels the window drains with `try_recv`, as at the desk.
@@ -113,7 +120,6 @@ without brackets; only this check sees it.
 - The printer network: a sliced file is downloaded, and the Network card says so (ADR 0182).
 - Updates; the Updates page is hidden.
 - A warning before the tab is closed over unsaved work.
-- A worker that panics ends without an outcome, so its job never finishes.
 
 ### Measured, 2026-10-04
 

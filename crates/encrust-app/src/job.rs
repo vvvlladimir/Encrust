@@ -22,6 +22,7 @@ mod plugs;
 mod preview;
 mod relief;
 mod repair;
+mod reports;
 mod send;
 mod split;
 mod stamp;
@@ -80,16 +81,20 @@ pub use relief::{
     relief_tasks, spawn_relief,
 };
 pub use repair::{RepairJob, RepairOutcome, RepairRequest, Repaired};
+pub use reports::take_lost_thread;
+#[cfg(target_arch = "wasm32")]
+pub use reports::thread_lost;
 pub use send::{Action, SendJob, SendOutcome, SendRequest};
 pub use split::{SplitJob, SplitOutcome, SplitRequest, spawn_split};
 pub use stamp::{StampJob, StampOutcome, StampRequest};
 pub use trapped::{Pockets, TrapJob, TrapOutcome, TrapRequest, TrapTask, trap_tasks};
 pub use worker::{Counted, Worker, spawn};
 
+use reports::{Reports, reports};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::mpsc::TryRecvError;
 
 /// Runs `work` with its parallel loops on a pool of the worker threads, or answers
 /// `failed` with why the pool could not start.
@@ -184,7 +189,7 @@ pub enum Outcome {
 /// The window owns the handle and drains it once a frame; see
 /// `docs/decisions/0018-background-slicing-job.md`.
 pub struct SliceJob {
-    progress: Receiver<Progress>,
+    progress: Reports<Progress>,
     cancel: Arc<AtomicBool>,
     stage: Stage,
     done: usize,
@@ -195,7 +200,7 @@ impl SliceJob {
     /// Starts the job. The thread is detached: it ends on its own, and dropping the
     /// handle cancels it.
     pub fn spawn(request: SliceRequest) -> Self {
-        let (sender, progress) = mpsc::channel();
+        let (sender, progress) = reports();
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = Arc::clone(&cancel);
 
@@ -297,7 +302,7 @@ mod tests {
     }
 
     /// A handle with no worker behind it, so that the counters can be driven by hand.
-    fn idle_job(progress: Receiver<Progress>) -> SliceJob {
+    fn idle_job(progress: Reports<Progress>) -> SliceJob {
         SliceJob {
             progress,
             cancel: Arc::new(AtomicBool::new(false)),
@@ -308,7 +313,7 @@ mod tests {
     }
 
     fn job() -> SliceJob {
-        let (_sender, progress) = mpsc::channel();
+        let (_sender, progress) = reports();
         idle_job(progress)
     }
 
@@ -339,7 +344,7 @@ mod tests {
 
     #[test]
     fn polling_keeps_the_last_counts_and_reports_the_outcome_once() {
-        let (sender, progress) = mpsc::channel();
+        let (sender, progress) = reports();
         let mut job = idle_job(progress);
         sender
             .send(Progress::Stage(Stage::Rasterising))
@@ -358,7 +363,7 @@ mod tests {
 
     #[test]
     fn a_worker_that_dies_without_an_outcome_is_a_failure() {
-        let (sender, progress) = mpsc::channel();
+        let (sender, progress) = reports();
         let mut job = idle_job(progress);
         assert_eq!(job.poll(), None, "an empty channel means still running");
 

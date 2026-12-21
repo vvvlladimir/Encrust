@@ -410,6 +410,10 @@ impl SlicerApp {
         working |= self.land_plugs();
         let (doc, settled) = (&mut self.doc, ctx.input(|input| !input.pointer.any_down()));
         working |= crate::prepare::poll(doc, &mut self.tools, &mut self.machine, settled);
+        // Last, over what each job it ended has said of its own thread.
+        if crate::job::take_lost_thread() {
+            self.machine.status = Status::Error(tr!("web-thread-lost"));
+        }
         working | crate::panels::animate_preview(ctx, &mut self.machine.preview)
     }
 
