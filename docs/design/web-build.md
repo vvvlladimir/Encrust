@@ -67,6 +67,13 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
   its event loop, which one blocked building a pool never does. The first job builds
   rayon's global pool; the page's thread is a pool of one with `use_current_thread`, so
   nothing it runs in parallel ever waits.
+- **Memory.** The page makes the shared memory and hands it to the module, at a
+  limit of 4 GiB. Refused, it goes once through `fresh.html`, which `sw.js` answers and which
+  gives the tab a new process, then takes the first of 4, 2, 1 and 0.5 GiB it is granted
+  (ADR 0512).
+- **Starting.** The page names the stage it is in: *Loading* the module, *Preparing* it, which
+  is compiling, and *Starting the graphics*, which is the GPU and the window. A stage that
+  stands for 10 s offers a reload.
 - **Never block the page's thread.** No contended lock, no blocking `recv`, no parallel
   loop expecting help there: wasm traps on `Atomics.wait` on that thread. Jobs report over
   channels the window drains with `try_recv`, as at the desk.
@@ -84,7 +91,8 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
 ### Checking a build
 
 `.github/scripts/web-smoke/smoke.mjs` opens a build in Chromium, drops a cube on it and
-fails unless the window draws it with no shader, GPU or start-up error (ADR 0398). It runs
+fails unless the window draws it with no shader, GPU or start-up error (ADR 0398). A build on
+disk must also start where the browser grants 1 GiB. It runs
 before a release attaches the build and on the live site after; locally:
 
 ```sh

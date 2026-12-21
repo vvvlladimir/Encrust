@@ -36,6 +36,9 @@
                     overflow: hidden; }
     #loading .fill { width: 0; height: 100%; background: #f2763a; }
     #loading .said { font-variant-numeric: tabular-nums; min-height: 1.3em; }
+    #loading .slow { visibility: hidden; }
+    #loading button { font: inherit; color: inherit; background: none; cursor: pointer;
+                      border: 1px solid; border-radius: 6px; margin-left: 8px; padding: 6px 12px; }
     @media (prefers-color-scheme: light) {
       html, body { background: #eff2f5; }
       #notice { color: #151a21; }
@@ -57,23 +60,36 @@
       <div class="fill"></div>
     </div>
     <div class="said">Loading…</div>
+    <div class="slow">This is taking longer than usual. <button type="button">Reload</button></div>
   </div>
   <div id="notice"></div>
   <script type="module">
     // The window runs on threads that share memory, which a browser allows only on a page
     // isolated from other origins; see docs/design/web-build.md.
 
-    // `cargo xtask web` writes the build id, the module's size and its parts in.
+    // `cargo xtask web` writes the build id, the module's size and its parts in, and the
+    // 64 KiB pages of memory the module starts with.
     const BUILD = "__BUILD__";
     const MODULE_BYTES = __MODULE_BYTES__;
     const MODULE_PARTS = __MODULE_PARTS__;
+    const MEMORY_PAGES = __MEMORY_PAGES__;
+    // 4 GiB, all wasm32 addresses, down to the least worth starting on (ADR 0512).
+    const MEMORY_LIMITS = [65_536, 32_768, 16_384, 8_192];
     // How long a start waits on a newer build before opening the one it has (ADR 0399).
     const UPDATE_CHECK_MS = 5_000;
     const INSTALL_MS = 15_000;
     const TAKE_OVER_MS = 5_000;
+    const SLOW_MS = 10_000;
 
     const loading = document.getElementById("loading");
+    const slow = loading.querySelector(".slow");
+    slow.querySelector("button").onclick = () => location.reload();
+    let slowTimer;
+    // Names the stage, so a start that stops shows where; one that stands offers a reload.
     const say = (text, share) => {
+      clearTimeout(slowTimer);
+      slow.style.visibility = "hidden";
+      slowTimer = setTimeout(() => { slow.style.visibility = "visible"; }, SLOW_MS);
       loading.querySelector(".said").textContent = text;
       const bar = loading.querySelector(".bar");
       if (share === undefined) {
@@ -91,6 +107,10 @@
       box.style.display = "block";
     };
     const source = `<a href="https://github.com/vvvlladimir/Encrust">Source code</a> (AGPL-3.0).`;
+    say("Loading…");
+    // Set by the worker's `fresh.html`, which this start has then been through (ADR 0512).
+    const fresh = new URLSearchParams(location.search).has("fresh");
+    if (fresh) history.replaceState(null, "", location.pathname);
     const within = (ms, promise) =>
       Promise.race([promise, new Promise((done) => setTimeout(done, ms))]);
 
@@ -110,7 +130,7 @@
           one is not. The host has to send <code>Cross-Origin-Opener-Policy: same-origin</code>
           and <code>Cross-Origin-Embedder-Policy: require-corp</code>. ${source}`);
       }
-    } else if (await newerBuildTookOver()) {
+    } else if (!fresh && await newerBuildTookOver()) {
       location.reload();
     } else {
       sessionStorage.removeItem("encrust.isolating");
@@ -118,11 +138,45 @@
       try {
         const { default: init, start } = await import(bindings);
         const parts = MODULE_PARTS.map((name) => new URL(name, bindings));
-        await init({ module_or_path: await download(parts) });
-        await start(document.getElementById("encrust"), bindings);
-        loading.remove();
+        const memory = await sharedMemory();
+        if (memory) {
+          await init({ module_or_path: await download(parts), memory });
+          say("Starting the graphics…", 1);
+          await start(document.getElementById("encrust"), bindings);
+          loading.remove();
+        } else {
+          notice(`This device does not have enough free memory for Encrust right now. Close
+            other tabs and apps and open this page again, or use
+            <a href="https://encrust.app">Encrust for the desktop</a>. ${source}`);
+        }
       } catch (error) {
         notice(`Encrust could not start in this browser: ${error}. ${source}`);
+      }
+    }
+
+    // The memory every thread shares. WebKit keeps that of the page before a reload as long as
+    // the tab's process lives, so a refusal first asks for a new process, once (ADR 0512).
+    async function sharedMemory() {
+      const [largest, ...smaller] = MEMORY_LIMITS;
+      const memory = grantedMemory(largest);
+      if (memory) return memory;
+      if (!fresh && workers?.controller) {
+        location.replace("fresh.html");
+        await new Promise(() => {});
+      }
+      for (const maximum of smaller) {
+        const less = grantedMemory(maximum);
+        if (less) return less;
+      }
+      return null;
+    }
+
+    function grantedMemory(maximum) {
+      try {
+        return new WebAssembly.Memory({ initial: MEMORY_PAGES, maximum, shared: true });
+      } catch (error) {
+        if (error instanceof RangeError) return null;
+        throw error;
       }
     }
 
@@ -186,7 +240,7 @@
             }
             keep(parts.shift());
           }
-          say("Starting…", 1);
+          say("Preparing…", 1);
           controller.close();
         },
         cancel(reason) {
