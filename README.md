@@ -97,6 +97,7 @@ and Linux processor, and it is listed in the MCP Registry as `app.encrust/encrus
 [Set it up](https://encrust.app/ai/) · [every tool and flag](docs/cli/serve-and-mcp.md#encrust-mcp)
 
 [![Encrust MCP server on Glama](https://glama.ai/mcp/servers/vvvlladimir/Encrust/badges/score.svg)](https://glama.ai/mcp/servers/vvvlladimir/Encrust)
+[![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/vvvlladimir/encrust)
 
 Browse the server's tools and its quality score on [Glama](https://glama.ai/mcp/servers/vvvlladimir/Encrust).
 
