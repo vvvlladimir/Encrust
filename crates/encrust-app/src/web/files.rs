@@ -12,10 +12,10 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{Blob, FileList, HtmlInputElement};
 
-use crate::files::{Arrived, SIBLINGS, Wanted, together};
+use crate::files::{Arrived, Wanted, filters_by_extension, together};
 use crate::i18n::tr;
 use crate::job::{Outcome, Progress, SliceRequest, run_into};
-use crate::web::opfs;
+use crate::web::{navigator, opfs};
 
 thread_local! {
     static ARRIVED: RefCell<Vec<Arrived>> = const { RefCell::new(Vec::new()) };
@@ -114,7 +114,7 @@ fn open_input(wanted: Wanted) -> Result<(), JsValue> {
         .ok_or_else(|| JsValue::from_str("no document"))?;
     let input: HtmlInputElement = document.create_element("input")?.unchecked_into();
     input.set_type("file");
-    input.set_accept(&accept(wanted));
+    input.set_accept(&wanted.accept(by_extension()));
     input.set_multiple(wanted.takes_several());
 
     let read = input.clone();
@@ -128,20 +128,17 @@ fn open_input(wanted: Wanted) -> Result<(), JsValue> {
     Ok(())
 }
 
-/// What the dialog lets through: a model's own extensions and those of its siblings.
-fn accept(wanted: Wanted) -> String {
-    let siblings: &[&str] = if wanted.takes_several() {
-        &SIBLINGS
-    } else {
-        &[]
-    };
-    wanted
-        .extensions()
-        .iter()
-        .chain(siblings)
-        .map(|extension| format!(".{extension}"))
-        .collect::<Vec<_>>()
-        .join(",")
+fn by_extension() -> bool {
+    let user_agent = navigator("userAgent")
+        .ok()
+        .and_then(|agent| agent.as_string());
+    let touch_points = navigator("maxTouchPoints")
+        .ok()
+        .and_then(|points| points.as_f64());
+    filters_by_extension(
+        &user_agent.unwrap_or_default(),
+        touch_points.unwrap_or(0.0) as u32,
+    )
 }
 
 /// Reads files dropped on the window; they arrive together, so a model brings its

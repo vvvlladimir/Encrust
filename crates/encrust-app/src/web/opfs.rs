@@ -112,10 +112,8 @@ async fn file(name: &str) -> io::Result<FileSystemFileHandle> {
     )
 }
 
-/// `navigator.storage`, which a page and a worker both have under different types.
 fn storage() -> io::Result<StorageManager> {
-    let navigator = js_sys::Reflect::get(&js_sys::global(), &"navigator".into()).map_err(failed)?;
-    let storage = js_sys::Reflect::get(&navigator, &"storage".into()).map_err(failed)?;
+    let storage = crate::web::navigator("storage").map_err(failed)?;
     if storage.is_undefined() {
         return Err(io::Error::new(
             io::ErrorKind::Unsupported,

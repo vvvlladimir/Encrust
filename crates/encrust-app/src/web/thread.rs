@@ -71,9 +71,7 @@ where
 
 /// The cores the machine has, as the browser reports them.
 pub fn cores() -> usize {
-    let global = js_sys::global();
-    js_sys::Reflect::get(&global, &"navigator".into())
-        .and_then(|navigator| js_sys::Reflect::get(&navigator, &"hardwareConcurrency".into()))
+    crate::web::navigator("hardwareConcurrency")
         .ok()
         .and_then(|cores| cores.as_f64())
         .map_or(1, |cores| (cores as usize).max(1))

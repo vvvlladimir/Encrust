@@ -10,6 +10,8 @@ pub mod thread;
 
 use std::cell::RefCell;
 
+use wasm_bindgen::JsValue;
+
 thread_local! {
     /// The window's context, so that something the browser finishes between frames can
     /// ask for the next one.
@@ -40,6 +42,12 @@ pub fn remember(key: &str, text: &str) {
     if let Some(storage) = local_storage() {
         let _ = storage.set_item(key, text);
     }
+}
+
+/// A property of `navigator`, which a page and a worker both have under different types.
+pub fn navigator(property: &str) -> Result<JsValue, JsValue> {
+    let navigator = js_sys::Reflect::get(&js_sys::global(), &"navigator".into())?;
+    js_sys::Reflect::get(&navigator, &property.into())
 }
 
 fn local_storage() -> Option<web_sys::Storage> {
