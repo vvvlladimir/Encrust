@@ -60,6 +60,7 @@ mod surfaces;
 mod system_open;
 mod text;
 mod tool_settings;
+mod touch;
 #[cfg(target_os = "macos")]
 mod traffic_lights;
 mod undo;

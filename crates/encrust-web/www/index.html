@@ -114,6 +114,12 @@
     const within = (ms, promise) =>
       Promise.race([promise, new Promise((done) => setTimeout(done, ms))]);
 
+    // A finger comes as a pointer first, and that press runs a frame before the window can know
+    // it for a finger's; its touch event brings the same press (ADR 0513).
+    addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "touch") event.stopPropagation();
+    }, { capture: true });
+
     // One worker isolates a page whose host cannot send the headers, and keeps the build
     // for working offline; it takes over a page that was not isolated once it is active.
     const workers = "serviceWorker" in navigator ? navigator.serviceWorker : null;

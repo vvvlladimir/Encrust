@@ -31,6 +31,7 @@ pub struct SlicerApp {
     prefs: Preferences,
     /// The keys this frame asked for, read off the raw input before egui saw it.
     keys: Vec<shortcuts::Action>,
+    fingers: crate::touch::FingerSteps,
     /// What `encrust-mcp` hands the open window, while it listens.
     #[cfg(not(target_arch = "wasm32"))]
     link: Option<crate::link::Link>,
@@ -49,6 +50,7 @@ impl Default for SlicerApp {
             machine: Machine::default(),
             prefs: Preferences::default(),
             keys: Vec::new(),
+            fingers: crate::touch::FingerSteps::default(),
             #[cfg(not(target_arch = "wasm32"))]
             link: None,
         }
@@ -462,6 +464,9 @@ impl eframe::App for SlicerApp {
     /// The window reads its own keys here, before egui does: see `shortcuts::take`.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
         self.keys.extend(shortcuts::take(ctx, raw_input));
+        if self.fingers.pace(&mut raw_input.events) {
+            ctx.request_repaint();
+        }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
