@@ -1,6 +1,5 @@
-//! A browser's file dialogs and downloads. A dialog is a file input the page clicks for
-//! the user; what it picks is read on later turns of the page's loop and waits in
-//! [`arrived`] for the next frame. A finished file goes to the user by [`ready::offer`].
+//! A browser's file dialogs and downloads: what a dialog picks waits in [`arrived`] for the next
+//! frame, and a finished file goes to the user by [`ready::offer`].
 
 use std::cell::RefCell;
 use std::path::Path;

@@ -274,11 +274,11 @@ track. With no stack it reads *No layers*.
   Drain holes taken out and plugs cut are one card: *Reading the model for its holes and
   plugs*, passed at once where they are cut near the holes alone, then *Cutting N plugs*, then *Drilling the holes*, at the share of whichever is least
   far along. Its Cancel leaves the holes cut approximately and the new ones without plugs, and
-  says so; a model's plugs land, and say where, only once its holes are out. The Cut tool's are *Reading the model's shape* then *Painting the model into parts*, at the share done, and *Cutting the model*, or the cuts made of how many once counted. *Cut into N parts* that would leave a cut without its joint waits as a `warn` notice instead: *2 cuts would get no joint*, the cuts' numbers and what to change on the small line, *Cut anyway* as its action, its close leaving the model whole; it goes once a cut or a joint changes.
+  says so; a model's plugs land, and say where, only once its holes are out. The Cut tool's are *Reading the model's shape* then *Painting the model into parts*, at the share done, and *Cutting the model*, or the cuts made of how many once counted. *Cut into N parts* that would leave a cut without its joint waits as a `warn` notice instead: *2 cuts would get no joint*, the cuts' numbers and what to change on the small line, *Cut anyway* as its action, its close leaving the model whole; it goes once a cut or a joint changes. A slice the browser's memory would not hold waits the same way: *Slicing may run out of memory*, what it needs and what is free on the small line, *Slice anyway*, its close dropping the slice and the plates after it.
   Waiting, it is a notice instead: the pause glyph in `accent_soft` or the warning glyph in
   `danger`, *Step 3:* and why, *Continue*, or *Retry* after a failed step, as its action and
   End as its close.
-  No printer or no resin is a `danger` notice with the reason on a small line under it; a file waiting to be shared is one in `ok` with *Share* ([web-build.md](web-build.md), Sharing).
+  No printer or no resin is a `danger` notice with the reason on a small line under it; a file waiting to be shared is one in `ok` with *Share* and, a glyph beside it, *Download* ([web-build.md](web-build.md), Sharing).
   A plate a run left unsaved, while the plate is empty, is a `warn` notice with the recent
   glyph: *The last run ended without saving*, its project and *copied 10 min ago*
   on the small line, *Restore* as its action; the close discards it at a second press, the

@@ -86,7 +86,7 @@ that bind it are in `.claude/rules/architecture.md`.
 | `core-samples` | `TestPrint` — detail, exposure, surface and fit — each built in code with the mark raised on it (ADR 0461) |
 | `core-format` | What every sliced file shares: `PrintJob` with its `ExposurePlan`, `SlicedFileWriter`, `LayerSink`, `FormatError`, the PNG and RLE7 codecs, the Chitu containers' common blocks, `Crc32`, and the bounds every reader puts a header through (ADR 0010, 0168, 0171) |
 | `core-pipeline` | The write stage every front end shares (ADR 0127): `SlicedFormat` picked by extension, `write_to`/`write` streaming a stack into a sink, `measure` without writing, `convert` between containers, `Observer` for progress and stop, `PipelineError` (ADR 0175, 0180) |
-| `core-engine` | The plate every front end runs (ADR 0174): `Model`/`Plate`, `bake` and `Run` writing or measuring it; the autopilot's decisions — `needs_repair`, `hollowing`, `stand_under`, `strengthen` (ADR 0402) and `firm_up`, grown trees checked as springs (ADR 0469); drains (`suggest_drains`, `trapped_in`); Check's fixes (`island_floors`, `lever_holds`, `cup_vents`); `orient_for_print` proving poses, with `KeepClear`; `export_models`, the plate as a model file holds it (ADR 0484); `ShownAt`; `open_plate`, `file_stem`; `drift_of`, how a resin opens a joint's fit; and `project`, the `.encrust` manifest with `ObjectId`s, `insert` and each piece's `PieceRole`s (ADR 0191, 0456, 0483) |
+| `core-engine` | The plate every front end runs (ADR 0174): `Model`/`Plate`, `bake` and `Run` writing or measuring it, told beforehand what it holds in memory (`Run::fit`, ADR 0516); the autopilot's decisions — `needs_repair`, `hollowing`, `stand_under`, `strengthen` (ADR 0402) and `firm_up`, grown trees checked as springs (ADR 0469); drains (`suggest_drains`, `trapped_in`); Check's fixes (`island_floors`, `lever_holds`, `cup_vents`); `orient_for_print` proving poses, with `KeepClear`; `export_models`, the plate as a model file holds it (ADR 0484); `ShownAt`; `open_plate`, `file_stem`; `drift_of`, how a resin opens a joint's fit; and `project`, the `.encrust` manifest with `ObjectId`s, `insert` and each piece's `PieceRole`s (ADR 0191, 0456, 0483) |
 | `core-edit` | `Edit`, one action on a plate naming its object by `ObjectId` and its points in plate mm, and `defaults`, the numbers taken where none is typed (ADR 0456) |
 | `core-document` | `Document`, the plate as `.encrust` holds it, and `apply`, the one way an `Edit` is carried out, into `Applied` or `ApplyError`; the cut (`cut`, `pieces`) and the cut into parts (`found_loops`, `loops_of`), `Body` and Arrange's `Standing`, which the window and the command line both run (ADR 0456); the placing edits over a `PlacingPlate` and plug laying over a `PlugsPlate`, each implemented by the document and the window's scene (ADR 0489, 0490) |
 | `core-recipe` | Recipes: `Recipe` of `Step`s read from TOML, `validate`d into a `Plan`, `measure`d into `Metrics`, each step's `Decision` by `decide`, a plate step as `Edit`s by `edits_of`; `built_in` with `prepare`, `library`/`find`, `RecipeError` (ADR 0403, 0405) |
@@ -157,8 +157,8 @@ format-anycubic ──> core-format, core-raster, serde_json, zip
 format-sl1, format-gcode-zip, format-cws ──> core-format, core-raster, zip
 format-ctb-encrypted ──> core-format, core-raster, aes, cbc, sha2
 format-svgx ──> core-format, core-raster, core-slicer, glam
-printer-link ──> net-sdcp, net-prusalink, serde
-net-sdcp ──> (nothing in this workspace; tungstenite, ureq, md-5, serde, if-addrs; in a browser web-sys)
+printer-link ──> net-sdcp, net-prusalink, serde, web-time
+net-sdcp ──> (nothing in this workspace; tungstenite, ureq, md-5, serde, web-time, if-addrs; in a browser web-sys, js-sys, wasm-bindgen, wasm-bindgen-futures)
 net-prusalink ──> (nothing in this workspace; ureq, md-5, serde)
 core-format ──> core-raster, core-slicer, printer-profiles, core-thumbnail, png, zip
 core-thumbnail ──> core-geometry
@@ -194,8 +194,8 @@ whose container is someone else's may take that container's crate with it, as th
 formats take `zip` (ADR 0148). `core-mesh-io` takes `zip` for the same container: it reads 3MF
 through it with `quick-xml`, refusing one whose directory claims a part larger than memory
 before reading any (ADR 0171, 0395). A new printer network protocol is a new `net-*` crate,
-taking the path of a file that is already written and depending on nothing in the workspace at
-all — not even on another `net-*` crate (ADR 0136). Where two of them have something in common,
+taking a file that is already written, by its path or in a page its bytes, and depending on nothing in the workspace at
+all — not even on another `net-*` crate (ADR 0136, 0515). Where two of them have something in common,
 it is settled in `printer-link` above them by an enum over destinations, not by a crate under
 them (ADR 0182).
 

@@ -6,14 +6,11 @@ use core_recipe::{Listed, Origin};
 use crate::i18n::tr;
 use crate::panels::Window;
 use crate::settings::Section;
-use crate::ui::theme::layout::prepare_row::MENU_LEAST_W;
+use crate::ui::theme::layout::prepare_row::{MENU_LEAST_W, NAMED_W};
 use crate::ui::{
     DropdownFace, DropdownRow, Lead, companion_square, dropdown, dropdown_menu_wide, dropdown_row,
     group_name, hairline, icon, picker_foot, theme,
 };
-
-/// The least width the picker names its recipe in, points.
-const NAMED_W: f32 = 90.0;
 
 /// The row, as wide as the room it is drawn in.
 pub(super) fn ui(ui: &mut egui::Ui, window: &mut Window) {

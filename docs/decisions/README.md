@@ -76,6 +76,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0399](0399-a-reload-opens-a-newer-browser-build-and-the-page-keeps-the-module.md) | A reload opens a newer browser build, and the page keeps the module it downloaded | Proposed |
 | [0511](0511-the-browser-module-ships-in-parts.md) | The browser module ships in parts under the host's limit for one file | Accepted |
 | [0512](0512-the-browser-window-starts-on-the-memory-it-is-granted.md) | The browser window starts on the memory it is granted | Proposed |
+| [0516](0516-a-slice-draws-as-many-layers-at-once-as-the-memory-left-holds.md) | A slice draws as many layers at once as the memory left holds | Proposed |
 | [0513](0513-fingers-reach-the-window-in-a-mouses-steps.md) | Fingers reach the window in a mouse's steps, and two of them move the view | Proposed |
 | [0514](0514-a-narrow-window-shows-one-card-at-a-time.md) | A narrow window shows one card at a time over the stage | Proposed |
 | [0288](0288-the-windows-binaries-carry-their-c-runtime-and-the-window-no-console.md) | The Windows binaries carry their C runtime, and the window opens no console | Accepted |

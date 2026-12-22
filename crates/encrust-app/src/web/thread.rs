@@ -5,6 +5,7 @@
 use std::cell::Cell;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Mutex, Once, OnceLock, PoisonError};
 
@@ -21,6 +22,10 @@ struct Queue {
 }
 
 static QUEUE: OnceLock<Queue> = OnceLock::new();
+
+/// Tasks left in the queue by workers lost before they took one. Unless a worker more is started
+/// for each, every later worker runs the task before its own and the last job never starts.
+static LEFT: AtomicU32 = AtomicU32::new(0);
 
 /// Where this module's JavaScript bindings are, which every worker imports to start.
 static BINDINGS: OnceLock<String> = OnceLock::new();
@@ -84,9 +89,13 @@ pub fn keep_worker_panics_from_the_window() {
     }));
 }
 
-/// What the page calls when a worker ended on a panic or a trap.
+/// What the page calls when a worker ended on a panic or a trap, or never came up; `took` says
+/// whether it had taken its task.
 #[wasm_bindgen(js_name = encrustThreadLost)]
-pub fn thread_lost() {
+pub fn thread_lost(took: bool) {
+    if !took {
+        LEFT.fetch_add(1, Ordering::Relaxed);
+    }
     crate::job::thread_lost();
     crate::web::repaint();
 }
@@ -178,7 +187,9 @@ fn start(task: Task) {
         return;
     };
     if queue.sender.send(task).is_ok() {
-        start_thread(bindings, wasm_bindgen::module(), wasm_bindgen::memory());
+        for _ in 0..=LEFT.swap(0, Ordering::Relaxed) {
+            start_thread(bindings, wasm_bindgen::module(), wasm_bindgen::memory());
+        }
     }
 }
 

@@ -48,6 +48,11 @@ fn cube_stl() -> String {
     text
 }
 
+/// Where a panel was drawn, `None` while it is away.
+pub(super) fn panel(harness: &Harness<'_, SlicerApp>, id: &str) -> Option<egui::Rect> {
+    egui::PanelState::load(&harness.ctx, egui::Id::new(id)).map(|state| state.outer_rect)
+}
+
 /// The window on the pictured machine and a resin, with one cube picked on the plate when
 /// `cube`.
 pub(super) fn app(cube: bool) -> SlicerApp {

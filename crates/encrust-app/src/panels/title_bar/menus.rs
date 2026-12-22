@@ -259,7 +259,7 @@ fn every_plate_items(ui: &mut egui::Ui, window: &mut Window) {
 }
 
 /// A file sliced before, sent as it is to the plate's printer; only where the printer in hand
-/// sends over the network, which a browser never does.
+/// sends over the network. A browser's File menu has no such row yet.
 #[cfg(not(target_arch = "wasm32"))]
 fn send_file_row(ui: &mut egui::Ui, window: &mut Window) {
     let Some((name, refused)) = crate::panels::send_file::offer(window.machine) else {

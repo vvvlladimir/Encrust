@@ -10,12 +10,14 @@ use super::{
 use super::{stage_notice, strip_frame, tool_rail};
 use crate::i18n::tr;
 use crate::panels::Window;
-use crate::ui::theme::layout::phone::{HALF, MODELS_LEAST_H, SHORT_H, TALL_LEAVES};
+use crate::ui::theme::layout::phone::{HALF, MODELS_LEAST_H, TALL_LEAVES};
 use crate::ui::theme::layout::stage_notice::FOOT_RISE;
 use crate::ui::{
-    GRIP_H, Inline, icon, inline_button, sheet_frame, sheet_grip, sheet_ground, theme,
+    GRIP_H, Inline, icon, inline_button, is_short, sheet_frame, sheet_grip, sheet_ground, theme,
 };
 
+/// The sheet's panel, and under the same id the height a finger has drawn it to.
+const SHEET: &str = "phone-sheet";
 /// How fast a finger leaves the sheet for a flick rather than a drag, points a second.
 const FLICK: f32 = 700.0;
 /// The share of the half sheet it is drawn under to be put away.
@@ -23,7 +25,7 @@ const AWAY: f32 = 0.6;
 
 /// Whether `stage` is too low for the layer strip to stand between the tools and the foot.
 pub(super) fn short(stage: Rect) -> bool {
-    stage.height() < SHORT_H
+    is_short(stage.height())
 }
 
 impl Window<'_> {
@@ -170,7 +172,7 @@ impl Window<'_> {
         let room = ui.available_height();
         let tall = (self.view.options.narrow).is_some_and(|narrow| narrow.tall);
         let sizes = Sizes::of(room);
-        let id = Id::new("phone-sheet");
+        let id = Id::new(SHEET);
         let drawn_to = ui.data(|data| data.get_temp::<f32>(id));
         let most = drawn_to.unwrap_or(match tall {
             true => sizes.tall,
@@ -217,7 +219,7 @@ impl Window<'_> {
     /// Follows the finger on the `grip`, and once it lifts leaves the sheet where it was
     /// heading.
     fn draw_sheet(&mut self, ui: &egui::Ui, grip: &egui::Response, height: f32, sizes: Sizes) {
-        let id = Id::new("phone-sheet");
+        let id = Id::new(SHEET);
         // A tap is a drag to the grip too, and moves nothing.
         if grip.dragged() && ui.input(|input| input.pointer.is_decidedly_dragging()) {
             let drawn = ui.data(|data| data.get_temp::<f32>(id)).unwrap_or(height);

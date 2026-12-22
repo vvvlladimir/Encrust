@@ -2,8 +2,7 @@ pub use core_engine::project::Array;
 use core_geometry::Scalar;
 
 use crate::i18n::tr;
-use crate::ui::theme::layout::phone::SHORT_H;
-use crate::ui::{icon, theme};
+use crate::ui::{icon, is_short, theme};
 
 /// What the window is doing with the plate: laying it out, or looking at the layers it
 /// will print. The layer strip's views switch it: the model alone is Prepare, the model
@@ -239,7 +238,7 @@ impl ViewOptions {
     /// Folds the cards as a `stage` of this size under the top bar needs them. A `tool` in use keeps its
     /// inspector out; one put out since the last frame takes the models card's place.
     pub fn fit(&mut self, stage: egui::Vec2, tool: Tool) {
-        let small = stage.x < theme::WIDE_W || stage.y < SHORT_H;
+        let small = stage.x < theme::WIDE_W || is_short(stage.y);
         match (&mut self.narrow, small) {
             (None, true) => {
                 self.narrow = Some(Narrow {
@@ -294,6 +293,7 @@ impl Default for ViewOptions {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::theme::layout::phone::SHORT_H;
 
     #[test]
     fn every_tool_has_its_own_glyph_and_name() {

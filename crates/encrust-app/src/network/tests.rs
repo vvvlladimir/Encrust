@@ -532,6 +532,26 @@ fn a_bound_printer_in_the_middle_of_a_print_holds_the_send_back() {
     assert_eq!(network.busy(), None);
 }
 
+/// BUG: a watch whose thread was lost in a browser showed the last it had heard for good.
+#[test]
+fn a_watch_whose_thread_is_gone_is_let_go_of() {
+    let mut network = Network {
+        printers: vec![a_printer("aa")],
+        hold: true,
+        ..Network::default()
+    };
+    listing(&mut network, Connection::Sdcp, &[("192.168.1.42", None)]);
+    network.hear("sdcp:aa", Reading::State(printing("dragon.goo")));
+    network.poll(&mut Status::default());
+    assert!(network.is_watching(), "its thread is still there");
+
+    let (_, silent) = crate::job::reports();
+    let watch = network.watches.get_mut("sdcp:aa").expect("just heard");
+    watch.reports = silent;
+    network.poll(&mut Status::default());
+    assert!(!network.is_watching(), "the next scan starts it again");
+}
+
 /// A plate bound to no machine goes to the first free one, past one printing; one bound to
 /// the printing machine waits for it.
 #[test]

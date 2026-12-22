@@ -98,11 +98,12 @@ pub use menu::{
 };
 pub use nav::{NAV_ROW_H, NavAside, nav_row};
 pub use over_stage::{
-    JobLine, NoticeReply, Stoppable, ZoomPress, job_notice, message_notice, notice_card, spinner,
-    two_line_button, zoom_bar,
+    JobLine, NoticeReply, Stoppable, ZoomPress, job_notice, message_notice, notice_card,
+    notice_card_beside, spinner, two_line_button, zoom_bar,
 };
 pub use phone::{
-    bar_button, bar_confirm, dialog_width, heading_button, layer_strip_w, on_phone, small_screen,
+    bar_button, bar_confirm, dialog_width, heading_button, is_short, layer_strip_w, on_phone,
+    small_screen,
 };
 pub use picker_line::{PICKER_ICON_SQUARE, PickerLine, eye_square, picker_foot, picker_line};
 pub use print_chip::{ChipPart, chip_text_w, paint_chip};

@@ -17,7 +17,7 @@ export function startThread(bindings, module, memory) {
     self.postMessage({ start: { bindings, module, memory } });
     return;
   }
-  const lost = async () => (await import(bindings)).encrustThreadLost();
+  const lost = async (took) => (await import(bindings)).encrustThreadLost(took);
   // An address of its own: WebKit takes a script it has just loaded from memory, and a worker
   // started so is outside the service worker, which offline is all that has the bindings.
   const script = new URL(`?${started++}`, import.meta.url);
@@ -31,11 +31,11 @@ export function startThread(bindings, module, memory) {
     } else if (data.call) {
       import(bindings).then((page) => page.encrustRunOnPage());
     } else if (data.lost) {
-      lost();
+      lost(data.lost.took);
     }
   };
-  // A worker whose script or module never came up.
-  worker.onerror = lost;
+  // A worker whose script never came up.
+  worker.onerror = () => lost(false);
   worker.postMessage({ bindings, module, memory });
 }
 
@@ -95,6 +95,7 @@ export async function shareFiles(files) {
 
 if (IN_WORKER) {
   self.onmessage = async ({ data }) => {
+    let took = false;
     try {
       const bindings = await import(data.bindings);
       const exports = bindings.initSync({
@@ -102,6 +103,7 @@ if (IN_WORKER) {
         memory: data.memory,
         thread_stack_size: STACK_BYTES,
       });
+      took = true;
       await bindings.encrustRunThread();
       // Hands the stack and thread-locals back to the shared allocator.
       exports.__wbindgen_thread_destroy();
@@ -109,7 +111,7 @@ if (IN_WORKER) {
       // A panic or a trap, such as memory running out: it drops nothing, so the window
       // would wait on this thread for good.
       console.error("encrust thread:", error);
-      self.postMessage({ lost: true });
+      self.postMessage({ lost: { took } });
     }
     close();
   };

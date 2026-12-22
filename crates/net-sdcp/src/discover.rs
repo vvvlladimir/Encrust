@@ -51,7 +51,13 @@ pub fn discover(_window: Duration) -> Result<Vec<Printer>, SdcpError> {
 /// Ask one printer by address over its control socket, the only way a page has.
 #[cfg(target_arch = "wasm32")]
 pub fn probe(address: IpAddr, window: Duration) -> Result<Option<Printer>, SdcpError> {
-    match crate::introduce(address, window) {
+    answered(crate::introduce(address, window))
+}
+
+/// A board that is not there is nobody found; any other failure is told.
+#[cfg(any(target_arch = "wasm32", test))]
+fn answered(introduced: Result<Printer, SdcpError>) -> Result<Option<Printer>, SdcpError> {
+    match introduced {
         Ok(printer) => Ok(Some(printer)),
         Err(SdcpError::NoAnswer { .. }) => Ok(None),
         Err(error) => Err(error),
@@ -251,6 +257,14 @@ mod tests {
 
     fn sender() -> IpAddr {
         IpAddr::from([10, 0, 0, 9])
+    }
+
+    #[test]
+    fn a_board_that_is_not_there_is_nobody_and_a_refusal_is_told() {
+        let silent = answered(Err(SdcpError::NoAnswer { address: sender() }));
+        assert!(matches!(silent, Ok(None)), "{silent:?}");
+        let refused = answered(Err(SdcpError::KeptOff));
+        assert!(matches!(refused, Err(SdcpError::KeptOff)), "{refused:?}");
     }
 
     #[test]

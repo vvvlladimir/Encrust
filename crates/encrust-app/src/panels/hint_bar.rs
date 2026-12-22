@@ -77,10 +77,7 @@ pub fn at_foot(ui: &egui::Ui, window: &mut Window, room: Rect) {
 /// `None` for a tool the pointer does nothing with in the viewport.
 fn pairs(window: &Window, keys: &Keys) -> Option<Vec<Hint>> {
     let click = |what: String| (keys.click.clone(), what);
-    let remove = |said: String| {
-        let key = keys.click_with(&keys.alt).named(tr!("touch-remove"));
-        (key.saying(said), tr!("hint-remove"))
-    };
+    let remove = |said: String| (keys.remove(said), tr!("hint-remove"));
     let tools = &window.tools;
     let pairs = match *window.tool {
         Tool::Measure => measure(window, keys),
@@ -119,36 +116,10 @@ fn pairs(window: &Window, keys: &Keys) -> Option<Vec<Hint>> {
             _ => return None,
         },
         Tool::Supports => supports(keys, !tools.supports.picked.is_empty()),
-        Tool::Paint => match tools.supports.placing {
-            Supports::Point => vec![
-                click(tr!("hint-supports-place")),
-                (
-                    keys.click_with(&keys.shift)
-                        .named(tr!("touch-line"))
-                        .saying(tr!("touch-line-said")),
-                    tr!("hint-supports-line"),
-                ),
-                remove(tr!("touch-remove-support")),
-            ],
-            Supports::Paint => with_surface(keys, brush(keys, tr!("hint-area-paint"))),
-            Supports::Block => with_surface(keys, brush(keys, tr!("hint-area-block"))),
-            Supports::Erase => with_surface(keys, vec![(keys.drag.clone(), tr!("hint-erase"))]),
-        },
-        Tool::Repair if tools.repair.mode == RepairMode::Faces => match tools.repair.picking {
-            Picking::Faces => with_surface(
-                keys,
-                vec![
-                    (keys.drag.clone(), tr!("hint-repair-faces")),
-                    (
-                        keys.drag_with(&keys.alt)
-                            .named(tr!("touch-let-go"))
-                            .saying(tr!("touch-let-go-said")),
-                        tr!("hint-let-go"),
-                    ),
-                ],
-            ),
-            Picking::Edges => vec![click(tr!("hint-repair-edge"))],
-        },
+        Tool::Paint => paint(keys, tools.supports.placing),
+        Tool::Repair if tools.repair.mode == RepairMode::Faces => {
+            repair(keys, tools.repair.picking)
+        }
         Tool::Cut => return cut(window, keys),
         _ => return None,
     };
@@ -165,10 +136,7 @@ fn moves(window: &Window, keys: &Keys) -> Option<Vec<Hint>> {
         pairs.push((several, tr!("touch-several-models")));
     }
     if !scene.selection().is_empty() {
-        let steps = keys
-            .drag_with(&keys.shift)
-            .named(tr!("touch-steps"))
-            .saying(tr!("touch-steps-said"));
+        let steps = keys.steps(tr!("touch-steps-said"));
         pairs.push((steps, tr!("hint-gizmo-steps")));
     }
     (!pairs.is_empty()).then_some(pairs)
@@ -195,13 +163,49 @@ fn supports(keys: &Keys, picked: bool) -> Vec<Hint> {
     ];
     if picked {
         pairs.push((
-            keys.drag_with(&keys.shift)
-                .named(tr!("touch-steps"))
-                .saying(tr!("touch-steps-supports")),
+            keys.steps(tr!("touch-steps-supports")),
             tr!("hint-supports-steps"),
         ));
     }
     pairs
+}
+
+/// The keys of putting supports down by hand and of painting where they go.
+fn paint(keys: &Keys, placing: Supports) -> Vec<Hint> {
+    match placing {
+        Supports::Point => vec![
+            (keys.click.clone(), tr!("hint-supports-place")),
+            (
+                keys.click_with(&keys.shift)
+                    .named(tr!("touch-line"))
+                    .saying(tr!("touch-line-said")),
+                tr!("hint-supports-line"),
+            ),
+            (keys.remove(tr!("touch-remove-support")), tr!("hint-remove")),
+        ],
+        Supports::Paint => with_surface(keys, brush(keys, tr!("hint-area-paint"))),
+        Supports::Block => with_surface(keys, brush(keys, tr!("hint-area-block"))),
+        Supports::Erase => with_surface(keys, vec![(keys.drag.clone(), tr!("hint-erase"))]),
+    }
+}
+
+/// Repair's keys while faces or edges are picked by hand.
+fn repair(keys: &Keys, picking: Picking) -> Vec<Hint> {
+    match picking {
+        Picking::Faces => with_surface(
+            keys,
+            vec![
+                (keys.drag.clone(), tr!("hint-repair-faces")),
+                (
+                    keys.drag_with(&keys.alt)
+                        .named(tr!("touch-let-go"))
+                        .saying(tr!("touch-let-go-said")),
+                    tr!("hint-let-go"),
+                ),
+            ],
+        ),
+        Picking::Edges => vec![(keys.click.clone(), tr!("hint-repair-edge"))],
+    }
 }
 
 /// The Cut tool's keys for its mode and what is in hand.
@@ -240,17 +244,9 @@ fn measure(window: &Window, keys: &Keys) -> Vec<Hint> {
     };
     let mut pairs = vec![(keys.click.clone(), first)];
     if measure.target == Target::Points && measure.snap != Snap::Free {
-        pairs.push((
-            keys.click_with(&keys.alt)
-                .named(tr!("touch-freely"))
-                .saying(tr!("touch-freely-said")),
-            tr!("hint-measure-freely"),
-        ));
+        pairs.push((keys.freely(), tr!("hint-measure-freely")));
     }
-    pairs.push((
-        keys.escape.clone().named(tr!("touch-clear")),
-        tr!("hint-clear"),
-    ));
+    pairs.push((keys.clear(), tr!("hint-clear")));
     pairs
 }
 
@@ -265,12 +261,7 @@ fn cut_line(window: &Window, keys: &Keys) -> Vec<Hint> {
     };
     let mut pairs = vec![(keys.click.clone(), next)];
     if cut.snap != Snap::Free {
-        pairs.push((
-            keys.click_with(&keys.alt)
-                .named(tr!("touch-freely"))
-                .saying(tr!("touch-freely-said")),
-            tr!("hint-cut-line-freely"),
-        ));
+        pairs.push((keys.freely(), tr!("hint-cut-line-freely")));
     }
     if line.is_empty() {
         return pairs;
@@ -289,10 +280,7 @@ fn cut_line(window: &Window, keys: &Keys) -> Vec<Hint> {
         keys.backspace.clone().named(tr!("touch-take-back")),
         tr!("hint-cut-line-take-back"),
     ));
-    pairs.push((
-        keys.escape.clone().named(tr!("touch-clear")),
-        tr!("hint-clear"),
-    ));
+    pairs.push((keys.clear(), tr!("hint-clear")));
     pairs
 }
 
@@ -303,9 +291,7 @@ fn cut_spots(keys: &Keys) -> Vec<Hint> {
         (keys.click.clone(), tr!("hint-cut-spot-add")),
         (keys.drag.clone(), tr!("hint-cut-spot-move")),
         (
-            keys.click_with(&keys.alt)
-                .named(tr!("touch-remove"))
-                .saying(tr!("touch-remove-fixing")),
+            keys.remove(tr!("touch-remove-fixing")),
             tr!("hint-cut-spot-remove"),
         ),
     ]
@@ -316,9 +302,7 @@ fn point_moves(keys: &Keys) -> [Hint; 2] {
     [
         (keys.drag.clone(), tr!("hint-cut-line-move")),
         (
-            keys.click_with(&keys.alt)
-                .named(tr!("touch-remove"))
-                .saying(tr!("touch-remove-point")),
+            keys.remove(tr!("touch-remove-point")),
             tr!("hint-cut-line-remove"),
         ),
     ]

@@ -6,6 +6,7 @@ pub mod access;
 pub mod edges;
 pub mod files;
 pub mod keys;
+pub mod memory;
 pub mod opfs;
 pub mod profiles;
 pub mod ready;

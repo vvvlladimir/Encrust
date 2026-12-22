@@ -6,13 +6,12 @@ use crate::panels::Window;
 use crate::pick::Shown;
 use crate::preview::Preview;
 use crate::shortcuts::{self, Action};
-use crate::ui::{icon, icon_button, icon_toggle, mode_column, small_screen, theme};
+use crate::ui::{icon, icon_button, icon_toggle, is_short, mode_column, small_screen, theme};
 use crate::workspace::{Mode, Section};
 
 mod playback;
 mod reading;
 mod track;
-use crate::ui::theme::layout::phone::SHORT_H;
 use crate::ui::theme::layout::section::GAP;
 pub use playback::{animate, animate_section};
 pub(crate) use playback::{height_range, play, step};
@@ -55,7 +54,7 @@ pub fn shown(window: &Window) -> Shown {
 /// The strip down the stage's right edge, in every view: view, cut, layer steps, the track
 /// and play. See `docs/decisions/0217`, `0221`.
 pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
-    let brief = ui.available_height() < SHORT_H || small_screen(ui.ctx());
+    let brief = is_short(ui.available_height()) || small_screen(ui.ctx());
     ui.with_layout(Layout::top_down(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.y = theme::ICON_GAP;
         ui.add_space(theme::TOOLBAR_PAD);

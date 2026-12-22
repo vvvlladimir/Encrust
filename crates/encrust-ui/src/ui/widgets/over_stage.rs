@@ -8,11 +8,13 @@ use crate::i18n::tr;
 use crate::ui::theme::layout::stage_notice::HEIGHT as NOTICE_H;
 use crate::ui::{icon, theme, theme::motion};
 
-/// What was pressed on a [`notice_card`].
+/// What was pressed on a [`notice_card`] or a [`notice_card_beside`].
 #[derive(Default)]
 pub struct NoticeReply {
     /// Its one action.
     pub acted: bool,
+    /// The glyph beside that action.
+    pub beside: bool,
     /// Its close square.
     pub closed: bool,
 }
@@ -28,6 +30,18 @@ pub fn notice_card(
     action: Option<&str>,
     close: Option<&str>,
 ) -> NoticeReply {
+    notice_card_beside(ui, (glyph, tint), (text, detail), action, None, close)
+}
+
+/// A [`notice_card`] with a second way to answer it `beside` its action: a glyph and its tooltip.
+pub fn notice_card_beside(
+    ui: &mut Ui,
+    (glyph, tint): (&str, egui::Color32),
+    (text, detail): (&str, Option<&str>),
+    action: Option<&str>,
+    beside: Option<(&str, &str)>,
+    close: Option<&str>,
+) -> NoticeReply {
     let mut reply = NoticeReply::default();
     notice_frame(ui, NOTICE_MIN_W, |ui| {
         ui.label(
@@ -38,6 +52,9 @@ pub fn notice_card(
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if let Some(close) = close {
                 reply.closed = icon_button(ui, icon::CANCEL, close).clicked();
+            }
+            if let Some((glyph, tooltip)) = beside {
+                reply.beside = icon_button(ui, glyph, tooltip).clicked();
             }
             if let Some(action) = action {
                 reply.acted = washed_button(ui, action).clicked();

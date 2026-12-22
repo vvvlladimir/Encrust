@@ -20,8 +20,12 @@ pub fn on_phone(ctx: &Context) -> bool {
 /// Whether the window is a phone's, upright or on its side.
 pub fn small_screen(ctx: &Context) -> bool {
     let screen = ctx.content_rect();
-    let low = screen.height() - theme::TOP_BAR_H < theme::layout::phone::SHORT_H;
-    on_phone(ctx) || low
+    on_phone(ctx) || is_short(screen.height() - theme::TOP_BAR_H)
+}
+
+/// Whether a stage `height` points tall is too low for its cards one over another.
+pub fn is_short(height: f32) -> bool {
+    height < theme::layout::phone::SHORT_H
 }
 
 /// How wide the layer strip's card is.

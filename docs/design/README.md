@@ -13,6 +13,7 @@ another**, that is an ADR and belongs in `docs/decisions/`.
 |---|---|
 | [mesh-repair.md](mesh-repair.md) | Welding, topology diagnostics, orientation |
 | [slicing.md](slicing.md) | Plane intersection, degenerate cases, contour stitching |
+| [slice-memory.md](slice-memory.md) | What a run holds at its peak, and how it is told beforehand |
 | [rasterisation.md](rasterisation.md) | Pixel mapping, fill rule, coverage anti-aliasing |
 | [viewport.md](viewport.md) | Plate coordinates, orbit camera, the wgpu frame, vertex layouts |
 | [viewport-levels.md](viewport-levels.md) | Lighter levels of a heavy model, what the card affords, a level going up |

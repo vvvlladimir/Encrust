@@ -2,12 +2,14 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::TryRecvError;
 
+use anyhow::{Result, anyhow};
 use core_analysis::Measured;
 use core_pipeline::Tolerance;
 use core_raster::RasterSettings;
 use core_slicer::{Solid, Windows};
 
 use crate::i18n::tr;
+use crate::job::free_bytes;
 use crate::job::pipeline::{measure_stack, thread_pool};
 use crate::job::reports::{Reports, reports};
 
@@ -42,12 +44,14 @@ impl MeasureJob {
         crate::job::spawn(move || {
             let measured = thread_pool(threads).and_then(|pool| {
                 pool.install(|| {
+                    let held = room_for(&solid, &windows, &settings, free_bytes())?;
                     measure_stack(
                         &solid,
                         &windows,
                         &settings,
                         &tolerance,
                         fold,
+                        held,
                         &worker_cancel,
                     )
                 })
@@ -79,6 +83,23 @@ impl MeasureJob {
             }
         }
     }
+}
+
+/// The most layers of the stack `free_bytes` holds at once, all where nothing limits it.
+fn room_for(
+    solid: &Solid,
+    windows: &Windows,
+    settings: &RasterSettings,
+    free_bytes: Option<u64>,
+) -> Result<usize> {
+    let Some(free_bytes) = free_bytes else {
+        return Ok(usize::MAX);
+    };
+    core_engine::layers_within(solid, windows, settings, free_bytes).map_err(|short| {
+        let needs = short.needs_bytes.div_ceil(1 << 20);
+        let free = short.free_bytes >> 20;
+        anyhow!(tr!("job-measure-short", needs = needs, free = free))
+    })
 }
 
 impl Drop for MeasureJob {
@@ -143,5 +164,19 @@ mod tests {
             measured.volume_mm3()
         );
         assert_eq!(measured.layer_count(), 20);
+    }
+
+    #[test]
+    fn a_stack_the_memory_left_would_not_hold_is_not_measured() {
+        let mesh = cube();
+        let settings = SliceSettings {
+            layer_height: 0.1,
+            samples: ONE_SAMPLE,
+        };
+        let windows = Windows::new(&mesh, settings, WINDOW_LAYERS).expect("a cube slices");
+        let room = |free| room_for(&mesh.clone().into(), &windows, &panel(), free);
+        assert_eq!(room(None).expect("nothing limits it"), usize::MAX);
+        assert!(room(Some(1 << 30)).expect("a cube fits a gigabyte") > 1);
+        assert!(room(Some(1_000)).is_err(), "nothing fits a kilobyte");
     }
 }

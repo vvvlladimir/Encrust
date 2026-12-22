@@ -11,6 +11,7 @@ use core_slicer::{LayerPlan, Solid, Windows};
 use crate::bake::bake;
 use crate::cut::cut;
 use crate::error::EngineError;
+use crate::memory::{Demand, Shortage};
 use crate::plate::Plate;
 use crate::preview::thumbnail;
 
@@ -114,6 +115,26 @@ impl Run {
         &self.job
     }
 
+    /// What writing the plate holds at its peak over the plate itself, bytes, with
+    /// `layers_at_once` drawn together.
+    pub fn peak_bytes(&self, layers_at_once: usize) -> u64 {
+        self.demand().peak_bytes(layers_at_once)
+    }
+
+    /// Draws no more layers at once than `free_bytes` holds. Where not even one fits, says what
+    /// one takes, and draws one at a time if written all the same.
+    pub fn fit(&mut self, free_bytes: u64) -> Result<(), Shortage> {
+        let fit = self
+            .demand()
+            .layers_within(free_bytes, self.raster_window.max(1));
+        self.raster_window = fit.unwrap_or(1);
+        fit.map(drop)
+    }
+
+    fn demand(&self) -> Demand {
+        Demand::of(&self.solid, &self.windows, &self.panel)
+    }
+
     /// Cuts, rasterises and writes the whole stack into `sink`, a window at a time. `name` is the
     /// file name without directory or extension; `None` means cancelled.
     pub fn write(
@@ -167,6 +188,7 @@ impl Run {
             panel,
             &Tolerance::of(&self.job.material),
             self.fold.clone(),
+            usize::MAX,
             observer,
         )?)
     }

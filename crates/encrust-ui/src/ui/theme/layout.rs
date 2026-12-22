@@ -74,11 +74,15 @@ pub mod plate_summary {
 pub mod prepare_row {
     /// The least width of the list of recipes.
     pub const MENU_LEAST_W: f32 = 240.0;
+    /// The least width the picker names its recipe in.
+    pub const NAMED_W: f32 = 90.0;
 }
 
 /// `panels/printer_card/history.rs`.
 pub mod printer_card_history {
     pub const TILE_GAP: f32 = 10.0;
+    /// The least of a tile, which says how many stand in a row.
+    pub const TILE_MIN_W: f32 = 170.0;
     pub const TILE_H: f32 = 60.0;
     pub const PICTURE: f32 = 44.0;
 }
@@ -193,6 +197,12 @@ pub mod settings_machines {
     pub const TAB_GAP: f32 = 18.0;
     /// Room between two zones offered in an empty list.
     pub const ZONE_GAP: f32 = 12.0;
+}
+
+/// `panels/settings/machines/library.rs`.
+pub mod settings_machines_library {
+    /// The least of a brand's card, which says how many stand side by side.
+    pub const CARD_MIN_W: f32 = 150.0;
 }
 
 /// `panels/settings/machines/resins.rs`.

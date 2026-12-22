@@ -5,7 +5,9 @@ use egui_kittest::Harness;
 use crate::i18n::tr;
 use crate::panels::message_words;
 use crate::status::{Change, Reading, Status};
-use crate::ui::{JobLine, Stoppable, icon, job_notice, message_notice, notice_card, theme};
+use crate::ui::{
+    JobLine, Stoppable, icon, job_notice, message_notice, notice_card, notice_card_beside, theme,
+};
 
 /// A job counting, one that cannot, one stopping and one with no Cancel; a warning, a
 /// failure and an offer; a message, its readings, and a failure put away by hand.
@@ -13,7 +15,7 @@ use crate::ui::{JobLine, Stoppable, icon, job_notice, message_notice, notice_car
 fn every_kind_of_notice() {
     let mut themed = false;
     let mut harness = Harness::builder()
-        .with_size(egui::vec2(980.0, 420.0))
+        .with_size(egui::vec2(980.0, 470.0))
         .wgpu()
         .build_ui(move |ui| {
             if !themed {
@@ -78,6 +80,38 @@ fn jobs(column: &mut Column) {
     }
 }
 
+/// The card of a file made in a browser on a touch screen.
+fn ready_to_share(column: &mut Column) {
+    column.card(|ui| {
+        notice_card_beside(
+            ui,
+            (icon::EXPORT, theme::colors().ok),
+            (
+                &tr!("notice-ready-one", name = "Dragon bust.goo"),
+                Some(&tr!("notice-ready-how")),
+            ),
+            Some(&tr!("notice-ready-share")),
+            Some((icon::SLICE_TO_FILE, &tr!("notice-ready-download"))),
+            Some(&tr!("notice-ready-put-away")),
+        )
+    });
+}
+
+/// The card of a slice the memory left would not hold.
+fn short_of_memory(column: &mut Column) {
+    column.card(|ui| {
+        notice_card(
+            ui,
+            icon::WARNING,
+            theme::colors().warn,
+            &tr!("notice-slice-short"),
+            Some(&tr!("notice-slice-short-by", needs = 1240, free = 612)),
+            Some(&tr!("notice-slice-anyway")),
+            Some(&tr!("notice-put-away")),
+        )
+    });
+}
+
 fn notices(column: &mut Column) {
     let colors = theme::colors();
     column.card(|ui| {
@@ -91,6 +125,7 @@ fn notices(column: &mut Column) {
             Some(&tr!("notice-keep-as-is")),
         )
     });
+    short_of_memory(column);
     column.card(|ui| {
         notice_card(
             ui,
@@ -117,6 +152,7 @@ fn notices(column: &mut Column) {
             Some(&tr!("notice-prepare-end")),
         )
     });
+    ready_to_share(column);
     let readings =
         [("12.4 ml", Change::Better), ("1 h 02 m", Change::Worse)].map(|(text, change)| Reading {
             text: text.to_owned(),

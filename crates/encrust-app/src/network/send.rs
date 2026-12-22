@@ -211,11 +211,8 @@ impl Network {
     /// Drains the scan and the errand into the stage notice. Returns whether either is
     /// still running, which is what tells the window to keep repainting.
     pub fn poll(&mut self, status: &mut Status) -> bool {
-        for watch in self.watches.values_mut() {
-            while let Ok(reading) = watch.reports.try_recv() {
-                watch.last = Some(reading);
-            }
-        }
+        // One whose thread is gone is started again by the next scan.
+        self.watches.retain(|_, watch| watch.listen());
         let extras = &mut self.extras;
         self.out
             .retain(|out| !out.take(extras.entry(out.key.clone()).or_default()));

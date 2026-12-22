@@ -2547,6 +2547,7 @@ notice-ready-several =
     }
 notice-ready-how = Сохраните или отправьте в другое приложение
 notice-ready-share = Поделиться
+notice-ready-download = Скачать
 notice-ready-put-away = Скрыть, не сохраняя
 notice-cut-plain =
     { $count ->
@@ -2560,6 +2561,9 @@ notice-cut-plain-which =
        *[other] Разрезы { $cuts }: измените или отключите соединения либо сдвиньте разрезы
     }
 notice-cut-anyway = Всё равно разрезать
+notice-slice-short = Нарезке может не хватить памяти
+notice-slice-short-by = Нужно ≈ { $needs } МБ, свободно { $free } МБ
+notice-slice-anyway = Всё равно нарезать
 notice-recover = Прошлый сеанс прервался без сохранения
 notice-recover-when = Скопировано { $when }
 notice-recover-of = { $name }, скопировано { $when }
@@ -3039,6 +3043,7 @@ import-stage = { $stage } { $name }
 
 ## job/measure.rs
 
+job-measure-short = Не хватает памяти, чтобы измерить платформу: нужно около { $needs } МБ, свободно { $free } МБ
 job-thread-stopped-measuring = поток измерения остановился, не закончив
 
 ## job/orient.rs

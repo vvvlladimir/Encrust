@@ -2540,6 +2540,8 @@ notice-ready-several = { $count ->
 notice-ready-how = Save it or send it to another app
 # Opens the system's share sheet.
 notice-ready-share = Share
+# Beside Share: saves the file on the device through the browser.
+notice-ready-download = Download
 notice-ready-put-away = Put away without saving
 # A cut into parts was asked for, but some of its cuts would be made with no joint.
 notice-cut-plain = { $count ->
@@ -2553,6 +2555,12 @@ notice-cut-plain-which = { $count ->
 }
 # Makes the cut into parts though those cuts get no joint.
 notice-cut-anyway = Cut anyway
+# A slice was held back: what the browser lets Encrust use would not hold it.
+notice-slice-short = Slicing may run out of memory
+# Both are megabytes: what the slice takes, and what is left.
+notice-slice-short-by = Needs about { $needs } MB, { $free } MB free
+# Slices the plate though the memory may run out.
+notice-slice-anyway = Slice anyway
 # Over a copy of a plate Encrust kept while it was not saved, from a run that ended without closing.
 notice-recover = The last run ended without saving
 notice-recover-when = Copied { $when }
@@ -3022,6 +3030,8 @@ import-stage = { $stage } { $name }
 
 ## job/measure.rs
 
+# Both are megabytes: what measuring the plate takes in a browser, and what is left.
+job-measure-short = Not enough memory to measure this plate: needs about { $needs } MB, { $free } MB free
 job-thread-stopped-measuring = the measuring thread stopped without finishing
 
 ## job/orient.rs

@@ -268,16 +268,20 @@ pub(crate) fn create_sink(path: &Path) -> Result<BufferedSink<File>, PipelineErr
 }
 
 /// Measures what the stack cures without writing it anywhere, so a preview can say what
-/// the print takes. As in `write`, no stack is ever held whole.
+/// the print takes. As in `write`, no stack is ever held whole: at most `held` layers are.
 pub fn measure(
     source: &dyn Source,
     windows: &Windows,
     settings: &RasterSettings,
     tolerance: &Tolerance,
     mut fold: Measured,
+    held: usize,
     observer: &mut dyn Observer,
 ) -> Result<Option<Measured>, PipelineError> {
-    let group = rayon::current_num_threads().max(1) * MEASURE_GROUP_PER_THREAD;
+    // One group folds while the next is drawn, so two are held.
+    let group = (rayon::current_num_threads().max(1) * MEASURE_GROUP_PER_THREAD)
+        .min(held / 2)
+        .max(1);
     let plan = windows.plan();
     let mut cancelled = false;
     let mut waiting = Vec::new();

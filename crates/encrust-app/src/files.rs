@@ -382,6 +382,12 @@ pub fn share_ready() {
     crate::web::ready::share();
 }
 
+/// Downloads the files that are [`ready`], for a device whose sheet has no way to save them.
+pub fn download_ready() {
+    #[cfg(target_arch = "wasm32")]
+    crate::web::ready::download();
+}
+
 /// Lets go of the files that are [`ready`], unshared.
 pub fn put_ready_away() {
     #[cfg(target_arch = "wasm32")]

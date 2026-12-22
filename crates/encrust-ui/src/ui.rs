@@ -34,13 +34,14 @@ pub use widgets::{
     hover_mix, icon_button, icon_toggle, inline_button, inset, is_renaming, issue_card, issue_line,
     issue_lines, issue_list, issue_row, job_notice, limit_verdict, limited_pair_row, limited_row,
     list, list_row, message_notice, meta, mode_column, mode_group, nested, notice, notice_card,
-    notice_go, number_field, number_row, numbered_square, offered_row, page_trail, pair_head,
-    palette_dialog, picker_row, picture_square, primary_button, primary_with_companion,
-    progress_bar, progress_bar_of, quiet_button, quiet_square, rail_button, readings, rename_box,
-    row_name, search_button, secondary_button, section, section_with_action, section_with_actions,
-    section_with_switch, spinner, split_primary, start_rename, subheading, subheading_with_switch,
-    summary_button, swatch, switch, switch_with_toggle, text_area, text_block, text_box, text_row,
-    toggle_button, tone, unit_field, vertical_hairline, zone_button,
+    notice_card_beside, notice_go, number_field, number_row, numbered_square, offered_row,
+    page_trail, pair_head, palette_dialog, picker_row, picture_square, primary_button,
+    primary_with_companion, progress_bar, progress_bar_of, quiet_button, quiet_square, rail_button,
+    readings, rename_box, row_name, search_button, secondary_button, section, section_with_action,
+    section_with_actions, section_with_switch, spinner, split_primary, start_rename, subheading,
+    subheading_with_switch, summary_button, swatch, switch, switch_with_toggle, text_area,
+    text_block, text_box, text_row, toggle_button, tone, unit_field, vertical_hairline,
+    zone_button,
 };
 pub use widgets::{ChainAction, ChainStep, chain_drop_mark, chain_ghost, chain_seam, chain_step};
 pub use widgets::{ChipPart, chip_text_w, name_line, paint_chip, row_mark};
@@ -82,5 +83,6 @@ pub use widgets::{
     status_dot, tool_title, verdict_card,
 };
 pub use widgets::{
-    bar_button, bar_confirm, dialog_width, heading_button, layer_strip_w, on_phone, small_screen,
+    bar_button, bar_confirm, dialog_width, heading_button, is_short, layer_strip_w, on_phone,
+    small_screen,
 };

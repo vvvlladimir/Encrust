@@ -26,8 +26,8 @@ crate; an edge it does not draw is forbidden, and `cargo xtask arch` checks it.
 
 - A sliced-file format is a `format-*` crate on `core-format` alone, plus its container's
   crate if the container is foreign (ADR 0148).
-- A printer protocol is a `net-*` crate taking a finished file's path and depending on nothing
-  here, not even another `net-*` (ADR 0136); what two share is an enum in `encrust-app` (0153).
+- A printer protocol is a `net-*` crate taking a finished file, by path or bytes, and depending on
+  nothing here, not even another `net-*` (ADR 0136, 0515); what two share is in `printer-link`.
 - `core-pipeline` spans core layers only to write a cut stack into a sink, `core-engine` only
   to run a plate to that call and hold `.encrust`; neither takes what two callers happen to
   share (ADR 0127, 0174).

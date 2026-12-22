@@ -72,14 +72,17 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
 - **Memory.** The page makes the shared memory and hands it to the module, at a
   limit of 4 GiB. Refused, it goes once through `fresh.html`, which `sw.js` answers and which
   gives the tab a new process, then takes the first of 4, 2, 1 and 0.5 GiB it is granted
-  (ADR 0512).
+  (ADR 0512). The window is told the limit and counts what is in use (`web/memory.rs`), so a
+  slice draws no more layers at once than fit, and one that would not fit is held back behind
+  a notice; the background check keeps to the same room (ADR 0516, [slice-memory.md](slice-memory.md)).
 - **Starting.** The page names the stage it is in: *Loading* the module, *Preparing* it, which
   is compiling, and *Starting the graphics*, which is the GPU and the window. A stage that
   stands for 10 s offers a reload.
 - **A thread that dies.** A panic, or a trap such as memory running out, drops nothing in
   wasm, so a job's channel stays open and nobody hears of it. The worker tells the page, which
   counts the thread as lost, and every job running then ends as failed (`job/reports.rs`),
-  since any of them may be waiting on it. The window goes on, on one thread fewer and without
+  since any of them may be waiting on it. One lost before it took its task leaves that in the
+  queue, so the next start brings a worker more for it. The window goes on, on one thread fewer and without
   the memory that thread held, and asks for the project to be saved and the page reloaded. A
   trap on the page's own thread leaves no window: the page says so in its place.
 - **Never block the page's thread.** No contended lock, no blocking `recv`, no parallel
@@ -95,8 +98,8 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
   private storage, such as a private window, gets it written in memory.
 - **Sharing.** Where the main pointer is a finger and `navigator.canShare` takes the file, it
   waits on a card at the stage's foot instead of downloading (`web/ready.rs`): the browser
-  opens the system's sheet only from inside a press. Its entry stays taken until it is shared
-  or put away. A sheet closed keeps the card; a share refused downloads the file.
+  opens the system's sheet only from inside a press. Its entry stays taken until it is
+  shared, downloaded from the card or put away. A sheet closed keeps the card; a share refused downloads the file.
 - **Printers.** A worker's errand blocks as at the desk, while the page's thread holds its
   WebSocket and makes its requests: a worker's `fetch` to the local network is refused, and a
   blocked worker hears no events (`carrier/browser.rs` in `net-sdcp`, `run_on_page` in

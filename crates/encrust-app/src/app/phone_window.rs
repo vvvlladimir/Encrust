@@ -5,7 +5,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
 use super::SlicerApp;
-use super::states::{SETTLE_FRAMES, app, area, drawn, with_nothing};
+use super::states::{SETTLE_FRAMES, app, area, drawn, panel, with_nothing};
 use crate::i18n::tr;
 use crate::shortcuts::{Action, act};
 use crate::ui::window_frame::Pane;
@@ -23,11 +23,6 @@ fn phone(size: egui::Vec2) -> Harness<'static, SlicerApp> {
 fn pick(harness: &mut Harness<'_, SlicerApp>, tool: Tool) {
     act(&mut harness.state_mut().window(), Action::Pick(tool));
     harness.run_steps(SETTLE_FRAMES);
-}
-
-/// Where a panel or a card was drawn, `None` while it is away.
-fn panel(harness: &Harness<'_, SlicerApp>, id: &str) -> Option<Rect> {
-    egui::PanelState::load(&harness.ctx, egui::Id::new(id)).map(|state| state.outer_rect)
 }
 
 /// A finger down at `from`, slowly to `to`, held there and lifted.

@@ -2,6 +2,7 @@ use core_engine::Cutting;
 
 use super::*;
 use crate::preview::tests::{preview_with_stack, scene_with_a_model, settings};
+use crate::status::Status;
 
 #[test]
 fn a_quick_check_waits_for_the_plate_to_stand_still() {
@@ -85,4 +86,27 @@ fn a_quick_check_reads_every_layer_on_the_coarser_panel() {
         preview.measured(&settings(), fold).is_none(),
         "the full check is still to come"
     );
+}
+
+#[test]
+fn a_check_that_failed_is_not_started_again_for_the_same_plate() {
+    let mut preview = preview_with_stack(4);
+    let fold = Fold::default();
+    let unreadable = RasterSettings {
+        width_px: 0,
+        ..settings()
+    };
+    let mut status = Status::Idle;
+    preview.measure_quick(&unreadable, fold);
+    preview.measure(&unreadable, fold);
+    while preview.poll_quick() || preview.poll(&mut status) {
+        std::thread::yield_now();
+    }
+    assert!(status.is_error(), "the full one says why: {status:?}");
+
+    preview.measure_quick(&unreadable, fold);
+    preview.measure(&unreadable, fold);
+    assert!(!preview.poll_quick() && !preview.is_measuring());
+    preview.measure(&settings(), fold);
+    assert!(preview.is_measuring(), "another panel is measured");
 }

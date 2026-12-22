@@ -128,4 +128,27 @@ impl Keys {
         };
         Key::new(face, By::Held(*held))
     }
+
+    /// The click that takes away what is under it, its chip saying `said`.
+    pub(super) fn remove(&self, said: String) -> Key {
+        let key = self.click_with(&self.alt).named(tr!("touch-remove"));
+        key.saying(said)
+    }
+
+    /// The click that lands where it is, off the snap.
+    pub(super) fn freely(&self) -> Key {
+        let key = self.click_with(&self.alt).named(tr!("touch-freely"));
+        key.saying(tr!("touch-freely-said"))
+    }
+
+    /// The drag that goes in steps, its chip saying `said`.
+    pub(super) fn steps(&self, said: String) -> Key {
+        let key = self.drag_with(&self.shift).named(tr!("touch-steps"));
+        key.saying(said)
+    }
+
+    /// The key that starts the tool's work again.
+    pub(super) fn clear(&self) -> Key {
+        self.escape.clone().named(tr!("touch-clear"))
+    }
 }

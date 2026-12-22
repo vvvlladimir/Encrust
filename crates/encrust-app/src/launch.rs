@@ -31,12 +31,15 @@ pub fn run(initial_model: Option<&std::path::Path>) -> anyhow::Result<()> {
 }
 
 /// Opens the window on `canvas`. `bindings` is the URL of the module's JavaScript, which
-/// every worker the window starts imports again; see ADR 0181.
+/// every worker the window starts imports again, and `heap_bytes` what the page's memory leaves
+/// the heap; see ADRs 0181 and 0516.
 #[cfg(target_arch = "wasm32")]
 pub async fn run_web(
     canvas: web_sys::HtmlCanvasElement,
     bindings: String,
+    heap_bytes: u64,
 ) -> Result<(), wasm_bindgen::JsValue> {
+    crate::web::memory::init(heap_bytes);
     crate::web::thread::init(bindings);
     crate::web::access::init();
     crate::web::files::sweep_to_send();

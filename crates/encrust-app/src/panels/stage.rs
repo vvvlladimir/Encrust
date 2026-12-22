@@ -18,17 +18,7 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, clear: Rect, row: Option<Rect>
     let strip_w = layer_strip_w(ui.ctx());
 
     if *window.mode == Mode::Preview && window.view.options.mask_only {
-        window.view.held = egui::Modifiers::NONE;
-        ui.painter()
-            .rect_filled(ground, 0.0, theme::colors().sunken);
-        mask(
-            ui,
-            window,
-            ground,
-            to_strip(stage, clear, (clear.left(), strip_w)),
-        );
-        stage_notice::ui(ui, window, clear, middle(stage, strip_w));
-        return;
+        return mask_alone(ui, window, ground, clear);
     }
 
     let seen = match *window.mode {
@@ -40,61 +30,111 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, clear: Rect, row: Option<Rect>
             viewport_panel::ui(ui, window)
         })
         .inner;
-    let narrow = window.view.options.narrow.is_some();
-    // A phone's sheet has the layer strip's room and the view tools' under it, and beside the
-    // card out on a low stage there is none for them either.
-    let sheet = window.sheet_out();
-    let short = narrow && phone::short(stage) && !sheet;
-    let no_tools = sheet || short && window.card_out();
-    // The view tools and the notices keep to the whole room, the mask's half too, and in a
-    // narrow window stay put under the models card.
-    let room = match narrow {
-        true if !sheet => clear.with_max_x(strip_left(stage, strip_w).max(clear.left())),
-        _ => clear,
-    };
-    // A low stage has the view tools beside the row, its button not over them.
-    let room = match short {
-        true => room.with_min_y(stage.top() + theme::FLOAT_GAP),
-        false => room,
-    };
-    let mut clear = clear.intersect(viewport);
-    if short && !no_tools {
-        let tools_w = view_column::size(ui.ctx()).x + theme::FLOAT_GAP;
-        clear.max.x = (room.right() - tools_w)
-            .min(clear.right())
-            .max(clear.left());
-    }
+    let fold = Fold::of(window, stage);
+    let room = fold.tools_room(stage, clear, strip_w);
+    let clear = fold.clear_of_tools(ui.ctx(), clear.intersect(viewport), room);
     let cube = view_cube::ui(ui, window, cube_corner(clear, row), clear);
     let at_foot = by_fingers() && small_screen(ui.ctx());
     if !at_foot {
         hints_on_top(ui, window, (clear, row), cube.left() - theme::FLOAT_GAP);
     }
-    let tools_left = match no_tools {
+    let tools_left = match fold.no_tools {
         true => room.right() + theme::FLOAT_GAP,
         false => view_column::ui(ui, window, room).left(),
     };
-    // A narrow window's tool card ends above the notices, so they have the foot to themselves.
-    // The gap over a low stage's foot is all a notice keeps from it.
-    let room = match short {
-        true => room.with_max_y(room.bottom() + FOOT_RISE),
-        false => room,
-    };
-    let edge = stage.left() + theme::FLOAT_GAP;
-    let foot_left = match narrow {
-        true if short => window.short_notices_left(ui.ctx(), room, edge),
-        true => edge,
-        false => room.left(),
-    };
-    let foot_right = (tools_left - theme::FLOAT_GAP).max(foot_left);
-    let beside = room.with_min_x(foot_left).with_max_x(foot_right);
-    let centre = match sheet {
+    let beside = notices_room(ui.ctx(), window, fold, (stage, room), tools_left);
+    let centre = match fold.sheet {
         true => stage.center().x,
         false => middle(stage, strip_w),
     };
     if at_foot {
-        hints_at_foot(ui, window, beside, short);
+        hints_at_foot(ui, window, beside, fold.short);
     }
     stage_notice::ui(ui, window, beside, centre);
+}
+
+/// The stage given to the mask whole, with the notices over it.
+fn mask_alone(ui: &mut egui::Ui, window: &mut Window, ground: Rect, clear: Rect) {
+    let stage = clear_of_notch(ui.ctx(), ground);
+    let strip_w = layer_strip_w(ui.ctx());
+    window.view.held = egui::Modifiers::NONE;
+    ui.painter()
+        .rect_filled(ground, 0.0, theme::colors().sunken);
+    let caption = to_strip(stage, clear, clear.left(), strip_w);
+    mask(ui, window, ground, caption);
+    stage_notice::ui(ui, window, clear, middle(stage, strip_w));
+}
+
+/// How the window's size and the card out fold what stands over the stage (ADR 0514).
+#[derive(Clone, Copy)]
+struct Fold {
+    narrow: bool,
+    /// A phone's sheet is out, over the layer strip's room and the view tools'.
+    sheet: bool,
+    /// The stage is too low for its cards one over another.
+    short: bool,
+    /// The view tools have no room: under the sheet, or beside the card out on a low stage.
+    no_tools: bool,
+}
+
+impl Fold {
+    fn of(window: &Window, stage: Rect) -> Self {
+        let narrow = window.view.options.narrow.is_some();
+        let sheet = window.sheet_out();
+        let short = narrow && phone::short(stage) && !sheet;
+        Self {
+            narrow,
+            sheet,
+            short,
+            no_tools: sheet || short && window.card_out(),
+        }
+    }
+
+    /// The view tools' and the notices' room: all of `clear`, the mask's half too, in a narrow
+    /// window under the models card, and on a low stage beside the tool row.
+    fn tools_room(self, stage: Rect, clear: Rect, strip_w: f32) -> Rect {
+        let mut room = clear;
+        if self.narrow && !self.sheet {
+            room.max.x = strip_left(stage, strip_w).max(clear.left());
+        }
+        if self.short {
+            room.min.y = stage.top() + theme::FLOAT_GAP;
+        }
+        room
+    }
+
+    /// `clear` without the view tools, which on a low stage stand beside the cube.
+    fn clear_of_tools(self, ctx: &egui::Context, mut clear: Rect, room: Rect) -> Rect {
+        if self.short && !self.no_tools {
+            let tools_w = view_column::size(ctx).x + theme::FLOAT_GAP;
+            let right = (room.right() - tools_w).min(clear.right());
+            clear.max.x = right.max(clear.left());
+        }
+        clear
+    }
+}
+
+/// The notices' part of `room`, left of the view tools. A narrow window's tool card ends above
+/// them, so they have the foot to themselves; on a low stage they keep only its gap from it.
+fn notices_room(
+    ctx: &egui::Context,
+    window: &Window,
+    fold: Fold,
+    (stage, room): (Rect, Rect),
+    tools_left: f32,
+) -> Rect {
+    let room = match fold.short {
+        true => room.with_max_y(room.bottom() + FOOT_RISE),
+        false => room,
+    };
+    let edge = stage.left() + theme::FLOAT_GAP;
+    let left = match fold.narrow {
+        true if fold.short => window.short_notices_left(ctx, room, edge),
+        true => edge,
+        false => room.left(),
+    };
+    let right = (tools_left - theme::FLOAT_GAP).max(left);
+    room.with_min_x(left).with_max_x(right)
 }
 
 /// The hint bar at the top of `clear`, under the tool `row` and left of `cube_left`.
@@ -133,7 +173,7 @@ fn beside_mask(ui: &mut egui::Ui, window: &mut Window, ground: Rect, clear: Rect
     let pane = ground.with_min_x(middle);
     ui.painter().rect_filled(pane, 0.0, theme::colors().sunken);
     let strip_w = layer_strip_w(ui.ctx());
-    mask(ui, window, pane, to_strip(stage, clear, (middle, strip_w)));
+    mask(ui, window, pane, to_strip(stage, clear, middle, strip_w));
     divider(ui, window, stage, clear, middle);
     ground.with_max_x(middle)
 }
@@ -172,7 +212,7 @@ fn cube_corner(clear: Rect, row: Option<Rect>) -> Pos2 {
 
 /// The mask's room over the stage from `left`: the plate's card stands on the foot, so over
 /// it the room runs to the layer strip.
-fn to_strip(stage: Rect, clear: Rect, (left, strip_w): (f32, f32)) -> Rect {
+fn to_strip(stage: Rect, clear: Rect, left: f32, strip_w: f32) -> Rect {
     Rect::from_x_y_ranges(left..=strip_left(stage, strip_w), clear.y_range())
 }
 

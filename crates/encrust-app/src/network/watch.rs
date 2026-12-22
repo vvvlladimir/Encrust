@@ -1,11 +1,12 @@
 use super::reach::Trouble;
 use super::{Errand, Picture};
 use super::{Network, RESCAN_S, WATCH_PERIOD};
+use crate::job::{Reports, reports};
 use printer_link::{State, Wire};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::TryRecvError;
 
 /// The last thing a watched printer said, or why it said nothing.
 #[derive(Debug, Clone, PartialEq)]
@@ -18,13 +19,13 @@ pub enum Reading {
 pub(super) struct Watch {
     pub(super) wire: Wire,
     pub(super) stop: Arc<AtomicBool>,
-    pub(super) reports: Receiver<Reading>,
+    pub(super) reports: Reports<Reading>,
     pub(super) last: Option<Reading>,
 }
 
 impl Watch {
     pub(super) fn spawn(wire: Wire) -> Self {
-        let (sender, reports) = mpsc::channel();
+        let (sender, reports) = reports();
         let stop = Arc::new(AtomicBool::new(false));
         let (flag, watched) = (Arc::clone(&stop), wire.clone());
         crate::job::spawn(move || {
@@ -45,6 +46,18 @@ impl Watch {
             stop,
             reports,
             last: None,
+        }
+    }
+
+    /// Takes in what the printer has said since the last frame. Answers whether its thread is
+    /// still there: what a watch without one said last would be shown for good.
+    pub(super) fn listen(&mut self) -> bool {
+        loop {
+            match self.reports.try_recv() {
+                Ok(reading) => self.last = Some(reading),
+                Err(TryRecvError::Empty) => return true,
+                Err(TryRecvError::Disconnected) => return false,
+            }
         }
     }
 }
@@ -142,7 +155,9 @@ impl Network {
     /// What a watch hears, put straight into the window as if its thread had said it.
     #[cfg(test)]
     pub(crate) fn hear(&mut self, key: &str, reading: Reading) {
-        let (_, reports) = mpsc::channel();
+        let (sender, reports) = reports();
+        // The thread it stands for is still there.
+        std::mem::forget(sender);
         let wire = self
             .targets()
             .into_iter()

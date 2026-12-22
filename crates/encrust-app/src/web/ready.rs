@@ -72,14 +72,21 @@ pub fn share() {
             Ok(went) if went.is_truthy() => {}
             Ok(_) => READY.with_borrow_mut(|ready| ready.put_back(files)),
             // A browser that will not share them after all still has them to download.
-            Err(_) => {
-                for (name, ready) in &files {
-                    download_file(name, &ready.file);
-                }
-            }
+            Err(_) => download_all(&files),
         }
         crate::web::repaint();
     });
+}
+
+/// Downloads every file waiting.
+pub fn download() {
+    download_all(&READY.with_borrow_mut(Waiting::take));
+}
+
+fn download_all(files: &[(String, Ready)]) {
+    for (name, ready) in files {
+        download_file(name, &ready.file);
+    }
 }
 
 /// Lets go of the files waiting, unshared.

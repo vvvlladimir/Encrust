@@ -1,6 +1,5 @@
-//! The page's side of it. An errand runs on a worker, which may block but hears no events and
-//! whose `fetch` the browser refuses, so the page's thread owns every socket and request and
-//! answers over a channel. See docs/design/web-build.md.
+//! The page's side of it: its thread owns every socket and request and answers a worker's
+//! errand over a channel. See docs/design/web-build.md, Printers.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -16,7 +15,7 @@ use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{AbortSignal, MessageEvent, PermissionState, PermissionStatus, WebSocket};
 use web_time::Instant;
 
-use super::{PORT, Posted};
+use super::{PORT, Posted, unopened};
 use crate::access::Access;
 use crate::error::SdcpError;
 
@@ -108,8 +107,8 @@ impl Socket {
                 Next::Got(Heard::Opened) => return Ok(socket),
                 Next::Got(Heard::Asking) => deadline = Instant::now() + ANSWER_WINDOW,
                 Next::Got(Heard::Text(_)) => {}
-                Next::Got(Heard::Closed(Access::Denied)) => return Err(SdcpError::KeptOff),
-                Next::Got(Heard::Closed(_)) | Next::Late | Next::Lost => {
+                Next::Got(Heard::Closed(access)) => return Err(unopened(address, access)),
+                Next::Late | Next::Lost => {
                     return Err(SdcpError::NoAnswer { address });
                 }
             }

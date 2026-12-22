@@ -442,6 +442,7 @@ fn a_panel_that_cannot_be_drawn_names_the_layer_it_failed_on() {
         &raster,
         &Tolerance::default(),
         Measured::new(0),
+        usize::MAX,
         &mut (),
     )
     .expect_err("a panel with no pixels draws no mask");

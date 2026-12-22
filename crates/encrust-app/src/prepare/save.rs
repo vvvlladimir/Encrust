@@ -60,7 +60,10 @@ impl Saving {
                 return None;
             }
             let wrote = slicing.wrote() == Some(self.path.as_path());
-            let said = machine.status.clone();
+            let said = match slicing.held_back() {
+                Some(held) => Status::Error(held.told()),
+                None => machine.status.clone(),
+            };
             return Some(if wrote {
                 Ended::Landed(said)
             } else {

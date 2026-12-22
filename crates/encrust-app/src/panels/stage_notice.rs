@@ -2,6 +2,7 @@ mod jobs;
 mod plain_joints;
 mod ready;
 mod recovered;
+mod short_memory;
 mod tool_jobs;
 
 use egui::{Align2, Id, Rect, RichText, pos2, vec2};
@@ -43,6 +44,7 @@ pub fn ui(ui: &egui::Ui, window: &mut Window, room: Rect, middle: f32) {
     broken(&mut stack, window);
     unreadable(&mut stack, window);
     plain_joints::plain_joints(&mut stack, window);
+    short_memory::short_memory(&mut stack, window);
     jobs::jobs(&mut stack, window);
     let shown = stack.jobs > 0;
     let height = room.bottom() - stack.bottom;
@@ -195,6 +197,7 @@ fn broken(stack: &mut Stack, window: &mut Window) {
     let NoticeReply {
         acted: repair,
         closed: keep,
+        ..
     } = shown.inner;
     let held = crate::prepare::holding(window.tools);
     if let (true, Some(why)) = (repair, &held) {

@@ -92,6 +92,7 @@ pub use worker::{Counted, Worker, spawn};
 
 #[cfg(target_arch = "wasm32")]
 use crate::web::files::{slice_offered, slice_to_send};
+use core_engine::Shortage;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -141,6 +142,17 @@ pub fn cores() -> usize {
     crate::web::thread::cores()
 }
 
+/// Memory a job may still take, bytes, where the machine grants the window only so much.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn free_bytes() -> Option<u64> {
+    None
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn free_bytes() -> Option<u64> {
+    Some(crate::web::memory::free_bytes())
+}
+
 /// What the worker is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
@@ -180,6 +192,8 @@ pub enum Outcome {
         volume_mm3: f32,
     },
     Cancelled,
+    /// Not started: the memory left would not hold it.
+    Short(Shortage),
     /// The whole error chain flattened into one line: the window has no terminal to
     /// print the causes to.
     Failed(String),

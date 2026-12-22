@@ -7,13 +7,13 @@ use printer_profiles::{Catalogue, Entry, PrinterProfile};
 use crate::i18n::tr;
 use crate::settings::Library;
 use crate::ui::heading;
+use crate::ui::theme::layout::settings_machines_library::CARD_MIN_W;
 use crate::ui::{
     Inline, ListRow, hint, icon, inline_button, list, list_row, on_phone, summary_button, theme,
 };
 
-/// How many brand cards stand side by side at most, and the least of one, points.
+/// How many brand cards stand side by side at most.
 const COLUMNS: usize = 4;
-const CARD_MIN_W: f32 = 150.0;
 
 /// What the page was asked for, carried out by the caller.
 pub enum Picked {

@@ -203,7 +203,7 @@ fn waiting_card(stack: &mut Stack, window: &mut Window) {
         );
         notice_card(ui, glyph, tint, &what, None, Some(&go_on), Some(&end))
     });
-    let NoticeReply { acted, closed } = shown.inner;
+    let NoticeReply { acted, closed, .. } = shown.inner;
     let (doc, tools, machine) = (&mut *window.doc, &mut *window.tools, &mut *window.machine);
     if acted {
         if let Err(error) = crate::prepare::resume(doc, tools, machine) {

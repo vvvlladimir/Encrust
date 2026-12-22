@@ -2,13 +2,12 @@ use printer_link::{Ending, Task};
 
 use crate::i18n::tr;
 use crate::network::{Errand, Extras};
-use crate::ui::theme::layout::printer_card_history::{PICTURE, TILE_GAP, TILE_H};
+use crate::ui::theme::layout::printer_card_history::{PICTURE, TILE_GAP, TILE_H, TILE_MIN_W};
 use crate::ui::{ago, hint, icon, quiet_button, theme};
 use crate::ui::{print_picture, state_word, title_line};
 
-/// Tiles to a row at most, the least of one, and its padding, points.
+/// Tiles to a row at most, and the padding of one, points.
 const COLUMNS: usize = 3;
-const TILE_MIN_W: f32 = 170.0;
 const TILE_PAD: i8 = 8;
 
 /// How many tiles stand in a row of `width`.

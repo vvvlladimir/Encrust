@@ -86,6 +86,7 @@
     const MODULE_BYTES = __MODULE_BYTES__;
     const MODULE_PARTS = __MODULE_PARTS__;
     const MEMORY_PAGES = __MEMORY_PAGES__;
+    const PAGE_BYTES = 65_536;
     // 4 GiB, all wasm32 addresses, down to the least worth starting on (ADR 0512).
     const MEMORY_LIMITS = [65_536, 32_768, 16_384, 8_192];
     // How long a start waits on a newer build before opening the one it has (ADR 0399).
@@ -173,11 +174,12 @@
       try {
         const { default: init, start } = await import(bindings);
         const parts = MODULE_PARTS.map((name) => new URL(name, bindings));
-        const memory = await sharedMemory();
-        if (memory) {
+        const granted = await sharedMemory();
+        if (granted) {
+          const { memory, heapBytes } = granted;
           await init({ module_or_path: await download(parts), memory });
           say("Starting the graphics…", 1);
-          await start(document.getElementById("encrust"), bindings);
+          await start(document.getElementById("encrust"), bindings, heapBytes);
           loading.remove();
           for (const event of ["error", "unhandledrejection"]) addEventListener(event, stopped);
         } else {
@@ -198,7 +200,7 @@
         page to open it again. ${source}`);
     }
 
-    // The memory every thread shares. WebKit keeps that of the page before a reload as long as
+    // The memory every thread shares, and what the module may grow into of it. WebKit keeps that of the page before a reload as long as
     // the tab's process lives, so a refusal first asks for a new process, once (ADR 0512).
     async function sharedMemory() {
       const [largest, ...smaller] = MEMORY_LIMITS;
@@ -217,7 +219,8 @@
 
     function grantedMemory(maximum) {
       try {
-        return new WebAssembly.Memory({ initial: MEMORY_PAGES, maximum, shared: true });
+        const memory = new WebAssembly.Memory({ initial: MEMORY_PAGES, maximum, shared: true });
+        return { memory, heapBytes: (maximum - MEMORY_PAGES) * PAGE_BYTES };
       } catch (error) {
         if (error instanceof RangeError) return null;
         throw error;
