@@ -44,9 +44,17 @@ impl Window<'_> {
         if self.sheet_out() {
             return (stage, None);
         }
-        let foot = self.foot_card(ui.ctx(), stage);
-        let max_h = (foot.top() - gap - stage.top() - 2.0 * CARD_STROKE).max(0.0);
-        let strip = self.layer_strip(ui.ctx(), stage.right_top(), max_h);
+        let whole = (stage.height() - 2.0 * CARD_STROKE).max(0.0);
+        // Too low for the strip over the foot, it stands beside it.
+        let (foot, strip) = if short(stage) {
+            let strip = self.layer_strip(ui.ctx(), stage.right_top(), whole);
+            let beside = stage.with_max_x((strip.left() - gap).max(stage.left()));
+            (self.foot_card(ui.ctx(), beside), strip)
+        } else {
+            let foot = self.foot_card(ui.ctx(), stage);
+            let over = (whole - foot.height() - gap).max(0.0);
+            (foot, self.layer_strip(ui.ctx(), stage.right_top(), over))
+        };
         let row = self.models_chip(ui.ctx(), stage);
         let top = row.map_or(stage.top(), |row| row.bottom() + gap);
         let right = (strip.left() - gap).max(stage.left());

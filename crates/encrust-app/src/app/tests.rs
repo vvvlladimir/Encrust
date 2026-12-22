@@ -415,7 +415,9 @@ fn picking_the_open_tool_again_folds_the_inspector() {
 #[test]
 fn in_a_narrow_window_the_open_tool_pressed_again_is_put_down() {
     let mut app = SlicerApp::default();
-    app.view.options.fit(600.0, Tool::Position);
+    app.view
+        .options
+        .fit(egui::vec2(600.0, 800.0), Tool::Position);
     let pick = |app: &mut SlicerApp, tool| {
         shortcuts::act(&mut app.window(), shortcuts::Action::Pick(tool));
     };
@@ -435,7 +437,9 @@ fn in_a_narrow_window_the_open_tool_pressed_again_is_put_down() {
 #[test]
 fn in_a_narrow_window_the_models_card_puts_the_tool_down() {
     let mut app = SlicerApp::default();
-    app.view.options.fit(600.0, Tool::Position);
+    app.view
+        .options
+        .fit(egui::vec2(600.0, 800.0), Tool::Position);
     shortcuts::act(&mut app.window(), shortcuts::Action::Pick(Tool::Supports));
     app.window().show_models(true);
     assert!(!app.view.options.inspector);

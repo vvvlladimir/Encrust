@@ -13,11 +13,19 @@ mod chip;
 mod menus;
 mod phone;
 use crate::ui::theme;
-use crate::ui::theme::layout::title_bar::{ENDS_GAP, PAD};
+use crate::ui::theme::layout::title_bar::{ENDS_GAP, FULL_LEAST_W, PAD};
 use badges::{beta_badge, update_badge};
 use chip::centred_chip;
 pub use chip::layers_and_exposure;
 use menus::menu;
+
+/// What the window's own close, minimise and maximise take of the bar.
+#[cfg(target_os = "macos")]
+const SYSTEM_BUTTONS_W: f32 = crate::traffic_lights::ROOM;
+#[cfg(target_arch = "wasm32")]
+const SYSTEM_BUTTONS_W: f32 = 0.0;
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+const SYSTEM_BUTTONS_W: f32 = 3.0 * (theme::ICON_SIZE + theme::BUTTON_GAP);
 
 /// The bar is the window's own title bar rather than a band under one; see
 /// `docs/decisions/0104` and `0217`.
@@ -35,12 +43,12 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
         toggle_maximised(ui.ctx());
     }
 
-    if bar.width() < theme::PHONE_W {
+    if bar.width() - SYSTEM_BUTTONS_W < FULL_LEAST_W {
         return phone::ui(ui, window, bar);
     }
 
     // The right end goes first, so the tabs know how far they may run.
-    let compact = bar.width() < theme::WINDOW_MIN_W;
+    let compact = bar.width() < theme::WIDE_W;
     let right = ui
         .scope_builder(
             UiBuilder::new()

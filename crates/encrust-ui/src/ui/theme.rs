@@ -160,10 +160,11 @@ pub const FLOAT_GAP: f32 = 8.0;
 /// The top bar, and the layer strip down the stage's right edge. On macOS the system
 /// draws its window buttons over the bar's left end, so the bar is tall enough for them.
 pub const TOP_BAR_H: f32 = 44.0;
-/// The least a desktop window may be made: the side cards fit beside a stage still worth
-/// working in, and the bar's names are cut rather than lost.
-pub const WINDOW_MIN_W: f32 = 900.0;
-pub const WINDOW_MIN_H: f32 = 560.0;
+/// The least a desktop window may be made, so it fits any zone a system snaps it into (ADR 0514).
+pub const WINDOW_MIN_W: f32 = 360.0;
+pub const WINDOW_MIN_H: f32 = 480.0;
+/// From this width on both side cards fit beside a stage still worth working in, points.
+pub const WIDE_W: f32 = 900.0;
 /// Narrower than this the window is laid out for a phone, points.
 pub const PHONE_W: f32 = 500.0;
 pub const LAYER_STRIP_W: f32 = 64.0;

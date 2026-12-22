@@ -2,6 +2,7 @@ pub use core_engine::project::Array;
 use core_geometry::Scalar;
 
 use crate::i18n::tr;
+use crate::ui::theme::layout::phone::SHORT_H;
 use crate::ui::{icon, theme};
 
 /// What the window is doing with the plate: laying it out, or looking at the layers it
@@ -165,7 +166,7 @@ pub struct ViewOptions {
     pub all_plates: bool,
     /// Whether the open tool's inspector is unfolded beside the rail.
     pub inspector: bool,
-    /// How the cards are folded while the window is too narrow for them all, `None` in a wide
+    /// How the cards are folded while the window is too small for them all, `None` in a wide
     /// one (ADR 0514).
     pub narrow: Option<Narrow>,
     /// Whether the sheet of keys is up over the window.
@@ -188,7 +189,7 @@ pub struct ViewOptions {
     pub mask_split: f32,
 }
 
-/// What a narrow window folds: at most one of the inspector and the models card is out.
+/// What a narrow or low window folds: at most one of the inspector and the models card is out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Narrow {
     /// Whether the models card is out over the stage.
@@ -235,10 +236,11 @@ impl SupportsView {
 }
 
 impl ViewOptions {
-    /// Folds the cards as a window `width` points wide needs them. A `tool` in use keeps its
+    /// Folds the cards as a `stage` of this size under the top bar needs them. A `tool` in use keeps its
     /// inspector out; one put out since the last frame takes the models card's place.
-    pub fn fit(&mut self, width: f32, tool: Tool) {
-        match (&mut self.narrow, width < theme::WINDOW_MIN_W) {
+    pub fn fit(&mut self, stage: egui::Vec2, tool: Tool) {
+        let small = stage.x < theme::WIDE_W || stage.y < SHORT_H;
+        match (&mut self.narrow, small) {
             (None, true) => {
                 self.narrow = Some(Narrow {
                     models: false,
@@ -255,7 +257,7 @@ impl ViewOptions {
             (None, false) => {}
         }
         if let Some(narrow) = &mut self.narrow {
-            narrow.phone = width < theme::PHONE_W;
+            narrow.phone = stage.x < theme::PHONE_W;
             narrow.tall &= self.inspector || narrow.models;
         }
     }
@@ -318,37 +320,48 @@ mod tests {
         }
     }
 
+    const WIDE: egui::Vec2 = egui::vec2(theme::WIDE_W, SHORT_H);
+    const NARROW: egui::Vec2 = egui::vec2(500.0, 800.0);
+
+    /// BUG: in a quarter of a 1080 screen the models card covered Prepare for print.
+    #[test]
+    fn a_wide_window_too_low_for_every_card_shows_one_at_a_time() {
+        let mut options = ViewOptions::default();
+        options.fit(WIDE - egui::vec2(0.0, 1.0), Tool::Position);
+        assert!(options.narrow.is_some_and(|narrow| !narrow.phone));
+    }
+
     #[test]
     fn a_window_made_narrow_folds_the_inspector_and_wide_again_puts_it_back() {
         let mut options = ViewOptions::default();
-        options.fit(theme::WINDOW_MIN_W, Tool::Position);
+        options.fit(WIDE, Tool::Position);
         assert!(options.inspector && options.narrow.is_none(), "still wide");
-        options.fit(theme::WINDOW_MIN_W - 1.0, Tool::Position);
+        options.fit(WIDE - egui::vec2(1.0, 0.0), Tool::Position);
         assert!(!options.inspector, "no tool in use, nothing out");
-        options.fit(theme::WINDOW_MIN_W, Tool::Position);
+        options.fit(WIDE, Tool::Position);
         assert!(options.inspector && options.narrow.is_none());
     }
 
     #[test]
     fn a_tool_in_use_keeps_its_inspector_in_a_narrow_window() {
         let mut options = ViewOptions::default();
-        options.fit(500.0, Tool::Hollow);
+        options.fit(NARROW, Tool::Hollow);
         assert!(options.inspector);
     }
 
     #[test]
     fn the_inspector_takes_the_place_of_the_models_card() {
         let mut options = ViewOptions::default();
-        options.fit(500.0, Tool::Position);
+        options.fit(NARROW, Tool::Position);
         options
             .narrow
             .as_mut()
             .expect("500 points are narrow")
             .models = true;
-        options.fit(500.0, Tool::Position);
+        options.fit(NARROW, Tool::Position);
         assert!(options.narrow.is_some_and(|narrow| narrow.models));
         options.inspector = true;
-        options.fit(500.0, Tool::Position);
+        options.fit(NARROW, Tool::Position);
         assert!(options.narrow.is_some_and(|narrow| !narrow.models));
     }
 }

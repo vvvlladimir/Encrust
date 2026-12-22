@@ -120,7 +120,7 @@ impl Window<'_> {
         }
 
         let stage = clear_of_notch(ui.ctx(), ui.available_rect_before_wrap());
-        self.view.options.fit(stage.width(), *self.tool);
+        self.view.options.fit(stage.size(), *self.tool);
         let (clear, row) = match self.view.options.narrow {
             Some(narrow) if narrow.phone => self.phone_columns(ui),
             Some(_) if phone::short(stage) => self.short_columns(ui.ctx(), stage),
@@ -585,7 +585,7 @@ mod tests {
 
     #[test]
     fn the_least_window_holds_both_side_cards_and_the_stage() {
-        let room = theme::WINDOW_MIN_W - theme::FLOAT_GAP - theme::LAYER_STRIP_W;
+        let room = theme::WIDE_W - theme::FLOAT_GAP - theme::LAYER_STRIP_W;
         let least = between(
             *theme::INSPECTOR_W_RANGE.start(),
             *theme::SCENE_W_RANGE.start(),

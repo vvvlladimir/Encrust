@@ -1,12 +1,13 @@
 # A narrow window
 
-Part of [the screens](../ui-screens.md): the window under 900 points wide (`WINDOW_MIN_W`), which
-only a browser's is. Why: [ADR 0514](../../decisions/0514-a-narrow-window-shows-one-card-at-a-time.md).
+Part of [the screens](../ui-screens.md): the window under 900 points wide (`WIDE_W`), a browser's
+or a desktop's. Why: [ADR 0514](../../decisions/0514-a-narrow-window-shows-one-card-at-a-time.md).
 Cards, rows and tokens are the wide window's; what stands elsewhere is here.
 
 - **Top bar:** glyphs only at the right end — bug report, Find, Settings. Keyboard shortcuts is
   in View, and so is Source in a browser.
   The chip's layer height and exposure are their glyph alone where a name would have under 48.
+  With under 560 (`FULL_LEAST_W`) beside the system's window buttons it is a phone's bar, below.
 - **Tool row:** 8 from the stage's top left, always glyphs in squares of 36, the least window's.
   No tool is lit while no card is out.
 - **Models button:** the same height over the layer strip and as wide, lit while the models card
@@ -29,9 +30,11 @@ Cards, rows and tokens are the wide window's; what stands elsewhere is here.
 
 - **Top bar:** Menu, a popup of File, Edit and View under a switch 6 over their rows; one chip
   of the machine and the resin, cut with an ellipsis, a press listing both and the way to Print
-  settings; Undo; More, with Redo, Find, Settings and Report a problem.
+  settings, at most 320; Undo; More, with Redo, Find, Settings and Report a problem. The printers'
+  and the agents' rings stand left of the chip while it keeps 120. On a desktop the system's window
+  buttons keep their end, and 28 right of the chip stay bare to drag the window by.
 - **Tools:** a row across the window's foot, named, the tool out alone lit. A tool is 60 wide or as
-  much more as leaves the last one in view cut in half, so the row shows it is swiped. Its ground
+  much more as leaves the last one in view cut in half, so the row shows it is swiped; the mouse drags it, its wheel turns it. Its ground
   runs on under the home indicator. It never moves.
 - **Layer strip:** 44 wide, its readout the layer's box alone, a figure too wide for it at `small`.
 - **Sheet:** the tool's card or the models', over the tools, the stage ending at its top. A grip
@@ -56,7 +59,10 @@ Cards, rows and tokens are the wide window's; what stands elsewhere is here.
 
 Under 900 wide the actions of a window's bar are glyphs, their words in the tooltip.
 
-## A low stage, under 440 (`SHORT_H`): a phone on its side
+## A low stage, under 516 (`SHORT_H`): a phone on its side, a quarter of a desktop's screen
+
+At any width, 900 and more too. Under 500 wide it is the phone's, the layer strip the stage's
+whole height with the foot beside it.
 
 The top bar's ground, the model, the mask and the scrim under a window run to the screen's edges;
 everything read or pressed stands clear of the notch, and 16 off the side without it for the

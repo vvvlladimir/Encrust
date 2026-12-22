@@ -5,10 +5,10 @@ use egui::{Align, Layout, PopupCloseBehavior, Rect, UiBuilder};
 
 use super::menus::{action_row, clicked, edit_menu, file_menu, menus, view_menu};
 use crate::i18n::tr;
-use crate::panels::{Window, layers_and_exposure};
+use crate::panels::{Window, layers_and_exposure, printer_card};
 use crate::profiles;
 use crate::shortcuts::{self, Action, act};
-use crate::ui::theme::layout::title_bar::ENDS_GAP;
+use crate::ui::theme::layout::title_bar::{ENDS_GAP, GRAB_W, PHONE_CHIP_LEAST_W, PHONE_CHIP_W};
 use crate::ui::{
     DropdownFace, MENU_W, MenuRow, Segment, Segmented, chooser_foot, chooser_frame, dropdown,
     hairline, icon, icon_button, menu_style, popup_menu, theme,
@@ -20,6 +20,7 @@ pub(super) fn ui(ui: &mut egui::Ui, window: &mut Window, bar: Rect) {
     let end = |layout| UiBuilder::new().max_rect(bar).layout(layout);
     let right = ui.scope_builder(end(Layout::right_to_left(Align::Center)), |ui| {
         ui.spacing_mut().item_spacing.x = theme::BUTTON_GAP;
+        super::window_buttons(ui);
         more(ui, window);
         let undo = shortcuts::tooltip(Action::Undo);
         let undone = ui
@@ -32,14 +33,29 @@ pub(super) fn ui(ui: &mut egui::Ui, window: &mut Window, bar: Rect) {
         }
     });
     let left = ui.scope_builder(end(Layout::left_to_right(Align::Center)), |ui| {
+        #[cfg(target_os = "macos")]
+        ui.add_space(crate::traffic_lights::ROOM);
         every_menu(ui, window);
     });
     let (from, to) = (left.response.rect.right(), right.response.rect.left());
-    let room = bar.with_min_x(from + ENDS_GAP).with_max_x(to - ENDS_GAP);
+    let grab = if cfg!(target_arch = "wasm32") {
+        0.0
+    } else {
+        GRAB_W
+    };
+    let room = bar
+        .with_min_x(from + ENDS_GAP)
+        .with_max_x(to - ENDS_GAP - grab);
     if room.width() > 0.0 {
         let middle = Layout::left_to_right(Align::Center);
         ui.scope_builder(UiBuilder::new().max_rect(room).layout(middle), |ui| {
-            chip(ui, window, room.width());
+            if room.width() >= PHONE_CHIP_LEAST_W + 2.0 * (theme::CHIP_H + theme::BUTTON_GAP) {
+                ui.spacing_mut().item_spacing.x = theme::BUTTON_GAP;
+                printer_card::ring::ui(ui, window);
+                super::agents::ring(ui, window);
+            }
+            let width = ui.available_width().min(PHONE_CHIP_W);
+            chip(ui, window, width);
         });
     }
 }

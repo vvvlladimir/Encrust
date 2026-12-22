@@ -1,6 +1,7 @@
 //! Where the cards of a narrow window stand as a tool's or the models' card opens (ADR 0514).
 
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable as _;
 
 use super::SlicerApp;
 use super::states::{SETTLE_FRAMES, app, drawn};
@@ -86,4 +87,32 @@ fn a_notice_keeps_its_width_under_a_tool_card() {
     let card = area(&harness, "inspector");
     assert!((under.width() - before.width()).abs() < 1.0, "{under:?}");
     assert!(card.bottom() <= under.top(), "{card:?} over {under:?}");
+}
+
+/// BUG: beside the system's window buttons the printer and the resin had no room in the bar.
+#[test]
+fn the_bar_names_the_resin_at_every_width_a_window_may_have() {
+    let resin = {
+        let mut app = app(true);
+        app.window().machine.slicing.resin_name()
+    };
+    let (least, wide) = (theme::WINDOW_MIN_W as usize, theme::WIDE_W as usize);
+    for width in (least..=wide).step_by(20) {
+        let harness = narrow(width as f32);
+        let named = harness
+            .query_all_by_label_contains(&resin)
+            .any(|node| node.rect().top() < theme::TOP_BAR_H && node.rect().is_positive());
+        assert!(named, "no {resin} in the bar at {width}");
+    }
+}
+
+/// BUG: at the least size the layer strip was drawn over the foot.
+#[test]
+fn in_the_least_window_the_strip_stands_beside_the_foot() {
+    let mut app = app(true);
+    app.view.options.started = true;
+    let least = egui::vec2(theme::WINDOW_MIN_W, theme::WINDOW_MIN_H);
+    let harness = drawn(Harness::builder().with_size(least), app);
+    let (strip, foot) = (area(&harness, "layer-strip"), area(&harness, "narrow-foot"));
+    assert!(!strip.intersects(foot), "{strip:?} over {foot:?}");
 }

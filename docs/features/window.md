@@ -12,12 +12,14 @@ Part of [what Encrust can do](../features.md).
   the inspector's edge to set its width; double-click it to go back to the default. The
   plate column's edge resets the same way. A width dragged before this row moved is
   forgotten once.
-- **On a tablet held upright**, or in any browser window under 900 points wide, the model has the
-  whole window: a tool pressed opens its settings over it, pressed again or closed by the cross
+- **At any size:** the window can be snapped to a half, a third or a quarter of the screen, or
+  made as small as a phone's, 360 × 480 points, and lays itself out for the room it has.
+- **On a tablet held upright**, or in any window under 900 points wide or 560 tall, the model has
+  the whole window: a tool pressed opens its settings over it, pressed again or closed by the cross
   they go. Models at the right end of the tool row opens the plates and the models. The plate's
   time and resin, Prepare for print and Slice stay across the foot; press the figures for the
   rest of them. Wider again, the window is as it was.
-- **On a phone** the tools lie along the foot, swiped sideways for the rest, and a tool's settings
+- **On a phone**, or in a window under 500 points wide, the tools lie along the foot, swiped, dragged or scrolled sideways for the rest, and a tool's settings
   come up over them as a sheet: draw it by its head to make it taller or put it away. Models at
   the top left opens the models the same way. The menus are behind the button at the top left,
   the printer and the resin on one chip, and Find, Settings and Redo behind the dots. On its

@@ -7,8 +7,8 @@ use super::SlicerApp;
 use super::states::{app, drawn, with_machines};
 use crate::workspace::{Mode, Tool};
 
-/// From one point square up to the least a desktop window may be made, `ui::theme`.
-const SIZES: [[f32; 2]; 5] = [
+/// From one point square up to the lowest wide window, past the least a desktop one may be.
+const SIZES: [[f32; 2]; 6] = [
     [1.0, 1.0],
     [40.0, 40.0],
     [120.0, 90.0],
@@ -17,6 +17,7 @@ const SIZES: [[f32; 2]; 5] = [
         crate::ui::theme::WINDOW_MIN_W,
         crate::ui::theme::WINDOW_MIN_H,
     ],
+    [crate::ui::theme::WIDE_W, crate::ui::theme::WINDOW_MIN_H],
 ];
 
 /// Every screen the window has, named: the start page, the plate with each tool open on

@@ -5,15 +5,20 @@
 
 ## Context
 
-The window is laid out for 900 points and more, which a desktop window never goes under. A
-browser on a tablet does: 834 points held upright, about 590 beside another application. There
-the inspector and the models card stand over more than half the stage, and the bar has no room
+The window was laid out for 900 points and more, and a desktop window was held at 900 × 560. A
+browser on a tablet goes under: 834 points held upright, about 590 beside another application. So
+do the zones a desktop snaps windows into: a third of a 1920 screen is 640 wide, a quarter of it
+about 520 tall. There the inspector and the models card stand over more than half the stage, and the bar has no room
 for the printer and the resin. What the window does must stay the same, for it is one program.
 
 ## Decision
 
-- The width decides, not the device: under `theme::WINDOW_MIN_W` the window is narrow, on every
-  platform and whichever pointer it has.
+- The window's size decides, not the device: under `theme::WIDE_W`, or with a stage lower than
+  `phone::SHORT_H`, one card is out at a time, on every platform and whichever pointer it has.
+- A desktop window may be made as small as `theme::WINDOW_MIN_W` × `_H`, 360 × 480, and is laid out
+  as a browser's of that size is. The interface's scale is held by the same least size (ADR 0453).
+- Where the system's window buttons leave the bar too little for the printer and the resin, the
+  bar is a phone's, whatever the layout under it.
 - The stage takes the whole window. The tools lie across its top with a Models button at the
   right end, the plate's figures, Prepare for print and Slice across its foot, the layer strip
   down its right.

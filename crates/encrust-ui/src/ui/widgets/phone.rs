@@ -21,7 +21,7 @@ pub fn on_phone(ctx: &Context) -> bool {
 pub fn small_screen(ctx: &Context) -> bool {
     let screen = ctx.content_rect();
     let low = screen.height() - theme::TOP_BAR_H < theme::layout::phone::SHORT_H;
-    on_phone(ctx) || low && screen.width() < theme::WINDOW_MIN_W
+    on_phone(ctx) || low
 }
 
 /// How wide the layer strip's card is.
@@ -40,7 +40,7 @@ pub fn dialog_width(ctx: &Context, wanted: f32) -> f32 {
 
 /// Whether a window's bar has room for its actions in words, in any language.
 fn has_room(ctx: &Context) -> bool {
-    ctx.content_rect().width() >= theme::WINDOW_MIN_W
+    ctx.content_rect().width() >= theme::WIDE_W
 }
 
 /// A lesser action of a window's bar, a glyph alone in a narrow window.

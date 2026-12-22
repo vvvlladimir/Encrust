@@ -458,7 +458,7 @@ pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
         window.view.options.sheet = true;
     }
     #[cfg(target_arch = "wasm32")]
-    if ui.ctx().content_rect().width() < theme::WINDOW_MIN_W
+    if ui.ctx().content_rect().width() < theme::WIDE_W
         && clicked(ui, &MenuRow::new(None, &tr!("bar-source")))
     {
         ui.ctx().open_url(egui::OpenUrl::new_tab(super::SOURCE));

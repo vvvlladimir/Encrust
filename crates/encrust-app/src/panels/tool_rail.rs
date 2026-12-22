@@ -93,10 +93,13 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, room: f32) {
     fitted(ui, window, &fit);
 }
 
-/// The row along a phone's foot, its names kept and what does not fit reached by a swipe.
+/// The row along a phone's foot, its names kept and what does not fit reached by a swipe, a
+/// drag of the mouse or its wheel.
 pub fn scrolled(ui: &mut egui::Ui, window: &mut Window) {
     let width = ui.available_width();
+    ui.style_mut().always_scroll_the_only_direction = true;
     egui::ScrollArea::horizontal()
+        .scroll_source(egui::scroll_area::ScrollSource::ALL)
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
         .show(ui, |ui| fitted(ui, window, &Fit::named(width)));
 }
@@ -313,7 +316,7 @@ mod tests {
     #[test]
     fn the_names_show_in_a_window_of_1280_and_go_in_the_least_one() {
         assert!(Fit::into(row_in_window(1280.0), 9).labelled);
-        assert!(!Fit::into(row_in_window(theme::WINDOW_MIN_W), 9).labelled);
+        assert!(!Fit::into(row_in_window(theme::WIDE_W), 9).labelled);
     }
 
     /// BUG: Check's dot waited for the layers, read only with Check open, so two models

@@ -95,6 +95,8 @@ pub mod printer_card_ring {
 pub mod printer_card_sheet {
     /// How wide the sheet is, and the picture of the plate at its left.
     pub const SHEET_W: f32 = 620.0;
+    /// In a window lower than this the whole body scrolls, as on a phone.
+    pub const LOW_H: f32 = 560.0;
     pub const PICTURE: egui::Vec2 = egui::vec2(240.0, 180.0);
     pub const COLUMN_GAP: f32 = 18.0;
     /// What the sheet leaves of the window's height for its margin, and the least of the
@@ -261,6 +263,13 @@ pub mod title_bar {
     /// ends of the bar.
     pub const PAD: f32 = 10.0;
     pub const ENDS_GAP: f32 = 12.0;
+    /// With less than this beside the system's window buttons the bar is a phone's.
+    pub const FULL_LEAST_W: f32 = 560.0;
+    /// What a phone's bar keeps bare on a desktop, to drag the window by.
+    pub const GRAB_W: f32 = 28.0;
+    /// The most a phone's chip takes, and the least it keeps before the rings go.
+    pub const PHONE_CHIP_W: f32 = 320.0;
+    pub const PHONE_CHIP_LEAST_W: f32 = 120.0;
 }
 
 /// `panels/narrow.rs`.
@@ -294,8 +303,9 @@ pub mod phone {
     /// A foot's line this narrow has Prepare for print as a glyph, and its figures over the
     /// buttons where Slice sends too.
     pub const FOOT_TIGHT_W: f32 = 420.0;
-    /// A stage lower than this has the layer strip beside the cards rather than under them.
-    pub const SHORT_H: f32 = 440.0;
+    /// A stage lower than this has no room for its cards one over another, at any width: the
+    /// layer strip then stands beside them.
+    pub const SHORT_H: f32 = 516.0;
     /// The least of the models' card there, a row or two in it, before a notice goes beside it.
     pub const MODELS_LEAST_H: f32 = 150.0;
     /// One tool of the bar across the foot: its name under its glyph.

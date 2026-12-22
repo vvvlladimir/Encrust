@@ -9,7 +9,7 @@ use crate::network::{Errand, Extras, Network, Reading, Target};
 use crate::panels::Window;
 use crate::ui::print_picture;
 use crate::ui::theme::layout::printer_card_sheet::{
-    CHROME_H, COLUMN_GAP, HISTORY_MIN_H, PHONE_CHROME_H, PICTURE, SHEET_W,
+    CHROME_H, COLUMN_GAP, HISTORY_MIN_H, LOW_H, PHONE_CHROME_H, PICTURE, SHEET_W,
 };
 use crate::ui::{
     dialog, dialog_head, dialog_width, hairline, icon, on_phone, subheading, theme, tone,
@@ -35,7 +35,7 @@ pub fn ui(ctx: &egui::Context, window: &mut Window) {
         ui.add_space(theme::ITEM_GAP);
         hairline(ui);
         ui.add_space(theme::PANEL_PAD);
-        let low = ctx.content_rect().height() < theme::WINDOW_MIN_H;
+        let low = ctx.content_rect().height() < LOW_H;
         errand = match on_phone(ctx) || low {
             true => {
                 let most = (ctx.content_rect().height() - PHONE_CHROME_H).max(HISTORY_MIN_H);
