@@ -6,6 +6,7 @@ pub mod files;
 pub mod keys;
 pub mod opfs;
 pub mod profiles;
+pub mod ready;
 pub mod thread;
 
 use std::cell::RefCell;

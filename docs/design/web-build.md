@@ -88,10 +88,14 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
   thread-local of the page's thread instead of egui's callback map (`render.rs`).
 - **Files.** A sliced file is written on its worker to private storage through a
   `FileSystemSyncAccessHandle`, a megabyte per call: unbuffered, a million-face plate took
-  36 s instead of 1.2 s. Every file goes to one entry, `sliced-file`, so the storage keeps
-  the last one rather than all. The worker hands the file to the page, which alone may start
-  a download. A browser without private storage, such as a private window, gets it written
-  in memory.
+  36 s instead of 1.2 s. A file goes to the first free entry of `sliced-file`,
+  `sliced-file-1` and on, so the storage keeps the files not yet handed over rather than all.
+  The worker hands the file to the page, which alone may start a download. A browser without
+  private storage, such as a private window, gets it written in memory.
+- **Sharing.** Where the main pointer is a finger and `navigator.canShare` takes the file, it
+  waits on a card at the stage's foot instead of downloading (`web/ready.rs`): the browser
+  opens the system's sheet only from inside a press. Its entry stays taken until it is shared
+  or put away. A sheet closed keeps the card; a share refused downloads the file.
 - **Storage.** Preferences are the `localStorage` entry `encrust.preferences`, and each of
   the user's profiles one entry under `encrust.profiles/`.
 

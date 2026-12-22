@@ -1,5 +1,6 @@
 mod jobs;
 mod plain_joints;
+mod ready;
 mod recovered;
 mod tool_jobs;
 
@@ -31,7 +32,11 @@ pub fn ui(ui: &egui::Ui, window: &mut Window, room: Rect, middle: f32) {
         bottom: room.bottom() - FOOT_RISE,
         jobs: 0,
     };
-    message(&mut stack, &mut window.machine.status, running);
+    let made = crate::files::ready();
+    if !ready::tells(&made, &window.machine.status) {
+        message(&mut stack, &mut window.machine.status, running);
+    }
+    ready::ready(&mut stack, &made);
     unready(&mut stack, window);
     release(&mut stack, window);
     recovered::recovered(&mut stack, window);

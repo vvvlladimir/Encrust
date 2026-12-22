@@ -42,6 +42,8 @@ mod prepare;
 mod preview;
 mod profiles;
 mod project;
+#[cfg(any(target_arch = "wasm32", test))]
+mod ready;
 mod recent;
 mod relief;
 mod render;

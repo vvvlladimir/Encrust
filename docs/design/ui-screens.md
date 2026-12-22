@@ -278,7 +278,7 @@ track. With no stack it reads *No layers*.
   Waiting, it is a notice instead: the pause glyph in `accent_soft` or the warning glyph in
   `danger`, *Step 3:* and why, *Continue*, or *Retry* after a failed step, as its action and
   End as its close.
-  No printer or no resin is a `danger` notice with the reason on a small line under it.
+  No printer or no resin is a `danger` notice with the reason on a small line under it; a file waiting to be shared is one in `ok` with *Share* ([web-build.md](web-build.md), Sharing).
   A plate a run left unsaved, while the plate is empty, is a `warn` notice with the recent
   glyph: *The last run ended without saving*, its project and *copied 10 min ago*
   on the small line, *Restore* as its action; the close discards it at a second press, the

@@ -2513,6 +2513,16 @@ notice-no-resin-why = Для нарезки нужно время экспози
 notice-no-printer-why = Для нарезки нужны экран и область печати принтера.
 notice-set-up = Настроить
 notice-put-away = Скрыть
+notice-ready-one = Файл { $name } готов
+notice-ready-several =
+    { $count ->
+        [one] Готов { $count } файл
+        [few] Готовы { $count } файла
+       *[many] Готово { $count } файлов
+    }
+notice-ready-how = Сохраните или отправьте в другое приложение
+notice-ready-share = Поделиться
+notice-ready-put-away = Скрыть, не сохраняя
 notice-cut-plain =
     { $count ->
         [one] { $count } разрез останется без соединения

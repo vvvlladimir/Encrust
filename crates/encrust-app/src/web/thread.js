@@ -25,8 +25,9 @@ export function startThread(bindings, module, memory) {
   worker.onmessage = ({ data }) => {
     if (data.start) {
       startThread(data.start.bindings, data.start.module, data.start.memory);
-    } else if (data.offer) {
-      offerFile(data.offer.name, data.offer.blob);
+    } else if (data.made) {
+      const { name, blob, slot } = data.made;
+      import(bindings).then((page) => page.encrustFileMade(name, blob, slot));
     } else if (data.lost) {
       lost();
     }
@@ -36,18 +37,38 @@ export function startThread(bindings, module, memory) {
   worker.postMessage({ bindings, module, memory });
 }
 
-// Hands a file to the user as a download, which only the page can start.
-export function offerFile(name, blob) {
-  if (IN_WORKER) {
-    self.postMessage({ offer: { name, blob } });
-    return;
-  }
+// Only the page can hand a file to the user. Answers whether this was a worker, which has now
+// passed it on.
+export function passToPage(name, blob, slot) {
+  if (IN_WORKER) self.postMessage({ made: { name, blob, slot } });
+  return IN_WORKER;
+}
+
+export function downloadFile(name, blob) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = name;
   link.click();
   // Long after the browser has taken what it needs from it.
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+// A desk shares files too, but there a download lands where the user looks for it.
+export function shareable(name, blob) {
+  if (!matchMedia("(pointer: coarse)").matches || !navigator.canShare) return undefined;
+  const file = new File([blob], name, { type: blob.type || "application/octet-stream" });
+  return navigator.canShare({ files: [file] }) ? file : undefined;
+}
+
+export async function shareFiles(files) {
+  try {
+    await navigator.share({ files });
+    return true;
+  } catch (error) {
+    if (error.name === "AbortError") return false;
+    console.warn("Encrust could not share, downloading:", error);
+    throw error;
+  }
 }
 
 if (IN_WORKER) {

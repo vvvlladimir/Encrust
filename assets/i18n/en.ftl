@@ -2500,6 +2500,16 @@ notice-no-resin-why = Slicing needs exposure times.
 notice-no-printer-why = Slicing needs the screen and the volume of a machine.
 notice-set-up = Set up
 notice-put-away = Put away
+# A file made in a browser on a tablet or a phone; $name is its file name.
+notice-ready-one = { $name } is ready
+notice-ready-several = { $count ->
+    [one] { $count } file is ready
+   *[other] { $count } files are ready
+}
+notice-ready-how = Save it or send it to another app
+# Opens the system's share sheet.
+notice-ready-share = Share
+notice-ready-put-away = Put away without saving
 # A cut into parts was asked for, but some of its cuts would be made with no joint.
 notice-cut-plain = { $count ->
     [one] { $count } cut would get no joint

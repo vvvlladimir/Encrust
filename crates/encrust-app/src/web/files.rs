@@ -1,7 +1,6 @@
 //! A browser's file dialogs and downloads. A dialog is a file input the page clicks for
 //! the user; what it picks is read on later turns of the page's loop and waits in
-//! [`arrived`] for the next frame. A download is started by the page, whichever thread
-//! made the file.
+//! [`arrived`] for the next frame. A finished file goes to the user by [`ready::offer`].
 
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -15,7 +14,8 @@ use web_sys::{Blob, FileList, HtmlInputElement};
 use crate::files::{Arrived, Wanted, filters_by_extension, together};
 use crate::i18n::tr;
 use crate::job::{Outcome, Progress, SliceRequest, run_into};
-use crate::web::{navigator, opfs};
+use crate::ready::Slot;
+use crate::web::{navigator, opfs, ready};
 
 thread_local! {
     static ARRIVED: RefCell<Vec<Arrived>> = const { RefCell::new(Vec::new()) };
@@ -36,29 +36,26 @@ pub fn arrived() -> Vec<Arrived> {
     ARRIVED.with(|arrived| std::mem::take(&mut *arrived.borrow_mut()))
 }
 
-#[wasm_bindgen(module = "/src/web/thread.js")]
-extern "C" {
-    #[wasm_bindgen(js_name = offerFile)]
-    fn offer_file(name: &str, blob: &Blob);
-}
-
 /// Hands `bytes` to the user as a file called `name`, from any thread.
 pub fn download(name: &str, bytes: &[u8]) -> Result<(), JsValue> {
     // A copy out of the shared memory: a `Blob` refuses a view into a shared buffer.
     let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
-    offer_file(name, &Blob::new_with_u8_array_sequence(&parts)?);
+    ready::offer(name, &Blob::new_with_u8_array_sequence(&parts)?, None);
     Ok(())
 }
 
-/// The one entry in private storage a sliced file is written to, whatever it is called, so
-/// the storage holds the last file and never every one the page has made.
-const STORED: &str = "sliced-file";
-
 /// Hands the sliced file in private storage to the user under `name`, as the disk holds it.
-pub async fn download_stored(name: &str) -> std::io::Result<()> {
-    let file: Blob = opfs::read(STORED).await?.into();
-    offer_file(name, &file);
+async fn hand_over_stored(name: &str, slot: Slot) -> std::io::Result<()> {
+    let file: Blob = opfs::read(&slot.entry()).await?.into();
+    ready::offer(name, &file, Some(slot));
     Ok(())
+}
+
+/// A place in private storage and the file open there, or none where the browser keeps none.
+async fn stored() -> Option<(Slot, opfs::StoredFile)> {
+    let slot = Slot::take()?;
+    let file = opfs::StoredFile::create(&slot.entry()).await.ok()?;
+    Some((slot, file))
 }
 
 /// Writes the sliced file and hands it to the user, on a worker. It goes to private storage,
@@ -70,8 +67,8 @@ pub async fn slice_offered(
     report: &mut (dyn FnMut(Progress) + Send),
 ) -> Outcome {
     let name = request.output.to_string_lossy().into_owned();
-    let (outcome, offered) = match opfs::StoredFile::create(STORED).await {
-        Ok(file) => {
+    let (outcome, offered) = match stored().await {
+        Some((slot, file)) => {
             // Every write is a call into the browser, so they go out a megabyte at a time.
             let mut sink = core_format::BufferedSink::with_capacity(1 << 20, file);
             let outcome = run_into(request, &mut sink, cancel, report);
@@ -83,12 +80,12 @@ pub async fn slice_offered(
                 .map_err(|error| error.into_error());
             let offered = match (&outcome, flushed) {
                 (_, Err(error)) => Err(error),
-                (Outcome::Written { .. }, Ok(())) => download_stored(&name).await,
+                (Outcome::Written { .. }, Ok(())) => hand_over_stored(&name, slot).await,
                 _ => Ok(()),
             };
             (outcome, offered)
         }
-        Err(_) => {
+        None => {
             let mut sink = std::io::Cursor::new(Vec::new());
             let outcome = run_into(request, &mut sink, cancel, report);
             let offered = match outcome {

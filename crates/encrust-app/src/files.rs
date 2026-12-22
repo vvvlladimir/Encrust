@@ -364,6 +364,30 @@ pub fn save_text(name: &str, _wanted: Wanted, text: &str) -> anyhow::Result<Opti
     Ok(Some(PathBuf::from(name)))
 }
 
+/// The files made and waiting for a press to be shared: a browser's on a touch screen alone.
+pub fn ready() -> Vec<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        crate::web::ready::names()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Vec::new()
+    }
+}
+
+/// Opens the system's sheet with the files that are [`ready`].
+pub fn share_ready() {
+    #[cfg(target_arch = "wasm32")]
+    crate::web::ready::share();
+}
+
+/// Lets go of the files that are [`ready`], unshared.
+pub fn put_ready_away() {
+    #[cfg(target_arch = "wasm32")]
+    crate::web::ready::put_away();
+}
+
 /// What a browser's dialogs and downloads came back with since the last frame, or the files
 /// macOS asked the window to open. Otherwise empty: a dialog at the desk answers at once.
 pub fn arrived() -> Vec<Arrived> {
