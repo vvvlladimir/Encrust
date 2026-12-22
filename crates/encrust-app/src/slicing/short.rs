@@ -25,21 +25,17 @@ pub(super) struct Asked {
     pub output: PathBuf,
 }
 
-const MB: u64 = 1 << 20;
-
 impl HeldBack {
     /// What the slice needs and what is free, as the notice's small line says it.
     pub fn figures(&self) -> String {
-        tr!(
-            "notice-slice-short-by",
-            needs = self.shortage.needs_bytes.div_ceil(MB),
-            free = self.shortage.free_bytes / MB
-        )
+        let (needs, free) = self.shortage.megabytes();
+        tr!("notice-slice-short-by", needs = needs, free = free)
     }
 
     /// The whole of it in one line, for a run that stops at it.
     pub fn told(&self) -> String {
-        format!("{}. {}", tr!("notice-slice-short"), self.figures())
+        let (needs, free) = self.shortage.megabytes();
+        tr!("notice-slice-short-told", needs = needs, free = free)
     }
 }
 

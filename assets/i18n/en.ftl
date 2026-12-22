@@ -2559,6 +2559,8 @@ notice-cut-anyway = Cut anyway
 notice-slice-short = Slicing may run out of memory
 # Both are megabytes: what the slice takes, and what is left.
 notice-slice-short-by = Needs about { $needs } MB, { $free } MB free
+# Both of the above in one line, for a recipe's run that stops at it.
+notice-slice-short-told = Slicing may run out of memory: needs about { $needs } MB, { $free } MB free
 # Slices the plate though the memory may run out.
 notice-slice-anyway = Slice anyway
 # Over a copy of a plate Encrust kept while it was not saved, from a run that ended without closing.

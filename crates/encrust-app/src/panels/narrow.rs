@@ -1,7 +1,7 @@
 //! The stage of a window too narrow for every card at once: the tools across its top, the
 //! plate's figures and Slice across its foot, one card out at a time between (ADR 0514).
 
-use egui::{Align, Align2, Layout, Rect, pos2, vec2};
+use egui::{Align, Align2, Layout, Pos2, Rect, pos2, vec2};
 
 use super::{
     CARD_STROKE, card_at, destination, inspector_w, plate_summary, prepare_row, row_shown,
@@ -48,10 +48,7 @@ impl Window<'_> {
             // The view tools stay where they are, under the card.
             let max_h = (max_h + top - card_top - view_column::size(ctx).y - gap).max(0.0);
             let corner = pos2(right, card_top);
-            let card = card_at(ctx, "models", corner, Align2::RIGHT_TOP, max_h, |ui| {
-                ui.set_width(width);
-                scene_panel::ui(ui, self, max_h);
-            });
+            let card = self.models_card(ctx, (corner, Align2::RIGHT_TOP), width, max_h);
             right = (card.left() - gap).max(left);
         }
         (Rect::from_x_y_ranges(left..=right, top..=bottom), row)
@@ -65,6 +62,20 @@ impl Window<'_> {
         card_at(ctx, "narrow-foot", at, pivot, f32::INFINITY, |ui| {
             ui.set_width(width);
             foot(ui, self);
+        })
+    }
+
+    /// The models card with its `pivot` corner at a point, `width` wide and `max_h` tall at most.
+    pub(super) fn models_card(
+        &mut self,
+        ctx: &egui::Context,
+        (corner, pivot): (Pos2, Align2),
+        width: f32,
+        max_h: f32,
+    ) -> Rect {
+        card_at(ctx, "models", corner, pivot, max_h, |ui| {
+            ui.set_width(width);
+            scene_panel::ui(ui, self, max_h);
         })
     }
 
@@ -128,7 +139,8 @@ fn foot(ui: &mut egui::Ui, window: &mut Window) {
         let top = ui.cursor().top();
         destination::ui(ui, window);
         let line = vec2(ui.available_width(), theme::PRIMARY_H);
-        let tight = line.x < phone::FOOT_TIGHT_W;
+        let on_phone = (window.view.options.narrow).is_some_and(|narrow| narrow.phone);
+        let tight = on_phone || line.x < phone::FOOT_TIGHT_W;
         // Slice that sends too has no room beside the figures.
         let stacked = tight && ui.cursor().top() > top;
         if stacked {

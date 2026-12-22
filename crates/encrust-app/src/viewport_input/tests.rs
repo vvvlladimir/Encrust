@@ -192,6 +192,26 @@ fn a_second_finger_never_takes_a_gesture_begun_on_a_panel_or_a_handle() {
     }
 }
 
+/// BUG: a second finger slid the view from under a support or a cut point being carried.
+#[test]
+fn a_second_finger_never_takes_a_press_yielded_to_what_it_carries() {
+    let mut input = ViewportInput::default();
+    input.update(&press(Drag::Orbit, false), false, false);
+    input.yield_press();
+    let both = fingers(Vec2::new(9.0, 0.0));
+    assert_eq!(input.update(&both, false, false).drag, Drag::None);
+    input.update(&released(), false, false);
+    assert_eq!(input.update(&both, false, false).drag, Drag::Pan);
+}
+
+#[test]
+fn a_yielded_press_that_stays_put_is_still_a_click() {
+    let mut input = ViewportInput::default();
+    input.update(&press(Drag::Orbit, false), false, false);
+    input.yield_press();
+    assert!(input.update(&released(), false, false).clicked);
+}
+
 #[test]
 fn a_release_without_a_press_reports_nothing() {
     let mut input = ViewportInput::default();

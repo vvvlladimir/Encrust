@@ -112,11 +112,7 @@ impl Window<'_> {
             true => over_notice,
             false => whole,
         };
-        let corner = room.left_top();
-        card_at(ctx, "models", corner, Align2::LEFT_TOP, max_h, |ui| {
-            ui.set_width(width);
-            scene_panel::ui(ui, self, max_h);
-        })
+        self.models_card(ctx, (room.left_top(), Align2::LEFT_TOP), width, max_h)
     }
 
     /// Where the notices of a low stage begin over `room`, which starts right of the card out:

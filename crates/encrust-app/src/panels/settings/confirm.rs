@@ -5,6 +5,7 @@ use printer_profiles::{Catalogue, Kind, Unreadable};
 
 use crate::i18n::tr;
 use crate::settings::{Deleting, is_thrown_away_with_the_printer, other_printers};
+use crate::ui::theme::layout::settings::QUESTION_W;
 use crate::ui::{Inline, card, describe, inline_button, secondary_button, theme};
 
 /// What the dialog is asking, in the words the user needs to answer it.
@@ -26,7 +27,7 @@ pub(super) fn ask(ctx: &egui::Context, catalogue: &Catalogue) -> Option<Answer> 
     let modal = egui::Modal::new(egui::Id::new("confirm-deletion"))
         .frame(card().inner_margin(theme::PANEL_MARGIN))
         .show(ctx, |ui| {
-            ui.set_width(crate::ui::dialog_width(ui.ctx(), 380.0));
+            ui.set_width(crate::ui::dialog_width(ui.ctx(), QUESTION_W));
             crate::ui::paragraph(
                 ui,
                 egui::RichText::new(&question.title)

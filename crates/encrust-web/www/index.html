@@ -200,7 +200,7 @@
         page to open it again. ${source}`);
     }
 
-    // The memory every thread shares, and what the module may grow into of it. WebKit keeps that of the page before a reload as long as
+    // The memory every thread shares and the module grows into. WebKit keeps a reloaded page's while
     // the tab's process lives, so a refusal first asks for a new process, once (ADR 0512).
     async function sharedMemory() {
       const [largest, ...smaller] = MEMORY_LIMITS;

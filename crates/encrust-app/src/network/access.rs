@@ -2,7 +2,7 @@
 //! page only a version 3 board, and only where its browser asks for it (ADR 0515).
 
 use net_sdcp::Access;
-use printer_profiles::Connection;
+use printer_profiles::{Connection, PrinterProfile};
 
 /// What the browser lets this page reach; `None` for a program of its own.
 pub fn of_page() -> Option<Access> {
@@ -16,6 +16,11 @@ pub fn of_page() -> Option<Access> {
 /// cannot reach it.
 pub fn usable(connection: Connection) -> Connection {
     usable_on(of_page(), connection)
+}
+
+/// The same of the `printer` in hand; one not chosen takes none.
+pub fn usable_of(printer: Option<&PrinterProfile>) -> Connection {
+    printer.map_or(Connection::None, |printer| usable(printer.connection))
 }
 
 fn usable_on(page: Option<Access>, connection: Connection) -> Connection {

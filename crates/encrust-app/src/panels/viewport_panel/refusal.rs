@@ -1,4 +1,5 @@
-//! Why a carried support may not stand where the cursor puts it, beside the cursor or over the finger (ADR 0437).
+//! Why a carried support may not stand where the cursor puts it, beside the cursor or over the
+//! finger (ADR 0437).
 
 use core_supports::Refused;
 

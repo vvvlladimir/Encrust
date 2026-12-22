@@ -103,6 +103,17 @@ fn a_short_sheet_stays_at_a_tap_or_a_nudge_of_its_grip() {
 }
 
 /// BUG: the phone's bar had no sign of an update, which the wide one shows.
+/// BUG: under the widest phones the foot was a tablet's, Prepare for print named in it.
+#[test]
+fn the_foot_is_a_phones_as_far_as_its_tools_are() {
+    let harness = phone(vec2(crate::ui::theme::PHONE_W - 1.0, 780.0));
+    assert!(panel(&harness, "phone-tools").is_some(), "a phone's layout");
+    let foot = area(&harness, "narrow-foot").width();
+    let slice = harness.get_by_label_contains("Slice to").rect().width();
+    let share = slice / foot;
+    assert!((0.34..=0.42).contains(&share), "40 % of a line, {share}");
+}
+
 #[test]
 fn an_update_waiting_is_told_in_the_bar_of_a_phone() {
     let mut harness = phone(vec2(360.0, 780.0));

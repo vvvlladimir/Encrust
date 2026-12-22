@@ -71,14 +71,28 @@ const DEMAND: Demand = Demand {
 
 #[test]
 fn as_many_layers_are_drawn_as_fit_and_no_more_than_wanted() {
-    assert_eq!(DEMAND.layers_within(170, 7), Ok(4), "50 + 4 x 30 = 170");
-    assert_eq!(DEMAND.layers_within(169, 7), Ok(3));
-    assert_eq!(DEMAND.layers_within(1_000_000, 7), Ok(7));
+    assert_eq!(DEMAND.layers_within(170, 1..=7), Ok(4), "50 + 4 x 30 = 170");
+    assert_eq!(DEMAND.layers_within(169, 1..=7), Ok(3));
+    assert_eq!(DEMAND.layers_within(1_000_000, 1..=7), Ok(7));
     for layers in 1..=7 {
         let peak = DEMAND.peak_bytes(layers);
-        let fit = DEMAND.layers_within(peak, 7).expect("its own peak fits");
+        let fit = DEMAND
+            .layers_within(peak, 1..=7)
+            .expect("its own peak fits");
         assert!(fit >= layers, "{layers} layers fit in the {peak} they take");
     }
+}
+
+/// BUG: a measurement was let start where one layer fits, though it never holds fewer than two.
+#[test]
+fn a_least_of_two_layers_is_short_where_only_one_fits() {
+    assert_eq!(DEMAND.layers_within(110, 2..=7), Ok(2), "50 + 2 x 30");
+    assert_eq!(DEMAND.layers_within(100, 1..=7), Ok(1));
+    let short = Shortage {
+        needs_bytes: 110,
+        free_bytes: 100,
+    };
+    assert_eq!(DEMAND.layers_within(100, 2..=7), Err(short));
 }
 
 #[test]
@@ -87,5 +101,5 @@ fn a_plate_whose_cutting_alone_does_not_fit_is_short_of_memory() {
         needs_bytes: 100,
         free_bytes: 99,
     };
-    assert_eq!(DEMAND.layers_within(99, 7), Err(short));
+    assert_eq!(DEMAND.layers_within(99, 1..=7), Err(short));
 }

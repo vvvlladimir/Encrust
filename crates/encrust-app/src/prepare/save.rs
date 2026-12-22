@@ -97,8 +97,7 @@ fn send_blocker(machine: &Machine) -> Option<String> {
     if access::of_page() == Some(Access::Unsupported) {
         return Some(tr!("printer-browser-unsupported"));
     }
-    let printer = machine.slicing.printer.as_ref();
-    let connection = printer.map_or(Connection::None, |p| access::usable(p.connection));
+    let connection = access::usable_of(machine.slicing.printer.as_ref());
     let network = &machine.network;
     let target = network.target();
     if connection == Connection::None || !target.is_some_and(|target| target.speaks(connection)) {

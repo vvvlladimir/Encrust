@@ -104,6 +104,7 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> egui::Rect {
     let holding = !painting && holds_cut_point(window, rect, &pointer);
     show_carrying(ui.ctx(), window);
     let drag = if carrying || holding {
+        window.view.input.yield_press();
         Drag::None
     } else {
         gesture.drag

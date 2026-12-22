@@ -61,13 +61,14 @@ export async function sweepStored(prefix) {
   }
 }
 
-export function downloadFile(name, blob) {
+// Settles once the browser has long taken what it needs of the file.
+export async function downloadFile(name, blob) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = name;
   link.click();
-  // Long after the browser has taken what it needs from it.
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  await new Promise((done) => setTimeout(done, 60_000));
+  URL.revokeObjectURL(link.href);
 }
 
 // A tablet with a mouse beside it still says so.

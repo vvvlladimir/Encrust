@@ -284,6 +284,8 @@ pub fn two_line_button(ui: &mut Ui, title: &str, detail: &str) -> Response {
     let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title));
     let colors = theme::colors();
+    let ground = crate::ui::hover_mix(ui, &response, egui::Color32::TRANSPARENT, colors.hover);
+    ui.painter().rect_filled(rect, theme::R_CONTROL, ground);
     let lines = [
         (title, theme::label(), colors.text_high),
         (detail, theme::small(), colors.text_low),

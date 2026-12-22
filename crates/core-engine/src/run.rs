@@ -126,7 +126,7 @@ impl Run {
     pub fn fit(&mut self, free_bytes: u64) -> Result<(), Shortage> {
         let fit = self
             .demand()
-            .layers_within(free_bytes, self.raster_window.max(1));
+            .layers_within(free_bytes, 1..=self.raster_window.max(1));
         self.raster_window = fit.unwrap_or(1);
         fit.map(drop)
     }

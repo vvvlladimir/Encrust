@@ -601,3 +601,26 @@ fn removing_islands_takes_the_point_of_a_floating_diamond_and_leaves_the_rest() 
         "passes enough to reach its top take the whole diamond, leaving the 32 mm^3 box"
     );
 }
+
+#[test]
+fn a_measurement_held_to_a_few_layers_finds_what_a_whole_one_does() {
+    let mesh = on_the_plate();
+    let windows = windows_of(&mesh, 1024);
+    let measured = |held| {
+        core_pipeline::measure(
+            &mesh,
+            &windows,
+            &panel(),
+            &Tolerance::default(),
+            Measured::new(0),
+            held,
+            &mut (),
+        )
+        .expect("a box is measured")
+    };
+    let whole = measured(usize::MAX);
+    assert!(whole.is_some());
+    for held in [core_pipeline::MEASURE_LEAST_HELD, 3] {
+        assert_eq!(measured(held), whole, "{held} layers held");
+    }
+}

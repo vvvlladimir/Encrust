@@ -2563,6 +2563,7 @@ notice-cut-plain-which =
 notice-cut-anyway = Всё равно разрезать
 notice-slice-short = Нарезке может не хватить памяти
 notice-slice-short-by = Нужно ≈ { $needs } МБ, свободно { $free } МБ
+notice-slice-short-told = Нарезке может не хватить памяти: нужно около { $needs } МБ, свободно { $free } МБ
 notice-slice-anyway = Всё равно нарезать
 notice-recover = Прошлый сеанс прервался без сохранения
 notice-recover-when = Скопировано { $when }

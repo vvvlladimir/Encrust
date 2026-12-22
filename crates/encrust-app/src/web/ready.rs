@@ -12,7 +12,7 @@ use crate::ready::{Slot, Waiting};
 /// A file waiting for its press, and the place in private storage it is read from.
 struct Ready {
     file: File,
-    _slot: Option<Slot>,
+    slot: Option<Slot>,
 }
 
 thread_local! {
@@ -25,7 +25,7 @@ extern "C" {
     #[wasm_bindgen(js_name = passToPage)]
     fn pass_to_page(name: &str, blob: &Blob, slot: Option<u32>) -> bool;
     #[wasm_bindgen(js_name = downloadFile)]
-    fn download_file(name: &str, blob: &Blob);
+    fn download_file(name: &str, blob: &Blob) -> js_sys::Promise;
     /// The file as the browser would share it, or none where files are downloaded.
     #[wasm_bindgen(js_name = shareable)]
     fn shareable(name: &str, blob: &Blob) -> Option<File>;
@@ -49,10 +49,10 @@ pub fn made(name: &str, blob: &Blob, slot: Option<u32>) {
     let slot = slot.map(Slot::from_index);
     match shareable(name, blob) {
         Some(file) => {
-            READY.with_borrow_mut(|ready| ready.add(name, Ready { file, _slot: slot }));
+            READY.with_borrow_mut(|ready| ready.add(name, Ready { file, slot }));
             crate::web::repaint();
         }
-        None => download_file(name, blob),
+        None => download_from(name, blob, slot),
     }
 }
 
@@ -72,7 +72,7 @@ pub fn share() {
             Ok(went) if went.is_truthy() => {}
             Ok(_) => READY.with_borrow_mut(|ready| ready.put_back(files)),
             // A browser that will not share them after all still has them to download.
-            Err(_) => download_all(&files),
+            Err(_) => download_all(files),
         }
         crate::web::repaint();
     });
@@ -80,13 +80,23 @@ pub fn share() {
 
 /// Downloads every file waiting.
 pub fn download() {
-    download_all(&READY.with_borrow_mut(Waiting::take));
+    download_all(READY.with_borrow_mut(Waiting::take));
 }
 
-fn download_all(files: &[(String, Ready)]) {
+fn download_all(files: Vec<(String, Ready)>) {
     for (name, ready) in files {
-        download_file(name, &ready.file);
+        download_from(&name, &ready.file, ready.slot);
     }
+}
+
+/// Downloads a file, holding its `slot` until the browser has read it: a slice written into that
+/// place sooner would break the download off.
+fn download_from(name: &str, blob: &Blob, slot: Option<Slot>) {
+    let read = download_file(name, blob);
+    spawn_local(async move {
+        let _ = JsFuture::from(read).await;
+        drop(slot);
+    });
 }
 
 /// Lets go of the files waiting, unshared.

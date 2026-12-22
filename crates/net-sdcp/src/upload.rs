@@ -424,6 +424,34 @@ mod tests {
         assert_eq!(total_bytes, 3);
     }
 
+    /// Contents that read as a byte once and as nothing after.
+    struct Emptied(bool);
+
+    impl Read for Emptied {
+        fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+            if std::mem::replace(&mut self.0, true) {
+                return Ok(0);
+            }
+            into[0] = 1;
+            Ok(1)
+        }
+    }
+
+    impl Seek for Emptied {
+        fn seek(&mut self, _to: std::io::SeekFrom) -> std::io::Result<u64> {
+            Ok(0)
+        }
+    }
+
+    #[test]
+    fn contents_cut_short_since_their_digest_end_the_transfer() {
+        let sent = push(&nobody(), "cube.goo", &mut Emptied(false), &mut |_| true);
+        assert!(
+            matches!(&sent, Err(SdcpError::Io(io)) if io.kind() == std::io::ErrorKind::UnexpectedEof),
+            "{sent:?}"
+        );
+    }
+
     #[test]
     fn a_missing_file_is_an_io_error_not_an_empty_transfer() {
         let missing = std::env::temp_dir().join("encrust-sdcp-not-here.bin");

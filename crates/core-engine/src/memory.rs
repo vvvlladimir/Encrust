@@ -2,10 +2,11 @@
 //! `examples/slice_memory.rs`; see `docs/design/slice-memory.md`.
 
 use std::collections::HashSet;
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 use std::sync::Arc;
 
 use core_geometry::{Mesh, Scalar, Vec3};
+use core_pipeline::MEASURE_LEAST_HELD;
 use core_raster::{PixelPitch, RasterSettings};
 use core_slicer::{Solid, Windows};
 use rayon::prelude::*;
@@ -13,10 +14,29 @@ use rayon::prelude::*;
 use crate::plate::Plate;
 
 /// A plate that needs more memory than there is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("needs {needs_bytes} bytes of memory, {free_bytes} are free")]
 pub struct Shortage {
     pub needs_bytes: u64,
     pub free_bytes: u64,
+}
+
+impl Shortage {
+    fn check(needs_bytes: u64, free_bytes: u64) -> Result<(), Self> {
+        if needs_bytes > free_bytes {
+            return Err(Self {
+                needs_bytes,
+                free_bytes,
+            });
+        }
+        Ok(())
+    }
+
+    /// What is needed and what is free in whole megabytes, neither told as better than it is.
+    pub fn megabytes(&self) -> (u64, u64) {
+        const MB: u64 = 1 << 20;
+        (self.needs_bytes.div_ceil(MB), self.free_bytes / MB)
+    }
 }
 
 /// What writing a baked plate holds over the plate itself: the more of the two steps every
@@ -82,29 +102,29 @@ impl Demand {
         self.cutting.max(self.contours.saturating_add(drawn))
     }
 
-    /// The most layers, up to `wanted`, drawn at once within `free_bytes`.
-    pub fn layers_within(&self, free_bytes: u64, wanted: usize) -> Result<usize, Shortage> {
-        let needs_bytes = self.peak_bytes(1);
-        if needs_bytes > free_bytes {
-            return Err(Shortage {
-                needs_bytes,
-                free_bytes,
-            });
-        }
+    /// The most layers in `wanted` drawn at once within `free_bytes`; short of its start, a
+    /// shortage.
+    pub fn layers_within(
+        &self,
+        free_bytes: u64,
+        wanted: RangeInclusive<usize>,
+    ) -> Result<usize, Shortage> {
+        let (least, most) = wanted.into_inner();
+        Shortage::check(self.peak_bytes(least), free_bytes)?;
         let fit = (free_bytes - self.contours) / self.layer.max(1);
-        Ok(usize::try_from(fit).map_or(wanted, |fit| fit.min(wanted).max(1)))
+        Ok(usize::try_from(fit).map_or(most, |fit| fit.min(most).max(least)))
     }
 }
 
-/// The most layers of `windows` of `solid` held at once on `panel` within `free_bytes`, for a
-/// stack drawn without a [`crate::Run`].
+/// The most layers of `windows` of `solid` a measurement may hold at once on `panel` within
+/// `free_bytes`, for a stack drawn without a [`crate::Run`].
 pub fn layers_within(
     solid: &Solid,
     windows: &Windows,
     panel: &RasterSettings,
     free_bytes: u64,
 ) -> Result<usize, Shortage> {
-    Demand::of(solid, windows, panel).layers_within(free_bytes, usize::MAX)
+    Demand::of(solid, windows, panel).layers_within(free_bytes, MEASURE_LEAST_HELD..=usize::MAX)
 }
 
 impl Plate {
@@ -122,13 +142,7 @@ impl Plate {
                 }
             }
         }
-        if needs_bytes > free_bytes {
-            return Err(Shortage {
-                needs_bytes,
-                free_bytes,
-            });
-        }
-        Ok(())
+        Shortage::check(needs_bytes, free_bytes)
     }
 }
 

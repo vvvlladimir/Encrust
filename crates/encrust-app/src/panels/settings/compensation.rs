@@ -9,7 +9,7 @@ use egui::collapsing_header::CollapsingState;
 use egui::vec2;
 
 use crate::ui::on_phone;
-use crate::ui::theme::layout::settings_compensation::{CLOCK_W, SIZE_W};
+use crate::ui::theme::layout::settings_compensation::{CALCULATOR_W, CLOCK_W, SIZE_W};
 use crate::ui::{
     axis_label, card, group_columns, hint, icon, icon_button, number_row, primary_button,
     secondary_button, subheading, subheading_with_switch, theme, unit_field,
@@ -142,7 +142,7 @@ pub(super) fn calculator(
     let modal = egui::Modal::new(egui::Id::new("compensation-calculator"))
         .frame(card().inner_margin(theme::PANEL_MARGIN))
         .show(ctx, |ui| {
-            ui.set_width(crate::ui::dialog_width(ui.ctx(), 420.0));
+            ui.set_width(crate::ui::dialog_width(ui.ctx(), CALCULATOR_W));
             ui.horizontal(|ui| {
                 crate::ui::paragraph(
                     ui,

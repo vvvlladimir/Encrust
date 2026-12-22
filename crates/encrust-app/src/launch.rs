@@ -30,9 +30,8 @@ pub fn run(initial_model: Option<&std::path::Path>) -> anyhow::Result<()> {
     .map_err(|e| anyhow::anyhow!("cannot start the window: {e}"))
 }
 
-/// Opens the window on `canvas`. `bindings` is the URL of the module's JavaScript, which
-/// every worker the window starts imports again, and `heap_bytes` what the page's memory leaves
-/// the heap; see ADRs 0181 and 0516.
+/// Opens the window on `canvas`: `bindings` is the URL of the module's JavaScript, for its
+/// workers, `heap_bytes` what the page's memory leaves the heap (ADR 0181, 0516).
 #[cfg(target_arch = "wasm32")]
 pub async fn run_web(
     canvas: web_sys::HtmlCanvasElement,

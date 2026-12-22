@@ -99,7 +99,8 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
 - **Sharing.** Where the main pointer is a finger and `navigator.canShare` takes the file, it
   waits on a card at the stage's foot instead of downloading (`web/ready.rs`): the browser
   opens the system's sheet only from inside a press. Its entry stays taken until it is
-  shared, downloaded from the card or put away. A sheet closed keeps the card; a share refused downloads the file.
+  shared, downloaded or put away. A sheet closed keeps the card; a share refused downloads the
+  file. A download holds its entry a minute, for the browser reads the file after it is told to.
 - **Printers.** A worker's errand blocks as at the desk, while the page's thread holds its
   WebSocket and makes its requests: a worker's `fetch` to the local network is refused, and a
   blocked worker hears no events (`carrier/browser.rs` in `net-sdcp`, `run_on_page` in

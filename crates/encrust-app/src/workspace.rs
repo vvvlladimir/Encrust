@@ -235,8 +235,8 @@ impl SupportsView {
 }
 
 impl ViewOptions {
-    /// Folds the cards as a `stage` of this size under the top bar needs them. A `tool` in use keeps its
-    /// inspector out; one put out since the last frame takes the models card's place.
+    /// Folds the cards as a `stage` of this size needs them. A `tool` in use keeps its inspector
+    /// out; one put out since the last frame takes the models card's place.
     pub fn fit(&mut self, stage: egui::Vec2, tool: Tool) {
         let small = stage.x < theme::WIDE_W || is_short(stage.y);
         match (&mut self.narrow, small) {

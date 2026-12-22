@@ -25,6 +25,9 @@ each face of a distinct mesh, 55 for each face of every copy.
 | `blur` | 1 + 0.75 for each pixel of blur |
 | `steps` | 1.6 where steps between layers are dimmed, which also cuts five planes a layer |
 
+A measurement folds one group of layers while it draws the next, so it needs room for two
+layers at the least.
+
 A layer is kept as runs and spans, so its cost follows its edges and not its area.
 
 ## Counting the edges

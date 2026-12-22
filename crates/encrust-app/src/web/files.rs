@@ -121,10 +121,14 @@ pub async fn slice_to_send(
     cancel: &AtomicBool,
     report: &mut (dyn FnMut(Progress) + Send),
 ) -> Outcome {
-    let kept = match opfs::StoredFile::create(&entry_to_send(&request.output)).await {
+    let entry = entry_to_send(&request.output);
+    let kept = match opfs::StoredFile::create(&entry).await {
         Ok(file) => write_stored(request, file, cancel, report),
         Err(error) => (Outcome::Cancelled, Err(error)),
     };
+    if !matches!(kept, (Outcome::Written { .. }, Ok(()))) {
+        let _ = opfs::delete(&entry).await;
+    }
     match kept {
         (outcome, Ok(())) => outcome,
         (_, Err(error)) => Outcome::Failed(tr!("web-cannot-keep", error = error.to_string())),

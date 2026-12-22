@@ -1,7 +1,7 @@
 use printer_profiles::Connection;
 
 use crate::i18n::tr;
-use crate::network::access::usable;
+use crate::network::access::usable_of;
 use crate::panels::Window;
 use crate::panels::printer_card::{self, Chosen};
 use crate::state::Machine;
@@ -49,6 +49,5 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
 
 /// How the printer in hand takes its files from this build (ADR 0515).
 pub(super) fn connection(machine: &Machine) -> Connection {
-    let printer = machine.slicing.printer.as_ref();
-    printer.map_or(Connection::None, |profile| usable(profile.connection))
+    usable_of(machine.slicing.printer.as_ref())
 }

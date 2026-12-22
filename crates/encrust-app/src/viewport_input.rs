@@ -88,7 +88,7 @@ pub struct ViewportInput {
     /// has not travelled far enough to stop being one.
     candidate_click: bool,
     travel_points: f32,
-    /// The button is down on something else: a panel, or a handle.
+    /// The button is down on something else: a panel, a handle, or what the tool carries.
     held_elsewhere: bool,
     /// A second finger has joined, so what is left of the gesture neither turns the camera nor
     /// clicks until every finger is up.
@@ -142,11 +142,17 @@ impl ViewportInput {
         }
     }
 
+    /// Leaves the press under way to what it landed on in the view, such as a support in hand: a
+    /// second finger then does not take it for the camera.
+    pub fn yield_press(&mut self) {
+        self.held_elsewhere = true;
+    }
+
     /// Two fingers slide the view and never turn it, unless the first is on something else.
     fn pinch(&mut self, pointer: &Pointer, gizmo_focused: bool) -> Gesture {
         if !self.pinched {
-            let begins_here = pointer.over_viewport && !gizmo_focused && !self.held_elsewhere;
-            self.drag = match self.drag != Drag::None || begins_here {
+            let ours = self.drag != Drag::None || pointer.over_viewport && !gizmo_focused;
+            self.drag = match ours && !self.held_elsewhere {
                 true => Drag::Pan,
                 false => Drag::None,
             };

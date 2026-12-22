@@ -96,8 +96,7 @@ fn room_for(
         return Ok(usize::MAX);
     };
     core_engine::layers_within(solid, windows, settings, free_bytes).map_err(|short| {
-        let needs = short.needs_bytes.div_ceil(1 << 20);
-        let free = short.free_bytes >> 20;
+        let (needs, free) = short.megabytes();
         anyhow!(tr!("job-measure-short", needs = needs, free = free))
     })
 }

@@ -157,6 +157,8 @@ pub mod section {
 
 /// `panels/settings.rs`.
 pub mod settings {
+    /// A question over the window, where it has the room.
+    pub const QUESTION_W: f32 = 380.0;
     /// Room over a group name of the list but the first, and under the find line.
     pub const GROUP_GAP: f32 = 10.0;
     pub const FIND_GAP: f32 = 12.0;
@@ -175,6 +177,8 @@ pub mod settings_compensation {
     /// Width of a box in the calculators, points.
     pub const SIZE_W: f32 = 112.0;
     pub const CLOCK_W: f32 = 84.0;
+    /// A calculator, where the window has the room.
+    pub const CALCULATOR_W: f32 = 420.0;
 }
 
 /// `panels/settings/general.rs`.
