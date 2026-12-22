@@ -17,10 +17,10 @@ use crate::panels::rest_fields;
 use crate::panels::settings::{compensation, form_card, grouped_card, name_row, report, settled};
 use crate::settings::{Node, ResinDraft, rename_resin};
 use crate::state::Machine;
-use crate::ui::theme::layout::settings_resin::SMALL_DROPDOWN_W;
+use crate::ui::theme::layout::settings_resin::{SMALL_DROPDOWN_W, SMALL_MENU_W};
 use crate::ui::{
     DropdownFace, DropdownRow, Held, Segment, Segmented, colour_field, describe, dropdown,
-    dropdown_menu, dropdown_row, field_label, hint, limited_row, number_field, number_row,
+    dropdown_menu_wide, dropdown_row, field_label, hint, limited_row, number_field, number_row,
     text_row, theme,
 };
 
@@ -231,7 +231,7 @@ fn price_row(ui: &mut egui::Ui, details: &mut ResinDetails) {
                 empty: false,
             };
             let response = dropdown(ui, &face, SMALL_DROPDOWN_W);
-            dropdown_menu(&response, |ui| {
+            dropdown_menu_wide(&response, SMALL_MENU_W, |ui| {
                 for unit in [PriceUnit::Kilogram, PriceUnit::Litre] {
                     let name = unit_label(unit);
                     let row = DropdownRow::named(&name, details.price_per == unit);
@@ -253,7 +253,7 @@ fn price_row(ui: &mut egui::Ui, details: &mut ResinDetails) {
                 empty: false,
             };
             let response = dropdown(ui, &face, SMALL_DROPDOWN_W);
-            dropdown_menu(&response, |ui| {
+            dropdown_menu_wide(&response, SMALL_MENU_W, |ui| {
                 for currency in CURRENCIES {
                     let row = DropdownRow::named(currency, details.currency == currency);
                     if dropdown_row(ui, &row).clicked() {
@@ -345,4 +345,35 @@ fn held_seconds_row(ui: &mut egui::Ui, label: &str, value: &mut f32, held: Held<
         Some(2),
         held,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::Queryable as _;
+    use printer_profiles::ResinDetails;
+
+    use crate::ui::theme;
+
+    /// BUG: the list under the price's unit was as narrow as its box, so `kg` was cut to an
+    /// ellipsis under the tick.
+    #[test]
+    fn the_unit_of_a_price_is_whole_in_its_list() {
+        let mut harness = Harness::builder().build_ui_state(
+            theme::dressed(|ui, details: &mut ResinDetails| super::price_row(ui, details)),
+            ResinDetails::default(),
+        );
+        harness.get_by_label("kg").click();
+        harness.run_steps(8);
+        let whole = harness
+            .output()
+            .shapes
+            .iter()
+            .filter(|clipped| {
+                matches!(&clipped.shape, egui::Shape::Text(text)
+                    if text.galley.text() == "kg" && !text.galley.elided)
+            })
+            .count();
+        assert_eq!(whole, 2, "the box and the row under it both read kg");
+    }
 }
