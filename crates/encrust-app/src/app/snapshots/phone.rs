@@ -3,10 +3,12 @@
 use egui_kittest::SnapshotResults;
 
 use super::super::states::{app, cut, with_machines, with_nothing};
+use super::super::touch_window::FINGERS;
 use super::narrow::narrow;
 use super::{SlicerApp, pictured, with_settings};
 use crate::settings::{Calculator, Node, Section, Tab};
 use crate::shortcuts::{Action, act};
+use crate::ui::set_hands;
 use crate::ui::window_frame::Pane;
 use crate::workspace::{Mode, Tool};
 
@@ -23,10 +25,13 @@ fn supports(app: &mut SlicerApp) {
 
 #[test]
 fn a_phone_with_nothing_out_a_tool_and_the_models() {
+    set_hands(FINGERS);
     let mut results = SnapshotResults::new();
     results.extend(narrow("phone", UPRIGHT, pictured(), |_| {}));
     results.extend(narrow("phone_tool", UPRIGHT, pictured(), supports));
     results.extend(narrow("phone_models", UPRIGHT, pictured(), models));
+    let drain = |app: &mut SlicerApp| act(&mut app.window(), Action::Pick(Tool::Drain));
+    results.extend(narrow("phone_chips", UPRIGHT, pictured(), drain));
     let mut preview = pictured();
     preview.mode = Mode::Preview;
     results.extend(narrow("phone_preview", UPRIGHT, cut(preview), |_| {}));
@@ -34,6 +39,7 @@ fn a_phone_with_nothing_out_a_tool_and_the_models() {
 
 #[test]
 fn a_phone_on_its_side_with_nothing_out_a_tool_and_the_models() {
+    set_hands(FINGERS);
     let mut results = SnapshotResults::new();
     results.extend(narrow("phone_side", ON_ITS_SIDE, pictured(), |_| {}));
     results.extend(narrow("phone_side_tool", ON_ITS_SIDE, pictured(), supports));
@@ -54,6 +60,7 @@ fn open_resin(app: &mut SlicerApp) {
 
 #[test]
 fn the_windows_of_a_phone_a_half_at_a_time() {
+    set_hands(FINGERS);
     let mut results = SnapshotResults::new();
     results.extend(narrow("phone_settings", UPRIGHT, with_settings(), |_| {}));
     let supports = |app: &mut SlicerApp| app.machine.settings.turn_to(Section::Supports);

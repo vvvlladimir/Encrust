@@ -17,6 +17,21 @@ pub fn on_phone(ctx: &Context) -> bool {
     ctx.content_rect().width() < theme::PHONE_W
 }
 
+/// Whether the window is a phone's, upright or on its side.
+pub fn small_screen(ctx: &Context) -> bool {
+    let screen = ctx.content_rect();
+    let low = screen.height() - theme::TOP_BAR_H < theme::layout::phone::SHORT_H;
+    on_phone(ctx) || low && screen.width() < theme::WINDOW_MIN_W
+}
+
+/// How wide the layer strip's card is.
+pub fn layer_strip_w(ctx: &Context) -> f32 {
+    match small_screen(ctx) {
+        true => theme::LAYER_STRIP_SMALL_W,
+        false => theme::LAYER_STRIP_W,
+    }
+}
+
 /// How wide a dialog wanting `wanted` points is drawn: the screen may have less.
 pub fn dialog_width(ctx: &Context, wanted: f32) -> f32 {
     let screen = ctx.content_rect().width();

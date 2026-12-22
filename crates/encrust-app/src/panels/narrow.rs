@@ -8,9 +8,9 @@ use super::{
     scene_panel, slice, stage_notice, tool_rail, view_column,
 };
 use crate::panels::Window;
-use crate::ui::theme;
 use crate::ui::theme::layout::narrow::{FOOT_MARGIN, PREPARE_W, SLICE_W};
 use crate::ui::theme::layout::phone;
+use crate::ui::{layer_strip_w, theme};
 use crate::workspace::{Mode, Tool};
 
 impl Window<'_> {
@@ -89,7 +89,7 @@ impl Window<'_> {
     /// That button follows the tools when `together`. Answers where the tools stand, and it
     /// with them then.
     pub(super) fn top_row(&mut self, ctx: &egui::Context, stage: Rect, together: bool) -> Rect {
-        let strip_w = theme::LAYER_STRIP_W + theme::FLOAT_GAP;
+        let strip_w = layer_strip_w(ctx) + theme::FLOAT_GAP;
         let fit = tool_rail::Fit::glyphs(stage.width() - strip_w - 2.0 * CARD_STROKE);
         let at = stage.left_top();
         let tools = card_at(ctx, "tool-row", at, Align2::LEFT_TOP, f32::INFINITY, |ui| {

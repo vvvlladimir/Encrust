@@ -51,6 +51,8 @@ pub struct View {
     pub gizmo: TransformGizmo,
     pub section: Section,
     pub input: ViewportInput,
+    /// The keys a chip of the hint bar holds down where fingers work the window.
+    pub held: egui::Modifiers,
     /// The swing the view cube asked for, while it is still under way.
     pub turn: Option<CameraTurn>,
     /// How long the window's last pass over its panels took, milliseconds of CPU: the
@@ -95,6 +97,7 @@ impl View {
             gizmo: TransformGizmo::default(),
             section: Section::default(),
             input: ViewportInput::default(),
+            held: egui::Modifiers::NONE,
             turn: None,
             ui_ms: 0.0,
             drawn_camera: OrbitCamera::framing_plate(plate),

@@ -13,17 +13,19 @@
     html, body { margin: 0; height: 100%; overflow: hidden; background: #16171a; }
     /* An installed app opened on its side is laid out short of 100dvh, under a band the page
        cannot reach (https://bugs.webkit.org/show_bug.cgi?id=336512); 100% is what it has. */
-    /* An installed app reaches under the status bar and the home indicator, whose first 20px
-       the window keeps: its cards stand clear of the edge themselves. */
-    body { box-sizing: border-box; height: min(100dvh, 100%);
-           padding: env(safe-area-inset-top) 0 max(0px, env(safe-area-inset-bottom) - 20px); }
+    /* An installed app reaches under the status bar, which the page keeps clear itself. */
+    body { box-sizing: border-box; height: min(100dvh, 100%); overflow: clip;
+           padding: env(safe-area-inset-top) 0 0; }
     /* A phone on its side has no status bar, though the inset can outlive the turn. */
     @media (orientation: landscape) and (max-height: 500px) { body { padding-top: 0; } }
-    /* The sides are the window's own to keep clear: it reads how wide these two are. */
-    #notch-left, #notch-right { position: fixed; top: 0; height: 0; visibility: hidden; }
+    /* The sides and the foot are the window's own to keep clear: it reads how big these are.
+       Its cards stand 20px clear of the home indicator's edge themselves. */
+    #notch-left, #notch-right, #notch-bottom { position: fixed; top: 0; visibility: hidden; }
     #notch-left { left: 0; width: env(safe-area-inset-left); }
     #notch-right { right: 0; width: env(safe-area-inset-right); }
-    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #notch-bottom { height: max(0px, env(safe-area-inset-bottom) - 20px); }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none;
+             -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
     /* iPadOS blurs the top of an installed app unless a fixed, opaque band over 10px tall
        names its colour there; clipped to text it has none of, the band paints nothing. */
     #status-bar { display: none; }
@@ -62,6 +64,7 @@
   <div id="status-bar" aria-hidden="true"></div>
   <div id="notch-left"></div>
   <div id="notch-right"></div>
+  <div id="notch-bottom"></div>
   <canvas id="encrust"></canvas>
   <div id="loading" role="status" aria-live="polite">
     <img src="icons/encrust.svg" alt="">
@@ -129,6 +132,22 @@
     addEventListener("pointerdown", (event) => {
       if (event.pointerType === "touch") event.stopPropagation();
     }, { capture: true });
+
+    // iOS can leave the page scrolled after a turn, though it has nothing to scroll to. With the
+    // keyboard up the scroll is iOS's own, to show the field typed into.
+    const KEYBOARD_PX = 120;
+    const TURN_MS = [0, 100, 300, 600, 1_000];
+    const unscroll = () => {
+      if (innerHeight - (visualViewport?.height ?? innerHeight) > KEYBOARD_PX) return;
+      if (scrollX || scrollY || visualViewport?.offsetTop) scrollTo(0, 0);
+      if (document.body.scrollTop) document.body.scrollTop = 0;
+    };
+    addEventListener("scroll", unscroll, { capture: true, passive: true });
+    addEventListener("resize", unscroll);
+    visualViewport?.addEventListener("resize", unscroll);
+    addEventListener("orientationchange", () => {
+      for (const ms of TURN_MS) setTimeout(unscroll, ms);
+    });
 
     // One worker isolates a page whose host cannot send the headers, and keeps the build
     // for working offline; it takes over a page that was not isolated once it is active.

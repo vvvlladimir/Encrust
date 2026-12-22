@@ -30,12 +30,15 @@ Cards, rows and tokens are the wide window's; what stands elsewhere is here.
 - **Top bar:** Menu, a popup of File, Edit and View under a switch 6 over their rows; one chip
   of the machine and the resin, cut with an ellipsis, a press listing both and the way to Print
   settings; Undo; More, with Redo, Find, Settings and Report a problem.
-- **Tools:** a row across the window's foot, 60 a tool, named, the tool out alone lit; what does not
-  fit is reached by a swipe. It never moves.
+- **Tools:** a row across the window's foot, named, the tool out alone lit. A tool is 60 wide or as
+  much more as leaves the last one in view cut in half, so the row shows it is swiped. Its ground
+  runs on under the home indicator. It never moves.
+- **Layer strip:** 44 wide, its readout the layer's box alone, a figure too wide for it at `small`.
 - **Sheet:** the tool's card or the models', over the tools, the stage ending at its top. A grip
   20 tall across its head. As tall as what it holds, up to half the room; drawn up by the grip, up
   to 64 short of it. Let go of it rests at the nearer height, a flick takes it a step its way, and
-  under 0.6 of the half it goes away. The stage keeps the hint bar, the view cube and the notices,
+  under 0.6 of the half it goes away. The stage keeps the hint bar
+  ([at its foot](../touch-bar.md) under fingers), the view cube and the notices,
   centred; the layer strip, the view tools and the foot come back with the sheet gone.
 - **Models chip:** 8 from the stage's top left with the models counted; in Prepare alone, away
   while the sheet is out. The models card has a cross in its heading.
@@ -56,9 +59,10 @@ Under 900 wide the actions of a window's bar are glyphs, their words in the tool
 ## A low stage, under 440 (`SHORT_H`): a phone on its side
 
 The top bar's ground, the model, the mask and the scrim under a window run to the screen's edges;
-everything read or pressed stands clear of the notch, on both sides alike (`clear_of_notch`).
+everything read or pressed stands clear of the notch, and 16 off the side without it for the
+screen's round corners (`clear_of_notch`, `notch.rs`).
 
-The layer strip has the stage's whole height, its readout the layer's box alone. The models
+The layer strip has the stage's whole height and a phone's width. The models
 button follows the tools. A tool's card stands down the left to the stage's foot, the foot's card
 between it and the strip. The models' card, from the left under the tools, ends over the foot's,
 which keeps its whole width, and over a notice's room while that leaves it 150; more notices than

@@ -249,7 +249,7 @@ track. With no stack it reads *No layers*.
   Click or Drag, any modifier named before it (Shift click, Option drag), or Esc. Drawn only
   while the tool in hand has something the pointer does in the viewport (Measure, Hollow,
   Drain, Relief, Supports' Pick, Place and Area, Repair's faces and edges, Cut's line, parts, cuts and fixings placed by hand, the gizmo's Shift drag, on a model or a picked support; Enter and Backspace for the line). Short of room, only the keys show, as glyphs where
-  there is one (mouse click, hand grabbing, on a Mac ⇧ ⌥ ⌘), each naming what it does on hover.
+  there is one (mouse click, hand grabbing, on a Mac ⇧ ⌥ ⌘), each naming what it does on hover. Under fingers: [chips](touch-bar.md).
 - **Gizmo drag:** the amount by the cursor on a size label's plate, signed, in the axis
   colour (text colour for the circle); for a move, a 3 point dot at the start, a dashed line
   to the pivot, and the arrow's line through the start at 45 %. Size labels clear the rings. Picked supports: [their handles](support-handles.md).

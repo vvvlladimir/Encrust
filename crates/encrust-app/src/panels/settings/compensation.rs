@@ -151,7 +151,7 @@ pub(super) fn calculator(
                         .color(theme::colors().text_high),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    closed = icon_button(ui, icon::CANCEL, &tr!("dialog-close")).clicked();
+                    closed = icon_button(ui, icon::CANCEL, &crate::ui::close_tip()).clicked();
                 });
             });
             ui.add_space(theme::ROW_GAP);

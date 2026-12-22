@@ -452,7 +452,9 @@ pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
     supports_rows(ui, &mut options.supports);
     menu_rule(ui);
     let sheet = tr!("shortcuts-title");
-    if clicked(ui, &action_row(Some(icon::KEYBOARD), &sheet, Action::Sheet)) {
+    if crate::ui::has_keys()
+        && clicked(ui, &action_row(Some(icon::KEYBOARD), &sheet, Action::Sheet))
+    {
         window.view.options.sheet = true;
     }
     #[cfg(target_arch = "wasm32")]

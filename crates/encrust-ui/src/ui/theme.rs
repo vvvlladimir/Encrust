@@ -167,6 +167,8 @@ pub const WINDOW_MIN_H: f32 = 560.0;
 /// Narrower than this the window is laid out for a phone, points.
 pub const PHONE_W: f32 = 500.0;
 pub const LAYER_STRIP_W: f32 = 64.0;
+/// The same on a small screen: its toggles and no more.
+pub const LAYER_STRIP_SMALL_W: f32 = 44.0;
 /// A rail button holds a glyph over its name, or stands a square of the glyph alone.
 pub const RAIL_BUTTON_H: f32 = 50.0;
 pub const RAIL_ICON_H: f32 = 36.0;

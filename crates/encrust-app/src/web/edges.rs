@@ -1,23 +1,31 @@
-//! What a notch takes of the screen's sides: the page fills them, the window keeps its cards
-//! clear. See `docs/design/web-build.md`.
+//! What a notch and the home indicator take of the screen: the page fills it, the window keeps
+//! its cards clear. See `docs/design/web-build.md`.
 
-use egui::{SafeAreaInsets, epaint::MarginF32};
+use egui::SafeAreaInsets;
+use web_sys::Element;
 
-/// The page's elements as wide as what is taken at the left and at the right.
+/// The page's elements as big as what is taken at the left, at the right and at the foot.
 const LEFT: &str = "notch-left";
 const RIGHT: &str = "notch-right";
+const BOTTOM: &str = "notch-bottom";
 
-/// The sides of the canvas nothing pressed may stand on, points.
+/// The edges of the canvas nothing pressed may stand on, points.
 pub fn insets(ctx: &egui::Context) -> SafeAreaInsets {
-    let page = web_sys::window().and_then(|window| window.document());
-    let wide_px = |id| {
-        let element = page.as_ref()?.get_element_by_id(id)?;
-        Some(element.client_width() as f32)
+    let window = web_sys::window();
+    let page = window.as_ref().and_then(web_sys::Window::document);
+    let taken = |id, size: fn(&Element) -> i32| {
+        let element = page.as_ref().and_then(|page| page.get_element_by_id(id));
+        element.map_or(0.0, |element| size(&element) as f32)
     };
-    let points = |id| wide_px(id).unwrap_or(0.0) / ctx.zoom_factor();
-    SafeAreaInsets(MarginF32 {
-        left: points(LEFT),
-        right: points(RIGHT),
-        ..MarginF32::ZERO
-    })
+    let sides = [LEFT, RIGHT].map(|id| taken(id, Element::client_width));
+    let turned = window.map(|window| window.orientation());
+    let [left, right] = crate::notch::one_side(sides, turned);
+    let bottom = taken(BOTTOM, Element::client_height);
+    let insets = egui::epaint::MarginF32 {
+        left,
+        right,
+        bottom,
+        ..egui::epaint::MarginF32::ZERO
+    };
+    SafeAreaInsets(insets / ctx.zoom_factor())
 }

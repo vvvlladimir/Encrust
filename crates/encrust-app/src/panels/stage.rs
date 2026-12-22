@@ -4,9 +4,9 @@ use crate::panels::{
     Window, clear_of_notch, hint_bar, mask_pane, phone, stage_notice, view_column, view_cube,
     viewport_panel,
 };
-use crate::ui::theme;
 use crate::ui::theme::layout::stage::{GRAB_W, SIDE_MIN};
 use crate::ui::theme::layout::stage_notice::FOOT_RISE;
+use crate::ui::{by_fingers, layer_strip_w, small_screen, theme};
 use crate::workspace::Mode;
 
 /// The stage: the viewport, the mask beside or instead of the model, and the cards over
@@ -15,12 +15,19 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, clear: Rect, row: Option<Rect>
     // The model and the mask run under a phone's notch, the cards stand clear of it.
     let ground = ui.available_rect_before_wrap();
     let stage = clear_of_notch(ui.ctx(), ground);
+    let strip_w = layer_strip_w(ui.ctx());
 
     if *window.mode == Mode::Preview && window.view.options.mask_only {
+        window.view.held = egui::Modifiers::NONE;
         ui.painter()
             .rect_filled(ground, 0.0, theme::colors().sunken);
-        mask(ui, window, ground, to_strip(stage, clear, clear.left()));
-        stage_notice::ui(ui, window, clear, middle(stage));
+        mask(
+            ui,
+            window,
+            ground,
+            to_strip(stage, clear, (clear.left(), strip_w)),
+        );
+        stage_notice::ui(ui, window, clear, middle(stage, strip_w));
         return;
     }
 
@@ -42,7 +49,7 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, clear: Rect, row: Option<Rect>
     // The view tools and the notices keep to the whole room, the mask's half too, and in a
     // narrow window stay put under the models card.
     let room = match narrow {
-        true if !sheet => clear.with_max_x(strip_left(stage).max(clear.left())),
+        true if !sheet => clear.with_max_x(strip_left(stage, strip_w).max(clear.left())),
         _ => clear,
     };
     // A low stage has the view tools beside the row, its button not over them.
@@ -58,14 +65,9 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, clear: Rect, row: Option<Rect>
             .max(clear.left());
     }
     let cube = view_cube::ui(ui, window, cube_corner(clear, row), clear);
-    let cube_left = cube.left() - theme::FLOAT_GAP;
-    if narrow {
-        let hints = clear.with_max_x(cube_left.max(clear.left()));
-        hint_bar::ui(ui, window, hints, None, false);
-    } else {
-        let beside_mask = *window.mode == Mode::Preview;
-        let hints = hint_room(clear, row, cube_left);
-        hint_bar::ui(ui, window, hints, row, beside_mask);
+    let at_foot = by_fingers() && small_screen(ui.ctx());
+    if !at_foot {
+        hints_on_top(ui, window, (clear, row), cube.left() - theme::FLOAT_GAP);
     }
     let tools_left = match no_tools {
         true => room.right() + theme::FLOAT_GAP,
@@ -87,9 +89,40 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, clear: Rect, row: Option<Rect>
     let beside = room.with_min_x(foot_left).with_max_x(foot_right);
     let centre = match sheet {
         true => stage.center().x,
-        false => middle(stage),
+        false => middle(stage, strip_w),
     };
+    if at_foot {
+        hints_at_foot(ui, window, beside, short);
+    }
     stage_notice::ui(ui, window, beside, centre);
+}
+
+/// The hint bar at the top of `clear`, under the tool `row` and left of `cube_left`.
+fn hints_on_top(
+    ui: &egui::Ui,
+    window: &mut Window,
+    (clear, row): (Rect, Option<Rect>),
+    cube_left: f32,
+) {
+    if window.view.options.narrow.is_some() {
+        let hints = clear.with_max_x(cube_left.max(clear.left()));
+        hint_bar::ui(ui, window, hints, None, false);
+    } else {
+        let beside_mask = *window.mode == Mode::Preview;
+        let hints = hint_room(clear, row, cube_left);
+        hint_bar::ui(ui, window, hints, row, beside_mask);
+    }
+}
+
+/// The hint bar on the foot of the notices' `room`, over those that stand there; a `short`
+/// stage's room reaches lower than the bar does.
+fn hints_at_foot(ui: &egui::Ui, window: &mut Window, room: Rect, short: bool) {
+    let foot = match short {
+        true => room.bottom() - FOOT_RISE,
+        false => room.bottom(),
+    };
+    let over_notices = room.bottom() - stage_notice::stood(ui.ctx());
+    hint_bar::at_foot(ui, window, room.with_max_y(foot.min(over_notices)));
 }
 
 /// The mask in room of its own right of the model, which keeps the rect answered: a 300 point
@@ -99,7 +132,8 @@ fn beside_mask(ui: &mut egui::Ui, window: &mut Window, ground: Rect, clear: Rect
     let middle = divide(stage, clear, window.view.options.mask_split);
     let pane = ground.with_min_x(middle);
     ui.painter().rect_filled(pane, 0.0, theme::colors().sunken);
-    mask(ui, window, pane, to_strip(stage, clear, middle));
+    let strip_w = layer_strip_w(ui.ctx());
+    mask(ui, window, pane, to_strip(stage, clear, (middle, strip_w)));
     divider(ui, window, stage, clear, middle);
     ground.with_max_x(middle)
 }
@@ -115,13 +149,13 @@ fn hint_room(clear: Rect, row: Option<Rect>, cube_left: f32) -> Rect {
 }
 
 /// The middle of the stage the user sees, the layer strip left out: where notices centre.
-fn middle(stage: Rect) -> f32 {
-    (stage.left() + strip_left(stage)) / 2.0
+fn middle(stage: Rect, strip_w: f32) -> f32 {
+    (stage.left() + strip_left(stage, strip_w)) / 2.0
 }
 
-/// Where the layer strip's card begins, a gap clear of it.
-fn strip_left(stage: Rect) -> f32 {
-    stage.right() - 2.0 * theme::FLOAT_GAP - theme::LAYER_STRIP_W
+/// Where the layer strip's card, `strip_w` wide, begins, a gap clear of it.
+fn strip_left(stage: Rect, strip_w: f32) -> f32 {
+    stage.right() - 2.0 * theme::FLOAT_GAP - strip_w
 }
 
 /// Where the view cube's top right stands: centred on the tool row's height while it fits
@@ -138,8 +172,8 @@ fn cube_corner(clear: Rect, row: Option<Rect>) -> Pos2 {
 
 /// The mask's room over the stage from `left`: the plate's card stands on the foot, so over
 /// it the room runs to the layer strip.
-fn to_strip(stage: Rect, clear: Rect, left: f32) -> Rect {
-    Rect::from_x_y_ranges(left..=strip_left(stage), clear.y_range())
+fn to_strip(stage: Rect, clear: Rect, (left, strip_w): (f32, f32)) -> Rect {
+    Rect::from_x_y_ranges(left..=strip_left(stage, strip_w), clear.y_range())
 }
 
 /// The exposure mask, drawn in `rect`, its caption kept to `clear`.
@@ -236,7 +270,7 @@ mod tests {
     fn notices_centre_on_the_stage_the_layer_strip_leaves() {
         let strip = 1000.0 - 2.0 * theme::FLOAT_GAP - theme::LAYER_STRIP_W;
         assert_eq!(
-            middle(stage()),
+            middle(stage(), theme::LAYER_STRIP_W),
             strip / 2.0,
             "halfway to the strip at {strip}"
         );

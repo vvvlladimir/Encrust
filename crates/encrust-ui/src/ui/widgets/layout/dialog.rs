@@ -21,12 +21,19 @@ pub fn dialog_head(ui: &mut Ui, glyph: &str, title: &str) -> bool {
                 .color(colors.text_high),
         );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            crate::ui::widgets::icon_button(ui, crate::ui::icon::CANCEL, &tr!("dialog-close"))
-                .clicked()
+            crate::ui::widgets::icon_button(ui, crate::ui::icon::CANCEL, &close_tip()).clicked()
         })
         .inner
     })
     .inner
+}
+
+/// What the cross of a window says, with its key where there is one to press.
+pub fn close_tip() -> String {
+    match crate::ui::has_keys() {
+        true => tr!("dialog-close"),
+        false => tr!("dialog-close-touch"),
+    }
 }
 
 /// A window over the plate: on the panel's fill, ringed in `line`, `margin` inside it, over
@@ -70,13 +77,15 @@ fn placed(
         .backdrop_color(scrim)
 }
 
-/// The scrim over what a phone's notch takes of the sides, which egui's own stops short of.
+/// The scrim over what a phone's notch takes of the sides and the home indicator of
+/// the foot, which egui's own stops short of.
 fn scrim_under_notch(ctx: &egui::Context, layer: egui::LayerId, scrim: egui::Color32) {
     let (whole, clear) = (ctx.viewport_rect(), ctx.content_rect());
     let painter = egui::Painter::new(ctx.clone(), layer, whole);
     let sides = [
         whole.with_max_x(clear.left()),
         whole.with_min_x(clear.right()),
+        clear.with_min_y(clear.bottom()).with_max_y(whole.bottom()),
     ];
     for side in sides.into_iter().filter(|side| side.is_positive()) {
         painter.rect_filled(side, 0.0, scrim);

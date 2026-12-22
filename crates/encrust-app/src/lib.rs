@@ -33,6 +33,8 @@ mod link;
 mod measure;
 mod meeting;
 mod network;
+#[cfg(any(target_arch = "wasm32", test))]
+mod notch;
 mod orient;
 mod panels;
 mod pick;

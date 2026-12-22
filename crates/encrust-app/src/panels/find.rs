@@ -121,8 +121,7 @@ pub fn ui(ctx: &egui::Context, window: &mut Window) {
             chosen = list.get(lit).map(|entry| entry.found);
         }
         chosen = chosen.or(rows(ui, &list, lit, moved));
-        // A phone has no keys to move by.
-        if !crate::ui::on_phone(ui.ctx()) {
+        if crate::ui::has_keys() && !crate::ui::on_phone(ui.ctx()) {
             foot(ui);
         }
     });

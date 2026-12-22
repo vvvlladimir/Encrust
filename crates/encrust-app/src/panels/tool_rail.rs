@@ -36,10 +36,15 @@ impl Fit {
         Self::squares(share, count)
     }
 
-    /// Buttons named however little room there is, for a row that scrolls.
-    fn named() -> Self {
+    /// Buttons named however little room there is, for a row that scrolls: as wide as leaves
+    /// the last one in `width` cut through its middle, so that the row shows it goes on.
+    fn named(width: f32) -> Self {
+        let room = width - theme::TOOLBAR_PAD - 2.0 * theme::BUTTON_GAP - 1.0;
+        let step = TOOL_W + theme::ICON_GAP;
+        let whole = (room / step - 0.5).floor().max(1.0);
+        let button_w = (room / (whole + 0.5) - theme::ICON_GAP).max(TOOL_W);
         Self {
-            buttons_w: vec![TOOL_W; Tool::on_rail().count()],
+            buttons_w: vec![button_w; Tool::on_rail().count()],
             button_h: theme::RAIL_BUTTON_H,
             labelled: true,
             scrolls: true,
@@ -90,9 +95,10 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, room: f32) {
 
 /// The row along a phone's foot, its names kept and what does not fit reached by a swipe.
 pub fn scrolled(ui: &mut egui::Ui, window: &mut Window) {
+    let width = ui.available_width();
     egui::ScrollArea::horizontal()
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
-        .show(ui, |ui| fitted(ui, window, &Fit::named()));
+        .show(ui, |ui| fitted(ui, window, &Fit::named(width)));
 }
 
 /// The row with its buttons as `fit` sizes them.
@@ -261,6 +267,19 @@ mod tests {
             assert!((fit.width() - row_w(theme::RAIL_ICON_H)).abs() < 1e-3);
         }
         assert!(Fit::glyphs(300.0).width() <= 300.0 + 1e-3);
+    }
+
+    /// BUG: a phone's row ended flush with a tool's edge, as if there were no more of them.
+    #[test]
+    fn a_row_that_scrolls_shows_half_of_the_next_tool() {
+        for width in [320.0, 375.0, 402.0, 440.0] {
+            let button_w = Fit::named(width).buttons_w[0];
+            assert!(button_w >= TOOL_W, "{button_w} at {width}");
+            let before = theme::TOOLBAR_PAD + 2.0 * theme::BUTTON_GAP + 1.0;
+            let shown = (width - before) / (button_w + theme::ICON_GAP);
+            let cut = shown.fract();
+            assert!((0.4..0.6).contains(&cut), "{shown} tools at {width}");
+        }
     }
 
     #[test]

@@ -57,6 +57,9 @@ pub fn show(
     let mut asked = None;
     let modal = dialog(ctx, egui::Id::new(id), 0).show(ctx, |ui| {
         let (rect, _) = ui.allocate_exact_size(size.max(egui::Vec2::ZERO), Sense::hover());
+        if single.is_some() {
+            ground_to_the_edge(ui, rect);
+        }
         let head = rect.with_max_y(rect.top() + theme::DIALOG_HEAD_H);
         let (list, side) = halves(rect.with_min_y(head.bottom()), single);
         let list_corner = egui::CornerRadius {
@@ -88,6 +91,18 @@ pub fn show(
         asked = Some(Asked::Close);
     }
     asked
+}
+
+/// The ground of a phone's window at `rect` run on under the home indicator.
+fn ground_to_the_edge(ui: &Ui, rect: Rect) {
+    let (whole, clear) = (ui.ctx().viewport_rect(), ui.ctx().content_rect());
+    if whole.bottom() > clear.bottom() {
+        let corner = f32::from(theme::R_PANEL.sw);
+        let ground = clear.with_min_y(rect.bottom() - corner);
+        let painter = ui.painter().with_clip_rect(whole);
+        let ground = ground.with_max_y(whole.bottom());
+        painter.rect_filled(ground, 0.0, theme::colors().base);
+    }
 }
 
 /// The list and the side in `room`: side by side, or the one a phone shows over all of it with

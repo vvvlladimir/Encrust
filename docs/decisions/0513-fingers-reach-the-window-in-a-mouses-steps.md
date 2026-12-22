@@ -26,13 +26,20 @@ only once they know the cursor is over them, and a click acts at the cursor.
   one begun on a panel or a handle, and nothing turns or clicks until every finger is up.
 - Once a finger has touched the window the handles are drawn twice as thick, which widens where
   they are taken.
+- A press held for 0.5 s reads the control's tooltip and does not press it; the tooltip stays
+  1.5 s after the finger lifts, the pointer being told gone only then.
+- Where the browser's main pointer is a finger no key is named, until a key of a real keyboard
+  is pressed. One typed into a box is taken for the screen's own unless it is a chord.
+- What a tool does with Shift, Alt, Cmd, Esc, Enter or Backspace is a chip on the hint bar: held
+  until tapped again or the tool no longer has it, or pressed once. It reaches the tools as the
+  key itself, so none of them knows of it.
 - It is one path on every platform, so touch screens at the desk have it too.
 
 ## Consequences
 
 Every tool that reads the cursor works by finger without knowing of it. A press lands two
-frames late, about 30 ms. A brush may leave one dab before the second finger comes down. What a
-shift, Cmd or Alt press does has no gesture yet, nor has what is shown only on hover.
+frames late, about 30 ms. A brush may leave one dab before the second finger comes down. A
+hint that asks for a key has to name its chip.
 
 ## Alternatives considered
 
@@ -44,6 +51,14 @@ read the cursor at the press or the release.
 ### Have a second finger zoom and keep panning on a button
 
 Fewer gestures to tell apart, but every other touch application slides with two fingers.
+
+### A gesture for each key, such as a second finger held down
+
+Nothing on the screen, and nothing to tell anyone it is there; two fingers already move the view.
+
+### A row of Shift, Alt and Cmd on the screen
+
+One control for every tool, but it asks the user to know what each key does in each.
 
 ### The option that won, and what it costs
 

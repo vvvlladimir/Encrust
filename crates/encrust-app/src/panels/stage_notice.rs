@@ -61,8 +61,13 @@ const STACK_H: &str = "stage-notice-stack-h";
 /// The room a card over the stage's foot leaves for the notices: one of them, or as many as
 /// stood there on the last frame.
 pub fn reserved(ctx: &egui::Context) -> f32 {
+    stood(ctx).max(ONE_H)
+}
+
+/// How high the notices stood over the foot on the last frame, nothing with none there.
+pub fn stood(ctx: &egui::Context) -> f32 {
     let stood = ctx.data(|data| data.get_temp::<f32>(Id::new(STACK_H)));
-    stood.unwrap_or(0.0).max(ONE_H)
+    stood.filter(|stood| *stood > FOOT_RISE).unwrap_or(0.0)
 }
 
 /// Where egui keeps whether a job's card stood on the last frame.

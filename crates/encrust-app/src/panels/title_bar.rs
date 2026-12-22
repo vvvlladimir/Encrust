@@ -87,7 +87,8 @@ fn window_controls(ui: &mut egui::Ui, window: &mut Window, compact: bool) {
     if icon_button(ui, icon::SETTINGS, &shortcuts::tooltip(Action::Settings)).clicked() {
         toggle_settings(window.machine);
     }
-    if !compact && icon_button(ui, icon::KEYBOARD, &shortcuts::tooltip(Action::Sheet)).clicked() {
+    let keys = !compact && crate::ui::has_keys();
+    if keys && icon_button(ui, icon::KEYBOARD, &shortcuts::tooltip(Action::Sheet)).clicked() {
         window.view.options.sheet = true;
     }
 }

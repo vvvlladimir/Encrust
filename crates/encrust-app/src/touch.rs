@@ -1,6 +1,8 @@
 //! Hands a finger to the window in the steps a mouse takes: over a thing, down on it, up,
 //! gone. See `docs/decisions/0513-fingers-reach-the-window-in-a-mouses-steps.md`.
 
+pub mod hands;
+
 use std::collections::VecDeque;
 
 use egui::{Event, PointerButton, TouchPhase};
@@ -8,6 +10,10 @@ use egui::{Event, PointerButton, TouchPhase};
 /// Frames a finger rests over a thing before it presses: on the first the handles learn where
 /// it is, on the second they answer that they are under it.
 const HOVER_FRAMES: usize = 2;
+/// How long a finger rests on a control to read what it is, which then does not press it, and
+/// how long that stays up once the finger is gone, seconds.
+const HOLD_S: f32 = 0.5;
+const LINGER_S: f64 = 1.5;
 
 /// The pointer events of fingers, spread over the frames to come.
 #[derive(Debug, Default)]
@@ -19,12 +25,15 @@ pub struct FingerSteps {
     pressed: bool,
     /// What each coming frame is handed, the next first.
     frames: VecDeque<Vec<Event>>,
+    /// When a lifted finger stops standing where it was, seconds of egui's clock.
+    lingers_to: Option<f64>,
 }
 
 impl FingerSteps {
     /// Takes the pointer events a finger made out of `events` and puts back those due this
-    /// frame. Answers whether more are to come, which needs another frame.
-    pub fn pace(&mut self, events: &mut Vec<Event>) -> bool {
+    /// frame, at `now_s`. A finger lifted off a thing whose tooltip it is `reading` stays over
+    /// it a while. Answers whether more are to come, which needs another frame.
+    pub fn pace(&mut self, events: &mut Vec<Event>, now_s: f64, reading: bool) -> bool {
         let touched = events
             .iter()
             .any(|event| matches!(event, Event::Touch { .. }));
@@ -38,9 +47,29 @@ impl FingerSteps {
         for event in pointer {
             self.queue(event);
         }
-        now.extend(self.frames.pop_front().unwrap_or_default());
+        if !self.lingers(now_s, reading) {
+            now.extend(self.frames.pop_front().unwrap_or_default());
+        }
         *events = now;
         !self.frames.is_empty()
+    }
+
+    /// Whether the finger is gone but for a tooltip still being read. Another finger ends it.
+    fn lingers(&mut self, now_s: f64, reading: bool) -> bool {
+        let last = self.frames.len() == 1;
+        let gone = last && matches!(self.frames[0][..], [Event::PointerGone]);
+        if !gone {
+            self.lingers_to = None;
+            return false;
+        }
+        if self.lingers_to.is_none() && reading {
+            self.lingers_to = Some(now_s + LINGER_S);
+        }
+        let stays = self.lingers_to.is_some_and(|to| now_s < to);
+        if !stays {
+            self.lingers_to = None;
+        }
+        stays
     }
 
     fn count(&mut self, events: &[Event]) {
@@ -110,13 +139,28 @@ fn moves_the_pointer(event: &Event) -> bool {
 }
 
 /// Lets a press land a little beside a control once a finger has touched the window, so what is
-/// drawn for a mouse is large enough for a fingertip.
+/// drawn for a mouse is large enough for a fingertip, and has a press held read the tooltip.
 pub fn widen_reach(ctx: &egui::Context) {
     let reach = crate::ui::theme::TOUCH_REACH;
     let narrower = ctx.global_style().interaction.interact_radius < reach;
     if narrower && ctx.input(egui::InputState::has_touch_screen) {
-        ctx.all_styles_mut(|style| style.interaction.interact_radius = reach);
+        ctx.all_styles_mut(|style| {
+            style.interaction.interact_radius = reach;
+            style.interaction.tooltip_delay = HOLD_S;
+        });
+        ctx.options_mut(|options| options.input_options.max_click_duration = f64::from(HOLD_S));
     }
+}
+
+/// Whether a tooltip stood on the last frame.
+pub fn reads_a_tooltip(ctx: &egui::Context) -> bool {
+    ctx.memory(|memory| {
+        let areas = memory.areas();
+        areas
+            .visible_layer_ids()
+            .iter()
+            .any(|layer| layer.order == egui::Order::Tooltip)
+    })
 }
 
 #[cfg(test)]
@@ -153,7 +197,7 @@ mod tests {
             let next = arriving.next();
             let last = next.is_none();
             let mut events = next.unwrap_or_default();
-            let more = steps.pace(&mut events);
+            let more = steps.pace(&mut events, 0.0, false);
             events.retain(moves_the_pointer);
             frames.push(events);
             if last && !more {
@@ -206,10 +250,27 @@ mod tests {
     }
 
     #[test]
+    fn a_finger_lifted_off_a_tooltip_stays_until_it_is_read() {
+        let mut steps = FingerSteps::default();
+        let mut down = vec![button(true), touch(1, TouchPhase::Start)];
+        steps.pace(&mut down, 0.0, false);
+        let mut lift = vec![button(false), Event::PointerGone, touch(1, TouchPhase::End)];
+        steps.pace(&mut lift, 1.0, true);
+        let mut gone_at = |now_s: f64| {
+            let mut events = Vec::new();
+            steps.pace(&mut events, now_s, true);
+            events == [Event::PointerGone]
+        };
+        assert!(!gone_at(1.1));
+        assert!(!gone_at(1.0 + LINGER_S));
+        assert!(gone_at(1.2 + LINGER_S));
+    }
+
+    #[test]
     fn a_mouse_is_handed_on_as_it_came() {
         let mut events = vec![Event::PointerMoved(AT), button(true), button(false)];
         let came = events.clone();
-        assert!(!FingerSteps::default().pace(&mut events));
+        assert!(!FingerSteps::default().pace(&mut events, 0.0, false));
         assert_eq!(events, came);
     }
 

@@ -111,7 +111,7 @@ fn sections(ui: &mut Ui, window: &mut Window, room: f32) {
     }
     // The keys are a window of their own, which `?` reaches from anywhere; see ADR 0386.
     let keys = tr!("settings-shortcuts");
-    if keys.to_lowercase().contains(&find) {
+    if crate::ui::has_keys() && keys.to_lowercase().contains(&find) {
         ui.add_space(GROUP_GAP);
         chooser_group(ui, &tr!("settings-group-help"));
         if nav_row(ui, icon::KEYBOARD, &keys, false, NavAside::Elsewhere).clicked() {

@@ -32,6 +32,8 @@ pub struct SlicerApp {
     /// The keys this frame asked for, read off the raw input before egui saw it.
     keys: Vec<shortcuts::Action>,
     fingers: crate::touch::FingerSteps,
+    /// The keys held for a finger on the last frame.
+    holding: egui::Modifiers,
     /// What `encrust-mcp` hands the open window, while it listens.
     #[cfg(not(target_arch = "wasm32"))]
     link: Option<crate::link::Link>,
@@ -51,6 +53,7 @@ impl Default for SlicerApp {
             prefs: Preferences::default(),
             keys: Vec::new(),
             fingers: crate::touch::FingerSteps::default(),
+            holding: egui::Modifiers::NONE,
             #[cfg(not(target_arch = "wasm32"))]
             link: None,
         }
@@ -66,6 +69,11 @@ impl SlicerApp {
         }
         #[cfg(target_arch = "wasm32")]
         crate::web::hold_context(&cc.egui_ctx);
+        #[cfg(target_arch = "wasm32")]
+        crate::ui::set_hands(crate::ui::Hands {
+            fingers: crate::web::works_by_fingers(),
+            keyboard: false,
+        });
         theme::apply(&cc.egui_ctx);
         // Cmd + and Cmd - are the table's, so the size they set is kept with the preferences.
         cc.egui_ctx
@@ -467,10 +475,15 @@ impl eframe::App for SlicerApp {
         {
             raw_input.safe_area_insets = Some(crate::web::edges::insets(ctx));
         }
+        crate::touch::hands::learn(&raw_input.events, ctx.text_edit_focused());
         self.keys.extend(shortcuts::take(ctx, raw_input));
-        if self.fingers.pace(&mut raw_input.events) {
+        let now_s = (raw_input.time).unwrap_or_else(|| ctx.input(|input| input.time));
+        let reading = crate::touch::reads_a_tooltip(ctx);
+        if self.fingers.pace(&mut raw_input.events, now_s, reading) {
             ctx.request_repaint();
         }
+        self.holding =
+            crate::touch::hands::hold(&mut raw_input.events, self.view.held, self.holding);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
@@ -565,6 +578,8 @@ mod stack;
 mod states;
 #[cfg(test)]
 mod support_picking;
+#[cfg(test)]
+mod touch_window;
 
 #[cfg(test)]
 mod tests;

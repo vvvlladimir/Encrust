@@ -54,7 +54,7 @@ use egui::emath::TSTransform;
 use egui::{Align2, Id, Pos2, Rect, Sense, pos2, vec2};
 
 use crate::state::{Doc, Machine, Tools, View};
-use crate::ui::{card, theme};
+use crate::ui::{card, layer_strip_w, theme};
 use crate::workspace::{Mode, Tool, ViewOptions};
 
 /// Everything the chrome draws against, borrowed for one frame.
@@ -180,7 +180,7 @@ impl Window<'_> {
                 .inner_margin(theme::TOOLBAR_PAD)
                 .show(ui, |ui| {
                     let pad = 2.0 * theme::TOOLBAR_PAD;
-                    ui.set_width(theme::LAYER_STRIP_W - pad - 2.0 * CARD_STROKE);
+                    ui.set_width(layer_strip_w(ctx) - pad - 2.0 * CARD_STROKE);
                     ui.set_height((max_h - pad).max(0.0));
                     section::ui(ui, self);
                 });
@@ -485,13 +485,14 @@ fn drag_edge(ctx: &egui::Context, id: &str, card: Rect, fixed_left: bool) -> Opt
         .inner
 }
 
-/// `rect` without what a phone's notch takes of its sides: the ground runs under it, nothing
-/// to read or press does.
+/// `rect` without what a phone's notch takes of its sides and the home indicator of its foot:
+/// the ground runs under them, nothing to read or press does.
 fn clear_of_notch(ctx: &egui::Context, rect: Rect) -> Rect {
     let clear = ctx.content_rect();
     let left = rect.left().max(clear.left());
     let right = rect.right().min(clear.right()).max(left);
-    Rect::from_x_y_ranges(left..=right, rect.y_range())
+    let bottom = rect.bottom().min(clear.bottom()).max(rect.top());
+    Rect::from_x_y_ranges(left..=right, rect.top()..=bottom)
 }
 
 /// The top bar sits on the window's own colour, with a hairline between it and the work.

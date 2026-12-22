@@ -148,6 +148,24 @@ fn a_notch_moves_the_cards_and_not_the_ground() {
     assert!(bar.width() > clear.width(), "{bar:?} runs under the notch");
 }
 
+/// BUG: a band of the page's own colour stood under the tools, which looked cut off by it.
+#[test]
+fn the_tools_ground_runs_on_under_the_home_indicator() {
+    let mut harness = phone(UPRIGHT);
+    let over = panel(&harness, "phone-tools").expect("the tools are drawn");
+    let foot = egui::Margin {
+        bottom: 14,
+        ..egui::Margin::ZERO
+    };
+    harness.input_mut().safe_area_insets = Some(egui::SafeAreaInsets(foot.into()));
+    harness.run_steps(SETTLE_FRAMES);
+    let tools = panel(&harness, "phone-tools").expect("the tools are drawn");
+    // A point either way is the panel's own rule.
+    let (foot, risen) = (tools.bottom() - over.bottom(), over.top() - tools.top());
+    assert!(foot.abs() <= 1.0, "{tools:?} was {over:?}");
+    assert!((risen - 14.0).abs() <= 1.0, "{tools:?} was {over:?}");
+}
+
 /// BUG: the half laid out past the screen's edge widened the window, which then moved aside.
 #[test]
 fn a_window_shown_a_half_at_a_time_stays_on_the_screen() {

@@ -13,6 +13,14 @@ pub mod thread;
 use std::cell::RefCell;
 
 use wasm_bindgen::JsValue;
+use wasm_bindgen::prelude::wasm_bindgen;
+
+#[wasm_bindgen(module = "/src/web/thread.js")]
+extern "C" {
+    /// Whether the main pointer is a finger. Asked of the page, never of a worker.
+    #[wasm_bindgen(js_name = worksByFingers)]
+    pub fn works_by_fingers() -> bool;
+}
 
 thread_local! {
     /// The window's context, so that something the browser finishes between frames can

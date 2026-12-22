@@ -53,9 +53,14 @@ export function downloadFile(name, blob) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
+// A tablet with a mouse beside it still says so.
+export function worksByFingers() {
+  return matchMedia("(pointer: coarse)").matches;
+}
+
 // A desk shares files too, but there a download lands where the user looks for it.
 export function shareable(name, blob) {
-  if (!matchMedia("(pointer: coarse)").matches || !navigator.canShare) return undefined;
+  if (!worksByFingers() || !navigator.canShare) return undefined;
   const file = new File([blob], name, { type: blob.type || "application/octet-stream" });
   return navigator.canShare({ files: [file] }) ? file : undefined;
 }

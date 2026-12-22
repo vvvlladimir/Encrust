@@ -3,7 +3,10 @@
 
 use egui::{Align2, Id, Rect, UiBuilder, pos2, vec2};
 
-use super::{CARD_STROKE, card_at, exactly_wide, inspector, inspector_w, row_shown, scene_panel};
+use super::{
+    CARD_STROKE, card_at, clear_of_notch, exactly_wide, inspector, inspector_w, row_shown,
+    scene_panel,
+};
 use super::{stage_notice, strip_frame, tool_rail};
 use crate::i18n::tr;
 use crate::panels::Window;
@@ -26,17 +29,21 @@ impl Window<'_> {
     /// Answers the room they leave for the stage's own.
     pub(super) fn phone_columns(&mut self, ui: &mut egui::Ui) -> (Rect, Option<Rect>) {
         if row_shown(&self.view.options, *self.mode) {
+            // The row's ground runs on under the home indicator.
+            let under = ui.ctx().viewport_rect().bottom() - ui.ctx().content_rect().bottom();
             egui::Panel::bottom("phone-tools")
-                .exact_size(theme::RAIL_BUTTON_H + 2.0 * theme::TOOLBAR_PAD)
+                .exact_size(theme::RAIL_BUTTON_H + 2.0 * theme::TOOLBAR_PAD + under)
                 .frame(strip_frame().inner_margin(0))
                 .show(ui, |ui| tool_rail::scrolled(ui, self));
         }
         let gap = theme::FLOAT_GAP;
         if self.sheet_out() {
             self.sheet(ui);
-            return (ui.available_rect_before_wrap().shrink(gap), None);
         }
-        let stage = ui.available_rect_before_wrap().shrink(gap);
+        let stage = clear_of_notch(ui.ctx(), ui.available_rect_before_wrap()).shrink(gap);
+        if self.sheet_out() {
+            return (stage, None);
+        }
         let foot = self.foot_card(ui.ctx(), stage);
         let max_h = (foot.top() - gap - stage.top() - 2.0 * CARD_STROKE).max(0.0);
         let strip = self.layer_strip(ui.ctx(), stage.right_top(), max_h);

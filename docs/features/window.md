@@ -74,6 +74,12 @@ Part of [what Encrust can do](../features.md).
   every one a click or a drag with its modifier. In a narrow window only the keys show, as
   icons, at the tool row's left, each saying what it does under the pointer. On a tablet held
   upright it stands at the left edge, or beside the open tool's settings.
+- **Without a keyboard**, on a tablet or a phone, buttons on the hint bar stand for the keys: turn
+  on Remove, Steps, Several or Surface and a tap or a drag does that until you tap the button
+  again, a line beside it saying what; Clear, Close and Take back act at once. The question mark
+  says what a plain tap does. On a phone they stand at the foot, over the settings.
+  Hold a finger on any button to read what it is.
+  Shortcuts are named nowhere until you press a key of a connected keyboard.
 - With nothing on the plate the models card says so and offers Open a model; the stage
   stays clear.
 - A model's row leaves off its file's extension. A piece cut or drilled from a model says

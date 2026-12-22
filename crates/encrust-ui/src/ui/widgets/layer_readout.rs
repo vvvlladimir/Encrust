@@ -50,12 +50,18 @@ pub fn layer_readout(
         response.on_hover_text(&words.none_hover);
         return None;
     };
-    let figure_w = ui
-        .painter()
-        .layout_no_wrap(layer.to_string(), theme::strip_layer(), colors.accent_soft)
-        .size()
-        .x;
-    let box_w = (figure_w + 2.0 * LAYER_BOX_PAD).clamp(LAYER_BOX_MIN_W, width);
+    let figure = |font| {
+        let painter = ui.painter();
+        painter.layout_no_wrap(layer.to_string(), font, colors.accent_soft)
+    };
+    let mut font = theme::strip_layer();
+    if figure(font.clone()).size().x > width - LAYER_FIGURE_CLEAR {
+        font.size = theme::small().size;
+    }
+    let figure_w = figure(font.clone()).size().x;
+    let box_w = (figure_w + 2.0 * LAYER_BOX_PAD)
+        .max(LAYER_BOX_MIN_W)
+        .min(width);
     let layer_box = Rect::from_center_size(
         pos2(rect.center().x, rect.top() + LAYER_BOX_H / 2.0),
         vec2(box_w, LAYER_BOX_H),
@@ -64,7 +70,7 @@ pub fn layer_readout(
         lines_under(ui, layer_box, rect, words);
     }
     response.on_hover_text(&words.hover);
-    layer_field(ui, layer, layer_box, words)
+    layer_field(ui, layer, (layer_box, font), words)
 }
 
 /// The count under `layer_box` and the height at the foot of `rect`.
@@ -88,7 +94,12 @@ fn lines_under(ui: &egui::Ui, layer_box: Rect, rect: Rect, words: &ReadoutWords)
 }
 
 /// The layer's own figure in its box, or the box it is typed into once clicked.
-fn layer_field(ui: &mut egui::Ui, layer: usize, rect: Rect, words: &ReadoutWords) -> Option<usize> {
+fn layer_field(
+    ui: &mut egui::Ui,
+    layer: usize,
+    (rect, font): (Rect, egui::FontId),
+    words: &ReadoutWords,
+) -> Option<usize> {
     let colors = theme::colors();
     let id = egui::Id::new("layer-readout");
     let typing: Option<String> = ui.data(|data| data.get_temp(id));
@@ -105,7 +116,7 @@ fn layer_field(ui: &mut egui::Ui, layer: usize, rect: Rect, words: &ReadoutWords
             rect.center(),
             Align2::CENTER_CENTER,
             layer.to_string(),
-            theme::strip_layer(),
+            font,
             colors.accent_soft,
         );
         focus_ring(ui, &response, theme::R_CONTROL);
@@ -120,7 +131,7 @@ fn layer_field(ui: &mut egui::Ui, layer: usize, rect: Rect, words: &ReadoutWords
     // and centred where it stood, so opening it moves nothing on the strip.
     let typed = ui
         .painter()
-        .layout_no_wrap(text.clone(), theme::strip_layer(), colors.accent_soft)
+        .layout_no_wrap(text.clone(), font.clone(), colors.accent_soft)
         .size();
     let field =
         Rect::from_center_size(rect.center(), vec2(typed.x.max(LAYER_FIELD_MIN_W), typed.y));
@@ -132,7 +143,7 @@ fn layer_field(ui: &mut egui::Ui, layer: usize, rect: Rect, words: &ReadoutWords
         .add(
             egui::TextEdit::singleline(&mut text)
                 .id(id.with("field"))
-                .font(theme::strip_layer())
+                .font(font)
                 .text_color(colors.accent_soft)
                 .horizontal_align(Align::Center)
                 .frame(egui::Frame::NONE)
@@ -164,3 +175,5 @@ fn paint_box(ui: &egui::Ui, rect: Rect, lit: bool) {
 /// Room either side of the layer in its box, and the least the box is wide, points.
 const LAYER_BOX_PAD: f32 = 8.0;
 const LAYER_BOX_MIN_W: f32 = 40.0;
+/// The least of its box a figure leaves empty before it is written smaller, points.
+const LAYER_FIGURE_CLEAR: f32 = 6.0;
