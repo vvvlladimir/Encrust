@@ -2,9 +2,11 @@
 
 use egui::{Event, PointerButton, Pos2, Rect, pos2, vec2};
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable as _;
 
 use super::SlicerApp;
-use super::states::{SETTLE_FRAMES, app, drawn, with_nothing};
+use super::states::{SETTLE_FRAMES, app, area, drawn, with_nothing};
+use crate::i18n::tr;
 use crate::shortcuts::{Action, act};
 use crate::ui::window_frame::Pane;
 use crate::workspace::Tool;
@@ -26,11 +28,6 @@ fn pick(harness: &mut Harness<'_, SlicerApp>, tool: Tool) {
 /// Where a panel or a card was drawn, `None` while it is away.
 fn panel(harness: &Harness<'_, SlicerApp>, id: &str) -> Option<Rect> {
     egui::PanelState::load(&harness.ctx, egui::Id::new(id)).map(|state| state.outer_rect)
-}
-
-fn area(harness: &Harness<'_, SlicerApp>, id: &str) -> Rect {
-    let area = (harness.ctx).memory(|memory| memory.area_rect(egui::Id::new(id)));
-    area.unwrap_or_else(|| panic!("{id} is drawn"))
 }
 
 /// A finger down at `from`, slowly to `to`, held there and lifted.
@@ -85,6 +82,50 @@ fn a_sheet_is_drawn_up_by_its_grip_and_put_away_by_it() {
     let app = harness.state();
     assert!(!app.view.options.inspector, "put away");
     assert_eq!(app.tool, Tool::Position, "and its tool with it");
+}
+
+/// BUG: a sheet shorter than 0.6 of the half went away at a touch of its grip.
+#[test]
+fn a_short_sheet_stays_at_a_tap_or_a_nudge_of_its_grip() {
+    let mut harness = phone(UPRIGHT);
+    harness.state_mut().window().show_models(true);
+    harness.run_steps(SETTLE_FRAMES);
+    let sheet = panel(&harness, "phone-sheet").expect("the sheet is out");
+    assert!(
+        sheet.height() < 200.0,
+        "one model is a short sheet: {sheet:?}"
+    );
+    let at = grip(sheet);
+    for to in [at, at + vec2(0.0, 12.0), at - vec2(0.0, 30.0)] {
+        drag(&mut harness, at, to);
+        assert!(
+            harness.state_mut().window().models_out(),
+            "let go at {to:?}"
+        );
+    }
+    drag(&mut harness, at, at + vec2(0.0, sheet.height() * 0.7));
+    assert!(!harness.state_mut().window().models_out(), "put away");
+}
+
+/// BUG: the phone's bar had no sign of an update, which the wide one shows.
+#[test]
+fn an_update_waiting_is_told_in_the_bar_of_a_phone() {
+    let mut harness = phone(vec2(360.0, 780.0));
+    let name = tr!("app-version", version = "9.0.0");
+    assert!(harness.query_by_label(&name).is_none());
+    let offer = crate::updates::feed::tests::an_offer("9.0.0");
+    harness.state_mut().machine.updates.stage = crate::updates::Stage::Offered(offer);
+    harness.run_steps(SETTLE_FRAMES);
+    let badge = harness.get_by_label(&name).rect();
+    let more = harness.get_by_label(&tr!("bar-more")).rect();
+    assert!(
+        badge.right() <= more.right() && badge.left() > 0.0,
+        "{badge:?}"
+    );
+    assert!(!badge.intersects(more), "{badge:?} over {more:?}");
+    harness.get_by_label(&name).click();
+    harness.run_steps(SETTLE_FRAMES);
+    assert!(harness.state().machine.updates.sheet, "a press opens it");
 }
 
 #[test]

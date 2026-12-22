@@ -139,9 +139,8 @@ fn tools(ui: &mut egui::Ui, window: &mut Window, fit: &Fit, keys: bool) {
     });
 }
 
-/// The button that puts the models card out over a narrow stage, as tall as the row's own in
-/// `fit` and as wide as the layer strip; lit while the card is `out`. Answers whether it was
-/// pressed.
+/// The button of a narrow stage's models card, as tall as the row's own in `fit`, lit while the
+/// card is `out`. Answers whether it was pressed.
 pub fn models_button(ui: &mut egui::Ui, fit: &Fit, count: usize, out: bool) -> bool {
     let name = tr!("models-title");
     let button = RailButton {

@@ -55,9 +55,9 @@ What the masks cure is read off them as they are written, in the rasteriser's pa
 map: `core-analysis` measures each layer's runs — area, pieces, the pull on the film — and
 folds the volume the header, the weight and the price are taken from (ADR 0163).
 
-A written file is the end of the pipeline. Sending it to a printer starts from the path
-alone: `net-sdcp` and `net-prusalink` take it and nothing else (ADR 0136), and the window
-chooses between a file and a printer on the one button that writes (ADR 0138). The two
+A written file is the end of the pipeline. Sending it to a printer starts from the
+file alone: `net-sdcp` and `net-prusalink` take its path, or in a page `net-sdcp` its bytes,
+and nothing else (ADR 0136, 0515), and the window chooses between a file and a printer on the one button that writes (ADR 0138). The two
 protocols meet in `printer-link`, an enum over what a destination can be that the window and
 `encrust printer` both call; a page reaches a version 3 board alone (ADR 0515).
 
@@ -244,7 +244,7 @@ them (ADR 0182).
   command line and a browser can open a project without a window (ADR 0174).
 - No core crate renders through a GPU; `core-thumbnail` is CPU-only (ADR 0048).
 - `net-sdcp` and `net-prusalink` sit beside the `format-*` crates and depend on nothing in
-  the workspace: each is handed the path of a file that is already written. One protocol is
+  the workspace: each is handed a file that is already written, by its path or in a page its bytes. One protocol is
   one crate, with no shared crate and no sideways edge between them (ADR 0136), and both
   block rather than bringing an async runtime into a synchronous workspace (ADR 0137). What
   the two have in common is settled in `printer-link`, above both and under both binaries,

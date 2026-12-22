@@ -30,9 +30,8 @@ pub struct FingerSteps {
 }
 
 impl FingerSteps {
-    /// Takes the pointer events a finger made out of `events` and puts back those due this
-    /// frame, at `now_s`. A finger lifted off a thing whose tooltip it is `reading` stays over
-    /// it a while. Answers whether more are to come, which needs another frame.
+    /// Leaves in `events` only the finger's steps due at `now_s`; one lifted while `reading` a
+    /// tooltip stays over it a while. Answers whether more steps need another frame.
     pub fn pace(&mut self, events: &mut Vec<Event>, now_s: f64, reading: bool) -> bool {
         let touched = events
             .iter()

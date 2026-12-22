@@ -81,9 +81,9 @@ pub use relief::{
     relief_tasks, spawn_relief,
 };
 pub use repair::{RepairJob, RepairOutcome, RepairRequest, Repaired};
-pub use reports::take_lost_thread;
 #[cfg(target_arch = "wasm32")]
 pub use reports::thread_lost;
+pub use reports::{Reports, reports, take_lost_thread};
 pub use send::{Action, SendJob, SendOutcome, SendRequest};
 pub use split::{SplitJob, SplitOutcome, SplitRequest, spawn_split};
 pub use stamp::{StampJob, StampOutcome, StampRequest};
@@ -92,7 +92,6 @@ pub use worker::{Counted, Worker, spawn};
 
 #[cfg(target_arch = "wasm32")]
 use crate::web::files::{slice_offered, slice_to_send};
-use reports::{Reports, reports};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};

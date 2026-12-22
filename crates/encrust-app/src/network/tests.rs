@@ -16,7 +16,6 @@ use printer_profiles::{Connection, NetworkMachine, PrinterProfile};
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::IpAddr;
 use std::path::Path;
-use std::sync::mpsc::{self};
 
 pub(super) fn a_printer(id: &str) -> Printer {
     Printer {
@@ -137,7 +136,7 @@ fn the_two_protocols_cannot_collide_on_a_key() {
 /// prints on, so it stays listed rather than sending the user back to a file.
 #[test]
 fn a_board_that_did_not_answer_a_scan_stays_the_destination() {
-    let (sender, receiver) = mpsc::channel();
+    let (sender, receiver) = crate::job::reports();
     let mut network = Network {
         printers: vec![a_printer("aa")],
         scan: Some(receiver),
@@ -233,7 +232,7 @@ fn each_printer_profile_keeps_the_printer_it_last_sent_to() {
 /// asked and said nothing from one nobody has asked yet.
 #[test]
 fn a_board_is_reachable_only_while_it_keeps_answering() {
-    let (sender, receiver) = mpsc::channel();
+    let (sender, receiver) = crate::job::reports();
     let mut network = Network {
         printers: vec![a_printer("aa"), at(43, a_printer("bb"))],
         scan: Some(receiver),
@@ -263,7 +262,7 @@ fn a_board_is_reachable_only_while_it_keeps_answering() {
 
 #[test]
 fn a_prusa_machine_that_was_set_up_stays_a_destination_through_a_scan() {
-    let (sender, receiver) = mpsc::channel();
+    let (sender, receiver) = crate::job::reports();
     let mut network = Network {
         prusa: vec![a_prusa("sl1.local")],
         scan: Some(receiver),
@@ -591,7 +590,7 @@ fn what_the_watch_heard_overrides_the_last_scan() {
 
 #[test]
 fn a_broadcast_that_went_nowhere_is_kept_with_why() {
-    let (sender, receiver) = mpsc::channel();
+    let (sender, receiver) = crate::job::reports();
     let mut network = Network {
         scan: Some(receiver),
         manual: vec![IpAddr::from([192, 168, 1, 42])],

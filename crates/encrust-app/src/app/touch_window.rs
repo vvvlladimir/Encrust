@@ -6,7 +6,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
 use super::SlicerApp;
-use super::states::{SETTLE_FRAMES, app, drawn};
+use super::states::{SETTLE_FRAMES, app, area, drawn};
 use crate::shortcuts::{Action, act, text, tooltip};
 use crate::ui::{Hands, set_hands};
 use crate::workspace::Tool;
@@ -32,11 +32,6 @@ fn on_a_phone(tool: Tool) -> Harness<'static, SlicerApp> {
     app.view.options.started = true;
     act(&mut app.window(), Action::Pick(tool));
     drawn(Harness::builder().with_size(egui::vec2(402.0, 780.0)), app)
-}
-
-fn area(harness: &Harness<'_, SlicerApp>, id: &str) -> egui::Rect {
-    let area = (harness.ctx).memory(|memory| memory.area_rect(egui::Id::new(id)));
-    area.unwrap_or_else(|| panic!("{id} is drawn"))
 }
 
 fn tap(harness: &mut Harness<'_, SlicerApp>, chip: &str) {

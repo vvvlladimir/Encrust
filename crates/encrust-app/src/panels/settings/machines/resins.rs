@@ -90,9 +90,8 @@ pub(super) fn tab(
     actions(&mut bar, window, printer, picked.as_deref(), action);
 }
 
-/// The two ways to a machine's first resin over the whole tab, side by side or on a phone
-/// one under the other. Adding one
-/// asks what from only when the pool has something to offer.
+/// The two ways to a machine's first resin over the whole tab, on a phone one under the other.
+/// Adding one asks what from only when the pool has something to offer.
 fn first_resin(
     ui: &mut Ui,
     room: Rect,

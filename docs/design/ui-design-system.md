@@ -200,7 +200,9 @@ paints from tokens only.
 | `chain_step`, `ChainStep`, `chain_seam`, `chain_drop_mark`, `chain_ghost` | Steps run one after another: a folding card on a rail, its number in a disc on it, a grip, glyph, name, a one-line summary, question mark, switch, caret and its actions, some only while open; seams with a + on the rail; where a dragged card lands, and the card by the pointer |
 | `tag` | A state named at the end of a row, a word in its tone on its wash, a pill; a click on it says more |
 | `found_row` | Something found that is not the user's yet: a dashed row of glyph, name, a figure and Add |
-| `zoom_bar`, `two_line_button`, `sheet_frame`, `sheet_grip`, `bar_button`, `bar_confirm`, `heading_button`, `dialog_width` | Zoom out, the zoom in percent, zoom in and show the whole, small squares in a row for a card over a picture; a name over its figures, both cut with an ellipsis, pressed as one; a phone's sheet, a card square at its foot, and the pill across its head it is drawn by; a window's actions, in words or in a narrow window glyphs alone, and the width it has there |
+| `zoom_bar`, `two_line_button` | Zoom out, the zoom in percent, zoom in and show the whole, small squares in a row for a card over a picture; a name over its figures, both cut with an ellipsis, pressed as one |
+| `sheet_frame`, `sheet_ground`, `sheet_grip` | A phone's sheet: a card square at its foot, the stage's ground behind its corners, and the strip with a pill across its head it is drawn by |
+| `bar_button`, `bar_confirm`, `heading_button`, `dialog_width` | A window's actions, in words or in a narrow window glyphs alone, and the width it has there |
 | `split_readings` | Figures split two ways, the models' and the supports': the two heads in medium `text_mid` over their columns, a row a name and its two figures, a hairline under every row |
 | `card_title` | The title of a card that states figures rather than a tool, in `text_high`, an aside quieter at its right |
 | `companion_square` | A raised, bordered square of one glyph standing beside a bigger control and as tall as it: 40 beside a primary, 32 beside a picker |
@@ -274,8 +276,7 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Repair, Hollow, Drain | `BANDAIDS`, `CIRCLE_DASHED`, `DROP_HALF_BOTTOM` |
 | Cut, Relief, Supports, Check | `KNIFE`, `STAMP`, `TREE_STRUCTURE`, `LIST_CHECKS` |
 | Print settings, General and the profiles | `SLIDERS_HORIZONTAL`, `SLIDERS` |
-| Machine, resin, network | `PRINTER`, `FLASK`, `WIFI_HIGH` |
-| Agents | `ROBOT` |
+| Machine, resin, network, agents | `PRINTER`, `FLASK`, `WIFI_HIGH`, `ROBOT` |
 | Model view, model beside layer, layer | `CUBE`, `COLUMNS`, `SQUARE_HALF` |
 | Frame, grid, see through, as printed, perspective; all plates | `FRAME_CORNERS`, `GRID_FOUR`, `CIRCLE_HALF`, `SPARKLE`, `PERSPECTIVE`; `SQUARES_FOUR` |
 | Empty plate | `CUBE_FOCUS` |
@@ -286,8 +287,7 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Reset, look again or rescan | `ARROW_COUNTER_CLOCKWISE`, `ARROWS_CLOCKWISE` |
 | Drop to the plate, lay on face, centre | `ALIGN_BOTTOM`, `HAND_POINTING`, `CROSSHAIR` |
 | Mirror, mirror a copy, auto-orient and auto drains, fit | `FLIP_HORIZONTAL`, `COPY_SIMPLE`, `MAGIC_WAND`, `ARROWS_OUT` |
-| Prepare for print | `SEAL_CHECK` |
-| Pause | `PAUSE` |
+| Prepare for print, pause | `SEAL_CHECK`, `PAUSE` |
 | Points, planes; supports as tips, as contacts | `LINE_SEGMENT`, `PARALLELOGRAM`; `TRIANGLE`, `PUSH_PIN` |
 | Pick, place, paint, shape | `CURSOR`, `PLUS`, `PAINT_BRUSH`, `WRENCH` |
 | Texture, text, combine | `CHECKERBOARD`, `TEXT_T`, `UNITE` |
@@ -302,8 +302,8 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Undo, redo, select all, move to plate | `ARROW_U_UP_LEFT`, `ARROW_U_UP_RIGHT`, `SELECTION_ALL`, `ARROW_SQUARE_RIGHT` |
 | Appearance, a release's changes, a step not reached | `PALETTE`, `LIST_BULLETS`, `CIRCLE` |
 | Move a step up, down, drag it; work a setting out by an expression | `ARROW_UP`, `ARROW_DOWN`, `DOTS_SIX_VERTICAL`, `FUNCTION` |
-| A recipe's stop condition | `SIGN_OUT` |
-| Put a name into a condition | `BRACKETS_CURLY` |
+| A recipe's stop condition, put a name into a condition | `SIGN_OUT`, `BRACKETS_CURLY` |
+| A phone's menus, the rest of its bar | `LIST`, `DOTS_THREE` |
 | Click, drag, Shift, Option, Command | `MOUSE_LEFT_CLICK`, `HAND_GRABBING`, `ARROW_FAT_UP`, `OPTION`, `COMMAND` |
 
 A glyph stands at one size of `theme::glyph`, named for where it stands: `HELP` 10, `CARET`

@@ -21,10 +21,7 @@ pub fn nothing_picked(ui: &mut egui::Ui, doc: &mut Doc) {
         |ui| {
             describe(
                 ui,
-                &match crate::ui::by_fingers() {
-                    true => tr!("select-how-touch"),
-                    false => tr!("select-how"),
-                },
+                &crate::ui::by_hand(tr!("select-how-touch"), tr!("select-how")),
             );
             if secondary_button(ui, icon::SELECT, &tr!("action-select-all")).clicked() {
                 doc.scene.select_here();

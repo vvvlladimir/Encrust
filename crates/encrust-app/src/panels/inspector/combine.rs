@@ -42,10 +42,7 @@ pub fn sections(ui: &mut egui::Ui, window: &mut Window) {
         readings(ui, &rows);
         describe(
             ui,
-            &match crate::ui::by_fingers() {
-                true => tr!("boolean-models-note-touch"),
-                false => tr!("boolean-models-note"),
-            },
+            &crate::ui::by_hand(tr!("boolean-models-note-touch"), tr!("boolean-models-note")),
         );
     });
 }

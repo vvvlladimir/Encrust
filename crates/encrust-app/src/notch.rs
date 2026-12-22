@@ -3,9 +3,8 @@
 /// What the side without the notch still keeps clear for the screen's round corners, points.
 const ROUND_CORNER: f32 = 16.0;
 
-/// How much of each side, left and right, the cards keep clear. iOS reports the notch on both
-/// sides alike; `turned`, its `window.orientation`, tells which has it: 90 the left, -90 the
-/// right.
+/// How much of each side, left and right, the cards keep clear. iOS reports the notch on both;
+/// `turned`, its `window.orientation`, is 90 with it on the left and -90 on the right.
 pub fn one_side([left, right]: [f32; 2], turned: Option<i16>) -> [f32; 2] {
     let alike = left > ROUND_CORNER && left == right;
     match turned {

@@ -12,7 +12,9 @@ use crate::i18n::tr;
 use crate::panels::Window;
 use crate::ui::theme::layout::phone::{HALF, MODELS_LEAST_H, SHORT_H, TALL_LEAVES};
 use crate::ui::theme::layout::stage_notice::FOOT_RISE;
-use crate::ui::{GRIP_H, Inline, icon, inline_button, sheet_frame, sheet_grip, theme};
+use crate::ui::{
+    GRIP_H, Inline, icon, inline_button, sheet_frame, sheet_grip, sheet_ground, theme,
+};
 
 /// How fast a finger leaves the sheet for a flick rather than a drag, points a second.
 const FLICK: f32 = 700.0;
@@ -177,11 +179,7 @@ impl Window<'_> {
         let holds = id.with((format!("{:?}", self.tool.card()), self.models_out()));
         let held = ui.data(|data| data.get_temp::<f32>(holds)).unwrap_or(most);
         let height = held.min(most);
-        // Behind the rounded corners is the stage's own ground.
-        let behind = ui.available_rect_before_wrap();
-        let behind = behind.with_min_y(behind.bottom() - height);
-        ui.painter()
-            .rect_filled(behind, 0.0, theme::colors().sunken);
+        sheet_ground(ui, height);
         let mut used = height;
         let grip = egui::Panel::bottom(id)
             .exact_size(height)
@@ -200,7 +198,7 @@ impl Window<'_> {
             ui.data_mut(|data| data.insert_temp(holds, used));
             ui.ctx().request_discard("the sheet holds more or less");
         }
-        self.draw_sheet(ui, &grip, (height, sizes));
+        self.draw_sheet(ui, &grip, height, sizes.holding(held, tall));
     }
 
     /// The tool's card or the models' within `max_h`; answers how tall it is.
@@ -218,19 +216,22 @@ impl Window<'_> {
 
     /// Follows the finger on the `grip`, and once it lifts leaves the sheet where it was
     /// heading.
-    fn draw_sheet(&mut self, ui: &egui::Ui, grip: &egui::Response, (height, sizes): (f32, Sizes)) {
+    fn draw_sheet(&mut self, ui: &egui::Ui, grip: &egui::Response, height: f32, sizes: Sizes) {
         let id = Id::new("phone-sheet");
-        if grip.dragged() {
+        // A tap is a drag to the grip too, and moves nothing.
+        if grip.dragged() && ui.input(|input| input.pointer.is_decidedly_dragging()) {
             let drawn = ui.data(|data| data.get_temp::<f32>(id)).unwrap_or(height);
-            let to = (drawn - grip.drag_delta().y).clamp(GRIP_H, sizes.tall.max(GRIP_H));
+            let to = (drawn - grip.drag_delta().y).clamp(GRIP_H, sizes.most.max(GRIP_H));
             ui.data_mut(|data| data.insert_temp(id, to));
         }
         if !grip.drag_stopped() {
             return;
         }
-        let drawn = ui.data_mut(|data| data.remove_temp::<f32>(id));
+        let Some(drawn) = ui.data_mut(|data| data.remove_temp::<f32>(id)) else {
+            return;
+        };
         let speed = ui.input(|input| input.pointer.velocity().y);
-        let settled = sizes.settle(drawn.unwrap_or(height), speed);
+        let settled = sizes.settle(drawn, speed);
         let tool = self.tool.card();
         match settled {
             Some(tall) => {
@@ -245,20 +246,35 @@ impl Window<'_> {
     }
 }
 
-/// The two heights a sheet rests at, points.
+/// The two heights a sheet rests at and the most it is drawn to, points.
 #[derive(Clone, Copy, Debug)]
 struct Sizes {
     half: f32,
     tall: f32,
+    most: f32,
 }
 
 impl Sizes {
     /// Those of a sheet with `room` over the tools.
     fn of(room: f32) -> Self {
         let half = (room * HALF).max(0.0);
+        let tall = (room - TALL_LEAVES).max(half);
         Self {
             half,
-            tall: (room - TALL_LEAVES).max(half),
+            tall,
+            most: tall,
+        }
+    }
+
+    /// Those of a sheet whose card is `held` tall, which it rests no higher than. A sheet not
+    /// `tall` yet has cut its card at the half, so how far that one would go is not known.
+    fn holding(self, held: f32, tall: bool) -> Self {
+        let half = self.half.min(held);
+        let rests = if tall { self.tall.min(held) } else { self.tall };
+        Self {
+            half,
+            tall: rests.max(half),
+            ..self
         }
     }
 
@@ -286,6 +302,7 @@ mod tests {
     const SIZES: Sizes = Sizes {
         half: 400.0,
         tall: 700.0,
+        most: 700.0,
     };
 
     #[test]
@@ -298,6 +315,21 @@ mod tests {
     fn a_sheet_drawn_well_under_half_goes_away() {
         assert_eq!(SIZES.settle(300.0, 0.0), Some(false));
         assert_eq!(SIZES.settle(200.0, 0.0), None);
+    }
+
+    #[test]
+    fn a_sheet_shorter_than_the_half_is_measured_against_its_own_height() {
+        let short = SIZES.holding(150.0, false);
+        assert_eq!(short.settle(140.0, 0.0), Some(false));
+        assert_eq!(short.settle(80.0, 0.0), None);
+        assert_eq!(short.settle(150.0, 900.0), None, "a flick down");
+    }
+
+    #[test]
+    fn a_tall_sheet_its_card_does_not_fill_stays_tall_at_a_nudge() {
+        let sizes = SIZES.holding(450.0, true);
+        assert_eq!(sizes.settle(440.0, 0.0), Some(true));
+        assert_eq!(sizes.settle(410.0, 0.0), Some(false));
     }
 
     #[test]

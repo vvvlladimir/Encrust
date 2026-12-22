@@ -38,6 +38,7 @@ mod drawing;
 mod overlays;
 mod overview;
 pub use overview::{fly_to_front, toggle_all_plates};
+mod held;
 mod paint;
 mod picking;
 mod refusal;

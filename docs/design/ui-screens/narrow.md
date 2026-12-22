@@ -30,7 +30,7 @@ Cards, rows and tokens are the wide window's; what stands elsewhere is here.
 
 - **Top bar:** Menu, a popup of File, Edit and View under a switch 6 over their rows; one chip
   of the machine and the resin, cut with an ellipsis, a press listing both and the way to Print
-  settings, at most 320; Undo; More, with Redo, Find, Settings and Report a problem. The printers'
+  settings, at most 320; Undo; the update's glyph while one waits; More, with Redo, Find, Settings and Report a problem. The printers'
   and the agents' rings stand left of the chip while it keeps 120. On a desktop the system's window
   buttons keep their end, and 28 right of the chip stay bare to drag the window by.
 - **Tools:** a row across the window's foot, named, the tool out alone lit. A tool is 60 wide or as
@@ -40,7 +40,8 @@ Cards, rows and tokens are the wide window's; what stands elsewhere is here.
 - **Sheet:** the tool's card or the models', over the tools, the stage ending at its top. A grip
   20 tall across its head. As tall as what it holds, up to half the room; drawn up by the grip, up
   to 64 short of it. Let go of it rests at the nearer height, a flick takes it a step its way, and
-  under 0.6 of the half it goes away. The stage keeps the hint bar
+  under 0.6 of the half, or of its own height where that is less, it goes away; a tap on the grip
+  moves nothing. The stage keeps the hint bar
   ([at its foot](../touch-bar.md) under fingers), the view cube and the notices,
   centred; the layer strip, the view tools and the foot come back with the sheet gone.
 - **Models chip:** 8 from the stage's top left with the models counted; in Prepare alone, away

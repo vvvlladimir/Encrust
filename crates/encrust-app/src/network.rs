@@ -4,7 +4,6 @@ mod errands;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::net::IpAddr;
-use std::sync::mpsc::Receiver;
 use std::time::Duration;
 
 use core_pipeline::SlicedFormat;
@@ -16,7 +15,7 @@ use printer_link::Found;
 pub use errands::{Errand, Extras, Picture};
 
 use crate::i18n::tr;
-use crate::job::SendJob;
+use crate::job::{Reports, SendJob};
 
 pub mod access;
 mod reach;
@@ -69,7 +68,7 @@ pub struct Network {
     names: BTreeMap<String, String>,
     /// Addresses typed by hand, because a broadcast does not cross every network.
     pub manual: Vec<IpAddr>,
-    scan: Option<Receiver<Found>>,
+    scan: Option<Reports<Found>>,
     /// The keys of the machines that answered the last scan.
     seen: BTreeSet<String>,
     /// Whether any scan has finished since the window opened.

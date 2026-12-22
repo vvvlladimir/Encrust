@@ -2,7 +2,7 @@
 //! turns it off, and an install that only a click starts. See `docs/design/updates.md`.
 
 mod dev;
-mod feed;
+pub(crate) mod feed;
 mod install;
 mod progress;
 #[cfg(windows)]

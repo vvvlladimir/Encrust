@@ -26,9 +26,8 @@ const READOUT_H: f32 = 62.0;
 const LAYER_BOX_H: f32 = 26.0;
 const LAYER_FIELD_MIN_W: f32 = 8.0;
 
-/// The layer the cut stands at in a sunken box, how many there are and its height under
-/// it, centred; `None` says there are no layers. A click on the layer opens it for
-/// typing; answers with the layer typed, on Enter. `brief` is the box alone, for a low strip.
+/// The layer the cut stands at in a box to type in, over their count and its height; `None` with
+/// no layers, the box alone when `brief`. Answers with the layer typed, on Enter.
 pub fn layer_readout(
     ui: &mut egui::Ui,
     layer: Option<usize>,

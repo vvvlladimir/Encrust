@@ -15,7 +15,8 @@ Part of [what Encrust can do](../features.md).
 - **By touch**, in a browser on a tablet or a phone and on a touch screen: one finger turns the
   view, two slide it, and spreading them zooms in towards what lies between them. A tap picks a
   model and a double tap frames the plate. The handles are dragged with one finger and are drawn
-  thicker once a finger has touched the window. In the layer view two fingers slide the picture
+  thicker once a finger has touched the window; how far you have moved or turned the model, or
+  why a support may not stand there, is written over your finger. In the layer view two fingers slide the picture
   and zoom it.
 - **See through models** (x-ray) to find cavities and trapped resin.
 - **Supports whole, tips only, or contacts and direction:** one button in the view tools, or

@@ -70,6 +70,12 @@ pub mod plate_summary {
     pub const FIGURES_GAP: f32 = 8.0;
 }
 
+/// `panels/prepare_row.rs`.
+pub mod prepare_row {
+    /// The least width of the list of recipes.
+    pub const MENU_LEAST_W: f32 = 240.0;
+}
+
 /// `panels/printer_card/history.rs`.
 pub mod printer_card_history {
     pub const TILE_GAP: f32 = 10.0;
@@ -105,6 +111,12 @@ pub mod printer_card_sheet {
     pub const HISTORY_MIN_H: f32 = 96.0;
     /// The same on a phone, where the whole body scrolls under the title.
     pub const PHONE_CHROME_H: f32 = 160.0;
+}
+
+/// `project.rs`.
+pub mod project {
+    /// The question about unsaved work, where the window has the room.
+    pub const UNSAVED_W: f32 = 560.0;
 }
 
 /// `panels/report.rs`.

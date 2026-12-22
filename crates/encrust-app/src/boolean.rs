@@ -154,10 +154,7 @@ fn picked(scene: &Scene) -> Vec<&SceneObject> {
 
 /// Why there is nothing to combine yet.
 fn pick_two() -> String {
-    match crate::ui::by_fingers() {
-        true => tr!("boolean-pick-two-touch"),
-        false => tr!("boolean-pick-two"),
-    }
+    crate::ui::by_hand(tr!("boolean-pick-two-touch"), tr!("boolean-pick-two"))
 }
 
 #[cfg(test)]

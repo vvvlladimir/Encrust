@@ -5,7 +5,7 @@ use net_prusalink::Link;
 use net_sdcp::Printer;
 use printer_profiles::Connection;
 use std::net::IpAddr;
-use std::sync::mpsc::{self, TryRecvError};
+use std::sync::mpsc::TryRecvError;
 
 /// The fields a Prusa machine is described by, as they are being typed.
 ///
@@ -81,7 +81,7 @@ impl Network {
         if self.scan.is_some() {
             return;
         }
-        let (sender, receiver) = mpsc::channel();
+        let (sender, receiver) = crate::job::reports();
         let mut manual = self.manual.clone();
         // A listed board is asked at its address too, which reaches it where a broadcast
         // does not cross; one known to have moved is asked where it went.

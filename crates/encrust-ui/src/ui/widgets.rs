@@ -109,7 +109,7 @@ pub use print_chip::{ChipPart, chip_text_w, paint_chip};
 pub use release::{StepState, release_hero, steps};
 pub use search::{find_line, palette_field, palette_row, search_button};
 pub use section::{section, section_with_action, section_with_actions, section_with_switch};
-pub use sheet::{GRIP_H, sheet_frame, sheet_grip};
+pub use sheet::{GRIP_H, sheet_frame, sheet_grip, sheet_ground};
 pub use start_page::ZONE_INSET;
 pub use start_page::{
     PictureTile, TILE_PICTURE_H, ZoneWords, drop_zone_box, picture_tile, start_title,

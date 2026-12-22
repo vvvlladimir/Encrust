@@ -6,6 +6,8 @@ mod carrier;
 mod control;
 mod discover;
 mod error;
+#[cfg(test)]
+mod fixtures;
 mod introduce;
 mod landing;
 mod message;

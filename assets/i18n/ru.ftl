@@ -1055,6 +1055,10 @@ list-show = Показать в области просмотра
 colour-swatch = { $name } { $hex }
 colour-opacity = Непрозрачность { $percent }%
 
+## ui/widgets/touch_bar.rs
+
+touch-gesture = { $gesture }: { $what }
+
 ## panels/inspector/measure.rs
 
 measure-reading = Результат

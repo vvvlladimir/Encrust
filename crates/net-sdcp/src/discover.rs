@@ -17,11 +17,8 @@ const PROBE: &[u8] = b"M99999";
 /// A reply can arrive at any time inside the window, so the socket wakes up often.
 const POLL: Duration = Duration::from_millis(200);
 
-/// Ask every printer on the local network to introduce itself, for `window`.
-///
-/// Answers are collected until the window closes, because there is no count to wait for.
-/// Fails only when the probe could not go out on any interface. A page has nothing to broadcast
-/// with, so there it finds nobody.
+/// Asks every printer on the local network to introduce itself, for the whole of `window`.
+/// Fails only when the probe could not go out on any interface.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn discover(window: Duration) -> Result<Vec<Printer>, SdcpError> {
     let socket = probe_socket()?;
@@ -45,6 +42,7 @@ pub fn discover(window: Duration) -> Result<Vec<Printer>, SdcpError> {
         .collect())
 }
 
+/// Finds nobody: a page has nothing to broadcast with.
 #[cfg(target_arch = "wasm32")]
 pub fn discover(_window: Duration) -> Result<Vec<Printer>, SdcpError> {
     Ok(Vec::new())

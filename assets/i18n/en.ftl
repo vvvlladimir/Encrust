@@ -1036,6 +1036,12 @@ list-show = Show in the view
 colour-swatch = { $name } { $hex }
 colour-opacity = Opacity { $percent }%
 
+## ui/widgets/touch_bar.rs
+
+# One line of the list behind the touch bar's question mark. $gesture is `hint-tap` or `hint-drag`,
+# $what one of the `hint-*` texts, a thing or a verb: "Tap: two points", "Drag: erase".
+touch-gesture = { $gesture }: { $what }
+
 ## panels/inspector/measure.rs
 
 measure-reading = Reading

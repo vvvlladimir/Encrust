@@ -161,9 +161,8 @@ pub fn act(window: &mut Window, action: Action) {
     }
 }
 
-/// Opens a tool in the inspector, or folds it away when the tool is open already; the view
-/// stays, as the layer strip alone switches it (`docs/decisions/0218`). In a narrow window a
-/// tool folded away is put down (ADR 0514).
+/// Opens a tool in the inspector, or folds it away when open already, and in a narrow window
+/// puts it down (ADR 0514). The view stays: the layer strip alone switches it (ADR 0218).
 pub fn pick(window: &mut Window, tool: Tool) {
     let options = &mut window.view.options;
     if options.narrow.is_some() && options.inspector && window.tool.card() == tool {

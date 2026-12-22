@@ -82,6 +82,8 @@ Part of [what Encrust can do](../features.md).
   says what a plain tap does. On a phone they stand at the foot, over the settings.
   Hold a finger on any button to read what it is.
   Shortcuts are named nowhere until you press a key of a connected keyboard.
+- **Numbers by touch:** tap a box to type, or swipe it left or right to change it, the figure shown
+  over your finger. Swiping up or down scrolls the settings and changes nothing.
 - With nothing on the plate the models card says so and offers Open a model; the stage
   stays clear.
 - A model's row leaves off its file's extension. A piece cut or drilled from a model says

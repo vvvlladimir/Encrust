@@ -26,6 +26,16 @@ pub fn by_fingers() -> bool {
     HANDS.get().fingers
 }
 
+/// Whether a finger is at work: it hides what stands under it, and its drag scrolls.
+pub fn on_touch(ctx: &egui::Context) -> bool {
+    by_fingers() || ctx.input(egui::InputState::any_touches)
+}
+
+/// `touch` where fingers work the window, else `mouse`: two wordings of one thing.
+pub fn by_hand(touch: String, mouse: String) -> String {
+    if by_fingers() { touch } else { mouse }
+}
+
 /// Whether there are keys to press, so naming them helps.
 pub fn has_keys() -> bool {
     let hands = HANDS.get();

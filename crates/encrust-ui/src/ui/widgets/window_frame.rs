@@ -37,9 +37,8 @@ pub enum Asked {
     Back,
 }
 
-/// Shows a window over the plate under `title`, and hands `add` the list's rect down the
-/// left and the side's beside it; on a phone it fills the screen with the half `pane` names.
-/// Answers what its title row was asked for.
+/// Shows a window under `title`, handing `add` the list's rect and the side's beside it, or on a
+/// phone the whole screen for the half `pane` names. Answers what its title row was asked for.
 pub fn show(
     ctx: &egui::Context,
     id: &str,

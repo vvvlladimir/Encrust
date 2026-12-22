@@ -20,6 +20,7 @@ use crate::panels::frame_view;
 use crate::recent::picture;
 use crate::scene::Scene;
 use crate::status::Status;
+use crate::ui::theme::layout::project::UNSAVED_W;
 use crate::undo::History;
 
 /// The project file the window has open, so that Save knows where to write and the title
@@ -382,7 +383,7 @@ pub fn guard_close(ui: &egui::Ui, window: &mut Window) {
 
     let mut answered = None;
     egui::Modal::new(egui::Id::new("unsaved")).show(ui.ctx(), |ui| {
-        ui.set_max_width(crate::ui::dialog_width(ui.ctx(), 560.0));
+        ui.set_max_width(crate::ui::dialog_width(ui.ctx(), UNSAVED_W));
         ui.label(tr!("project-unsaved"));
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {

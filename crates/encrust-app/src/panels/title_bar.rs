@@ -114,9 +114,7 @@ fn toggle_maximised(ctx: &egui::Context) {
     ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximised));
 }
 
-/// macOS keeps drawing its own; every other platform has none, because the strip replaced
-/// the system title bar.
-/// A browser closes its own tab.
+/// None: macOS draws its own, and a browser closes its own tab.
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 fn window_buttons(_ui: &mut egui::Ui) {}
 

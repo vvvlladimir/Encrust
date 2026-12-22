@@ -161,10 +161,10 @@ fn parts(ui: &mut egui::Ui, cut: &mut CutTool, object: &SceneObject, plate: &Bui
     }
     describe(
         ui,
-        &match crate::ui::by_fingers() {
-            true => tr!("cut-parts-brush-note-touch"),
-            false => tr!("cut-parts-brush-note"),
-        },
+        &crate::ui::by_hand(
+            tr!("cut-parts-brush-note-touch"),
+            tr!("cut-parts-brush-note"),
+        ),
     );
 }
 

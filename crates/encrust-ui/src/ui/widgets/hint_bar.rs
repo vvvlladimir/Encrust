@@ -18,9 +18,8 @@ const HINT_OPACITY: f32 = 0.88;
 /// What the rule between two pairs takes, its gaps included.
 const RULE_W: f32 = 2.0 * HINT_GAP + 1.0;
 
-/// How to work the viewport with the tool in hand, on one line: pairs of a key in `text_high`
-/// then what it does in `text_mid`, split by short rules. Wider than the first of the two rooms,
-/// only the `keys` show, as many as the second holds, each saying what it does under the pointer.
+/// How to work the viewport with the tool in hand, on one line: `pairs` of a key and what it
+/// does, or past the first of the two rooms the `keys` alone, as many as the second holds.
 pub fn hint_bar(
     ui: &mut Ui,
     pairs: &[(&str, &str)],

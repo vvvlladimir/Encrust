@@ -21,6 +21,14 @@ pub fn sheet_frame() -> egui::Frame {
         })
 }
 
+/// The stage's own ground behind the rounded corners of a sheet `height` tall at the foot.
+pub fn sheet_ground(ui: &Ui, height: f32) {
+    let room = ui.available_rect_before_wrap();
+    let behind = room.with_min_y(room.bottom() - height);
+    ui.painter()
+        .rect_filled(behind, 0.0, theme::colors().sunken);
+}
+
 /// The strip across the sheet's top that a drag draws it by.
 pub fn sheet_grip(ui: &mut Ui) -> Response {
     // Not focusable: a grip has nothing to do from the keyboard, and the cross closes the sheet.

@@ -65,10 +65,10 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     section(ui, &tr!("drain-opening"), None, |ui| {
         describe(
             ui,
-            &match crate::ui::by_fingers() {
-                true => tr!("drain-raft-opening-note-touch"),
-                false => tr!("drain-raft-opening-note"),
-            },
+            &crate::ui::by_hand(
+                tr!("drain-raft-opening-note-touch"),
+                tr!("drain-raft-opening-note"),
+            ),
         );
         placing(ui, window);
         scope::editing(window, own, &scoped, |window| {

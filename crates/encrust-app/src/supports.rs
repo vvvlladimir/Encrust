@@ -245,10 +245,10 @@ impl SupportTool {
             return Some(tr!("supports-nothing-visible"));
         }
         if !scene.has_selection() {
-            return Some(match crate::ui::by_fingers() {
-                true => tr!("supports-pick-a-model-touch"),
-                false => tr!("supports-pick-a-model"),
-            });
+            return Some(crate::ui::by_hand(
+                tr!("supports-pick-a-model-touch"),
+                tr!("supports-pick-a-model"),
+            ));
         }
         None
     }

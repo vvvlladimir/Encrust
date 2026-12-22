@@ -4,7 +4,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
 use super::SlicerApp;
-use super::states::{SETTLE_FRAMES, app, drawn};
+use super::states::{SETTLE_FRAMES, app, area, drawn};
 use crate::shortcuts::{Action, act};
 use crate::status::Status;
 use crate::ui::theme;
@@ -18,11 +18,6 @@ fn narrow(width: f32) -> Harness<'static, SlicerApp> {
     let mut app = app(true);
     app.view.options.started = true;
     drawn(Harness::builder().with_size(egui::vec2(width, 1180.0)), app)
-}
-
-fn area(harness: &Harness<'_, SlicerApp>, id: &str) -> egui::Rect {
-    let area = (harness.ctx).memory(|memory| memory.area_rect(egui::Id::new(id)));
-    area.unwrap_or_else(|| panic!("{id} is drawn"))
 }
 
 /// BUG: the view tools stood beside the models card, so they jumped aside as it opened.

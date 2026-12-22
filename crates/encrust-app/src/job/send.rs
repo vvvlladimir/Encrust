@@ -1,9 +1,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::mpsc::{Sender, TryRecvError};
 
 use crate::i18n::tr;
+use crate::job::reports::{Reports, reports};
 use printer_link::{SendError, Transfer, Wire};
 
 /// What a job does to the printer it is pointed at.
@@ -50,7 +51,7 @@ pub enum SendOutcome {
 
 /// A transfer or a print command running on its own thread.
 pub struct SendJob {
-    progress: Receiver<SendProgress>,
+    progress: Reports<SendProgress>,
     cancel: Arc<AtomicBool>,
     printer: String,
     key: String,
@@ -63,7 +64,7 @@ pub struct SendJob {
 impl SendJob {
     /// Starts the errand. The thread is detached and dropping the handle cancels it.
     pub fn spawn(request: SendRequest) -> Self {
-        let (sender, progress) = mpsc::channel();
+        let (sender, progress) = reports();
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = Arc::clone(&cancel);
         let printer = request.name.clone();
@@ -242,9 +243,11 @@ fn failed(error: &SendError) -> SendOutcome {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::job::reports::counting;
     use net_prusalink::Link;
     use net_sdcp::{Printer, Transport};
     use std::net::IpAddr;
+    use std::sync::atomic::AtomicU32;
 
     fn a_printer() -> Printer {
         Printer {
@@ -261,7 +264,7 @@ mod tests {
     }
 
     /// A handle with no worker behind it, so the counters can be driven by hand.
-    fn idle_job(progress: Receiver<SendProgress>, starting: bool) -> SendJob {
+    fn idle_job(progress: Reports<SendProgress>, starting: bool) -> SendJob {
         SendJob {
             progress,
             cancel: Arc::new(AtomicBool::new(false)),
@@ -276,7 +279,7 @@ mod tests {
 
     #[test]
     fn a_transfer_without_a_packet_yet_has_no_fraction() {
-        let (_sender, progress) = mpsc::channel();
+        let (_sender, progress) = reports();
         let job = idle_job(progress, false);
         assert_eq!(job.fraction(), None);
         assert_eq!(job.label(), "Connecting to Saturn");
@@ -284,7 +287,7 @@ mod tests {
 
     #[test]
     fn the_fraction_follows_the_bytes_that_land() {
-        let (sender, progress) = mpsc::channel();
+        let (sender, progress) = reports();
         let mut job = idle_job(progress, false);
         sender
             .send(SendProgress::Uploading {
@@ -299,7 +302,7 @@ mod tests {
 
     #[test]
     fn a_protocol_that_counts_nothing_still_says_it_is_sending() {
-        let (_sender, progress) = mpsc::channel();
+        let (_sender, progress) = reports();
         let mut job = idle_job(progress, false);
         job.counts_bytes = false;
         assert_eq!(job.fraction(), None);
@@ -308,13 +311,13 @@ mod tests {
 
     #[test]
     fn starting_a_print_says_so_rather_than_counting_bytes() {
-        let (_sender, progress) = mpsc::channel();
+        let (_sender, progress) = reports();
         assert_eq!(idle_job(progress, true).label(), "Starting Saturn");
     }
 
     #[test]
     fn cancelling_shows_in_the_label() {
-        let (_sender, progress) = mpsc::channel();
+        let (_sender, progress) = reports();
         let job = idle_job(progress, false);
         job.cancel();
         assert!(job.is_cancelling());
@@ -323,7 +326,7 @@ mod tests {
 
     #[test]
     fn a_worker_that_dies_without_an_outcome_is_a_failure() {
-        let (sender, progress) = mpsc::channel();
+        let (sender, progress) = reports();
         let mut job = idle_job(progress, false);
         assert_eq!(job.poll(), None, "an empty channel means still running");
         drop(sender);
@@ -333,11 +336,22 @@ mod tests {
         assert!(message.contains("stopped"), "got {message}");
     }
 
+    /// BUG: a transfer whose thread trapped in a browser was shown as running for good.
+    #[test]
+    fn a_thread_lost_with_its_channel_open_ends_the_transfer_as_a_failure() {
+        static LOST: AtomicU32 = AtomicU32::new(0);
+        let (_sender, progress) = counting(&LOST);
+        let mut job = idle_job(progress, false);
+        assert_eq!(job.poll(), None, "still running");
+        LOST.fetch_add(1, Ordering::Relaxed);
+        assert!(matches!(job.poll(), Some(SendOutcome::Failed(_))));
+    }
+
     #[test]
     fn a_failed_transfer_leaves_the_file_to_whoever_owns_it() {
         let path = std::env::temp_dir().join("encrust-send-kept.goo");
         std::fs::write(&path, b"not a real stack").expect("the temporary directory is writable");
-        let (sender, _progress) = mpsc::channel();
+        let (sender, _progress) = reports();
         let request = SendRequest {
             name: a_printer().name,
             key: "sdcp:aa".to_owned(),
@@ -354,7 +368,7 @@ mod tests {
     fn a_prusa_machine_that_is_not_there_fails_rather_than_hangs() {
         let path = std::env::temp_dir().join("encrust-send-prusa.sl1");
         std::fs::write(&path, b"not a real archive").expect("the temporary directory is writable");
-        let (sender, _progress) = mpsc::channel();
+        let (sender, _progress) = reports();
         let request = SendRequest {
             name: "sl1.local".to_owned(),
             key: "prusa:127.0.0.1:1".to_owned(),

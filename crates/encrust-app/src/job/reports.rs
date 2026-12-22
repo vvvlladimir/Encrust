@@ -23,7 +23,8 @@ pub fn reports<T>() -> (Sender<T>, Reports<T>) {
     counting(&LOST)
 }
 
-fn counting<T>(lost: &'static AtomicU32) -> (Sender<T>, Reports<T>) {
+/// A channel whose threads are counted lost in `lost`.
+pub(super) fn counting<T>(lost: &'static AtomicU32) -> (Sender<T>, Reports<T>) {
     let (sender, receiver) = mpsc::channel();
     let reports = Reports {
         receiver,

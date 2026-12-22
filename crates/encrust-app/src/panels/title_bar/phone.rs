@@ -11,7 +11,7 @@ use crate::shortcuts::{self, Action, act};
 use crate::ui::theme::layout::title_bar::{ENDS_GAP, GRAB_W, PHONE_CHIP_LEAST_W, PHONE_CHIP_W};
 use crate::ui::{
     DropdownFace, MENU_W, MenuRow, Segment, Segmented, chooser_foot, chooser_frame, dropdown,
-    hairline, icon, icon_button, menu_style, popup_menu, theme,
+    hairline, icon, icon_button, kept, menu_style, popup_menu, theme,
 };
 use crate::workspace::Tool;
 
@@ -31,6 +31,7 @@ pub(super) fn ui(ui: &mut egui::Ui, window: &mut Window, bar: Rect) {
         if undone {
             act(window, Action::Undo);
         }
+        super::badges::update_badge(ui, window.machine, true);
     });
     let left = ui.scope_builder(end(Layout::left_to_right(Align::Center)), |ui| {
         #[cfg(target_os = "macos")]
@@ -69,14 +70,14 @@ fn every_menu(ui: &mut egui::Ui, window: &mut Window) {
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             ui.set_width(MENU_W);
-            let mut menu = ui.data(|data| data.get_temp::<usize>(shown)).unwrap_or(0);
+            let mut menu = kept::get::<usize>(ui.ctx(), shown).unwrap_or(0);
             let names = menus();
             let segments: Vec<Segment<usize>> = (names.iter().enumerate())
                 .map(|(index, name)| Segment::new(index, name.as_str()))
                 .collect();
             let switch = Segmented::new(&segments).width(MENU_W);
             if switch.show(ui, &mut menu) {
-                ui.data_mut(|data| data.insert_temp(shown, menu));
+                kept::set(ui.ctx(), shown, &menu);
             }
             ui.add_space(theme::TOOLBAR_PAD);
             match menu {

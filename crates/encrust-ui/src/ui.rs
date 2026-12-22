@@ -13,7 +13,7 @@ mod widgets;
 #[cfg(test)]
 pub(crate) use widgets::fixtures;
 
-pub use hands::{Hands, by_fingers, has_keys, set_hands};
+pub use hands::{Hands, by_fingers, by_hand, has_keys, on_touch, set_hands};
 pub use widgets::colour_field;
 pub use widgets::paragraph;
 pub use widgets::window_frame;
@@ -58,7 +58,7 @@ pub use widgets::{
     Figure, ZoomPress, details_fold, figure_grid, small_icon_button, small_icon_toggle,
     split_readings, tag, two_line_button, zoom_bar,
 };
-pub use widgets::{GRIP_H, sheet_frame, sheet_grip};
+pub use widgets::{GRIP_H, sheet_frame, sheet_grip, sheet_ground};
 pub use widgets::{HELP_D, SWITCH_W};
 pub use widgets::{
     LAYER_HANDLE, LAYER_RISK_HOT, LAYER_RISK_REACH, LayerMark, LayerMarks, PROFILE_PITCH,

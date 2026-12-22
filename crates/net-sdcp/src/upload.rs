@@ -384,17 +384,11 @@ mod tests {
         }
     }
 
-    fn a_printer() -> Printer {
+    /// A board at this machine, where nothing listens.
+    fn nobody() -> Printer {
         Printer {
-            name: "Saturn".into(),
-            model: "Saturn 4 Ultra".into(),
-            brand: "ELEGOO".into(),
             address: IpAddr::from([127, 0, 0, 1]),
-            mainboard_id: "ff".into(),
-            brand_id: "00".into(),
-            firmware: String::new(),
-            protocol: String::new(),
-            transport: crate::printer::Transport::WebSocket,
+            ..crate::fixtures::a_printer()
         }
     }
 
@@ -433,7 +427,7 @@ mod tests {
     #[test]
     fn a_missing_file_is_an_io_error_not_an_empty_transfer() {
         let missing = std::env::temp_dir().join("encrust-sdcp-not-here.bin");
-        let sent = upload(&a_printer(), &missing, &mut |_| true);
+        let sent = upload(&nobody(), &missing, &mut |_| true);
         assert!(matches!(sent, Err(SdcpError::Io(_))), "{sent:?}");
     }
 
@@ -450,7 +444,7 @@ mod tests {
     #[test]
     fn progress_returning_false_cancels_the_transfer() {
         let path = a_file("encrust-sdcp-cancel.bin", b"0123456789");
-        let error = upload(&a_printer(), &path, &mut |_| false).expect_err("nothing is listening");
+        let error = upload(&nobody(), &path, &mut |_| false).expect_err("nothing is listening");
         assert!(matches!(
             error,
             SdcpError::Transport(_) | SdcpError::Cancelled

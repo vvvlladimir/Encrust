@@ -132,6 +132,29 @@ frame is blank. A failure keeps `chrome://gpu` as `gpu.txt` beside its log.
 The desktop's shader compiler accepts WGSL a browser refuses, such as `>>` beside `&`
 without brackets; only this check sees it.
 
+### Checking on a device
+
+A phone or a tablet runs what no desktop run shows: its memory limit, its storage, its share
+sheet. The page is opened over `https`, or `localhost` by a port forwarded over the cable, as a
+page isolated for threads needs either. Its console is read from a computer: Safari's Develop
+menu for iOS, once Web Inspector is on in the device's Safari settings; `chrome://inspect` for
+Android, once USB debugging is on.
+
+```js
+// Isolated for threads, and what the machine says of itself
+({isolated: crossOriginIsolated, worker: !!navigator.serviceWorker?.controller, cores: navigator.hardwareConcurrency})
+// The most shared memory it grants (ADR 0512); again after eight reloads
+for (const gib of [4, 2, 1, 0.5, 0.25]) { try { new WebAssembly.Memory({initial: 256, maximum: gib * 16384, shared: true}); console.log(gib, "ok") } catch (e) { console.log(gib, e.message) } }
+// The adapter's limits; Safari's console takes no `await`
+navigator.gpu.requestAdapter().then(a => console.log(a.limits.maxBufferSize, a.limits.maxTextureDimension2D))
+navigator.storage.estimate().then(r => console.log(JSON.stringify(r)))
+```
+
+Then by hand, from cleared site data: the first start; an STL, a 3MF, an OBJ with its texture,
+an `.encrust` and a sliced file opened; the view turned, moved and pinched, a long press; a
+plate sliced, then shared or downloaded; the page added to the home screen and opened in flight
+mode; the device turned over; the page left and come back to.
+
 ### What a browser does not have yet
 
 - Finding printers, PrusaLink and version 1 boards; Safari and Firefox reach no printer (ADR 0515).

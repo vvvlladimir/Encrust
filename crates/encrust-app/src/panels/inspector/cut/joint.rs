@@ -70,10 +70,10 @@ pub(super) fn joints_of(
             }
             describe(
                 ui,
-                &match crate::ui::by_fingers() {
-                    true => tr!("cut-place-by-hand-note-touch"),
-                    false => tr!("cut-place-by-hand-note"),
-                },
+                &crate::ui::by_hand(
+                    tr!("cut-place-by-hand-note-touch"),
+                    tr!("cut-place-by-hand-note"),
+                ),
             );
         }
         verdict::read(ui, chosen, read);

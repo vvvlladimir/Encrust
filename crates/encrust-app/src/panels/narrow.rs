@@ -85,9 +85,8 @@ impl Window<'_> {
         }
     }
 
-    /// The tool row from the left and, in Prepare, the models' button over the layer strip.
-    /// That button follows the tools when `together`. Answers where the tools stand, and it
-    /// with them then.
+    /// The tool row and, in Prepare, the models' button: over the layer strip, or right after
+    /// the tools when `together`. Answers where the tools stand, with the button if `together`.
     pub(super) fn top_row(&mut self, ctx: &egui::Context, stage: Rect, together: bool) -> Rect {
         let strip_w = layer_strip_w(ctx) + theme::FLOAT_GAP;
         let fit = tool_rail::Fit::glyphs(stage.width() - strip_w - 2.0 * CARD_STROKE);

@@ -8,6 +8,7 @@ use std::pin::Pin;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Mutex, Once, OnceLock, PoisonError};
 
+use net_sdcp::PageTask;
 use wasm_bindgen::prelude::*;
 
 type Task = Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = ()>>> + Send>;
@@ -111,8 +112,6 @@ where
 /// Tasks only the page's thread can do, in the order they were asked for. Only the page takes
 /// from it, so its lock is never waited on.
 static FOR_PAGE: OnceLock<PageQueue> = OnceLock::new();
-
-type PageTask = Box<dyn FnOnce() + Send>;
 
 struct PageQueue {
     sender: Sender<PageTask>,

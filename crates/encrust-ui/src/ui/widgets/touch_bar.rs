@@ -1,10 +1,11 @@
 //! The hint bar where fingers work the window: what a tap does, and a chip for each thing a
-//! mouse would need a key for. See `docs/design/ui-screens.md`, Over the stage.
+//! mouse would need a key for. See `docs/design/touch-bar.md`.
 
 use egui::{Galley, ScrollArea, Sense, Ui, WidgetInfo, WidgetType, pos2, vec2};
 use std::sync::Arc;
 
 use super::help_mark;
+use crate::i18n::tr;
 use crate::ui::{hover_mix, theme};
 
 /// The bar's height, a chip's, the room at the ends of each and between two, points.
@@ -28,9 +29,8 @@ pub struct TouchChip<'a> {
 /// What a gesture is called and what it does, such as *Tap* and *the model to cut a hole*.
 pub type Gesture<'a> = (&'a str, &'a str);
 
-/// A bar of `chips` within `room` points, before them what the `plain` gestures do: the first
-/// in words where it fits whole and the bar is not `brief`, else all of them behind a question
-/// mark. More chips than fit are swiped to. Answers the chip tapped.
+/// A bar of `chips` within `room` points after the first `plain` gesture in words, or all of
+/// them behind a question mark where it does not fit or is `brief`. Answers the chip tapped.
 pub fn touch_bar(
     ui: &mut Ui,
     plain: &[Gesture<'_>],
@@ -122,7 +122,7 @@ pub fn touch_said(ui: &mut Ui, what: &str, most: f32) {
 /// The question mark what the gestures do is read from.
 fn mark(ui: &mut Ui, plain: &[Gesture<'_>]) {
     let said: Vec<String> = (plain.iter())
-        .map(|(gesture, what)| format!("{gesture} {what}"))
+        .map(|(gesture, what)| tr!("touch-gesture", gesture = *gesture, what = *what))
         .collect();
     let cell = egui::Layout::centered_and_justified(egui::Direction::LeftToRight);
     ui.allocate_ui_with_layout(vec2(CHIP_H, BAR_H), cell, |ui| help_mark(ui, &said));

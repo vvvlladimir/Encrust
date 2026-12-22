@@ -114,6 +114,12 @@ pub(super) fn drawn(
     harness
 }
 
+/// Where the area `id` was last drawn.
+pub(super) fn area(harness: &Harness<'_, SlicerApp>, id: &str) -> egui::Rect {
+    let area = (harness.ctx).memory(|memory| memory.area_rect(egui::Id::new(id)));
+    area.unwrap_or_else(|| panic!("{id} is drawn"))
+}
+
 /// The pictured machine and two resins on it.
 pub(super) fn with_machines(mut app: SlicerApp, name: &str) -> SlicerApp {
     let mut catalogue = own_printer(name);

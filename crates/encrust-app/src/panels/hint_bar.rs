@@ -25,9 +25,8 @@ use crate::workspace::Tool;
 /// What the pointer or a key does for the tool in hand.
 type Hint = (Key, String);
 
-/// The tool in hand's hint bar at the top of `room`, centred in it; the keys alone, flush with
-/// the tool `row`'s left, when it is narrow or `keys_only`, as beside the mask. A narrow window
-/// keeps it at the `room`'s left either way.
+/// The tool in hand's hint bar, centred at the top of `room`; the keys alone, from the tool
+/// `row`'s left, when it is narrow or `keys_only`. A narrow window has it at the room's left.
 pub fn ui(ui: &egui::Ui, window: &mut Window, room: Rect, row: Option<Rect>, keys_only: bool) {
     if by_fingers() {
         let at = match window.view.options.narrow {
