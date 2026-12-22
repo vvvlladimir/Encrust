@@ -29,7 +29,7 @@ const FINE_STEP: f64 = 0.01;
 const COARSE_STEP: f64 = 0.5;
 
 /// The currencies a price can be quoted in.
-const CURRENCIES: [&str; 6] = ["€", "$", "£", "₽", "¥", "₴"];
+const CURRENCIES: [&str; 7] = ["€", "$", "£", "₽", "¥", "₴", "Kč"];
 
 /// The resin open in the list, as the printer it sits under has it, written back as it
 /// is edited.
