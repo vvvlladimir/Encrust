@@ -1,0 +1,146 @@
+//! The stage of a window too narrow for every card at once: the tools across its top, the
+//! plate's figures and Slice across its foot, one card out at a time between (ADR 0514).
+
+use egui::{Align, Align2, Layout, Rect, pos2, vec2};
+
+use super::{
+    CARD_STROKE, card_at, destination, inspector_w, plate_summary, prepare_row, row_shown,
+    scene_panel, slice, stage_notice, tool_rail, view_column,
+};
+use crate::panels::Window;
+use crate::ui::theme;
+use crate::ui::theme::layout::narrow::{FOOT_MARGIN, PREPARE_W, SLICE_W};
+use crate::workspace::{Mode, Tool};
+
+impl Window<'_> {
+    /// Places the cards. Answers the room they leave for the stage's own, and the row at the
+    /// top.
+    pub(super) fn narrow_columns(
+        &mut self,
+        ctx: &egui::Context,
+        stage: Rect,
+    ) -> (Rect, Option<Rect>) {
+        let gap = theme::FLOAT_GAP;
+        let stage = stage.shrink(gap);
+        let foot = card_at(
+            ctx,
+            "narrow-foot",
+            stage.left_bottom(),
+            Align2::LEFT_BOTTOM,
+            f32::INFINITY,
+            |ui| {
+                ui.set_width((stage.width() - 2.0 * CARD_STROKE).max(0.0));
+                foot(ui, self);
+            },
+        );
+        let row = row_shown(&self.view.options, *self.mode).then(|| self.top_row(ctx, stage));
+        let top = row.map_or(stage.top(), |row| row.bottom() + gap);
+        let bottom = (foot.top() - gap).max(top);
+        let max_h = (bottom - top - 2.0 * CARD_STROKE).max(0.0);
+
+        let strip = self.layer_strip(ctx, pos2(stage.right(), top), max_h);
+        let (mut left, mut right) = (stage.left(), (strip.left() - gap).max(stage.left()));
+        let room = (right - left - 2.0 * CARD_STROKE).max(0.0);
+        if let Some(wanted) = inspector_w(&self.view.options, *self.mode) {
+            let max_h = (max_h - stage_notice::reserved(ctx)).max(0.0);
+            let card = self.inspector_card(ctx, pos2(left, top), max_h, wanted.min(room));
+            left = (card.right() + gap).min(right);
+        } else if self.models_out() {
+            let width = self.view.options.plate_w.min(room);
+            let left_edge = right - width - 2.0 * CARD_STROKE;
+            // Level with the tools where it clears them, else under them.
+            let card_top = match row {
+                Some(row) if row.right() + gap <= left_edge => stage.top(),
+                _ => top,
+            };
+            // The view tools stay where they are, under the card.
+            let max_h = (max_h + top - card_top - view_column::height(ctx) - gap).max(0.0);
+            let corner = pos2(right, card_top);
+            let card = card_at(ctx, "models", corner, Align2::RIGHT_TOP, max_h, |ui| {
+                ui.set_width(width);
+                scene_panel::ui(ui, self, max_h);
+            });
+            right = (card.left() - gap).max(left);
+        }
+        (Rect::from_x_y_ranges(left..=right, top..=bottom), row)
+    }
+
+    /// Whether the models card is out; Preview has none.
+    fn models_out(&self) -> bool {
+        *self.mode == Mode::Prepare && self.view.options.narrow.is_some_and(|n| n.models)
+    }
+
+    /// Puts the models card out, and the tool in hand down with its own card; or folds it.
+    pub(crate) fn show_models(&mut self, out: bool) {
+        let options = &mut self.view.options;
+        let Some(narrow) = &mut options.narrow else {
+            return;
+        };
+        narrow.models = out;
+        if std::mem::take(&mut options.inspector) {
+            *self.tool = Tool::Position;
+        }
+    }
+
+    /// The tool row from the left and, in Prepare, the models' button over the layer strip.
+    /// Answers where the tools stand.
+    fn top_row(&mut self, ctx: &egui::Context, stage: Rect) -> Rect {
+        let strip_w = theme::LAYER_STRIP_W + theme::FLOAT_GAP;
+        let fit = tool_rail::Fit::glyphs(stage.width() - strip_w - 2.0 * CARD_STROKE);
+        let at = stage.left_top();
+        let tools = card_at(ctx, "tool-row", at, Align2::LEFT_TOP, f32::INFINITY, |ui| {
+            tool_rail::fitted(ui, self, &fit);
+        });
+        if *self.mode != Mode::Prepare {
+            return tools;
+        }
+        let at = stage.right_top();
+        let out = self.models_out();
+        let mut pressed = false;
+        card_at(
+            ctx,
+            "models-button",
+            at,
+            Align2::RIGHT_TOP,
+            f32::INFINITY,
+            |ui| {
+                let count = self.doc.scene.objects().len();
+                pressed = tool_rail::models_button(ui, &fit, count, out);
+            },
+        );
+        if pressed {
+            self.show_models(!out);
+        }
+        tools
+    }
+}
+
+/// The plate's figures, Prepare for print and Slice in a line, over them the printer the file
+/// goes to where there is one.
+fn foot(ui: &mut egui::Ui, window: &mut Window) {
+    egui::Frame::new().inner_margin(FOOT_MARGIN).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        destination::ui(ui, window);
+        let line = vec2(ui.available_width(), theme::PRIMARY_H);
+        let layout = Layout::right_to_left(Align::Center);
+        ui.allocate_ui_with_layout(line, layout, |ui| {
+            ui.spacing_mut().item_spacing.x = theme::LINE_GAP;
+            let room = line.x;
+            part(ui, SLICE_W.of(room), |ui| slice::ui(ui, window));
+            if *window.mode == Mode::Prepare && !window.doc.scene.is_empty() {
+                part(ui, PREPARE_W.of(room), |ui| prepare_row::ui(ui, window));
+            }
+            let rest = ui.available_width().max(0.0);
+            part(ui, rest, |ui| plate_summary::brief(ui, window));
+        });
+    });
+}
+
+/// `add` in `width` points of the foot's line, centred on its height.
+fn part(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui)) {
+    let layout = Layout::left_to_right(Align::Center);
+    ui.allocate_ui_with_layout(vec2(width, theme::PRIMARY_H), layout, |ui| {
+        ui.set_width(width);
+        add(ui);
+    });
+}

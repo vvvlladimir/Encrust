@@ -54,7 +54,7 @@ pub use widgets::{
 pub use widgets::{EntryRow, ModelRow, entry_row, model_row};
 pub use widgets::{
     Figure, ZoomPress, details_fold, figure_grid, small_icon_button, small_icon_toggle,
-    split_readings, tag, zoom_bar,
+    split_readings, tag, two_line_button, zoom_bar,
 };
 pub use widgets::{HELP_D, SWITCH_W};
 pub use widgets::{

@@ -200,7 +200,7 @@ paints from tokens only.
 | `chain_step`, `ChainStep`, `chain_seam`, `chain_drop_mark`, `chain_ghost` | Steps run one after another: a folding card on a rail, its number in a disc on it, a grip, glyph, name, a one-line summary, question mark, switch, caret and its actions, some only while open; seams with a + on the rail; where a dragged card lands, and the card by the pointer |
 | `tag` | A state named at the end of a row, a word in its tone on its wash, a pill; a click on it says more |
 | `found_row` | Something found that is not the user's yet: a dashed row of glyph, name, a figure and Add |
-| `zoom_bar` | Zoom out, the zoom in percent, zoom in and show the whole, small squares in a row for a card over a picture |
+| `zoom_bar`, `two_line_button` | Zoom out, the zoom in percent, zoom in and show the whole, small squares in a row for a card over a picture; a name over its figures, both cut with an ellipsis, pressed as one |
 | `split_readings` | Figures split two ways, the models' and the supports': the two heads in medium `text_mid` over their columns, a row a name and its two figures, a hairline under every row |
 | `card_title` | The title of a card that states figures rather than a tool, in `text_high`, an aside quieter at its right |
 | `companion_square` | A raised, bordered square of one glyph standing beside a bigger control and as tall as it: 40 beside a primary, 32 beside a picker |
@@ -394,7 +394,7 @@ both side cards still fit at their floors beside 240 points of stage. In a windo
 than the widths their edges were dragged to, the two give way in proportion to what each has
 above its floor and widen again with the window; the dragged widths are kept
 (`panels::fit_side_cards`). The tool row at its glyphs alone needs 300 points between the side cards, so their floors at 900 leave it that. The chip cuts the machine's and the resin's names with an
-ellipsis, the longer first; under 720 the
+ellipsis, the longer first; under 900 the
 bar's right end shows its glyphs alone. A window over the plate keeps 24 points from the
 window's edge, its list giving way to the page down to 28 % of it. The start page holds as
 many tiles to a row as fit at 180, and its drop zone drops its two buttons where they would

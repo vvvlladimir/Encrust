@@ -36,15 +36,32 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, clear: Rect, row: Option<Rect>
             viewport_panel::ui(ui, window)
         })
         .inner;
-    // The view tools and the notices keep to the whole room, the mask's half too.
-    let room = clear;
+    let narrow = window.view.options.narrow.is_some();
+    // The view tools and the notices keep to the whole room, the mask's half too, and in a
+    // narrow window stay put under the models card.
+    let room = match narrow {
+        true => clear.with_max_x(strip_left(stage).max(clear.left())),
+        false => clear,
+    };
     let clear = clear.intersect(viewport);
     let cube = view_cube::ui(ui, window, cube_corner(clear, row), clear);
-    let beside_mask = *window.mode == Mode::Preview;
-    let hints = hint_room(clear, row, cube.left() - theme::FLOAT_GAP);
-    hint_bar::ui(ui, window, hints, row, beside_mask);
+    let cube_left = cube.left() - theme::FLOAT_GAP;
+    if narrow {
+        let hints = clear.with_max_x(cube_left.max(clear.left()));
+        hint_bar::ui(ui, window, hints, None, false);
+    } else {
+        let beside_mask = *window.mode == Mode::Preview;
+        let hints = hint_room(clear, row, cube_left);
+        hint_bar::ui(ui, window, hints, row, beside_mask);
+    }
     let column = view_column::ui(ui, window, room);
-    let beside = room.with_max_x((column.left() - theme::FLOAT_GAP).max(room.left()));
+    // A narrow window's tool card ends above the notices, so they have the foot to themselves.
+    let foot_left = match narrow {
+        true => stage.left() + theme::FLOAT_GAP,
+        false => room.left(),
+    };
+    let foot_right = (column.left() - theme::FLOAT_GAP).max(foot_left);
+    let beside = room.with_min_x(foot_left).with_max_x(foot_right);
     stage_notice::ui(ui, window, beside, middle(stage));
 }
 

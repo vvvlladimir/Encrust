@@ -168,6 +168,9 @@ pub const LAYER_STRIP_W: f32 = 64.0;
 /// A rail button holds a glyph over its name, or stands a square of the glyph alone.
 pub const RAIL_BUTTON_H: f32 = 50.0;
 pub const RAIL_ICON_H: f32 = 36.0;
+/// How far round a control a press still takes it once a finger has touched the window, points:
+/// a 28 square then answers over 44.
+pub const TOUCH_REACH: f32 = 8.0;
 /// Between a surface and the controls at its edge: a card, a menu, a chooser, a notice.
 pub const TOOLBAR_PAD: f32 = 4.0;
 /// The chips and buttons standing in the top bar and the layer strip.

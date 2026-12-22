@@ -165,6 +165,9 @@ pub struct ViewOptions {
     pub all_plates: bool,
     /// Whether the open tool's inspector is unfolded beside the rail.
     pub inspector: bool,
+    /// How the cards are folded while the window is too narrow for them all, `None` in a wide
+    /// one (ADR 0514).
+    pub narrow: Option<Narrow>,
     /// Whether the sheet of keys is up over the window.
     pub sheet: bool,
     /// Whether the Find palette is up over the window.
@@ -183,6 +186,15 @@ pub struct ViewOptions {
     /// Where Preview divides the model from the mask, as a fraction of the stage's width
     /// from its left. Remembered between runs.
     pub mask_split: f32,
+}
+
+/// What a narrow window folds: at most one of the inspector and the models card is out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Narrow {
+    /// Whether the models card is out over the stage.
+    pub models: bool,
+    /// Whether the inspector was unfolded in the wide window, to stand so in it again.
+    pub inspector_before: bool,
 }
 
 /// How the viewport draws the supports: a view only, never the project or the file.
@@ -219,6 +231,26 @@ impl SupportsView {
 }
 
 impl ViewOptions {
+    /// Folds the cards as a window `width` points wide needs them. A `tool` in use keeps its
+    /// inspector out; one put out since the last frame takes the models card's place.
+    pub fn fit(&mut self, width: f32, tool: Tool) {
+        match (&mut self.narrow, width < theme::WINDOW_MIN_W) {
+            (None, true) => {
+                self.narrow = Some(Narrow {
+                    models: false,
+                    inspector_before: self.inspector,
+                });
+                self.inspector &= tool != Tool::Position;
+            }
+            (Some(narrow), false) => {
+                self.inspector |= narrow.inspector_before;
+                self.narrow = None;
+            }
+            (Some(narrow), true) => narrow.models &= !self.inspector,
+            (None, false) => {}
+        }
+    }
+
     /// Whether a sheet over the window holds the pointer, so the plate under it takes none.
     pub fn modal(&self) -> bool {
         self.sheet || self.find
@@ -235,6 +267,7 @@ impl Default for ViewOptions {
             depth_of_field: false,
             all_plates: false,
             inspector: true,
+            narrow: None,
             sheet: false,
             find: false,
             started: false,
@@ -274,5 +307,39 @@ mod tests {
                 tool.label()
             );
         }
+    }
+
+    #[test]
+    fn a_window_made_narrow_folds_the_inspector_and_wide_again_puts_it_back() {
+        let mut options = ViewOptions::default();
+        options.fit(theme::WINDOW_MIN_W, Tool::Position);
+        assert!(options.inspector && options.narrow.is_none(), "still wide");
+        options.fit(theme::WINDOW_MIN_W - 1.0, Tool::Position);
+        assert!(!options.inspector, "no tool in use, nothing out");
+        options.fit(theme::WINDOW_MIN_W, Tool::Position);
+        assert!(options.inspector && options.narrow.is_none());
+    }
+
+    #[test]
+    fn a_tool_in_use_keeps_its_inspector_in_a_narrow_window() {
+        let mut options = ViewOptions::default();
+        options.fit(500.0, Tool::Hollow);
+        assert!(options.inspector);
+    }
+
+    #[test]
+    fn the_inspector_takes_the_place_of_the_models_card() {
+        let mut options = ViewOptions::default();
+        options.fit(500.0, Tool::Position);
+        options
+            .narrow
+            .as_mut()
+            .expect("500 points are narrow")
+            .models = true;
+        options.fit(500.0, Tool::Position);
+        assert!(options.narrow.is_some_and(|narrow| narrow.models));
+        options.inspector = true;
+        options.fit(500.0, Tool::Position);
+        assert!(options.narrow.is_some_and(|narrow| !narrow.models));
     }
 }

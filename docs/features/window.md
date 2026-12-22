@@ -12,6 +12,11 @@ Part of [what Encrust can do](../features.md).
   the inspector's edge to set its width; double-click it to go back to the default. The
   plate column's edge resets the same way. A width dragged before this row moved is
   forgotten once.
+- **On a tablet held upright**, or in any browser window under 900 points wide, the model has the
+  whole window: a tool pressed opens its settings over it, pressed again or closed by the cross
+  they go. Models at the right end of the tool row opens the plates and the models. The plate's
+  time and resin, Prepare for print and Slice stay across the foot; press the figures for the
+  rest of them. Wider again, the window is as it was.
 - **Keyboard:** digits 1 to 9 pick the tools of the row in order, each shown on its tool while
   the pointer is on the row, H hides the picked models, or shows them again once every one
   of them is hidden, Shift+H shows every model on the plate being edited, there is a
@@ -61,7 +66,8 @@ Part of [what Encrust can do](../features.md).
   Hollow, Drain, Relief's text and brush, Supports' pick, place and area, Repair's faces and
   edges, Cut's part mark — a pill under the tool row names the keys and what each does,
   every one a click or a drag with its modifier. In a narrow window only the keys show, as
-  icons, at the tool row's left, each saying what it does under the pointer.
+  icons, at the tool row's left, each saying what it does under the pointer. On a tablet held
+  upright it stands at the left edge, or beside the open tool's settings.
 - With nothing on the plate the models card says so and offers Open a model; the stage
   stays clear.
 - A model's row leaves off its file's extension. A piece cut or drilled from a model says

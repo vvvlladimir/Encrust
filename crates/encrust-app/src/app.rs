@@ -474,6 +474,7 @@ impl eframe::App for SlicerApp {
         crate::i18n::choose(self.machine.general.language);
         crate::ui::theme::motion::reduce(ui.ctx(), self.machine.general.reduce_motion);
         crate::interface_scale::apply(ui.ctx(), self.machine.general.interface_scale_percent);
+        crate::touch::widen_reach(ui.ctx());
         #[cfg(target_os = "macos")]
         if !ui.input(|input| input.viewport().fullscreen.unwrap_or(false)) {
             crate::traffic_lights::centre(frame, crate::ui::theme::TOP_BAR_H);
@@ -539,6 +540,8 @@ impl eframe::App for SlicerApp {
 
 #[cfg(test)]
 mod agents_ring;
+#[cfg(test)]
+mod narrow_window;
 #[cfg(test)]
 mod plate_card;
 #[cfg(test)]

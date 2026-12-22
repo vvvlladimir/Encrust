@@ -228,6 +228,8 @@ pub mod stage_notice {
     /// Points between the cards, and how far above the stage's foot the lowest stands.
     pub const GAP: f32 = 6.0;
     pub const FOOT_RISE: f32 = 8.0;
+    /// A notice of one or two lines.
+    pub const HEIGHT: f32 = 40.0;
     /// Points a notice slides up as it comes in.
     pub const COME_IN: f32 = 6.0;
 }
@@ -257,8 +259,32 @@ pub mod title_bar {
     /// ends of the bar.
     pub const PAD: f32 = 10.0;
     pub const ENDS_GAP: f32 = 12.0;
-    /// A bar narrower than this shows the right end's controls as their glyphs alone.
-    pub const COMPACT_BAR_W: f32 = 720.0;
+}
+
+/// `panels/narrow.rs`.
+pub mod narrow {
+    pub const FOOT_MARGIN: egui::Margin = egui::Margin::symmetric(12, 8);
+
+    /// A share of the foot's width, in points no more than `most`.
+    pub struct Share {
+        pub of_width: f32,
+        pub most: f32,
+    }
+
+    impl Share {
+        pub fn of(&self, width: f32) -> f32 {
+            (width * self.of_width).clamp(0.0, self.most)
+        }
+    }
+
+    pub const SLICE_W: Share = Share {
+        of_width: 0.31,
+        most: 200.0,
+    };
+    pub const PREPARE_W: Share = Share {
+        of_width: 0.36,
+        most: 240.0,
+    };
 }
 
 /// `panels/title_bar/chip.rs`.
@@ -267,6 +293,8 @@ pub mod title_bar_chip {
     pub const SHORT_NAMES_W: f32 = 1100.0;
     /// The least of a name the chip shows: enough for a letter and the ellipsis.
     pub const NAME_LEAST_W: f32 = 24.0;
+    /// With less than this a name, the layer height and exposure give way to their glyph.
+    pub const NAME_READABLE_W: f32 = 48.0;
 }
 
 /// `panels/title_bar/menus.rs`.

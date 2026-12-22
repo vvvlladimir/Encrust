@@ -11,7 +11,7 @@ mod badges;
 mod chip;
 mod menus;
 use crate::ui::theme;
-use crate::ui::theme::layout::title_bar::{COMPACT_BAR_W, ENDS_GAP, PAD};
+use crate::ui::theme::layout::title_bar::{ENDS_GAP, PAD};
 use badges::{beta_badge, update_badge};
 use chip::centred_chip;
 pub use chip::layers_and_exposure;
@@ -34,7 +34,7 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     }
 
     // The right end goes first, so the tabs know how far they may run.
-    let compact = bar.width() < COMPACT_BAR_W;
+    let compact = bar.width() < theme::WINDOW_MIN_W;
     let right = ui
         .scope_builder(
             UiBuilder::new()
@@ -42,8 +42,12 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
                 .layout(Layout::right_to_left(Align::Center)),
             |ui| {
                 ui.spacing_mut().item_spacing.x = theme::BUTTON_GAP;
+                #[cfg(target_arch = "wasm32")]
+                if !compact {
+                    source_link(ui);
+                }
                 window_buttons(ui);
-                window_controls(ui, window);
+                window_controls(ui, window, compact);
                 find_button(ui, window, compact);
                 update_badge(ui, window.machine, compact);
                 beta_badge(ui, window.machine, compact);
@@ -71,13 +75,13 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     centred_chip(ui, window, bar, room);
 }
 
-/// What belongs to the whole window rather than to the plate: the sheet of keys and the
-/// Settings window.
-fn window_controls(ui: &mut egui::Ui, window: &mut Window) {
+/// What belongs to the whole window rather than to the plate: the Settings window and, unless
+/// `compact`, the sheet of keys, which View opens too.
+fn window_controls(ui: &mut egui::Ui, window: &mut Window, compact: bool) {
     if icon_button(ui, icon::SETTINGS, &shortcuts::tooltip(Action::Settings)).clicked() {
         toggle_settings(window.machine);
     }
-    if icon_button(ui, icon::KEYBOARD, &shortcuts::tooltip(Action::Sheet)).clicked() {
+    if !compact && icon_button(ui, icon::KEYBOARD, &shortcuts::tooltip(Action::Sheet)).clicked() {
         window.view.options.sheet = true;
     }
 }
@@ -97,23 +101,27 @@ fn toggle_maximised(ctx: &egui::Context) {
 
 /// macOS keeps drawing its own; every other platform has none, because the strip replaced
 /// the system title bar.
-#[cfg(target_os = "macos")]
+/// A browser closes its own tab.
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 fn window_buttons(_ui: &mut egui::Ui) {}
 
-/// A browser tab is closed by the browser. In its place the page offers the source it runs,
-/// at the tag it was built from, as the AGPL asks of a program served over a network.
+/// The source this page runs, at the tag it was built from, as the AGPL asks of a program
+/// served over a network.
 #[cfg(target_arch = "wasm32")]
-fn window_buttons(ui: &mut egui::Ui) {
-    let source = concat!(
-        env!("CARGO_PKG_REPOSITORY"),
-        "/tree/v",
-        env!("CARGO_PKG_VERSION")
-    );
+const SOURCE: &str = concat!(
+    env!("CARGO_PKG_REPOSITORY"),
+    "/tree/v",
+    env!("CARGO_PKG_VERSION")
+);
+
+/// Offers `SOURCE` at the bar's end; a compact bar leaves it to the View menu.
+#[cfg(target_arch = "wasm32")]
+fn source_link(ui: &mut egui::Ui) {
     ui.add_space(theme::ITEM_GAP);
     let label = egui::RichText::new(tr!("bar-source"))
         .font(theme::small())
         .color(theme::colors().text_low);
-    ui.hyperlink_to(label, source)
+    ui.hyperlink_to(label, SOURCE)
         .on_hover_text(tr!("bar-source-tooltip"));
 }
 

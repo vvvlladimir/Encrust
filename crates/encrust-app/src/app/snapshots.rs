@@ -12,6 +12,7 @@ use super::SlicerApp;
 use super::states::{SETTLE_FRAMES, app, drawn, with_machines, with_nothing};
 use crate::workspace::Tool;
 
+mod narrow;
 mod network;
 mod notices;
 mod plates;

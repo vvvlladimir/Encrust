@@ -109,6 +109,16 @@ fn moves_the_pointer(event: &Event) -> bool {
     )
 }
 
+/// Lets a press land a little beside a control once a finger has touched the window, so what is
+/// drawn for a mouse is large enough for a fingertip.
+pub fn widen_reach(ctx: &egui::Context) {
+    let reach = crate::ui::theme::TOUCH_REACH;
+    let narrower = ctx.global_style().interaction.interact_radius < reach;
+    if narrower && ctx.input(egui::InputState::has_touch_screen) {
+        ctx.all_styles_mut(|style| style.interaction.interact_radius = reach);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,5 +211,23 @@ mod tests {
         let came = events.clone();
         assert!(!FingerSteps::default().pace(&mut events));
         assert_eq!(events, came);
+    }
+
+    #[test]
+    fn a_press_beside_a_control_takes_it_only_once_a_finger_has_touched() {
+        let ctx = egui::Context::default();
+        let reach = |events: Vec<Event>| {
+            let input = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut drawn = ctx.run_ui(input, |ui| widen_reach(ui.ctx()));
+            drawn.textures_delta.clear();
+            ctx.global_style().interaction.interact_radius
+        };
+        let mouse = reach(vec![button(true), button(false)]);
+        assert!(mouse < crate::ui::theme::TOUCH_REACH, "{mouse}");
+        let finger = reach(vec![touch(1, TouchPhase::Start)]);
+        assert!((finger - crate::ui::theme::TOUCH_REACH).abs() < f32::EPSILON);
     }
 }

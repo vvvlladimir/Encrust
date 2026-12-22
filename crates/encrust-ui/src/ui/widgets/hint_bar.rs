@@ -18,12 +18,17 @@ const HINT_OPACITY: f32 = 0.88;
 /// What the rule between two pairs takes, its gaps included.
 const RULE_W: f32 = 2.0 * HINT_GAP + 1.0;
 
-/// How to work the viewport with the tool in hand, on one line at most `room` wide: pairs of
-/// a key in `text_high` then what it does in `text_mid`, split by short rules. Short of room,
-/// only the `keys` show, each saying what it does under the pointer.
-pub fn hint_bar(ui: &mut Ui, pairs: &[(&str, &str)], keys: &[&str], room: f32) -> Response {
+/// How to work the viewport with the tool in hand, on one line: pairs of a key in `text_high`
+/// then what it does in `text_mid`, split by short rules. Wider than the first of the two rooms,
+/// only the `keys` show, as many as the second holds, each saying what it does under the pointer.
+pub fn hint_bar(
+    ui: &mut Ui,
+    pairs: &[(&str, &str)],
+    keys: &[&str],
+    [names_room, keys_room]: [f32; 2],
+) -> Response {
     let mut items = named(ui, pairs);
-    let named = width(&items) <= room;
+    let named = width(&items) <= names_room;
     if !named {
         let colors = theme::colors();
         items = keys
@@ -36,6 +41,9 @@ pub fn hint_bar(ui: &mut Ui, pairs: &[(&str, &str)], keys: &[&str], room: f32) -
                 ]
             })
             .collect();
+        while items.len() > 1 && width(&items) > keys_room {
+            items.pop();
+        }
     }
     let (rect, response) = ui.allocate_exact_size(vec2(width(&items), HINT_H), Sense::hover());
     let read: Vec<String> = pairs
@@ -132,8 +140,12 @@ mod tests {
     #[test]
     fn a_hint_bar_with_room_is_as_wide_as_what_it_says() {
         let (mut one, mut two) = (0.0, 0.0);
-        run(|ui| one = hint_bar(ui, &PAIRS[..1], &KEYS[..1], 1000.0).rect.width());
-        run(|ui| two = hint_bar(ui, &PAIRS, &KEYS, 1000.0).rect.width());
+        run(|ui| {
+            one = hint_bar(ui, &PAIRS[..1], &KEYS[..1], [1000.0; 2])
+                .rect
+                .width()
+        });
+        run(|ui| two = hint_bar(ui, &PAIRS, &KEYS, [1000.0; 2]).rect.width());
         assert!(
             two > one + 2.0 * HINT_GAP,
             "a second pair widens the pill: {one} then {two}"
@@ -144,8 +156,8 @@ mod tests {
     #[test]
     fn a_hint_bar_short_of_room_shows_its_keys_alone_on_one_line() {
         let (mut named, mut keys) = (Rect::NOTHING, Rect::NOTHING);
-        run(|ui| named = hint_bar(ui, &PAIRS, &KEYS, 1000.0).rect);
-        run(|ui| keys = hint_bar(ui, &PAIRS, &KEYS, named.width() - 1.0).rect);
+        run(|ui| named = hint_bar(ui, &PAIRS, &KEYS, [1000.0; 2]).rect);
+        run(|ui| keys = hint_bar(ui, &PAIRS, &KEYS, [named.width() - 1.0; 2]).rect);
         assert!(
             keys.width() < named.width() - 1.0,
             "fits {}, got {}",
@@ -156,5 +168,13 @@ mod tests {
             (keys.height() - HINT_H).abs() < 1e-4,
             "one line, got {keys:?}"
         );
+    }
+
+    #[test]
+    fn a_hint_bar_leaves_off_the_last_keys_that_do_not_fit() {
+        let (mut both, mut cut) = (0.0, 0.0);
+        run(|ui| both = hint_bar(ui, &PAIRS, &KEYS, [0.0, 1000.0]).rect.width());
+        run(|ui| cut = hint_bar(ui, &PAIRS, &KEYS, [0.0, both - 1.0]).rect.width());
+        assert!(cut < both - 1.0 && cut > 0.0, "{cut} of {both} points");
     }
 }

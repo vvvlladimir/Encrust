@@ -2658,6 +2658,11 @@ models-meets = Meets
 # The models it meets, by name, joined by commas.
 models-meets-names = Meets { $names }. Click to go to where they meet.
 models-title = Models
+# Tooltip of the Models button in a narrow window; counts the models of every plate.
+models-button = { $count ->
+    [one] { $count } model in the project
+   *[other] { $count } models in the project
+}
 models-selected = { $count } selected
 models-picked = { $count } picked
 models-project = · { $name }
@@ -2707,6 +2712,8 @@ job-cannot-measure = cannot measure the stack
 
 ## panels/inspector.rs
 
+# Tooltip of the cross on a tool's card: closes the card and goes back to Select.
+inspector-close = Close the tool
 inspector-about-select = Pick a model, then move, turn, size, lay down and mirror it.
 inspector-about-measure = Click two points or two flat faces on a model.
 inspector-about-hollow = Cut a cavity to save resin and lighten the peel.

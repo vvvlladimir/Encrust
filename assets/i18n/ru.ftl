@@ -2673,6 +2673,12 @@ models-broken = Повреждена
 models-meets = Касается
 models-meets-names = Касается: { $names }. Нажмите, чтобы перейти к месту касания.
 models-title = Модели
+models-button =
+    { $count ->
+        [one] { $count } модель в проекте
+        [few] { $count } модели в проекте
+       *[many] { $count } моделей в проекте
+    }
 models-selected = Выбрано: { $count }
 models-picked = выбрано: { $count }
 models-project = · { $name }
@@ -2721,6 +2727,7 @@ job-cannot-measure = не удалось измерить набор слоёв
 
 ## panels/inspector.rs
 
+inspector-close = Закрыть инструмент
 inspector-about-select = Выберите модель, затем перемещайте, поворачивайте, масштабируйте, кладите на грань и отражайте её.
 inspector-about-measure = Щёлкните по двум точкам или двум плоским граням модели.
 inspector-about-hollow = Вырежьте полость, чтобы сэкономить смолу и облегчить отрыв.

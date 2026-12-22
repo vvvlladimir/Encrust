@@ -17,7 +17,8 @@ use crate::ui::{hint_bar, hint_bar_names, icon};
 use crate::workspace::Tool;
 
 /// The tool in hand's hint bar at the top of `room`, centred in it; the keys alone, flush with
-/// the tool `row`'s left, when it is narrow or `keys_only`, as beside the mask.
+/// the tool `row`'s left, when it is narrow or `keys_only`, as beside the mask. A narrow window
+/// keeps it at the `room`'s left either way.
 pub fn ui(ui: &egui::Ui, window: &Window, room: Rect, row: Option<Rect>, keys_only: bool) {
     let Some(named) = pairs(window, &Keys::words(ui.ctx())) else {
         return;
@@ -36,6 +37,9 @@ pub fn ui(ui: &egui::Ui, window: &Window, room: Rect, row: Option<Rect>, keys_on
             Align2::LEFT_TOP,
             room.right() - row.left(),
         ),
+        None if window.view.options.narrow.is_some() => {
+            (room.left_top(), Align2::LEFT_TOP, room.width())
+        }
         None => (room.center_top(), Align2::CENTER_TOP, room.width()),
     };
     egui::Area::new(Id::new("hint-bar"))
@@ -43,7 +47,7 @@ pub fn ui(ui: &egui::Ui, window: &Window, room: Rect, row: Option<Rect>, keys_on
         .fixed_pos(corner)
         .pivot(pivot)
         .show(ui.ctx(), |ui| {
-            hint_bar(ui, &named, &keys, width.min(names_room))
+            hint_bar(ui, &named, &keys, [names_room.min(width), width])
         });
 }
 

@@ -10,7 +10,7 @@ use crate::i18n::tr;
 use crate::panels::{Window, unreadable_profiles};
 use crate::scene::ObjectId;
 use crate::status::{Change, Status};
-use crate::ui::theme::layout::stage_notice::{COME_IN, FOOT_RISE, GAP};
+use crate::ui::theme::layout::stage_notice::{COME_IN, FOOT_RISE, GAP, HEIGHT};
 use crate::ui::{NoticeReply, icon, message_notice, notice_card, theme, theme::motion};
 
 /// How long a message that is not a failure stays up after it changed, or after the
@@ -45,7 +45,21 @@ pub fn ui(ui: &egui::Ui, window: &mut Window, room: Rect, middle: f32) {
     plain_joints::plain_joints(&mut stack, window);
     jobs::jobs(&mut stack, window);
     let shown = stack.jobs > 0;
-    ctx.data_mut(|data| data.insert_temp(Id::new(JOBS_SHOWN), shown));
+    let height = room.bottom() - stack.bottom;
+    ctx.data_mut(|data| {
+        data.insert_temp(Id::new(JOBS_SHOWN), shown);
+        data.insert_temp(Id::new(STACK_H), height);
+    });
+}
+
+/// Where egui keeps how high the notices stood on the last frame.
+const STACK_H: &str = "stage-notice-stack-h";
+
+/// The room a card over the stage's foot leaves for the notices: one of them, or as many as
+/// stood there on the last frame.
+pub fn reserved(ctx: &egui::Context) -> f32 {
+    let stood = ctx.data(|data| data.get_temp::<f32>(Id::new(STACK_H)));
+    stood.unwrap_or(0.0).max(FOOT_RISE + HEIGHT + GAP)
 }
 
 /// Where egui keeps whether a job's card stood on the last frame.

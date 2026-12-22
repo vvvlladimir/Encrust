@@ -67,7 +67,7 @@ Keyboard shortcuts.
 The chip is three parts in one bordered box 32 tall: printer glyph and machine with a caret,
 flask glyph in the resin's colour and resin with a caret, sliders glyph and `layer height ·
 exposure`, all three in `text_high` (the resin in `warn` while untuned). Each part is its own button and lights in `accent_wash` while what it opens is open. Under 1100 the
-chip drops the maker; under 720 the right end is glyphs only.
+chip drops the maker; under 900 the right end is glyphs only.
 
 The machine and resin parts each open a chooser hanging 6 under the chip from its part's
 left edge, 300 wide, on `raised` with a window's shadow, a capital group name over its rows:
@@ -318,4 +318,4 @@ STL and opens like the rest.
 
 At 900 by 560 the inspector is 272, the models and plate cards 232, the layer strip 64, the
 tool row its glyphs alone, 36 tall, from 8 right of the inspector to 8 left of the models
-card, the chip without the maker and the bar's right end glyphs only.
+card, the chip without the maker. Narrower: [`narrow.md`](ui-screens/narrow.md).

@@ -5,6 +5,7 @@ use egui::{Align, Layout, Response, RichText, Sense, Ui, vec2};
 use super::button::{Skin, filled_button};
 use super::{card, icon_button, progress_bar, quiet_button, small_icon_button};
 use crate::i18n::tr;
+use crate::ui::theme::layout::stage_notice::HEIGHT as NOTICE_H;
 use crate::ui::{icon, theme, theme::motion};
 
 /// What was pressed on a [`notice_card`].
@@ -255,12 +256,36 @@ fn washed_button(ui: &mut Ui, text: &str) -> Response {
     filled_button(ui, "", text, size, &skin, true)
 }
 
-/// A notice's height, the most it is wide, and the least a plain one and a job's are.
-const NOTICE_H: f32 = 40.0;
+/// The most a notice is wide, and the least a plain one and a job's are.
 const NOTICE_MAX_W: f32 = 440.0;
 const NOTICE_MIN_W: f32 = 200.0;
 const JOB_MIN_W: f32 = 340.0;
 const NOTICE_GAP: f32 = 10.0;
+
+/// `title` over a `detail`, both cut to the room given, pressed as one button.
+pub fn two_line_button(ui: &mut Ui, title: &str, detail: &str) -> Response {
+    let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title));
+    let colors = theme::colors();
+    let lines = [
+        (title, theme::label(), colors.text_high),
+        (detail, theme::small(), colors.text_low),
+    ]
+    .map(|(text, font, ink)| {
+        let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, ink);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width());
+        (ui.painter().layout_job(job), ink)
+    });
+    let height: f32 = lines.iter().map(|(line, _)| line.size().y).sum();
+    let mut at = rect.left_center() - vec2(0.0, height / 2.0);
+    for (line, ink) in lines {
+        let line_h = line.size().y;
+        ui.painter().galley(at, line, ink);
+        at.y += line_h;
+    }
+    super::focus_ring(ui, &response, theme::R_CONTROL);
+    response
+}
 
 /// What was pressed on a [`zoom_bar`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

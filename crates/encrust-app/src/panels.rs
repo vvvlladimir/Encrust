@@ -8,6 +8,7 @@ mod inspector;
 
 pub(crate) use inspector::merge_supports;
 mod mask_pane;
+mod narrow;
 mod plate_strip;
 mod plate_summary;
 mod prepare_row;
@@ -110,7 +111,11 @@ impl Window<'_> {
         }
 
         let stage = ui.available_rect_before_wrap();
-        let (clear, row) = self.columns(ui.ctx(), stage);
+        self.view.options.fit(stage.width(), *self.tool);
+        let (clear, row) = match self.view.options.narrow {
+            Some(_) => self.narrow_columns(ui.ctx(), stage),
+            None => self.columns(ui.ctx(), stage),
+        };
         egui::CentralPanel::default()
             .frame(egui::Frame::new())
             .show(ui, |ui| stage::ui(ui, self, clear, row));
@@ -124,17 +129,7 @@ impl Window<'_> {
         let top = stage.top() + gap;
         let max_h = (stage.height() - 2.0 * gap - 2.0 * CARD_STROKE).max(0.0);
 
-        let corner = pos2(stage.right() - gap, top);
-        let strip = card_at(ctx, "layer-strip", corner, Align2::RIGHT_TOP, max_h, |ui| {
-            egui::Frame::new()
-                .inner_margin(theme::TOOLBAR_PAD)
-                .show(ui, |ui| {
-                    let pad = 2.0 * theme::TOOLBAR_PAD;
-                    ui.set_width(theme::LAYER_STRIP_W - pad - 2.0 * CARD_STROKE);
-                    ui.set_height((max_h - pad).max(0.0));
-                    section::ui(ui, self);
-                });
-        });
+        let strip = self.layer_strip(ctx, pos2(stage.right() - gap, top), max_h);
 
         let between = strip.left() - stage.left();
         let wanted = inspector_w(&options, *self.mode);
@@ -165,6 +160,20 @@ impl Window<'_> {
         let under_row = row.map_or(top, |row| row.bottom() + gap);
         let bottom = (stage.bottom() - gap).max(under_row);
         (Rect::from_x_y_ranges(left..=right, under_row..=bottom), row)
+    }
+
+    /// The layer strip from `corner` down, `max_h` tall.
+    fn layer_strip(&mut self, ctx: &egui::Context, corner: Pos2, max_h: f32) -> Rect {
+        card_at(ctx, "layer-strip", corner, Align2::RIGHT_TOP, max_h, |ui| {
+            egui::Frame::new()
+                .inner_margin(theme::TOOLBAR_PAD)
+                .show(ui, |ui| {
+                    let pad = 2.0 * theme::TOOLBAR_PAD;
+                    ui.set_width(theme::LAYER_STRIP_W - pad - 2.0 * CARD_STROKE);
+                    ui.set_height((max_h - pad).max(0.0));
+                    section::ui(ui, self);
+                });
+        })
     }
 
     /// The models' and plate's cards widened or put back by their left edge.

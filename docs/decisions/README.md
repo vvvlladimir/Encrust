@@ -77,6 +77,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0511](0511-the-browser-module-ships-in-parts.md) | The browser module ships in parts under the host's limit for one file | Accepted |
 | [0512](0512-the-browser-window-starts-on-the-memory-it-is-granted.md) | The browser window starts on the memory it is granted | Proposed |
 | [0513](0513-fingers-reach-the-window-in-a-mouses-steps.md) | Fingers reach the window in a mouse's steps, and two of them move the view | Proposed |
+| [0514](0514-a-narrow-window-shows-one-card-at-a-time.md) | A narrow window shows one card at a time over the stage | Proposed |
 | [0288](0288-the-windows-binaries-carry-their-c-runtime-and-the-window-no-console.md) | The Windows binaries carry their C runtime, and the window opens no console | Accepted |
 | [0466](0466-documents-are-held-to-a-size-their-links-resolve-and-a-replaced-record-is-archived.md) | Hold documents to a size, check their links, and archive a record replaced whole | Proposed |
 | [0467](0467-ci-checks-a-tree-once-on-three-linux-jobs-that-keep-their-caches.md) | CI checks a tree once, on three Linux jobs that keep their caches | Proposed; amended by 0508 |
