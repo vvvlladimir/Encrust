@@ -43,6 +43,12 @@ pub struct Attributes {
     pub name: String,
     #[serde(rename = "MachineName")]
     pub model: String,
+    #[serde(default, rename = "BrandName")]
+    pub brand: String,
+    #[serde(default, rename = "MainboardID")]
+    pub mainboard_id: String,
+    #[serde(default)]
+    pub protocol_version: String,
     #[serde(default)]
     pub firmware_version: String,
     /// Panel size as the printer spells it, `7680x4320`.

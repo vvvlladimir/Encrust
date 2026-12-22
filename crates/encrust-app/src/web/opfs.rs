@@ -22,12 +22,21 @@ pub struct StoredFile {
 impl StoredFile {
     /// Creates `name`, emptying it if it was there. Only a worker may call this.
     pub async fn create(name: &str) -> io::Result<Self> {
-        let file = file(name).await?;
-        let handle: FileSystemSyncAccessHandle = JsFuture::from(file.create_sync_access_handle())
+        let stored = Self::of(file(name, true).await?).await?;
+        stored.handle.truncate_with_f64(0.0).map_err(failed)?;
+        Ok(stored)
+    }
+
+    /// Opens `name` as it was written, failing when it is not there. Only a worker may call this.
+    pub async fn open(name: &str) -> io::Result<Self> {
+        Self::of(file(name, false).await?).await
+    }
+
+    async fn of(file: FileSystemFileHandle) -> io::Result<Self> {
+        let handle = JsFuture::from(file.create_sync_access_handle())
             .await
             .map_err(failed)?
             .unchecked_into();
-        handle.truncate_with_f64(0.0).map_err(failed)?;
         Ok(Self { handle, at: 0 })
     }
 }
@@ -90,20 +99,31 @@ impl Drop for StoredFile {
 
 /// The file `name` in private storage, as the browser reads it: a `Blob` backed by disk.
 pub async fn read(name: &str) -> io::Result<web_sys::File> {
-    let file = file(name).await?;
+    let file = file(name, true).await?;
     Ok(JsFuture::from(file.get_file())
         .await
         .map_err(failed)?
         .unchecked_into())
 }
 
-async fn file(name: &str) -> io::Result<FileSystemFileHandle> {
-    let root: FileSystemDirectoryHandle = JsFuture::from(storage()?.get_directory())
+/// Deletes `name`, which a file open on a worker refuses.
+pub async fn delete(name: &str) -> io::Result<()> {
+    let root = root().await?;
+    JsFuture::from(root.remove_entry(name))
         .await
-        .map_err(failed)?
-        .unchecked_into();
+        .map_err(failed)?;
+    Ok(())
+}
+
+async fn root() -> io::Result<FileSystemDirectoryHandle> {
+    let root = JsFuture::from(storage()?.get_directory()).await;
+    Ok(root.map_err(failed)?.unchecked_into())
+}
+
+async fn file(name: &str, create: bool) -> io::Result<FileSystemFileHandle> {
+    let root = root().await?;
     let options = FileSystemGetFileOptions::new();
-    options.set_create(true);
+    options.set_create(create);
     Ok(
         JsFuture::from(root.get_file_handle_with_options(name, &options))
             .await

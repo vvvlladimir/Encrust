@@ -28,6 +28,8 @@ export function startThread(bindings, module, memory) {
     } else if (data.made) {
       const { name, blob, slot } = data.made;
       import(bindings).then((page) => page.encrustFileMade(name, blob, slot));
+    } else if (data.call) {
+      import(bindings).then((page) => page.encrustRunOnPage());
     } else if (data.lost) {
       lost();
     }
@@ -42,6 +44,21 @@ export function startThread(bindings, module, memory) {
 export function passToPage(name, blob, slot) {
   if (IN_WORKER) self.postMessage({ made: { name, blob, slot } });
   return IN_WORKER;
+}
+
+// A worker's errand to a printer goes through the page: see carrier/browser.rs in net-sdcp.
+export function callPage() {
+  self.postMessage({ call: true });
+}
+
+// Files left by a page closed before it deleted them; a day old, so none of another tab's.
+export async function sweepStored(prefix) {
+  const root = await navigator.storage.getDirectory();
+  for await (const [name, entry] of root.entries()) {
+    if (!name.startsWith(prefix) || entry.kind !== "file") continue;
+    const { lastModified } = await entry.getFile();
+    if (Date.now() - lastModified > 86_400_000) await root.removeEntry(name);
+  }
 }
 
 export function downloadFile(name, blob) {

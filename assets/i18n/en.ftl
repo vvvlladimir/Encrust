@@ -1954,7 +1954,7 @@ printer-display = Display
 printer-build-volume = Build volume
 printer-output = Output
 printer-firmware = Firmware
-printer-browser-sends-nothing = A browser cannot reach a printer on your network. What is sliced downloads, and goes over on a stick or through the printer's own app.
+printer-browser-unsupported = This browser does not let a page reach the printers on your network. Chrome and Edge do; here a sliced file is downloaded.
 printer-edited-copy = Your edits to a machine this build also ships. The fields you changed keep your values; every other field follows each release.
 printer-use-shipped = Use the shipped profile
 printer-cannot-put-back = cannot put the shipped profile back
@@ -1988,6 +1988,7 @@ printer-output-note = What this machine is sliced into, dialog and printer alike
 
 network-advice-app = If it is switched on, macOS may be keeping Encrust off the local network: allow it under System Settings, Privacy & Security, Local Network.
 network-advice-terminal = If it is switched on, macOS may be keeping this window off the local network. Started from a terminal, it has that terminal's permission: start it from Terminal.app, allow your terminal or editor under System Settings, Privacy & Security, Local Network, or run it as an app with `cargo xtask app`.
+network-advice-browser = Allow this page to reach the local network in the site settings, opened from the icon left of the address, then scan again.
 network-not-reached = not reached yet
 network-printing = { $printer } is printing { $file }
 network-busy = { $name } is busy: { $state }
@@ -2013,6 +2014,11 @@ connection-scan-again = Scan again
 connection-add = Add
 connection-address-hint = Add by address, 192.168.1.42
 connection-none-listed = None yet: tick them below, or add one by its address.
+# In a browser, where nothing is found nearby and each printer is typed in.
+connection-none-typed = None yet: add a printer by its address.
+connection-browser-note = A page cannot search the network for printers. Type the address the printer shows in its network settings. The first time, the browser asks whether this page may reach devices on your local network: allow it.
+# PrusaLink is a protocol's name.
+connection-prusa-in-browser = A page cannot send a file over PrusaLink. Use the desktop app, or download the file and carry it over on a stick.
 connection-speaks = Speaks { $theirs }, not { $ours }
 connection-not-found = Not found on the network
 connection-not-looked = Not looked for yet
@@ -2752,6 +2758,7 @@ inspector-about-print-settings = How this plate is cut and exposed. It starts fr
 
 web-cannot-open-dialog = cannot open the file dialog: { $error }
 web-cannot-hand-over = cannot hand over { $name }: { $error }
+web-cannot-keep = the browser cannot keep the sliced file to send it: { $error }
 web-cannot-read = cannot read { $name }: { $error }
 web-nothing-to-open = nothing to open among the files picked; pick a .{ $extensions }
 

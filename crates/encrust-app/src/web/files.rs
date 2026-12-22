@@ -3,6 +3,7 @@
 //! [`arrived`] for the next frame. A finished file goes to the user by [`ready::offer`].
 
 use std::cell::RefCell;
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -19,6 +20,12 @@ use crate::web::{navigator, opfs, ready};
 
 thread_local! {
     static ARRIVED: RefCell<Vec<Arrived>> = const { RefCell::new(Vec::new()) };
+}
+
+#[wasm_bindgen(module = "/src/web/thread.js")]
+extern "C" {
+    #[wasm_bindgen(js_name = sweepStored)]
+    fn sweep_stored(prefix: &str) -> js_sys::Promise;
 }
 
 /// Opens the browser's file dialog. A model may come with its materials and textures, so
@@ -58,6 +65,73 @@ async fn stored() -> Option<(Slot, opfs::StoredFile)> {
     Some((slot, file))
 }
 
+/// What the entries of files written to be sent begin with.
+const TO_SEND: &str = "to-send-";
+
+/// The entry a file under `network::temporary_path` is kept in: its folder's name and its own.
+fn entry_to_send(path: &Path) -> String {
+    let folder = path.parent().and_then(Path::file_name).unwrap_or_default();
+    let name = path.file_name().unwrap_or_default();
+    format!(
+        "{TO_SEND}{}-{}",
+        folder.to_string_lossy(),
+        name.to_string_lossy()
+    )
+}
+
+/// Opens a file written to be sent, on a worker.
+pub async fn open_to_send(path: &Path) -> std::io::Result<opfs::StoredFile> {
+    opfs::StoredFile::open(&entry_to_send(path)).await
+}
+
+/// Deletes a file written to be sent, once the page gets to it.
+pub fn forget_to_send(path: &Path) {
+    let entry = entry_to_send(path);
+    spawn_local(async move {
+        let _ = opfs::delete(&entry).await;
+    });
+}
+
+/// Deletes what pages closed long ago left to be sent.
+pub fn sweep_to_send() {
+    let swept = sweep_stored(TO_SEND);
+    spawn_local(async move {
+        let _ = JsFuture::from(swept).await;
+    });
+}
+
+/// Runs the cut into `file`, and answers whether every byte went in.
+fn write_stored(
+    request: &SliceRequest,
+    file: opfs::StoredFile,
+    cancel: &AtomicBool,
+    report: &mut (dyn FnMut(Progress) + Send),
+) -> (Outcome, std::io::Result<()>) {
+    // Every write is a call into the browser, so they go out a megabyte at a time.
+    let mut sink = core_format::BufferedSink::with_capacity(1 << 20, file);
+    let outcome = run_into(request, &mut sink, cancel, report);
+    // Flushed here rather than on drop, which would lose a failure; the handle closes with
+    // it, so the page can read the file.
+    let flushed = sink.into_inner().map(drop);
+    (outcome, flushed.map_err(|error| error.into_error()))
+}
+
+/// Writes the sliced file where a send to a printer reads it back from, on a worker.
+pub async fn slice_to_send(
+    request: &SliceRequest,
+    cancel: &AtomicBool,
+    report: &mut (dyn FnMut(Progress) + Send),
+) -> Outcome {
+    let kept = match opfs::StoredFile::create(&entry_to_send(&request.output)).await {
+        Ok(file) => write_stored(request, file, cancel, report),
+        Err(error) => (Outcome::Cancelled, Err(error)),
+    };
+    match kept {
+        (outcome, Ok(())) => outcome,
+        (_, Err(error)) => Outcome::Failed(tr!("web-cannot-keep", error = error.to_string())),
+    }
+}
+
 /// Writes the sliced file and hands it to the user, on a worker. It goes to private storage,
 /// so the stack never sits in memory; a browser that keeps none there, such as a private
 /// window, gets it written in memory instead.
@@ -69,15 +143,7 @@ pub async fn slice_offered(
     let name = request.output.to_string_lossy().into_owned();
     let (outcome, offered) = match stored().await {
         Some((slot, file)) => {
-            // Every write is a call into the browser, so they go out a megabyte at a time.
-            let mut sink = core_format::BufferedSink::with_capacity(1 << 20, file);
-            let outcome = run_into(request, &mut sink, cancel, report);
-            // Flushed here rather than on drop, which would lose a failure; the handle
-            // closes with it, so the page can read the file.
-            let flushed = sink
-                .into_inner()
-                .map(drop)
-                .map_err(|error| error.into_error());
+            let (outcome, flushed) = write_stored(request, file, cancel, report);
             let offered = match (&outcome, flushed) {
                 (_, Err(error)) => Err(error),
                 (Outcome::Written { .. }, Ok(())) => hand_over_stored(&name, slot).await,

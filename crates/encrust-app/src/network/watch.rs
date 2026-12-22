@@ -185,7 +185,12 @@ impl Network {
     /// printer in hand it never asks on its own.
     pub fn keep_fresh(&mut self, now_s: f64) {
         let due = self.asked_at.is_none_or(|at| now_s - at >= RESCAN_S);
-        if due && self.profile.is_some() && !self.hold && !self.is_scanning() {
+        if due
+            && super::access::may_look_unasked()
+            && self.profile.is_some()
+            && !self.hold
+            && !self.is_scanning()
+        {
             self.asked_at = Some(now_s);
             self.scan();
         }

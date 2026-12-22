@@ -51,6 +51,18 @@ pub enum SdcpError {
     #[error("the printer pointed at {url}, which is not on the printer")]
     ForeignUrl { url: String },
 
+    #[error("nothing answered at {address}")]
+    NoAnswer { address: std::net::IpAddr },
+
+    #[error("the printer at {address} did not say which board it is")]
+    Nameless { address: std::net::IpAddr },
+
+    #[error("the browser keeps this page off the local network")]
+    KeptOff,
+
+    #[error("the printer does not list {filename} after taking it")]
+    NotKept { filename: String },
+
     #[error("cancelled")]
     Cancelled,
 }
@@ -69,8 +81,11 @@ impl From<ureq::Error> for SdcpError {
 
 impl SdcpError {
     /// Whether the system found no route to the board: it is off, on another network, or
-    /// macOS is keeping this program off the local network.
+    /// macOS or the browser is keeping this program off the local network.
     pub fn is_unreachable(&self) -> bool {
+        if matches!(self, Self::KeptOff) {
+            return true;
+        }
         let io = match self {
             Self::Io(io) => io,
             Self::Socket(socket) => match socket.as_ref() {
@@ -142,6 +157,7 @@ mod tests {
         let refused = std::io::Error::from(std::io::ErrorKind::ConnectionRefused);
         assert!(!SdcpError::Io(refused).is_unreachable());
         assert!(!SdcpError::BoardClosed.is_unreachable());
+        assert!(SdcpError::KeptOff.is_unreachable(), "the browser said no");
     }
 
     #[test]

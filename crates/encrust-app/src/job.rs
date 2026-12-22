@@ -90,6 +90,8 @@ pub use stamp::{StampJob, StampOutcome, StampRequest};
 pub use trapped::{Pockets, TrapJob, TrapOutcome, TrapRequest, TrapTask, trap_tasks};
 pub use worker::{Counted, Worker, spawn};
 
+#[cfg(target_arch = "wasm32")]
+use crate::web::files::{slice_offered, slice_to_send};
 use reports::{Reports, reports};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -213,10 +215,13 @@ impl SliceJob {
         });
         #[cfg(target_arch = "wasm32")]
         crate::web::thread::spawn_async(move || async move {
-            let outcome = crate::web::files::slice_offered(&request, &worker_cancel, &mut |m| {
-                let _ = sender.send(m);
-            })
-            .await;
+            let mut report = |message| {
+                let _ = sender.send(message);
+            };
+            let outcome = match crate::network::is_temporary(&request.output) {
+                true => slice_to_send(&request, &worker_cancel, &mut report).await,
+                false => slice_offered(&request, &worker_cancel, &mut report).await,
+            };
             let _ = sender.send(Progress::Finished(outcome));
         });
 

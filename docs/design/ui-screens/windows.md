@@ -89,7 +89,10 @@ up and move down, each off at its end. A press on the heading unfolds it,
   colour and opacity in one `colour_field`, its Motion as a group per move (lift, retract, then the bottom layers'), Distance and Speed named once over its columns, each stretch a `limited_pair_row` named by where the plate is, a second stretch's speed greyed out at 0 mm, the bottom retract's first distance a figure; on a printer with one speed the groups go unnamed, each row named by its move, and Compensation as `group_columns`), Machine (blocks:
   Machine, Display with the pixel size right-aligned under its fields and Mirror (Normal (LCD), Mirrored (LCD), DLP projector; what it does behind the question mark), Build volume) and
   Network (protocol, printers as rows with their live state, add by address, the ones found
-  nearby as dashed rows with Add).
+  nearby as dashed rows with Add; in a browser that reaches printers one block: the rows, add
+  by address, Scan again once a printer is listed, what the last scan could not do, how a page
+  finds a printer behind the question mark, and for PrusaLink a line saying to use the desktop
+  app; in any other, one line that the file is downloaded).
 - With no machine yet the page is the library: a search over every machine, Import a
   profile and Custom printer at its right, and makers as 4-column tiles of glyph, name and
   count; a maker opened shows its models under a way back to every brand.

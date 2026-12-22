@@ -18,6 +18,7 @@ pub use errands::{Errand, Extras, Picture};
 use crate::i18n::tr;
 use crate::job::SendJob;
 
+pub mod access;
 mod reach;
 mod scan;
 mod send;
@@ -25,7 +26,7 @@ mod target;
 mod watch;
 pub use reach::{Reach, Trouble};
 pub use scan::PrusaDraft;
-pub use send::{Destination, Landed, SendSheet, is_temporary, temporary_path};
+pub use send::{Destination, Landed, SendSheet, delete_temporary, is_temporary, temporary_path};
 use target::resolve;
 pub use target::{Prusa, Target};
 pub use watch::Reading;
@@ -297,7 +298,7 @@ impl Network {
         send_to: Option<&str>,
         taken: &mut Vec<String>,
     ) -> Result<Destination, String> {
-        if profile.connection == Connection::None {
+        if access::usable(profile.connection) == Connection::None {
             return Err(tr!(
                 "network-takes-no-files",
                 printer = profile.name.clone()

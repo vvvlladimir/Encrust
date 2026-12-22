@@ -13,9 +13,6 @@ use crate::ui::{RingLook, focus_ring, icon, paint_ring, ring_badge, theme};
 
 /// Draws the ring when the window knows any printer, and answers the width it took.
 pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> f32 {
-    if cfg!(target_arch = "wasm32") {
-        return 0.0;
-    }
     let network = &mut window.machine.network;
     network.keep_fresh(ui.input(|input| input.time));
     let printing = network

@@ -28,6 +28,9 @@ static BINDINGS: OnceLock<String> = OnceLock::new();
 extern "C" {
     #[wasm_bindgen(js_name = startThread)]
     fn start_thread(bindings: &str, module: JsValue, memory: JsValue);
+    /// From a worker, has the page call [`run_left_for_page`].
+    #[wasm_bindgen(js_name = callPage)]
+    fn call_page();
 }
 
 #[wasm_bindgen]
@@ -49,6 +52,11 @@ pub fn init(bindings: String) {
     let _ = BINDINGS.set(bindings);
     let (sender, receiver) = mpsc::channel();
     let _ = QUEUE.set(Queue {
+        sender,
+        receiver: Mutex::new(receiver),
+    });
+    let (sender, receiver) = mpsc::channel();
+    let _ = FOR_PAGE.set(PageQueue {
         sender,
         receiver: Mutex::new(receiver),
     });
@@ -98,6 +106,45 @@ where
         global_pool();
         Box::pin(work())
     }));
+}
+
+/// Tasks only the page's thread can do, in the order they were asked for. Only the page takes
+/// from it, so its lock is never waited on.
+static FOR_PAGE: OnceLock<PageQueue> = OnceLock::new();
+
+type PageTask = Box<dyn FnOnce() + Send>;
+
+struct PageQueue {
+    sender: Sender<PageTask>,
+    receiver: Mutex<Receiver<PageTask>>,
+}
+
+/// Runs `task` on the page's thread, from any thread: at once on the page's own.
+pub fn run_on_page(task: PageTask) {
+    if !ON_WORKER.get() {
+        return task();
+    }
+    if let Some(queue) = FOR_PAGE.get()
+        && queue.sender.send(task).is_ok()
+    {
+        call_page();
+    }
+}
+
+/// What the page calls when a worker has left it something to do.
+#[wasm_bindgen(js_name = encrustRunOnPage)]
+pub fn run_left_for_page() {
+    let next = || {
+        let queue = FOR_PAGE.get()?;
+        let tasks = queue.receiver.lock();
+        tasks
+            .unwrap_or_else(PoisonError::into_inner)
+            .try_recv()
+            .ok()
+    };
+    while let Some(task) = next() {
+        task();
+    }
 }
 
 /// The cores the machine has, as the browser reports them.

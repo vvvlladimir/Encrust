@@ -5,12 +5,13 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context as _, Result, bail};
 use core_recipe::save_folder;
+use net_sdcp::Access;
 use printer_profiles::Connection;
 
 use super::step::Ended;
 use super::work::Saved;
 use crate::i18n::tr;
-use crate::network::Destination;
+use crate::network::{Destination, access, temporary_path};
 use crate::scene::Scene;
 use crate::state::Machine;
 use crate::status::Status;
@@ -38,7 +39,11 @@ impl Saving {
         let name = crate::file_name::file_name(scene, &machine.slicing, template);
         let folder = folder_of(saved.folder.as_deref(), general.sliced_dir.as_deref());
         Ok(Self {
-            path: path_in(folder, &name),
+            // A page sends from its own storage; what it writes elsewhere is a download.
+            path: match saved.send && cfg!(target_arch = "wasm32") {
+                true => temporary_path(&name),
+                false => path_in(folder, &name),
+            },
             send: (saved.send.then(|| machine.network.destination()))
                 .flatten()
                 .map(Box::new),
@@ -83,17 +88,14 @@ impl Saving {
     }
 }
 
-/// Why the file cannot go on to the printer in hand: a browser reaches none, a profile may
+/// Why the file cannot go on to the printer in hand: a browser may reach none, a profile may
 /// name none, or the one it names is not found, cannot take the file or is busy.
 fn send_blocker(machine: &Machine) -> Option<String> {
-    if cfg!(target_arch = "wasm32") {
-        return Some(tr!("printer-browser-sends-nothing"));
+    if access::of_page() == Some(Access::Unsupported) {
+        return Some(tr!("printer-browser-unsupported"));
     }
-    let connection = machine
-        .slicing
-        .printer
-        .as_ref()
-        .map_or(Connection::None, |profile| profile.connection);
+    let printer = machine.slicing.printer.as_ref();
+    let connection = printer.map_or(Connection::None, |p| access::usable(p.connection));
     let network = &machine.network;
     let target = network.target();
     if connection == Connection::None || !target.is_some_and(|target| target.speaks(connection)) {

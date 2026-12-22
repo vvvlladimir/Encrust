@@ -517,7 +517,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0153](0153-a-prusa-machine-is-set-up-not-discovered.md) | A Prusa machine is set up, not discovered | Superseded in part by 0182 |
 | [0154](0154-sdcp-version-one-is-the-same-crate-with-a-second-transport.md) | SDCP version 1 is the same crate with a second transport | Accepted |
 | [0155](0155-the-broker-and-the-file-server-are-written-here.md) | The broker and the file server are written here | Accepted |
-| [0182](0182-sending-is-a-crate-both-front-ends-share-and-a-browser-downloads.md) | Sending is a crate both front ends share, and a browser downloads | Accepted |
+| [0182](0182-sending-is-a-crate-both-front-ends-share-and-a-browser-downloads.md) | Sending is a crate both front ends share, and a browser downloads | Superseded in part by 0515 |
+| [0515](0515-a-page-sends-to-a-board-through-the-browsers-permission.md) | A page sends to a version 3 board through the browser\'s permission | Accepted |
 | [0262](0262-discovery-asks-every-interface-and-the-window-watches-each-printer.md) | Ask every interface for printers, and watch each printer the window lists | Accepted |
 | [0263](0263-the-window-drives-the-printer-and-its-notices-stand-at-the-foot.md) | Let the window drive a printer, and stack its notices at the foot of the stage | Accepted; amended by 0264, 0482 |
 | [0264](0264-a-ring-in-the-top-bar-and-one-row-in-export.md) | Put a ring for the current printer in the top bar, and leave Export one row | Accepted; amended by 0265 |

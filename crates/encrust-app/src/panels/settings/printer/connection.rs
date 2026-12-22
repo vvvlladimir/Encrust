@@ -6,12 +6,13 @@ use net_sdcp::Printer;
 use printer_profiles::{Connection, NetworkMachine, PrinterProfile};
 
 use crate::i18n::tr;
+use crate::network::access;
 use crate::network::{Network, PrusaDraft, Target, connection_label};
 use crate::panels::printer_card;
 use crate::panels::settings::form_card;
 use crate::ui::theme::layout::settings_printer_connection::{FIELD_W, LISTED_MARGIN, NAME_W};
 use crate::ui::{
-    Inline, Segment, Segmented, found_row, hint, icon, icon_button, inline_button, list,
+    Inline, Segment, Segmented, describe, found_row, hint, icon, icon_button, inline_button, list,
     subheading, theme, tone,
 };
 use crate::ui::{address_label, state_word, status_dot};
@@ -35,6 +36,11 @@ pub fn cards(ui: &mut egui::Ui, profile: &mut PrinterProfile, network: &mut Netw
     match profile.connection {
         Connection::None => {}
         Connection::Sdcp => sdcp(ui, profile, network),
+        Connection::PrusaLink if access::of_page().is_some() => {
+            form_card(ui, &tr!("connection-printers"), |ui| {
+                hint(ui, &tr!("connection-prusa-in-browser"));
+            });
+        }
         Connection::PrusaLink => {
             form_card(ui, &tr!("connection-printers"), |ui| {
                 prusa(ui, profile, network)
@@ -47,29 +53,46 @@ pub fn cards(ui: &mut egui::Ui, profile: &mut PrinterProfile, network: &mut Netw
 /// is typed in by its address.
 fn sdcp(ui: &mut egui::Ui, profile: &mut PrinterProfile, network: &mut Network) {
     network.keep_fresh(ui.input(|input| input.time));
+    if access::of_page().is_some() {
+        return in_a_page(ui, profile, network);
+    }
     form_card(ui, &tr!("connection-printers"), |ui| {
         listed(ui, profile, network);
         by_address(ui, profile, network);
     });
     form_card(ui, &tr!("connection-found"), |ui| {
-        ui.horizontal(|ui| {
-            let scanning = network.is_scanning();
-            let label = if scanning {
-                tr!("connection-scanning")
-            } else {
-                tr!("connection-scan-again")
-            };
-            if inline_button(
-                ui,
-                Inline::new(&label).glyph(icon::RESCAN).enabled(!scanning),
-            )
-            .clicked()
-            {
-                network.scan();
-            }
-        });
+        scan_again(ui, network);
         found(ui, profile, network);
         printer_card::scan_notes(ui, network);
+    });
+}
+
+/// A page hears no broadcast, so nothing is found nearby: each printer is typed in, and the
+/// press that asks after it is what the browser asks the user about (ADR 0515).
+fn in_a_page(ui: &mut egui::Ui, profile: &mut PrinterProfile, network: &mut Network) {
+    form_card(ui, &tr!("connection-printers"), |ui| {
+        describe(ui, &tr!("connection-browser-note"));
+        listed(ui, profile, network);
+        by_address(ui, profile, network);
+        if !profile.machines.is_empty() {
+            scan_again(ui, network);
+        }
+        printer_card::scan_notes(ui, network);
+    });
+}
+
+fn scan_again(ui: &mut egui::Ui, network: &mut Network) {
+    ui.horizontal(|ui| {
+        let scanning = network.is_scanning();
+        let label = if scanning {
+            tr!("connection-scanning")
+        } else {
+            tr!("connection-scan-again")
+        };
+        let button = Inline::new(&label).glyph(icon::RESCAN).enabled(!scanning);
+        if inline_button(ui, button).clicked() {
+            network.scan();
+        }
     });
 }
 
@@ -106,7 +129,11 @@ fn by_address(ui: &mut egui::Ui, profile: &mut PrinterProfile, network: &mut Net
 /// board listed by address learns its id once it answers, so a new address still finds it.
 fn listed(ui: &mut egui::Ui, profile: &mut PrinterProfile, network: &mut Network) {
     if profile.machines.is_empty() {
-        tone(ui, &tr!("connection-none-listed"), theme::colors().text_mid);
+        let none = match access::of_page() {
+            Some(_) => tr!("connection-none-typed"),
+            None => tr!("connection-none-listed"),
+        };
+        tone(ui, &none, theme::colors().text_mid);
         return;
     }
     let speaks = profile.connection;

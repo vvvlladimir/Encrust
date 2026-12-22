@@ -3595,6 +3595,7 @@ name = "net-sdcp"
 version = "0.11.0"
 dependencies = [
  "if-addrs",
+ "js-sys",
  "md-5",
  "serde",
  "serde_json",
@@ -3602,6 +3603,10 @@ dependencies = [
  "tracing",
  "tungstenite",
  "ureq",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
  "workspace-hack",
 ]
 
@@ -4372,6 +4377,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tracing",
+ "web-time",
  "workspace-hack",
 ]
 

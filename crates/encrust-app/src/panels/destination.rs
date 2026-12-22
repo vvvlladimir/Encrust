@@ -1,6 +1,7 @@
 use printer_profiles::Connection;
 
 use crate::i18n::tr;
+use crate::network::access::usable;
 use crate::panels::Window;
 use crate::panels::printer_card::{self, Chosen};
 use crate::state::Machine;
@@ -46,14 +47,8 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     }
 }
 
-/// How the printer in hand takes its files; a browser reaches no printer (ADR 0182).
+/// How the printer in hand takes its files from this build (ADR 0515).
 pub(super) fn connection(machine: &Machine) -> Connection {
-    if cfg!(target_arch = "wasm32") {
-        return Connection::None;
-    }
-    machine
-        .slicing
-        .printer
-        .as_ref()
-        .map_or(Connection::None, |profile| profile.connection)
+    let printer = machine.slicing.printer.as_ref();
+    printer.map_or(Connection::None, |profile| usable(profile.connection))
 }

@@ -51,6 +51,7 @@ the site repository, which pins it in `src/data/web-app.json` and serves it at
 `encrust.app/app/run/`; the site checks daily as well. The site moves this `_headers` under
 that prefix and replaces its own Content-Security-Policy there with one allowing
 `'wasm-unsafe-eval'` and the page's inline script, whose hash it takes from each build. A
+build sends to printers only under a policy with `connect-src 'self' http: ws:`. A
 build that needs anything more from the page's policy (another origin, `blob:` workers) needs
 that script changed first: `scripts/web-app.mjs` in the site repository.
 
@@ -96,6 +97,12 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
   waits on a card at the stage's foot instead of downloading (`web/ready.rs`): the browser
   opens the system's sheet only from inside a press. Its entry stays taken until it is shared
   or put away. A sheet closed keeps the card; a share refused downloads the file.
+- **Printers.** A worker's errand blocks as at the desk, while the page's thread holds its
+  WebSocket and makes its requests: a worker's `fetch` to the local network is refused, and a
+  blocked worker hears no events (`carrier/browser.rs` in `net-sdcp`, `run_on_page` in
+  `web/thread.rs`). `web/access.rs` follows the `local-network` permission; without one the file
+  is downloaded. A file to be sent is kept in private storage as `to-send-…` and deleted with
+  the kept slice, or by a later page once a day old (ADR 0515).
 - **Edges.** The page pads its top by the safe area; the sides and the foot are the window's
   (`web/edges.rs`), which reads them off elements as big as the insets and hands them to egui.
   iOS gives a phone on its side both sides alike, so `window.orientation` tells the notch's.
@@ -127,7 +134,8 @@ without brackets; only this check sees it.
 
 ### What a browser does not have yet
 
-- The printer network: a sliced file is downloaded, and the Network card says so (ADR 0182).
+- Finding printers, PrusaLink and version 1 boards; Safari and Firefox reach no printer (ADR 0515).
+- *Send a sliced file* from the File menu.
 - Updates; the Updates page is hidden.
 - A warning before the tab is closed over unsaved work.
 

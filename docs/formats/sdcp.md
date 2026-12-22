@@ -86,6 +86,7 @@ the board ID, a timestamp and `From: 0` for a client. The commands used here:
 | `1` | report attributes | `null` | nothing; the attributes follow on their own topic |
 | `128` | start printing | `Filename`, `StartLayer` | nothing |
 | `129`, `130`, `131` | pause, stop, resume | `{}` | nothing |
+| `258` | list files | `Url`, `/local/` or `/usb/` | `FileList`: `name`, a path, and `type`, `0` a folder and `1` a file |
 | `320` | list remembered prints | `{}` | `HistoryData`, task ids, most recent first |
 | `321` | describe prints | `Id`, a list of task ids | `HistoryDetailList` |
 | `386` | camera on or off | `Enable`, `1` or `0` | `VideoUrl` while on |
@@ -148,6 +149,15 @@ the second out. `ReleaseFilm` counts the lifts the film has taken, against the a
 connection it holds. A version 1 board is watched through the discovery probe instead,
 whose answer carries the same `Status` block (ADR 0262).
 
+### Asking a board who it is without UDP
+
+A page has no datagrams, so a typed address is asked over the control socket (ADR 0515).
+Every request names the board it is for, which is what is not known yet: command `1` goes out
+with an empty `MainboardID`. The attributes that come back carry `MainboardID`, `MachineName`,
+`BrandName`, `ProtocolVersion` and `FirmwareVersion`. A board that keeps quiet names itself in
+the topic of any report it makes, and command `1` is then sent again under that name. The
+specification says neither that an unaddressed request is answered nor that it is not.
+
 ### Upload, version 3: `POST http://${MainboardIP}:3030/uploadFile/upload`
 
 `multipart/form-data`, one packet of 1 MB per request, every packet of one transfer
@@ -165,6 +175,10 @@ sharing a `Uuid`:
 The reply is JSON with a `success` flag; a failure lists `messages`, where a field named
 `common_field` carries a numeric code: `-1` and `-2` are offset complaints, `-3` is the
 board failing to open the file.
+
+A page may be refused that reply though the packet arrived, since the specification has no CORS
+headers. It then waits out the check and looks for the file in command `258`'s list, which gives
+no size and no date: the file goes up under a name not on that list before (ADR 0515).
 
 The file is not printed by being uploaded. Starting it is command `128`, naming the file
 that was sent.

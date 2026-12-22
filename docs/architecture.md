@@ -59,7 +59,7 @@ A written file is the end of the pipeline. Sending it to a printer starts from t
 alone: `net-sdcp` and `net-prusalink` take it and nothing else (ADR 0136), and the window
 chooses between a file and a printer on the one button that writes (ADR 0138). The two
 protocols meet in `printer-link`, an enum over what a destination can be that the window and
-`encrust printer` both call; a browser downloads the file instead (ADR 0182).
+`encrust printer` both call; a page reaches a version 3 board alone (ADR 0515).
 
 ## What each crate owns
 
@@ -99,9 +99,9 @@ that bind it are in `.claude/rules/architecture.md`.
 | `format-svgx` | `SvgxWriter`, `SvgxReader`: a binary header, two bitmap previews and an SVG document whose layers are polygons traced out of the mask (ADR 0169) |
 | `format-cws` | `CwsWriter`, `CwsReader`, `claims`: a zip of eight-bit PNGs, one `slice.conf` and the gcode program that runs them (ADR 0170) |
 | `format-ctb-encrypted` | `CtbEncryptedWriter`, `CtbEncryptedReader`, `claims`: the encrypted `.ctb`, its settings enciphered under the one key the container has and signed (ADR 0298) |
-| `net-sdcp` | `Printer` over SDCP: `discover`/`probe` over UDP, `Control` over a WebSocket or MQTT — pause, resume, stop, history, camera — `upload`, `picture`, `SdcpError` (ADR 0154, 0155, 0263) |
+| `net-sdcp` | `Printer` over SDCP: `discover`/`probe` over UDP, `introduce` over the socket, `Control` over a WebSocket or MQTT — pause, resume, stop, history, camera — `upload`, `push` from anything that reads, `picture`, `SdcpError`; in a browser on the page's own socket and `fetch` (ADR 0154, 0155, 0263, 0515) |
 | `net-prusalink` | `Link` over PrusaLink: `probe`, `upload`, `start_print`, `status`, `job` with pause, resume and stop, `picture`, `PrusaLinkError` (ADR 0152, 0263) |
-| `printer-link` | `Wire` over a board or a Prusa machine, `upload` with the board's pre-flight, `start_print`, `state` into one `State`, `watch` reporting it every period, `control` by `Command`, `history`, `picture` and `camera`, `scan` of both into `Found`, `SendError` (ADR 0182, 0262, 0263) |
+| `printer-link` | `Wire` over a board or a Prusa machine, `upload` and `upload_contents` with the board's pre-flight, `start_print`, `state` into one `State`, `watch` reporting it every period, `control` by `Command`, `history`, `picture` and `camera`, `scan` of both into `Found`, `SendError` (ADR 0182, 0262, 0263) |
 | `encrust-cli` | `encrust` binary, a subcommand per module in `commands/` (ADR 0176): the run — `stage` onto a `core_document::Document`, each shaping flag an `Edit` (ADR 0458), `recipe` and `--prepare`, `pipeline` into a file or a PNG stack — and `estimate`, `render`, `export`, `measure`, `convert`, `printer`, `profiles`, `recipes`, `test-print`, `diagnose`, `batch`, `config`, `completions`; `serve` and its `Steps`, what one run made kept by its hash for the next (ADR 0465); the benches `hollow-lab`, `joint-lab`, `orient-lab`, `support-lab` and `agent-lab` (ADR 0455, 0460). Its flags: `docs/cli/labs.md` |
 | `encrust-web` | The window's browser front end (ADR 0181): `start`, the window on a canvas, and `www/`, the page and its service worker (ADR 0183) |
 | `encrust-mcp` | `encrust-mcp` binary, the MCP server over stdio a chat client starts (ADR 0455): `Server` and its tools, `Jobs` of numbered `Revision`s, each a `Recipe` turned into `encrust` flags and kept with its check; `Cli` running each call in one `encrust serve` (ADR 0465); `Trace`; `Window`, handing the open window revisions and `Edit`s (ADR 0456); `Presence`, how the window lists it (ADR 0462) |
@@ -158,7 +158,7 @@ format-sl1, format-gcode-zip, format-cws ──> core-format, core-raster, zip
 format-ctb-encrypted ──> core-format, core-raster, aes, cbc, sha2
 format-svgx ──> core-format, core-raster, core-slicer, glam
 printer-link ──> net-sdcp, net-prusalink, serde
-net-sdcp ──> (nothing in this workspace; tungstenite, ureq, md-5, serde, if-addrs)
+net-sdcp ──> (nothing in this workspace; tungstenite, ureq, md-5, serde, if-addrs; in a browser web-sys)
 net-prusalink ──> (nothing in this workspace; ureq, md-5, serde)
 core-format ──> core-raster, core-slicer, printer-profiles, core-thumbnail, png, zip
 core-thumbnail ──> core-geometry

@@ -38,6 +38,8 @@ pub async fn run_web(
     bindings: String,
 ) -> Result<(), wasm_bindgen::JsValue> {
     crate::web::thread::init(bindings);
+    crate::web::access::init();
+    crate::web::files::sweep_to_send();
     crate::web::keys::keep_from_browser()?;
     let mut options = eframe::WebOptions::default();
     crate::render::ask_for_timestamps(&mut options.wgpu_options);

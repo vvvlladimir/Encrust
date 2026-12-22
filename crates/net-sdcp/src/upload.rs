@@ -1,22 +1,23 @@
 use std::fmt::Write as _;
 use std::fs::File;
-use std::io::{BufReader, Read as _};
+use std::io::{BufReader, Read, Seek};
 use std::path::Path;
 use std::time::Duration;
 
 use md5::{Digest as _, Md5};
 use serde::Deserialize;
+use web_time::Instant;
 
-use std::time::Instant;
-
+use crate::carrier::{Posted, Poster};
 use crate::control::{CMD_UPLOAD, Control};
 use crate::error::SdcpError;
+use crate::landing;
 use crate::message::token;
 use crate::printer::{Fetching, Printer, Transport};
 use crate::serve::FileServer;
 
-/// The board serves its upload endpoint on the control port, see docs/formats/sdcp.md.
-const UPLOAD_PORT: u16 = 3030;
+/// Where a board takes a file, see docs/formats/sdcp.md.
+const UPLOAD_PATH: &str = "/uploadFile/upload";
 
 /// The protocol fixes the packet at 1 MB; a board rejects an offset it did not expect.
 const CHUNK: usize = 1024 * 1024;
@@ -54,7 +55,10 @@ pub fn upload(
     progress: &mut dyn FnMut(Transfer) -> bool,
 ) -> Result<String, SdcpError> {
     match printer.transport {
-        Transport::WebSocket => push(printer, path, progress),
+        Transport::WebSocket => {
+            let mut contents = BufReader::new(File::open(path)?);
+            push(printer, &name_of(path), &mut contents, progress)
+        }
         Transport::Mqtt => pull(printer, path, progress),
     }
 }
@@ -79,18 +83,13 @@ fn pull(
     path: &Path,
     progress: &mut dyn FnMut(Transfer) -> bool,
 ) -> Result<String, SdcpError> {
-    let filename = path
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned();
+    let filename = name_of(path);
     let extension = path
         .extension()
         .unwrap_or_default()
         .to_string_lossy()
         .into_owned();
-    let total_bytes = std::fs::metadata(path)?.len();
-    let digest = md5_of(path)?;
+    let (digest, total_bytes) = md5_of(&mut BufReader::new(File::open(path)?))?;
 
     // A route nobody can guess, so a board holding an old URL cannot fetch this one.
     let route = format!("/{}.{extension}", token());
@@ -158,52 +157,63 @@ fn watch(
     }
 }
 
-/// Posts a file to a version 3 board a megabyte at a time.
-fn push(
+/// What a file is read from: twice, for its digest and then its packets.
+pub trait Contents: Read + Seek {}
+
+impl<T: Read + Seek> Contents for T {}
+
+/// Posts a file to a version 3 board a megabyte at a time, under `name` or, where the answers
+/// may stay hidden, the first name like it the board does not hold. Answers the name used.
+pub fn push(
     printer: &Printer,
-    path: &Path,
+    name: &str,
+    contents: &mut dyn Contents,
     progress: &mut dyn FnMut(Transfer) -> bool,
 ) -> Result<String, SdcpError> {
-    let filename = path
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .into_owned();
-    let total_bytes = std::fs::metadata(path)?.len();
-    let digest = md5_of(path)?;
-    let uuid = token();
-    let url = format!("http://{}:{UPLOAD_PORT}/uploadFile/upload", printer.address);
-
-    let agent = ureq::config::Config::builder()
-        .timeout_global(Some(CHUNK_TIMEOUT))
-        .build()
-        .new_agent();
-    let mut reader = BufReader::new(File::open(path)?);
+    let filename = if Poster::MAY_MISS_ANSWERS {
+        landing::free_name_on(printer, name)?
+    } else {
+        name.to_owned()
+    };
+    let (digest, total_bytes) = md5_of(contents)?;
+    contents.rewind()?;
+    let poster = Poster::new(printer.address, UPLOAD_PATH, CHUNK_TIMEOUT);
+    let mut form = Form {
+        digest: &digest,
+        offset: 0,
+        uuid: &token(),
+        total_bytes,
+        filename: &filename,
+    };
     let mut packet = vec![0u8; CHUNK];
-    let mut sent_bytes = 0;
-    while sent_bytes < total_bytes {
-        let read = read_packet(&mut reader, &mut packet)?;
-        let form = Form {
-            digest: &digest,
-            offset: sent_bytes,
-            uuid: &uuid,
-            total_bytes,
-            filename: &filename,
-        };
-        post(&agent, &url, &form, &packet[..read])?;
-        sent_bytes += read as u64;
+    let mut unread = false;
+    while form.offset < total_bytes {
+        let read = read_packet(contents, &mut packet)?;
+        if read == 0 {
+            return Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof).into());
+        }
+        unread |= post(&poster, &form, &packet[..read])? == Taken::Unread;
+        form.offset += read as u64;
         if !progress(Transfer {
-            sent_bytes,
+            sent_bytes: form.offset,
             total_bytes,
         }) {
             return Err(SdcpError::Cancelled);
         }
     }
+    if unread {
+        landing::confirm(printer, &filename)?;
+    }
     Ok(filename)
 }
 
+fn name_of(path: &Path) -> String {
+    let name = path.file_name().unwrap_or_default();
+    name.to_string_lossy().into_owned()
+}
+
 /// A short read is not the end of the file, so the packet is filled before it is sent.
-fn read_packet(reader: &mut impl std::io::Read, packet: &mut [u8]) -> Result<usize, SdcpError> {
+fn read_packet(reader: &mut (impl Read + ?Sized), packet: &mut [u8]) -> Result<usize, SdcpError> {
     let mut filled = 0;
     while filled < packet.len() {
         match reader.read(&mut packet[filled..])? {
@@ -214,16 +224,22 @@ fn read_packet(reader: &mut impl std::io::Read, packet: &mut [u8]) -> Result<usi
     Ok(filled)
 }
 
-fn post(agent: &ureq::Agent, url: &str, form: &Form, packet: &[u8]) -> Result<(), SdcpError> {
+/// Whether the board said it took a packet, or its answer could not be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Taken {
+    Said,
+    Unread,
+}
+
+fn post(poster: &Poster, form: &Form, packet: &[u8]) -> Result<Taken, SdcpError> {
     let content_type = format!("multipart/form-data; boundary={BOUNDARY}");
-    let response = agent
-        .post(url)
-        .header("Content-Type", content_type)
-        .send(&form.body(packet)[..])?;
-    let text = response.into_body().read_to_string()?;
+    let text = match poster.post(&content_type, &form.body(packet))? {
+        Posted::Answered(text) => text,
+        Posted::Unread => return Ok(Taken::Unread),
+    };
     let reply: Reply = serde_json::from_str(&text)?;
     if reply.success {
-        return Ok(());
+        return Ok(Taken::Said);
     }
     Err(SdcpError::TransferRefused {
         offset: form.offset,
@@ -328,23 +344,28 @@ fn transfer_error(code: i64) -> &'static str {
     }
 }
 
-fn md5_of(path: &Path) -> Result<String, SdcpError> {
-    let mut reader = BufReader::new(File::open(path)?);
+/// The digest of everything `reader` holds, in hex, and how many bytes that is.
+fn md5_of(reader: &mut (impl Read + ?Sized)) -> Result<(String, u64), SdcpError> {
     let mut hasher = Md5::new();
+    let mut total_bytes = 0;
     let mut buffer = vec![0u8; CHUNK];
     loop {
         match reader.read(&mut buffer)? {
             0 => break,
-            read => hasher.update(&buffer[..read]),
+            read => {
+                hasher.update(&buffer[..read]);
+                total_bytes += read as u64;
+            }
         }
     }
-    Ok(hasher
+    let digest = hasher
         .finalize()
         .iter()
         .fold(String::new(), |mut hex, byte| {
             let _ = write!(hex, "{byte:02x}");
             hex
-        }))
+        });
+    Ok((digest, total_bytes))
 }
 
 #[cfg(test)]
@@ -360,6 +381,20 @@ mod tests {
             uuid: "0123456789abcdef0123456789abcdef",
             total_bytes: 2_097_152,
             filename: "model.goo",
+        }
+    }
+
+    fn a_printer() -> Printer {
+        Printer {
+            name: "Saturn".into(),
+            model: "Saturn 4 Ultra".into(),
+            brand: "ELEGOO".into(),
+            address: IpAddr::from([127, 0, 0, 1]),
+            mainboard_id: "ff".into(),
+            brand_id: "00".into(),
+            firmware: String::new(),
+            protocol: String::new(),
+            transport: crate::printer::Transport::WebSocket,
         }
     }
 
@@ -387,19 +422,19 @@ mod tests {
 
     #[test]
     fn the_digest_is_the_md5_of_the_whole_file() {
-        let path = a_file("encrust-sdcp-digest.bin", b"abc");
+        let (digest, total_bytes) = md5_of(&mut &b"abc"[..]).expect("a slice reads");
         assert_eq!(
-            md5_of(&path).expect("the file is readable"),
-            "900150983cd24fb0d6963f7d28e17f72",
+            digest, "900150983cd24fb0d6963f7d28e17f72",
             "RFC 1321 gives this digest for \"abc\""
         );
-        std::fs::remove_file(path).ok();
+        assert_eq!(total_bytes, 3);
     }
 
     #[test]
-    fn a_missing_file_is_an_io_error_not_an_empty_digest() {
+    fn a_missing_file_is_an_io_error_not_an_empty_transfer() {
         let missing = std::env::temp_dir().join("encrust-sdcp-not-here.bin");
-        assert!(matches!(md5_of(&missing), Err(SdcpError::Io(_))));
+        let sent = upload(&a_printer(), &missing, &mut |_| true);
+        assert!(matches!(sent, Err(SdcpError::Io(_))), "{sent:?}");
     }
 
     #[test]
@@ -415,18 +450,7 @@ mod tests {
     #[test]
     fn progress_returning_false_cancels_the_transfer() {
         let path = a_file("encrust-sdcp-cancel.bin", b"0123456789");
-        let printer = Printer {
-            name: "Saturn".into(),
-            model: "Saturn 4 Ultra".into(),
-            brand: "ELEGOO".into(),
-            address: IpAddr::from([127, 0, 0, 1]),
-            mainboard_id: "ff".into(),
-            brand_id: "00".into(),
-            firmware: String::new(),
-            protocol: String::new(),
-            transport: crate::printer::Transport::WebSocket,
-        };
-        let error = upload(&printer, &path, &mut |_| false).expect_err("nothing is listening");
+        let error = upload(&a_printer(), &path, &mut |_| false).expect_err("nothing is listening");
         assert!(matches!(
             error,
             SdcpError::Transport(_) | SdcpError::Cancelled

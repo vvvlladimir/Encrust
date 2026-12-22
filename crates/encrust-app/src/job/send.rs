@@ -1,10 +1,10 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 
 use crate::i18n::tr;
-use printer_link::{SendError, Wire};
+use printer_link::{SendError, Transfer, Wire};
 
 /// What a job does to the printer it is pointed at.
 pub enum Action {
@@ -71,8 +71,14 @@ impl SendJob {
         let starting = matches!(request.action, Action::StartPrint { .. });
         let counts_bytes = request.wire.counts_bytes();
 
+        #[cfg(not(target_arch = "wasm32"))]
         crate::job::spawn(move || {
-            let outcome = run(&request, &worker_cancel, &sender);
+            let outcome = run(&request, &worker_cancel, &sender, &mut from_disk);
+            let _ = sender.send(SendProgress::Finished(outcome));
+        });
+        #[cfg(target_arch = "wasm32")]
+        crate::web::thread::spawn_async(move || async move {
+            let outcome = run_from_page(&request, &worker_cancel, &sender).await;
             let _ = sender.send(SendProgress::Finished(outcome));
         });
 
@@ -150,18 +156,69 @@ impl Drop for SendJob {
     }
 }
 
-fn run(request: &SendRequest, cancel: &AtomicBool, sender: &Sender<SendProgress>) -> SendOutcome {
+/// Sends the file at a path to a printer: progress heard, a cancel asked for.
+type Upload<'a> = dyn FnMut(&Wire, &Path, &mut dyn FnMut(Transfer), &dyn Fn() -> bool) -> Result<String, SendError>
+    + 'a;
+
+#[cfg(not(target_arch = "wasm32"))]
+fn from_disk(
+    wire: &Wire,
+    path: &Path,
+    progress: &mut dyn FnMut(Transfer),
+    cancelled: &dyn Fn() -> bool,
+) -> Result<String, SendError> {
+    printer_link::upload(wire, path, progress, cancelled)
+}
+
+/// The errand on a page, whose file is opened first: only then may the worker block.
+#[cfg(target_arch = "wasm32")]
+async fn run_from_page(
+    request: &SendRequest,
+    cancel: &AtomicBool,
+    sender: &Sender<SendProgress>,
+) -> SendOutcome {
+    let mut kept = match &request.action {
+        Action::Upload { path } => match crate::web::files::open_to_send(path).await {
+            Ok(file) => Some(file),
+            Err(error) => {
+                return SendOutcome::Failed(tr!("web-cannot-keep", error = error.to_string()));
+            }
+        },
+        Action::StartPrint { .. } => None,
+    };
+    run(
+        request,
+        cancel,
+        sender,
+        &mut |wire, path, progress, cancelled| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            match kept.as_mut() {
+                Some(file) => printer_link::upload_contents(wire, &name, file, progress, cancelled),
+                None => Err(SendError::NeedsAPath {
+                    printer: wire.name().to_owned(),
+                }),
+            }
+        },
+    )
+}
+
+fn run(
+    request: &SendRequest,
+    cancel: &AtomicBool,
+    sender: &Sender<SendProgress>,
+    upload: &mut Upload<'_>,
+) -> SendOutcome {
     let printer = request.name.clone();
     let cancelled = || cancel.load(Ordering::Relaxed);
     let finished = match &request.action {
         Action::Upload { path } => {
-            let mut progress = |transfer: printer_link::Transfer| {
+            let mut progress = |transfer: Transfer| {
                 let _ = sender.send(SendProgress::Uploading {
                     sent_bytes: transfer.sent_bytes,
                     total_bytes: transfer.total_bytes,
                 });
             };
-            printer_link::upload(&request.wire, path, &mut progress, &cancelled)
+            upload(&request.wire, path, &mut progress, &cancelled)
                 .map(|filename| SendOutcome::Sent { printer, filename })
         }
         Action::StartPrint { filename } => {
@@ -287,7 +344,7 @@ mod tests {
             wire: Wire::Sdcp(a_printer()),
             action: Action::Upload { path: path.clone() },
         };
-        let outcome = run(&request, &AtomicBool::new(false), &sender);
+        let outcome = run(&request, &AtomicBool::new(false), &sender, &mut from_disk);
         assert!(matches!(outcome, SendOutcome::Failed(_)), "nothing listens");
         assert!(path.exists(), "another printer may still be sent the file");
         std::fs::remove_file(&path).expect("the test wrote the file");
@@ -304,7 +361,7 @@ mod tests {
             wire: Wire::Prusa(Link::api_key("127.0.0.1:1", "key")),
             action: Action::Upload { path: path.clone() },
         };
-        let outcome = run(&request, &AtomicBool::new(false), &sender);
+        let outcome = run(&request, &AtomicBool::new(false), &sender, &mut from_disk);
         assert!(matches!(outcome, SendOutcome::Failed(_)), "nothing listens");
         std::fs::remove_file(&path).expect("the test wrote the file");
     }
