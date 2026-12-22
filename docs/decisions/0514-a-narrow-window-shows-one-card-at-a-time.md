@@ -22,15 +22,18 @@ for the printer and the resin. What the window does must stay the same, for it i
   other way round.
 - Becoming narrow puts the tool card away unless a tool is in use; becoming wide again brings
   back what was there.
+- Under `theme::PHONE_W` the tools lie along the foot, in reach of a thumb, and the card out is a
+  sheet over them, half the stage or drawn up. The stage ends at the sheet, so the model stays in
+  sight. A stage too low for its cards one over another, a phone on its side, has them beside
+  each other. A window of a list and a page fills the screen with one of the two.
 - The cards, their contents and what they call are the wide window's. Only their places differ,
-  in `panels/narrow.rs`.
+  in `panels/narrow.rs` and `panels/phone.rs`.
 - Once a finger has touched the window, a press up to 8 points beside a control takes it.
 
 ## Consequences
 
 Every tool works in a narrow window with no code of its own, and a change to a card reaches both
-layouts. A new card has to be given a place in both. The phone's width gets its own layout
-within this one; until then it is drawn as a tablet's.
+layouts. A new card has to be given a place in each.
 
 ## Alternatives considered
 
@@ -39,11 +42,11 @@ within this one; until then it is drawn as a tablet's.
 Least code, but one more control to learn, and the plate's figures and Slice fold away with the
 models.
 
-### Drawers for the tools' settings along the foot, as on a phone
+### A sheet along the foot on a tablet too
 
 Leaves a tablet's width unused and covers the plate's lower half.
 
 ### The option that won, and what it costs
 
-Two places to keep for every card, and a model and a tool's settings never seen side by side in
+Three places to keep for every card, and a model and a tool's settings never seen side by side in
 a narrow window.

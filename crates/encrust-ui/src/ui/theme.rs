@@ -164,6 +164,8 @@ pub const TOP_BAR_H: f32 = 44.0;
 /// working in, and the bar's names are cut rather than lost.
 pub const WINDOW_MIN_W: f32 = 900.0;
 pub const WINDOW_MIN_H: f32 = 560.0;
+/// Narrower than this the window is laid out for a phone, points.
+pub const PHONE_W: f32 = 500.0;
 pub const LAYER_STRIP_W: f32 = 64.0;
 /// A rail button holds a glyph over its name, or stands a square of the glyph alone.
 pub const RAIL_BUTTON_H: f32 = 50.0;

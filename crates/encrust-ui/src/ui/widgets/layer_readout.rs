@@ -28,15 +28,17 @@ const LAYER_FIELD_MIN_W: f32 = 8.0;
 
 /// The layer the cut stands at in a sunken box, how many there are and its height under
 /// it, centred; `None` says there are no layers. A click on the layer opens it for
-/// typing; answers with the layer typed, on Enter.
+/// typing; answers with the layer typed, on Enter. `brief` is the box alone, for a low strip.
 pub fn layer_readout(
     ui: &mut egui::Ui,
     layer: Option<usize>,
     words: &ReadoutWords,
+    brief: bool,
 ) -> Option<usize> {
     let colors = theme::colors();
     let width = ui.available_width();
-    let (rect, response) = ui.allocate_exact_size(vec2(width, READOUT_H), Sense::hover());
+    let height = if brief { LAYER_BOX_H } else { READOUT_H };
+    let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     let Some(layer) = layer else {
         ui.painter().text(
             rect.center(),
@@ -58,6 +60,16 @@ pub fn layer_readout(
         pos2(rect.center().x, rect.top() + LAYER_BOX_H / 2.0),
         vec2(box_w, LAYER_BOX_H),
     );
+    if !brief {
+        lines_under(ui, layer_box, rect, words);
+    }
+    response.on_hover_text(&words.hover);
+    layer_field(ui, layer, layer_box, words)
+}
+
+/// The count under `layer_box` and the height at the foot of `rect`.
+fn lines_under(ui: &egui::Ui, layer_box: Rect, rect: Rect, words: &ReadoutWords) {
+    let colors = theme::colors();
     let painter = ui.painter();
     painter.text(
         layer_box.center_bottom() + vec2(0.0, 4.0),
@@ -73,8 +85,6 @@ pub fn layer_readout(
         theme::strip_height(),
         colors.text_mid,
     );
-    response.on_hover_text(&words.hover);
-    layer_field(ui, layer, layer_box, words)
 }
 
 /// The layer's own figure in its box, or the box it is typed into once clicked.

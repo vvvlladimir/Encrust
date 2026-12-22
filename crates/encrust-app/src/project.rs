@@ -382,9 +382,10 @@ pub fn guard_close(ui: &egui::Ui, window: &mut Window) {
 
     let mut answered = None;
     egui::Modal::new(egui::Id::new("unsaved")).show(ui.ctx(), |ui| {
+        ui.set_max_width(crate::ui::dialog_width(ui.ctx(), 560.0));
         ui.label(tr!("project-unsaved"));
         ui.add_space(8.0);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             if ui.button(save_and).clicked() {
                 // Where to write is asked on the next frame, once this modal is gone:
                 // a file dialog opened from under it never comes back.

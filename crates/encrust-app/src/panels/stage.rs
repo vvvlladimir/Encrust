@@ -1,49 +1,62 @@
 use egui::{Id, Pos2, Rect, Sense, Stroke, UiBuilder, pos2, vec2};
 
 use crate::panels::{
-    Window, hint_bar, mask_pane, stage_notice, view_column, view_cube, viewport_panel,
+    Window, clear_of_notch, hint_bar, mask_pane, phone, stage_notice, view_column, view_cube,
+    viewport_panel,
 };
 use crate::ui::theme;
 use crate::ui::theme::layout::stage::{GRAB_W, SIDE_MIN};
+use crate::ui::theme::layout::stage_notice::FOOT_RISE;
 use crate::workspace::Mode;
 
 /// The stage: the viewport, the mask beside or instead of the model, and the cards over
 /// them within `clear`, the room the side cards leave under the tool `row`.
 pub fn ui(ui: &mut egui::Ui, window: &mut Window, clear: Rect, row: Option<Rect>) {
-    let stage = ui.available_rect_before_wrap();
+    // The model and the mask run under a phone's notch, the cards stand clear of it.
+    let ground = ui.available_rect_before_wrap();
+    let stage = clear_of_notch(ui.ctx(), ground);
 
     if *window.mode == Mode::Preview && window.view.options.mask_only {
-        ui.painter().rect_filled(stage, 0.0, theme::colors().sunken);
-        mask(ui, window, stage, to_strip(stage, clear, clear.left()));
+        ui.painter()
+            .rect_filled(ground, 0.0, theme::colors().sunken);
+        mask(ui, window, ground, to_strip(stage, clear, clear.left()));
         stage_notice::ui(ui, window, clear, middle(stage));
         return;
     }
 
-    // Preview gives the mask room of its own beside the model: a 300 point column cannot
-    // show an 8520 pixel panel. See `docs/decisions/0103`.
-    let mut seen = stage;
-    if *window.mode == Mode::Preview {
-        let middle = divide(stage, clear, window.view.options.mask_split);
-        seen.max.x = middle;
-        let pane = Rect::from_x_y_ranges(middle..=stage.right(), stage.y_range());
-        ui.painter().rect_filled(pane, 0.0, theme::colors().sunken);
-        mask(ui, window, pane, to_strip(stage, clear, middle));
-        divider(ui, window, stage, clear, middle);
-    }
-
+    let seen = match *window.mode {
+        Mode::Prepare => ground,
+        Mode::Preview => beside_mask(ui, window, ground, clear),
+    };
     let viewport = ui
         .scope_builder(UiBuilder::new().max_rect(seen), |ui| {
             viewport_panel::ui(ui, window)
         })
         .inner;
     let narrow = window.view.options.narrow.is_some();
+    // A phone's sheet has the layer strip's room and the view tools' under it, and beside the
+    // card out on a low stage there is none for them either.
+    let sheet = window.sheet_out();
+    let short = narrow && phone::short(stage) && !sheet;
+    let no_tools = sheet || short && window.card_out();
     // The view tools and the notices keep to the whole room, the mask's half too, and in a
     // narrow window stay put under the models card.
     let room = match narrow {
-        true => clear.with_max_x(strip_left(stage).max(clear.left())),
-        false => clear,
+        true if !sheet => clear.with_max_x(strip_left(stage).max(clear.left())),
+        _ => clear,
     };
-    let clear = clear.intersect(viewport);
+    // A low stage has the view tools beside the row, its button not over them.
+    let room = match short {
+        true => room.with_min_y(stage.top() + theme::FLOAT_GAP),
+        false => room,
+    };
+    let mut clear = clear.intersect(viewport);
+    if short && !no_tools {
+        let tools_w = view_column::size(ui.ctx()).x + theme::FLOAT_GAP;
+        clear.max.x = (room.right() - tools_w)
+            .min(clear.right())
+            .max(clear.left());
+    }
     let cube = view_cube::ui(ui, window, cube_corner(clear, row), clear);
     let cube_left = cube.left() - theme::FLOAT_GAP;
     if narrow {
@@ -54,15 +67,41 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, clear: Rect, row: Option<Rect>
         let hints = hint_room(clear, row, cube_left);
         hint_bar::ui(ui, window, hints, row, beside_mask);
     }
-    let column = view_column::ui(ui, window, room);
+    let tools_left = match no_tools {
+        true => room.right() + theme::FLOAT_GAP,
+        false => view_column::ui(ui, window, room).left(),
+    };
     // A narrow window's tool card ends above the notices, so they have the foot to themselves.
+    // The gap over a low stage's foot is all a notice keeps from it.
+    let room = match short {
+        true => room.with_max_y(room.bottom() + FOOT_RISE),
+        false => room,
+    };
+    let edge = stage.left() + theme::FLOAT_GAP;
     let foot_left = match narrow {
-        true => stage.left() + theme::FLOAT_GAP,
+        true if short => window.short_notices_left(ui.ctx(), room, edge),
+        true => edge,
         false => room.left(),
     };
-    let foot_right = (column.left() - theme::FLOAT_GAP).max(foot_left);
+    let foot_right = (tools_left - theme::FLOAT_GAP).max(foot_left);
     let beside = room.with_min_x(foot_left).with_max_x(foot_right);
-    stage_notice::ui(ui, window, beside, middle(stage));
+    let centre = match sheet {
+        true => stage.center().x,
+        false => middle(stage),
+    };
+    stage_notice::ui(ui, window, beside, centre);
+}
+
+/// The mask in room of its own right of the model, which keeps the rect answered: a 300 point
+/// column cannot show an 8520 pixel panel. See `docs/decisions/0103`.
+fn beside_mask(ui: &mut egui::Ui, window: &mut Window, ground: Rect, clear: Rect) -> Rect {
+    let stage = clear_of_notch(ui.ctx(), ground);
+    let middle = divide(stage, clear, window.view.options.mask_split);
+    let pane = ground.with_min_x(middle);
+    ui.painter().rect_filled(pane, 0.0, theme::colors().sunken);
+    mask(ui, window, pane, to_strip(stage, clear, middle));
+    divider(ui, window, stage, clear, middle);
+    ground.with_max_x(middle)
 }
 
 /// The hint bar's room in `clear`: centred under the tool `row`, which stays put while the

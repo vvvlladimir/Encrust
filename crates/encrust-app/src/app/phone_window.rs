@@ -1,0 +1,162 @@
+//! Where the cards stand at a phone's width, and its sheet under a finger (ADR 0514).
+
+use egui::{Event, PointerButton, Pos2, Rect, pos2, vec2};
+use egui_kittest::Harness;
+
+use super::SlicerApp;
+use super::states::{SETTLE_FRAMES, app, drawn, with_nothing};
+use crate::shortcuts::{Action, act};
+use crate::ui::window_frame::Pane;
+use crate::workspace::Tool;
+
+const UPRIGHT: egui::Vec2 = vec2(402.0, 780.0);
+const ON_ITS_SIDE: egui::Vec2 = vec2(874.0, 402.0);
+
+fn phone(size: egui::Vec2) -> Harness<'static, SlicerApp> {
+    let mut app = app(true);
+    app.view.options.started = true;
+    drawn(Harness::builder().with_size(size), app)
+}
+
+fn pick(harness: &mut Harness<'_, SlicerApp>, tool: Tool) {
+    act(&mut harness.state_mut().window(), Action::Pick(tool));
+    harness.run_steps(SETTLE_FRAMES);
+}
+
+/// Where a panel or a card was drawn, `None` while it is away.
+fn panel(harness: &Harness<'_, SlicerApp>, id: &str) -> Option<Rect> {
+    egui::PanelState::load(&harness.ctx, egui::Id::new(id)).map(|state| state.outer_rect)
+}
+
+fn area(harness: &Harness<'_, SlicerApp>, id: &str) -> Rect {
+    let area = (harness.ctx).memory(|memory| memory.area_rect(egui::Id::new(id)));
+    area.unwrap_or_else(|| panic!("{id} is drawn"))
+}
+
+/// A finger down at `from`, slowly to `to`, held there and lifted.
+fn drag(harness: &mut Harness<'_, SlicerApp>, from: Pos2, to: Pos2) {
+    let press = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    harness.event(Event::PointerMoved(from));
+    harness.event(press(from, true));
+    harness.run_steps(1);
+    for step in 1..=20 {
+        harness.event(Event::PointerMoved(from.lerp(to, step as f32 / 20.0)));
+        harness.run_steps(1);
+    }
+    harness.run_steps(20);
+    harness.event(press(to, false));
+    harness.run_steps(SETTLE_FRAMES);
+}
+
+fn grip(sheet: Rect) -> Pos2 {
+    pos2(sheet.center().x, sheet.top() + crate::ui::GRIP_H / 2.0)
+}
+
+#[test]
+fn a_tool_takes_the_foot_of_the_stage_and_leaves_its_upper_half() {
+    let mut harness = phone(UPRIGHT);
+    let tools = panel(&harness, "phone-tools").expect("the tools are drawn");
+    pick(&mut harness, Tool::Supports);
+    let sheet = panel(&harness, "phone-sheet").expect("the sheet is out");
+    assert_eq!(
+        panel(&harness, "phone-tools"),
+        Some(tools),
+        "the tools stay"
+    );
+    assert!((sheet.bottom() - tools.top()).abs() < 1.0, "{sheet:?}");
+    let middle = tools.top() / 2.0;
+    assert!(sheet.top() >= middle, "{sheet:?} over {middle}");
+}
+
+#[test]
+fn a_sheet_is_drawn_up_by_its_grip_and_put_away_by_it() {
+    let mut harness = phone(UPRIGHT);
+    pick(&mut harness, Tool::Supports);
+    let half = panel(&harness, "phone-sheet").expect("the sheet is out");
+    drag(&mut harness, grip(half), pos2(half.center().x, 120.0));
+    let tall = panel(&harness, "phone-sheet").expect("the sheet stays out");
+    assert!(tall.height() > half.height() + 100.0, "{tall:?}");
+    drag(&mut harness, grip(tall), pos2(tall.center().x, 690.0));
+    let app = harness.state();
+    assert!(!app.view.options.inspector, "put away");
+    assert_eq!(app.tool, Tool::Position, "and its tool with it");
+}
+
+#[test]
+fn the_models_sheet_goes_when_a_tool_comes() {
+    let mut harness = phone(UPRIGHT);
+    harness.state_mut().window().show_models(true);
+    harness.run_steps(SETTLE_FRAMES);
+    assert!(harness.state_mut().window().models_out());
+    pick(&mut harness, Tool::Hollow);
+    assert!(!harness.state_mut().window().models_out());
+}
+
+#[test]
+fn a_phone_on_its_side_has_its_cards_beside_each_other() {
+    let mut harness = phone(ON_ITS_SIDE);
+    pick(&mut harness, Tool::Supports);
+    let ids = ["layer-strip", "narrow-foot", "inspector", "tool-row"];
+    let cards = ids.map(|id| (id, area(&harness, id)));
+    for (index, (name, card)) in cards.iter().enumerate() {
+        assert!(card.bottom() <= ON_ITS_SIDE.y, "{name} ends at {card:?}");
+        for (other, beside) in &cards[index + 1..] {
+            assert!(!card.intersects(*beside), "{name} over {other}");
+        }
+    }
+}
+
+/// BUG: the foot and the notices were squeezed into what the models' card left beside it.
+#[test]
+fn the_models_of_a_phone_on_its_side_leave_the_foot_its_whole_width() {
+    let mut harness = phone(ON_ITS_SIDE);
+    crate::profiles::clear_printer(&mut harness.state_mut().window());
+    harness.run_steps(SETTLE_FRAMES);
+    let foot = area(&harness, "narrow-foot");
+    let notice = egui::Id::new("stage-notice").with("unready");
+    harness.state_mut().window().show_models(true);
+    harness.run_steps(SETTLE_FRAMES);
+    let models = area(&harness, "models");
+    assert_eq!(area(&harness, "narrow-foot"), foot, "the foot stays put");
+    let told = (harness.ctx).memory(|memory| memory.area_rect(notice));
+    let told = told.expect("the notice is drawn");
+    assert!(told.left() < models.right(), "{told:?} beside {models:?}");
+    assert!(models.bottom() <= told.top(), "{models:?} over {told:?}");
+}
+
+#[test]
+fn a_notch_moves_the_cards_and_not_the_ground() {
+    let (mut app, notch) = (app(true), 62.0);
+    app.view.options.started = true;
+    let mut harness = drawn(Harness::builder().with_size(ON_ITS_SIDE), app);
+    let sides = egui::Margin::symmetric(62, 0);
+    harness.input_mut().safe_area_insets = Some(egui::SafeAreaInsets(sides.into()));
+    harness.run_steps(SETTLE_FRAMES);
+    let clear = harness.ctx.content_rect();
+    assert_eq!(clear.width(), ON_ITS_SIDE.x - 2.0 * notch);
+    for id in ["layer-strip", "narrow-foot", "tool-row", "models-button"] {
+        let card = area(&harness, id);
+        assert!(clear.x_range().contains(card.left()), "{id} at {card:?}");
+        assert!(clear.x_range().contains(card.right()), "{id} at {card:?}");
+    }
+    let bar = panel(&harness, "title").expect("the top bar is drawn");
+    assert!(bar.width() > clear.width(), "{bar:?} runs under the notch");
+}
+
+/// BUG: the half laid out past the screen's edge widened the window, which then moved aside.
+#[test]
+fn a_window_shown_a_half_at_a_time_stays_on_the_screen() {
+    let app = with_nothing(app(false), true);
+    let mut harness = drawn(Harness::builder().with_size(UPRIGHT), app);
+    for pane in [Pane::Page, Pane::List] {
+        harness.state_mut().machine.settings.pane = pane;
+        harness.run_steps(SETTLE_FRAMES);
+        let window = area(&harness, "machine-and-resin");
+        assert!(window.width() <= UPRIGHT.x, "{pane:?} at {window:?}");
+    }
+}

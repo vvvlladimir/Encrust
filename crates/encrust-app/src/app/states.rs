@@ -138,10 +138,6 @@ pub(super) fn with_machines(mut app: SlicerApp, name: &str) -> SlicerApp {
 
 /// The window over `machines` of the user's own and none of their resins: the pictured
 /// machine, or none at all.
-#[cfg_attr(
-    not(feature = "snapshots"),
-    expect(dead_code, reason = "only pictured")
-)]
 pub(super) fn with_nothing(mut app: SlicerApp, machines: bool) -> SlicerApp {
     app.machine.slicing.catalogue = match machines {
         true => own_printer("no-resin"),

@@ -9,6 +9,7 @@ mod inspector;
 pub(crate) use inspector::merge_supports;
 mod mask_pane;
 mod narrow;
+mod phone;
 mod plate_strip;
 mod plate_summary;
 mod prepare_row;
@@ -86,7 +87,11 @@ impl Window<'_> {
         egui::Panel::top("title")
             .exact_size(theme::TOP_BAR_H)
             .frame(strip_frame())
-            .show(ui, |ui| title_bar::ui(ui, self));
+            .show(ui, |ui| {
+                let bar = clear_of_notch(ui.ctx(), ui.max_rect());
+                let bar = egui::UiBuilder::new().max_rect(bar);
+                ui.scope_builder(bar, |ui| title_bar::ui(ui, self));
+            });
 
         // Over everything: the keys it lists belong to both halves of the window.
         if self.view.options.sheet {
@@ -106,13 +111,19 @@ impl Window<'_> {
         if still_starting(self) {
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(theme::colors().base))
-                .show(ui, |ui| start::ui(ui, self));
+                .show(ui, |ui| {
+                    let page = clear_of_notch(ui.ctx(), ui.max_rect());
+                    let page = egui::UiBuilder::new().max_rect(page);
+                    ui.scope_builder(page, |ui| start::ui(ui, self));
+                });
             return;
         }
 
-        let stage = ui.available_rect_before_wrap();
+        let stage = clear_of_notch(ui.ctx(), ui.available_rect_before_wrap());
         self.view.options.fit(stage.width(), *self.tool);
         let (clear, row) = match self.view.options.narrow {
+            Some(narrow) if narrow.phone => self.phone_columns(ui),
+            Some(_) if phone::short(stage) => self.short_columns(ui.ctx(), stage),
             Some(_) => self.narrow_columns(ui.ctx(), stage),
             None => self.columns(ui.ctx(), stage),
         };
@@ -472,6 +483,15 @@ fn drag_edge(ctx: &egui::Context, id: &str, card: Rect, fixed_left: bool) -> Opt
             }))
         })
         .inner
+}
+
+/// `rect` without what a phone's notch takes of its sides: the ground runs under it, nothing
+/// to read or press does.
+fn clear_of_notch(ctx: &egui::Context, rect: Rect) -> Rect {
+    let clear = ctx.content_rect();
+    let left = rect.left().max(clear.left());
+    let right = rect.right().min(clear.right()).max(left);
+    Rect::from_x_y_ranges(left..=right, rect.y_range())
 }
 
 /// The top bar sits on the window's own colour, with a hairline between it and the work.

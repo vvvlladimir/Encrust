@@ -56,6 +56,7 @@ pub use widgets::{
     Figure, ZoomPress, details_fold, figure_grid, small_icon_button, small_icon_toggle,
     split_readings, tag, two_line_button, zoom_bar,
 };
+pub use widgets::{GRIP_H, sheet_frame, sheet_grip};
 pub use widgets::{HELP_D, SWITCH_W};
 pub use widgets::{
     LAYER_HANDLE, LAYER_RISK_HOT, LAYER_RISK_REACH, LayerMark, LayerMarks, PROFILE_PITCH,
@@ -77,3 +78,4 @@ pub use widgets::{
     address_label, block_title_in, figure_line, file_line, page_heading, page_title, state_word,
     status_dot, tool_title, verdict_card,
 };
+pub use widgets::{bar_button, bar_confirm, dialog_width, heading_button, on_phone};

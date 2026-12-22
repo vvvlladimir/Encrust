@@ -38,6 +38,9 @@ pub use egui_phosphor::regular::{PUSH_PIN as SUPPORT_CONTACTS, TRIANGLE as SUPPO
 /// A stage message that is neither a failure nor a warning.
 pub use egui_phosphor::regular::INFO;
 
+/// A phone's top bar: every menu, and what the bar has no room for.
+pub use egui_phosphor::regular::{DOTS_THREE as MORE, LIST as MENU};
+
 /// The key sheet's groups.
 pub use egui_phosphor::regular::{APP_WINDOW as WINDOW, MOUSE as POINTER, TOOLBOX as TOOLS};
 
@@ -184,6 +187,8 @@ mod tests {
         ("CHANGES", CHANGES),
         ("MOVE_TO_PLATE", MOVE_TO_PLATE),
         ("ALL_PLATES", ALL_PLATES),
+        ("MENU", MENU),
+        ("MORE", MORE),
         ("UNDO", UNDO),
         ("REDO", REDO),
         ("RECENT", RECENT),

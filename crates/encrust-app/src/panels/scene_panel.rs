@@ -71,6 +71,11 @@ fn header(ui: &mut egui::Ui, window: &mut Window) {
             ui.spacing_mut().item_spacing.x = theme::BUTTON_GAP;
             heading(ui, &tr!("models-title"), None);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if window.sheet_out()
+                    && small_icon_button(ui, icon::CANCEL, &tr!("models-close")).clicked()
+                {
+                    window.show_models(false);
+                }
                 let tooltip = shortcuts::tooltip(Action::OpenModel);
                 if small_icon_button(ui, icon::ADD, &tooltip).clicked() {
                     crate::import::open_dialog(window);

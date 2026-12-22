@@ -26,11 +26,13 @@ mod list;
 mod menu;
 mod nav;
 mod over_stage;
+mod phone;
 mod picker_line;
 mod print_chip;
 mod release;
 mod search;
 mod section;
+mod sheet;
 mod start_page;
 mod status_ring;
 mod theme_card;
@@ -98,11 +100,13 @@ pub use over_stage::{
     JobLine, NoticeReply, Stoppable, ZoomPress, job_notice, message_notice, notice_card, spinner,
     two_line_button, zoom_bar,
 };
+pub use phone::{bar_button, bar_confirm, dialog_width, heading_button, on_phone};
 pub use picker_line::{PICKER_ICON_SQUARE, PickerLine, eye_square, picker_foot, picker_line};
 pub use print_chip::{ChipPart, chip_text_w, paint_chip};
 pub use release::{StepState, release_hero, steps};
 pub use search::{find_line, palette_field, palette_row, search_button};
 pub use section::{section, section_with_action, section_with_actions, section_with_switch};
+pub use sheet::{GRIP_H, sheet_frame, sheet_grip};
 pub use start_page::ZONE_INSET;
 pub use start_page::{
     PictureTile, TILE_PICTURE_H, ZoneWords, drop_zone_box, picture_tile, start_title,

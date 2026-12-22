@@ -12,6 +12,7 @@ use crate::workspace::{Mode, Section};
 mod playback;
 mod reading;
 mod track;
+use crate::ui::theme::layout::phone::SHORT_H;
 use crate::ui::theme::layout::section::GAP;
 pub use playback::{animate, animate_section};
 pub(crate) use playback::{height_range, play, step};
@@ -54,13 +55,14 @@ pub fn shown(window: &Window) -> Shown {
 /// The strip down the stage's right edge, in every view: view, cut, layer steps, the track
 /// and play. See `docs/decisions/0217`, `0221`.
 pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
+    let low = ui.available_height() < SHORT_H;
     ui.with_layout(Layout::top_down(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.y = theme::ICON_GAP;
         ui.add_space(theme::TOOLBAR_PAD);
         views(ui, window);
         ui.add_space(GAP);
         let readout = Reading::of(window);
-        if let Some(layer) = readout.show(ui) {
+        if let Some(layer) = readout.show(ui, low) {
             go_to_layer(window, layer);
         }
         ui.add_space(GAP);

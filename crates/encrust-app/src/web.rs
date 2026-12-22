@@ -2,6 +2,7 @@
 //! and somewhere to keep its settings. Built for wasm32 alone; see ADR 0181 and
 //! `docs/design/web-build.md`.
 
+pub mod edges;
 pub mod files;
 pub mod keys;
 pub mod opfs;

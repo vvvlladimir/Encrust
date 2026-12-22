@@ -61,10 +61,26 @@ fn placed(
 ) -> egui::Modal {
     let came_in = motion::appear(ctx, id.with("dialog"));
     let lift = vec2(0.0, top + motion::LIFT_PT * (1.0 - came_in));
+    let scrim = theme::scrim(scrim_share * came_in);
+    let area = egui::Modal::default_area(id).anchor(anchor, lift);
+    scrim_under_notch(ctx, area.layer(), scrim);
     egui::Modal::new(id)
-        .area(egui::Modal::default_area(id).anchor(anchor, lift))
+        .area(area)
         .frame(dialog_frame().inner_margin(egui::Margin::same(margin)))
-        .backdrop_color(theme::scrim(scrim_share * came_in))
+        .backdrop_color(scrim)
+}
+
+/// The scrim over what a phone's notch takes of the sides, which egui's own stops short of.
+fn scrim_under_notch(ctx: &egui::Context, layer: egui::LayerId, scrim: egui::Color32) {
+    let (whole, clear) = (ctx.viewport_rect(), ctx.content_rect());
+    let painter = egui::Painter::new(ctx.clone(), layer, whole);
+    let sides = [
+        whole.with_max_x(clear.left()),
+        whole.with_min_x(clear.right()),
+    ];
+    for side in sides.into_iter().filter(|side| side.is_positive()) {
+        painter.rect_filled(side, 0.0, scrim);
+    }
 }
 
 fn dialog_frame() -> Frame {

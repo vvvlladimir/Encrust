@@ -11,6 +11,9 @@ use crate::ui::{
     group_name, hairline, icon, picker_foot, theme,
 };
 
+/// The least width the picker names its recipe in, points.
+const NAMED_W: f32 = 90.0;
+
 /// The row, as wide as the room it is drawn in.
 pub(super) fn ui(ui: &mut egui::Ui, window: &mut Window) {
     let row_w = ui.available_width();
@@ -58,9 +61,17 @@ fn recipe(ui: &mut egui::Ui, window: &mut Window, width: f32, row_w: f32) {
         .iter()
         .find(|entry| entry.id == *chosen)
         .map_or(chosen.as_str(), Listed::name);
-    let face = DropdownFace::plain(icon::PREPARE, name);
+    // A phone's foot has room for the glyph and the caret alone.
+    let named = width >= NAMED_W;
+    let face = DropdownFace::plain(icon::PREPARE, if named { name } else { "" });
     let response = dropdown(ui, &face, width).on_hover_text(tr!("prepare-row-recipe"));
-    let (choice, edit) = menu(&response, row_w, &listed, chosen).unwrap_or_default();
+    let (choice, edit) = menu(
+        &response,
+        row_w.max(theme::CHOOSER_W * 0.8),
+        &listed,
+        chosen,
+    )
+    .unwrap_or_default();
     if let Some(id) = choice {
         window.tools.prepare.recipe = id;
     }

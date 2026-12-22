@@ -8,11 +8,12 @@ use crate::i18n::tr;
 use crate::settings::Library;
 use crate::ui::heading;
 use crate::ui::{
-    Inline, ListRow, hint, icon, inline_button, list, list_row, summary_button, theme,
+    Inline, ListRow, hint, icon, inline_button, list, list_row, on_phone, summary_button, theme,
 };
 
-/// How many brand cards stand side by side.
+/// How many brand cards stand side by side at most, and the least of one, points.
 const COLUMNS: usize = 4;
+const CARD_MIN_W: f32 = 150.0;
 
 /// What the page was asked for, carried out by the caller.
 pub enum Picked {
@@ -59,6 +60,11 @@ pub fn page(ui: &mut Ui, catalogue: &Catalogue, library: &mut Library) -> Option
 /// and inside a brand the way back out of it.
 fn header(ui: &mut Ui, library: &mut Library) -> Option<Picked> {
     let mut picked = None;
+    let phone = on_phone(ui.ctx());
+    if phone {
+        search(ui, library);
+        ui.add_space(theme::ITEM_GAP);
+    }
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if inline_button(ui, Inline::new(&tr!("library-custom")).glyph(icon::ADD)).clicked() {
@@ -68,11 +74,9 @@ fn header(ui: &mut Ui, library: &mut Library) -> Option<Picked> {
             {
                 picked = Some(Picked::Import);
             }
-            ui.add(
-                crate::ui::text_box(egui::TextEdit::singleline(&mut library.search))
-                    .hint_text(format!("{}  {}", icon::FIND, tr!("library-search")))
-                    .desired_width(ui.available_width()),
-            );
+            if !phone {
+                search(ui, library);
+            }
         });
     });
     if let Some(brand) = library.brand.clone() {
@@ -93,6 +97,14 @@ fn header(ui: &mut Ui, library: &mut Library) -> Option<Picked> {
     picked
 }
 
+/// The line that searches every machine, as wide as what is left.
+fn search(ui: &mut Ui, library: &mut Library) {
+    let line = crate::ui::text_box(egui::TextEdit::singleline(&mut library.search))
+        .hint_text(format!("{}  {}", icon::FIND, tr!("library-search")))
+        .desired_width(ui.available_width());
+    ui.add(line);
+}
+
 /// Every manufacturer in the catalogue and how many machines it has, by name.
 fn brand_counts(catalogue: &Catalogue) -> Vec<(String, usize)> {
     let mut counted: Vec<(String, usize)> = Vec::new();
@@ -111,8 +123,9 @@ fn brand_counts(catalogue: &Catalogue) -> Vec<(String, usize)> {
 fn brands(ui: &mut Ui, catalogue: &Catalogue) -> Option<String> {
     let counted = brand_counts(catalogue);
     let mut opened = None;
-    for row in counted.chunks(COLUMNS) {
-        ui.columns(COLUMNS, |columns| {
+    let columns = ((ui.available_width() / CARD_MIN_W) as usize).clamp(1, COLUMNS);
+    for row in counted.chunks(columns) {
+        ui.columns(columns, |columns| {
             for (column, (brand, count)) in columns.iter_mut().zip(row) {
                 let detail = tr!("library-machines", count = *count);
                 let card = summary_button(

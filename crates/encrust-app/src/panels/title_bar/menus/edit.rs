@@ -9,7 +9,7 @@ use crate::state::Doc;
 use crate::ui::{MenuRow, icon, menu_row, menu_rule, menu_sub};
 
 /// History, the selection, the plate, and Find.
-pub(super) fn edit_menu(ui: &mut egui::Ui, window: &mut Window) {
+pub(in crate::panels::title_bar) fn edit_menu(ui: &mut egui::Ui, window: &mut Window) {
     let history = &window.doc.history;
     let (can_undo, can_redo) = (history.can_undo(), history.can_redo());
     let (undo, redo) = (tr!("action-undo"), tr!("action-redo"));

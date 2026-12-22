@@ -101,6 +101,8 @@ pub mod printer_card_sheet {
     /// history it shows before that scrolls.
     pub const CHROME_H: f32 = 120.0;
     pub const HISTORY_MIN_H: f32 = 96.0;
+    /// The same on a phone, where the whole body scrolls under the title.
+    pub const PHONE_CHROME_H: f32 = 160.0;
 }
 
 /// `panels/report.rs`.
@@ -285,6 +287,28 @@ pub mod narrow {
         of_width: 0.36,
         most: 240.0,
     };
+}
+
+/// `panels/phone.rs`.
+pub mod phone {
+    /// A foot's line this narrow has Prepare for print as a glyph, and its figures over the
+    /// buttons where Slice sends too.
+    pub const FOOT_TIGHT_W: f32 = 420.0;
+    /// A stage lower than this has the layer strip beside the cards rather than under them.
+    pub const SHORT_H: f32 = 440.0;
+    /// The least of the models' card there, a row or two in it, before a notice goes beside it.
+    pub const MODELS_LEAST_H: f32 = 150.0;
+    /// One tool of the bar across the foot: its name under its glyph.
+    pub const TOOL_W: f32 = 60.0;
+    /// What the foot keeps for Prepare for print: the recipes' glyph with its caret, and the run.
+    pub const PREPARE_W: f32 = 92.0;
+    pub const SLICE_W: super::narrow::Share = super::narrow::Share {
+        of_width: 0.4,
+        most: 200.0,
+    };
+    /// The sheet's share of the room over the tools at first, and what drawn up tall it leaves.
+    pub const HALF: f32 = 0.5;
+    pub const TALL_LEAVES: f32 = 64.0;
 }
 
 /// `panels/title_bar/chip.rs`.

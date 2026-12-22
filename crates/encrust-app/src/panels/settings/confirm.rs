@@ -26,7 +26,7 @@ pub(super) fn ask(ctx: &egui::Context, catalogue: &Catalogue) -> Option<Answer> 
     let modal = egui::Modal::new(egui::Id::new("confirm-deletion"))
         .frame(card().inner_margin(theme::PANEL_MARGIN))
         .show(ctx, |ui| {
-            ui.set_width(380.0);
+            ui.set_width(crate::ui::dialog_width(ui.ctx(), 380.0));
             crate::ui::paragraph(
                 ui,
                 egui::RichText::new(&question.title)

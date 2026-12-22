@@ -200,7 +200,7 @@ paints from tokens only.
 | `chain_step`, `ChainStep`, `chain_seam`, `chain_drop_mark`, `chain_ghost` | Steps run one after another: a folding card on a rail, its number in a disc on it, a grip, glyph, name, a one-line summary, question mark, switch, caret and its actions, some only while open; seams with a + on the rail; where a dragged card lands, and the card by the pointer |
 | `tag` | A state named at the end of a row, a word in its tone on its wash, a pill; a click on it says more |
 | `found_row` | Something found that is not the user's yet: a dashed row of glyph, name, a figure and Add |
-| `zoom_bar`, `two_line_button` | Zoom out, the zoom in percent, zoom in and show the whole, small squares in a row for a card over a picture; a name over its figures, both cut with an ellipsis, pressed as one |
+| `zoom_bar`, `two_line_button`, `sheet_frame`, `sheet_grip`, `bar_button`, `bar_confirm`, `heading_button`, `dialog_width` | Zoom out, the zoom in percent, zoom in and show the whole, small squares in a row for a card over a picture; a name over its figures, both cut with an ellipsis, pressed as one; a phone's sheet, a card square at its foot, and the pill across its head it is drawn by; a window's actions, in words or in a narrow window glyphs alone, and the width it has there |
 | `split_readings` | Figures split two ways, the models' and the supports': the two heads in medium `text_mid` over their columns, a row a name and its two figures, a hairline under every row |
 | `card_title` | The title of a card that states figures rather than a tool, in `text_high`, an aside quieter at its right |
 | `companion_square` | A raised, bordered square of one glyph standing beside a bigger control and as tall as it: 40 beside a primary, 32 beside a picker |
@@ -238,7 +238,7 @@ paints from tokens only.
 | `ChipPart`, `paint_chip` | The print chip: three parts of a glyph, what is chosen and a caret, side by side under one ring |
 | `RingLook`, `paint_ring`, `ring_badge` | A round status beside the chip: a track, an arc for the share done or spinning, the percent or a glyph in the middle, a count in a disc at its corner |
 | `device_row`, `print_picture` | A printer as one row on `raised`, its state word and dot breathing while busy; a print's picture, or the model glyph on `sunken` |
-| `paint_layer_track`, `layer_readout` | The layer strip: its rule with the cured area behind it, scale, fill, risk bars and thumbs; the layer in a sunken box to type into, the count and the height |
+| `paint_layer_track`, `layer_readout` | The layer strip: its rule with the cured area behind it, scale, fill, risk bars and thumbs; the layer in a sunken box to type into, the count and the height, `brief` the box alone |
 | `window_frame` | The Settings and Machine and resin windows' frame: title row, list, header, page, action bar, tabs and table |
 | `section_tab` | One of the tabs over a form that scroll to its blocks: a pill washed in the accent while its block is in view, a quiet *OFF* after it while switched off |
 | `start_title`, `drop_zone_box`, `picture_tile` | The start page's title and lede; the dashed zone a file is dropped on; a tile of a picture over a name, a fetch's `progress_bar` along the picture's foot |

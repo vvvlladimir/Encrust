@@ -13,8 +13,8 @@ use crate::ui::theme::layout::report::{
     ANSWER_H, BODY_MAX_H, BODY_MIN_H, CHROME_H, SCREEN_MARGIN, SHEET_MIN_W, SHEET_W,
 };
 use crate::ui::{
-    Inline, dialog, dialog_head, hairline, heading, hint, icon, inline_button, notice,
-    quiet_button, section, switch, text_area, text_block, theme,
+    Inline, bar_button, dialog, dialog_head, dialog_width, hairline, heading, heading_button, hint,
+    icon, inline_button, notice, section, switch, text_area, text_block, theme,
 };
 
 /// Shows the sheet over the window, and closes it on Escape or a click outside.
@@ -51,8 +51,8 @@ pub fn ui(ctx: &egui::Context, scene: &Scene, tools: &Tools, machine: &mut Machi
 
     // Sized to the window: capped well short of the full height so it stays a sheet, and
     // shrinking on a screen that cannot hold the cap.
-    let screen = ctx.viewport_rect();
-    let sheet_w = (screen.width() - SCREEN_MARGIN).clamp(SHEET_MIN_W, SHEET_W);
+    let screen = ctx.content_rect();
+    let sheet_w = dialog_width(ctx, SHEET_W).max(SHEET_MIN_W);
     let body_h = (screen.height() - SCREEN_MARGIN - CHROME_H).clamp(BODY_MIN_H, BODY_MAX_H);
     let sheet = dialog(ctx, egui::Id::new("report"), 18).show(ctx, |ui| {
         ui.set_width(sheet_w);
@@ -141,7 +141,7 @@ fn handed_over(
 ) {
     ui.add_space(theme::ITEM_GAP);
     ui.horizontal(|ui| {
-        if quiet_button(ui, icon::SAVE, &tr!("report-save"), false, true).clicked() {
+        if bar_button(ui, icon::SAVE, &tr!("report-save"), true).clicked() {
             save(text, status);
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -156,8 +156,7 @@ fn handed_over(
                     .open_url(egui::OpenUrl::new_tab(report.issue_url(facts)));
                 report.handed = true;
             }
-            if inline_button(ui, Inline::new(&tr!("report-copy")).glyph(icon::CLIPBOARD)).clicked()
-            {
+            if heading_button(ui, icon::CLIPBOARD, &tr!("report-copy")).clicked() {
                 ui.ctx().copy_text(text.to_owned());
                 *status = Status::Info(tr!("report-copied"));
             }

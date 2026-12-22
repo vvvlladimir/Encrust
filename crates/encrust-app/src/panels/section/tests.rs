@@ -25,7 +25,7 @@ fn typing_a_layer_moves_nothing_under_the_readout() {
         }
         let mut cursor = 0.0;
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            reading.show(ui);
+            reading.show(ui, false);
             cursor = ui.cursor().top();
         });
         output.textures_delta.clear();

@@ -24,3 +24,43 @@ Cards, rows and tokens are the wide window's; what stands elsewhere is here.
   a line 40 tall: the plate's name over its figures, cut with an ellipsis, a press opening the
   plate card's body; Prepare for print, 36 % and at most 240; Slice, 31 % and at most 200. In
   Preview the figures are the layer's and Prepare for print is away.
+
+## A phone, under 500 wide (`PHONE_W`)
+
+- **Top bar:** Menu, a popup of File, Edit and View under a switch 6 over their rows; one chip
+  of the machine and the resin, cut with an ellipsis, a press listing both and the way to Print
+  settings; Undo; More, with Redo, Find, Settings and Report a problem.
+- **Tools:** a row across the window's foot, 60 a tool, named, the tool out alone lit; what does not
+  fit is reached by a swipe. It never moves.
+- **Sheet:** the tool's card or the models', over the tools, the stage ending at its top. A grip
+  20 tall across its head. As tall as what it holds, up to half the room; drawn up by the grip, up
+  to 64 short of it. Let go of it rests at the nearer height, a flick takes it a step its way, and
+  under 0.6 of the half it goes away. The stage keeps the hint bar, the view cube and the notices,
+  centred; the layer strip, the view tools and the foot come back with the sheet gone.
+- **Models chip:** 8 from the stage's top left with the models counted; in Prepare alone, away
+  while the sheet is out. The models card has a cross in its heading.
+- **Foot:** 8 over the tools. Prepare for print is a glyph with its caret, and the run, 92; Slice
+  40 %. Where there is a printer to send to, the figures have a line of their own over the two.
+- **Start page:** 12 either side.
+- **Settings, Machine and resin, Keyboard shortcuts** fill the screen a half at a time: the list,
+  or the page, a row of the list pressed turning to it. The arrow in the page's title row goes a
+  step back, out of an open form or a brand first. Settings opens on its list, the other two on
+  their page. Beside a page's name Import and Reset are glyphs, a machine's tabs stand under its
+  name in a header 88 tall, and a table under 520 wide leaves out what its `Table::on_phone` does not name.
+- **Other windows** (Find, Report a problem, Send plates, Update, a printer's, the questions and
+  calculators) are as wide as they ask or 30 short of either side. Their columns stand one under
+  the other, and the printer's scrolls as one. Find has no key strip.
+
+Under 900 wide the actions of a window's bar are glyphs, their words in the tooltip.
+
+## A low stage, under 440 (`SHORT_H`): a phone on its side
+
+The top bar's ground, the model, the mask and the scrim under a window run to the screen's edges;
+everything read or pressed stands clear of the notch, on both sides alike (`clear_of_notch`).
+
+The layer strip has the stage's whole height, its readout the layer's box alone. The models
+button follows the tools. A tool's card stands down the left to the stage's foot, the foot's card
+between it and the strip. The models' card, from the left under the tools, ends over the foot's,
+which keeps its whole width, and over a notice's room while that leaves it 150; more notices than
+fit under it stand right of it. A notice is 8 over the foot. The view tools are away while a card is out, else the view cube
+stands left of them.

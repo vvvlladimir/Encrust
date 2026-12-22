@@ -9,10 +9,10 @@ use crate::workspace::SupportsView;
 
 const ID: &str = "view-tools";
 
-/// How tall the card was last drawn, nothing before its first frame.
-pub fn height(ctx: &egui::Context) -> f32 {
+/// How big the card was last drawn, nothing before its first frame.
+pub fn size(ctx: &egui::Context) -> egui::Vec2 {
     let drawn = ctx.memory(|memory| memory.area_rect(Id::new(ID)));
-    drawn.map_or(0.0, |card| card.height())
+    drawn.map_or(egui::Vec2::ZERO, |card| card.size())
 }
 
 /// The bottom right of the viewport, beside this plate's card: how the viewport is looked

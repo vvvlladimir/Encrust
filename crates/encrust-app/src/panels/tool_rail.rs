@@ -3,6 +3,7 @@ use egui::Color32;
 use crate::i18n::tr;
 use crate::panels::{CARD_STROKE, Window};
 use crate::shortcuts::{self, Action};
+use crate::ui::theme::layout::phone::TOOL_W;
 use crate::ui::theme::layout::tool_rail::{NAMED_MAX_W, NAMED_MIN_W};
 use crate::ui::{RailButton, icon, rail_button, theme, vertical_hairline};
 use crate::workspace::Tool;
@@ -23,6 +24,8 @@ pub struct Fit {
     buttons_w: Vec<f32>,
     button_h: f32,
     labelled: bool,
+    /// Whether the row is swiped, so the tool in hand has to be brought into view.
+    scrolls: bool,
 }
 
 impl Fit {
@@ -31,6 +34,16 @@ impl Fit {
         let count = Tool::on_rail().count();
         let share = ((width - chrome()) / count as f32).max(0.0);
         Self::squares(share, count)
+    }
+
+    /// Buttons named however little room there is, for a row that scrolls.
+    fn named() -> Self {
+        Self {
+            buttons_w: vec![TOOL_W; Tool::on_rail().count()],
+            button_h: theme::RAIL_BUTTON_H,
+            labelled: true,
+            scrolls: true,
+        }
     }
 
     fn into(width: f32, count: usize) -> Self {
@@ -42,6 +55,7 @@ impl Fit {
             buttons_w: vec![share.min(NAMED_MAX_W); count],
             button_h: theme::RAIL_BUTTON_H,
             labelled: true,
+            scrolls: false,
         }
     }
 
@@ -51,6 +65,7 @@ impl Fit {
             buttons_w: vec![side; count],
             button_h: side,
             labelled: false,
+            scrolls: false,
         }
     }
 
@@ -71,6 +86,13 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window, room: f32) {
     let fit = Fit::into(room, Tool::on_rail().count());
     ui.set_width(width(room));
     fitted(ui, window, &fit);
+}
+
+/// The row along a phone's foot, its names kept and what does not fit reached by a swipe.
+pub fn scrolled(ui: &mut egui::Ui, window: &mut Window) {
+    egui::ScrollArea::horizontal()
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+        .show(ui, |ui| fitted(ui, window, &Fit::named()));
 }
 
 /// The row with its buttons as `fit` sizes them.
@@ -102,7 +124,7 @@ fn tools(ui: &mut egui::Ui, window: &mut Window, fit: &Fit, keys: bool) {
                     ui.add_space(theme::ICON_GAP);
                 }
                 let size = egui::vec2(w, fit.button_h);
-                ui.allocate_ui(size, |ui| button(ui, window, *tool, fit.labelled, keys));
+                ui.allocate_ui(size, |ui| button(ui, window, *tool, fit, keys));
             }
         }
     });
@@ -133,20 +155,34 @@ pub fn models_button(ui: &mut egui::Ui, fit: &Fit, count: usize, out: bool) -> b
         .clicked()
 }
 
-fn button(ui: &mut egui::Ui, window: &mut Window, tool: Tool, labelled: bool, keys: bool) {
+fn button(ui: &mut egui::Ui, window: &mut Window, tool: Tool, fit: &Fit, keys: bool) {
     let (name, tooltip) = (tool.label(), shortcuts::tooltip(Action::Pick(tool)));
     let key = keys.then(|| shortcuts::text(Action::Pick(tool)));
     let button = RailButton {
         glyph: tool.glyph(),
         name: &name,
         tooltip: &tooltip,
-        labelled,
+        labelled: fit.labelled,
         active: window.tool.card() == tool && in_use(window),
         badge: badge(ui.ctx(), window, tool),
         key: key.as_deref(),
     };
-    if rail_button(ui, &button).clicked() {
+    let response = rail_button(ui, &button);
+    if fit.scrolls && button.active {
+        follow(&response, tool);
+    }
+    if response.clicked() {
         shortcuts::pick(window, tool);
+    }
+}
+
+/// Brings the button of a `tool` just taken in hand into the view of a row that scrolls.
+fn follow(response: &egui::Response, tool: Tool) {
+    let id = egui::Id::new("tool-row-shown");
+    let shown = response.ctx.data(|data| data.get_temp::<Tool>(id));
+    if shown != Some(tool) {
+        response.scroll_to_me(None);
+        response.ctx.data_mut(|data| data.insert_temp(id, tool));
     }
 }
 

@@ -13,9 +13,10 @@ use crate::settings::{Deleting, Node, pool_for, resins_of};
 use crate::ui::theme::layout::settings_machines_resins::{FILTERS_H, MENU_W};
 use crate::ui::window_frame::{SIDE_PAD, Table, child, scrolled, with_footer};
 use crate::ui::{
-    Confirm, Inline, SquareLook, confirm_bin, confirm_button, describe, filter_chip, icon,
-    inline_button, quiet_button, theme, zone_button,
+    Confirm, Inline, SquareLook, confirm_bin, describe, filter_chip, icon, inline_button,
+    quiet_button, theme, zone_button,
 };
+use crate::ui::{bar_button, bar_confirm, heading_button, on_phone};
 
 /// The resins' columns, each starting at a share of the width; the figures are set flush
 /// right against the start of the next. The room before the name holds the resin's colour.
@@ -32,6 +33,7 @@ const TABLE: Table = Table {
     columns: &[0.0, 0.46, 0.66, 0.78, 0.9],
     words: 2,
     lead: 26.0,
+    on_phone: &[(0, 0.0), (2, 0.46), (3, 0.62), (4, 0.82)],
 };
 
 /// The tab, laid out in `content`: the form of the resin being edited, the table, or the
@@ -56,7 +58,10 @@ pub(super) fn tab(
     let (mut body, mut bar) = with_footer(ui, content);
     if settings.editing_resin && settings.resin.is_some() {
         scrolled(&mut body, |ui| {
-            if quiet_button(ui, icon::BACK, &tr!("resins-every"), false, true).clicked() {
+            // A phone's title row has the way back.
+            if !on_phone(ui.ctx())
+                && quiet_button(ui, icon::BACK, &tr!("resins-every"), false, true).clicked()
+            {
                 window.machine.settings.editing_resin = false;
             }
             resin::form(ui, window);
@@ -85,7 +90,8 @@ pub(super) fn tab(
     actions(&mut bar, window, printer, picked.as_deref(), action);
 }
 
-/// The two ways to a machine's first resin, side by side over the whole tab. Adding one
+/// The two ways to a machine's first resin over the whole tab, side by side or on a phone
+/// one under the other. Adding one
 /// asks what from only when the pool has something to offer.
 fn first_resin(
     ui: &mut Ui,
@@ -94,9 +100,18 @@ fn first_resin(
     printer: &str,
     action: &mut Option<Action>,
 ) {
-    let half = (room.width() - ZONE_GAP) / 2.0;
-    let left = room.with_max_x(room.left() + half);
-    let right = room.with_min_x(left.right() + ZONE_GAP);
+    let (left, right) = match on_phone(ui.ctx()) {
+        true => {
+            let half = (room.height() - ZONE_GAP) / 2.0;
+            let top = room.with_max_y(room.top() + half);
+            (top, room.with_min_y(top.bottom() + ZONE_GAP))
+        }
+        false => {
+            let half = (room.width() - ZONE_GAP) / 2.0;
+            let left = room.with_max_x(room.left() + half);
+            (left, room.with_min_x(left.right() + ZONE_GAP))
+        }
+    };
     let by_hand = tr!("resins-by-hand");
     let add = zone_button(ui, left, icon::ADD, &tr!("resins-add"), &by_hand);
     if pool_for(catalogue, printer).next().is_none() {
@@ -122,21 +137,33 @@ fn filter_row(ui: &mut Ui, window: &mut Window, printer: &str, action: &mut Opti
     kinds.sort_by_key(|kind| kind.to_lowercase());
     kinds.dedup();
     let chosen = &mut window.machine.settings.kind;
-    ui.horizontal_centered(|ui| {
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.x = theme::BUTTON_GAP;
-        if filter_chip(ui, &tr!("resins-all-types"), chosen.is_none()).clicked() {
-            *chosen = None;
+        add_menu(ui, catalogue, printer, action);
+        if heading_button(ui, icon::IMPORT, &tr!("settings-import")).clicked() {
+            *action = Some(Action::Import(Kind::Resin));
         }
-        for kind in kinds {
-            if filter_chip(ui, &kind, chosen.as_deref() == Some(kind.as_str())).clicked() {
-                *chosen = Some(kind);
+        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+            kind_chips(ui, kinds, chosen);
+        });
+    });
+}
+
+/// The filters in a row, those with no room for them reached by a swipe.
+fn kind_chips(ui: &mut Ui, kinds: Vec<String>, chosen: &mut Option<String>) {
+    let hidden = egui::scroll_area::ScrollBarVisibility::AlwaysHidden;
+    let chips = egui::ScrollArea::horizontal()
+        .id_salt("resin-kinds")
+        .scroll_bar_visibility(hidden);
+    chips.show(ui, |ui| {
+        ui.horizontal_centered(|ui| {
+            if filter_chip(ui, &tr!("resins-all-types"), chosen.is_none()).clicked() {
+                *chosen = None;
             }
-        }
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            add_menu(ui, catalogue, printer, action);
-            if inline_button(ui, Inline::new(&tr!("settings-import")).glyph(icon::IMPORT)).clicked()
-            {
-                *action = Some(Action::Import(Kind::Resin));
+            for kind in kinds {
+                if filter_chip(ui, &kind, chosen.as_deref() == Some(kind.as_str())).clicked() {
+                    *chosen = Some(kind);
+                }
             }
         });
     });
@@ -149,7 +176,7 @@ fn add_menu(
     printer: &str,
     action: &mut Option<Action>,
 ) {
-    let button = inline_button(ui, Inline::new(&tr!("resins-add")).glyph(icon::ADD));
+    let button = heading_button(ui, icon::ADD, &tr!("resins-add"));
     // A pool resin's bin asks by a second press, so a click inside leaves the menu open.
     crate::ui::popup_menu(&button)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
@@ -286,16 +313,16 @@ fn actions(
         resin: resin.to_owned(),
     };
     let some = picked.is_some();
-    if !editing && quiet_button(ui, icon::EDIT, &tr!("profiles-edit"), false, some).clicked() {
+    if !editing && bar_button(ui, icon::EDIT, &tr!("profiles-edit"), some).clicked() {
         *action = picked.map(|resin| Action::Edit(node(resin)));
     }
-    if quiet_button(ui, icon::DUPLICATE, &tr!("action-duplicate"), false, some).clicked() {
+    if bar_button(ui, icon::DUPLICATE, &tr!("action-duplicate"), some).clicked() {
         *action = picked.map(|resin| Action::DuplicateResin {
             printer: printer.to_owned(),
             resin: resin.to_owned(),
         });
     }
-    if quiet_button(ui, icon::EXPORT, &tr!("common-export"), false, some).clicked() {
+    if bar_button(ui, icon::EXPORT, &tr!("common-export"), some).clicked() {
         *action = picked.map(|resin| Action::Export(Kind::Resin, resin.to_owned()));
     }
     take_off(ui, window, printer, picked, action);
@@ -324,7 +351,7 @@ fn take_off(
         tooltip: &tooltip,
         enabled: picked.is_some(),
     };
-    if confirm_button(ui, &button) {
+    if bar_confirm(ui, &button) {
         *action = take_off.map(Action::Delete);
     }
 }

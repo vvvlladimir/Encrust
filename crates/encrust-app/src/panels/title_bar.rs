@@ -4,12 +4,14 @@ use crate::i18n::tr;
 use crate::panels::Window;
 use crate::shortcuts::{self, Action};
 use crate::state::Machine;
+use crate::ui::window_frame::Pane;
 use crate::ui::{icon, icon_button, search_button};
 
 mod agents;
 mod badges;
 mod chip;
 mod menus;
+mod phone;
 use crate::ui::theme;
 use crate::ui::theme::layout::title_bar::{ENDS_GAP, PAD};
 use badges::{beta_badge, update_badge};
@@ -31,6 +33,10 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     }
     if drag.double_clicked() {
         toggle_maximised(ui.ctx());
+    }
+
+    if bar.width() < theme::PHONE_W {
+        return phone::ui(ui, window, bar);
     }
 
     // The right end goes first, so the tabs know how far they may run.
@@ -154,6 +160,7 @@ pub fn toggle_settings(machine: &mut Machine) {
         return;
     }
     settings.open = true;
+    settings.pane = Pane::List;
     let catalogue = &machine.slicing.catalogue;
     if settings.support.is_none()
         && let Some(first) = catalogue.supports().next()

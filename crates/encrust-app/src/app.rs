@@ -463,6 +463,10 @@ impl SlicerApp {
 impl eframe::App for SlicerApp {
     /// The window reads its own keys here, before egui does: see `shortcuts::take`.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            raw_input.safe_area_insets = Some(crate::web::edges::insets(ctx));
+        }
         self.keys.extend(shortcuts::take(ctx, raw_input));
         if self.fingers.pace(&mut raw_input.events) {
             ctx.request_repaint();
@@ -542,6 +546,8 @@ impl eframe::App for SlicerApp {
 mod agents_ring;
 #[cfg(test)]
 mod narrow_window;
+#[cfg(test)]
+mod phone_window;
 #[cfg(test)]
 mod plate_card;
 #[cfg(test)]

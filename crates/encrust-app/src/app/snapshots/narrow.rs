@@ -11,7 +11,7 @@ const UPRIGHT: egui::Vec2 = egui::vec2(820.0, 1180.0);
 const HALF: egui::Vec2 = egui::vec2(590.0, 820.0);
 
 /// Draws `app` at `size`, then again after `act` on the narrow window.
-fn narrow(
+pub(super) fn narrow(
     name: &str,
     size: egui::Vec2,
     app: SlicerApp,

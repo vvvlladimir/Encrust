@@ -3,13 +3,17 @@
 
 use egui::{Align, Color32, Layout, Rect, Sense, Ui, UiBuilder, pos2, vec2};
 
+use super::dropdown::cut_to;
+use crate::i18n::tr;
 use crate::ui::theme::motion;
-use crate::ui::{dialog, dialog_head, focus_ring, hover_mix, theme};
+use crate::ui::{dialog, dialog_head, focus_ring, hover_mix, icon, icon_button, on_phone, theme};
 
 /// The most of the screen a window takes, where the screen has it.
 const MOST: egui::Vec2 = vec2(1080.0, 720.0);
 /// The page's name over the right side, and the action bar under it.
-const HEADER_H: f32 = 64.0;
+pub const HEADER_H: f32 = 64.0;
+/// The header with its tabs under the page's name, on a phone.
+pub const HEADER_TWO_LINES_H: f32 = 88.0;
 /// The action bar, and the foot of the list beside it at the same height so the two
 /// hairlines over them meet.
 const FOOTER_H: f32 = theme::DIALOG_BAR_H;
@@ -17,27 +21,44 @@ pub const LIST_FOOT_H: f32 = FOOTER_H;
 /// Room either side of what the right side shows.
 pub const SIDE_PAD: f32 = 20.0;
 
+/// Which half of the window a phone shows; a wider one shows both.
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
+pub enum Pane {
+    #[default]
+    List,
+    Page,
+}
+
+/// What the title row was asked for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Asked {
+    Close,
+    /// A step back from the page, on a phone: out of what is open on it, or to the list.
+    Back,
+}
+
 /// Shows a window over the plate under `title`, and hands `add` the list's rect down the
-/// left and the side's beside it. Answers whether the window was asked to close.
+/// left and the side's beside it; on a phone it fills the screen with the half `pane` names.
+/// Answers what its title row was asked for.
 pub fn show(
     ctx: &egui::Context,
     id: &str,
-    glyph: &str,
-    title: &str,
+    (glyph, title): (&str, &str),
+    pane: Pane,
     add: impl FnOnce(&mut Ui, Rect, Rect),
-) -> bool {
-    let screen = ctx.content_rect().size() - egui::Vec2::splat(2.0 * theme::DIALOG_MARGIN);
-    let size = screen.min(MOST).max(egui::Vec2::ZERO);
-    let mut close = false;
+) -> Option<Asked> {
+    let single = on_phone(ctx).then_some(pane);
+    let screen = ctx.content_rect().size();
+    let size = match single {
+        // The frame's own hairline stays on the screen.
+        Some(_) => screen - egui::Vec2::splat(2.0),
+        None => (screen - egui::Vec2::splat(2.0 * theme::DIALOG_MARGIN)).min(MOST),
+    };
+    let mut asked = None;
     let modal = dialog(ctx, egui::Id::new(id), 0).show(ctx, |ui| {
-        let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(size.max(egui::Vec2::ZERO), Sense::hover());
         let head = rect.with_max_y(rect.top() + theme::DIALOG_HEAD_H);
-        let list_w = theme::DIALOG_LIST_W.min(rect.width() * theme::DIALOG_LIST_SHARE);
-        let list = Rect::from_min_max(
-            pos2(rect.left(), head.bottom()),
-            pos2(rect.left() + list_w, rect.bottom()),
-        );
-        let side = Rect::from_min_max(pos2(list.right() + 1.0, head.bottom()), rect.max);
+        let (list, side) = halves(rect.with_min_y(head.bottom()), single);
         let list_corner = egui::CornerRadius {
             sw: theme::R_PANEL.sw,
             ..egui::CornerRadius::ZERO
@@ -49,13 +70,39 @@ pub fn show(
                 .max_rect(head.shrink2(vec2(16.0, 0.0)))
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        close = dialog_head(&mut title_row, glyph, title);
+        let back = single == Some(Pane::Page);
+        if back && icon_button(&mut title_row, icon::BACK, &tr!("dialog-back")).clicked() {
+            asked = Some(Asked::Back);
+        }
+        if dialog_head(&mut title_row, if back { "" } else { glyph }, title) {
+            asked = Some(Asked::Close);
+        }
         let painter = ui.painter();
         painter.hline(rect.x_range(), head.bottom(), stroke());
         painter.vline(list.right(), list.y_range(), stroke());
-        add(ui, list, side);
+        // A ui of its own: the half past the screen's edge must not widen the window.
+        let mut halves = ui.new_child(UiBuilder::new().max_rect(rect));
+        add(&mut halves, list, side);
     });
-    close || modal.should_close()
+    if modal.should_close() {
+        asked = Some(Asked::Close);
+    }
+    asked
+}
+
+/// The list and the side in `room`: side by side, or the one a phone shows over all of it with
+/// the other laid out past its edge.
+fn halves(room: Rect, single: Option<Pane>) -> (Rect, Rect) {
+    let away = room.translate(vec2(2.0 * room.width(), 0.0));
+    match single {
+        Some(Pane::List) => (room, away),
+        Some(Pane::Page) => (away, room),
+        None => {
+            let list_w = theme::DIALOG_LIST_W.min(room.width() * theme::DIALOG_LIST_SHARE);
+            let list = room.with_max_x(room.left() + list_w);
+            (list, room.with_min_x(list.right() + 1.0))
+        }
+    }
 }
 
 /// A child laid out top down inside `rect`, and clipped to it.
@@ -75,7 +122,12 @@ pub fn stroke() -> egui::Stroke {
 
 /// The side split into its header and the rest under it.
 pub fn with_header(ui: &mut Ui, side: Rect) -> (Ui, Rect) {
-    let header = side.with_max_y(side.top() + HEADER_H);
+    with_header_of(ui, side, HEADER_H)
+}
+
+/// The same with the header `height` tall, for one that holds more than a line.
+pub fn with_header_of(ui: &mut Ui, side: Rect, height: f32) -> (Ui, Rect) {
+    let header = side.with_max_y(side.top() + height);
     ui.painter()
         .hline(side.x_range(), header.bottom(), stroke());
     let head = child(ui, header.shrink2(vec2(SIDE_PAD, 0.0)));
@@ -194,6 +246,10 @@ pub fn section_tab(ui: &mut Ui, label: &str, off: Option<&str>, lit: bool) -> eg
 
 /// The mark down the left edge of the picked row, points.
 const PICKED_MARK_W: f32 = 2.0;
+/// A table narrower than this leaves out the columns a phone does.
+const ALL_COLUMNS_W: f32 = 520.0;
+/// Room between a cut name and the column after it, points.
+const NAME_CLEAR: f32 = 4.0;
 /// How much of the name column the box a name is typed in takes.
 const NAME_BOX_SHARE: f32 = 0.6;
 
@@ -205,36 +261,49 @@ pub struct Table {
     pub columns: &'static [f32],
     pub words: usize,
     pub lead: f32,
+    /// The columns a phone or as narrow a table has room for, by index, and where each starts there.
+    pub on_phone: &'static [(usize, f32)],
 }
 
 impl Table {
+    /// The columns drawn, by index, and where each starts.
+    fn drawn(&self, width: f32) -> Vec<(usize, f32)> {
+        match width < ALL_COLUMNS_W {
+            true => self.on_phone.to_vec(),
+            false => self.columns.iter().copied().enumerate().collect(),
+        }
+    }
+
     /// The row of column names, over a hairline.
     pub fn head_row(&self, ui: &mut Ui) {
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::hover());
         let colors = theme::colors();
-        for (index, head) in (self.heads)().into_iter().enumerate() {
-            let (at, align) = self.cell(rect, index);
+        let heads = (self.heads)();
+        let drawn = self.drawn(rect.width());
+        for (place, (index, _)) in drawn.iter().enumerate() {
+            let (at, align) = self.cell(rect, &drawn, place);
+            let head = heads.get(*index).map_or("", String::as_str);
             ui.painter()
                 .text(at, align, head, theme::small(), colors.text_low);
         }
         ui.painter().hline(rect.x_range(), rect.bottom(), stroke());
     }
 
-    /// Where cell `index` of a row in `rect` is drawn from: words from their left, the
-    /// figures after them from their right, flush against the start of the next column.
-    pub fn cell(&self, rect: Rect, index: usize) -> (egui::Pos2, egui::Align2) {
+    /// Where the cell at `place` of the `drawn` ones of a row in `rect` is drawn from: words
+    /// from their left, figures from their right, flush against the start of the next column.
+    fn cell(&self, rect: Rect, drawn: &[(usize, f32)], place: usize) -> (egui::Pos2, egui::Align2) {
         let x = |share: f32| rect.left() + rect.width() * share;
         let y = rect.center().y;
+        let (index, start) = drawn[place];
         if index == 0 {
             return (pos2(rect.left() + self.lead, y), egui::Align2::LEFT_CENTER);
         }
         if index < self.words {
-            return (pos2(x(self.columns[index]), y), egui::Align2::LEFT_CENTER);
+            return (pos2(x(start), y), egui::Align2::LEFT_CENTER);
         }
-        let right = self
-            .columns
-            .get(index + 1)
-            .map_or(rect.right() - 30.0, |next| x(*next) - 12.0);
+        let right = drawn
+            .get(place + 1)
+            .map_or(rect.right() - 30.0, |(_, next)| x(*next) - 12.0);
         (pos2(right, y), egui::Align2::RIGHT_CENTER)
     }
 
@@ -273,13 +342,22 @@ impl Table {
             true => colors.text_high,
             false => colors.text_mid,
         };
-        for (index, text) in cells.iter().enumerate() {
-            let (at, align) = self.cell(rect, index);
+        let drawn = self.drawn(rect.width());
+        for (place, (index, _)) in drawn.iter().copied().enumerate() {
+            let (at, align) = self.cell(rect, &drawn, place);
+            let text = cells.get(index).map_or("", String::as_str);
             let (font, tint) = match index {
                 0 => (theme::label(), colors.text_high),
                 _ if index < self.words => (theme::label(), colors.text_mid),
                 _ => (theme::figures(12.5), figures),
             };
+            if index == 0 {
+                let next = drawn.get(1).map_or(1.0, |(_, start)| *start);
+                let room = rect.left() + rect.width() * next - NAME_CLEAR - at.x;
+                let name = cut_to(&painter, text, room.max(0.0), tint);
+                painter.galley(at - vec2(0.0, name.size().y / 2.0), name, tint);
+                continue;
+            }
             painter.text(at, align, text, font, tint);
         }
         painter.hline(rect.x_range(), rect.bottom() - 0.5, stroke());

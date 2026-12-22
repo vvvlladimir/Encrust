@@ -3,15 +3,17 @@
 
 use egui::RichText;
 
-use super::{colour_of, controls, face, history, job_lines, trouble_lines};
+use super::{Face, colour_of, controls, face, history, job_lines, trouble_lines};
 use crate::i18n::tr;
 use crate::network::{Errand, Extras, Network, Reading, Target};
 use crate::panels::Window;
 use crate::ui::print_picture;
 use crate::ui::theme::layout::printer_card_sheet::{
-    CHROME_H, COLUMN_GAP, HISTORY_MIN_H, PICTURE, SHEET_W,
+    CHROME_H, COLUMN_GAP, HISTORY_MIN_H, PHONE_CHROME_H, PICTURE, SHEET_W,
 };
-use crate::ui::{dialog, dialog_head, hairline, icon, subheading, theme, tone};
+use crate::ui::{
+    dialog, dialog_head, dialog_width, hairline, icon, on_phone, subheading, theme, tone,
+};
 
 /// Shows the printer the ring opened, while one is open, and carries out what it is
 /// pressed for.
@@ -27,13 +29,25 @@ pub fn ui(ctx: &egui::Context, window: &mut Window) {
     let mut close = false;
     let mut errand = None;
     let modal = dialog(ctx, egui::Id::new("printer-sheet"), 18).show(ctx, |ui| {
-        ui.set_width(SHEET_W);
+        ui.set_width(dialog_width(ctx, SHEET_W));
         close = dialog_head(ui, icon::PRINTER, &network.label(&target));
         tone(ui, &about(&target), theme::colors().text_low);
         ui.add_space(theme::ITEM_GAP);
         hairline(ui);
         ui.add_space(theme::PANEL_PAD);
-        errand = body(ui, network, &target);
+        let low = ctx.content_rect().height() < theme::WINDOW_MIN_H;
+        errand = match on_phone(ctx) || low {
+            true => {
+                let most = (ctx.content_rect().height() - PHONE_CHROME_H).max(HISTORY_MIN_H);
+                // The sheet is as tall as this says, or it settles at what it first had.
+                egui::ScrollArea::vertical()
+                    .max_height(most)
+                    .min_scrolled_height(most)
+                    .show(ui, |ui| body(ui, network, &target))
+                    .inner
+            }
+            false => body(ui, network, &target),
+        };
     });
     if close || modal.should_close() {
         network.open = None;
@@ -55,50 +69,68 @@ fn body(ui: &mut egui::Ui, network: &Network, target: &Target<'_>) -> Option<Err
         _ => None,
     };
     let mut errand = None;
-    ui.horizontal_top(|ui| {
-        ui.vertical(|ui| {
-            ui.set_width(PICTURE.x);
-            let texture = state
-                .and_then(|state| state.job_id.as_ref())
-                .and_then(|id| extras?.pictures.get(id)?.texture());
-            match texture {
-                Some(texture) => print_picture(ui, Some(texture), PICTURE),
-                None => empty_picture(ui),
-            }
-            if let Some(state) = state {
-                errand = errand.take().or(controls::camera(ui, state, extras));
-            }
+    let left = |ui: &mut egui::Ui| {
+        let texture = state
+            .and_then(|state| state.job_id.as_ref())
+            .and_then(|id| extras?.pictures.get(id)?.texture());
+        match texture {
+            Some(texture) => print_picture(ui, Some(texture), PICTURE),
+            None => empty_picture(ui),
+        }
+        state.and_then(|state| controls::camera(ui, state, extras))
+    };
+    let right = |ui: &mut egui::Ui| doing(ui, &key, (&face, reading), extras);
+    if on_phone(ui.ctx()) {
+        errand = right(ui);
+        ui.add_space(theme::PANEL_PAD);
+        errand = errand.or(left(ui));
+    } else {
+        ui.horizontal_top(|ui| {
+            ui.vertical(|ui| {
+                ui.set_width(PICTURE.x);
+                errand = left(ui);
+            });
+            ui.add_space(COLUMN_GAP);
+            ui.vertical(|ui| errand = errand.take().or(right(ui)));
         });
-        ui.add_space(COLUMN_GAP);
-        ui.vertical(|ui| {
-            crate::ui::paragraph(
-                ui,
-                RichText::new(&face.word)
-                    .font(theme::dialog_title())
-                    .color(colour_of(face.light)),
-            );
-            if let Some(job) = &face.job {
-                job_lines(ui, job);
-            }
-            if let Some(state) = state {
-                ui.add_space(theme::NOTE_GAP);
-                errand = errand.take().or(controls::buttons(ui, &key, state, extras));
-                ui.add_space(theme::NOTE_GAP);
-                if let Some(warmth) = &face.warmth {
-                    tone(ui, warmth, theme::colors().text_mid);
-                }
-                controls::film(ui, state);
-            }
-            if let Some(Reading::Failed(trouble)) = reading {
-                trouble_lines(ui, trouble);
-            }
-            if let Some(trouble) = extras.and_then(|extras| extras.trouble.as_ref()) {
-                trouble_lines(ui, trouble);
-            }
-        });
-    });
+    }
     if state.is_some() && matches!(target, Target::Sdcp(_)) {
         errand = errand.take().or(recent_prints(ui, extras));
+    }
+    errand
+}
+
+/// What the printer is doing, the buttons for it, its warmth and film, and what went wrong.
+fn doing(
+    ui: &mut egui::Ui,
+    key: &str,
+    (face, reading): (&Face, Option<&Reading>),
+    extras: Option<&Extras>,
+) -> Option<Errand> {
+    let mut errand = None;
+    crate::ui::paragraph(
+        ui,
+        RichText::new(&face.word)
+            .font(theme::dialog_title())
+            .color(colour_of(face.light)),
+    );
+    if let Some(job) = &face.job {
+        job_lines(ui, job);
+    }
+    if let Some(Reading::State(state)) = reading {
+        ui.add_space(theme::NOTE_GAP);
+        errand = controls::buttons(ui, key, state, extras);
+        ui.add_space(theme::NOTE_GAP);
+        if let Some(warmth) = &face.warmth {
+            tone(ui, warmth, theme::colors().text_mid);
+        }
+        controls::film(ui, state);
+    }
+    if let Some(Reading::Failed(trouble)) = reading {
+        trouble_lines(ui, trouble);
+    }
+    if let Some(trouble) = extras.and_then(|extras| extras.trouble.as_ref()) {
+        trouble_lines(ui, trouble);
     }
     errand
 }
@@ -114,7 +146,7 @@ fn recent_prints(ui: &mut egui::Ui, extras: Option<&Extras>) -> Option<Errand> {
     let prints = extras
         .and_then(|extras| extras.history.as_ref())
         .map_or(1, Vec::len);
-    let wanted = history::height(prints) + HISTORY_MIN_H / 2.0;
+    let wanted = history::height(prints, ui.available_width()) + HISTORY_MIN_H / 2.0;
     let left = ui.ctx().content_rect().bottom() - CHROME_H / 2.0 - ui.cursor().top();
     let height = wanted.min(left.max(HISTORY_MIN_H));
     egui::ScrollArea::vertical()

@@ -15,6 +15,7 @@ use crate::workspace::Tool;
 mod narrow;
 mod network;
 mod notices;
+mod phone;
 mod plates;
 mod tools;
 

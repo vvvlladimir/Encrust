@@ -1039,6 +1039,7 @@ condition-insert = Вставить величину
 ## ui/widgets/layout.rs
 
 dialog-close = Закрыть  Esc
+dialog-back = Назад
 
 ## ui/widgets/list.rs
 
@@ -1331,6 +1332,8 @@ chip-layers = { $layer } мкм · { $exposure } с
 chip-settings = { $tool }, { $summary }
 find-button = Найти
 find-tooltip = Найти инструмент, действие или модель
+bar-menu = Меню
+bar-more = Ещё
 bar-source = Исходный код
 bar-source-tooltip = Encrust — свободное ПО под лицензией AGPL-3.0; здесь исходный код этой версии
 bar-close = Закрыть
@@ -2679,6 +2682,8 @@ models-button =
         [few] { $count } модели в проекте
        *[many] { $count } моделей в проекте
     }
+models-count = Модели · { $count }
+models-close = Закрыть список моделей
 models-selected = Выбрано: { $count }
 models-picked = выбрано: { $count }
 models-project = · { $name }

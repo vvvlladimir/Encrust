@@ -8,6 +8,7 @@ use crate::settings::{Calculator, Calculators};
 use egui::collapsing_header::CollapsingState;
 use egui::vec2;
 
+use crate::ui::on_phone;
 use crate::ui::theme::layout::settings_compensation::{CLOCK_W, SIZE_W};
 use crate::ui::{
     axis_label, card, group_columns, hint, icon, icon_button, number_row, primary_button,
@@ -141,7 +142,7 @@ pub(super) fn calculator(
     let modal = egui::Modal::new(egui::Id::new("compensation-calculator"))
         .frame(card().inner_margin(theme::PANEL_MARGIN))
         .show(ctx, |ui| {
-            ui.set_width(420.0);
+            ui.set_width(crate::ui::dialog_width(ui.ctx(), 420.0));
             ui.horizontal(|ui| {
                 crate::ui::paragraph(
                     ui,
@@ -283,25 +284,30 @@ fn layer_time(
 ) -> bool {
     hint(ui, &tr!("comp-same-print"));
     ui.add_space(theme::LINE_GAP);
-    egui::Grid::new("layer-time-calculator")
-        .num_columns(4)
-        .spacing(vec2(theme::LINE_GAP, theme::ROW_GAP))
-        .show(ui, |ui| {
-            clock_row(ui, &tr!("comp-predicted"), &mut calculators.predicted);
-            clock_row(ui, &tr!("comp-actual"), &mut calculators.actual);
-            row_label(ui, &tr!("summary-layers"));
-            unit_field(
-                ui,
-                &tr!("summary-layers"),
-                &mut calculators.layers,
-                "",
-                1.0,
-                0.0..=100_000.0,
-                Some(0),
-                CLOCK_W,
-            );
-            ui.end_row();
-        });
+    let rows = |ui: &mut egui::Ui| {
+        clock_row(ui, &tr!("comp-predicted"), &mut calculators.predicted);
+        clock_row(ui, &tr!("comp-actual"), &mut calculators.actual);
+        let name = tr!("summary-layers");
+        row_name(ui, &name);
+        let (layers, range) = (&mut calculators.layers, 0.0..=100_000.0);
+        unit_field(ui, &name, layers, "", 1.0, range, Some(0), CLOCK_W);
+        ui.end_row();
+    };
+    let spacing = vec2(theme::LINE_GAP, theme::ROW_GAP);
+    match on_phone(ui.ctx()) {
+        true => {
+            ui.scope(|ui| {
+                ui.spacing_mut().item_spacing = spacing;
+                ui.horizontal_wrapped(rows);
+            });
+        }
+        false => {
+            egui::Grid::new("layer-time-calculator")
+                .num_columns(4)
+                .spacing(spacing)
+                .show(ui, rows);
+        }
+    }
 
     let found = layer_time_between(
         Calculators::seconds(calculators.predicted),
@@ -348,9 +354,17 @@ fn row_label(ui: &mut egui::Ui, text: &str) {
     );
 }
 
+/// A row's name, on a phone on a line over its boxes.
+fn row_name(ui: &mut egui::Ui, text: &str) {
+    row_label(ui, text);
+    if on_phone(ui.ctx()) {
+        ui.end_row();
+    }
+}
+
 /// Hours, minutes and seconds in three boxes on one grid row.
 fn clock_row(ui: &mut egui::Ui, label: &str, clock: &mut [f32; 3]) {
-    row_label(ui, label);
+    row_name(ui, label);
     for ((part, unit, most), value) in [
         (tr!("comp-hours"), tr!("unit-h"), 99.0),
         (tr!("comp-minutes"), tr!("unit-m"), 59.0),

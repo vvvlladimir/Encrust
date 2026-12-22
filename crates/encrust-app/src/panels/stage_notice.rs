@@ -52,6 +52,9 @@ pub fn ui(ui: &egui::Ui, window: &mut Window, room: Rect, middle: f32) {
     });
 }
 
+/// The room one notice takes over the stage's foot, points.
+pub const ONE_H: f32 = FOOT_RISE + HEIGHT + GAP;
+
 /// Where egui keeps how high the notices stood on the last frame.
 const STACK_H: &str = "stage-notice-stack-h";
 
@@ -59,7 +62,7 @@ const STACK_H: &str = "stage-notice-stack-h";
 /// stood there on the last frame.
 pub fn reserved(ctx: &egui::Context) -> f32 {
     let stood = ctx.data(|data| data.get_temp::<f32>(Id::new(STACK_H)));
-    stood.unwrap_or(0.0).max(FOOT_RISE + HEIGHT + GAP)
+    stood.unwrap_or(0.0).max(ONE_H)
 }
 
 /// Where egui keeps whether a job's card stood on the last frame.

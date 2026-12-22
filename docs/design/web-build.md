@@ -96,6 +96,10 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
   waits on a card at the stage's foot instead of downloading (`web/ready.rs`): the browser
   opens the system's sheet only from inside a press. Its entry stays taken until it is shared
   or put away. A sheet closed keeps the card; a share refused downloads the file.
+- **Edges.** The page pads its top and bottom by the safe area; the sides are the window's
+  (`web/edges.rs`), which reads them off two elements as wide as the insets and hands them to egui.
+  iOS lays an installed app opened on its side out under an empty band as tall as the status bar,
+  which no page can paint into; turning the phone upright and back takes it away.
 - **Storage.** Preferences are the `localStorage` entry `encrust.preferences`, and each of
   the user's profiles one entry under `encrust.profiles/`.
 

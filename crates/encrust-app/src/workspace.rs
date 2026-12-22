@@ -195,6 +195,10 @@ pub struct Narrow {
     pub models: bool,
     /// Whether the inspector was unfolded in the wide window, to stand so in it again.
     pub inspector_before: bool,
+    /// Whether the window is a phone's width, the cards then a sheet over its foot.
+    pub phone: bool,
+    /// Whether that sheet is drawn up tall rather than half the stage.
+    pub tall: bool,
 }
 
 /// How the viewport draws the supports: a view only, never the project or the file.
@@ -239,6 +243,7 @@ impl ViewOptions {
                 self.narrow = Some(Narrow {
                     models: false,
                     inspector_before: self.inspector,
+                    ..Narrow::default()
                 });
                 self.inspector &= tool != Tool::Position;
             }
@@ -248,6 +253,10 @@ impl ViewOptions {
             }
             (Some(narrow), true) => narrow.models &= !self.inspector,
             (None, false) => {}
+        }
+        if let Some(narrow) = &mut self.narrow {
+            narrow.phone = width < theme::PHONE_W;
+            narrow.tall &= self.inspector || narrow.models;
         }
     }
 

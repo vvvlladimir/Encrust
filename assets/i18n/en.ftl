@@ -1017,6 +1017,8 @@ condition-insert = Insert a value
 ## ui/widgets/layout.rs
 
 dialog-close = Close  Esc
+# Tooltip of the arrow in the title row of the Settings, Machine and resin and Keyboard shortcuts windows on a phone: one step back, out of an open form or brand, or to the window's list.
+dialog-back = Back
 
 ## ui/widgets/list.rs
 
@@ -1307,6 +1309,10 @@ chip-layers = { $layer } µm · { $exposure } s
 chip-settings = { $tool }, { $summary }
 find-button = Find
 find-tooltip = Find a tool, an action or a model
+# Tooltip of the button on a phone's top bar that opens the File, Edit and View menus.
+bar-menu = Menu
+# Tooltip of the "⋯" button on a phone's top bar: Redo, Find, Settings, Report a problem.
+bar-more = More
 bar-source = Source
 bar-source-tooltip = Encrust is free software under the AGPL-3.0; this is the code it runs
 bar-close = Close
@@ -2663,6 +2669,10 @@ models-button = { $count ->
     [one] { $count } model in the project
    *[other] { $count } models in the project
 }
+# The button on a phone that opens the list of models; counts the models of every plate.
+models-count = Models · { $count }
+# Tooltip of the cross that closes that list on a phone; the models stay in the project.
+models-close = Close the model list
 models-selected = { $count } selected
 models-picked = { $count } picked
 models-project = · { $name }
