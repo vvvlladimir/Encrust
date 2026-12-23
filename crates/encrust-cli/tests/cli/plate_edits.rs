@@ -372,3 +372,42 @@ fn an_orient_naming_the_users_own_printer_and_resin_is_proved_as_the_flag_proves
         stderr(&output)
     );
 }
+
+#[test]
+fn a_project_written_for_a_printer_keeps_its_format_and_what_its_slices_leave_out() {
+    let model = write_box_stl("project-format", 20.0, 12, 0);
+    let written = |printer: &str, from: &Path, extra: &[&str]| {
+        let out = output_file(&format!("project-format-{printer}.encrust"));
+        let resin = test_resin();
+        let mut args = vec![
+            from.to_str().expect("a UTF-8 path"),
+            "--printer",
+            printer,
+            "--material",
+            resin.to_str().expect("a UTF-8 path"),
+            "--project-out",
+            out.to_str().expect("a UTF-8 path"),
+        ];
+        args.extend_from_slice(extra);
+        let output = estimate(&args);
+        assert!(output.status.success(), "{}", stderr(&output));
+        let slicing = load(&out).expect("the project reads back").manifest.slicing;
+        (out, slicing)
+    };
+    let states = |id: &str| {
+        let catalogue = printer_profiles::Catalogue::bundled().expect("the catalogue reads");
+        catalogue.printer(id).expect("it is shipped").profile.output
+    };
+
+    let first = "anycubic-photon-mono-4-ultra";
+    let flags = ["--center", "--remove-islands", "--hanging-passes", "2"];
+    let (project, slicing) = written(first, &model, &flags);
+    assert_eq!(slicing.format, states(first));
+    assert_ne!(slicing.format, Default::default(), "not the default format");
+    assert!(slicing.remove_islands);
+    assert_eq!(slicing.hanging_passes, 2);
+
+    let other = "elegoo-saturn-4-ultra";
+    let (_, moved) = written(other, &project, &[]);
+    assert_eq!(moved.format, states(other), "moved to another printer");
+}

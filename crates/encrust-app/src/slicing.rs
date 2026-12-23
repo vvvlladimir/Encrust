@@ -205,10 +205,10 @@ impl Slicing {
     /// A new printer. The resin in hand stays only where it is set up on it, and gives way
     /// to the first that is, or to none: another light engine's exposure is no calibration.
     pub fn set_printer(&mut self, printer: PrinterProfile, id: Option<String>) {
-        let output = printer.output.into();
+        let format = SlicedFormat::stated_by(&printer);
         self.printer = Some(printer);
         self.printer_id = id;
-        self.set_format(output);
+        self.format = format;
         self.adopt_default_resin();
         self.retune();
     }

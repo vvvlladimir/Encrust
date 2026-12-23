@@ -153,6 +153,12 @@ impl SlicedFormat {
         }
     }
 
+    /// The format `printer` is sliced into: what its profile states, or the default where the
+    /// machine cannot be written into that.
+    pub fn stated_by(printer: &PrinterProfile) -> Self {
+        Self::from(printer.output).or_default_for(printer)
+    }
+
     /// The revision a `.ctb` output is written at. Every other choice still has to name
     /// one, because a caller can put a `.ctb` name under it.
     pub fn ctb_version(self) -> CtbVersion {

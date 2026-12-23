@@ -5,7 +5,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use core_edit::ObjectId;
-use core_engine::project::Project;
+use core_engine::project::{Project, SlicingState};
 
 use super::document::{Seed, Staging};
 use super::joint::CutReports;
@@ -126,6 +126,12 @@ pub(crate) fn named_on_plate(
     let printer = named_printer.or(was_printer).map(str::to_owned);
     let mut changed = manifest.machine_of(plate) != (printer.as_deref(), resin.as_deref());
     if changed {
+        if plate == manifest.active_plate
+            && let Some(id) = printer.as_deref().filter(|id| Some(*id) != was_printer)
+        {
+            let catalogue = crate::profiles::catalogue()?;
+            manifest.slicing.format = SlicingState::on(&catalogue.printer(id)?.profile).format;
+        }
         manifest.set_machine(plate, printer, resin);
     }
     if job.edits.machine_on_every_plate {

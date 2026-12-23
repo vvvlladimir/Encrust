@@ -9,7 +9,7 @@ use anyhow::Result;
 use core_document::{Applied, ApplyError, Document, apply, standing_meshes};
 use core_edit::{CutLine, Edit, ObjectId, PartsPrecision};
 use core_engine::project::{
-    AutoSizing, Group, Manifest, ObjectState, Project, SupportState, english_title,
+    AutoSizing, Group, Manifest, ObjectState, Project, SlicingState, SupportState, english_title,
 };
 use core_engine::{Model, SupportPlan};
 use core_geometry::{
@@ -54,7 +54,7 @@ impl Staging {
     pub(super) fn of(
         pieces: Vec<Vec<Mesh>>,
         found: &[Found],
-        (entries, named): (&[(PathBuf, Shaping)], Named),
+        (entries, named, slicing): (&[(PathBuf, Shaping)], Named, SlicingState),
         kept: Seed,
     ) -> Self {
         // The first entry's profile ends in hand, every other's a group of the plate.
@@ -70,6 +70,7 @@ impl Staging {
             }
         }
         let mut manifest = Manifest::new(named.0, named.1);
+        manifest.slicing = slicing;
         for plan in held {
             hold(&mut manifest.supports, plan);
         }
