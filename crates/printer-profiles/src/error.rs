@@ -46,10 +46,10 @@ pub enum ProfileError {
         source: toml::ser::Error,
     },
 
-    #[error("{field} must be greater than zero, got {value}")]
+    #[error("{field} must be a number greater than zero, got {value}")]
     NonPositive { field: &'static str, value: f32 },
 
-    #[error("{field} cannot be negative, got {value}")]
+    #[error("{field} must be a number, zero or more, got {value}")]
     Negative { field: &'static str, value: f32 },
 
     #[error("the plate inset leaves nothing of the plate to stand a model on")]

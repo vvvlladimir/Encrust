@@ -2,6 +2,7 @@ use anyhow::{Result, bail};
 use core_geometry::{Scalar, Vec3};
 
 use crate::hollowing::polyline;
+use crate::numbers::finite;
 
 /// Where the wall stays solid, as the window's Keep solid clicks put it (ADR 0396).
 #[derive(Debug, Clone, Default, clap::Args)]
@@ -13,11 +14,11 @@ pub struct KeepSolidArgs {
 
     /// How far each blocker reaches past the wall into the cavity, millimetres; without it
     /// each fills the model where it lands.
-    #[arg(long = "keep-solid-size", value_name = "MM")]
+    #[arg(long = "keep-solid-size", value_name = "MM", value_parser = finite)]
     pub reach_mm: Option<Scalar>,
 
     /// Keep the wall solid wherever the model is thinner than this many millimetres.
-    #[arg(long = "keep-solid-under", value_name = "MM")]
+    #[arg(long = "keep-solid-under", value_name = "MM", value_parser = finite)]
     pub under_mm: Option<Scalar>,
 }
 

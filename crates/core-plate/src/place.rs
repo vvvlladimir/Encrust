@@ -1,7 +1,7 @@
 //! Placing a few models on a plate others already hold, those others left where they stand
 //! (ADR 0488).
 
-use core_geometry::{Scalar, Transform, Vec2};
+use core_geometry::{FastMap, Scalar, Transform, Vec2};
 
 use crate::arrange::{ArrangeSettings, Arranged, Placed, PlateArea};
 use crate::aside::set_aside;
@@ -80,9 +80,10 @@ pub(crate) fn place_within(
     let mut order: Vec<usize> = (0..moving.len()).collect();
     order.sort_by_key(|index| std::cmp::Reverse(moving[*index].area_cells()));
     let mut arranged = Arranged::default();
+    let mut searched = Searched::default();
     for index in order {
         let footprint = moving[index];
-        let Some((at, offset_mm)) = spot_for(&plate, footprint, &grid) else {
+        let Some((at, offset_mm)) = spot_for(&plate, footprint, &grid, &mut searched) else {
             arranged.left_out.push(index);
             continue;
         };
@@ -119,17 +120,49 @@ pub(crate) fn all_clear(
     })
 }
 
+/// What the searches for one shape found taken. The plate only fills up, so a cell a shape could
+/// not take stays so, and a grid of copies is searched for as one model, not once a copy.
+#[derive(Default)]
+struct Searched<'a> {
+    shape: Option<&'a Footprint>,
+    /// The squared distance, cells, under which nothing is free of the start and margin named.
+    taken_within: FastMap<((isize, isize), usize), isize>,
+    no_room: bool,
+}
+
+impl<'a> Searched<'a> {
+    /// Forgets the shape before, unless `part` covers the same cells.
+    fn turn_to(&mut self, part: &'a Footprint) {
+        if !self.shape.is_some_and(|shape| shape.covers_as(part)) {
+            *self = Self {
+                shape: Some(part),
+                ..Self::default()
+            };
+        }
+    }
+}
+
 /// The corner cell `part` takes on `plate`, and how far it moves to get there: where it is if
 /// clear, else the free cell nearest, inside the margin where there is one.
-fn spot_for(plate: &Occupied, part: &Footprint, grid: &Grid) -> Option<((isize, isize), Vec2)> {
+fn spot_for<'a>(
+    plate: &Occupied,
+    part: &'a Footprint,
+    grid: &Grid,
+    searched: &mut Searched<'a>,
+) -> Option<((isize, isize), Vec2)> {
     let wanted = grid.cell_of(part.corner_mm);
     if !plate.hits(part, wanted.0, wanted.1) {
         // Within half a cell of where it is, which the clearance covers: it stays.
         return Some((wanted, Vec2::ZERO));
     }
-    (nearest_free(plate, part, grid, wanted, grid.margin))
-        .or_else(|| nearest_free(plate, part, grid, wanted, 0))
-        .map(|at| (at, grid.corner_of(at) - part.corner_mm))
+    searched.turn_to(part);
+    if searched.no_room {
+        return None;
+    }
+    let at = (nearest_free(plate, part, grid, (wanted, grid.margin), searched))
+        .or_else(|| nearest_free(plate, part, grid, (wanted, 0), searched));
+    searched.no_room = at.is_none();
+    at.map(|at| (at, grid.corner_of(at) - part.corner_mm))
 }
 
 /// The free corner cell for `part` nearest `wanted` brought inside, `margin` cells in from the
@@ -138,22 +171,27 @@ fn nearest_free(
     plate: &Occupied,
     part: &Footprint,
     grid: &Grid,
-    wanted: (isize, isize),
-    margin: usize,
+    (wanted, margin): ((isize, isize), usize),
+    searched: &mut Searched<'_>,
 ) -> Option<(isize, isize)> {
     let (low, high) = grid.corners_for(part, margin)?;
     let start = (wanted.0.clamp(low.0, high.0), wanted.1.clamp(low.1, high.1));
     let reach = (high.0 - low.0).max(high.1 - low.1);
+    let within = (
+        (low.0 - start.0, low.1 - start.1),
+        (high.0 - start.0, high.1 - start.1),
+    );
+    let known = searched.taken_within.get(&(start, margin)).copied();
+    let taken_within = known.unwrap_or(0);
     let mut best: Option<((isize, isize), isize)> = None;
-    for r in 0..=reach {
+    for r in first_ring(taken_within, within)..=reach {
         if best.is_some_and(|(_, d2)| d2 <= r * r) {
             break;
         }
-        for (dx, dy) in ring(r) {
+        for (dx, dy) in ring(r, within) {
+            let d2 = dx * dx + dy * dy;
             let at = (start.0 + dx, start.1 + dy);
-            let inside = (low.0..=high.0).contains(&at.0) && (low.1..=high.1).contains(&at.1);
-            let d2 = (at.0 - start.0).pow(2) + (at.1 - start.1).pow(2);
-            if inside
+            if d2 >= taken_within
                 && best.is_none_or(|(_, best_d2)| d2 < best_d2)
                 && !plate.hits(part, at.0, at.1)
             {
@@ -161,17 +199,36 @@ fn nearest_free(
             }
         }
     }
+    let taken_within = best.map_or(isize::MAX, |(_, d2)| d2);
+    searched.taken_within.insert((start, margin), taken_within);
     best.map(|(at, _)| at)
 }
 
-/// The offsets on the square ring of Chebyshev radius `r` about a cell.
-fn ring(r: isize) -> Box<dyn Iterator<Item = (isize, isize)>> {
-    if r == 0 {
-        return Box::new(std::iter::once((0, 0)));
+/// The first ring to hold a cell inside the box `low` to `high` as far as `d2`, squared. Rings
+/// past the box's short side `s` keep only cells on its long one, `r^2 + s^2` away at most.
+fn first_ring(d2: isize, (low, high): ((isize, isize), (isize, isize))) -> isize {
+    let short = (-low.0).max(high.0).min((-low.1).max(high.1));
+    let corner = short * short;
+    if d2 <= 2 * corner {
+        (d2 / 2).isqrt()
+    } else {
+        (d2 - corner).isqrt()
     }
-    let rows = (-r..=r).flat_map(move |dx| [(dx, -r), (dx, r)]);
-    let sides = (-r + 1..r).flat_map(move |dy| [(-r, dy), (r, dy)]);
-    Box::new(rows.chain(sides))
+}
+
+/// The offsets on the square ring of Chebyshev radius `r` about a cell that lie in the box
+/// `low` to `high`, which holds the cell itself.
+fn ring(
+    r: isize,
+    (low, high): ((isize, isize), (isize, isize)),
+) -> impl Iterator<Item = (isize, isize)> {
+    let rows = [-r, r].map(|dy| (low.1..=high.1).contains(&dy));
+    let sides = [-r, r].map(|dx| (low.0..=high.0).contains(&dx));
+    let along_rows = ((-r).max(low.0)..=r.min(high.0))
+        .flat_map(move |dx| [(rows[0], (dx, -r)), (rows[1] && r > 0, (dx, r))]);
+    let along_sides = ((1 - r).max(low.1)..=(r - 1).min(high.1))
+        .flat_map(move |dy| [(sides[0], (-r, dy)), (sides[1], (r, dy))]);
+    (along_rows.chain(along_sides)).filter_map(|(inside, at)| inside.then_some(at))
 }
 
 /// The cells placing works in: the usable area, with a border of blocked cells round it wide

@@ -10,6 +10,7 @@ use core_plate::PlateFit;
 use printer_profiles::PrinterProfile;
 
 use crate::edits::describe as describe_edits;
+use crate::numbers::finite;
 use crate::stats::MeshStats;
 
 /// Whether the model fits the machine it is meant for, and whether it stands inside it.
@@ -354,15 +355,9 @@ pub(crate) fn describe_fit(check: &FitCheck) -> String {
 /// Parses `1.5` as uniform and `1,2,3` as per-axis.
 pub fn parse_vec3(text: &str, uniform: bool) -> Result<Vec3, String> {
     let parts: Vec<&str> = text.split(',').map(str::trim).collect();
-    let parse = |value: &str| {
-        value
-            .parse::<Scalar>()
-            .map_err(|_| format!("{value:?} is not a number"))
-    };
-
     match parts.as_slice() {
-        [single] if uniform => Ok(Vec3::splat(parse(single)?)),
-        [x, y, z] => Ok(Vec3::new(parse(x)?, parse(y)?, parse(z)?)),
+        [single] if uniform => Ok(Vec3::splat(finite(single)?)),
+        [x, y, z] => Ok(Vec3::new(finite(x)?, finite(y)?, finite(z)?)),
         _ if uniform => Err("expected one number or three separated by commas".to_owned()),
         _ => Err("expected three numbers separated by commas".to_owned()),
     }
@@ -384,12 +379,7 @@ pub fn parse_exposure_band(text: &str) -> Result<ExposureRange, String> {
     let [from, to, exposure] = parts.as_slice() else {
         return Err("expected FROM:TO:SECONDS".to_owned());
     };
-    let parse = |value: &str| {
-        value
-            .parse::<f32>()
-            .map_err(|_| format!("{value:?} is not a number"))
-    };
-    let range = ExposureRange::new(parse(from)?, parse(to)?, parse(exposure)?);
+    let range = ExposureRange::new(finite(from)?, finite(to)?, finite(exposure)?);
     if range.to_mm <= range.from_mm {
         return Err(format!(
             "a band from {} mm to {} mm holds no layers",

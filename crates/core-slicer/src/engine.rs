@@ -3,6 +3,7 @@ use rayon::prelude::*;
 
 use crate::bins::ZBins;
 use crate::plane::{self, Crossing};
+use crate::settings::check_stack;
 use crate::stitch::{Stitched, stitch};
 use crate::{Layer, SliceError, SliceSettings, Sliced};
 
@@ -15,7 +16,7 @@ pub trait SliceEngine {
     fn slice_at(&self, mesh: &Mesh, heights: &[Scalar]) -> Result<Sliced, SliceError>;
 }
 
-/// Every plane `mesh` will be ssliced at, without slicing any of them. Hand chunks to
+/// Every plane `mesh` will be sliced at, without slicing any of them. Hand chunks to
 /// [`SliceEngine::slice_at`] so no more than one chunk's contours are held.
 pub fn layer_heights(mesh: &Mesh, settings: &SliceSettings) -> Result<Vec<Scalar>, SliceError> {
     layer_heights_under(mesh, settings, Scalar::INFINITY)
@@ -28,10 +29,9 @@ pub fn layer_heights_under(
     settings: &SliceSettings,
     ceiling_mm: Scalar,
 ) -> Result<Vec<Scalar>, SliceError> {
-    if settings.layer_height <= 0.0 {
-        return Err(SliceError::NonPositiveLayerHeight(settings.layer_height));
-    }
+    check_stack(settings.layer_height, 0.0)?;
     let (z_min, z_max) = on_the_plate(mesh, ceiling_mm)?;
+    check_stack(settings.layer_height, z_max - z_min)?;
     Ok(settings.plane_heights(z_min, z_max))
 }
 
@@ -64,9 +64,6 @@ pub struct PlaneSliceEngine;
 
 impl SliceEngine for PlaneSliceEngine {
     fn slice(&self, mesh: &Mesh, settings: &SliceSettings) -> Result<Sliced, SliceError> {
-        if settings.layer_height <= 0.0 {
-            return Err(SliceError::NonPositiveLayerHeight(settings.layer_height));
-        }
         self.slice_at(mesh, &layer_heights(mesh, settings)?)
     }
 
@@ -178,14 +175,38 @@ mod tests {
     }
 
     #[test]
-    fn zero_layer_height_is_rejected() {
+    fn a_layer_height_not_above_zero_or_no_number_is_rejected() {
+        for layer_height in [0.0, -0.05, Scalar::NAN, Scalar::INFINITY] {
+            let settings = SliceSettings {
+                layer_height,
+                ..SliceSettings::default()
+            };
+            let err = PlaneSliceEngine
+                .slice(&wedge(), &settings)
+                .expect_err("such a layer height cannot be sliced");
+            assert!(
+                matches!(err, SliceError::NonPositiveLayerHeight(_)),
+                "{layer_height}: {err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_stack_of_more_layers_than_any_printer_prints_is_refused_unbuilt() {
         let settings = SliceSettings {
-            layer_height: 0.0,
+            layer_height: 1e-7,
             ..SliceSettings::default()
         };
-        let err = PlaneSliceEngine
-            .slice(&wedge(), &settings)
-            .expect_err("a zero layer height cannot be sliced");
-        assert!(matches!(err, SliceError::NonPositiveLayerHeight(_)));
+        let err = layer_heights(&wedge(), &settings).expect_err("millions of layers");
+        assert!(
+            matches!(
+                err,
+                SliceError::TooManyLayers {
+                    max: crate::MAX_LAYERS,
+                    ..
+                }
+            ),
+            "{err:?}"
+        );
     }
 }

@@ -12,6 +12,8 @@ pub use format_chitu::{CbddlpFlavour, CtbVersion};
 pub use format_creality::CxdlpVersion;
 pub use format_sl1::Sl1Flavour;
 
+use crate::read::SLICED_EXTENSIONS;
+
 /// A sliced-file format, and for `.ctb` the revision of it. What a front end offers and the writer
 /// is chosen by; the output name has the last word (ADR 0047).
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -108,6 +110,12 @@ impl SlicedFormat {
                     .map(|flavour| Self::Anycubic(flavour, flavour.newest_version()))
             })
             .or_else(|| PwszFlavour::of_extension(&extension).map(Self::Pwsz))
+    }
+
+    /// Every extension [`of`](Self::of) takes for a container it writes.
+    pub fn extensions() -> impl Iterator<Item = &'static str> {
+        (SLICED_EXTENSIONS.into_iter())
+            .filter(|name| Self::of(Path::new(&format!("a.{name}")), CtbVersion::V5).is_some())
     }
 
     /// This format at the revision `stated` names, where both name the same container. An output

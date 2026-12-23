@@ -85,6 +85,27 @@ pub fn write_to(
     sink: &mut dyn ReadWriteSeek,
     observer: &mut dyn Observer,
 ) -> Result<Option<Written>, PipelineError> {
+    let written = write_unjudged(request, sink, observer)?;
+    if let Some(written) = &written {
+        refuse_blank(&written.measured)?;
+    }
+    Ok(written)
+}
+
+/// Refuses a stack that cures nothing: a file of blank layers looks printable and is not.
+pub fn refuse_blank(measured: &Measured) -> Result<(), PipelineError> {
+    if measured.volume_mm3() > 0.0 {
+        Ok(())
+    } else {
+        Err(PipelineError::Blank)
+    }
+}
+
+fn write_unjudged(
+    request: &Writing<'_>,
+    sink: &mut dyn ReadWriteSeek,
+    observer: &mut dyn Observer,
+) -> Result<Option<Written>, PipelineError> {
     let destination = Destination {
         format: request.format,
         name: request.name,
@@ -243,19 +264,22 @@ pub fn write(
     observer: &mut dyn Observer,
 ) -> Result<Option<Written>, PipelineError> {
     write_aside(request, path, observer)?
-        .map(|(written, file)| keep(file, path).map(|()| written))
+        .map(|(written, file)| {
+            refuse_blank(&written.measured)?;
+            keep(file, path).map(|()| written)
+        })
         .transpose()
 }
 
 /// The same with the file left aside, for a caller that judges what was written before it
-/// takes the place of what stands at `path`.
+/// takes the place of what stands at `path`; [`refuse_blank`] is that caller's to ask.
 pub fn write_aside(
     request: &Writing<'_>,
     path: &Path,
     observer: &mut dyn Observer,
 ) -> Result<Option<(Written, NewFile)>, PipelineError> {
     let mut file = new_file(path)?;
-    let written = write_to(request, file.sink(), observer)?;
+    let written = write_unjudged(request, file.sink(), observer)?;
     Ok(written.map(|written| (written, file)))
 }
 

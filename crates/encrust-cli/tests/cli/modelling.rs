@@ -8,6 +8,16 @@ use crate::support::*;
 
 /// Slices `models` at 1 mm into a PNG stack with whatever flags follow.
 pub(crate) fn shaped(name: &str, models: &[&Path], extra: &[&str]) -> (Output, PathBuf) {
+    shaped_on(&test_panel(), name, models, extra)
+}
+
+/// The same on `panel`.
+pub(crate) fn shaped_on(
+    panel: &Path,
+    name: &str,
+    models: &[&Path],
+    extra: &[&str],
+) -> (Output, PathBuf) {
     let out = output_dir(name);
     let mut args: Vec<String> = models
         .iter()
@@ -16,7 +26,7 @@ pub(crate) fn shaped(name: &str, models: &[&Path], extra: &[&str]) -> (Output, P
     args.extend(
         [
             "--profile",
-            test_panel().to_str().unwrap(),
+            panel.to_str().unwrap(),
             "--layer-height",
             "1",
             "-o",
@@ -103,7 +113,7 @@ fn a_joint_size_that_is_no_size_is_refused() {
         ],
     );
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("above nought"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("above zero"));
 }
 
 #[test]

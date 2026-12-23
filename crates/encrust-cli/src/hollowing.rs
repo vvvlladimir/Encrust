@@ -9,6 +9,7 @@ use core_volume::{
 };
 
 use crate::keep_solid::KeepSolidArgs;
+use crate::numbers::finite;
 
 mod asked;
 mod auto;
@@ -56,7 +57,7 @@ impl From<Pattern> for InfillPattern {
 #[command(next_help_heading = "Hollowing")]
 pub struct HollowArgs {
     /// Hollow the model, leaving a wall this many millimetres thick.
-    #[arg(long = "hollow", value_name = "MM")]
+    #[arg(long = "hollow", value_name = "MM", value_parser = finite)]
     pub thickness_mm: Option<Scalar>,
 
     /// Which surface the wall is measured from.
@@ -73,15 +74,15 @@ pub struct HollowArgs {
 
     /// Across one infill cell, millimetres: a hexagon's corners for a hive, a square's
     /// side for a grid, the cube's edge for a scaffold.
-    #[arg(long = "infill-cell", value_name = "MM")]
+    #[arg(long = "infill-cell", value_name = "MM", value_parser = finite)]
     pub cell_mm: Option<Scalar>,
 
     /// How much of the cavity the lattice fills, 0 to 1; its walls or struts follow.
-    #[arg(long = "infill-density", value_name = "0..1")]
+    #[arg(long = "infill-density", value_name = "0..1", value_parser = finite)]
     pub density: Option<Scalar>,
 
     /// Diameter of the drain holes, millimetres.
-    #[arg(long = "drain", value_name = "MM", default_value_t = HoleSize::default().diameter_mm)]
+    #[arg(long = "drain", value_name = "MM", default_value_t = HoleSize::default().diameter_mm, value_parser = finite)]
     pub drain_mm: Scalar,
 
     /// Drill a drain hole into the surface nearest this point, plate mm from the front left corner
@@ -96,11 +97,11 @@ pub struct HollowArgs {
     pub no_vent: bool,
 
     /// How far past the surface a drain hole reaches, millimetres.
-    #[arg(long = "drain-depth", value_name = "MM", default_value_t = HoleSize::default().depth_mm)]
+    #[arg(long = "drain-depth", value_name = "MM", default_value_t = HoleSize::default().depth_mm, value_parser = finite)]
     pub drain_depth_mm: Scalar,
 
     /// Diameter of a hole's far end as a fraction of its mouth: 1 is a cylinder.
-    #[arg(long = "drain-taper", value_name = "0..1", default_value_t = HoleSize::default().taper)]
+    #[arg(long = "drain-taper", value_name = "0..1", default_value_t = HoleSize::default().taper, value_parser = finite)]
     pub drain_taper: Scalar,
 
     /// Cut the drain holes and channels as polygons of this many sides, their corners on the
@@ -114,7 +115,7 @@ pub struct HollowArgs {
         value_name = "DEG",
         default_value_t = 0.0,
         allow_hyphen_values = true
-    )]
+    , value_parser = finite)]
     pub drain_turn_deg: Scalar,
 
     /// Drill the drain holes into the model before it is hollowed: the cavity keeps a wall
@@ -133,7 +134,7 @@ pub struct HollowArgs {
 
     /// How much narrower than its hole a plug is drawn, millimetres a side. A resin whose
     /// tolerance compensation is off takes its hole and outer offsets off this too.
-    #[arg(long = "plug-gap", value_name = "MM", default_value_t = PLUG_GAP_MM)]
+    #[arg(long = "plug-gap", value_name = "MM", default_value_t = PLUG_GAP_MM, value_parser = finite)]
     pub plug_gap_mm: Scalar,
 
     /// Dig a drainage channel along a polyline of points, `x,y,z:x,y,z:...`, in the same
@@ -142,7 +143,7 @@ pub struct HollowArgs {
     pub channels: Vec<Vec<Vec3>>,
 
     /// Diameter of the drainage channels, millimetres.
-    #[arg(long = "channel-size", value_name = "MM", default_value_t = CHANNEL_DIAMETER_MM)]
+    #[arg(long = "channel-size", value_name = "MM", default_value_t = CHANNEL_DIAMETER_MM, value_parser = finite)]
     pub channel_mm: Scalar,
 
     #[command(flatten)]
@@ -151,14 +152,7 @@ pub struct HollowArgs {
 
 /// One `x,y,z` point of the command line, in plate millimetres.
 pub(crate) fn point(text: &str) -> Result<Vec3, String> {
-    let numbers: Vec<Scalar> = text
-        .split(',')
-        .map(|part| {
-            part.trim()
-                .parse::<Scalar>()
-                .map_err(|error| error.to_string())
-        })
-        .collect::<Result<_, _>>()?;
+    let numbers: Vec<Scalar> = text.split(',').map(finite).collect::<Result<_, _>>()?;
     match numbers[..] {
         [x, y, z] => Ok(Vec3::new(x, y, z)),
         _ => Err(format!("a point is three numbers, got {text:?}")),

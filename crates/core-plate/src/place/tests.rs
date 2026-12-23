@@ -155,3 +155,67 @@ fn one_with_no_room_is_set_aside_clear_of_what_was_set_aside_before() {
         "past the plate, clear of the box aside, got {min}"
     );
 }
+
+#[test]
+fn copies_past_what_the_plate_holds_are_left_out_whatever_their_number() {
+    let one = box_at(0.0, 0.0, 30.0);
+    let copies = vec![one; 400];
+    let placed = place_among(&[], &copies, &ArrangeSettings::default());
+    // 150 x 80 mm holds 4 x 2 boxes of 30 mm with the clearance and the margin round them.
+    assert_eq!(placed.placed.len(), 8, "{:?}", placed.placed);
+    assert_eq!(placed.left_out.len(), 392);
+}
+
+#[test]
+fn a_smaller_model_still_finds_room_where_a_larger_one_found_none() {
+    let placed = place_among(
+        &[box_at(0.0, 0.0, 75.0)],
+        &[box_at(0.0, 0.0, 78.0), box_at(0.0, 0.0, 10.0)],
+        &ArrangeSettings::default(),
+    );
+    assert_eq!(placed.left_out, [0]);
+    assert_eq!(placed.placed.len(), 1);
+}
+
+/// The search as it is meant, every ring whole and nothing remembered.
+fn nearest_by_every_cell(
+    plate: &Occupied,
+    part: &Footprint,
+    grid: &Grid,
+    wanted: (isize, isize),
+) -> Option<isize> {
+    let (low, high) = grid.corners_for(part, 0)?;
+    let start = (wanted.0.clamp(low.0, high.0), wanted.1.clamp(low.1, high.1));
+    (low.0..=high.0)
+        .flat_map(|x| (low.1..=high.1).map(move |y| (x, y)))
+        .filter(|at| !plate.hits(part, at.0, at.1))
+        .map(|at| (at.0 - start.0).pow(2) + (at.1 - start.1).pow(2))
+        .min()
+}
+
+#[test]
+fn what_is_remembered_between_copies_never_hides_a_nearer_place() {
+    for area in [plate(), PlateArea::whole(Vec2::new(300.0, 26.0))] {
+        copies_go_nearest(area);
+    }
+}
+
+fn copies_go_nearest(area: PlateArea) {
+    let settings = ArrangeSettings::default();
+    let grid = Grid::over(&[], area, &settings).expect("the plate has cells");
+    let mut laid = grid.occupied();
+    let mut searched = Searched::default();
+    let shape = box_at(0.0, 0.0, 9.0);
+    for turn in 0..60 {
+        let wanted = [(20, 20), (90, 40), (149, 5)][turn % 3];
+        let nearest = nearest_by_every_cell(&laid, &shape, &grid, wanted);
+        let found = nearest_free(&laid, &shape, &grid, (wanted, 0), &mut searched);
+        let (low, high) = grid.corners_for(&shape, 0).expect("it fits the plate");
+        let start = (wanted.0.clamp(low.0, high.0), wanted.1.clamp(low.1, high.1));
+        let away = found.map(|at| (at.0 - start.0).pow(2) + (at.1 - start.1).pow(2));
+        assert_eq!(away, nearest, "copy {turn} from {wanted:?}");
+        if let Some(at) = found {
+            grid.paint(&mut laid, &shape, at);
+        }
+    }
+}

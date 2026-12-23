@@ -69,10 +69,12 @@ whole: a run that fails, is stopped, or ends in code 3 under `--strict` leaves w
 there as it was. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files
 are; anything else in it stays. `export` and `--recipe-out` refuse a file the plate is read
 from, and `--project-out` any name but an `.encrust`. The report still names every defect
-`--strict` found.
+`--strict` found. A stack that would cure nothing, its model wholly off the plate, is refused
+with code 1 rather than written, as is one of more than 100 000 layers.
 
 A number typed after a flag may be negative — `--rotate -90,0,0`, `--relief -0.5`,
 `--drain-at -5,0,0` — and `--rotate=-90,0,0` is the same thing.
+`nan` and `inf` are no numbers, and an exposure or a lift or retract speed is above zero.
 
 On a terminal `slice` draws a bar over the layers on stderr, and `batch` one over the
 models; `--no-progress`, `--quiet` and `--json` turn it off. The first Ctrl-C stops the run

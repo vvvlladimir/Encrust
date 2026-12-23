@@ -9,7 +9,7 @@ use core_analysis::Measured;
 use core_engine::{Cutting, bake, cut};
 use core_geometry::{Mesh, Scalar, weld};
 use core_mesh_io::{Loaded, loader_for_extension};
-use core_pipeline::{NewFile, PanelOverrides, Tolerance, raster_settings};
+use core_pipeline::{NewFile, PanelOverrides, Tolerance, raster_settings, refuse_blank};
 use core_slicer::{AdaptiveSettings, Solid, Windows};
 use printer_profiles::{Compensation, EdgeSmoothing, MaterialProfile, PrinterProfile};
 
@@ -185,6 +185,9 @@ pub fn slice_staged(
             && raster.as_ref().is_none_or(RasterReport::is_clean));
     let written = aside.is_some();
     if let Some(aside) = aside.filter(|_| !refused) {
+        if let Some(raster) = &raster {
+            refuse_blank(&raster.measured)?;
+        }
         aside
             .keep()
             .with_context(|| format!("cannot write {}", output.display()))?;

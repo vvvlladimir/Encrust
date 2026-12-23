@@ -9,6 +9,7 @@ use crate::batch::{ModelReport, PlateReport};
 use crate::commands::GlobalArgs;
 use crate::exit::{Exit, Stop};
 use crate::pipeline::{Outcome, Watch, slice_staged};
+use crate::sliced_file::refuse_unknown_container;
 use crate::stage::Staged;
 use crate::{json, plate_file, project, recipe, stage};
 
@@ -113,6 +114,9 @@ impl SliceCommand {
     pub fn run(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         self.job.profile.refuse_standard_machine()?;
         self.plate.check()?;
+        if let Some(output) = &self.output {
+            refuse_unknown_container(output)?;
+        }
         if self.all_plates {
             return self.run_every_plate(global, stop);
         }

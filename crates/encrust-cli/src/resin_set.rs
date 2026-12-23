@@ -3,16 +3,18 @@
 
 use printer_profiles::{MaterialProfile, Rests, WaitMode};
 
+use crate::numbers::{not_negative, positive};
+
 /// Print settings typed for this run, each absent one the resin's.
 #[derive(Debug, Clone, Default, clap::Args)]
 #[command(next_help_heading = "Exposure and motion")]
 pub struct ResinSet {
     /// Seconds each layer above the bottom ones is lit.
-    #[arg(long, value_name = "S", value_parser = not_negative)]
+    #[arg(long, value_name = "S", value_parser = positive)]
     pub exposure: Option<f32>,
 
     /// Seconds each bottom layer is lit.
-    #[arg(long, value_name = "S", value_parser = not_negative)]
+    #[arg(long, value_name = "S", value_parser = positive)]
     pub bottom_exposure: Option<f32>,
 
     /// How many layers count as bottom layers.
@@ -32,11 +34,11 @@ pub struct ResinSet {
     pub lift_distance: Option<f32>,
 
     /// How fast it lifts, millimetres a minute.
-    #[arg(long, value_name = "MM/MIN", value_parser = not_negative)]
+    #[arg(long, value_name = "MM/MIN", value_parser = positive)]
     pub lift_speed: Option<f32>,
 
     /// How fast it comes back down, millimetres a minute.
-    #[arg(long, value_name = "MM/MIN", value_parser = not_negative)]
+    #[arg(long, value_name = "MM/MIN", value_parser = positive)]
     pub retract_speed: Option<f32>,
 
     /// Seconds the printer rests before each lift; any wait makes it rest rather than hold
@@ -115,14 +117,6 @@ impl ResinSet {
             *waits = waits.with_bottom(Rests::from_s(rests));
         }
     }
-}
-
-/// A time, distance or speed: finite and not below nought.
-fn not_negative(text: &str) -> Result<f32, String> {
-    let value: f32 = text.trim().parse().map_err(|error| format!("{error}"))?;
-    (value.is_finite() && value >= 0.0)
-        .then_some(value)
-        .ok_or_else(|| format!("not below nought, got {text:?}"))
 }
 
 #[cfg(test)]

@@ -11,6 +11,7 @@ use core_volume::PartSettings;
 
 use crate::hollowing::point;
 use crate::joint_args::{Joint, JointArgs};
+use crate::numbers::finite;
 
 /// How `--combine` joins the models.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
@@ -73,11 +74,11 @@ pub struct ModelArgs {
     pub label_at: Option<Vec3>,
 
     /// How tall the label's capitals stand, millimetres.
-    #[arg(long, value_name = "MM", default_value_t = LETTER_HEIGHT_MM, requires = "label")]
+    #[arg(long, value_name = "MM", default_value_t = LETTER_HEIGHT_MM, requires = "label", value_parser = finite)]
     pub label_height: Scalar,
 
     /// How far the letters stand out of the surface, or into it, millimetres.
-    #[arg(long, value_name = "MM", default_value_t = LABEL_DEPTH_MM, requires = "label")]
+    #[arg(long, value_name = "MM", default_value_t = LABEL_DEPTH_MM, requires = "label", value_parser = finite)]
     pub label_depth: Scalar,
 
     /// Sink the letters into the surface rather than raise them out of it.
@@ -92,6 +93,7 @@ pub struct ModelArgs {
     #[arg(
         long,
         value_name = "DEG",
+        value_parser = finite,
         default_value_t = 0.0,
         allow_hyphen_values = true,
         requires = "label"
@@ -170,7 +172,7 @@ pub struct ModelArgs {
 
     /// A piece holding less than this is a scrap, not a part of its own, cubic millimetres.
     #[arg(long, value_name = "MM3", default_value_t = PartSettings::default().smallest_mm3,
-          requires = "split")]
+          requires = "split", value_parser = finite)]
     pub split_smallest: Scalar,
 
     /// Cut off the part of the model this point on the plate is on, flat where it narrows
@@ -259,9 +261,8 @@ fn cut_at(text: &str) -> Result<Plane, String> {
             ));
         }
     };
-    let at: Scalar = at.trim().parse().map_err(|error| format!("{error}"))?;
-    (Plane::at(normal, at).filter(|_| at.is_finite()))
-        .ok_or_else(|| format!("{text:?} names no plane"))
+    let at: Scalar = finite(at)?;
+    Plane::at(normal, at).ok_or_else(|| format!("{text:?} names no plane"))
 }
 
 /// Three points apart by spaces, each `x,y,z`, as the plane through them.

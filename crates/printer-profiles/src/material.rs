@@ -432,7 +432,7 @@ impl MaterialProfile {
             ("density_g_cm3", self.density_g_cm3),
         ];
         for (field, value) in checks {
-            if value <= 0.0 {
+            if !(value > 0.0 && value.is_finite()) {
                 return Err(ProfileError::NonPositive { field, value });
             }
         }
@@ -448,7 +448,7 @@ impl MaterialProfile {
             .chain(self.waits.fields())
             .chain(self.second_stage.fields());
         for (field, value) in others {
-            if value < 0.0 {
+            if !(value >= 0.0 && value.is_finite()) {
                 return Err(ProfileError::Negative { field, value });
             }
         }

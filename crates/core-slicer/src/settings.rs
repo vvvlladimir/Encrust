@@ -2,6 +2,8 @@ use std::num::NonZeroU8;
 
 use core_geometry::Scalar;
 
+use crate::SliceError;
+
 /// Geometric parameters of a slicing run. Exposure and lift belong to the printer profile.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SliceSettings {
@@ -24,6 +26,27 @@ impl Default for SliceSettings {
             samples: ONE_SAMPLE,
         }
     }
+}
+
+/// The most layers a stack holds: 1 m at 0.01 mm, past every printer's height and resolution.
+/// Beyond it only a slip in a unit asks, and the list of planes alone would not fit in memory.
+pub const MAX_LAYERS: u32 = 100_000;
+
+/// Refuses layers of `layer_height_mm`, not a number above zero, and a stack `height_mm` tall
+/// of more than [`MAX_LAYERS`] of them.
+pub(crate) fn check_stack(layer_height_mm: Scalar, height_mm: Scalar) -> Result<(), SliceError> {
+    if !layer_height_mm.is_finite() || layer_height_mm <= 0.0 {
+        return Err(SliceError::NonPositiveLayerHeight(layer_height_mm));
+    }
+    let layers = height_mm / layer_height_mm;
+    if layers.is_nan() || layers > MAX_LAYERS as Scalar {
+        return Err(SliceError::TooManyLayers {
+            height_mm,
+            layer_height_mm,
+            max: MAX_LAYERS,
+        });
+    }
+    Ok(())
 }
 
 impl SliceSettings {

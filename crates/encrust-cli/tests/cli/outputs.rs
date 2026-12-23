@@ -159,3 +159,64 @@ fn a_strict_stack_leaves_the_directory_as_it_was() {
         before
     );
 }
+
+#[test]
+fn a_misspelt_extension_is_refused_and_a_directory_with_a_dot_is_not() {
+    let model = write_box_stl("outputs-misspelt", 10.0, 12, 0);
+    let typo = output_file("outputs-misspelt.gooo");
+    let output = sliced(&model, &typo, &["--layer-height", "5"]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    let said = stderr(&output);
+    assert!(said.contains(".gooo") && said.contains("goo, "), "{said}");
+    assert!(!said.contains("pws,"), "a container only read: {said}");
+    assert!(!typo.exists(), "nothing was written");
+
+    let folder = output_file("outputs-stack.v2");
+    let slashed = std::path::PathBuf::from(format!("{}/", text(&folder)));
+    for named in [&slashed, &folder] {
+        let output = sliced(&model, named, &["--layer-height", "5"]);
+        assert!(output.status.success(), "{}", stderr(&output));
+    }
+    assert!(folder.join("layer_0000.png").exists() || folder.join("layer_0001.png").exists());
+    fs::remove_dir_all(&folder).expect("the test made it");
+}
+
+#[test]
+fn a_model_wholly_off_the_plate_writes_nothing() {
+    let model = write_box_stl("outputs-off", 10.0, 12, 0);
+    for name in ["outputs-off.goo", "outputs-off"] {
+        let out = output_file(name);
+        let away = ["--layer-height", "5", "--move", "500,500,0"];
+        let output = sliced(&model, &out, &away);
+        assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+        assert!(
+            stderr(&output).contains("print nothing"),
+            "{}",
+            stderr(&output)
+        );
+        assert!(!out.exists(), "{name} was written");
+
+        let strict = sliced(&model, &out, &[&away[..], &["--strict"]].concat());
+        assert_eq!(strict.status.code(), Some(3), "{}", stderr(&strict));
+    }
+}
+
+#[test]
+fn a_number_that_is_none_is_a_wrong_argument() {
+    let model = write_box_stl("outputs-nan", 10.0, 12, 0);
+    let out = output_file("outputs-nan.goo");
+    for typed in [
+        ["--layer-height", "nan"],
+        ["--move", "nan,0,0"],
+        ["--rotate", "0,inf,0"],
+        ["--scale", "nan"],
+        ["--lift", "inf"],
+        ["--exposure-at", "2:4:nan"],
+        ["--lift-speed", "0"],
+        ["--retract-speed", "0"],
+    ] {
+        let output = sliced(&model, &out, &typed);
+        assert_eq!(output.status.code(), Some(2), "{typed:?} was taken");
+        assert!(!out.exists(), "{typed:?} wrote a file");
+    }
+}

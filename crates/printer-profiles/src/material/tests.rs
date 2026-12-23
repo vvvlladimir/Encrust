@@ -121,6 +121,41 @@ retract_speed_mm_min = 150.0
 }
 
 #[test]
+fn a_number_that_is_not_finite_is_rejected() {
+    let loaded = |resin: &MaterialProfile| {
+        let text = toml::to_string(resin).expect("serialises");
+        MaterialProfile::from_toml_str(&text, path()).expect_err("rejected")
+    };
+    for value in [f32::NAN, f32::INFINITY] {
+        let error = loaded(&MaterialProfile {
+            exposure_s: value,
+            ..MaterialProfile::default()
+        });
+        assert!(matches!(
+            error,
+            ProfileError::NonPositive {
+                field: "exposure_s",
+                ..
+            }
+        ));
+        let error = loaded(&MaterialProfile {
+            waits: Waits {
+                after_lift_s: value,
+                ..Waits::default()
+            },
+            ..MaterialProfile::default()
+        });
+        assert!(matches!(
+            error,
+            ProfileError::Negative {
+                field: "waits.after_lift_s",
+                ..
+            }
+        ));
+    }
+}
+
+#[test]
 fn a_negative_rest_is_rejected() {
     let resin = MaterialProfile {
         waits: Waits {

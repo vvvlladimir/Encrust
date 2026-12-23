@@ -8,12 +8,6 @@ use serde_json::Value;
 
 use crate::support::*;
 
-/// The panel that lights its whole 80 mm build volume; `test-panel.toml` would clip a cube
-/// of `CUBE_MM` centred on it.
-fn whole_panel() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/project-panel.toml")
-}
-
 /// About the least cube the autopilot hollows at a 2 mm wall: 28³ less 6 · 28² · 2 saves
 /// 12.5 ml, past the 10 ml floor of `core_volume::MIN_SAVED_MM3`.
 const CUBE_MM: f32 = 28.0;

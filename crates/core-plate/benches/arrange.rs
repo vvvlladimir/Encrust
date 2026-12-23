@@ -89,5 +89,23 @@ fn free_spot(c: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, packing, free_spot);
+/// Two hundred copies of one model on a plate with room for some fifty: each search left with
+/// no room walks the whole plate unless the one before it is remembered.
+fn copies(c: &mut Criterion) {
+    let settings = ArrangeSettings::default();
+    let model = cuboid(Vec3::ZERO, Vec3::new(10.0, 10.0, 5.0));
+    let copy = Footprint::of(&model, Transform::default(), settings.cell_mm)
+        .expect("a box has a footprint");
+    let footprints = vec![copy; 200];
+    let asked: Vec<usize> = (0..footprints.len()).collect();
+    let plate = PlateArea::whole(Vec2::new(153.4, 77.0));
+    let mut group = c.benchmark_group("place");
+    group.sample_size(10);
+    group.bench_function("two hundred copies on a plate for fifty", |b| {
+        b.iter(|| place(&footprints, &asked, plate, &settings));
+    });
+    group.finish();
+}
+
+criterion_group!(benches, packing, free_spot, copies);
 criterion_main!(benches);

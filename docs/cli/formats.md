@@ -4,7 +4,8 @@ Part of [the command line](../cli.md).
 
 The output extension picks the format (ADR 0047): `.goo`, `.prz`, `.ctb`, `.cbddlp`, `.photon`,
 `.sl1`, `.sl1s`, `.zip`, `.crmaslice`, `.cxdlp`, `.cxdlpv4`, `.svgx`, `.cws`, `.fdg`, `.phz`, `.photons`, `.cxline`, one of the Anycubic extensions in
-`docs/formats/anycubic.md` or `docs/formats/pwsz.md`, or a name with no extension for a directory of PNGs. A container
+`docs/formats/anycubic.md` or `docs/formats/pwsz.md`, or a name with no extension for a directory of PNGs. Any other
+extension is refused as a slip; a directory whose name holds a dot is typed with a `/` after it. A container
 name is refused without `--printer` or `--profile`: the panel is what the masks are drawn on,
 and a run that cannot write the file it was asked for fails rather than reports success.
 A `.ctb` name is written at the revision the printer profile names: version 5, or the

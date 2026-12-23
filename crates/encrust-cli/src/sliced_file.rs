@@ -1,6 +1,6 @@
-use std::path::Path;
+use std::path::{Path, is_separator};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use core_engine::{Plate, Run};
 use core_format::PrintJob;
 use core_pipeline::{CtbVersion, NewFile, SlicedFormat};
@@ -38,6 +38,25 @@ impl CtbRevision {
 /// is version 5 until the machine's profile or `--ctb-version` says otherwise.
 pub fn format_of(path: &Path) -> Option<SlicedFormat> {
     SlicedFormat::of(path, CtbVersion::V5)
+}
+
+/// Refuses an extension no container has: `part.gooo` is a slip, not a directory of masks. A
+/// directory whose name holds a dot is one that stands already or is typed with a `/` after it.
+pub fn refuse_unknown_container(path: &Path) -> Result<()> {
+    let Some(extension) = path.extension() else {
+        return Ok(());
+    };
+    let named_a_directory = path.as_os_str().to_string_lossy().ends_with(is_separator);
+    if format_of(path).is_some() || named_a_directory || path.is_dir() {
+        return Ok(());
+    }
+    let known: Vec<&str> = SlicedFormat::extensions().collect();
+    bail!(
+        "no sliced file is a .{}; the extensions are {}, and a directory for a PNG stack has \
+         none, or a / after its name",
+        extension.to_string_lossy(),
+        known.join(", ")
+    )
 }
 
 /// `format` at the `.ctb` revision `--ctb-version` asked for, where it asked and the

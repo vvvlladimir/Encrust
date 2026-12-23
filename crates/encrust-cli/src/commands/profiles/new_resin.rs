@@ -4,6 +4,7 @@ use anyhow::Result;
 use printer_profiles::MaterialProfile;
 
 use crate::commands::GlobalArgs;
+use crate::numbers::{not_negative, positive};
 use crate::{json, profiles};
 
 #[derive(clap::Args, Debug)]
@@ -27,7 +28,7 @@ pub struct NewResinArgs {
     #[arg(long, value_name = "MM", value_parser = positive)]
     pub layer_height: Option<f32>,
     /// Wait with the light off before each layer, s.
-    #[arg(long, value_name = "S")]
+    #[arg(long, value_name = "S", value_parser = not_negative)]
     pub light_off_delay: Option<f32>,
     /// Lift distance, mm.
     #[arg(long, value_name = "MM", value_parser = positive)]
@@ -86,12 +87,5 @@ impl NewResinArgs {
             }
         }
         Ok(())
-    }
-}
-
-fn positive(text: &str) -> Result<f32, String> {
-    match text.parse::<f32>() {
-        Ok(value) if value > 0.0 && value.is_finite() => Ok(value),
-        _ => Err(format!("{text} is not a number above zero")),
     }
 }
