@@ -20,7 +20,8 @@ use crate::hollowing::{AutoReport, HollowReport};
 use crate::pipeline::{OrientSummary, read_again};
 use crate::profiles::plan_of;
 use crate::stage::{
-    self, Searched, Staging, said, shipped_printer, summary_of, support_report, usable_area,
+    self, Searched, Staging, merged, pick_and_keep_clear, placed_plan, said, shipped_printer,
+    summary_of, support_report, usable_area,
 };
 use core_recipe::resolved::text;
 
@@ -37,6 +38,7 @@ pub(super) fn run(
     if kind == StepKind::Hollow && staging.hollowed(piece.id) {
         return Ok(Did::nothing("the model is hollow already"));
     }
+    let first_supports = kind == StepKind::Supports && piece.supported_by.is_none();
     if kind == StepKind::Supports {
         hold_profile(piece, staging, settings)?;
     }
@@ -78,6 +80,9 @@ pub(super) fn run(
         let asked = (&edit, faces, started);
         noted(piece, staging, (asked, applied.report), ctx, &mut did)?;
     }
+    if first_supports {
+        merge_named(piece, staging, ctx)?;
+    }
     Ok(did)
 }
 
@@ -104,6 +109,8 @@ fn hold_profile(piece: &Piece, staging: &mut Staging, settings: &Settings) -> Re
 /// places kept solid, the hole and the plug gap typed, the printer a pose is proved on.
 fn typed(mut edit: Edit, piece: &Piece, (staging, ctx): (&Staging, &Ctx)) -> Edit {
     let (import, hollow) = (&piece.shaping.import, &piece.shaping.hollow);
+    pick_and_keep_clear(&mut edit, &import.transform);
+    support_points(&mut edit, piece, staging);
     match &mut edit {
         Edit::Hollow {
             settings,
@@ -156,6 +163,34 @@ fn typed(mut edit: Edit, piece: &Piece, (staging, ctx): (&Staging, &Ctx)) -> Edi
         _ => {}
     }
     edit
+}
+
+/// Gives a supports `edit` the points the flags name by hand and what they say shows, on the
+/// plate as the model stands now; a second supports step finds the points standing already.
+fn support_points(edit: &mut Edit, piece: &Piece, staging: &Staging) {
+    if let Edit::Supports {
+        object,
+        at_mm,
+        only_at,
+        shown_at,
+        ..
+    } = edit
+        && let Some(plan) = placed_plan(staging, *object, &piece.shaping)
+    {
+        if piece.supported_by.is_none() {
+            *at_mm = plan.by_hand.at_mm;
+        }
+        *only_at = plan.by_hand.only;
+        *shown_at = plan.shown_at;
+    }
+}
+
+/// Joins the supports `--merge-supports` names, once the first supports step has stood them.
+fn merge_named(piece: &Piece, staging: &mut Staging, ctx: &Ctx) -> Result<()> {
+    match placed_plan(staging, piece.id, &piece.shaping) {
+        Some(plan) => merged(staging, piece.id, &plan, ctx.watch),
+        None => Ok(()),
+    }
 }
 
 /// Notes on `piece` what one of its step's edits did, said as the flag's own run says it.

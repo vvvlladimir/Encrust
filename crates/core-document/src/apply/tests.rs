@@ -271,6 +271,37 @@ fn a_cube_lifted_four_millimetres_stands_there_and_keeps_the_lift_till_lifted_to
 }
 
 #[test]
+fn a_lifted_cube_turned_or_sized_stands_at_its_lift_still() {
+    let degrees = Vec3::new(90.0, 0.0, 0.0);
+    let factors = Vec3::splat(2.0);
+    for edit in [
+        Edit::Rotate {
+            object: CUBE,
+            degrees,
+        },
+        Edit::Scale {
+            object: CUBE,
+            factors,
+        },
+    ] {
+        let mut document = Document::from_project(cube());
+        let lift = Edit::Lift {
+            object: CUBE,
+            lift_mm: 4.0,
+        };
+        apply(&mut document, &lift, Cancel::never()).expect("a cube lifts");
+        apply(&mut document, &edit, Cancel::never()).expect("a cube turns and scales");
+
+        let bounds = standing(&document).aabb().expect("the cube has faces");
+        assert!(
+            (bounds.mins.z - 4.0).abs() < 1e-4,
+            "its bottom at 4 mm, got {} after {edit:?}",
+            bounds.mins.z
+        );
+    }
+}
+
+#[test]
 fn a_cube_turned_a_quarter_about_x_is_still_a_cube_standing_on_the_plate() {
     let mut document = Document::from_project(cube());
 

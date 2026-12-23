@@ -6,6 +6,7 @@ use core_recipe::{Resolved, StepKind};
 
 use super::prepared::profile_name;
 use crate::hollowing::{HollowArgs, Mode};
+use crate::profiles::AUTO;
 use crate::stage::Shaping;
 
 pub(super) type Settings = core_recipe::ResolvedSettings;
@@ -62,6 +63,9 @@ pub(super) fn typed_over(kind: StepKind, mut settings: Settings, shaping: &Shapi
             if let Some(tilt) = import.transform.max_tilt {
                 set("max_tilt_deg", Resolved::Number(tilt));
             }
+            if import.transform.clean_surface {
+                set("clean_surface", Resolved::Bool(true));
+            }
         }
         StepKind::Repair => {
             if let Some(method) = import.repair {
@@ -72,7 +76,12 @@ pub(super) fn typed_over(kind: StepKind, mut settings: Settings, shaping: &Shapi
         StepKind::Drain => drain_over(hollow, &mut set),
         StepKind::Supports => {
             if let Some(plan) = &shaping.supports {
-                set("profile", Resolved::Text(profile_name(plan)));
+                // Steps ask for the automatic profile by its word, not by its name.
+                let profile = match plan.sizing() {
+                    Some(_) => AUTO.to_owned(),
+                    None => profile_name(plan),
+                };
+                set("profile", Resolved::Text(profile));
                 if plan.cavity {
                     set("cavity", Resolved::Bool(true));
                 }

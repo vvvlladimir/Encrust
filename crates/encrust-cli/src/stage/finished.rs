@@ -101,7 +101,11 @@ fn placed_hollow(staging: &Staging, id: ObjectId, shaping: &Shaping) -> HollowAr
 }
 
 /// `shaping`'s supports, their points on the plate as object `id` stands when they are stood.
-fn placed_plan(staging: &Staging, id: ObjectId, shaping: &Shaping) -> Option<SupportPlan> {
+pub(crate) fn placed_plan(
+    staging: &Staging,
+    id: ObjectId,
+    shaping: &Shaping,
+) -> Option<SupportPlan> {
     let mut plan = shaping.supports.clone()?;
     if shaping.points_in_object {
         plan.by_hand.at_mm = staging.carried(id, &plan.by_hand.at_mm);
@@ -436,7 +440,12 @@ fn rafted(staging: &mut Staging, id: ObjectId, args: &HollowArgs, watch: &Watch)
 }
 
 /// Each `--merge-supports`, as Merge into one joins the supports it names.
-fn merged(staging: &mut Staging, id: ObjectId, plan: &SupportPlan, watch: &Watch) -> Result<()> {
+pub(crate) fn merged(
+    staging: &mut Staging,
+    id: ObjectId,
+    plan: &SupportPlan,
+    watch: &Watch,
+) -> Result<()> {
     for near_mm in &plan.merges {
         let edit = Edit::MergeSupports {
             object: id,

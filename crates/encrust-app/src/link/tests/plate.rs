@@ -1127,6 +1127,26 @@ fn an_orient_with_no_printer_stands_the_bar_as_the_panel_does_on_the_standard_pr
 }
 
 #[test]
+fn a_lifted_bar_turned_or_sized_stands_at_its_lift_still() {
+    let file = scratch("turn-lifted");
+    let mut bench = Bench::new(file.clone());
+    let bar = with_bar(&mut bench);
+    let version = bench.doc.history.plate_version();
+    let ask = json!({"base_version": version, "apply": [
+        {"edit": "lift", "object": bar.0, "lift_mm": 4.0},
+        {"edit": "rotate", "object": bar.0, "degrees": [0, 0, 90]},
+        {"edit": "scale", "object": bar.0, "factors": [2, 2, 2]}]});
+
+    let reply = bench.hand_over_running(&file, asking(&file, ask));
+    bench.run_to_end();
+
+    assert_eq!(reply["applied"], true, "{reply}");
+    let bounds = (bench.doc.scene.get(bar)).and_then(|object| object.world_bounds());
+    let low = bounds.expect("the bar stands").mins.z;
+    assert!((low - 4.0).abs() < 1e-3, "its bottom at 4 mm, got {low}");
+}
+
+#[test]
 fn an_orient_asking_a_lift_keeps_it_as_the_lift_row_does() {
     let file = scratch("orient-lift");
     let mut bench = Bench::new(file.clone());

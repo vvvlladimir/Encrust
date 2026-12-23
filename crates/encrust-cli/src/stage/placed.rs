@@ -198,22 +198,43 @@ fn orient_edit(
     printer: Option<&PrinterProfile>,
 ) -> Edit {
     let area = printer.map(usable_area);
-    let keep_clear = !transform.orient_keep_clear.is_empty();
-    Edit::Orient {
+    let mut edit = Edit::Orient {
         object,
         goal: aim_of(transform.orient_goal),
         max_tilt_deg: transform.max_tilt,
         clean_surface: transform.clean_surface,
-        pick: usize::from(OrientPick::of(transform.orient_pick.as_ref(), object)).saturating_sub(1),
+        pick: 0,
         plate_mm: area.map(|(_, size)| size),
         low_mm: area.map_or([0.0, 0.0], |(low, _)| low),
         printer: shipped_printer(trial, false),
         resin: None,
-        keep_clear_mm: transform.orient_keep_clear.clone(),
-        keep_clear_radius_mm: Some(transform.orient_keep_clear_radius),
-        keep_clear_seen_deg: keep_clear
-            .then(|| transform.orient_keep_clear_turn.unwrap_or(Vec3::ZERO)),
+        keep_clear_mm: Vec::new(),
+        keep_clear_radius_mm: None,
+        keep_clear_seen_deg: None,
         lift_mm: transform.lift,
+    };
+    pick_and_keep_clear(&mut edit, transform);
+    edit
+}
+
+/// Gives the search `edit` the way `--orient-pick` takes and the points `--orient-keep-clear`
+/// names, which no step of a recipe holds.
+pub(crate) fn pick_and_keep_clear(edit: &mut Edit, transform: &TransformArgs) {
+    if let Edit::Orient {
+        object,
+        pick,
+        keep_clear_mm,
+        keep_clear_radius_mm,
+        keep_clear_seen_deg,
+        ..
+    } = edit
+    {
+        let way = OrientPick::of(transform.orient_pick.as_ref(), *object);
+        *pick = usize::from(way).saturating_sub(1);
+        keep_clear_mm.clone_from(&transform.orient_keep_clear);
+        *keep_clear_radius_mm = Some(transform.orient_keep_clear_radius);
+        *keep_clear_seen_deg = (!keep_clear_mm.is_empty())
+            .then(|| transform.orient_keep_clear_turn.unwrap_or(Vec3::ZERO));
     }
 }
 

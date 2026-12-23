@@ -53,6 +53,7 @@ impl Asked {
         let (mut recipe, named) = match (job.recipe_asked(), &fixes) {
             (Some(asked), _) => {
                 let (source, recipe) = library::find(asked)?;
+                let recipe = folded::with_supports(recipe, &Shaping::of(job)?);
                 (recipe, format!("the {} recipe {asked}", source.label()))
             }
             (None, Some(_)) => (
