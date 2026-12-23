@@ -34,7 +34,7 @@ pub enum PipelineError {
     },
 
     #[error(
-        "no layer has anything to cure, so the file would print nothing: is the model on the plate?"
+        "no layer has anything to cure, so the file would print nothing: the model stands off the plate or outgrows it"
     )]
     Blank,
 

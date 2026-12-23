@@ -2935,6 +2935,7 @@ edit-mended =
     }
 edit-no-such-face = В { $name } нет грани { $number }; грани нумеруются с 0
 edit-no-such-shell = В { $name } нет оболочки { $number }; оболочки нумеруются с 1
+edit-nothing-left = Это вся модель { $name }: после удаления ничего не останется
 edit-bridge-not-open = Одно из рёбер уже не открыто, соединять нечего
 edit-bridge-same = Ребро нельзя соединить с самим собой
 edit-bridge-in-line = Рёбра лежат на одной прямой, грань между ними не ляжет

@@ -579,6 +579,13 @@ fn a_project_written_to_disk_reads_back() {
 }
 
 #[test]
+fn a_project_into_a_folder_that_is_not_there_cannot_be_written() {
+    let path = std::env::temp_dir().join("encrust-no-such-folder/plate.encrust");
+    let error = save(&path, &project(1)).expect_err("there is no such folder");
+    assert!(matches!(error, ProjectError::Write(_)));
+}
+
+#[test]
 fn a_file_that_is_not_a_zip_is_refused() {
     let error = read_from(Cursor::new(b"# not a project".to_vec()))
         .expect_err("a text file is not a project");

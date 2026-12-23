@@ -137,6 +137,9 @@ impl Default for Array {
 pub enum ProjectError {
     #[error("cannot read the project file")]
     Io(#[from] std::io::Error),
+    // The caller names the file it was asked for, so a second name here only says it twice.
+    #[error(transparent)]
+    Write(std::io::Error),
     #[error("this is not an Encrust project: {0}")]
     NotAProject(String),
     #[error(
@@ -568,9 +571,12 @@ pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
             written_by,
         });
     }
-    let mut file = core_pipeline::NewFile::beside(path)?;
-    write_to(file.sink(), project)?;
-    Ok(file.keep()?)
+    let mut file = core_pipeline::NewFile::beside(path).map_err(ProjectError::Write)?;
+    write_to(file.sink(), project).map_err(|error| match error {
+        ProjectError::Io(source) => ProjectError::Write(source),
+        other => other,
+    })?;
+    file.keep().map_err(ProjectError::Write)
 }
 
 /// Reads a project back from `source`. A file of a format this build cannot read is refused

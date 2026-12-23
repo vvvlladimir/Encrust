@@ -101,7 +101,8 @@ encrust measure figure.stl --from 12,4,30 --to -6,10,2 --along-surface
 `diagnose REPORT --symptom S` reads what a print showed against the `--json` report of the
 `estimate` or `slice` that made its file, and answers each symptom's likely causes, those
 the report shows first with what it shows, each with the step it belongs to and the change
-to try (`docs/design/print-failures.md`). `--symptom` is given once for each of
+to try (`docs/design/print-failures.md`). A file that reports no print is refused.
+`--symptom` is given once for each of
 `off-plate`, `layer-split`, `hole`, `support-pulled`, `face-mark`, `resin-crack`:
 
 ```sh

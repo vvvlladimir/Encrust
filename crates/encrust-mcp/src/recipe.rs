@@ -335,9 +335,12 @@ impl Recipe {
 }
 
 impl Recipe {
-    /// Refuses a path from the client that is not absolute and a name that would read as a
-    /// flag, before anything reaches the command line.
-    pub fn check_paths(&self) -> anyhow::Result<()> {
+    /// Refuses a path from the client that is not absolute, a name that would read as a flag
+    /// and a cut that names no plane, before anything reaches the command line.
+    pub fn check(&self) -> anyhow::Result<()> {
+        for cut in self.modellings().filter_map(|m| m.cut.as_ref()) {
+            cut.check()?;
+        }
         if let Some(recipe) = &self.steps_by {
             crate::params::plain(recipe, "the recipe")?;
         }

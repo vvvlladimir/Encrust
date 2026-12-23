@@ -253,6 +253,20 @@ impl Cut {
         })
     }
 
+    /// Refuses fields that do not name one plane.
+    pub(in crate::recipe) fn check(&self) -> anyhow::Result<()> {
+        let sided = self.axis.is_some() != self.normal.is_some() && self.at_mm.is_some();
+        let named = match self.through_mm {
+            Some(_) => self.axis.is_none() && self.normal.is_none() && self.at_mm.is_none(),
+            None => sided,
+        };
+        anyhow::ensure!(
+            named,
+            "a cut takes `axis` or `normal`, one of them, with `at_mm`, or `through_mm` alone"
+        );
+        Ok(())
+    }
+
     /// The plane asked for; none for points on one line, or for fields that do not name one
     /// plane, which the command line refuses and says why.
     fn plane(&self) -> Option<Plane> {

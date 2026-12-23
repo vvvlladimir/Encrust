@@ -125,6 +125,9 @@ only where there is something to wait for: a resin waiting by a light-off delay 
 `G4` before the light goes on, the bottom block's own delay on a bottom layer, and one that rests gets its three rests around the peel
 instead — before the lift, after the lift and after the retract (`MaterialProfile::waits`).
 
+A reader takes the rests from where a layer waits: before the first `G0`, before the second,
+and before the light goes on, less the light-off delay the header states.
+
 A retract shorter than the lift is written as two moves, because the plate has to stand at
 the layer's own Z before the light goes on. A bottom layer uses the bottom lift distance,
 speed and PWM, and comes back down from exactly where it went, as in every other container.

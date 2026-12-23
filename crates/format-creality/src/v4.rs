@@ -5,6 +5,7 @@ mod blocks;
 mod codec;
 mod reader;
 mod rle;
+mod stated;
 mod writer;
 
 pub use codec::{

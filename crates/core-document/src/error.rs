@@ -75,6 +75,9 @@ pub enum ApplyError {
     /// A shell number past the last shell of the object's mesh, counted from 1.
     #[error("object {object} has no shell {number}")]
     NoSuchShell { object: ObjectId, number: usize },
+    /// Faces and shells dropped by hand that are all the object has.
+    #[error("dropping those leaves nothing of object {0}")]
+    NoFaceLeft(ObjectId),
     /// Two edges a bridge by hand cannot join, each by its two vertices; `reason` is the geometry's.
     #[error("object {object} cannot bridge the edges {edges:?}: {reason}")]
     NoBridge {

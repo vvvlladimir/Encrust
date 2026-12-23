@@ -2,6 +2,7 @@
 //! driving the `encrust` command line. See `docs/design/ai-integration.md`.
 
 mod agents;
+mod fields;
 mod findings;
 mod jobs;
 mod params;

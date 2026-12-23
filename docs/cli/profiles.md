@@ -26,11 +26,11 @@ encrust profiles reset-unreadable
 encrust profiles reset-unreadable --with-own
 ```
 
-Without `--kind`, `FILE` is a sliced file and its resin is taken in: whatever the file states
-of exposure, transition, waits, lifts and light power, our defaults for the rest, set up on
-the machine the file was cut for. That machine is found by the panel and the name the file
-gives; where several share the panel and the file names none, `--printer ID` says which
-(ADR 0293):
+Without `--kind`, or with `--kind resin`, `FILE` is a sliced file and its resin is taken in:
+whatever the file states of exposure, transition, waits, lifts and light power, our defaults
+for the rest, set up on the machine the file was cut for. That machine is found by the panel
+and the name the file gives; where several share the panel and the file names none, `--printer
+ID` says which (ADR 0293):
 
 ```sh
 encrust profiles import printed.goo

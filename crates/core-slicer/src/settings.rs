@@ -64,7 +64,8 @@ impl SliceSettings {
         } else {
             quotient.ceil()
         };
-        count as usize
+        // A model a thousandth of a layer tall is still one layer.
+        (count as usize).max(1)
     }
 
     /// Middle sampling keeps faces on a layer boundary; the top band is clipped
@@ -95,6 +96,15 @@ mod tests {
         assert_eq!(heights.len(), 10);
         assert!((heights[0] - 0.5).abs() < 1e-6);
         assert!((heights[9] - 9.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_layer_thousands_of_times_the_height_is_still_one_layer() {
+        let settings = SliceSettings {
+            layer_height: 90_000.0,
+            ..SliceSettings::default()
+        };
+        assert_eq!(settings.layer_count(0.0, 20.0), 1);
     }
 
     #[test]

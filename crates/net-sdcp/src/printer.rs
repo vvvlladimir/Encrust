@@ -67,13 +67,6 @@ pub struct Attributes {
 }
 
 impl Attributes {
-    /// Whether the printer takes files of this extension, given what it reports.
-    pub fn accepts(&self, extension: &str) -> bool {
-        self.file_types
-            .iter()
-            .any(|known| known.eq_ignore_ascii_case(extension))
-    }
-
     /// Whether the board serves a camera, as command `386` asks for.
     pub fn has_camera(&self) -> bool {
         self.capabilities.iter().any(|c| c == "VIDEO_STREAM")

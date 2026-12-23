@@ -126,7 +126,7 @@ impl Server {
             (Some(asked), Some(undone)) => Some(format!("{asked}; {undone}")),
             (asked, undone) => asked.or(undone).map(str::to_owned),
         };
-        recipe.check_paths()?;
+        recipe.check()?;
         let against = self.jobs.against(job, Some(latest.number));
         let asked = (&latest, recipe, note.as_deref());
         let recipe = match self.edit_on_plate(asked, &against, ctx).await {

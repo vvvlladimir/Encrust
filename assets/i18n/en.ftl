@@ -2922,6 +2922,7 @@ edit-mended =
     }
 edit-no-such-face = { $name } has no face { $number }; faces are numbered from 0
 edit-no-such-shell = { $name } has no shell { $number }; shells are numbered from 1
+edit-nothing-left = That is the whole of { $name }: dropping it would leave nothing
 edit-bridge-not-open = One of the edges is not open any more, so there is nothing to bridge
 edit-bridge-same = An edge cannot be bridged to itself
 edit-bridge-in-line = The two edges lie on one line, so no face spans them

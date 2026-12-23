@@ -9,7 +9,9 @@ use core_analysis::Measured;
 use core_engine::{Cutting, bake, cut};
 use core_geometry::{Mesh, Scalar, weld};
 use core_mesh_io::{Loaded, loader_for_extension};
-use core_pipeline::{NewFile, PanelOverrides, Tolerance, raster_settings, refuse_blank};
+use core_pipeline::{
+    NewFile, PanelOverrides, PipelineError, Tolerance, raster_settings, refuse_blank,
+};
 use core_slicer::{AdaptiveSettings, Solid, Windows};
 use printer_profiles::{EdgeSmoothing, MaterialProfile, PrinterProfile};
 
@@ -18,7 +20,7 @@ use crate::exit::Stop;
 use crate::png_stack::{NewStack, write_stack};
 use crate::profiles::Chosen;
 use crate::raster_report::RasterReport;
-use crate::report::ImportReport;
+use crate::report::{ImportReport, describe_fit};
 use crate::slice_report::SliceReport;
 use crate::sliced_file::{asked_revision, format_of, write_plate};
 use crate::stage::{self, Part, Staged};
@@ -182,7 +184,7 @@ pub fn slice_staged(
     let written = aside.is_some();
     if let Some(aside) = aside.filter(|_| !refused) {
         if let Some(raster) = &raster {
-            refuse_blank(&raster.measured)?;
+            refuse_blank(&raster.measured).map_err(|error| blank_said(error, &staged.parts))?;
         }
         aside
             .keep()
@@ -198,6 +200,20 @@ pub fn slice_staged(
         }
     }
     Ok((slice, raster))
+}
+
+/// Why nothing would print, with how far each of `parts` stands off or outgrows the plate.
+fn blank_said(blank: PipelineError, parts: &[Part]) -> anyhow::Error {
+    let off: Vec<String> = parts
+        .iter()
+        .filter_map(|part| Some((&part.name, part.fit()?)))
+        .filter(|(_, check)| !check.fit.fits())
+        .map(|(name, check)| format!("{name} on {}", describe_fit(check)))
+        .collect();
+    match off.is_empty() {
+        true => blank.into(),
+        false => anyhow::anyhow!("{blank}: {}", off.join("; ")),
+    }
 }
 
 /// What a run wrote beside its output, where it goes only if the run keeps it: a `--strict` run

@@ -50,6 +50,9 @@ pub(crate) fn on_the_plate(
         .aabb()
         .filter(|_| !mesh.is_empty())
         .ok_or(SliceError::EmptyMesh)?;
+    if aabb.maxs.z <= aabb.mins.z {
+        return Err(SliceError::Flat);
+    }
     let top_mm = aabb.maxs.z.min(ceiling_mm);
     if top_mm <= PLATE_MM {
         return Err(SliceError::UnderThePlate { top_mm });

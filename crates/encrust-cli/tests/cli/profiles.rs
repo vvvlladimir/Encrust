@@ -336,6 +336,16 @@ fn a_sliced_files_resin_is_imported_onto_the_machine_it_was_cut_for() {
     let dir = resin_dir("import-sliced");
     let file = sliced_with_my_grey(&dir, "import-sliced", Some("elegoo-saturn-4-ultra"));
 
+    let named = [
+        "profiles",
+        "import",
+        "--kind",
+        "resin",
+        file.to_str().unwrap(),
+    ];
+    let named = encrust_with_profiles(&dir, &named);
+    assert!(named.status.success(), "{}", stderr(&named));
+
     let output = encrust_with_profiles(&dir, &["profiles", "import", file.to_str().unwrap()]);
     assert!(output.status.success(), "{}", stderr(&output));
     let said = stdout(&output);

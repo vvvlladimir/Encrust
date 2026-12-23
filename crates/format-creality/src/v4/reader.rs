@@ -1,6 +1,7 @@
 use core_format::{
     Buffer, FormatError, LayerEntry, OpenFile, PrinterTuning, ReadSeek, Reads, SlicedFile,
-    SlicedFileReader, layer_in_range, panel_in_range, read_rgb15_preview,
+    SlicedFileReader, layer_in_range, panel_in_range, read_rgb15_preview, stated_distance_mm,
+    stated_speed_mm_min, stated_wait_s,
 };
 use core_raster::Run;
 
@@ -8,6 +9,7 @@ use crate::family::MAGIC;
 
 use super::blocks::{LAYER_BLOCK_BYTES, LAYER_ROW_BYTES, VERSION};
 use super::codec::LayerCodec;
+use super::stated::{Header, read_stated};
 
 /// Reads the Creality `.cxdlp` at version 4. Layout is in `docs/formats/creality.md`.
 #[derive(Debug, Default, Clone, Copy)]
@@ -45,7 +47,8 @@ impl SlicedFileReader for CxdlpV4Reader {
 
         // A layer covered by the format's cipher would decode to noise, so a file that
         // names a key is refused rather than read wrongly; see docs/formats/creality.md.
-        reads.skip(4 + 4 + 2 + 2)?;
+        reads.skip(4 + 4)?;
+        let light_pwm = [reads.u16_le()?, reads.u16_le()?];
         let key = reads.u32_le()?;
         if key != 0 {
             return Err(FormatError::Encoding {
@@ -54,15 +57,24 @@ impl SlicedFileReader for CxdlpV4Reader {
             });
         }
 
+        let slicer_info = u64::from(reads.u32_le()?);
+
         reads.seek_to(print_parameters)?;
         let PrintParameters {
             volume_ml,
             exposure_s,
             bottom_exposure_s,
-            buffer,
+            stated,
         } = read_print_parameters(&mut reads)?;
 
         let layers = read_table(&mut reads, table, layer_count, end)?;
+        let header = Header {
+            stated,
+            light_pwm,
+            slicer_info,
+            bottom_layers,
+        };
+        let stated = read_stated(&mut reads, &header, &layers)?;
         let preview = read_rgb15_preview(&mut reads, large_preview).ok();
         let codec = machine
             .as_deref()
@@ -88,10 +100,7 @@ impl SlicedFileReader for CxdlpV4Reader {
                 print_time_s: Some(print_time_s),
                 volume_mm3: Some(volume_ml * 1000.0),
                 grey_steps: codec.grey_steps(),
-                stated: PrinterTuning {
-                    buffer: Some(buffer),
-                    ..PrinterTuning::default()
-                },
+                stated,
                 layers,
                 preview,
             },
@@ -131,16 +140,30 @@ struct PrintParameters {
     volume_ml: f32,
     exposure_s: f32,
     bottom_exposure_s: f32,
-    buffer: Buffer,
+    /// The buffer, and the motion and light-off delays of every layer.
+    stated: PrinterTuning,
 }
 
 /// Reads the print parameters block, the cursor at its start; see docs/formats/creality.md.
 fn read_print_parameters<S: ReadSeek>(
     reads: &mut Reads<S>,
 ) -> Result<PrintParameters, FormatError> {
-    reads.skip(4 * 5)?;
+    let mut motion = [0.0; 5];
+    for value in &mut motion {
+        *value = reads.f32_le()?;
+    }
+    let [
+        bottom_lift,
+        bottom_lift_speed,
+        lift,
+        lift_speed,
+        retract_speed,
+    ] = motion;
     let volume_ml = reads.f32_le()?;
-    reads.skip(4 * 5)?;
+    reads.skip(4 * 2)?;
+    let bottom_light_off_s = reads.f32_le()?;
+    let light_off_s = reads.f32_le()?;
+    reads.skip(4)?;
     let exposure_s = reads.f32_le()?;
     let bottom_exposure_s = reads.f32_le()?;
     let buffer = Buffer {
@@ -153,7 +176,18 @@ fn read_print_parameters<S: ReadSeek>(
         volume_ml,
         exposure_s,
         bottom_exposure_s,
-        buffer,
+        stated: PrinterTuning {
+            bottom_lift_distance_mm: stated_distance_mm(bottom_lift),
+            bottom_lift_speed_mm_min: stated_speed_mm_min(bottom_lift_speed),
+            lift_distance_mm: stated_distance_mm(lift),
+            retract_distance_mm: stated_distance_mm(lift),
+            lift_speed_mm_min: stated_speed_mm_min(lift_speed),
+            retract_speed_mm_min: stated_speed_mm_min(retract_speed),
+            bottom_light_off_delay_s: stated_wait_s(bottom_light_off_s),
+            light_off_delay_s: stated_wait_s(light_off_s),
+            buffer: Some(buffer),
+            ..PrinterTuning::default()
+        },
     })
 }
 

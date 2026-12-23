@@ -563,6 +563,20 @@ mod tests {
     use super::{INSTRUCTIONS, Server};
 
     #[test]
+    fn every_field_an_error_is_said_in_is_one_a_tool_takes() {
+        let tools = Server::portable_tools().list_all();
+        let schemas = serde_json::to_string(&tools).expect("the tools serialise");
+        for (flag, field) in crate::fields::FIELDS {
+            for name in field.split('.') {
+                assert!(
+                    schemas.contains(&format!("\"{name}\":")),
+                    "--{flag} is said as {field}, and no tool takes {name}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn every_tool_schema_is_in_the_subset_every_client_reads() {
         for tool in Server::portable_tools().list_all() {
             let schema = serde_json::to_string(&tool.input_schema).expect("a schema serialises");

@@ -436,7 +436,7 @@ fn a_relative_path_from_the_client_is_refused() {
         }),
         ..plain()
     };
-    assert!(recipe.check_paths().is_err());
+    assert!(recipe.check().is_err());
 }
 
 #[test]

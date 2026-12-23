@@ -86,3 +86,32 @@ fn a_number_past_any_size_in_the_edits_is_refused_by_its_name() {
     assert_eq!(output.status.code(), Some(1), "{said}");
     assert!(said.contains("`by_mm`"), "{said}");
 }
+
+#[test]
+fn a_model_larger_than_the_plate_is_said_by_how_much_when_nothing_prints() {
+    let model = write_box_stl("senseless-outgrown", 900.0, 12, 0);
+    let panel = test_panel();
+    let resin = test_resin();
+    let output = slice(&[
+        model.to_str().expect("a UTF-8 path"),
+        "--profile",
+        panel.to_str().expect("a UTF-8 path"),
+        "--material",
+        resin.to_str().expect("a UTF-8 path"),
+        "--layer-height",
+        "2",
+        "--move",
+        "2000,0,0",
+        "--output",
+        output_file("senseless-outgrown.goo")
+            .to_str()
+            .expect("a UTF-8 path"),
+        "--json",
+    ]);
+    let said = json(&output)["error"]["message"].to_string();
+    assert_eq!(output.status.code(), Some(1), "{said}");
+    assert!(
+        said.contains("nothing") && said.contains("over X by"),
+        "{said}"
+    );
+}
