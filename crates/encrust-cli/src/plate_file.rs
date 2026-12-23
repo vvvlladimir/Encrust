@@ -78,6 +78,17 @@ pub fn read(path: &Path) -> Result<PlateFile> {
     Ok(plate)
 }
 
+/// The files the plate `path` describes reads its models from.
+pub fn model_paths(path: &Path) -> Result<Vec<PathBuf>> {
+    let beside = path.parent().unwrap_or(Path::new("."));
+    let plate = read(path)?;
+    Ok(plate
+        .models
+        .iter()
+        .map(|model| beside.join(&model.path))
+        .collect())
+}
+
 /// Stages the plate `path` describes. A flag wins over the file, and the file over the
 /// profiles.
 pub fn stage(path: &Path, arrange: bool, job: &JobArgs, watch: &Watch) -> Result<Staged> {

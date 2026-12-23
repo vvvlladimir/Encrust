@@ -40,6 +40,7 @@ impl ExportCommand {
                 self.output.display()
             );
         }
+        self.plate.refuse_writing_over(&self.output)?;
         let watch = global.watch(stop);
         let plate = &self.plate;
         let staged = stage::stage(&plate.inputs, plate.arrange, plate.plate, &self.job, &watch)?;

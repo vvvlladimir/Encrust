@@ -4,7 +4,9 @@ use std::path::Path;
 use core_analysis::Measured;
 use core_format::{PrintJob, ReadWriteSeek};
 use core_geometry::Vec2;
-use core_pipeline::{Observer, SlicedFormat, Tolerance, Writing, Written, raster_settings};
+use core_pipeline::{
+    NewFile, Observer, SlicedFormat, Tolerance, Writing, Written, raster_settings,
+};
 use core_raster::RasterSettings;
 use core_slicer::{LayerPlan, Solid, Windows};
 
@@ -150,8 +152,8 @@ impl Run {
         )?)
     }
 
-    /// The same into a file at `path`, which is removed again when the run fails or is
-    /// cancelled. The only thing here that knows what a file is.
+    /// The same into a file at `path`, where a run that fails or is cancelled leaves
+    /// whatever stood there.
     pub fn write_file(
         &self,
         path: &Path,
@@ -159,6 +161,21 @@ impl Run {
     ) -> Result<Option<Written>, EngineError> {
         let name = path.file_stem().unwrap_or_default().to_string_lossy();
         Ok(core_pipeline::write(&self.writing(&name), path, observer)?)
+    }
+
+    /// The same with the file left aside, for a caller that judges what was written before it
+    /// takes the place of what stands at `path`.
+    pub fn write_aside(
+        &self,
+        path: &Path,
+        observer: &mut dyn Observer,
+    ) -> Result<Option<(Written, NewFile)>, EngineError> {
+        let name = path.file_stem().unwrap_or_default().to_string_lossy();
+        Ok(core_pipeline::write_aside(
+            &self.writing(&name),
+            path,
+            observer,
+        )?)
     }
 
     /// Measures what the stack cures without writing it anywhere, so a caller can say

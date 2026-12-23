@@ -1,10 +1,7 @@
-use std::fs::{File, OpenOptions};
 use std::path::Path;
 
 use core_analysis::Measured;
-use core_format::{
-    BufferedSink, LayerSink, PrintJob, ReadWriteSeek, SlicedFileWriter, WRITE_BUFFER_BYTES,
-};
+use core_format::{LayerSink, PrintJob, ReadWriteSeek, SlicedFileWriter};
 use core_raster::RasterSettings;
 use core_slicer::{Sliced, Source, Windows};
 use format_anycubic::{AnycubicWriter, PhotonsWriter, PwszWriter};
@@ -24,6 +21,7 @@ use rayon::prelude::*;
 use crate::error::PipelineError;
 use crate::fold::{Tolerance, fold_group, fold_rasterised, rasterise_group};
 use crate::format::SlicedFormat;
+use crate::new_file::NewFile;
 use crate::panel::file_panel;
 
 /// Layers a thread a measured group holds: enough that one slow layer does not idle the rest.
@@ -237,37 +235,44 @@ impl Feed for Cut<'_, '_> {
     }
 }
 
-/// The same into a file at `path`, which is removed again when the run fails or is
-/// cancelled: a file stopped half way through the stack would still look printable.
+/// The same into a file at `path`. A run that fails or is cancelled leaves whatever stood
+/// there: a file stopped half way through the stack would still look printable.
 pub fn write(
     request: &Writing<'_>,
     path: &Path,
     observer: &mut dyn Observer,
 ) -> Result<Option<Written>, PipelineError> {
-    let mut buffered = create_sink(path)?;
-
-    let written = write_to(request, &mut buffered, observer);
-    if !matches!(written, Ok(Some(_))) {
-        drop(buffered);
-        let _ = std::fs::remove_file(path);
-    }
-    written
+    write_aside(request, path, observer)?
+        .map(|(written, file)| keep(file, path).map(|()| written))
+        .transpose()
 }
 
-/// A new, empty file at `path` to write a sliced file into, readable too: a format may hash
-/// what it wrote (ADR 0375).
-pub(crate) fn create_sink(path: &Path) -> Result<BufferedSink<File>, PipelineError> {
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(path)
-        .map_err(|source| PipelineError::Create {
-            path: path.to_owned(),
-            source,
-        })?;
-    Ok(BufferedSink::with_capacity(WRITE_BUFFER_BYTES, file))
+/// The same with the file left aside, for a caller that judges what was written before it
+/// takes the place of what stands at `path`.
+pub fn write_aside(
+    request: &Writing<'_>,
+    path: &Path,
+    observer: &mut dyn Observer,
+) -> Result<Option<(Written, NewFile)>, PipelineError> {
+    let mut file = new_file(path)?;
+    let written = write_to(request, file.sink(), observer)?;
+    Ok(written.map(|written| (written, file)))
+}
+
+/// A file for `path`, written aside until it is [kept](keep).
+pub(crate) fn new_file(path: &Path) -> Result<NewFile, PipelineError> {
+    NewFile::beside(path).map_err(|source| cannot_create(path, source))
+}
+
+pub(crate) fn keep(file: NewFile, path: &Path) -> Result<(), PipelineError> {
+    file.keep().map_err(|source| cannot_create(path, source))
+}
+
+fn cannot_create(path: &Path, source: std::io::Error) -> PipelineError {
+    PipelineError::Create {
+        path: path.to_owned(),
+        source,
+    }
 }
 
 /// Measures what the stack cures without writing it anywhere, so a preview can say what

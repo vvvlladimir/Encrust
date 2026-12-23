@@ -5,6 +5,7 @@ mod convert;
 mod error;
 mod fold;
 mod format;
+mod new_file;
 mod panel;
 mod read;
 mod write;
@@ -16,6 +17,9 @@ pub use format::{
     AnycubicFlavour, AnycubicVersion, CbddlpFlavour, CtbVersion, CxdlpVersion, PwszFlavour,
     Sl1Flavour, SlicedFormat,
 };
+pub use new_file::NewFile;
 pub use panel::{FileLayout, PanelOverrides, file_layout, raster_settings};
 pub use read::{Opened, SLICED_EXTENSIONS, open, open_file, reads_sliced_file};
-pub use write::{MEASURE_LEAST_HELD, Observer, Writing, Written, measure, write, write_to};
+pub use write::{
+    MEASURE_LEAST_HELD, Observer, Writing, Written, measure, write, write_aside, write_to,
+};

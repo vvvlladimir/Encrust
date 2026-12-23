@@ -54,6 +54,7 @@ impl EstimateCommand {
             return self.run_every_plate(global, stop);
         }
         if let Some(path) = &self.recipe_out {
+            self.plate.refuse_writing_over(path)?;
             write_recipe(&self.job, path)?;
         }
         let started = Instant::now();

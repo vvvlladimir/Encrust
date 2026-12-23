@@ -60,13 +60,16 @@ they can overlap.
 | 0 | Done |
 | 1 | The run failed |
 | 2 | The arguments were wrong |
-| 3 | `--strict`, and a model has defects or does not fit; nothing is left on disk |
+| 3 | `--strict`, and a model has defects or does not fit; nothing is written |
 | 4 | A batch in which at least one model failed |
 | 130 | Stopped by Ctrl-C |
 
-`--strict` keeps nothing it would not print: the file or the PNG directory of a run that
-ends in code 3 is taken off the disk again, so the exit code and what is there say the same
-thing. The report still names every defect that led to it.
+A file is written beside the one it is for, as `encrust-*.part`, and takes its name only once
+whole: a run that fails, is stopped, or ends in code 3 under `--strict` leaves what stood
+there as it was. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files
+are; anything else in it stays. `export` and `--recipe-out` refuse a file the plate is read
+from, and `--project-out` any name but an `.encrust`. The report still names every defect
+`--strict` found.
 
 A number typed after a flag may be negative — `--rotate -90,0,0`, `--relief -0.5`,
 `--drain-at -5,0,0` — and `--rotate=-90,0,0` is the same thing.
@@ -74,6 +77,6 @@ A number typed after a flag may be negative — `--rotate -90,0,0`, `--relief -0
 On a terminal `slice` draws a bar over the layers on stderr, and `batch` one over the
 models; `--no-progress`, `--quiet` and `--json` turn it off. The first Ctrl-C stops the run
 between layers, inside the cavity a `--hollow` run is building, between the models of a
-batch and between the pictures of a `render`, and removes the file it was writing; a second
+batch and between the pictures of a `render`, and removes what it was writing; a second
 one exits at once. `inspect`, `info`
 and `profiles` write at most one small file, so one Ctrl-C ends them.

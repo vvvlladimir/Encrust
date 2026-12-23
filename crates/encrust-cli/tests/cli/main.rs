@@ -18,6 +18,7 @@ mod measure;
 mod modelling;
 mod new_resin;
 mod only;
+mod outputs;
 mod parts;
 mod placing;
 mod plate;

@@ -3,8 +3,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use core_engine::{Plate, Run};
 use core_format::PrintJob;
-use core_pipeline::CtbVersion;
-use core_pipeline::SlicedFormat;
+use core_pipeline::{CtbVersion, NewFile, SlicedFormat};
 use printer_profiles::{LimitBreach, MaterialProfile, OutputFormat, PrinterProfile, Stray};
 
 use crate::exit::Cancelled;
@@ -51,13 +50,13 @@ pub fn asked_revision(format: SlicedFormat, revision: Option<CtbRevision>) -> Sl
 }
 
 /// Slices and rasterises `plate` straight into a sliced file at `path`, one window in memory
-/// (ADR 0010). A run `watch.stop` cancels leaves no file.
+/// (ADR 0010), left aside for the caller to keep. A run `watch.stop` cancels leaves no file.
 pub fn write_plate(
     plate: Plate,
     path: &Path,
     drainage: bool,
     watch: &Watch,
-) -> Result<(SliceReport, RasterReport)> {
+) -> Result<(SliceReport, RasterReport, NewFile)> {
     warn_if_the_machine_reads_another_container(&plate.printer, plate.format);
     if let Some(cost) = panel_too_big_for(plate.format, &plate.printer) {
         tracing::warn!("{cost}");
@@ -75,13 +74,13 @@ pub fn write_plate(
         stop: watch.stop,
     };
     let written = run
-        .write_file(path, &mut watching)
+        .write_aside(path, &mut watching)
         .with_context(|| format!("cannot write {}", path.display()))?;
     drop(watching);
-    let written = written.ok_or(Cancelled)?;
+    let (written, file) = written.ok_or(Cancelled)?;
 
     let raster = RasterReport::of_written(path.to_owned(), *run.panel(), written);
-    Ok((slice, raster))
+    Ok((slice, raster, file))
 }
 
 /// A file in a container the chosen machine does not read is written anyway — the output

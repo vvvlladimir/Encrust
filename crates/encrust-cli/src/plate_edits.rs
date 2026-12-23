@@ -5,9 +5,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
+use clap::builder::{PathBufValueParser, TypedValueParser};
 use core_document::{Document, ImportedModel, apply};
 use core_edit::Edit;
-use core_engine::project::{Project, Summary, save};
+use core_engine::project::{EXTENSION, Project, Summary, save};
 use core_geometry::{Mesh, Orientation, diagnose};
 use core_volume::Cancel;
 
@@ -24,7 +25,7 @@ pub struct EditArgs {
     pub edits: Option<PathBuf>,
 
     /// Write the plate as the run's edits leave it to FILE, an `.encrust` project.
-    #[arg(long, value_name = "FILE")]
+    #[arg(long, value_name = "FILE", value_parser = PathBufValueParser::new().try_map(project_file))]
     pub project_out: Option<PathBuf>,
 
     /// Put every plate of the project on the printer and resin of the plate the run is on,
@@ -119,6 +120,18 @@ pub(crate) fn imported_model(path: &Path, mesh: Mesh, import: &ImportReport) -> 
         name,
         mesh,
         summary,
+    }
+}
+
+/// `path` where it names a project, so that a model typed there is not written over.
+fn project_file(path: PathBuf) -> Result<PathBuf, String> {
+    let named = path
+        .extension()
+        .is_some_and(|typed| typed.eq_ignore_ascii_case(EXTENSION));
+    if named {
+        Ok(path)
+    } else {
+        Err(format!("a project is written to a .{EXTENSION} file"))
     }
 }
 

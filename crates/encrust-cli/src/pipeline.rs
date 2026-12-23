@@ -9,13 +9,13 @@ use core_analysis::Measured;
 use core_engine::{Cutting, bake, cut};
 use core_geometry::{Mesh, Scalar, weld};
 use core_mesh_io::{Loaded, loader_for_extension};
-use core_pipeline::{PanelOverrides, Tolerance, raster_settings};
+use core_pipeline::{NewFile, PanelOverrides, Tolerance, raster_settings};
 use core_slicer::{AdaptiveSettings, Solid, Windows};
 use printer_profiles::{Compensation, EdgeSmoothing, MaterialProfile, PrinterProfile};
 
 use crate::args::{ImportArgs, JobArgs, RasterArgs};
 use crate::exit::Stop;
-use crate::png_stack::write_stack;
+use crate::png_stack::{NewStack, write_stack};
 use crate::profiles::Chosen;
 use crate::raster_report::RasterReport;
 use crate::report::ImportReport;
@@ -172,45 +172,48 @@ pub fn slice_staged(
             plate.format = asked_revision(plate.format, job.raster.ctb_version);
             plate
         });
-    let (mut slice, raster) = match plate {
+    let (mut slice, raster, aside) = match plate {
         Some(plate) => write_plate(plate, output, staged.drainage, watch)
-            .map(|(slice, raster)| (slice, Some(raster)))?,
+            .map(|(slice, raster, file)| (slice, Some(raster), Some(Aside::File(file))))?,
         None => cut_without_a_container(staged, output, window, watch.stop)?,
     };
 
     slice.finish_drainage();
+    let refused = job.strict
+        && !(staged.parts.iter().all(Part::is_clean)
+            && slice.is_clean()
+            && raster.as_ref().is_none_or(RasterReport::is_clean));
+    let written = aside.is_some();
+    if let Some(aside) = aside.filter(|_| !refused) {
+        aside
+            .keep()
+            .with_context(|| format!("cannot write {}", output.display()))?;
+    }
     if watch.talk {
         print!("{slice}");
         if let Some(raster) = &raster {
             print!("{raster}");
         }
-    }
-    if job.strict {
-        let clean = staged.parts.iter().all(Part::is_clean)
-            && slice.is_clean()
-            && raster.as_ref().is_none_or(RasterReport::is_clean);
-        if !clean {
-            discard(output, watch.talk);
+        if refused && written {
+            println!("\n--strict: {} was not kept", output.display());
         }
     }
     Ok((slice, raster))
 }
 
-/// Takes the output of a `--strict` run that found something off the disk, so the exit code and
-/// what is left behind agree.
-fn discard(output: &Path, talk: bool) {
-    let taken = match output.is_dir() {
-        true => std::fs::remove_dir_all(output),
-        false => std::fs::remove_file(output),
-    };
-    match taken {
-        Ok(()) => {
-            if talk {
-                println!("\n--strict: {} was not kept", output.display());
-            }
+/// What a run wrote beside its output, where it goes only if the run keeps it: a `--strict` run
+/// that found something leaves the output as it was.
+enum Aside {
+    File(NewFile),
+    Stack(NewStack),
+}
+
+impl Aside {
+    fn keep(self) -> Result<()> {
+        match self {
+            Self::File(file) => Ok(file.keep()?),
+            Self::Stack(stack) => stack.keep(),
         }
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => tracing::warn!("cannot remove {}: {error}", output.display()),
     }
 }
 
@@ -221,7 +224,7 @@ fn cut_without_a_container(
     output: &Path,
     raster_window: usize,
     stop: &Stop,
-) -> Result<(SliceReport, Option<RasterReport>)> {
+) -> Result<(SliceReport, Option<RasterReport>, Option<Aside>)> {
     let material = &staged.material;
     let panel = staged
         .printer
@@ -236,25 +239,26 @@ fn cut_without_a_container(
     let Some(settings) = panel else {
         tracing::warn!("rasterisation needs --profile to know the panel; nothing was written");
         measure(solid, &windows, &mut slice, stop)?;
-        return Ok((slice, None));
+        return Ok((slice, None, None));
     };
 
     settings
         .validate()
         .context("the panel cannot produce a usable mask")?;
+    let mut stack = NewStack::beside(output)?;
     let report = write_stack(
         solid,
         &windows,
         &mut slice,
         &settings,
-        output,
+        &mut stack,
         &Tolerance::of(material),
         raster_window,
         fold_of(staged.remove_islands, staged.hanging_passes, material),
         stop,
     )
     .with_context(|| format!("cannot write the mask stack to {}", output.display()))?;
-    Ok((slice, Some(report)))
+    Ok((slice, Some(report), Some(Aside::Stack(stack))))
 }
 
 /// An empty report over `windows`, watching the stack for trapped resin when `drainage`

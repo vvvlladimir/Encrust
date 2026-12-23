@@ -10,7 +10,7 @@ use crate::commands::GlobalArgs;
 use crate::exit::{Exit, Stop};
 use crate::pipeline::{Outcome, Watch, slice_staged};
 use crate::stage::Staged;
-use crate::{json, project, recipe, stage};
+use crate::{json, plate_file, project, recipe, stage};
 
 mod sending;
 
@@ -76,6 +76,28 @@ impl PlateArgs {
             bail!(
                 "{} is a directory; `encrust batch` slices a folder of models",
                 dir.display()
+            );
+        }
+        Ok(())
+    }
+
+    /// Refuses `output` where it is one of the files the plate is read from: what a run makes
+    /// of a model never takes the model's place.
+    pub fn refuse_writing_over(&self, output: &Path) -> Result<()> {
+        let Ok(output_file) = output.canonicalize() else {
+            return Ok(());
+        };
+        let mut read = self.inputs.clone();
+        for file in &self.inputs {
+            if stage::describes_a_plate(file) && !stage::describes_a_project(file) {
+                read.extend(plate_file::model_paths(file)?);
+            }
+        }
+        let is_output = |path: &PathBuf| path.canonicalize().is_ok_and(|path| path == output_file);
+        if read.iter().any(is_output) {
+            bail!(
+                "{} is a file the plate is read from; write under another name",
+                output.display()
             );
         }
         Ok(())

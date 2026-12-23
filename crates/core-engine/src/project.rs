@@ -559,8 +559,8 @@ pub fn write_to<W: Write + Seek>(sink: W, project: &Project) -> Result<(), Proje
     Ok(())
 }
 
-/// Writes the project to `path`, replacing whatever was there but a project of a newer
-/// format, whose contents this build would lose.
+/// Writes the project to `path`, replacing whatever was there once it is whole on disk, but
+/// never a project of a newer format, whose contents this build would lose.
 pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
     if let Some(written_by) = newer_at(path) {
         return Err(ProjectError::NewerOnDisk {
@@ -568,8 +568,9 @@ pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
             written_by,
         });
     }
-    let file = std::fs::File::create(path)?;
-    write_to(std::io::BufWriter::new(file), project)
+    let mut file = core_pipeline::NewFile::beside(path)?;
+    write_to(file.sink(), project)?;
+    Ok(file.keep()?)
 }
 
 /// Reads a project back from `source`. A file of a format this build cannot read is refused

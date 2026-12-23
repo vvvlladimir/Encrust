@@ -74,7 +74,7 @@ that does not keep one height, its thinnest and thickest layer in place of the h
 number.
 
 `convert` writes a sliced file again in the container its output names, for the printer
-given. The masks are copied, never resampled, so the printer's panel must be the size the
+given, which may be the file itself. The masks are copied, never resampled, so the printer's panel must be the size the
 file was drawn for, in pixels and, where the file records it, in millimetres. The file is
 taken as cut for that printer, and each layer is mirrored along X, Y or both where the new
 container lays the plate out otherwise (ADR 0366). The layer heights and every exposure are the file's own, and the resin

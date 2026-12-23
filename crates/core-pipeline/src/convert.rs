@@ -11,8 +11,7 @@ use rayon::prelude::*;
 use crate::error::PipelineError;
 use crate::format::SlicedFormat;
 use crate::panel::{PanelOverrides, file_layout, raster_settings};
-use crate::write::create_sink;
-use crate::write::{Destination, Feed, Observer};
+use crate::write::{Destination, Feed, Observer, keep, new_file};
 
 /// A sliced file read back and written again in another container (ADR 0180).
 pub struct Converting<'a> {
@@ -77,21 +76,20 @@ pub fn convert_to(
     )
 }
 
-/// The same into a file at `path`, which is removed again when the run fails or is
-/// cancelled.
+/// The same into a file at `path`, which may be `source`'s own. A run that fails or is
+/// cancelled leaves whatever stood there.
 pub fn convert(
     source: &mut impl OpenFile,
     converting: &Converting<'_>,
     path: &Path,
     observer: &mut dyn Observer,
 ) -> Result<Option<Converted>, PipelineError> {
-    let mut buffered = create_sink(path)?;
-    let converted = convert_to(source, converting, &mut buffered, observer);
-    if !matches!(converted, Ok(Some(_))) {
-        drop(buffered);
-        let _ = std::fs::remove_file(path);
+    let mut file = new_file(path)?;
+    let converted = convert_to(source, converting, file.sink(), observer)?;
+    if converted.is_some() {
+        keep(file, path)?;
     }
-    converted
+    Ok(converted)
 }
 
 /// The header the new file carries: the file's stack, exposures and preview on the new

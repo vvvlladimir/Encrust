@@ -90,9 +90,10 @@ they were given, and `set_machine` moves
 the job to another printer and resin.
 
 **For scripts:** `--json` output with a fixed schema, every finding located on the plate, clear exit codes, `--strict` (fail
-and leave nothing on disk if a model has defects), a config file for flags you always use,
+and write nothing if a model has defects), a config file for flags you always use,
 progress bars — the repair's and the orientation search's among them — that turn off when not on a terminal, and Ctrl-C that stops cleanly and
-removes the half-written file.
+removes the half-written file. A run that fails, is stopped or is refused by `--strict` leaves
+the file of the run before as it was.
 
 **Choosing a pose:** `--orient-choices` lists the search's best ways to stand a model with
 what each prints, `--orient-pick` takes one of them, and `--orient-keep-clear` keeps supports

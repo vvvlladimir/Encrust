@@ -373,13 +373,33 @@ impl Observer for StopAfterOne {
 #[test]
 fn a_cancelled_run_leaves_no_half_written_file_behind() {
     let path = temp("cancelled", "goo");
+    let _ = std::fs::remove_file(&path);
+    cancelled_into(&path);
+    assert!(
+        !path.exists(),
+        "a file stopped part way would still look printable"
+    );
+}
+
+#[test]
+fn a_cancelled_run_leaves_the_file_that_stood_there() {
+    let path = temp("cancelled-over", "goo");
+    std::fs::write(&path, "the last good run").expect("the temporary directory is writable");
+    cancelled_into(&path);
+    let left = std::fs::read(&path).expect("the file still stands");
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(left, b"the last good run");
+}
+
+/// Writes the box into `path`, stopped once its first layer is in.
+fn cancelled_into(path: &Path) {
     let mut observer = StopAfterOne {
         seen: AtomicBool::new(false),
         layers: 0,
     };
     let written = run(
         &on_the_plate(),
-        &path,
+        path,
         SlicedFormat::Goo,
         1,
         Measured::new(0),
@@ -390,10 +410,6 @@ fn a_cancelled_run_leaves_no_half_written_file_behind() {
     assert_eq!(
         observer.layers, 1,
         "the cancel landed after the first layer"
-    );
-    assert!(
-        !path.exists(),
-        "a file stopped part way would still look printable"
     );
 }
 
