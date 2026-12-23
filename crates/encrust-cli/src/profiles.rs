@@ -1,7 +1,9 @@
 //! Resolving `--printer` and `--resin` against the catalogue, and listing what is in it.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use anyhow::{Context, Result};
 use core_engine::SupportPlan;
@@ -14,6 +16,9 @@ use printer_profiles::{
 use serde::Serialize;
 
 use crate::sliced_file::limit_warning;
+
+mod tuned;
+pub(crate) use tuned::{OnPrinter, tuned_on};
 
 /// What the four profile arguments name, before any of it is loaded.
 pub struct Selection<'a> {
@@ -46,18 +51,38 @@ impl Chosen {
     }
 }
 
-/// The user's catalogue, each file of theirs that would not read warned about and left out.
+/// The files said to be left out, so that a run reading the catalogue again does not repeat it.
+static SAID: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+/// The user's catalogue, each file of theirs that would not read warned about, once, and left
+/// out.
 pub fn catalogue() -> Result<Catalogue> {
     let catalogue = Catalogue::load().context("cannot read the profile catalogue")?;
     for file in catalogue.unreadable() {
-        tracing::warn!(
+        let said = format!(
             "{} would not read and was left out: {}; `encrust profiles reset-unreadable` \
              resets a copy of a shipped profile",
             file.path.display(),
-            file.error
+            reason(&file.error)
         );
+        let mut before = SAID.lock().unwrap_or_else(PoisonError::into_inner);
+        if before.insert(said.clone()) {
+            tracing::warn!("{said}");
+        }
     }
     Ok(catalogue)
+}
+
+/// Why a file would not read, down to the key or the number, on one line.
+fn reason(error: &ProfileError) -> String {
+    let mut said = Vec::new();
+    let mut cause: Option<&dyn std::error::Error> = Some(error);
+    while let Some(error) = cause {
+        let words = error.to_string();
+        said.push(words.split_whitespace().collect::<Vec<_>>().join(" "));
+        cause = error.source();
+    }
+    said.join(": ")
 }
 
 /// Resolves both profiles. A path always wins over a catalogue id, so a profile being
@@ -76,17 +101,17 @@ pub fn resolve(selection: &Selection) -> Result<Chosen> {
         (None, None) => None,
     };
 
-    let printer_id = selection
-        .printer_path
-        .is_none()
-        .then_some(selection.printer_id)
-        .flatten();
-    let material = resolve_material(catalogue.as_ref(), selection, printer_id)?;
+    let on = match (selection.printer_path, printer.as_ref()) {
+        (Some(path), Some(printer)) => Some(OnPrinter::File(path, printer)),
+        _ => selection.printer_id.map(OnPrinter::Id),
+    };
+    let material = resolve_material(catalogue.as_ref(), selection, on.as_ref())?;
     let named_a_resin = selection.resin_path.is_some() || selection.resin_id.is_some();
+    let invented_exposure = matches!(on, Some(OnPrinter::Id(_))) && !named_a_resin;
     Ok(Chosen {
         printer,
         material,
-        invented_exposure: printer_id.is_some() && !named_a_resin,
+        invented_exposure,
     })
 }
 
@@ -101,26 +126,20 @@ fn printer_from(catalogue: Option<&Catalogue>, id: &str) -> Result<PrinterProfil
     Ok(entry.profile.clone())
 }
 
-/// The resin, retuned for the chosen printer. Without a printer id there is nothing to
-/// tune against, so the resin's own numbers are used and the user is told.
+/// The resin, retuned for the chosen printer. Without one there is nothing to tune against, so
+/// the resin's own numbers are used and the user is told.
 fn resolve_material(
     catalogue: Option<&Catalogue>,
     selection: &Selection,
-    printer_id: Option<&str>,
+    printer: Option<&OnPrinter<'_>>,
 ) -> Result<MaterialProfile> {
     if let Some(path) = selection.resin_path {
         let resin = MaterialProfile::load(path)
             .with_context(|| format!("cannot load {}", path.display()))?;
-        return Ok(match printer_id {
-            Some(id) => resin.starting_point(id),
-            None => resin,
-        });
+        return tuned_on(&resin, printer);
     }
 
-    let Some(catalogue) = catalogue else {
-        return Ok(MaterialProfile::default());
-    };
-    let Some(id) = selection.resin_id else {
+    let (Some(catalogue), Some(id)) = (catalogue, selection.resin_id) else {
         // Nothing is shipped to fall back on. The stock numbers stand so that a report
         // over geometry still runs; a job that exposes resin is refused in `Chosen`.
         return Ok(MaterialProfile::default());
@@ -131,21 +150,21 @@ fn resolve_material(
             catalogue.resins().count()
         )
     })?;
-
-    let Some(printer_id) = printer_id else {
-        tracing::warn!(
+    match printer {
+        None => tracing::warn!(
             "{} was not tuned for any printer here; its own numbers are a starting point",
             entry.id
-        );
-        return Ok(entry.profile.clone());
-    };
-    if !entry.profile.is_tuned_for(printer_id) {
-        tracing::warn!(
-            "{} carries no numbers for {printer_id}; its own are a starting point, not a calibration",
-            entry.id
-        );
+        ),
+        Some(OnPrinter::Id(printer_id)) if !entry.profile.is_tuned_for(printer_id) => {
+            tracing::warn!(
+                "{} carries no numbers for {printer_id}; its own are a starting point, not a \
+                 calibration",
+                entry.id
+            );
+        }
+        Some(_) => {}
     }
-    Ok(entry.profile.starting_point(printer_id))
+    tuned_on(&entry.profile, printer)
 }
 
 /// The support profile `id` names in the catalogue, shipped or the user's own.

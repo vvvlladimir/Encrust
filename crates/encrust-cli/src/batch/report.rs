@@ -239,6 +239,9 @@ pub struct Slicing {
     pub fit_drift_mm: Scalar,
     /// How much wider a hole about something not printed comes out, mm a side.
     pub hole_drift_mm: Scalar,
+    /// Each setting printed as asked that no good print comes out of, or past the printer's limits.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub cautions: Vec<String>,
 }
 
 /// What the written masks cure, and the layers that pull hardest on the film. Layers
@@ -390,6 +393,7 @@ impl Slicing {
             open_contours: slice.open_contours(),
             fit_drift_mm: slice.fit_drift_mm,
             hole_drift_mm: slice.hole_drift_mm,
+            cautions: slice.cautions.clone(),
         }
     }
 }

@@ -120,7 +120,7 @@ step (the last column) is refused in a condition placed before that step.
 | `islands` | the cut stack's islands the model hangs from, and those that hang from none | `check` |
 | `peel_n`, `support_ml` | the stack's hardest pull on the film, N; the model's supports, ml | `check` |
 
-A `[vars]` name may not shadow one of these.
+A `[vars]` name may not shadow one of these, and one no step reads is refused by name.
 
 ## Conditions
 

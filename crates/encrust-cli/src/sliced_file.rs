@@ -4,7 +4,9 @@ use anyhow::{Context, Result, bail};
 use core_engine::{Plate, Run};
 use core_format::PrintJob;
 use core_pipeline::{CtbVersion, NewFile, SlicedFormat};
-use printer_profiles::{LimitBreach, MaterialProfile, OutputFormat, PrinterProfile, Stray};
+use printer_profiles::{
+    LimitBreach, MaterialProfile, OutputFormat, PrintFault, PrinterProfile, Stray,
+};
 
 use crate::exit::Cancelled;
 use crate::pipeline::{Watch, report_of};
@@ -84,7 +86,8 @@ pub fn write_plate(
     // The run holds the baked plate; the models it was baked from are not needed again.
     drop(plate.models);
     let mut slice = report_of(run.solid(), run.windows(), drainage, &plate.material);
-    warn_of_limits(run.job());
+    slice.cautions = cautions_of(run.job());
+    warn_of(&slice.cautions);
 
     let mut watching = Watching {
         report: &mut slice,
@@ -159,11 +162,47 @@ pub(crate) fn warn_if_carried(measured: &MaterialProfile, printed: &MaterialProf
     }
 }
 
-/// A setting past what the machine takes, or past what its maker advises, is written as
-/// asked; the window would not have let the first be typed (ADR 0368).
-pub(crate) fn warn_of_limits(job: &PrintJob) {
-    for breach in job.limit_breaches() {
-        tracing::warn!("{}", limit_warning(&job.printer.name, &breach));
+/// What is odd about the settings `job` prints at, which are printed as asked: one past what
+/// the machine takes or its maker advises (ADR 0368), a light off, a peel that does not close.
+pub(crate) fn cautions_of(job: &PrintJob) -> Vec<String> {
+    let name = &job.printer.name;
+    let limits = job.limit_breaches().into_iter();
+    limits
+        .map(|breach| limit_warning(name, &breach))
+        .chain(job.print_faults().iter().map(fault_warning))
+        .collect()
+}
+
+pub(crate) fn warn_of(cautions: &[String]) {
+    for caution in cautions {
+        tracing::warn!("{caution}");
+    }
+}
+
+fn fault_warning(fault: &PrintFault) -> String {
+    let layers = |bottom: bool| if bottom { "bottom layers" } else { "layers" };
+    match *fault {
+        PrintFault::NoLight { bottom } => {
+            format!(
+                "the light's power over the {} is 0, so nothing cures",
+                layers(bottom)
+            )
+        }
+        PrintFault::NoLift { bottom } => {
+            format!(
+                "the plate never lifts between the {}, so nothing peels off the film",
+                layers(bottom)
+            )
+        }
+        PrintFault::Uneven {
+            bottom,
+            lift_mm,
+            retract_mm,
+        } => format!(
+            "over the {} the plate lifts {lift_mm} mm and comes back {retract_mm} mm: it has \
+             to come back as far as it lifted",
+            layers(bottom)
+        ),
     }
 }
 

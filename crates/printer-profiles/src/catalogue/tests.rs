@@ -606,7 +606,7 @@ fn a_profile_that_would_not_load_is_never_written() {
         broken.display.width_mm = 0.0;
 
         let error = catalogue.save_printer("my-printer", &broken).unwrap_err();
-        assert!(matches!(error, ProfileError::NonPositive { .. }));
+        assert!(matches!(error, ProfileError::OutOfRange { .. }));
         assert!(!dir.join("printers/my-printer.toml").exists());
     });
 }
@@ -630,12 +630,16 @@ impl ProfileStore for Kept {
         PathBuf::from(format!("kept/{}/{id}.toml", kind.dir()))
     }
 
-    fn read_all(&self, kind: Kind) -> Result<Vec<(String, PathBuf, String)>, ProfileError> {
+    fn read_all(&self, kind: Kind) -> Result<Vec<KeptProfile>, ProfileError> {
         let kept = self.0.lock().expect("no test panics holding it");
         Ok(kept
             .iter()
             .filter(|((dir, _), _)| *dir == kind.dir())
-            .map(|((_, id), toml)| (id.clone(), self.path_of(kind, id), toml.clone()))
+            .map(|((_, id), toml)| KeptProfile {
+                id: id.clone(),
+                path: self.path_of(kind, id),
+                toml: Ok(toml.clone()),
+            })
             .collect())
     }
 
@@ -704,3 +708,51 @@ x = 10.0
 y = 5.0
 z = 100.0
 "#;
+
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_read_is_left_out_and_the_rest_load() {
+    in_its_own_dir("cannot-be-read", |dir, mut catalogue| {
+        catalogue
+            .save_resin("mine", &MaterialProfile::default())
+            .expect("the directory is writable");
+        for kind in ["resins", "printers"] {
+            let at = dir.join(kind);
+            std::fs::create_dir_all(at.join("folder.toml")).expect("writable");
+            std::fs::write(at.join("latin.toml"), [0x6e, 0xe9]).expect("writable");
+            std::os::unix::fs::symlink(at.join("gone"), at.join("link.toml")).expect("writable");
+        }
+        let loaded = Catalogue::with_root(dir).expect("one bad file stops nothing");
+        assert!(loaded.resin("mine").is_ok());
+        let mut left: Vec<&str> = (loaded.unreadable().iter())
+            .map(|file| file.id.as_str())
+            .collect();
+        left.sort_unstable();
+        assert_eq!(left, ["folder", "folder", "latin", "latin", "link", "link"]);
+        let io = |file: &Unreadable| matches!(*file.error, ProfileError::Io { .. });
+        assert!(loaded.unreadable().iter().all(io));
+    });
+}
+
+#[test]
+fn a_printer_read_from_a_file_is_known_by_its_maker_and_name() {
+    let catalogue = Catalogue::bundled().expect("the shipped catalogue reads");
+    let entry = catalogue.printer("elegoo-mars-4-ultra").expect("shipped");
+    let mut read = entry.profile.clone();
+    assert_eq!(catalogue.id_of_printer(&read), Some("elegoo-mars-4-ultra"));
+    read.name = "Mine".into();
+    assert_eq!(catalogue.id_of_printer(&read), None);
+}
+
+#[test]
+fn a_resins_table_for_no_printer_of_the_catalogue_is_named() {
+    let catalogue = Catalogue::bundled().expect("the shipped catalogue reads");
+    let mut resin = MaterialProfile::default();
+    for id in ["elegoo-mars-4-ultra", "elegoo-mars-4-ulta"] {
+        resin.printers.insert(id.into(), PrinterTuning::default());
+    }
+    assert_eq!(
+        catalogue.unknown_printers_of(&resin),
+        ["elegoo-mars-4-ulta"]
+    );
+}

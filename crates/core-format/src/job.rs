@@ -1,7 +1,7 @@
 use core_raster::RasterSettings;
 use core_slicer::LayerPlan;
 use core_thumbnail::Thumbnail;
-use printer_profiles::{LimitBreach, MaterialProfile, PrinterProfile};
+use printer_profiles::{LimitBreach, MaterialProfile, PrintFault, PrinterProfile};
 
 use crate::timestamp::format_utc;
 use crate::{ExposurePlan, exposure_for_mm};
@@ -139,6 +139,11 @@ impl PrintJob {
             ..self.material.clone()
         };
         self.printer.limits.breaches(&printed)
+    }
+
+    /// What the job's settings would have the printer do that no good print comes out of.
+    pub fn print_faults(&self) -> Vec<PrintFault> {
+        self.material.faults_on(&self.printer)
     }
 
     /// When the file was made as `YYYY-MM-DD hh:mm:ss` in UTC.

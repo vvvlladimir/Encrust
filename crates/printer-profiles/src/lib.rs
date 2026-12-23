@@ -21,6 +21,7 @@ mod rebase;
 mod standard;
 mod stated;
 mod store;
+mod strict;
 mod support;
 
 pub use auto::{AUTO_SIZES, AutoProfile};
@@ -37,8 +38,8 @@ pub use foreign::ForeignResin;
 pub use front_edge::FrontEdge;
 pub use limits::{Limit, LimitBreach, PrinterLimits, SecondStageLimits, Stray};
 pub use material::{
-    Buffer, EdgeSmoothing, LayerPeel, MaterialProfile, PriceUnit, PrinterTuning, ResinDetails,
-    Rests, SecondStage, WaitMode, Waits,
+    Buffer, EdgeSmoothing, LayerPeel, MaterialProfile, PriceUnit, PrintFault, PrinterTuning,
+    ResinDetails, Rests, SecondStage, WaitMode, Waits,
 };
 pub use mirror::Mirror;
 pub use own_ids::{Renamed, own_id};
@@ -54,7 +55,7 @@ pub use stated::{
     stated_bottom_rests, stated_distance_mm, stated_pwm, stated_rests, stated_rests_by_block,
     stated_speed_mm_min, stated_wait_s,
 };
-pub use store::{DirStore, ProfileStore};
+pub use store::{DirStore, KeptProfile, ProfileStore};
 pub use support::{
     BottomSegment, BracePattern, BraceZone, Bracing, BracingPreset, Branching, ContactShape, Grid,
     IslandSpacing, MIN_CONTACT_SPACING_MM, MIN_DENSITY, MiddleSegment, PlatformShape, Raft,

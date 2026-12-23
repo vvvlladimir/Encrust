@@ -5,7 +5,7 @@ mod connection;
 
 use core_pipeline::SlicedFormat;
 use net_sdcp::Access;
-use printer_profiles::{Display, Mirror, PlateInset, PrinterProfile};
+use printer_profiles::{Display, Mirror, PlateInset, PrinterProfile, ranges};
 
 use crate::i18n::tr;
 use crate::job::label_of;
@@ -167,7 +167,7 @@ fn display(ui: &mut egui::Ui, profile: &mut PrinterProfile) {
         &mut profile.display.width_px,
         &tr!("unit-px"),
         1.0,
-        1..=u32::MAX,
+        ranges::PANEL_PX,
     );
     count_row(
         ui,
@@ -175,7 +175,7 @@ fn display(ui: &mut egui::Ui, profile: &mut PrinterProfile) {
         &mut profile.display.height_px,
         &tr!("unit-px"),
         1.0,
-        1..=u32::MAX,
+        ranges::PANEL_PX,
     );
     number_row(
         ui,
@@ -183,7 +183,7 @@ fn display(ui: &mut egui::Ui, profile: &mut PrinterProfile) {
         &mut profile.display.width_mm,
         &tr!("unit-mm"),
         FINE_STEP,
-        0.01..=1000.0,
+        ranges::LIT_MM,
         2,
     );
     number_row(
@@ -192,7 +192,7 @@ fn display(ui: &mut egui::Ui, profile: &mut PrinterProfile) {
         &mut profile.display.height_mm,
         &tr!("unit-mm"),
         FINE_STEP,
-        0.01..=1000.0,
+        ranges::LIT_MM,
         2,
     );
 
@@ -217,7 +217,7 @@ fn volume(ui: &mut egui::Ui, profile: &mut PrinterProfile) {
         &mut profile.build_volume.x,
         &tr!("unit-mm"),
         COARSE_STEP,
-        1.0..=1000.0,
+        ranges::VOLUME_MM,
         2,
     );
     number_row(
@@ -226,7 +226,7 @@ fn volume(ui: &mut egui::Ui, profile: &mut PrinterProfile) {
         &mut profile.build_volume.y,
         &tr!("unit-mm"),
         COARSE_STEP,
-        1.0..=1000.0,
+        ranges::VOLUME_MM,
         2,
     );
     number_row(
@@ -235,7 +235,7 @@ fn volume(ui: &mut egui::Ui, profile: &mut PrinterProfile) {
         &mut profile.build_volume.z,
         &tr!("unit-mm"),
         COARSE_STEP,
-        1.0..=1000.0,
+        ranges::VOLUME_MM,
         2,
     );
 

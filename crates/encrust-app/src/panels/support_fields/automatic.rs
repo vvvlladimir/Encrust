@@ -1,9 +1,7 @@
-use super::{
-    COARSE_STEP, MAX_DENSITY, MAX_OVERHANG_DEG, MIN_DENSITY, MIN_OVERHANG_DEG, degrees, mm, number,
-    was,
-};
+use super::{COARSE_STEP, MAX_OVERHANG_DEG, MIN_OVERHANG_DEG, degrees, mm, number, was};
 use crate::i18n::tr;
 use crate::ui::describe;
+use printer_profiles::ranges::support as limits;
 use printer_profiles::{AUTO_SIZES, AutoProfile, SupportProfile};
 
 /// What the automatic run holds up, how thickly, and how far the profile lifts a model.
@@ -20,7 +18,7 @@ pub(super) fn automatic(
         was(saved, |p| p.z_lift_mm),
         &mut profile.z_lift_mm,
         COARSE_STEP,
-        0.0..=30.0,
+        limits::LIFT,
     );
 }
 
@@ -42,7 +40,7 @@ pub fn held_up(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option<&S
         was(saved, |p| p.contact_spacing_mm),
         &mut profile.contact_spacing_mm,
         COARSE_STEP,
-        0.5..=20.0,
+        limits::CONTACT_SPACING,
     );
     mm(
         ui,
@@ -50,7 +48,7 @@ pub fn held_up(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option<&S
         was(saved, |p| p.steep_contact_spacing_mm),
         &mut profile.steep_contact_spacing_mm,
         COARSE_STEP,
-        0.5..=20.0,
+        limits::CONTACT_SPACING,
     );
     number(
         ui,
@@ -59,7 +57,7 @@ pub fn held_up(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option<&S
         &mut profile.density,
         &tr!("unit-times"),
         COARSE_STEP,
-        MIN_DENSITY..=MAX_DENSITY,
+        limits::DENSITY,
         2,
     );
 }
@@ -176,7 +174,7 @@ pub fn steadying(ui: &mut egui::Ui, auto: &mut AutoProfile, shipped: Option<&Aut
         shipped.map(|auto| auto.steady_spacing_mm),
         &mut auto.steady_spacing_mm,
         COARSE_STEP,
-        0.5..=MAX_STEADY_SPACING_MM,
+        limits::STEADY_SPACING,
     );
     number(
         ui,
@@ -245,6 +243,3 @@ pub(super) const MAX_STEP_MM3: f32 = 1_000.0;
 pub(super) const MAX_STEP_HEIGHT_MM: f32 = 20.0;
 
 pub(super) const LOAD_STEP: f64 = 10.0;
-
-/// How far apart steadying supports may stand: a plate's width holds only a few.
-const MAX_STEADY_SPACING_MM: f32 = 40.0;

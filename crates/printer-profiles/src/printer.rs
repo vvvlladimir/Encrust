@@ -1,13 +1,14 @@
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use toml::Table;
+use toml::{Table, Value};
 
 mod output;
 
 pub use output::{AnycubicExtension, OutputFormat, PhotonRevision, PwszExtension};
 
 use crate::exchange::same_name;
+use crate::ranges::{self, count};
 use crate::{
     Buffer, FrontEdge, MaterialProfile, Mirror, PlateInset, PrinterLimits, PrinterTuning,
     ProfileError, mirror,
@@ -43,6 +44,7 @@ impl Connection {
 
 /// MSLA panel geometry.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Display {
     pub width_px: u32,
     pub height_px: u32,
@@ -92,6 +94,7 @@ impl Display {
 
 /// Usable build envelope, millimetres.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BuildVolume {
     pub x: f32,
     pub y: f32,
@@ -100,6 +103,7 @@ pub struct BuildVolume {
 
 /// Everything about one printer model that the slicer needs.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PrinterProfile {
     pub name: String,
     pub manufacturer: String,
@@ -329,6 +333,10 @@ impl PrinterProfile {
         };
         let mut table: Table = toml::from_str(source).map_err(parse_error)?;
         mirror::read_old_flags(&mut table);
+        if let Some(Value::Table(display)) = table.get_mut("display") {
+            // Read by an older release alone (ADR 0378).
+            display.remove("grey_floor");
+        }
         let profile: Self = table.try_into().map_err(parse_error)?;
         profile.validate()?;
         Ok(profile)
@@ -361,18 +369,16 @@ impl PrinterProfile {
     }
 
     pub(crate) fn validate(&self) -> Result<(), ProfileError> {
-        let checks = [
-            ("display.width_mm", self.display.width_mm),
-            ("display.height_mm", self.display.height_mm),
-            ("display.width_px", self.display.width_px as f32),
-            ("display.height_px", self.display.height_px as f32),
-            ("build_volume.z", self.build_volume.z),
-        ];
-        for (field, value) in checks {
-            if value <= 0.0 {
-                return Err(ProfileError::NonPositive { field, value });
-            }
-        }
+        let (display, volume) = (&self.display, &self.build_volume);
+        ranges::hold([
+            ("display.width_mm", display.width_mm, ranges::LIT_MM),
+            ("display.height_mm", display.height_mm, ranges::LIT_MM),
+            count("display.width_px", display.width_px, &ranges::PANEL_PX),
+            count("display.height_px", display.height_px, &ranges::PANEL_PX),
+            ("build_volume.x", volume.x, ranges::VOLUME_MM),
+            ("build_volume.y", volume.y, ranges::VOLUME_MM),
+            ("build_volume.z", volume.z, ranges::VOLUME_MM),
+        ])?;
         let (min, max) = (self.display.grey_min, self.display.grey_max);
         if min > max {
             return Err(ProfileError::InvertedGreyRange { min, max });

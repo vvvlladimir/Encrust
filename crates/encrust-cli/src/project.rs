@@ -24,7 +24,7 @@ use printer_profiles::{MaterialProfile, PrinterProfile, STANDARD_PRINTER};
 use crate::args::JobArgs;
 use crate::meeting;
 use crate::pipeline::{Watch, cutting_of, overrides_of, raster_window, warn_if_grey_ignored};
-use crate::profiles::{Chosen, catalogue};
+use crate::profiles::{Chosen, OnPrinter, catalogue, tuned_on};
 use crate::report::FitCheck;
 use crate::sliced_file::now_unix_s;
 use crate::stage::{Part, Seed, Staged, bounds, print_off_the_plate};
@@ -394,10 +394,11 @@ fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
             resin_of(id, &why)?
         }
     };
-    let resin = match printer_id.as_deref() {
-        Some(id) => resin.starting_point(id),
-        None => resin,
+    let on = match (&flags.profile, printer_id.as_deref()) {
+        (Some(path), _) => Some(OnPrinter::File(path, &printer)),
+        (None, id) => id.map(OnPrinter::Id),
     };
+    let resin = tuned_on(&resin, on.as_ref())?;
     Ok(Machine {
         printer,
         printer_id,

@@ -12,7 +12,9 @@ use crate::exit::{Cancelled, Exit, Stop};
 use crate::json;
 use crate::profiles::catalogue;
 use crate::progress::bar;
-use crate::sliced_file::{CtbRevision, asked_revision, format_of, now_unix_s, warn_of_limits};
+use crate::sliced_file::{
+    CtbRevision, asked_revision, cautions_of, format_of, now_unix_s, warn_of,
+};
 
 #[derive(clap::Args, Debug)]
 pub struct ConvertCommand {
@@ -83,7 +85,7 @@ impl ConvertCommand {
             created_unix_s: now_unix_s(),
         };
         if let Ok(job) = converting.job_of(source.facts()) {
-            warn_of_limits(&job);
+            warn_of(&cautions_of(&job));
         }
         let converted = convert(&mut source, &converting, &self.output, &mut watching)
             .with_context(|| format!("cannot convert {}", self.input.display()))?;

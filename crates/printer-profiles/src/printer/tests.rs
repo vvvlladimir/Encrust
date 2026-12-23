@@ -231,7 +231,7 @@ fn zero_dimension_is_rejected() {
     let err = PrinterProfile::from_toml_str(&broken, path()).unwrap_err();
     assert!(matches!(
         err,
-        ProfileError::NonPositive {
+        ProfileError::OutOfRange {
             field: "display.width_mm",
             ..
         }
@@ -318,4 +318,38 @@ fn a_bound_plate_whose_printer_does_not_answer_goes_nowhere_else() {
         Err("10.0.0.1".to_owned())
     );
     assert!(listing(&[]).reach_for(None, None, &[], answers).is_none());
+}
+
+#[test]
+fn a_build_volume_no_printer_has_is_refused_by_its_axis() {
+    for (axis, field) in [
+        ("x", "build_volume.x"),
+        ("y", "build_volume.y"),
+        ("z", "build_volume.z"),
+    ] {
+        for value in ["1e30", "inf", "0.0"] {
+            let mut table: Table = toml::from_str(SAMPLE).expect("the sample is TOML");
+            let volume = table["build_volume"].as_table_mut().expect("a table");
+            let number = value.parse().expect("a number");
+            volume.insert(axis.to_owned(), Value::Float(number));
+            let error = PrinterProfile::from_toml_str(&table.to_string(), path());
+            assert!(
+                matches!(error, Err(ProfileError::OutOfRange { field: named, .. }) if named == field),
+                "{field} = {value}: {error:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_key_no_printer_has_is_refused_and_one_an_older_release_wrote_is_not() {
+    for (table, slip) in [("[display]", "widthpx = 1"), ("[build_volume]", "w = 1.0")] {
+        let odd = SAMPLE.replace(table, &format!("{table}\n{slip}"));
+        assert!(matches!(
+            PrinterProfile::from_toml_str(&odd, path()),
+            Err(ProfileError::Parse { .. })
+        ));
+    }
+    let old = SAMPLE.replace("[display]", "[display]\ngrey_floor = 10");
+    PrinterProfile::from_toml_str(&old, path()).expect("a floor read before ADR 0378 loads");
 }

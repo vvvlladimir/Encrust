@@ -50,6 +50,22 @@ pub fn validate(job: &PrintJob) -> Result<(), FormatError> {
     if job.layer_count() == 0 {
         return Err(FormatError::EmptyJob);
     }
+    check_by_layer(job)?;
+    let display = &job.printer.display;
+    if display.width_px != job.raster.width_px || display.height_px != job.raster.height_px {
+        return Err(FormatError::PanelMismatch {
+            printer_width: display.width_px,
+            printer_height: display.height_px,
+            raster_width: job.raster.width_px,
+            raster_height: job.raster.height_px,
+        });
+    }
+    Ok(())
+}
+
+/// Rejects what a machine reading the header alone cannot print, an exposure or a thickness that
+/// changes with height, so that a check says it as the write would.
+pub fn check_by_layer(job: &PrintJob) -> Result<(), FormatError> {
     if !job.exposure.is_empty() {
         if !job.printer.firmware.per_layer_settings {
             return Err(FormatError::PerLayerUnsupported {
@@ -71,15 +87,6 @@ pub fn validate(job: &PrintJob) -> Result<(), FormatError> {
     if !job.is_uniform() && !job.printer.firmware.variable_layer_height {
         return Err(FormatError::VariableHeightUnsupported {
             printer: job.printer.name.clone(),
-        });
-    }
-    let display = &job.printer.display;
-    if display.width_px != job.raster.width_px || display.height_px != job.raster.height_px {
-        return Err(FormatError::PanelMismatch {
-            printer_width: display.width_px,
-            printer_height: display.height_px,
-            raster_width: job.raster.width_px,
-            raster_height: job.raster.height_px,
         });
     }
     Ok(())

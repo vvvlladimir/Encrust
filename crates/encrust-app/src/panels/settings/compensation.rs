@@ -23,9 +23,9 @@ const SECOND_STEP: f64 = 0.05;
 const OFFSET_STEP: f64 = 0.001;
 
 /// Wide enough never to stand in the way of a calibration; only nonsense is kept out.
-const OFFSET_RANGE: std::ops::RangeInclusive<f32> = -10.0..=10.0;
-const PCT_RANGE: std::ops::RangeInclusive<f32> = 50.0..=200.0;
-const LAYER_TIME_RANGE: std::ops::RangeInclusive<f32> = -600.0..=600.0;
+const OFFSET_RANGE: std::ops::RangeInclusive<f32> = printer_profiles::ranges::OFFSET_MM;
+const PCT_RANGE: std::ops::RangeInclusive<f32> = printer_profiles::ranges::SHRINK_PCT;
+const LAYER_TIME_RANGE: std::ops::RangeInclusive<f32> = printer_profiles::ranges::LAYER_TIME_S;
 
 /// The rows of the Compensation card: each group under the switch that turns it on, and
 /// the clock, side by side where the form is wide. See `docs/design/compensation.md`.

@@ -8,6 +8,8 @@ use crate::{PrinterProfile, ProfileError};
 
 mod buffer;
 mod edges;
+mod faults;
+mod held;
 mod peel;
 mod second_stage;
 mod tuning;
@@ -15,6 +17,7 @@ mod waits;
 
 pub use buffer::Buffer;
 pub use edges::EdgeSmoothing;
+pub use faults::PrintFault;
 pub use peel::LayerPeel;
 pub use second_stage::SecondStage;
 pub use tuning::PrinterTuning;
@@ -22,6 +25,7 @@ pub use waits::{Rests, WaitMode, Waits};
 
 /// Exposure and motion settings for one resin.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MaterialProfile {
     pub name: String,
     pub layer_height_mm: f32,
@@ -91,7 +95,7 @@ pub struct MaterialProfile {
 
 /// What a resin is, what it looks like and what it costs: nothing a machine changes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ResinDetails {
     /// The family on the bottle: standard, ABS-like, water washable, high clear.
     pub kind: String,
@@ -415,22 +419,20 @@ impl MaterialProfile {
     }
 
     fn validate(&self) -> Result<(), ProfileError> {
-        self.validate_values()?;
+        self.hold_to_ranges()?;
         for printer in self.printers.keys() {
-            self.for_printer(printer)
-                .validate_values()
-                .map_err(|error| match error {
-                    ProfileError::NonPositive { field, value } => ProfileError::NonPositiveTuning {
-                        printer: printer.clone(),
-                        field,
-                        value,
-                    },
-                    other => other,
-                })?;
+            (self.for_printer(printer).hold_to_ranges()).map_err(|source| {
+                ProfileError::Tuning {
+                    printer: printer.clone(),
+                    source: Box::new(source),
+                }
+            })?;
         }
         Ok(())
     }
 
+    /// Refuses a number no machine takes, as a printer's locks are held: a tilting vat locks its
+    /// lift under what a resin's own is held to.
     pub(crate) fn validate_values(&self) -> Result<(), ProfileError> {
         let checks = [
             ("layer_height_mm", self.layer_height_mm),
@@ -443,20 +445,16 @@ impl MaterialProfile {
                 "bottom_retract_speed_mm_min",
                 self.bottom_retract_speed_mm_min,
             ),
-            ("density_g_cm3", self.density_g_cm3),
         ];
         for (field, value) in checks {
             if !(value > 0.0 && value.is_finite()) {
                 return Err(ProfileError::NonPositive { field, value });
             }
         }
-        let others = [
-            ("details.price", self.details.price),
-            (
-                "bottom_light_off_delay_s",
-                self.bottom_light_off_delay_s.unwrap_or(0.0),
-            ),
-        ];
+        let others = [(
+            "bottom_light_off_delay_s",
+            self.bottom_light_off_delay_s.unwrap_or(0.0),
+        )];
         let others = others
             .into_iter()
             .chain(self.waits.fields())

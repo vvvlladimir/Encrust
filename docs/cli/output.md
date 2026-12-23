@@ -20,7 +20,9 @@ left corner as the model prints, after placement and any `--lift` — the frame
 `slicing.fit_drift_mm` is how much wider, mm a side, a hole-and-part fit prints with the run's
 resin (0 while its tolerance is on), the drift `--drain-plugs` takes off the typed gap; `encrust-mcp`
 reads it to write a plug edit's final gap. `slicing.trapped` lists each pocket `trapped_pockets` counts: `at_mm`, a point inside its
-lowest layer where a hole would go, `volume_mm3` and `bounds_mm` `{min, max}`.
+lowest layer where a hole would go, `volume_mm3` and `bounds_mm` `{min, max}`. `slicing.cautions`,
+present only when there are any, says what in the settings no good print comes out of: a printer's
+limit passed, no light, no lift, or a retract unlike its lift.
 `supports.contacts_at_mm` lists where each contact touches the model: the points
 `--merge-supports` names supports by. `supports.no_room_at_mm` lists where each contact
 `no_room_for` counts touches the model, and

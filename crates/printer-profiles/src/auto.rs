@@ -2,7 +2,11 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Catalogue, IslandSpacing, ProfileError, SupportProfile};
+use crate::ranges::{self, support};
+use crate::{Catalogue, IslandSpacing, ProfileError, SupportProfile, strict};
+
+/// What a file of an older release may state, which nothing reads now (ADR 0423).
+const RETIRED: [&str; 1] = ["overhang_volume_mm3"];
 
 /// How many shapes an automatic profile sizes supports into.
 pub const AUTO_SIZES: usize = 3;
@@ -116,28 +120,41 @@ impl AutoProfile {
     }
 
     pub fn from_toml_str(source: &str, path: &Path) -> Result<Self, ProfileError> {
-        let profile: Self = toml::from_str(source).map_err(|source| ProfileError::Parse {
-            path: path.to_owned(),
-            source,
-        })?;
+        let profile: Self = strict::read(source, path, &RETIRED)?;
         profile.validate()?;
         Ok(profile)
     }
 
     fn validate(&self) -> Result<(), ProfileError> {
-        let positive = [
-            ("density", self.density),
-            ("max_overhang_deg", self.max_overhang_deg),
-            ("contact_spacing_mm", self.contact_spacing_mm),
-            ("steep_contact_spacing_mm", self.steep_contact_spacing_mm),
-            ("step_lean_deg", self.step_lean_deg),
-            ("steady_lean_deg", self.steady_lean_deg),
-            ("steady_spacing_mm", self.steady_spacing_mm),
-        ];
-        if let Some((field, value)) = positive.into_iter().find(|(_, value)| *value <= 0.0) {
-            return Err(ProfileError::NonPositive { field, value });
-        }
-        crate::support::overhang_within_right_angle(self.max_overhang_deg)?;
+        ranges::hold([
+            ("density", self.density, support::DENSITY),
+            (
+                "max_overhang_deg",
+                self.max_overhang_deg,
+                support::OVERHANG_DEG,
+            ),
+            (
+                "contact_spacing_mm",
+                self.contact_spacing_mm,
+                support::CONTACT_SPACING,
+            ),
+            (
+                "steep_contact_spacing_mm",
+                self.steep_contact_spacing_mm,
+                support::CONTACT_SPACING,
+            ),
+            ("step_lean_deg", self.step_lean_deg, support::OVERHANG_DEG),
+            (
+                "steady_lean_deg",
+                self.steady_lean_deg,
+                support::OVERHANG_DEG,
+            ),
+            (
+                "steady_spacing_mm",
+                self.steady_spacing_mm,
+                support::STEADY_SPACING,
+            ),
+        ])?;
         ascending("island_area_mm2", &self.island_area_mm2)?;
         ascending("share_mm3", &self.share_mm3)?;
         ascending("steady_area_mm2", &[self.steady_area_mm2])?;
@@ -161,7 +178,8 @@ fn size_of(least: &[f32], value: f32) -> usize {
 
 /// Thresholds that are not negative and do not fall.
 pub(crate) fn ascending(field: &'static str, least: &[f32]) -> Result<(), ProfileError> {
-    if let Some(value) = least.iter().copied().find(|value| *value < 0.0) {
+    if let Some(value) = (least.iter().copied()).find(|value| !(*value >= 0.0 && value.is_finite()))
+    {
         return Err(ProfileError::Negative { field, value });
     }
     match least.windows(2).find(|pair| pair[0] > pair[1]) {
@@ -279,7 +297,7 @@ mod tests {
         let source = SHIPPED.replace("max_overhang_deg = 45.0", "max_overhang_deg = 120.0");
         assert!(matches!(
             AutoProfile::from_toml_str(&source, Path::new("auto/odd.toml")),
-            Err(ProfileError::OutOfOrder { .. })
+            Err(ProfileError::OutOfRange { .. })
         ));
     }
 
@@ -313,7 +331,7 @@ mod tests {
         let source = SHIPPED.replace("contact_spacing_mm = 3.0", "contact_spacing_mm = 0.0");
         assert!(matches!(
             AutoProfile::from_toml_str(&source, Path::new("auto/odd.toml")),
-            Err(ProfileError::NonPositive { .. })
+            Err(ProfileError::OutOfRange { .. })
         ));
     }
 }
