@@ -5,9 +5,8 @@ use printer_profiles::Connection;
 
 use crate::file_name::{file_name, plate_stems};
 use crate::i18n::tr;
-use crate::job::SlicedFormat;
 #[cfg(not(target_arch = "wasm32"))]
-use crate::job::{applied_to, dialog_filters};
+use crate::job::{SlicedFormat, applied_to, dialog_filters};
 use crate::network::{Reach, temporary_path};
 use crate::panels::{Window, destination};
 use crate::scene::PlateKey;
@@ -317,7 +316,6 @@ fn start(window: &mut Window, run: Run, via: Via) {
     let scene = &window.doc.scene;
     let machine = &mut *window.machine;
     let (slicing, general) = (&mut machine.slicing, &machine.general);
-    let format = slicing.format;
     let name = file_name(scene, slicing, &general.file_name);
     if via == Via::Printer {
         let Some(to) = machine.network.destination() else {
@@ -331,60 +329,65 @@ fn start(window: &mut Window, run: Run, via: Via) {
         let _ = machine.status.started(started);
         return;
     }
-    let folder = general.sliced_dir.as_deref();
-    let Some(path) = save_path(&name, format, slicing.printer.as_ref(), folder) else {
-        return;
-    };
+    ask_path(window, name.clone(), move |window, path| {
+        slice_into(window, run, &name, &path);
+    });
+}
 
+/// Slices into `path`, which the user named where `name` was proposed.
+fn slice_into(window: &mut Window, run: Run, name: &str, path: &std::path::Path) {
+    let scene = &window.doc.scene;
+    let machine = &mut *window.machine;
+    let (slicing, general) = (&mut machine.slicing, &machine.general);
     if run == Run::EveryPlate {
         // A name typed over the proposal is the stem every plate's file starts from; the
         // proposal kept is the template, filled for each plate in turn.
         let kept = path.file_stem().and_then(|stem| stem.to_str())
-            == name.strip_suffix(&format!(".{}", format.extension()));
+            == name.strip_suffix(&format!(".{}", slicing.format.extension()));
         let template = general.file_name.clone();
         let stems = kept.then(|| plate_stems(scene, slicing, &template));
-        slicing.start_all(scene, &path, stems.as_deref(), &mut machine.status);
+        slicing.start_all(scene, path, stems.as_deref(), &mut machine.status);
         return;
     }
 
     let started = slicing
-        .start(scene, scene.active_plate(), path.clone())
+        .start(scene, scene.active_plate(), path.to_path_buf())
         .with_context(|| tr!("slice-cannot-slice-into", path = path.display().to_string()));
     let _ = machine.status.started(started);
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn save_path(
-    name: &str,
-    format: SlicedFormat,
-    printer: Option<&printer_profiles::PrinterProfile>,
-    folder: Option<&std::path::Path>,
-) -> Option<std::path::PathBuf> {
+fn ask_path(
+    window: &mut Window,
+    name: String,
+    then: impl FnOnce(&mut Window<'_>, std::path::PathBuf) + Send + 'static,
+) {
+    let slicing = &window.machine.slicing;
+    let format = slicing.format;
     // The chosen format goes first, so the dialog offers it; the others this machine can
     // be written into stay reachable, because the name is what decides in the end.
     let mut dialog = rfd::FileDialog::new().set_file_name(name);
-    if let Some(folder) = folder {
+    if let Some(folder) = &window.machine.general.sliced_dir {
         dialog = dialog.set_directory(folder);
     }
-    let offered = printer.map_or_else(
+    let offered = slicing.printer.as_ref().map_or_else(
         || SlicedFormat::CHOICES.to_vec(),
         |printer| SlicedFormat::choices_for(printer).collect(),
     );
     for (label, extension) in dialog_filters(format, offered) {
         dialog = dialog.add_filter(label, &[extension]);
     }
-    Some(applied_to(format, dialog.save_file()?))
+    crate::dialogs::show(move || Some(applied_to(format, dialog.save_file()?)), then);
 }
 
 /// A browser asks where a download goes itself, so the file is only named.
 #[cfg(target_arch = "wasm32")]
-fn save_path(
-    name: &str,
-    _format: SlicedFormat,
-    _printer: Option<&printer_profiles::PrinterProfile>,
-    _folder: Option<&std::path::Path>,
-) -> Option<std::path::PathBuf> {
-    Some(name.into())
+fn ask_path(
+    window: &mut Window,
+    name: String,
+    then: impl FnOnce(&mut Window<'_>, std::path::PathBuf) + Send + 'static,
+) {
+    then(window, name.into());
 }
 
 #[cfg(test)]

@@ -14,6 +14,8 @@ mod camera;
 mod chat_extension;
 mod check;
 mod cut;
+#[cfg(not(target_arch = "wasm32"))]
+mod dialogs;
 mod drain;
 mod drilling;
 mod exchange;

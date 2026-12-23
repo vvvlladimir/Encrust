@@ -32,9 +32,15 @@ pub fn send_file(machine: &mut Machine, active: PlateKey) {
         return;
     }
     let prusa = matches!(machine.network.target(), Some(Target::Prusa(_)));
-    let Some(path) = pick(machine, prusa) else {
-        return;
-    };
+    let dialog = dialog(machine, prusa);
+    crate::dialogs::show(
+        move || dialog.pick_file(),
+        move |window, path| send(window.machine, path, active),
+    );
+}
+
+/// Sends the file at `path` if the bound printer takes it, and says why where it does not.
+fn send(machine: &mut Machine, path: PathBuf, active: PlateKey) {
     let refused = match SlicedFormat::of(&path, CtbVersion::V5) {
         None => Some(tr!(
             "send-file-not-sliced",
@@ -48,13 +54,13 @@ pub fn send_file(machine: &mut Machine, active: PlateKey) {
     }
 }
 
-fn pick(machine: &Machine, prusa: bool) -> Option<PathBuf> {
+fn dialog(machine: &Machine, prusa: bool) -> rfd::FileDialog {
     let extensions = sendable(machine.slicing.printer.as_ref(), prusa);
     let mut dialog = rfd::FileDialog::new().add_filter(tr!("filter-sliced"), &extensions);
     if let Some(folder) = machine.general.sliced_dir.as_deref() {
         dialog = dialog.set_directory(folder);
     }
-    dialog.pick_file()
+    dialog
 }
 
 /// The extensions the dialog offers: `.sl1` and `.sl1s` to a Prusa machine, whatever the

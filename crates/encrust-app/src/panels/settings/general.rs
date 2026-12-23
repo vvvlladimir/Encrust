@@ -85,9 +85,11 @@ fn sliced_folder(ui: &mut Ui, machine: &mut Machine) {
                 crate::ui::Inline::new(&tr!("general-choose-folder")).glyph(icon::OPEN),
             )
             .clicked()
-                && let Some(dir) = rfd::FileDialog::new().pick_folder()
             {
-                general.sliced_dir = Some(dir);
+                crate::dialogs::show(
+                    || rfd::FileDialog::new().pick_folder(),
+                    |window, dir| window.machine.general.sliced_dir = Some(dir),
+                );
             }
             let forget = tr!("general-forget-folder");
             if general.sliced_dir.is_some() && icon_button(ui, icon::RESET, &forget).clicked() {

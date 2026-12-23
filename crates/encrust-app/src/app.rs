@@ -168,7 +168,7 @@ impl SlicerApp {
         }
     }
 
-    /// What a browser's dialogs handed over since the last frame, each where it was asked
+    /// What a browser's or macOS's dialogs handed over since the last frame, each where it was asked
     /// for.
     fn take_arrived_files(&mut self) {
         for arrived in crate::files::arrived() {
@@ -383,6 +383,25 @@ impl SlicerApp {
         }
     }
 
+    /// Takes in what files, jobs and agents have brought, and answers whether a job still runs.
+    /// Not under a file dialog: its answer is for the plate it was opened over.
+    fn take_in(&mut self, ctx: &egui::Context) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if crate::dialogs::is_open() {
+            return false;
+        }
+        self.take_files(ctx);
+        let working = self.poll_jobs(ctx);
+        self.machine.agents.poll();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(mut link) = self.link.take() {
+            let linked = link.poll(&mut self.window());
+            self.link = Some(link);
+            return working | linked;
+        }
+        working
+    }
+
     /// Drains every background job into the window, and answers whether one is still
     /// running: a channel wakes nothing, so the window keeps asking for frames meanwhile.
     fn poll_jobs(&mut self, ctx: &egui::Context) -> bool {
@@ -500,14 +519,7 @@ impl eframe::App for SlicerApp {
         crate::app_menu::follow(ui.ctx(), &mut self.machine);
         #[cfg(not(target_os = "macos"))]
         let _ = frame;
-        self.take_files(ui.ctx());
-        let mut working = self.poll_jobs(ui.ctx());
-        self.machine.agents.poll();
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(mut link) = self.link.take() {
-            working |= link.poll(&mut self.window());
-            self.link = Some(link);
-        }
+        let working = self.take_in(ui.ctx());
         self.forget_what_an_old_check_found();
         self.let_go_of_other_tools();
         if working | self.run_the_cut_up(ui.ctx()) {
@@ -539,6 +551,8 @@ impl eframe::App for SlicerApp {
         project::guard_close(ui, &mut self.window());
         crate::profiles::follow_plate(&mut self.window());
         self.window().show(ui);
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::dialogs::take(&mut self.window(), ui.ctx());
         self.finish_frame(ui.ctx());
         self.view.ui_ms = started.elapsed().as_secs_f32() * 1000.0;
     }

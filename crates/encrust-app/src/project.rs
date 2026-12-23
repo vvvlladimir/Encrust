@@ -280,15 +280,14 @@ fn save_open_then(window: &mut Window, then: Option<Asking>) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn save_dialog_then(window: &mut Window, then: Option<Asking>) {
-    let Some(path) = rfd::FileDialog::new()
+fn save_dialog_then(_window: &mut Window, then: Option<Asking>) {
+    let dialog = rfd::FileDialog::new()
         .add_filter(tr!("filter-project"), &[EXTENSION])
-        .set_file_name(format!("plate.{EXTENSION}"))
-        .save_file()
-    else {
-        return;
-    };
-    writing::start_or_queue(window, with_extension(path), then);
+        .set_file_name(format!("plate.{EXTENSION}"));
+    crate::dialogs::show(
+        move || dialog.save_file(),
+        move |window, path| writing::start_or_queue(window, with_extension(path), then),
+    );
 }
 
 /// A browser asks where to put a download itself, so the project goes out under the name
