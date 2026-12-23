@@ -69,6 +69,11 @@ millimetres a second. `multi_state_used` is always 1.
 With a second stage, stage 0 is the first lift with the second retract and stage 1 the second
 lift with the first retract, as the `EXTRA` block of `anycubic.md`; without one, stage 1
 climbs nothing at stage 0's speeds, since a firmware estimating time divides by them.
+`use_indivi_layerpara` asks the firmware to print by the rows of `layers_controller.conf`
+instead of these settings. Known files leave it 0 under a transition ramp, which
+`transition_layercount` states, and a Mono 4 Ultra is reported to stop on the last layer of
+a long print with it set. We set it only for an exposure band or a varying layer height,
+which nothing else here can state. `exposure_time` is the resin's at the sliced layer height.
 `zdown_speed` is stage 0's speed down. `gray_level` states the edge blur again, as known
 files do. `anti_count` and `blur_level` are the panel's anti-alias level and edge
 blur, 2 with none, as in the table container's header. Known files also list the machine's

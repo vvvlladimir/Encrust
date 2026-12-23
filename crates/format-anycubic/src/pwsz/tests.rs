@@ -1,7 +1,9 @@
 use std::collections::BTreeSet;
 use std::io::{Cursor, Read};
 
-use core_format::{FormatError, LayerSink, SlicedFileWriter};
+use core_format::{
+    ExposurePlan, ExposureRange, FormatError, LayerPlan, LayerSink, PrintJob, SlicedFileWriter,
+};
 use core_raster::LayerRuns;
 use serde_json::Value;
 use zip::ZipArchive;
@@ -233,6 +235,47 @@ fn the_machine_settings_name_the_suffix_the_machine_reads() {
     assert!(
         resin.get("bott_time_dual").is_some(),
         "the P1 Max states a second bottom time"
+    );
+}
+
+/// The active resin's `slicepara` as `job` states it.
+fn slicepara(job: &PrintJob) -> Value {
+    let bytes = settings::machine(job, PwszFlavour::Pm4u).expect("the settings encode");
+    let machine: Value = serde_json::from_slice(&bytes).expect("the settings are JSON");
+    machine["machine_extern"]["user_resins"][0]["slicepara"].clone()
+}
+
+#[test]
+fn a_ramp_alone_leaves_the_per_layer_flag_clear() {
+    let mut job = sample_job(10);
+    job.material.transition_layers = 4;
+    assert_eq!(slicepara(&job)["use_indivi_layerpara"], 0);
+}
+
+#[test]
+fn a_stack_the_settings_cannot_state_sets_the_per_layer_flag() {
+    let mut banded = sample_job(10);
+    banded.exposure = ExposurePlan::new(vec![ExposureRange::new(0.2, 0.4, 3.0)]);
+    assert_eq!(slicepara(&banded)["use_indivi_layerpara"], 1);
+
+    let mut adaptive = sample_job(2);
+    adaptive.plan = LayerPlan::from_bounds(vec![0.0, 0.05, 0.15], 0.15);
+    assert_eq!(slicepara(&adaptive)["use_indivi_layerpara"], 1);
+}
+
+#[test]
+fn the_settings_state_the_exposure_at_the_height_sliced() {
+    let mut job = sample_job(4);
+    job.plan = LayerPlan::of_count(2.0 * job.material.layer_height_mm, 4);
+    let stated = slicepara(&job)["exposure_time"].as_f64().expect("a number");
+    let expected = f64::from(job.header_exposure_s());
+    assert!(
+        (stated - expected).abs() < 1e-4,
+        "{stated} s stated, {expected} s printed"
+    );
+    assert!(
+        expected > f64::from(job.material.exposure_s),
+        "a thicker layer takes longer"
     );
 }
 

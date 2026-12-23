@@ -208,11 +208,11 @@ fn slice_parameters(job: &PrintJob, flavour: PwszFlavour, zdown_speed: &Value) -
         "bott_layers": material.bottom_layers,
         "bott_off_time": material.bottom_light_off_s(),
         "bott_time": material.bottom_exposure_s,
-        "exposure_time": material.exposure_s,
+        "exposure_time": job.header_exposure_s(),
         // The format states the edge blur here as well.
         "gray_level": job.raster.stated_blur_px(),
         "off_time": material.light_off_s(),
-        "use_indivi_layerpara": u32::from(job.varies_by_layer()),
+        "use_indivi_layerpara": u32::from(needs_layer_rows(job)),
         "use_random_erode": 0,
         // The speed of the first stage's way down.
         "zdown_speed": zdown_speed.clone(),
@@ -235,6 +235,12 @@ fn slice_parameters(job: &PrintJob, flavour: PwszFlavour, zdown_speed: &Value) -
         }
     }
     parameters
+}
+
+/// Whether the stack is past what the resin's settings state, which a ramp is not: the flag
+/// is reported to stop a long print on its last layer, see `docs/formats/pwsz.md`.
+fn needs_layer_rows(job: &PrintJob) -> bool {
+    job.printer.firmware.per_layer_settings && (!job.exposure.is_empty() || !job.is_uniform())
 }
 
 /// How the resin cures with depth, the same for every resin.
