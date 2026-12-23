@@ -7,6 +7,7 @@ mod output;
 
 pub use output::{AnycubicExtension, OutputFormat, PhotonRevision, PwszExtension};
 
+use crate::exchange::same_name;
 use crate::{
     Buffer, FrontEdge, MaterialProfile, Mirror, PlateInset, PrinterLimits, PrinterTuning,
     ProfileError, mirror,
@@ -243,6 +244,15 @@ impl PrinterProfile {
     /// the profile's own name unless it states otherwise.
     pub fn machine_name(&self) -> &str {
         self.machine_name.as_deref().unwrap_or(&self.name)
+    }
+
+    /// Whether a file or another program means this printer by `machine`: its firmware's name
+    /// or its label, whatever the case and spacing.
+    pub fn is_called(&self, machine: &str) -> bool {
+        let label = format!("{} {}", self.manufacturer, self.name);
+        [self.machine_name(), label.as_str()]
+            .iter()
+            .any(|name| same_name(name, machine))
     }
 
     /// This machine sent over `other`'s network: its connection and the printers listed,

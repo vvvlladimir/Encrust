@@ -21,6 +21,9 @@ pub struct Converting<'a> {
     /// The machine the new file is for. Its panel must be the one the masks were drawn
     /// for: a mask is never resampled.
     pub printer: &'a PrinterProfile,
+    /// The machine the masks were cut for, which decides how they lie in the file; `None` for
+    /// one nobody knows, taken as `printer` (ADR 0518).
+    pub cut_for: Option<&'a PrinterProfile>,
     /// Where the lifts, waits and price come from. The layer height and every exposure are
     /// the file's own.
     pub material: &'a MaterialProfile,
@@ -59,10 +62,12 @@ pub fn convert_to(
         job: &job,
     };
     let pixel_mm2 = job.raster.pitch.x * job.raster.pitch.y;
-    // The file was cut for this panel, so it lies as this machine takes that container.
-    let (mirror, name) = (converting.printer.mirror, converting.printer.machine_name());
-    let from = file_layout(source.facts().format, mirror, name);
-    let to = file_layout(converting.format.extension(), mirror, name);
+    let layout = |extension: &str, machine: &PrinterProfile| {
+        file_layout(extension, machine.mirror, machine.machine_name())
+    };
+    let cut_for = converting.cut_for.unwrap_or(converting.printer);
+    let from = layout(source.facts().format, cut_for);
+    let to = layout(converting.format.extension(), converting.printer);
     destination.write(
         sink,
         &mut Layers {
@@ -116,8 +121,15 @@ fn job_of(facts: &SlicedFile, converting: &Converting<'_>) -> Result<PrintJob, P
     material.exposure_s = facts.exposure_s;
     material.bottom_exposure_s = facts.bottom_exposure_s;
     material.bottom_layers = facts.bottom_layers;
-    material.transition_layers = transition_of(facts, printer);
+    let ramp = transition_of(facts, printer);
+    material.transition_layers = ramp;
     let material = material.on(printer);
+    // A machine that reads the header alone runs its own transition, so the ramp is no band.
+    let transition = if printer.firmware.per_layer_settings {
+        material.transition_layers
+    } else {
+        ramp
+    };
 
     let shading = if facts.grey_steps <= 2 {
         Shading::Binary
@@ -133,7 +145,7 @@ fn job_of(facts: &SlicedFile, converting: &Converting<'_>) -> Result<PrintJob, P
                 ..PanelOverrides::default()
             },
         ),
-        exposure: bands_of(facts, &plan, material.transition_layers),
+        exposure: bands_of(facts, &plan, transition),
         plan,
         material,
         volume_mm3: facts.volume_mm3.unwrap_or(0.0),

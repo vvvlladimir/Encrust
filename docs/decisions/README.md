@@ -164,7 +164,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0091](0091-a-stack-is-planned-not-counted.md) | A stack is a plan of boundaries, not a count times a height | Accepted |
 | [0114](0114-unite-a-layers-planes-by-brightness.md) | A layer is sampled at several planes, united by brightness on the runs | Accepted |
 | [0134](0134-a-layer-starts-at-the-near-edge-of-the-plate.md) | Write the plate as it stands, and leave mirroring to the header | Accepted; amended by 0366 |
-| [0366](0366-a-file-lays-the-plate-out-as-known-files-do.md) | Lay a file's plate out as known files do, and name the panel by the maker's mirror | Accepted; amended by 0478, 0480 |
+| [0366](0366-a-file-lays-the-plate-out-as-known-files-do.md) | Lay a file's plate out as known files do, and name the panel by the maker's mirror | Accepted; amended by 0478, 0480, 0518 |
+| [0518](0518-a-conversion-reads-the-plate-as-the-files-own-machine-lays-it.md) | A conversion reads the plate as the file's own machine lays it | Accepted |
 | [0478](0478-a-dlp-projector-takes-the-plate-as-it-stands.md) | Lay a DLP projector's `.goo` plate out as it stands | Accepted |
 | [0480](0480-the-mars-4-max-and-explorer-max-lay-the-plate-out-as-it-stands.md) | Lay the Mars 4 Max's and Explorer Max's plate out as it stands | Accepted |
 | [0187](0187-nothing-under-the-plate-is-cut.md) | Nothing under the plate is cut | Accepted; amended by 0199 |

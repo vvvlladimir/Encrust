@@ -2,6 +2,7 @@
 //! rewritten. Orienting and supporting belong to the front end; see `docs/architecture.md`.
 
 mod convert;
+mod cut_for;
 mod error;
 mod fold;
 mod format;
@@ -11,6 +12,7 @@ mod read;
 mod write;
 
 pub use convert::{Converted, Converting, convert, convert_to};
+pub use cut_for::cut_for;
 pub use error::PipelineError;
 pub use fold::{Folded, Tolerance, fold_group};
 pub use format::{

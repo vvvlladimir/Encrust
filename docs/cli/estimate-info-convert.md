@@ -75,9 +75,10 @@ number.
 
 `convert` writes a sliced file again in the container its output names, for the printer
 given, which may be the file itself. The masks are copied, never resampled, so the printer's panel must be the size the
-file was drawn for, in pixels and, where the file records it, in millimetres. The file is
-taken as cut for that printer, and each layer is mirrored along X, Y or both where the new
-container lays the plate out otherwise (ADR 0366). The layer heights and every exposure are the file's own, so
+file was drawn for, in pixels and, where the file records it, in millimetres. Each
+layer is mirrored along X, Y or both where the printer the file names, or the printers of its
+panel, lay the plate out otherwise than the new one does; a file that does not tell is taken as
+cut for the new printer, with a warning (ADR 0366, 0518). The layer heights and every exposure are the file's own, so
 `--exposure` and the flags beside it are refused, and the resin gives the lifts, waits and price. A ramp above the bottom block is read back as the resin
 transition it is and stated again as one, so a machine that reads the header alone still
 takes the file; any other run of exposures becomes a band of height, which such a machine

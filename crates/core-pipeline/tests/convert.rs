@@ -127,6 +127,7 @@ fn converting<'a>(printer: &'a PrinterProfile, material: &'a MaterialProfile) ->
         format: SlicedFormat::Goo,
         name: "converted",
         printer,
+        cut_for: None,
         material,
         created_unix_s: 0,
     }
@@ -349,4 +350,24 @@ fn a_ramp_to_another_exposure_than_the_headers_converts_for_a_machine_that_reads
             source: FormatError::PerLayerUnsupported { .. }
         }
     ));
+}
+
+#[test]
+fn a_ramp_converts_for_a_machine_that_holds_its_transition_at_none() {
+    let mut blind = header_only(printer(WIDTH_PX));
+    blind.locked.transition_layers = Some(0);
+    let resin = MaterialProfile::default();
+    let mut sink = Cursor::new(Vec::new());
+
+    let converted = convert_to(
+        &mut with_a_ramp(),
+        &converting(&blind, &resin),
+        &mut sink,
+        &mut (),
+    );
+
+    assert!(
+        matches!(converted, Ok(Some(_))),
+        "slicing for it leaves the ramp out too: {converted:?}"
+    );
 }
