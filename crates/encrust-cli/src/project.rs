@@ -24,7 +24,7 @@ use printer_profiles::{MaterialProfile, PrinterProfile};
 use crate::args::JobArgs;
 use crate::meeting;
 use crate::pipeline::{Watch, cutting_of, overrides_of, raster_window, warn_if_grey_ignored};
-use crate::profiles::catalogue;
+use crate::profiles::{Chosen, catalogue};
 use crate::report::FitCheck;
 use crate::sliced_file::now_unix_s;
 use crate::stage::{Part, Seed, Staged, bounds, print_off_the_plate};
@@ -206,7 +206,8 @@ pub(crate) fn stage(
 ) -> Result<Staged> {
     let manifest = &project.manifest;
     let plate = plate.unwrap_or_else(|| saved_plate(path, manifest));
-    let machine = machine(manifest, plate, job)?;
+    // The project keeps no print settings: the resin's, under what the flags change (ADR 0380).
+    let machine = printed(tuned(manifest, plate, job)?, job)?;
     let built = open_plate_of(
         models_of(project, plate, seed),
         project,
@@ -219,11 +220,7 @@ pub(crate) fn stage(
     )
     .with_context(|| format!("cannot build the plate {} holds", path.display()))?;
     warn_if_grey_ignored(&job.raster, Some(&built.printer));
-    // The project keeps no print settings: the resin's, under what the flags change (ADR 0380).
-    let material = match job.slicing.layer_height {
-        Some(height_mm) => built.material.rescaled_to(height_mm),
-        None => built.material,
-    };
+    let material = built.material;
 
     let on_plate: Vec<_> = (manifest.objects.iter().zip(&project.models))
         .filter(|(object, _)| object.printable_on(plate))
@@ -260,7 +257,7 @@ pub(crate) fn stage(
             })
             .collect(),
         models: built.models,
-        cutting: cutting_of(job, material.layer_height_mm, &material.compensation, false),
+        cutting: cutting_of(job, &material, false),
         panel: overrides_of(&job.raster, &material),
         exposure: ExposurePlan::new(job.slicing.exposure_at.clone()),
         printer: Some(built.printer),
@@ -324,9 +321,32 @@ fn saved_supports(
     })
 }
 
-/// The printer and resin the flags name, else those `plate` names, from the user's catalogue;
-/// the engine tunes the resin to the machine as the window does.
+/// The printer and resin the flags name, else those `plate` names, from the user's catalogue,
+/// the resin as this run prints it on the printer.
 pub(crate) fn machine(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
+    let machine = tuned(manifest, plate, job)?;
+    let resin = (job.profile.set).over(&machine.resin, job.slicing.layer_height);
+    Ok(Machine { resin, ..machine })
+}
+
+/// `machine` as [`machine`] answers it, said where the exposure is not the resin's own and
+/// refused where the printer holds what a flag sets.
+fn printed(machine: Machine, job: &JobArgs) -> Result<Machine> {
+    let chosen = Chosen {
+        printer: Some(machine.printer.clone()),
+        material: machine.resin,
+        invented_exposure: false,
+    };
+    let chosen = (job.profile).printed(chosen, job.slicing.layer_height)?;
+    Ok(Machine {
+        resin: chosen.material,
+        ..machine
+    })
+}
+
+/// The printer and resin of `plate`, the resin with the printer's tuning laid over it, so that
+/// what a flag sets after it stands: the engine finds nothing left to tune.
+fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
     let flags = &job.profile;
     let (printer_named, resin_named) = manifest.machine_of(plate);
     let number = plate + 1;
@@ -350,7 +370,7 @@ pub(crate) fn machine(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<
             (printer_of(id, &why)?, Some(id.to_owned()))
         }
     };
-    let mut resin = match (&flags.material, &flags.resin) {
+    let resin = match (&flags.material, &flags.resin) {
         (Some(path), _) => MaterialProfile::load(path)
             .with_context(|| format!("cannot load {}", path.display()))?,
         (None, Some(id)) => resin_of(id, &format!("--resin {id} is not among your resins"))?,
@@ -365,7 +385,10 @@ pub(crate) fn machine(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<
             resin_of(id, &why)?
         }
     };
-    flags.set.apply(&mut resin);
+    let resin = match printer_id.as_deref() {
+        Some(id) => resin.starting_point(id),
+        None => resin,
+    };
     Ok(Machine {
         printer,
         printer_id,

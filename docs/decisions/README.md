@@ -205,7 +205,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0375](0375-a-sliced-file-sink-reads-back.md) | A sliced-file sink can be read back | Accepted |
 | [0067](0067-the-resin-volume-is-patched-in-at-finish.md) | The resin volume is patched into the header at `finish` | Accepted |
 | [0090](0090-exposure-is-banded-by-height.md) | Exposure varies by bands of height, and the bottom block is out of reach | Accepted |
-| [0128](0128-the-exposure-follows-the-layer-in-sight.md) | The exposure follows the layer in sight | Accepted |
+| [0128](0128-the-exposure-follows-the-layer-in-sight.md) | The exposure follows the layer in sight | Accepted; amended by 0517 |
+| [0517](0517-a-number-typed-for-a-run-is-the-number-printed.md) | A number typed for a run is the number printed | Accepted |
 | [0133](0133-a-written-height-is-a-whole-micron.md) | Round every height a file states to the micron | Accepted |
 | [0143](0143-exposure-follows-the-working-curve.md) | Exposure follows the working curve, measured or assumed | Accepted |
 | [0144](0144-compensation-belongs-to-the-resin-on-a-machine.md) | Compensation belongs to the resin on a machine | Accepted |

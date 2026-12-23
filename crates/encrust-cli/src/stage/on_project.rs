@@ -90,11 +90,9 @@ fn answered(
         material: machine.resin.clone(),
         invented_exposure: false,
     };
-    let layer_height_mm = (job.slicing.layer_height).unwrap_or(machine.resin.layer_height_mm);
     let ctx = recipe::Ctx {
         job,
         chosen: &chosen,
-        layer_height_mm,
         watch,
     };
     recipe::answered(staging, path, &ctx)

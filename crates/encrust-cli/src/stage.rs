@@ -7,7 +7,7 @@ use anyhow::{Result, bail};
 use core_edit::ObjectId;
 use core_engine::{Cutting, Drained, Model, Plate, SupportPlan};
 use core_format::ExposurePlan;
-use core_geometry::{Aabb, BoundingVolume, Mesh, Scalar, Transform, Vec2, placed_aabb};
+use core_geometry::{Aabb, BoundingVolume, Mesh, Transform, Vec2, placed_aabb};
 use core_pipeline::{PanelOverrides, SlicedFormat};
 use printer_profiles::{MaterialProfile, PrinterProfile};
 
@@ -223,7 +223,7 @@ pub fn stage(
             if job.supports.update_profiles {
                 bail!("--update-profiles brings a project's support groups up; models have none");
             }
-            let chosen = job.profile.resolve()?;
+            let chosen = job.profile.resolve(job.slicing.layer_height)?;
             models(paths, arrange, job, &chosen, watch)
         }
         Given::PlateFile(path) => {
@@ -300,11 +300,7 @@ pub fn models(
         .iter()
         .map(|path| (path.clone(), shaping.clone()))
         .collect();
-    let layer_height = job
-        .slicing
-        .layer_height
-        .unwrap_or(chosen.material.layer_height_mm);
-    plate_of(&entries, arrange, layer_height, job, chosen, watch)
+    plate_of(&entries, arrange, job, chosen, watch)
 }
 
 /// Imports, places, hollows and supports every entry, or takes each through the recipe
@@ -312,7 +308,6 @@ pub fn models(
 pub fn plate_of(
     entries: &[(PathBuf, Shaping)],
     arrange: bool,
-    layer_height: Scalar,
     job: &JobArgs,
     chosen: &Chosen,
     watch: &Watch,
@@ -332,12 +327,7 @@ pub fn plate_of(
     let held = (printer, drift_mm);
     let (laid, saved) = match &asked {
         Some(asked) => {
-            let ctx = recipe::Ctx {
-                job,
-                chosen,
-                layer_height_mm: layer_height,
-                watch,
-            };
+            let ctx = recipe::Ctx { job, chosen, watch };
             laid_by_recipe(asked, (staging, found), (entries, arrange), &ctx)?
         }
         None => {
@@ -348,7 +338,7 @@ pub fn plate_of(
             )
         }
     };
-    let machine = (job, chosen, layer_height);
+    let machine = (job, chosen);
     let mut staged = crate::spent::timed("stage:machine", || {
         staged_of(laid, entries, machine, watch.talk)
     });
@@ -361,7 +351,7 @@ pub fn plate_of(
 fn staged_of(
     laid: Laid,
     entries: &[(PathBuf, Shaping)],
-    machine: (&JobArgs, &Chosen, Scalar),
+    machine: (&JobArgs, &Chosen),
     talk: bool,
 ) -> Staged {
     let Laid {
@@ -375,7 +365,7 @@ fn staged_of(
     let model_ids = (owners.iter())
         .filter_map(|&part| parts.get(part).and_then(|part| part.id))
         .collect();
-    let (job, chosen, _) = machine;
+    let (job, chosen) = machine;
     if talk {
         warn_if_grey_ignored(&job.raster, chosen.printer.as_ref());
     }
@@ -419,12 +409,12 @@ fn laid_by_recipe(
     Ok((laid, left.saved))
 }
 
-/// `models` staged to be cut for `parts` on the machine and at the layer height a run asks,
+/// `models` staged to be cut for `parts` on the machine a run asks, at its resin's layer height,
 /// watched for trapped resin where `drainage` says.
 pub(crate) fn staged(
     (parts, models): (Vec<Part>, Vec<Model>),
     drainage: bool,
-    (job, chosen, layer_height): (&JobArgs, &Chosen, Scalar),
+    (job, chosen): (&JobArgs, &Chosen),
     talk: bool,
 ) -> Staged {
     Staged {
@@ -433,7 +423,7 @@ pub(crate) fn staged(
         model_ids: Vec::new(),
         printer: chosen.printer.clone(),
         material: chosen.material.clone(),
-        cutting: cutting_of(job, layer_height, &chosen.material.compensation, talk),
+        cutting: cutting_of(job, &chosen.material, talk),
         panel: overrides_of(&job.raster, &chosen.material),
         exposure: ExposurePlan::new(job.slicing.exposure_at.clone()),
         remove_islands: job.raster.remove_islands,

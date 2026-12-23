@@ -30,7 +30,7 @@ pub struct NewResinArgs {
     /// Wait with the light off before each layer, s.
     #[arg(long, value_name = "S", value_parser = not_negative)]
     pub light_off_delay: Option<f32>,
-    /// Lift distance, mm.
+    /// Lift distance, mm; the plate comes back down as far.
     #[arg(long, value_name = "MM", value_parser = positive)]
     pub lift_distance: Option<f32>,
     /// Lift speed, mm/min.
@@ -51,20 +51,23 @@ impl NewResinArgs {
     /// The resin these numbers describe, the stock ones where none is given.
     fn resin(&self) -> MaterialProfile {
         let stock = MaterialProfile::default();
-        MaterialProfile {
+        let mut resin = MaterialProfile {
             name: self.name.clone(),
             exposure_s: self.exposure,
             bottom_exposure_s: self.bottom_exposure,
             bottom_layers: self.bottom_layers,
             layer_height_mm: self.layer_height.unwrap_or(stock.layer_height_mm),
             light_off_delay_s: self.light_off_delay.unwrap_or(stock.light_off_delay_s),
-            lift_distance_mm: self.lift_distance.unwrap_or(stock.lift_distance_mm),
             lift_speed_mm_min: self.lift_speed.unwrap_or(stock.lift_speed_mm_min),
             retract_speed_mm_min: self.retract_speed.unwrap_or(stock.retract_speed_mm_min),
             transition_layers: self.transition_layers.unwrap_or(stock.transition_layers),
             density_g_cm3: self.density.unwrap_or(stock.density_g_cm3),
             ..stock
+        };
+        if let Some(lift_mm) = self.lift_distance {
+            resin.lift_by(lift_mm);
         }
+        resin
     }
 
     pub fn run(&self, global: &GlobalArgs) -> Result<()> {

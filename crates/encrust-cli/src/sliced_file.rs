@@ -84,7 +84,6 @@ pub fn write_plate(
     // The run holds the baked plate; the models it was baked from are not needed again.
     drop(plate.models);
     let mut slice = report_of(run.solid(), run.windows(), drainage, &plate.material);
-    warn_if_exposure_was_measured_elsewhere(run.job(), &plate.material);
     warn_of_limits(run.job());
 
     let mut watching = Watching {
@@ -144,19 +143,18 @@ fn panel_too_big_for(format: SlicedFormat, printer: &PrinterProfile) -> Option<S
     ))
 }
 
-/// Exposure follows the layer height, so a stack cut off the height the resin was
-/// measured at is not printed at the seconds the resin profile states.
-fn warn_if_exposure_was_measured_elsewhere(job: &PrintJob, material: &MaterialProfile) {
-    let normal_s = job.header_exposure_s();
-    if (normal_s - material.exposure_s).abs() > 1e-4 {
+/// Exposure follows the layer height, so a stack cut off the height the resin was measured at
+/// is not printed at the seconds the resin profile states.
+pub(crate) fn warn_if_carried(measured: &MaterialProfile, printed: &MaterialProfile) {
+    if (printed.exposure_s - measured.exposure_s).abs() > 1e-4 {
         tracing::warn!(
             "{} was measured at {:.3} mm for {:.2} s; at {:.3} mm a normal layer is \
              exposed for {:.2} s",
-            material.name,
-            material.layer_height_mm,
-            material.exposure_s,
-            job.nominal_height_mm(),
-            normal_s,
+            measured.name,
+            measured.layer_height_mm,
+            measured.exposure_s,
+            printed.layer_height_mm,
+            printed.exposure_s,
         );
     }
 }

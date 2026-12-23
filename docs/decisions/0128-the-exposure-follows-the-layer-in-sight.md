@@ -1,6 +1,6 @@
 # 0128. The exposure follows the layer in sight
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0517
 - **Date:** 2026-09-29
 
 ## Context

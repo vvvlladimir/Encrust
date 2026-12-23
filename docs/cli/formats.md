@@ -30,11 +30,14 @@ than any of its own machines have — a `.cbddlp` above 1440 x 2560 px, an `.svg
 The resin's print settings can be typed for one run over its own numbers, as the window's
 Print settings change the plate in hand (ADR 0459): `--exposure` and `--bottom-exposure`
 seconds, `--bottom-layers` and `--transition-layers`, `--light-off-delay`, `--lift-distance`,
-`--lift-speed` and `--retract-speed`, `--wait-before-lift`, `--wait-after-lift` and
+`--lift-speed`, `--retract-distance` and `--retract-speed`, `--wait-before-lift`, `--wait-after-lift` and
 `--wait-after-retract` (any wait makes the printer rest rather than hold the light off), the
 bottom layers' own `--bottom-wait-before-lift`, `--bottom-wait-after-lift` and
 `--bottom-wait-after-retract` (ADR 0479), and
-`--light-power` and `--bottom-light-power`, 0 to 255. A resin must still be named.
+`--light-power` and `--bottom-light-power`, 0 to 255. A resin must still be named. Each number is
+written as typed, whatever the layer height, over the resin's table for the printer; the plate
+comes down as far as `--lift-distance` lifts it unless told otherwise, and a setting the printer
+holds itself is refused (ADR 0517).
 
 An `.sl1` states one exposure and one layer height for the whole stack, so `--exposure-at`
 and `--adaptive` are refused rather than flattened under an `.sl1` name (ADR 0148). A `.zip`

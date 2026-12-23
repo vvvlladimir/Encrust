@@ -99,17 +99,16 @@ pub fn stage(path: &Path, arrange: bool, job: &JobArgs, watch: &Watch) -> Result
     }
 
     let flags = &job.profile;
+    // The standard machine stands in for both, the file's resin with it.
+    let named = (!flags.standard_machine).then_some(&plate);
     let chosen = profiles::resolve(&Selection {
-        printer_id: flags.printer.as_deref().or(plate.printer.as_deref()),
+        printer_id: (flags.printer_id()).or(named.and_then(|plate| plate.printer.as_deref())),
         printer_path: flags.profile.as_deref(),
-        resin_id: flags.resin.as_deref().or(plate.resin.as_deref()),
+        resin_id: (flags.resin.as_deref()).or(named.and_then(|plate| plate.resin.as_deref())),
         resin_path: flags.material.as_deref(),
     })?;
-    let layer_height = job
-        .slicing
-        .layer_height
-        .or(plate.layer_height_mm)
-        .unwrap_or(chosen.material.layer_height_mm);
+    let layer_height_mm = job.slicing.layer_height.or(plate.layer_height_mm);
+    let chosen = flags.printed(chosen, layer_height_mm)?;
 
     let base = Shaping::of(job)?;
     if plate.models.len() > 1 {
@@ -133,7 +132,7 @@ pub fn stage(path: &Path, arrange: bool, job: &JobArgs, watch: &Watch) -> Result
             "--support-cavity holds up a hollowed model's cavity, and no model is both hollowed and supported"
         );
     }
-    plate_of(&entries, arrange, layer_height, job, &chosen, watch)
+    plate_of(&entries, arrange, job, &chosen, watch)
 }
 
 /// What the flags ask of every model, with this entry's own settings where a flag was not

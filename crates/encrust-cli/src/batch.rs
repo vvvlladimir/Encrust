@@ -5,7 +5,6 @@ mod report;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use core_geometry::Scalar;
 use core_pipeline::SlicedFormat;
 use rayon::prelude::*;
 
@@ -161,24 +160,19 @@ fn outputs_for(models: &[PathBuf], batch: &Batch, chosen: &Chosen) -> Result<Vec
 }
 
 fn output_for(model: &Path, batch: &Batch, chosen: &Chosen, when: jiff::civil::DateTime) -> Named {
-    let layer_height_mm = batch
-        .job
-        .slicing
-        .layer_height
-        .unwrap_or(chosen.material.layer_height_mm);
-    let (stem, file) = sliced_name(batch.name, model, (chosen, layer_height_mm), when);
+    let (stem, file) = sliced_name(batch.name, model, chosen, when);
     Named {
         file: batch.output.join(file),
         report: batch.output.join(format!("{stem}.json")),
     }
 }
 
-/// The stem `template` makes of `model` sliced for `chosen` at `layer_height_mm`, and its file:
+/// The stem `template` makes of `model` sliced for `chosen`, and its file:
 /// with the printer's extension, or none for a PNG stack, a directory, with no printer.
 pub(crate) fn sliced_name(
     template: &str,
     model: &Path,
-    (chosen, layer_height_mm): (&Chosen, Scalar),
+    chosen: &Chosen,
     when: jiff::civil::DateTime,
 ) -> (String, String) {
     let printer = chosen.printer.as_ref();
@@ -187,7 +181,7 @@ pub(crate) fn sliced_name(
         model_ext: &model.extension().unwrap_or_default().to_string_lossy(),
         printer: printer.map_or("", |printer| &printer.name),
         resin: &chosen.material.name,
-        layer_height_mm,
+        layer_height_mm: chosen.material.layer_height_mm,
         plate: 1,
         when,
     };

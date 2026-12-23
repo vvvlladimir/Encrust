@@ -25,6 +25,7 @@ mod plate;
 mod plate_edits;
 mod png_stack;
 mod prepare;
+mod print_settings;
 mod profiles;
 mod recipe;
 mod recipe_out;

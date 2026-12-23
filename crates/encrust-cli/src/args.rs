@@ -27,7 +27,7 @@ use crate::profiles::{Chosen, Selection};
 use crate::raster_report::parse_grey_range;
 use crate::report::{parse_exposure_band, parse_rotation, parse_scale};
 use crate::resin_set::ResinSet;
-use crate::sliced_file::CtbRevision;
+use crate::sliced_file::{CtbRevision, warn_if_carried};
 use crate::supports::{MergePoints, merge_points};
 
 mod orient_pick;
@@ -69,12 +69,30 @@ pub struct ProfileArgs {
 }
 
 impl ProfileArgs {
-    /// The printer and resin named, the resin's numbers typed for this run in place of its own.
-    pub fn resolve(&self) -> Result<Chosen> {
-        let mut chosen = crate::profiles::resolve(&self.selection())?;
-        self.set.apply(&mut chosen.material);
-        chosen.invented_exposure &= !self.standard_machine;
-        Ok(chosen)
+    /// The printer and resin named, the resin as this run prints it at `layer_height_mm`.
+    pub fn resolve(&self, layer_height_mm: Option<Scalar>) -> Result<Chosen> {
+        let chosen = crate::profiles::resolve(&self.selection())?;
+        self.printed(chosen, layer_height_mm)
+    }
+
+    /// `chosen` with its resin as this run prints it: at `layer_height_mm`, by the numbers typed.
+    pub(crate) fn printed(
+        &self,
+        chosen: Chosen,
+        layer_height_mm: Option<Scalar>,
+    ) -> Result<Chosen> {
+        let material = self.set.over(&chosen.material, layer_height_mm);
+        if let Some(printer) = &chosen.printer {
+            self.set.check_on(&material, printer)?;
+            if self.set.exposure.is_none() {
+                warn_if_carried(&chosen.material, &material);
+            }
+        }
+        Ok(Chosen {
+            material,
+            invented_exposure: chosen.invented_exposure && !self.standard_machine,
+            ..chosen
+        })
     }
 
     /// The catalogue printer named, the standard one with `--standard-machine`.

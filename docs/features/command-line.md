@@ -132,7 +132,8 @@ alone.
 
 **Print settings:** type the exposure, bottom layers, transition, lift, retract, light-off
 delay, waits and light power for one run over the resin's own numbers, as the window's Print
-settings do.
+settings do: on a model, a plate file and a saved project alike, written as typed. One the
+printer holds itself is refused.
 
 **Check's answers:** `--support-islands`, `--drill-cups` and `--hold-necks` support the
 islands, vent the suction cups and hold the weak necks Check finds, as its Fix all does — on a

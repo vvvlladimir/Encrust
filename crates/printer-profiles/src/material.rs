@@ -360,6 +360,14 @@ impl MaterialProfile {
         }
     }
 
+    /// Lifts a normal layer's first stage by `lift_mm`, and brings the plate back as far as both
+    /// stages take it up (ADR 0363).
+    pub fn lift_by(&mut self, lift_mm: f32) {
+        self.lift_distance_mm = lift_mm;
+        self.retract_distance_mm =
+            (self.lift_total_mm() - self.second_stage.retract_distance_mm).max(0.0);
+    }
+
     /// The whole climb of a normal layer's lift, both stages, mm.
     pub fn lift_total_mm(&self) -> f32 {
         self.lift_distance_mm + self.second_stage.lift_distance_mm

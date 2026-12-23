@@ -11,7 +11,7 @@ use core_geometry::{Mesh, Scalar, weld};
 use core_mesh_io::{Loaded, loader_for_extension};
 use core_pipeline::{NewFile, PanelOverrides, Tolerance, raster_settings, refuse_blank};
 use core_slicer::{AdaptiveSettings, Solid, Windows};
-use printer_profiles::{Compensation, EdgeSmoothing, MaterialProfile, PrinterProfile};
+use printer_profiles::{EdgeSmoothing, MaterialProfile, PrinterProfile};
 
 use crate::args::{ImportArgs, JobArgs, RasterArgs};
 use crate::exit::Stop;
@@ -126,12 +126,8 @@ pub fn import(
 }
 
 /// How the stack is cut, and what the resin's shrinkage does to it on the way in.
-pub fn cutting_of(
-    job: &JobArgs,
-    layer_height: Scalar,
-    compensation: &Compensation,
-    talk: bool,
-) -> Cutting {
+pub fn cutting_of(job: &JobArgs, material: &MaterialProfile, talk: bool) -> Cutting {
+    let (layer_height, compensation) = (material.layer_height_mm, &material.compensation);
     if talk && !compensation.scales_nothing() {
         println!(
             "Shrinkage: sliced at {:.3} % of X, {:.3} % of Y, {:.3} % of Z\n",

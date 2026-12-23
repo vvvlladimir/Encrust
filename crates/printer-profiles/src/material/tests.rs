@@ -415,3 +415,21 @@ fn a_bottom_layer_comes_down_as_far_as_both_lifts_went_up() {
         peel.second_retract_mm
     );
 }
+
+#[test]
+fn a_lift_typed_brings_the_plate_back_as_far_as_both_stages_took_it() {
+    let mut resin = MaterialProfile {
+        second_stage: SecondStage {
+            lift_distance_mm: 3.0,
+            retract_distance_mm: 1.0,
+            ..SecondStage::default()
+        },
+        ..MaterialProfile::default()
+    };
+    resin.lift_by(5.0);
+    assert!(
+        (resin.retract_distance_mm - 7.0).abs() < 1e-5,
+        "5 + 3 mm up, so 7 + 1 mm down, not {}",
+        resin.retract_distance_mm
+    );
+}

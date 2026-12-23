@@ -64,7 +64,8 @@ is made as the same edit of every object of the plate, or of those `--only` name
 Encrust saved (ADR 0496); `--prepare`, `--recipe`, Check's
 answers, `--combine` and the island flags, which a project slices as saved, are refused.
 `--printer` and `--resin` replace the project's own. It keeps no print
-settings (ADR 0380): they are the printer's and resin's, under `--layer-height`,
+settings (ADR 0380): they are the printer's and resin's, under the print settings typed
+(`--exposure` and the rest), `--layer-height`,
 `--adaptive`, `--samples-per-layer`, `--exposure-at`, the mask flags and `--slice-window` as
 for a model. The project names
 its printer and resin by id only (ADR 0261): one that is not among your profiles has to be
