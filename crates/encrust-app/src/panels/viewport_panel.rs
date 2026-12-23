@@ -8,6 +8,7 @@ use crate::cut::CutMode;
 use crate::cut::parts::PartsStep;
 use crate::drain::Placing;
 use crate::panels::Window;
+use crate::panels::view_cube::go_home;
 use crate::plate::BuildPlate;
 use crate::scene::{ObjectId, Scene};
 use crate::state::{Tools, View};
@@ -111,6 +112,9 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> egui::Rect {
     };
 
     fly_to_marked(ui, window, rect);
+    if std::mem::take(&mut window.view.homing) {
+        go_home(ui, window);
+    }
     follow_turn(ui, window.view);
     let invert = window.machine.general.invert_zoom;
     let anchor = pointer

@@ -24,6 +24,7 @@ pub enum Action {
     /// Views to move along the strip's three, wrapping: the next is positive.
     View(i8),
     FrameView,
+    HomeView,
     AllPlates,
     /// Steps of the interface's size: larger is positive, 0 the system's own.
     Scale(i8),
@@ -59,6 +60,7 @@ impl Action {
             Self::View(step) if step > 0 => tr!("action-next-view"),
             Self::View(_) => tr!("action-previous-view"),
             Self::FrameView => tr!("action-frame-view"),
+            Self::HomeView => tr!("cube-home"),
             Self::AllPlates => tr!("action-all-plates"),
             Self::Scale(by) if by > 0 => tr!("action-interface-larger"),
             Self::Scale(by) if by < 0 => tr!("action-interface-smaller"),
@@ -98,6 +100,7 @@ impl Action {
             Self::View(step) if step > 0 => "next-view",
             Self::View(_) => "previous-view",
             Self::FrameView => "frame-view",
+            Self::HomeView => "home-view",
             Self::AllPlates => "all-plates",
             Self::Scale(by) if by > 0 => "interface-larger",
             Self::Scale(by) if by < 0 => "interface-smaller",
@@ -201,6 +204,10 @@ pub(super) const fn shift(key: Key) -> KeyboardShortcut {
     KeyboardShortcut::new(Modifiers::SHIFT, key)
 }
 
+const fn alt(key: Key) -> KeyboardShortcut {
+    KeyboardShortcut::new(Modifiers::ALT, key)
+}
+
 pub(super) const fn cmd(key: Key) -> KeyboardShortcut {
     KeyboardShortcut::new(Modifiers::COMMAND, key)
 }
@@ -269,6 +276,7 @@ pub const BINDINGS: &[Binding] = &[
     bind(Group::View, Action::View(1), &[plain(Key::M)]),
     bind(Group::View, Action::View(-1), &[shift(Key::M)]),
     bind(Group::View, Action::FrameView, &[plain(Key::F)]),
+    bind(Group::View, Action::HomeView, &[alt(Key::H)]),
     bind(Group::View, Action::AllPlates, &[plain(Key::P)]),
     bind(Group::Window, Action::Settings, &[cmd(Key::Comma)]),
     bind(Group::Window, Action::Find, &[cmd(Key::K)]),

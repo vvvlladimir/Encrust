@@ -2,7 +2,7 @@
 
 use crate::i18n::tr;
 use crate::panels::{
-    Window, duplicate_selection, frame_view, section, slice_this_plate, toggle_settings,
+    Window, ask_home, duplicate_selection, frame_view, section, slice_this_plate, toggle_settings,
 };
 use crate::status::Status;
 use crate::workspace::Tool;
@@ -136,11 +136,8 @@ pub fn act(window: &mut Window, action: Action) {
             general.interface_scale_percent =
                 crate::interface_scale::step(general.interface_scale_percent, by);
         }
-        Action::FrameView => frame_view(
-            &window.doc.scene,
-            &window.doc.plate,
-            &mut window.view.camera,
-        ),
+        Action::FrameView => frame(window),
+        Action::HomeView => ask_home(window),
         Action::AllPlates => crate::panels::toggle_all_plates(window),
         Action::Settings => toggle_settings(window.machine),
         Action::Sheet => window.view.options.sheet = true,
@@ -195,6 +192,16 @@ fn draws_a_line(window: &Window) -> bool {
     *window.tool == Tool::Cut
         && window.tools.cut.draws_line()
         && !window.tools.cut.line_in_hand().is_empty()
+}
+
+/// Frames the plate's contents, ending a swing that would take the camera on.
+fn frame(window: &mut Window) {
+    window.view.turn = None;
+    frame_view(
+        &window.doc.scene,
+        &window.doc.plate,
+        &mut window.view.camera,
+    );
 }
 
 fn remove(window: &mut Window) {

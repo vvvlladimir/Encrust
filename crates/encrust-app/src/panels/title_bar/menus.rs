@@ -396,8 +396,8 @@ fn supports_rows(ui: &mut egui::Ui, supports: &mut SupportsView) {
     }
 }
 
-/// Framing, the camera as a choice of two, what is drawn over the plate, and the sheet.
-pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
+/// The camera on everything on the plate, or back on the view the window opens with.
+fn framing_rows(ui: &mut egui::Ui, window: &mut Window) {
     let frame = tr!("menu-frame-view");
     if clicked(
         ui,
@@ -409,6 +409,15 @@ pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
             &mut window.view.camera,
         );
     }
+    let home = Action::HomeView.label();
+    if clicked(ui, &action_row(Some(icon::HOME), &home, Action::HomeView)) {
+        crate::panels::ask_home(window);
+    }
+}
+
+/// Framing, the camera as a choice of two, what is drawn over the plate, and the sheet.
+pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
+    framing_rows(ui, window);
     menu_rule(ui);
     crate::ui::chooser_group(ui, &tr!("menu-camera"));
     let flat = window.view.camera.orthographic;

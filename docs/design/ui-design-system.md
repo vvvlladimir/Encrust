@@ -278,7 +278,7 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Print settings, General and the profiles | `SLIDERS_HORIZONTAL`, `SLIDERS` |
 | Machine, resin, network, agents | `PRINTER`, `FLASK`, `WIFI_HIGH`, `ROBOT` |
 | Model view, model beside layer, layer | `CUBE`, `COLUMNS`, `SQUARE_HALF` |
-| Frame, grid, see through, as printed, perspective; all plates | `FRAME_CORNERS`, `GRID_FOUR`, `CIRCLE_HALF`, `SPARKLE`, `PERSPECTIVE`; `SQUARES_FOUR` |
+| Frame, home, grid, see through, as printed, perspective; all plates | `FRAME_CORNERS`, `HOUSE`, `GRID_FOUR`, `CIRCLE_HALF`, `SPARKLE`, `PERSPECTIVE`; `SQUARES_FOUR` |
 | Empty plate | `CUBE_FOCUS` |
 | Duplicate, array, arrange, remove | `COPY`, `GRID_NINE`, `LAYOUT`, `TRASH` |
 | Visible, hidden | `EYE`, `EYE_SLASH` |

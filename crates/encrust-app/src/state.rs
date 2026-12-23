@@ -55,6 +55,8 @@ pub struct View {
     pub held: egui::Modifiers,
     /// The swing the view cube asked for, while it is still under way.
     pub turn: Option<CameraTurn>,
+    /// A key asked for the home view: the viewport, which knows the time, starts the swing.
+    pub homing: bool,
     /// How long the window's last pass over its panels took, milliseconds of CPU: the
     /// viewport writes it to the log beside its own frame.
     pub ui_ms: f32,
@@ -99,6 +101,7 @@ impl View {
             input: ViewportInput::default(),
             held: egui::Modifiers::NONE,
             turn: None,
+            homing: false,
             ui_ms: 0.0,
             drawn_camera: OrbitCamera::framing_plate(plate),
             moved_s: f64::NEG_INFINITY,

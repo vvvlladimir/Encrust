@@ -558,6 +558,8 @@ impl eframe::App for SlicerApp {
 #[cfg(test)]
 mod agents_ring;
 #[cfg(test)]
+mod home_view;
+#[cfg(test)]
 mod narrow_window;
 #[cfg(test)]
 mod phone_window;

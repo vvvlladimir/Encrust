@@ -48,6 +48,7 @@ pub use settings::{import_dropped, import_profile};
 pub use slice::{every_plate_offer, open_send_sheet, slice_every_plate, slice_this_plate};
 pub use start::{open_recent, still_starting};
 pub use title_bar::{layers_and_exposure, open_machines, toggle_settings};
+pub use view_cube::ask_home;
 pub use viewport_panel::{fly_to_front, frame_view, set_orthographic, toggle_all_plates};
 
 use egui::emath::TSTransform;

@@ -2966,6 +2966,7 @@ cube-front = Front
 cube-back = Back
 cube-right = Right
 cube-left = Left
+# The button under the cube, and the action in the View menu, the key sheet and Find.
 cube-home = Home view
 
 ## panels/mask_pane.rs

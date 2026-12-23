@@ -14,7 +14,9 @@ pub fn keep_from_browser() -> Result<(), JsValue> {
         // A chord recording must not also bookmark the page on Cmd D or save it on Cmd S.
         let recording = keymap::recording().is_some();
         if recording
-            || pressed(&event).is_some_and(|(key, modifiers)| kept_from_browser(key, modifiers))
+            || pressed(&event).is_some_and(|(key, modifiers)| {
+                !typed_by_option(&event, modifiers) && kept_from_browser(key, modifiers)
+            })
         {
             event.prevent_default();
         }
@@ -24,6 +26,11 @@ pub fn keep_from_browser() -> Result<(), JsValue> {
         keydown.into_js_value().unchecked_ref(),
         true,
     )
+}
+
+/// Whether Option made another character of the key, as on a Mac, which a field has still to get.
+fn typed_by_option(event: &web_sys::KeyboardEvent, modifiers: egui::Modifiers) -> bool {
+    modifiers.alt && !modifiers.command && egui::Key::from_name(&event.key()).is_none()
 }
 
 /// The key and modifiers as eframe reads them, the physical key standing in on a non-Latin

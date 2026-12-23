@@ -40,6 +40,7 @@ fn builds(window: &Window) -> Vec<BuildPlate> {
 pub fn toggle_all_plates(window: &mut Window) {
     let options = &mut window.view.options;
     options.all_plates = !options.all_plates;
+    window.view.turn = None;
     let laid = beside(window);
     let plate = &window.doc.plate;
     if laid.is_empty() {

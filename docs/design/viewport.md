@@ -322,8 +322,8 @@ undefined there. Each face's name is laid out by the font and its triangles carr
 the face's plane before they are projected, so it lies on the face and foreshortens with
 it. A face turned less than 0.08 towards the camera is not drawn: seen edge on it would
 be a hairline down the cube's side. Under the cube, while the pointer is over it, Home
-swings back to the view an empty window opens with; its room is kept whether it shows or
-not, so it does not vanish on the way down to it.
+swings back to the view an empty window opens with; its room is kept, so it does not vanish
+on the way down to it. Its key sets `View::homing`, and the viewport starts the same swing.
 
 The swing is a `CameraTurn` on `View`, eased with a smoothstep and taking the short way
 round in yaw. Any drag or scroll of the camera ends it where it stands.

@@ -252,10 +252,14 @@ pub(super) fn catch(raw_input: &mut egui::RawInput) -> bool {
         let chord = match event {
             egui::Event::Key {
                 key,
+                physical_key,
                 pressed: true,
                 modifiers,
                 ..
-            } => Some(KeyboardShortcut::new(*modifiers, *key)),
+            } => {
+                let (_, alone) = super::layout::names(*key, *physical_key, *modifiers);
+                Some(KeyboardShortcut::new(*modifiers, alone))
+            }
             // The desktop sends these chords as what they do, never as keys.
             egui::Event::Copy => Some(KeyboardShortcut::new(Modifiers::COMMAND, Key::C)),
             egui::Event::Cut => Some(KeyboardShortcut::new(Modifiers::COMMAND, Key::X)),

@@ -183,6 +183,38 @@ fn shift_turns_a_save_into_a_save_as() {
     assert_eq!(press(Key::S, Modifiers::COMMAND), vec![Action::SaveProject]);
 }
 
+/// H answers with an extra Alt held as well, so Home has to be the busier match.
+#[test]
+fn alt_turns_hiding_a_model_into_the_home_view() {
+    assert_eq!(press(Key::H, Modifiers::ALT), vec![Action::HomeView]);
+    assert_eq!(press(Key::H, Modifiers::NONE), vec![Action::ToggleShown]);
+    assert_eq!(press(Key::H, Modifiers::SHIFT), vec![Action::ShowAll]);
+}
+
+/// On a Mac Option makes H a } in Ukrainian, while other layouts have a question mark or a
+/// digit under Option alone.
+#[test]
+fn a_chord_with_alt_goes_by_what_the_key_types_without_it() {
+    let with_alt = |key, alone| action_of(key, alone, Modifiers::ALT);
+    assert_eq!(
+        with_alt(Key::CloseCurlyBracket, Key::H),
+        Some(Action::HomeView)
+    );
+    assert_eq!(with_alt(Key::Questionmark, Key::Comma), Some(Action::Sheet));
+}
+
+/// Chords were kept by the character Option made before they were by the key without it.
+#[test]
+fn a_chord_kept_by_the_character_option_made_still_fires() {
+    let _restore = TableKeys;
+    let kept = KeyboardShortcut::new(Modifiers::ALT, Key::OpenBracket);
+    keymap::change(|keymap| keymap.assign(Action::Undo, 0, kept));
+    assert_eq!(
+        action_of(Key::OpenBracket, Key::F, Modifiers::ALT),
+        Some(Action::Undo)
+    );
+}
+
 /// With nothing in focus the arrows are the layers', not egui's.
 #[test]
 fn a_key_the_table_binds_is_taken_out_of_the_input() {
@@ -219,6 +251,14 @@ fn a_page_keeps_the_chords_a_browser_would_also_act_on() {
     assert!(
         !kept_from_browser(Key::M, Modifiers::NONE),
         "a plain key must still type into a field"
+    );
+    assert!(
+        kept_from_browser(Key::H, Modifiers::ALT),
+        "Alt H opens a browser's Help menu on Windows"
+    );
+    assert!(
+        !kept_from_browser(Key::M, Modifiers::ALT),
+        "M is bound without Alt, so its menu stays the browser's"
     );
     assert!(
         !kept_from_browser(Key::C, Modifiers::COMMAND),
