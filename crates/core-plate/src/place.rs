@@ -66,7 +66,7 @@ pub(crate) fn place_within(
     area: PlateArea,
     settings: &ArrangeSettings,
 ) -> Arranged {
-    let Some(grid) = Grid::over(standing, area, settings) else {
+    let Some(grid) = Grid::over(area, settings) else {
         return Arranged {
             left_out: (0..moving.len()).collect(),
             ..Arranged::default()
@@ -106,7 +106,7 @@ pub(crate) fn all_clear(
     area: PlateArea,
     settings: &ArrangeSettings,
 ) -> bool {
-    let Some(grid) = Grid::over(&[], area, settings) else {
+    let Some(grid) = Grid::over(area, settings) else {
         return footprints.is_empty();
     };
     let mut plate = grid.occupied();
@@ -231,8 +231,8 @@ fn ring(
     (along_rows.chain(along_sides)).filter_map(|(inside, at)| inside.then_some(at))
 }
 
-/// The cells placing works in: the usable area, with a border of blocked cells round it wide
-/// enough to paint every standing footprint grown by the clearance.
+/// The cells placing works in: the usable area and a border of blocked cells round it. What
+/// stands past them is in nobody's way, however far off it is.
 struct Grid {
     origin_mm: Vec2,
     cell_mm: Scalar,
@@ -246,28 +246,21 @@ struct Grid {
 }
 
 impl Grid {
-    fn over(standing: &[&Footprint], area: PlateArea, settings: &ArrangeSettings) -> Option<Self> {
+    fn over(area: PlateArea, settings: &ArrangeSettings) -> Option<Self> {
         let cell_mm = settings.cell_mm.max(Scalar::EPSILON);
         let cells = ((area.high_mm - area.low_mm) / cell_mm).floor();
         if cells.cmple(Vec2::ZERO).any() {
             return None;
         }
         let gap = (settings.clearance_mm / cell_mm).ceil().max(0.0) as isize;
-        let pad_mm = (gap + 1) as Scalar * cell_mm;
-        let (mut reach_low, mut reach_high) = (area.low_mm - pad_mm, area.high_mm + pad_mm);
-        for footprint in standing {
-            reach_low = reach_low.min(footprint.corner_mm - pad_mm);
-            reach_high = reach_high.max(footprint.corner_mm + footprint.size_mm() + pad_mm);
-        }
-        let before = ((area.low_mm - reach_low) / cell_mm).ceil();
-        let after = ((reach_high - area.high_mm) / cell_mm).ceil();
-        let total = before + cells + after;
-        let low = (before.x as usize, before.y as usize);
+        let pad = gap + 1;
+        let low = (pad as usize, pad as usize);
+        let high = (low.0 + cells.x as usize, low.1 + cells.y as usize);
         Some(Self {
-            origin_mm: area.low_mm - before * cell_mm,
+            origin_mm: area.low_mm - pad as Scalar * cell_mm,
             cell_mm,
-            size: (total.x as usize, total.y as usize),
-            usable: (low, (low.0 + cells.x as usize, low.1 + cells.y as usize)),
+            size: (high.0 + low.0, high.1 + low.1),
+            usable: (low, high),
             margin: (settings.margin_mm / cell_mm).ceil().max(0.0) as usize,
             gap,
         })

@@ -139,6 +139,26 @@ impl Mask {
         grown
     }
 
+    /// The mask less its first `x` columns and first `y` rows.
+    pub fn without_corner(self, (x, y): (usize, usize)) -> Mask {
+        if (x, y) == (0, 0) {
+            return self;
+        }
+        let mut left = Mask::empty(self.width.saturating_sub(x), self.height.saturating_sub(y));
+        let (word_shift, bit_shift) = (x / BITS, x % BITS);
+        let rows = self.words.chunks(self.stride.max(1)).skip(y);
+        for (row, kept) in rows.zip(left.words.chunks_mut(left.stride.max(1))) {
+            for (at, word) in kept.iter_mut().enumerate() {
+                let bits = |at: usize| row.get(at + word_shift).copied().unwrap_or(0);
+                *word = bits(at) >> bit_shift;
+                if bit_shift > 0 {
+                    *word |= bits(at + 1) << (BITS - bit_shift);
+                }
+            }
+        }
+        left
+    }
+
     /// The mask turned a quarter counter-clockwise about its middle: cell `(x, y)` lands on
     /// `(height - 1 - y, x)`.
     pub fn quarter_turned(&self) -> Mask {

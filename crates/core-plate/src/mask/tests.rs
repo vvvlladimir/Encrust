@@ -180,3 +180,21 @@ fn a_full_mask_sets_its_own_cells_and_no_more() {
         assert_eq!(Mask::full(width, 3).count(), width * 3, "{width} wide");
     }
 }
+
+#[test]
+fn a_mask_less_its_corner_keeps_every_other_cell_where_it_was() {
+    let mut mask = Mask::empty(200, 5);
+    for (x, y) in [(0, 0), (69, 3), (70, 3), (133, 4), (134, 4), (199, 4)] {
+        mask.set(x, y);
+    }
+    for (cut_x, cut_y) in [(0, 0), (64, 2), (70, 3), (199, 4), (300, 9)] {
+        let left = mask.clone().without_corner((cut_x, cut_y));
+        for (x, y) in (0..5).flat_map(|y| (0..200).map(move |x| (x, y))) {
+            assert_eq!(
+                left.get(x, y),
+                mask.get(x + cut_x, y + cut_y),
+                "cell ({x}, {y}) less ({cut_x}, {cut_y})"
+            );
+        }
+    }
+}

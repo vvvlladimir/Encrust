@@ -202,7 +202,7 @@ fn what_is_remembered_between_copies_never_hides_a_nearer_place() {
 
 fn copies_go_nearest(area: PlateArea) {
     let settings = ArrangeSettings::default();
-    let grid = Grid::over(&[], area, &settings).expect("the plate has cells");
+    let grid = Grid::over(area, &settings).expect("the plate has cells");
     let mut laid = grid.occupied();
     let mut searched = Searched::default();
     let shape = box_at(0.0, 0.0, 9.0);
@@ -218,4 +218,38 @@ fn copies_go_nearest(area: PlateArea) {
             grid.paint(&mut laid, &shape, at);
         }
     }
+}
+
+#[test]
+fn a_model_far_off_the_plate_does_not_widen_the_cells_worked_in() {
+    let grid = Grid::over(plate(), &ArrangeSettings::default()).expect("a plate has cells");
+    assert!(
+        grid.size.0 < 200 && grid.size.1 < 200,
+        "a 150 by 80 mm plate and its border are not {:?} cells",
+        grid.size
+    );
+    let placed = place_among(
+        &[box_at(99_000.0, 99_000.0, 20.0), box_at(40.0, 40.0, 20.0)],
+        &[box_at(45.0, 45.0, 10.0)],
+        &ArrangeSettings::default(),
+    );
+    let near = place_among(
+        &[box_at(40.0, 40.0, 20.0)],
+        &[box_at(45.0, 45.0, 10.0)],
+        &ArrangeSettings::default(),
+    );
+    assert_eq!(placed.placed, near.placed, "it is in nobody's way");
+}
+
+#[test]
+fn a_model_hanging_off_the_low_corner_still_takes_the_cells_it_covers() {
+    let settings = ArrangeSettings::default();
+    let hanging = box_at(-70.0, -70.0, 100.0);
+    let placed = place_among(&[hanging], &[box_at(5.0, 5.0, 10.0)], &settings);
+    let to = Vec2::splat(5.0) + placed.placed[0].offset_mm;
+    let clear_mm = (to.x - 30.0).max(to.y - 30.0);
+    assert!(
+        clear_mm >= settings.clearance_mm - 1e-3,
+        "it went to {to}, {clear_mm} mm clear of a box reaching 30 mm in"
+    );
 }
