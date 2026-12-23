@@ -11,7 +11,9 @@ use core_edit::Edit;
 use core_engine::project::{EXTENSION, Project, Summary, save};
 use core_geometry::{Mesh, Orientation, diagnose};
 use core_volume::Cancel;
+use serde_json::Value;
 
+use crate::numbers::finite;
 use crate::report::ImportReport;
 use crate::stage::Seed;
 use crate::steps::{Edited, edit_bytes};
@@ -138,8 +140,24 @@ fn project_file(path: PathBuf) -> Result<PathBuf, String> {
 fn read(path: &Path) -> Result<Vec<Edit>> {
     let text = std::fs::read_to_string(path)
         .with_context(|| format!("cannot read the edits {}", path.display()))?;
-    serde_json::from_str(&text)
-        .with_context(|| format!("{} is not a JSON list of edits", path.display()))
+    let not_edits = || format!("{} is not a JSON list of edits", path.display());
+    check_numbers(&serde_json::from_str(&text).with_context(not_edits)?)?;
+    serde_json::from_str(&text).with_context(not_edits)
+}
+
+/// Refuses a number anywhere in `value` past what one on the command line may be.
+fn check_numbers(value: &Value) -> Result<()> {
+    match value {
+        Value::Number(number) if number.is_f64() => {
+            finite(&number.to_string()).map_err(anyhow::Error::msg)?;
+            Ok(())
+        }
+        Value::Array(items) => items.iter().try_for_each(check_numbers),
+        Value::Object(fields) => (fields.iter()).try_for_each(|(name, value)| {
+            check_numbers(value).with_context(|| format!("`{name}` in --edits"))
+        }),
+        _ => Ok(()),
+    }
 }
 
 /// Carries out each of `edits` in order by `apply_one`, an error naming its place in `--edits`.

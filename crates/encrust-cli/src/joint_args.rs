@@ -4,7 +4,7 @@ use core_geometry::Scalar;
 use core_joint::{Drift, JointAsked, JointKind, Joints};
 
 use crate::modelling::{Points, points};
-use crate::numbers::{finite, positive};
+use crate::numbers::{finite, positive, within};
 
 /// What `--joint` joins the halves of a cut by.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
@@ -118,11 +118,11 @@ pub struct JointArgs {
     pub magnet_size: Option<[Scalar; 2]>,
 
     /// A metal rod's diameter, millimetres.
-    #[arg(long, value_name = "MM", requires = "joint", value_parser = finite)]
+    #[arg(long, value_name = "MM", requires = "joint", value_parser = positive)]
     pub joint_rod: Option<Scalar>,
 
     /// How far a metal rod goes into each half, millimetres.
-    #[arg(long, value_name = "MM", requires = "joint", value_parser = finite)]
+    #[arg(long, value_name = "MM", requires = "joint", value_parser = positive)]
     pub rod_depth: Option<Scalar>,
 
     /// The tongue's width and height, millimetres.
@@ -134,11 +134,11 @@ pub struct JointArgs {
     pub dovetail_size: Option<[Scalar; 2]>,
 
     /// A ball's diameter, millimetres.
-    #[arg(long, value_name = "MM", requires = "joint", value_parser = finite)]
+    #[arg(long, value_name = "MM", requires = "joint", value_parser = positive)]
     pub ball_size: Option<Scalar>,
 
     /// How much of a ball's height its cup holds, percent.
-    #[arg(long, value_name = "PCT", requires = "joint", value_parser = finite)]
+    #[arg(long, value_name = "PCT", requires = "joint", value_parser = within(0.0..=100.0))]
     pub ball_grip: Option<Scalar>,
 
     /// Make every peg the same width, so the halves go together either way.

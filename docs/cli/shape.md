@@ -17,7 +17,8 @@ encrust slice model.stl \
 Every pattern takes `--infill-cell` (a hexagon's diameter, a square's side, a cube's edge)
 and `--infill-density`, 0 to 1; the walls or struts and the crossing holes follow from them
 (ADR 0320). Every number left out is the window's default, and one given without
-`--infill` is refused.
+`--infill` is refused. A wall that leaves the model no cavity is warned of and reported as a
+defect, the model left solid.
 
 `--keep-solid X,Y,Z` keeps the wall solid at the surface nearest the point, as a click in
 the window's Hollow tool does: the ball fills the model there, or reaches
@@ -42,7 +43,7 @@ Modelling, as the window's Relief and Cut tools do it, before the models are hol
 supported (ADR 0312). `--combine union|difference|intersection` makes every model given one,
 a difference keeping the first, joined where their files put them and, with `--center`, the
 one they make centred; `--label TEXT --label-at X,Y,Z` writes on the surface nearest
-that plate point, with `--label-height`, `--label-depth`, `--label-sunk`, `--label-follow`,
+that plate point, 500 characters at most, with `--label-height`, `--label-depth`, `--label-sunk`, `--label-follow`,
 `--label-angle` and `--label-font`; `--cut x|y|z:MM` cuts at a plate coordinate, `--cut
 DX,DY,DZ:MM` square to that direction MM from the plate's origin along it, and `--cut-plane
 "X,Y,Z X,Y,Z X,Y,Z"` through three plate points, refused on one line (ADR 0493); `--keep

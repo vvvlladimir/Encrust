@@ -1,15 +1,18 @@
 //! `plate.toml`: a plate of several models written by hand or by a script, each with its
 //! own placement, supports and wall. The format is `docs/cli.md`; ADR 0179.
 
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
+use core_edit::ranges;
 use core_engine::SupportPlan;
 use core_geometry::{Scalar, Vec2, Vec3};
 use serde::Deserialize;
 
 use crate::args::JobArgs;
 use crate::hollowing::Mode;
+use crate::numbers::{finite, positive};
 use crate::pipeline::Watch;
 use crate::profiles::{self, Selection};
 use crate::stage::{Shaping, Staged, plate_of, refuse_one_model_flags};
@@ -44,6 +47,29 @@ pub struct ModelEntry {
     pub hollow: Option<Wall>,
 }
 
+impl ModelEntry {
+    /// Every number it places the model by, with its key.
+    fn placing(&self) -> Vec<(&'static str, Scalar)> {
+        let scale = self.scale.map(|scale| match scale {
+            Scale::Uniform(factor) => [factor; 3],
+            Scale::PerAxis(factors) => factors,
+        });
+        let named = |name, values: &[Scalar]| values.iter().map(|value| (name, *value)).collect();
+        let of = |name, values: Option<&[Scalar]>| -> Vec<_> {
+            values.map_or_else(Vec::new, |values| named(name, values))
+        };
+        [
+            of("rotate", self.rotate.as_ref().map(<[Scalar; 3]>::as_slice)),
+            of("scale", scale.as_ref().map(<[Scalar; 3]>::as_slice)),
+            of(
+                "position",
+                self.position.as_ref().map(<[Scalar; 2]>::as_slice),
+            ),
+        ]
+        .concat()
+    }
+}
+
 /// One factor for every axis, or one each.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(untagged)]
@@ -75,7 +101,44 @@ pub fn read(path: &Path) -> Result<PlateFile> {
     if plate.models.is_empty() {
         bail!("{} names no [[model]]", path.display());
     }
+    check_numbers(&plate).with_context(|| format!("in {}", path.display()))?;
     Ok(plate)
+}
+
+/// Refuses a number no flag for the same setting takes.
+fn check_numbers(plate: &PlateFile) -> Result<()> {
+    let held = |name: &str, value: Option<Scalar>, range: RangeInclusive<Scalar>| match value {
+        Some(value) if !range.contains(&value) => {
+            bail!(
+                "`{name}` is {value}, not from {} to {}",
+                range.start(),
+                range.end()
+            )
+        }
+        _ => Ok(()),
+    };
+    for wall in plate
+        .models
+        .iter()
+        .filter_map(|model| model.hollow.as_ref())
+    {
+        held("wall_mm", Some(wall.wall_mm), ranges::WALL_MM)?;
+        held(
+            "keep_solid_under_mm",
+            wall.keep_solid_under_mm,
+            ranges::SOLID_UNDER_MM,
+        )?;
+    }
+    if let Some(layer_height_mm) = plate.layer_height_mm {
+        positive(&layer_height_mm.to_string())
+            .map_err(|why| anyhow!("`layer_height_mm`: {why}"))?;
+    }
+    let placed = plate.models.iter().flat_map(ModelEntry::placing);
+    placed.into_iter().try_for_each(|(name, value)| {
+        finite(&value.to_string())
+            .map(|_| ())
+            .map_err(|why| anyhow!("`{name}`: {why}"))
+    })
 }
 
 /// The files the plate `path` describes reads its models from.
@@ -168,9 +231,6 @@ fn shaping_of(flags: &Shaping, model: &ModelEntry, cavity: bool) -> Result<Shapi
         shaping.hollow.open_floor = wall.open_floor;
         shaping.keyed.hollow = true;
         if let Some(under_mm) = wall.keep_solid_under_mm {
-            if !under_mm.is_finite() || under_mm <= 0.0 {
-                bail!("a plate file's `keep_solid_under_mm` is a thickness, so not {under_mm}");
-            }
             let kept = &mut shaping.hollow.keep_solid.under_mm;
             *kept = kept.or(Some(under_mm));
         }

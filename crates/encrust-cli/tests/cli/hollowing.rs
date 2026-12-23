@@ -694,7 +694,7 @@ fn a_drain_point_off_a_corner_is_refused() {
         estimate(&[path.to_str().unwrap(), "--hollow", "2", &flag])
     };
     // The second lies in the plane of the floor, square to its normal.
-    for corner in [[-20.0, -20.0, -20.0], [-20.0, -20.0, 0.0]] {
+    for corner in [[-5.0, -5.0, -5.0], [-5.0, -5.0, 0.0]] {
         let corner = on_standard(corner, 16.0);
         let output = drain(&corner);
         assert_eq!(

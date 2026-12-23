@@ -248,8 +248,7 @@ fn searched(staging: &mut Staging, edit: &Edit, object: ObjectId, watch: &Watch)
             "--orient-pick {}: the search found {found} ways to stand this model",
             pick + 1
         ),
-        ApplyError::Cancelled => said(error),
-        other => anyhow::Error::new(other).context("cannot find an orientation for this model"),
+        other => said(other).context("cannot find an orientation for this model"),
     })?;
     Ok(applied.report)
 }

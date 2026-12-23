@@ -73,9 +73,14 @@ from, and `--project-out` any name but an `.encrust`. The report still names eve
 `--strict` found. A stack that would cure nothing, its model wholly off the plate, is refused
 with code 1 rather than written, as is one of more than 100 000 layers.
 
-A number typed after a flag may be negative — `--rotate -90,0,0`, `--relief -0.5`,
-`--drain-at -5,0,0` — and `--rotate=-90,0,0` is the same thing.
-`nan` and `inf` are no numbers, and an exposure or a lift or retract speed is above zero.
+A number typed after a flag may be negative — `--rotate -90,0,0`, `--relief -0.5`, `--drain-at
+-5,0,0` — and `--rotate=-90,0,0` is the same thing. `nan` and `inf` are no numbers, nor is
+anything past 100 000 either side of zero, in a flag, a plate file or `--edits`; a flag whose
+setting the window has a field for takes what the field does, and one refused says from what to
+what (ADR 0519). A point that names a place on the model — `--drain-at`, `--label-at`,
+`--support-at`, `--keep-solid`, `--shown-at` — snaps to the surface nearest it, and is refused
+outside the model's box and more than 25 mm from its surface, as is a `--channel` that misses
+the model.
 
 On a terminal `slice` draws a bar over the layers on stderr, and `batch` one over the
 models; `--no-progress`, `--quiet` and `--json` turn it off. The first Ctrl-C stops the run

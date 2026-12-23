@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use core_edit::ObjectId;
-use core_geometry::Vec3;
+use core_geometry::{Scalar, Vec3};
 use core_volume::VolumeError;
 use thiserror::Error;
 
@@ -53,6 +53,16 @@ pub enum ApplyError {
     /// A label asked for where the object has no surface to write on.
     #[error("object {0} has no surface to write on there")]
     NoSurface(ObjectId),
+    /// A point outside the object's box and `off_mm` from its surface, so off the object.
+    #[error("the point {at_mm} is {off_mm:.0} mm away from object {object}")]
+    OffModel {
+        object: ObjectId,
+        at_mm: Vec3,
+        off_mm: Scalar,
+    },
+    /// A channel no part of which passes through the object.
+    #[error("the channel does not reach object {0}")]
+    ChannelMissed(ObjectId),
     /// A font that cannot be read; `path` is the file asked for, none for the bundled one.
     #[error("the font could not be read: {reason}")]
     BadFont {

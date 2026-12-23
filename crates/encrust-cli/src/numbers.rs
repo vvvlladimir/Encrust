@@ -1,12 +1,60 @@
 //! What a number typed on the command line has to be.
 
+use std::ops::RangeInclusive;
 use std::str::FromStr;
+
+/// The most a number on the command line may be, either side of zero: 100 m, or over a day in
+/// seconds. Past it a size overflows the grids it is laid on.
+const MOST: f32 = 100_000.0;
 
 /// A number, never `nan` or an infinity: either would reach the geometry as if it were a size.
 pub(crate) fn finite(text: &str) -> Result<f32, String> {
-    (f32::from_str(text.trim()).ok())
+    let value = (f32::from_str(text.trim()).ok())
         .filter(|value| value.is_finite())
-        .ok_or_else(|| format!("{text:?} is not a number"))
+        .ok_or_else(|| format!("{text:?} is not a number"))?;
+    if value.abs() > MOST {
+        return Err(format!(
+            "{text} is past {MOST}, the most a number here may be"
+        ));
+    }
+    Ok(value)
+}
+
+/// A number of `range`, which the window's field for the same setting keeps to.
+pub(crate) fn within(
+    range: RangeInclusive<f32>,
+) -> impl Fn(&str) -> Result<f32, String> + Clone + Send + Sync + 'static {
+    move |text| {
+        let value = finite(text)?;
+        if range.contains(&value) {
+            return Ok(value);
+        }
+        Err(format!(
+            "{text} is not from {} to {}",
+            range.start(),
+            range.end()
+        ))
+    }
+}
+
+/// A count of bottom or transition layers.
+pub(crate) fn layers<N: TryFrom<u32>>(text: &str) -> Result<N, String> {
+    let range = printer_profiles::ranges::BLOCK_LAYERS;
+    (u32::from_str(text.trim()).ok())
+        .filter(|layers| range.contains(layers))
+        .and_then(|layers| N::try_from(layers).ok())
+        .ok_or_else(|| {
+            format!(
+                "{text} is not a count from {} to {}",
+                range.start(),
+                range.end()
+            )
+        })
+}
+
+/// A share of a whole, 0 to 1.
+pub(crate) fn share(text: &str) -> Result<f32, String> {
+    within(0.0..=1.0)(text)
 }
 
 /// A size, time or speed that means nothing at zero.
@@ -44,6 +92,22 @@ mod tests {
         assert!(positive("0").is_err());
         assert_eq!(not_negative("0"), Ok(0.0));
         assert!(not_negative("-1").is_err());
+    }
+
+    #[test]
+    fn a_number_past_any_size_is_refused() {
+        assert_eq!(finite("100000"), Ok(MOST));
+        assert!(finite("1e30").is_err());
+        assert!(finite("-1e30").is_err());
+    }
+
+    #[test]
+    fn a_number_of_a_range_is_held_to_both_its_ends() {
+        let wall = within(0.5..=2.0);
+        assert_eq!((wall("0.5"), wall("2")), (Ok(0.5), Ok(2.0)));
+        assert!(wall("0.4").is_err() && wall("2.1").is_err());
+        assert_eq!(layers::<u16>("200"), Ok(200));
+        assert!(layers::<u16>("201").is_err() && layers::<u32>("-1").is_err());
     }
 
     /// Every flag of `command` and below that takes one plain number, with its command.

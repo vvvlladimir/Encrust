@@ -85,6 +85,15 @@ impl Server {
         tools
     }
 
+    /// Refuses a call naming a field its tool has not.
+    fn check_fields(&self, request: &CallToolRequestParams) -> Result<(), String> {
+        let tool = self.tool_router.map.get(&request.name);
+        let (Some(tool), Some(arguments)) = (tool, &request.arguments) else {
+            return Ok(());
+        };
+        crate::schema::check_fields(arguments, &tool.attr.input_schema)
+    }
+
     /// The printers, the user's resins and the support profiles there are to choose from.
     #[tool(annotations(read_only_hint = true, open_world_hint = false))]
     async fn list_profiles(
@@ -499,6 +508,9 @@ impl ServerHandler for Server {
         request: CallToolRequestParams,
         context: Context,
     ) -> Result<CallToolResponse, rmcp::ErrorData> {
+        if let Err(why) = self.check_fields(&request) {
+            return Ok(answer(Err(anyhow::Error::msg(why))).into());
+        }
         if tasked::as_task(&request, &context) {
             return Ok(self.tasked(request, &context));
         }

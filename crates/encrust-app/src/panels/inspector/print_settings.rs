@@ -1,4 +1,4 @@
-use printer_profiles::{Limit, MaterialProfile, PrinterLimits, PrinterTuning, WaitMode};
+use printer_profiles::{Limit, MaterialProfile, PrinterLimits, PrinterTuning, WaitMode, ranges};
 
 use super::layers;
 use crate::i18n::tr;
@@ -104,7 +104,7 @@ fn exposure(
             &mut material.bottom_exposure_s,
             &tr!("unit-s"),
             0.1,
-            0.1..=600.0,
+            ranges::BOTTOM_EXPOSURE_S,
             Some(2),
             Held::unexplained(&limits.bottom_exposure_s),
         );
@@ -136,7 +136,7 @@ fn bottom_layers_row(ui: &mut egui::Ui, material: &mut MaterialProfile, limit: &
         &mut material.bottom_layers,
         "",
         0.2,
-        0..=200,
+        ranges::BLOCK_LAYERS,
         None,
         held,
     );
@@ -156,7 +156,7 @@ fn exposure_row(
         &mut material.exposure_s,
         &unit,
         0.01,
-        limit.range(0.1..=300.0),
+        limit.range(ranges::EXPOSURE_S),
         2,
         was,
     );
@@ -221,7 +221,7 @@ fn waiting(
                 &mut material.light_off_delay_s,
                 &tr!("unit-s"),
                 0.05,
-                0.0..=60.0,
+                ranges::REST_S,
                 Some(2),
                 Held::unexplained(&limits.light_off_delay_s),
             );
@@ -262,7 +262,7 @@ fn motion(
             &mut material.lift_distance_mm,
             &tr!("unit-mm"),
             0.1,
-            0.5..=30.0,
+            ranges::LIFT_MM,
             Some(2),
             Held::unexplained(&limits.lift_distance_mm),
         );
@@ -290,7 +290,7 @@ fn motion(
                 value,
                 &unit,
                 1.0,
-                1.0..=1000.0,
+                ranges::SPEED_MM_MIN,
                 Some(1),
                 Held::unexplained(limit),
             );

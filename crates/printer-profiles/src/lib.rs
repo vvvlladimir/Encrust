@@ -16,6 +16,7 @@ mod own_ids;
 mod plate_inset;
 mod preset;
 mod printer;
+pub mod ranges;
 mod rebase;
 mod standard;
 mod stated;

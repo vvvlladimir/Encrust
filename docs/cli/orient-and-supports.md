@@ -34,7 +34,7 @@ stands the model the Nth way instead of the first, and a pick past the ways foun
 run; `--orient-pick N,ID:K,...` stands object ID of a cut its own way K, the others the Nth.
 `--orient-keep-clear X,Y,Z`, repeated, keeps supports off the surface near each point,
 given in plate mm as the model stood turned by `--orient-keep-clear-turn X,Y,Z` (none when
-left out) and centred on z = 0: with a printer, the sound poses whose supports touch fewest
+left out) and centred on the usable plate, on z = 0: with a printer, the sound poses whose supports touch fewest
 points within `--orient-keep-clear-radius` (4 mm) are ranked first, and a pose with a cup, a
 tearing pull or an overflow never above a sound one (ADR 0460).
 A release build keeps each search under the user's cache (`poses/v1`, a folder per build, which

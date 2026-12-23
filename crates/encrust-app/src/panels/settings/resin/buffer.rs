@@ -1,4 +1,4 @@
-use printer_profiles::{Buffer, MaterialProfile};
+use printer_profiles::{Buffer, MaterialProfile, ranges};
 
 use super::{COARSE_STEP, FINE_STEP};
 use crate::i18n::tr;
@@ -35,7 +35,7 @@ pub(super) fn rows(ui: &mut egui::Ui, values: &mut MaterialProfile, machine: Buf
             &mut buffer.light_off_delay_s,
             &tr!("unit-s"),
             FINE_STEP,
-            0.0..=60.0,
+            ranges::REST_S,
             2,
         );
     });

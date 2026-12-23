@@ -2,9 +2,9 @@
 //! own numbers, which the resin file keeps.
 
 use anyhow::{Result, bail};
-use printer_profiles::{MaterialProfile, PrinterProfile, Rests, WaitMode};
+use printer_profiles::{MaterialProfile, PrinterProfile, Rests, WaitMode, ranges};
 
-use crate::numbers::{not_negative, positive};
+use crate::numbers::{layers, within};
 
 /// The waits a resting printer takes, which holding the light off rules out.
 const WAITS: [&str; 6] = [
@@ -21,67 +21,67 @@ const WAITS: [&str; 6] = [
 #[command(next_help_heading = "Exposure and motion")]
 pub struct ResinSet {
     /// Seconds each layer above the bottom ones is lit, at the layer height this run cuts at.
-    #[arg(long, value_name = "S", value_parser = positive)]
+    #[arg(long, value_name = "S", value_parser = within(ranges::EXPOSURE_S))]
     pub exposure: Option<f32>,
 
     /// Seconds each bottom layer is lit.
-    #[arg(long, value_name = "S", value_parser = positive)]
+    #[arg(long, value_name = "S", value_parser = within(ranges::BOTTOM_EXPOSURE_S))]
     pub bottom_exposure: Option<f32>,
 
     /// How many layers count as bottom layers.
-    #[arg(long, value_name = "N")]
+    #[arg(long, value_name = "N", value_parser = layers::<u32>)]
     pub bottom_layers: Option<u32>,
 
     /// Layers the exposure steps down over from the bottom one to the normal one.
-    #[arg(long, value_name = "N")]
+    #[arg(long, value_name = "N", value_parser = layers::<u16>)]
     pub transition_layers: Option<u16>,
 
     /// Seconds the light stays off between layers; it makes the printer hold the light off
     /// rather than rest.
-    #[arg(long, value_name = "S", value_parser = not_negative, conflicts_with_all = WAITS)]
+    #[arg(long, value_name = "S", value_parser = within(ranges::REST_S), conflicts_with_all = WAITS)]
     pub light_off_delay: Option<f32>,
 
     /// How far the plate lifts after each layer above the bottom ones, millimetres; it comes
     /// back down as far unless --retract-distance says otherwise.
-    #[arg(long, value_name = "MM", value_parser = not_negative)]
+    #[arg(long, value_name = "MM", value_parser = within(ranges::LIFT_MM))]
     pub lift_distance: Option<f32>,
 
     /// How fast it lifts, millimetres a minute.
-    #[arg(long, value_name = "MM/MIN", value_parser = positive)]
+    #[arg(long, value_name = "MM/MIN", value_parser = within(ranges::SPEED_MM_MIN))]
     pub lift_speed: Option<f32>,
 
     /// How far it comes back down, millimetres, its slow last stretch apart.
-    #[arg(long, value_name = "MM", value_parser = not_negative)]
+    #[arg(long, value_name = "MM", value_parser = within(ranges::LIFT_MM))]
     pub retract_distance: Option<f32>,
 
     /// How fast it comes back down, millimetres a minute.
-    #[arg(long, value_name = "MM/MIN", value_parser = positive)]
+    #[arg(long, value_name = "MM/MIN", value_parser = within(ranges::SPEED_MM_MIN))]
     pub retract_speed: Option<f32>,
 
     /// Seconds the printer rests before each lift; any wait makes it rest rather than hold
     /// the light off.
-    #[arg(long, value_name = "S", value_parser = not_negative)]
+    #[arg(long, value_name = "S", value_parser = within(ranges::REST_S))]
     pub wait_before_lift: Option<f32>,
 
     /// Seconds it rests after each lift.
-    #[arg(long, value_name = "S", value_parser = not_negative)]
+    #[arg(long, value_name = "S", value_parser = within(ranges::REST_S))]
     pub wait_after_lift: Option<f32>,
 
     /// Seconds it rests after each retract.
-    #[arg(long, value_name = "S", value_parser = not_negative)]
+    #[arg(long, value_name = "S", value_parser = within(ranges::REST_S))]
     pub wait_after_retract: Option<f32>,
 
     /// Seconds the printer rests before each bottom layer's lift, where it differs from the
     /// others'; any bottom wait makes it rest.
-    #[arg(long, value_name = "S", value_parser = not_negative)]
+    #[arg(long, value_name = "S", value_parser = within(ranges::REST_S))]
     pub bottom_wait_before_lift: Option<f32>,
 
     /// Seconds it rests after each bottom layer's lift.
-    #[arg(long, value_name = "S", value_parser = not_negative)]
+    #[arg(long, value_name = "S", value_parser = within(ranges::REST_S))]
     pub bottom_wait_after_lift: Option<f32>,
 
     /// Seconds it rests after each bottom layer's retract.
-    #[arg(long, value_name = "S", value_parser = not_negative)]
+    #[arg(long, value_name = "S", value_parser = within(ranges::REST_S))]
     pub bottom_wait_after_retract: Option<f32>,
 
     /// The light's power over the layers, 0 to 255, where the printer takes it.
@@ -340,11 +340,5 @@ mod tests {
         assert!(set.check_on(&material, &holding()).is_err());
         let nothing = ResinSet::default();
         assert!(nothing.check_on(&material, &holding()).is_ok());
-    }
-
-    #[test]
-    fn a_negative_time_is_refused() {
-        assert!(not_negative("-1").is_err());
-        assert_eq!(not_negative("0"), Ok(0.0));
     }
 }

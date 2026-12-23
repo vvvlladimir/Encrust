@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use core_edit::{Edit, ObjectId};
 use core_engine::project::hollow_of;
-use core_geometry::{Bvh, Mesh, Scalar, Transform, Vec3, transform_mesh};
+use core_geometry::{Bvh, Mat4, Mesh, Scalar, Transform, Vec3, transform_mesh};
 use core_text::{
     Font, Frame, LABEL_DEPTH_MM, LETTER_HEIGHT_MM, LabelSettings, TextError, label, outline,
 };
@@ -17,6 +17,7 @@ use crate::document::Document;
 use crate::error::ApplyError;
 use crate::hollow::{Rehollowed, rehollowed};
 use crate::piece::{Piece, Role};
+use crate::surface::nearest_on;
 
 /// The face labels are written in unless another is named, the window's own.
 const BUNDLED_FONT: &[u8] = include_bytes!(concat!(
@@ -105,7 +106,7 @@ pub fn label_prisms(
     let refused = |error| text_error(error, object, asked.font.as_ref());
     let shapes = outline(&font, &asked.text, asked.height_mm).map_err(refused)?;
     let bvh = Bvh::build(placed);
-    let frame = frame_at(placed, &bvh, asked).ok_or(ApplyError::NoSurface(object))?;
+    let frame = frame_at(placed, &bvh, asked, object)?;
     let settings = LabelSettings {
         depth_mm: asked.depth_mm,
         raised: asked.raised,
@@ -158,12 +159,19 @@ fn font_of(path: Option<&PathBuf>) -> Result<Font, ApplyError> {
     })
 }
 
-/// The frame on the face of `placed` nearest the asked point, none where there is no face
-/// with an area and a direction.
-fn frame_at(placed: &Mesh, bvh: &Bvh, asked: &LabelAsked) -> Option<Frame> {
-    let nearest = bvh.closest(asked.at_mm)?;
-    let normal = placed.triangle(nearest.face)?.normal_unnormalized();
-    Frame::on(nearest.point, normal, asked.angle_deg)
+/// The frame on the face of `placed` nearest the asked point, refused where there is no face
+/// with an area and a direction near it.
+fn frame_at(
+    placed: &Mesh,
+    bvh: &Bvh,
+    asked: &LabelAsked,
+    object: ObjectId,
+) -> Result<Frame, ApplyError> {
+    let here = (Transform::default(), Mat4::IDENTITY);
+    let nearest = nearest_on(bvh, here, asked.at_mm, object)?;
+    (placed.triangle(nearest.face))
+        .and_then(|face| Frame::on(nearest.point, face.normal_unnormalized(), asked.angle_deg))
+        .ok_or(ApplyError::NoSurface(object))
 }
 
 /// What `error` is to a label on `object` in the font file `font`, the bundled one where none.

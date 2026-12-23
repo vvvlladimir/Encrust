@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use core_edit::{Axis, CutLine, LineShape, PartsPrecision};
+use core_edit::{Axis, CutLine, LineShape, PartsPrecision, ranges};
 use core_geometry::{Plane, Scalar, Vec3};
 use core_joint::{Drift, Joints};
 use core_text::{LABEL_DEPTH_MM, LETTER_HEIGHT_MM};
@@ -11,7 +11,7 @@ use core_volume::PartSettings;
 
 use crate::hollowing::point;
 use crate::joint_args::{Joint, JointArgs};
-use crate::numbers::finite;
+use crate::numbers::{finite, not_negative, within};
 
 /// How `--combine` joins the models.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
@@ -74,11 +74,11 @@ pub struct ModelArgs {
     pub label_at: Option<Vec3>,
 
     /// How tall the label's capitals stand, millimetres.
-    #[arg(long, value_name = "MM", default_value_t = LETTER_HEIGHT_MM, requires = "label", value_parser = finite)]
+    #[arg(long, value_name = "MM", default_value_t = LETTER_HEIGHT_MM, requires = "label", value_parser = within(ranges::LETTER_HEIGHT_MM))]
     pub label_height: Scalar,
 
     /// How far the letters stand out of the surface, or into it, millimetres.
-    #[arg(long, value_name = "MM", default_value_t = LABEL_DEPTH_MM, requires = "label", value_parser = finite)]
+    #[arg(long, value_name = "MM", default_value_t = LABEL_DEPTH_MM, requires = "label", value_parser = within(ranges::LETTER_DEPTH_MM))]
     pub label_depth: Scalar,
 
     /// Sink the letters into the surface rather than raise them out of it.
@@ -172,7 +172,7 @@ pub struct ModelArgs {
 
     /// A piece holding less than this is a scrap, not a part of its own, cubic millimetres.
     #[arg(long, value_name = "MM3", default_value_t = PartSettings::default().smallest_mm3,
-          requires = "split", value_parser = finite)]
+          requires = "split", value_parser = not_negative)]
     pub split_smallest: Scalar,
 
     /// Cut off the part of the model this point on the plate is on, flat where it narrows

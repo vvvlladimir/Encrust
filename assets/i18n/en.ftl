@@ -1238,6 +1238,7 @@ text-done = Wrote on { $name }
 text-bad-font = this font cannot be read: { $reason }
 text-missing-glyph = this font has no letter for { $character }
 text-blank = there is nothing to write
+text-too-long = the text is longer than the { $most } characters a label takes
 text-bad-size = the letters need a height and a depth
 text-off-the-model = the text does not stand on the model there
 relief-mode-texture = Texture

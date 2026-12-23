@@ -2,6 +2,7 @@ use std::fmt;
 use std::time::Duration;
 
 use anyhow::{Result, bail};
+use core_edit::ranges;
 use core_geometry::{Scalar, Vec3};
 use core_volume::{
     CHANNEL_DIAMETER_MM, HoleShape, HoleSize, HollowMode, HollowSettings, InfillPattern,
@@ -9,7 +10,7 @@ use core_volume::{
 };
 
 use crate::keep_solid::KeepSolidArgs;
-use crate::numbers::finite;
+use crate::numbers::{finite, within};
 
 mod asked;
 mod auto;
@@ -57,7 +58,7 @@ impl From<Pattern> for InfillPattern {
 #[command(next_help_heading = "Hollowing")]
 pub struct HollowArgs {
     /// Hollow the model, leaving a wall this many millimetres thick.
-    #[arg(long = "hollow", value_name = "MM", value_parser = finite)]
+    #[arg(long = "hollow", value_name = "MM", value_parser = within(ranges::WALL_MM))]
     pub thickness_mm: Option<Scalar>,
 
     /// Which surface the wall is measured from.
@@ -74,15 +75,15 @@ pub struct HollowArgs {
 
     /// Across one infill cell, millimetres: a hexagon's corners for a hive, a square's
     /// side for a grid, the cube's edge for a scaffold.
-    #[arg(long = "infill-cell", value_name = "MM", value_parser = finite)]
+    #[arg(long = "infill-cell", value_name = "MM", value_parser = within(ranges::INFILL_CELL_MM))]
     pub cell_mm: Option<Scalar>,
 
     /// How much of the cavity the lattice fills, 0 to 1; its walls or struts follow.
-    #[arg(long = "infill-density", value_name = "0..1", value_parser = finite)]
+    #[arg(long = "infill-density", value_name = "0..1", value_parser = within(ranges::INFILL_DENSITY))]
     pub density: Option<Scalar>,
 
     /// Diameter of the drain holes, millimetres.
-    #[arg(long = "drain", value_name = "MM", default_value_t = HoleSize::default().diameter_mm, value_parser = finite)]
+    #[arg(long = "drain", value_name = "MM", default_value_t = HoleSize::default().diameter_mm, value_parser = within(ranges::HOLE_MM))]
     pub drain_mm: Scalar,
 
     /// Drill a drain hole into the surface nearest this point, plate mm from the front left corner
@@ -97,11 +98,11 @@ pub struct HollowArgs {
     pub no_vent: bool,
 
     /// How far past the surface a drain hole reaches, millimetres.
-    #[arg(long = "drain-depth", value_name = "MM", default_value_t = HoleSize::default().depth_mm, value_parser = finite)]
+    #[arg(long = "drain-depth", value_name = "MM", default_value_t = HoleSize::default().depth_mm, value_parser = within(ranges::HOLE_DEPTH_MM))]
     pub drain_depth_mm: Scalar,
 
     /// Diameter of a hole's far end as a fraction of its mouth: 1 is a cylinder.
-    #[arg(long = "drain-taper", value_name = "0..1", default_value_t = HoleSize::default().taper, value_parser = finite)]
+    #[arg(long = "drain-taper", value_name = "0..1", default_value_t = HoleSize::default().taper, value_parser = within(ranges::HOLE_TAPER))]
     pub drain_taper: Scalar,
 
     /// Cut the drain holes and channels as polygons of this many sides, their corners on the
@@ -134,7 +135,7 @@ pub struct HollowArgs {
 
     /// How much narrower than its hole a plug is drawn, millimetres a side. A resin whose
     /// tolerance compensation is off takes its hole and outer offsets off this too.
-    #[arg(long = "plug-gap", value_name = "MM", default_value_t = PLUG_GAP_MM, value_parser = finite)]
+    #[arg(long = "plug-gap", value_name = "MM", default_value_t = PLUG_GAP_MM, value_parser = within(ranges::PLUG_GAP_MM))]
     pub plug_gap_mm: Scalar,
 
     /// Dig a drainage channel along a polyline of points, `x,y,z:x,y,z:...`, in the same
@@ -143,7 +144,7 @@ pub struct HollowArgs {
     pub channels: Vec<Vec<Vec3>>,
 
     /// Diameter of the drainage channels, millimetres.
-    #[arg(long = "channel-size", value_name = "MM", default_value_t = CHANNEL_DIAMETER_MM, value_parser = finite)]
+    #[arg(long = "channel-size", value_name = "MM", default_value_t = CHANNEL_DIAMETER_MM, value_parser = within(ranges::HOLE_MM))]
     pub channel_mm: Scalar,
 
     #[command(flatten)]

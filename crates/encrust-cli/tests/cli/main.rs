@@ -32,6 +32,7 @@ mod recipe;
 mod recipe_out;
 mod recipes;
 mod render;
+mod senseless;
 mod serve;
 mod slicing;
 mod support;

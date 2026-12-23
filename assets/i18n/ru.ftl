@@ -1257,6 +1257,7 @@ text-done = Надпись на { $name } готова
 text-bad-font = этот шрифт не читается: { $reason }
 text-missing-glyph = в этом шрифте нет символа «{ $character }»
 text-blank = писать нечего
+text-too-long = надпись длиннее { $most } символов
 text-bad-size = буквам нужны высота и глубина
 text-off-the-model = здесь надпись не встаёт на модель
 relief-mode-texture = Текстура

@@ -111,9 +111,7 @@ impl Mask {
             }
             self.shifted_row(y, at_x, other.stride, &mut row);
             let target = &mut other.words[(at_y + y) * other.stride..][..other.stride];
-            for (word, shifted) in target.iter_mut().zip(&row) {
-                *word |= shifted;
-            }
+            or_into(target, &row);
         }
     }
 
@@ -124,16 +122,18 @@ impl Mask {
             return self.clone();
         }
         let mut grown = Mask::empty(self.width + 2 * cells, self.height + 2 * cells);
+        let (mut across, mut shifted) = (vec![0; grown.stride], Vec::new());
         for y in 0..self.height {
-            for x in 0..self.width {
-                if !self.get(x, y) {
-                    continue;
-                }
-                for dy in y..=(y + 2 * cells) {
-                    for dx in x..=(x + 2 * cells) {
-                        grown.set(dx, dy);
-                    }
-                }
+            across.fill(0);
+            for by in 0..=2 * cells {
+                self.shifted_row(y, by, grown.stride, &mut shifted);
+                or_into(&mut across, &shifted);
+            }
+            for row in grown.words[y * grown.stride..]
+                .chunks_mut(grown.stride)
+                .take(2 * cells + 1)
+            {
+                or_into(row, &across);
             }
         }
         grown
@@ -173,6 +173,12 @@ impl Mask {
                 }
             }
         }
+    }
+}
+
+fn or_into(words: &mut [u64], more: &[u64]) {
+    for (word, bits) in words.iter_mut().zip(more) {
+        *word |= bits;
     }
 }
 

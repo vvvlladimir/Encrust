@@ -218,25 +218,33 @@ fn machine_in(
 }
 
 /// The places `points` name on a model whose sized own mesh is `sized`, in that mesh's frame:
-/// seen turned `seen_deg` and centred on a plate `plate_mm` across, else standing by `transform`.
+/// seen turned `seen_deg` and centred on `middle_mm` of the plate, else standing by `transform`.
 pub fn kept_clear(
     sized: &Mesh,
     transform: Transform,
     (points, radius_mm, seen_deg): (&[Vec3], Option<Scalar>, Option<Vec3>),
-    plate_mm: Vec2,
+    middle_mm: Vec2,
 ) -> Option<KeepClear> {
     if points.is_empty() {
         return None;
     }
     let radius_mm = radius_mm.unwrap_or(KEEP_CLEAR_RADIUS_MM);
     if let Some(seen) = seen_deg {
-        return KeepClear::seen_turned(sized, euler_degrees(seen), plate_mm, points, radius_mm);
+        return KeepClear::seen_turned(sized, euler_degrees(seen), middle_mm, points, radius_mm);
     }
     let back = transform.rotation.inverse();
     let at_mm = (points.iter())
         .map(|point| back * (*point - transform.translation))
         .collect();
     Some(KeepClear { at_mm, radius_mm })
+}
+
+/// The middle a model is centred on: of the usable `area_mm` an edit names, its low corner and
+/// size, else of `volume`.
+pub fn plate_middle(area_mm: Option<([Scalar; 2], [Scalar; 2])>, volume: &BuildVolume) -> Vec2 {
+    area_mm.map_or(Vec2::new(volume.x, volume.y) / 2.0, |(low, size)| {
+        Vec2::from(low) + Vec2::from(size) / 2.0
+    })
 }
 
 /// The plan an orient weighs where the plate has no support group: the stock profile, as the
@@ -283,9 +291,9 @@ pub(crate) fn ranked_poses(
     let settings = searched_by(asked, &plan, state.transform, volume);
     let body = Body::of(state, meshes).sized(state.transform.sizing());
     let (points, radius_mm, seen_deg) = &asked.keep_clear;
-    let plate_mm = Vec2::new(volume.x, volume.y);
+    let middle_mm = plate_middle(asked.area_mm, volume);
     let asked_clear = (points.as_slice(), *radius_mm, *seen_deg);
-    let keep_clear = kept_clear(&body.outer, state.transform, asked_clear, plate_mm);
+    let keep_clear = kept_clear(&body.outer, state.transform, asked_clear, middle_mm);
     let trial = Trial {
         printer: &printer,
         material: &material,

@@ -17,6 +17,7 @@ use printer_profiles::SupportProfile;
 use crate::apply::{Applied, Report};
 use crate::document::Document;
 use crate::error::ApplyError;
+use crate::surface::{all_near, nearest_on};
 
 /// What a `Supports` edit asks of an object.
 pub(crate) struct SupportsAsked<'a> {
@@ -77,6 +78,11 @@ pub(crate) fn apply_supports(
     }
     let placed = transform_mesh(surface, transform);
     let placed_bvh = Bvh::build(&placed);
+    let shown = asked
+        .shown_at
+        .iter()
+        .map(|shown| (shown.at_mm, shown.radius_mm));
+    all_near(&bvh, (transform, into_model), shown, id)?;
     let on = PlacedModel {
         state,
         meshes,
@@ -167,8 +173,9 @@ fn stand_asked(
     (transform, group): (Transform, u16),
     id: ObjectId,
 ) -> Result<usize, ApplyError> {
+    let here = (Transform::default(), Mat4::IDENTITY);
     for at in at_mm {
-        let closest = on.placed.1.closest(*at).ok_or(ApplyError::NoSurface(id))?;
+        let closest = nearest_on(on.placed.1, here, *at, id)?;
         supports.add(closest.point, transform, group);
     }
     Ok(at_mm.len())

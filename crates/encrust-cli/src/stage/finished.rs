@@ -176,7 +176,14 @@ fn hollowed(
             _ => return Ok(None),
         },
         // A wall that leaves no cavity is the report's defect, the model left solid.
-        Err(ApplyError::NoRoom(_)) => (0.0, 0.0, false),
+        Err(ApplyError::NoRoom(_)) => {
+            tracing::warn!(
+                "a {} mm wall leaves the model no cavity, so it prints solid: name a thinner wall, or \
+                 keep less of it solid",
+                state.thickness_mm
+            );
+            (0.0, 0.0, false)
+        }
         Err(ApplyError::NoSurface(_)) => {
             return Err(anyhow!(
                 "no surface near a --keep-solid point to keep solid"

@@ -121,6 +121,26 @@ fn growing_a_mask_reaches_out_by_the_cells_asked_for() {
 }
 
 #[test]
+fn a_mask_grown_over_word_boundaries_covers_the_cells_near_one_set() {
+    const CELLS: usize = 5;
+    let set = [(0, 0), (62, 1), (63, 3), (64, 3), (129, 6)];
+    let mut mask = Mask::empty(130, 7);
+    for (x, y) in set {
+        mask.set(x, y);
+    }
+    let grown = mask.grown(CELLS);
+
+    for y in 0..grown.height() {
+        for x in 0..grown.width() {
+            let near = (set.iter()).any(|(at_x, at_y)| {
+                (x.abs_diff(at_x + CELLS)).max(y.abs_diff(at_y + CELLS)) <= CELLS
+            });
+            assert_eq!(grown.get(x, y), near, "cell ({x}, {y})");
+        }
+    }
+}
+
+#[test]
 fn a_mask_hits_what_was_painted_where_it_would_go() {
     let mut plate = Mask::empty(200, 4);
     let mut part = Mask::empty(2, 2);

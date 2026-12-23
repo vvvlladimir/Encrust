@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anyhow::Result;
+use anyhow::{Result, anyhow};
 use core_document::{Applied, ApplyError, Document, apply, standing_meshes};
 use core_edit::{CutLine, Edit, ObjectId, PartsPrecision};
 use core_engine::project::{
@@ -523,6 +523,10 @@ fn holders_of(all: &[ObjectState], on: &[&ObjectState]) -> Vec<usize> {
 pub(crate) fn said(error: ApplyError) -> anyhow::Error {
     match error {
         ApplyError::Cancelled => Cancelled.into(),
+        ApplyError::OffModel { at_mm, off_mm, .. } => {
+            anyhow!("the point {at_mm} is {off_mm:.0} mm away from the model")
+        }
+        ApplyError::ChannelMissed(_) => anyhow!("the channel does not reach the model"),
         other => other.into(),
     }
 }

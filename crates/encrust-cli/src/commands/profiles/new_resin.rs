@@ -1,10 +1,10 @@
 //! `profiles new-resin`: a resin from the numbers on its bottle or its maker's page.
 
 use anyhow::Result;
-use printer_profiles::MaterialProfile;
+use printer_profiles::{MaterialProfile, ranges};
 
 use crate::commands::GlobalArgs;
-use crate::numbers::{not_negative, positive};
+use crate::numbers::{layers, within};
 use crate::{json, profiles};
 
 #[derive(clap::Args, Debug)]
@@ -13,38 +13,46 @@ pub struct NewResinArgs {
     #[arg(long, value_name = "ID")]
     pub printer: String,
     /// What it is called, as on its bottle.
-    #[arg(long)]
+    #[arg(long, value_parser = named)]
     pub name: String,
     /// Exposure of a normal layer, s.
-    #[arg(long, value_name = "S", value_parser = positive)]
+    #[arg(long, value_name = "S", value_parser = within(ranges::EXPOSURE_S))]
     pub exposure: f32,
     /// Exposure of a bottom layer, s.
-    #[arg(long, value_name = "S", value_parser = positive)]
+    #[arg(long, value_name = "S", value_parser = within(ranges::BOTTOM_EXPOSURE_S))]
     pub bottom_exposure: f32,
     /// How many bottom layers.
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..))]
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=200))]
     pub bottom_layers: u32,
     /// Layer height the numbers are for, mm; 0.05 when absent.
-    #[arg(long, value_name = "MM", value_parser = positive)]
+    #[arg(long, value_name = "MM", value_parser = within(ranges::LAYER_HEIGHT_MM))]
     pub layer_height: Option<f32>,
     /// Wait with the light off before each layer, s.
-    #[arg(long, value_name = "S", value_parser = not_negative)]
+    #[arg(long, value_name = "S", value_parser = within(ranges::REST_S))]
     pub light_off_delay: Option<f32>,
     /// Lift distance, mm; the plate comes back down as far.
-    #[arg(long, value_name = "MM", value_parser = positive)]
+    #[arg(long, value_name = "MM", value_parser = within(ranges::LIFT_MM))]
     pub lift_distance: Option<f32>,
     /// Lift speed, mm/min.
-    #[arg(long, value_name = "MM_MIN", value_parser = positive)]
+    #[arg(long, value_name = "MM_MIN", value_parser = within(ranges::SPEED_MM_MIN))]
     pub lift_speed: Option<f32>,
     /// Retract speed, mm/min.
-    #[arg(long, value_name = "MM_MIN", value_parser = positive)]
+    #[arg(long, value_name = "MM_MIN", value_parser = within(ranges::SPEED_MM_MIN))]
     pub retract_speed: Option<f32>,
     /// Layers over which the exposure fades from the bottom one to the normal one.
-    #[arg(long, value_name = "N")]
+    #[arg(long, value_name = "N", value_parser = layers::<u16>)]
     pub transition_layers: Option<u16>,
     /// Density, g/cm³, for the weight a print is reported at.
-    #[arg(long, value_name = "G_CM3", value_parser = positive)]
+    #[arg(long, value_name = "G_CM3", value_parser = within(ranges::DENSITY_G_CM3))]
     pub density: Option<f32>,
+}
+
+/// A name with something in it: a resin with none cannot be told from the rest of a list.
+fn named(text: &str) -> Result<String, String> {
+    let name = text.trim();
+    (!name.is_empty())
+        .then(|| name.to_owned())
+        .ok_or_else(|| "a resin needs a name".to_owned())
 }
 
 impl NewResinArgs {

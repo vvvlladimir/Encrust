@@ -31,11 +31,6 @@ pub use plates::{NotHere, PlateHands, Queued};
 pub use print_settings::PrintSettings;
 use short::{Asked, HeldBack};
 
-/// Bounds on the layer height field: ten microns is the finest an MSLA panel is worth
-/// slicing in, and above a millimetre no resin cures through.
-pub const MIN_LAYER_HEIGHT_MM: Scalar = 0.01;
-pub const MAX_LAYER_HEIGHT_MM: Scalar = 1.0;
-
 /// The exposures a change of layer height carried along, as they stood before it, so
 /// that the panel can say so and put them back; see `docs/decisions/0128`.
 #[derive(Debug, Clone, PartialEq)]

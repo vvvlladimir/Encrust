@@ -110,6 +110,11 @@ async fn serve_at_home(
         .expect("the server answers the handshake")
 }
 
+/// The low corner of the box the first model of a check stands in, plate mm.
+fn low_corner(checked: &Value) -> Value {
+    checked["report"]["models"][0]["fit"]["bounds_mm"][0].clone()
+}
+
 async fn call(client: &Client, tool: &'static str, args: Value) -> CallToolResult {
     let Value::Object(arguments) = args else {
         panic!("arguments are an object");
@@ -311,10 +316,11 @@ async fn a_cut_a_slicing_and_supports_placed_by_hand_are_each_kept_as_the_comman
         height,
         "0.1 mm layers are half as many as the test resin's 0.05 mm ones"
     );
+    let under = low_corner(&answer(&sliced));
     let held = call(
         &client,
         "set_supports",
-        json!({"job": job, "supports": {"profile": "medium", "at_mm": [[10.0, 10.0, 0.0]], "only_at": true}}),
+        json!({"job": job, "supports": {"profile": "medium", "at_mm": [under], "only_at": true}}),
     )
     .await;
     assert!(
@@ -1914,4 +1920,21 @@ async fn supports_asked_after_a_cut_the_window_holds_reach_it_as_the_plate_check
         Some(3),
         "the window is shown the plate with the supports: {lines:?}"
     );
+}
+
+#[tokio::test]
+async fn a_field_no_tool_has_is_refused_by_its_name_at_any_depth() {
+    let dir = scratch("unknown-field");
+    let (model, client) = cube_and_server(&dir).await;
+    let slipped = json!({"model": model, "priner": "elegoo-saturn-4-ultra"});
+    let refused = call(&client, "start_job", slipped).await;
+    let shape = json!({"job": "none", "modelling": {"moove_mm": [1.0, 0.0, 0.0]}});
+    let nested = call(&client, "set_shape", shape).await;
+    client.cancel().await.expect("the server stops");
+
+    for (reply, field) in [(refused, "`priner`"), (nested, "`modelling.moove_mm`")] {
+        assert_eq!(reply.is_error, Some(true));
+        let said = answer(&reply)["error"].to_string();
+        assert!(said.contains(field), "{said}");
+    }
 }

@@ -1,9 +1,9 @@
 //! The orient edit as the window carries it out: the Orient tool's own search on one model,
 //! then the pose asked for stood.
 
-use core_document::{ApplyError, kept_clear, preset_of};
+use core_document::{ApplyError, kept_clear, plate_middle, preset_of};
 use core_edit::{Edit, ObjectId};
-use core_geometry::{Vec2, transform_mesh};
+use core_geometry::transform_mesh;
 use core_plate::Asked;
 use printer_profiles::{ProfileError, machine_named};
 
@@ -25,6 +25,8 @@ pub(super) fn start_orient(window: &mut Window, edit: &Edit) -> Result<Option<Ob
         keep_clear_radius_mm,
         keep_clear_seen_deg,
         lift_mm,
+        plate_mm,
+        low_mm,
         ..
     } = edit
     else {
@@ -56,8 +58,8 @@ pub(super) fn start_orient(window: &mut Window, edit: &Edit) -> Result<Option<Ob
         keep_clear_radius_mm,
         keep_clear_seen_deg,
     );
-    let plate_mm = Vec2::new(volume.x, volume.y);
-    let kept = kept_clear(&sized, placed, asked_clear, plate_mm);
+    let middle_mm = plate_middle(plate_mm.map(|size| (low_mm, size)), volume);
+    let kept = kept_clear(&sized, placed, asked_clear, middle_mm);
     let tool = &mut window.tools.orient;
     tool.forget();
     let asked = (wanted, max_tilt_deg, plans);

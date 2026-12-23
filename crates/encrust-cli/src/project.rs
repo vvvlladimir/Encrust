@@ -440,12 +440,16 @@ fn resin_of(id: &str, why: &str) -> Result<MaterialProfile> {
     Ok(entry.profile.clone())
 }
 
-/// `opened` with its support groups brought up to the profiles the user's catalogue saved
-/// since, where `--update-profiles` asks; then no step a server kept fits it.
+/// `opened` with its islands taken out where `--remove-islands` asks, and its support groups
+/// brought up to the profiles saved since where `--update-profiles` does, no kept step fitting.
 pub(crate) fn updated(
     (mut project, seed): (Project, Seed),
     job: &JobArgs,
 ) -> Result<(Project, Seed)> {
+    if job.raster.remove_islands {
+        let slicing = &mut project.manifest.slicing;
+        (slicing.remove_islands, slicing.hanging_passes) = (true, job.raster.hanging_passes);
+    }
     if !job.supports.update_profiles {
         return Ok((project, seed));
     }
@@ -459,15 +463,13 @@ pub(crate) fn updated(
     Ok((project, None))
 }
 
-/// The flags a project cannot take: a recipe, which prepares models as they come in, the
-/// islands it slices as saved, and models combined from files.
+/// The flags a project cannot take: a recipe, which prepares models as they come in, and
+/// models combined from files.
 pub fn refuse_for_projects(job: &JobArgs) -> Result<()> {
     job.hollow.check_flags()?;
     let refused = [
         ("--prepare", job.prepare),
         ("--recipe", job.recipe.is_some()),
-        ("--remove-islands", job.raster.remove_islands),
-        ("--hanging-passes", job.raster.hanging_passes != 0),
         ("--combine", job.model.combine.is_some()),
     ];
     if let Some((flag, _)) = refused.iter().find(|(_, given)| *given) {
@@ -530,5 +532,18 @@ mod tests {
         let staged = stage(&path, &project, None, (&flags.job, &None)).expect("it stages");
         assert!(staged.remove_islands);
         assert_eq!(staged.hanging_passes, 2, "as the window would slice it");
+    }
+
+    #[test]
+    fn islands_asked_out_of_a_project_saved_with_them_are_taken_out() {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cube.encrust");
+        let project = load(&fixture).expect("the fixture is a project");
+        assert!(!project.manifest.slicing.remove_islands, "saved with them");
+        let flags = Flags::parse_from(["encrust", "--remove-islands", "--hanging-passes", "3"]);
+
+        refuse_for_projects(&flags.job).expect("a project takes the flags");
+        let (project, _) = updated((project, None), &flags.job).expect("it is brought up to date");
+        let slicing = &project.manifest.slicing;
+        assert_eq!((slicing.remove_islands, slicing.hanging_passes), (true, 3));
     }
 }

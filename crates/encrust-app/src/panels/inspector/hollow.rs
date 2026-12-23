@@ -1,4 +1,5 @@
-use core_volume::{HollowMode, InfillPattern, InfillSettings, MIN_WALL_MM};
+use core_edit::ranges;
+use core_volume::{HollowMode, InfillPattern, InfillSettings};
 
 use printer_profiles::Kind;
 
@@ -18,24 +19,9 @@ use crate::workspace::Tool;
 /// density in hundredths of its own range.
 const COARSE_STEP: f64 = 0.05;
 
-/// Past fifteen millimetres there is nothing left to hollow on anything that fits the
-/// machine. The floor is `core_volume::MIN_WALL_MM`, which is what the lattice can resolve.
-const MAX_WALL_MM: f32 = 15.0;
-
-/// Bounds on one infill cell. Under two millimetres its crossing holes, sized to it, are
-/// too narrow for resin to run through, and past forty there is one cell in the model.
-const MIN_CELL_MM: f32 = 2.0;
-const MAX_CELL_MM: f32 = 40.0;
-
-/// Bounds on how much of the cavity a lattice fills. Under a twentieth it holds nothing up,
-/// and past half it is a solid with a texture rather than an infill.
-const MIN_DENSITY: f32 = 0.05;
-const MAX_DENSITY: f32 = 0.5;
-
-/// What a part is kept solid under when the switch is first turned on, and at most, mm: a
-/// finger is a few millimetres across, and past fifty nothing on a plate is hollowed.
+/// What a part is kept solid under when the switch is first turned on, mm: a finger is a few
+/// millimetres across.
 const THIN_UNDER_MM: f32 = 6.0;
-const MAX_THIN_UNDER_MM: f32 = 50.0;
 
 /// A wall or strut thinner than this, mm, is finer than the field can carry.
 const THIN_INFILL_MM: f32 = 0.5;
@@ -118,7 +104,7 @@ fn thin(ui: &mut egui::Ui, tools: &mut Tools) {
                 under_mm,
                 &tr!("unit-mm"),
                 COARSE_STEP,
-                MIN_WALL_MM..=MAX_THIN_UNDER_MM,
+                ranges::SOLID_UNDER_MM,
                 1,
             );
         });
@@ -210,7 +196,7 @@ fn wall(ui: &mut egui::Ui, window: &mut Window) {
         &mut window.tools.hollow.state.thickness_mm,
         &tr!("unit-mm"),
         COARSE_STEP,
-        MIN_WALL_MM..=MAX_WALL_MM,
+        ranges::WALL_MM,
         2,
     );
     let precision = &mut window.tools.hollow.state.precision;
@@ -278,10 +264,11 @@ fn infill(ui: &mut egui::Ui, tools: &mut Tools) {
             InfillPattern::Scaffold => tr!("hollow-cell"),
         };
         let mm = tr!("unit-mm");
-        let cells = MIN_CELL_MM..=MAX_CELL_MM;
+        let cells = ranges::INFILL_CELL_MM;
         number_row(ui, &cell, &mut infill.cell_mm, &mm, COARSE_STEP, cells, 1);
         let mut percent = infill.density * 100.0;
-        let range = MIN_DENSITY * 100.0..=MAX_DENSITY * 100.0;
+        let density = ranges::INFILL_DENSITY;
+        let range = density.start() * 100.0..=density.end() * 100.0;
         let density = tr!("hollow-density");
         number_row(ui, &density, &mut percent, "%", COARSE_STEP, range, 0);
         infill.density = percent / 100.0;
@@ -335,7 +322,7 @@ fn blockers(ui: &mut egui::Ui, window: &mut Window) {
             &mut size.reach_mm,
             &tr!("unit-mm"),
             COARSE_STEP,
-            0.5..=40.0,
+            ranges::BLOCKER_REACH_MM,
             1,
         );
         describe(ui, &tr!("hollow-blocker-reach-note"));

@@ -1,12 +1,13 @@
 use std::num::NonZeroU8;
+use std::ops::RangeInclusive;
 
 use core_format::ExposureRange;
 use core_slicer::{AdaptiveSettings, ONE_SAMPLE};
 use printer_profiles::Limit;
+use printer_profiles::ranges::LAYER_HEIGHT_MM;
 
 use crate::i18n::tr;
 use crate::panels::edge_fields;
-use crate::slicing::{MAX_LAYER_HEIGHT_MM, MIN_LAYER_HEIGHT_MM};
 use crate::state::Machine;
 use crate::ui::{
     Carried, Held, ListRow, carried_row, count_row, describe, hint, icon, limited_row, list,
@@ -15,6 +16,11 @@ use crate::ui::{
 
 /// Layer heights are typed in microns; one is dragged a point.
 const UM_PER_MM: f32 = 1000.0;
+
+/// The layer heights a field takes, in microns.
+fn layer_heights_um() -> RangeInclusive<f32> {
+    LAYER_HEIGHT_MM.start() * UM_PER_MM..=LAYER_HEIGHT_MM.end() * UM_PER_MM
+}
 
 /// Millimetres and seconds per point of drag on an exposure band.
 const BAND_STEP: f64 = 0.1;
@@ -57,7 +63,7 @@ pub fn layers(ui: &mut egui::Ui, machine: &mut Machine, way: &mut PrinterWay) {
             &mut layer_height_um,
             &tr!("unit-um"),
             1.0,
-            MIN_LAYER_HEIGHT_MM * UM_PER_MM..=MAX_LAYER_HEIGHT_MM * UM_PER_MM,
+            layer_heights_um(),
             Some(0),
             held,
         ) {
@@ -180,7 +186,7 @@ fn adaptive_rows(ui: &mut egui::Ui, slicing: &mut crate::slicing::Slicing, way: 
 /// A height kept in millimetres, typed in microns within the layer heights the window takes.
 fn microns_row(ui: &mut egui::Ui, label: &str, height_mm: &mut f32) {
     let mut um = *height_mm * UM_PER_MM;
-    let range = MIN_LAYER_HEIGHT_MM * UM_PER_MM..=MAX_LAYER_HEIGHT_MM * UM_PER_MM;
+    let range = layer_heights_um();
     if number_row(ui, label, &mut um, &tr!("unit-um"), 1.0, range, 0) {
         *height_mm = um / UM_PER_MM;
     }

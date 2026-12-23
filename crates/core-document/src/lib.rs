@@ -43,8 +43,8 @@ pub use hollow::{
 pub use label::{LabelAsked, Lettering, label_prisms, stamped};
 pub use line_cut::{LineAsked, cut_along_line, joinable_line, line_pieces};
 pub use orient::{
-    Body, Ranked, kept_clear, lifted, orient_plan, placed_by, preset_of, supported_settings,
-    vents_of,
+    Body, Ranked, kept_clear, lifted, orient_plan, placed_by, plate_middle, preset_of,
+    supported_settings, vents_of,
 };
 pub use parts::{
     Beside, CutSeams, PartsAsked, PartsLoop, Seam, cut_into_parts, found_loops, joinable_parts,
@@ -64,3 +64,4 @@ pub use room::{
 };
 pub use split::{part_off_at, part_settings};
 pub use supports::{standing_meshes, support_near};
+pub use surface::{all_near, nearest_on};

@@ -11,6 +11,9 @@ const CURVE_TOLERANCE_MM: Scalar = 0.002;
 /// The most straight pieces one curve of a glyph is cut into, whatever its size.
 const MOST_PIECES: usize = 64;
 
+/// The most characters one label is written with: each is a prism the model is combined with.
+pub const MOST_CHARACTERS: usize = 500;
+
 /// One filled region of the text: an outer ring anticlockwise and the holes in it
 /// clockwise, in millimetres on the label's plane.
 #[derive(Debug, Clone, PartialEq)]
@@ -26,6 +29,13 @@ pub fn outline(font: &Font, text: &str, height_mm: Scalar) -> Result<Vec<Shape>,
         return Err(TextError::BadSize {
             what: "letter height",
             value_mm: height_mm,
+        });
+    }
+    let characters = text.chars().count();
+    if characters > MOST_CHARACTERS {
+        return Err(TextError::TooLong {
+            characters,
+            most: MOST_CHARACTERS,
         });
     }
     let face = font.face()?;
