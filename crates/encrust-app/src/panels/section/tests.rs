@@ -177,6 +177,29 @@ fn a_cut_counts_the_layers_of_the_model_under_it() {
     );
 }
 
+/// BUG: a model whose top layer is under half full read one layer short at its top, and
+/// neither typing nor stepping reached the last.
+#[test]
+fn a_model_ending_part_way_up_a_layer_still_reaches_its_last() {
+    let range = (0.0, 29.06);
+    assert_eq!(
+        layer_at(29.06, range, 0.05),
+        (582, 582),
+        "581.2 layers are 582, the last of them at the top"
+    );
+    assert_eq!(height_of_layer(582, range, 0.05), None, "the last is whole");
+
+    let under = stepped(29.06, range, 0.05, -1).expect("a layer under the top cuts");
+    assert!((under - 29.05).abs() < 1e-4, "581 layers are 29.05 mm");
+    assert_eq!(layer_at(under, range, 0.05), (581, 582));
+    assert_eq!(stepped(under, range, 0.05, 1), None, "and back to the top");
+}
+
+#[test]
+fn a_step_down_stops_at_the_bottom() {
+    assert_eq!(stepped(1.5, (1.0, 10.0), 0.5, -10), Some(1.0));
+}
+
 #[test]
 fn a_typed_layer_stands_that_many_layers_up_and_the_top_shows_everything() {
     assert_eq!(height_of_layer(4, (1.0, 10.0), 0.5), Some(3.0));

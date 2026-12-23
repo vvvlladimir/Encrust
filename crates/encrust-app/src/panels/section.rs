@@ -1,4 +1,5 @@
 use core_geometry::Scalar;
+use core_slicer::SliceSettings;
 use egui::{Align, Layout};
 
 use crate::i18n::tr;
@@ -176,14 +177,29 @@ fn go_to_layer(window: &mut Window, layer: usize) {
 }
 
 /// Where a cut at `layer` stands, `layer` layer heights over the bottom of the range, or
-/// `None` at the top and past it, where the whole model is shown.
+/// `None` from the last layer up, where the whole model is shown.
 fn height_of_layer(
     layer: usize,
     (bottom, top): (Scalar, Scalar),
     layer_height_mm: Scalar,
 ) -> Option<Scalar> {
+    if layer >= layers_in((bottom, top), layer_height_mm) {
+        return None;
+    }
     let height = bottom + layer as Scalar * layer_height_mm;
     (height < top).then_some(height)
+}
+
+/// Where a cut at `height` stands `layers` layers on, or `None` at the top.
+fn stepped(
+    height: Scalar,
+    range: (Scalar, Scalar),
+    layer_height_mm: Scalar,
+    layers: i64,
+) -> Option<Scalar> {
+    let (layer, _) = layer_at(height, range, layer_height_mm);
+    let to = (layer as i64).saturating_add(layers).max(0);
+    height_of_layer(to as usize, range, layer_height_mm)
 }
 
 /// Which layer from the plate up a cut at `height` is, counted in layers of
@@ -193,12 +209,22 @@ fn layer_at(
     (bottom, top): (Scalar, Scalar),
     layer_height_mm: Scalar,
 ) -> (usize, usize) {
-    if layer_height_mm <= 0.0 || top <= bottom {
-        return (0, 0);
+    let layers = layers_in((bottom, top), layer_height_mm);
+    // The top layer may be a sliver, so the top is the last layer rather than the nearest.
+    if layers == 0 || height >= top {
+        return (layers, layers);
     }
-    let layers = ((top - bottom) / layer_height_mm).ceil() as usize;
     let layer = ((height - bottom) / layer_height_mm).round().max(0.0) as usize;
     (layer.min(layers), layers)
+}
+
+/// How many layers the range holds, counted as the slicer counts them.
+fn layers_in((bottom, top): (Scalar, Scalar), layer_height_mm: Scalar) -> usize {
+    let settings = SliceSettings {
+        layer_height: layer_height_mm,
+        ..SliceSettings::default()
+    };
+    settings.layer_count(bottom, top)
 }
 
 #[cfg(test)]

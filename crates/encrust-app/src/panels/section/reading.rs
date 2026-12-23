@@ -62,7 +62,7 @@ impl Reading {
                                 (bottom, top),
                                 window.machine.slicing.layer_height_mm(),
                             );
-                            (fraction(bottom, top, floor), under + 1)
+                            (fraction(bottom, top, floor), (under + 1).min(layers))
                         },
                     );
                 Self {
