@@ -412,6 +412,40 @@ fn picking_the_open_tool_again_folds_the_inspector() {
     assert_eq!(app.tool, Tool::Cut);
 }
 
+#[test]
+fn in_a_narrow_window_the_open_tool_pressed_again_is_put_down() {
+    let mut app = SlicerApp::default();
+    app.view
+        .options
+        .fit(egui::vec2(600.0, 800.0), Tool::Position);
+    let pick = |app: &mut SlicerApp, tool| {
+        shortcuts::act(&mut app.window(), shortcuts::Action::Pick(tool));
+    };
+    pick(&mut app, Tool::Supports);
+    assert!(app.view.options.inspector);
+    app.tool = Tool::Paint;
+    pick(&mut app, Tool::Supports);
+    assert!(
+        !app.view.options.inspector,
+        "a mode of the card folds with it"
+    );
+    assert_eq!(app.tool, Tool::Position);
+    pick(&mut app, Tool::Position);
+    assert!(app.view.options.inspector, "Select opens its own card");
+}
+
+#[test]
+fn in_a_narrow_window_the_models_card_puts_the_tool_down() {
+    let mut app = SlicerApp::default();
+    app.view
+        .options
+        .fit(egui::vec2(600.0, 800.0), Tool::Position);
+    shortcuts::act(&mut app.window(), shortcuts::Action::Pick(Tool::Supports));
+    app.window().show_models(true);
+    assert!(!app.view.options.inspector);
+    assert_eq!(app.tool, Tool::Position);
+}
+
 /// The sheet is modal: a key pressed under it moves nothing on the plate.
 #[test]
 fn the_sheet_holds_the_keyboard_until_it_is_closed() {

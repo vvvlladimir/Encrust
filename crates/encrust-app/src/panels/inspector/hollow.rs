@@ -90,7 +90,13 @@ fn settings(ui: &mut egui::Ui, window: &mut Window) {
         thin(ui, window.tools);
         if !mould {
             ui.add_space(theme::NOTE_GAP);
-            describe(ui, &tr!("hollow-keep-solid-clicks"));
+            describe(
+                ui,
+                &crate::ui::by_hand(
+                    tr!("hollow-keep-solid-clicks-touch"),
+                    tr!("hollow-keep-solid-clicks"),
+                ),
+            );
             blockers(ui, window);
         }
     });

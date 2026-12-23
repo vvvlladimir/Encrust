@@ -9,7 +9,7 @@ use crate::shortcuts::keymap::{self, MOST_CHORDS, Slot};
 use crate::shortcuts::{
     Action, BINDINGS, GESTURES, Group, chord_keys, chord_text, chords, modifier_keys,
 };
-use crate::ui::window_frame::{child, scrolled, show, with_footer, with_header};
+use crate::ui::window_frame::{Asked, Pane, child, scrolled, show, with_footer, with_header};
 use crate::ui::{
     BindingPress, BindingRow, Confirm, Inline, NavAside, Recording, binding_row, chooser_group,
     confirm_button, find_line, group_name, icon, inline_button, key_row, nav_row, notice, theme,
@@ -23,6 +23,7 @@ struct Sheet {
     /// The group shown, or `None` for every one.
     page: Option<Group>,
     taken: Option<Taken>,
+    pane: Pane,
 }
 
 /// A chord pressed for one action that another already answers, waiting on the user.
@@ -52,14 +53,18 @@ impl Entry {
 pub fn ui(ctx: &egui::Context, open: &mut bool) {
     let id = egui::Id::new("shortcuts");
     let page_id = id.with("page");
-    let mut sheet: Sheet = ctx.data(|data| data.get_temp(id)).unwrap_or_default();
+    let opened = Sheet {
+        pane: Pane::Page,
+        ..Sheet::default()
+    };
+    let mut sheet: Sheet = ctx.data(|data| data.get_temp(id)).unwrap_or(opened);
     sheet.page = kept::get(ctx, page_id).flatten();
     let title = tr!("shortcuts-title");
-    let close = show(
+    let asked = show(
         ctx,
         "shortcuts",
-        icon::KEYBOARD,
-        &title,
+        (icon::KEYBOARD, &title),
+        sheet.pane,
         |ui, list, side| {
             groups(
                 &mut child(ui, list.shrink2(vec2(theme::PANEL_PAD, theme::SECTION_GAP))),
@@ -68,8 +73,10 @@ pub fn ui(ctx: &egui::Context, open: &mut bool) {
             page(ui, side, &mut sheet);
         },
     );
-    if close {
-        *open = false;
+    match asked {
+        Some(Asked::Close) => *open = false,
+        Some(Asked::Back) => sheet.pane = Pane::List,
+        None => {}
     }
     kept::set(ctx, page_id, &sheet.page);
     if *open {
@@ -137,6 +144,14 @@ fn groups(ui: &mut Ui, sheet: &mut Sheet) {
     ui.spacing_mut().item_spacing.y = theme::ICON_GAP;
     find_line(ui, &mut sheet.query, &tr!("shortcuts-find"));
     ui.add_space(FIND_GAP);
+    egui::ScrollArea::vertical()
+        .id_salt("shortcut-groups")
+        .auto_shrink([false, false])
+        .show(ui, |ui| group_rows(ui, sheet));
+}
+
+/// The groups themselves, each with how many of its actions the search leaves.
+fn group_rows(ui: &mut Ui, sheet: &mut Sheet) {
     let counts: Vec<(Group, usize)> = Group::ALL
         .into_iter()
         .map(|group| (group, found(group, &sheet.query).len()))
@@ -153,6 +168,7 @@ fn groups(ui: &mut Ui, sheet: &mut Sheet) {
     .clicked()
     {
         sheet.page = None;
+        sheet.pane = Pane::Page;
     }
     for (group, count) in counts.into_iter().filter(|(_, count)| *count > 0) {
         if group == Group::Tools || group == Group::Pointer {
@@ -167,6 +183,7 @@ fn groups(ui: &mut Ui, sheet: &mut Sheet) {
         let aside = NavAside::Count(count);
         if nav_row(ui, group_icon(group), &group.label(), open, aside).clicked() {
             sheet.page = Some(group);
+            sheet.pane = Pane::Page;
         }
     }
 }

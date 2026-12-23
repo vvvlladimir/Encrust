@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::mpsc::TryRecvError;
 
 use core_slicer::{Solid, Windows};
 
@@ -7,6 +7,7 @@ use core_engine::{Baked, Cutting, cut};
 
 use crate::i18n::tr;
 use crate::job::pipeline::{thread_pool, worker_threads};
+use crate::job::reports::{Reports, reports};
 
 /// How a preview build ended.
 #[derive(Debug, Clone, PartialEq)]
@@ -24,13 +25,13 @@ pub enum PreviewOutcome {
 /// There is no cancellation flag: the window cancels by dropping the handle, which
 /// leaves the thread to finish into a closed channel.
 pub struct PreviewJob {
-    result: Receiver<PreviewOutcome>,
+    result: Reports<PreviewOutcome>,
 }
 
 impl PreviewJob {
     /// Starts cutting `baked`, which already stands in plate coordinates.
     pub fn spawn(baked: Baked, cutting: Cutting) -> Self {
-        let (sender, result) = mpsc::channel();
+        let (sender, result) = reports();
 
         crate::job::spawn(move || {
             let _ = sender.send(build(baked, cutting));
@@ -134,14 +135,14 @@ mod tests {
 
     #[test]
     fn a_job_still_running_reports_nothing_yet() {
-        let (_sender, result) = mpsc::channel();
+        let (_sender, result) = reports();
         let mut job = PreviewJob { result };
         assert_eq!(job.poll(), None);
     }
 
     #[test]
     fn a_worker_that_dies_without_an_outcome_is_a_failure() {
-        let (sender, result) = mpsc::channel();
+        let (sender, result) = reports();
         let mut job = PreviewJob { result };
         drop(sender);
         let Some(PreviewOutcome::Failed(message)) = job.poll() else {

@@ -2,11 +2,14 @@
 //! memory, and the page's thread hands it a task over a channel. See
 //! `docs/design/web-build.md`.
 
+use std::cell::Cell;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Mutex, Once, OnceLock, PoisonError};
 
+use net_sdcp::PageTask;
 use wasm_bindgen::prelude::*;
 
 type Task = Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = ()>>> + Send>;
@@ -20,6 +23,10 @@ struct Queue {
 
 static QUEUE: OnceLock<Queue> = OnceLock::new();
 
+/// Tasks left in the queue by workers lost before they took one. Unless a worker more is started
+/// for each, every later worker runs the task before its own and the last job never starts.
+static LEFT: AtomicU32 = AtomicU32::new(0);
+
 /// Where this module's JavaScript bindings are, which every worker imports to start.
 static BINDINGS: OnceLock<String> = OnceLock::new();
 
@@ -27,6 +34,19 @@ static BINDINGS: OnceLock<String> = OnceLock::new();
 extern "C" {
     #[wasm_bindgen(js_name = startThread)]
     fn start_thread(bindings: &str, module: JsValue, memory: JsValue);
+    /// From a worker, has the page call [`run_left_for_page`].
+    #[wasm_bindgen(js_name = callPage)]
+    fn call_page();
+}
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console, js_name = error)]
+    fn log_error(message: &str);
+}
+
+thread_local! {
+    static ON_WORKER: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Readies threads, on the page's thread and before anything is spawned: `bindings` is the
@@ -41,6 +61,11 @@ pub fn init(bindings: String) {
         sender,
         receiver: Mutex::new(receiver),
     });
+    let (sender, receiver) = mpsc::channel();
+    let _ = FOR_PAGE.set(PageQueue {
+        sender,
+        receiver: Mutex::new(receiver),
+    });
     if let Ok(pool) = rayon::ThreadPoolBuilder::new()
         .num_threads(1)
         .use_current_thread()
@@ -49,6 +74,30 @@ pub fn init(bindings: String) {
         // The page's thread stays a member for as long as the page is open.
         std::mem::forget(pool);
     }
+}
+
+/// Leaves a worker's panic to end its worker alone. The hook eframe sets, which has to be in
+/// place by now, stops the window for good on a panic of any thread.
+pub fn keep_worker_panics_from_the_window() {
+    let window = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |panic| {
+        if ON_WORKER.get() {
+            log_error(&panic.to_string());
+        } else {
+            window(panic);
+        }
+    }));
+}
+
+/// What the page calls when a worker ended on a panic or a trap, or never came up; `took` says
+/// whether it had taken its task.
+#[wasm_bindgen(js_name = encrustThreadLost)]
+pub fn thread_lost(took: bool) {
+    if !took {
+        LEFT.fetch_add(1, Ordering::Relaxed);
+    }
+    crate::job::thread_lost();
+    crate::web::repaint();
 }
 
 /// Runs `work` on a thread of its own.
@@ -69,11 +118,46 @@ where
     }));
 }
 
+/// Tasks only the page's thread can do, in the order they were asked for. Only the page takes
+/// from it, so its lock is never waited on.
+static FOR_PAGE: OnceLock<PageQueue> = OnceLock::new();
+
+struct PageQueue {
+    sender: Sender<PageTask>,
+    receiver: Mutex<Receiver<PageTask>>,
+}
+
+/// Runs `task` on the page's thread, from any thread: at once on the page's own.
+pub fn run_on_page(task: PageTask) {
+    if !ON_WORKER.get() {
+        return task();
+    }
+    if let Some(queue) = FOR_PAGE.get()
+        && queue.sender.send(task).is_ok()
+    {
+        call_page();
+    }
+}
+
+/// What the page calls when a worker has left it something to do.
+#[wasm_bindgen(js_name = encrustRunOnPage)]
+pub fn run_left_for_page() {
+    let next = || {
+        let queue = FOR_PAGE.get()?;
+        let tasks = queue.receiver.lock();
+        tasks
+            .unwrap_or_else(PoisonError::into_inner)
+            .try_recv()
+            .ok()
+    };
+    while let Some(task) = next() {
+        task();
+    }
+}
+
 /// The cores the machine has, as the browser reports them.
 pub fn cores() -> usize {
-    let global = js_sys::global();
-    js_sys::Reflect::get(&global, &"navigator".into())
-        .and_then(|navigator| js_sys::Reflect::get(&navigator, &"hardwareConcurrency".into()))
+    crate::web::navigator("hardwareConcurrency")
         .ok()
         .and_then(|cores| cores.as_f64())
         .map_or(1, |cores| (cores as usize).max(1))
@@ -103,13 +187,16 @@ fn start(task: Task) {
         return;
     };
     if queue.sender.send(task).is_ok() {
-        start_thread(bindings, wasm_bindgen::module(), wasm_bindgen::memory());
+        for _ in 0..=LEFT.swap(0, Ordering::Relaxed) {
+            start_thread(bindings, wasm_bindgen::module(), wasm_bindgen::memory());
+        }
     }
 }
 
 /// What a new worker calls once the module is up on it: takes a task and runs it.
 #[wasm_bindgen(js_name = encrustRunThread)]
 pub async fn run_thread() {
+    ON_WORKER.set(true);
     let Some(queue) = QUEUE.get() else {
         return;
     };

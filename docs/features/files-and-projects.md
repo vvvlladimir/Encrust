@@ -41,6 +41,18 @@ Part of [what Encrust can do](../features.md).
 - Open a project saved by version 3 or older of the project format.
 - Open a project saved by Encrust 0.11 or later in Encrust 0.10 or earlier.
 
+## Saving in a browser
+
+- On a computer every file Encrust makes, a sliced one, a project, an exported model or a
+  bug report, is a download.
+- On a tablet or a phone that can share files, a card says the file is ready, and **Share**
+  opens the system's sheet: save it to Files, or send it to another app or device. Several
+  plates sliced at once are shared together. The arrow beside **Share** downloads them
+  instead. Elsewhere the file is a download.
+- Slicing fits itself to the memory the browser gives the page. Where a plate may still need
+  more, a notice says how much it needs and how much is free: close it and put fewer or
+  simpler models on the plate, or press **Slice anyway**.
+
 ## Exporting models
 
 - **File › Export models** writes the picked models, or the whole plate when none is

@@ -1,6 +1,6 @@
 # 0182. Sending is a crate both front ends share, and a browser downloads
 
-- **Status:** Accepted
+- **Status:** Superseded by 0515 (what a browser does only)
 - **Date:** 2026-10-04
 
 ## Context

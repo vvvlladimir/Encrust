@@ -30,7 +30,7 @@ use egui::{Align, Layout, Sense, UiBuilder, vec2};
 use crate::i18n::tr;
 use crate::panels::Window;
 use crate::ui::{body_and_foot, card_foot, hairline, help_mark, mode_group, theme};
-use crate::ui::{figure_line, tool_title};
+use crate::ui::{figure_line, icon, icon_button, tool_title};
 use crate::workspace::Tool;
 
 /// The card beside the rail: the open tool, no taller than `max_h` points; its sections
@@ -165,6 +165,10 @@ fn header(ui: &mut egui::Ui, window: &mut Window, tool: Tool) {
     }
     help_mark(&mut child, &texts);
     child.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        let narrow = window.view.options.narrow.is_some();
+        if narrow && icon_button(ui, icon::CANCEL, &tr!("inspector-close")).clicked() {
+            crate::shortcuts::pick(window, tool);
+        }
         let modes: Option<fn(&mut egui::Ui, &mut Window)> = match tool {
             Tool::Supports | Tool::Paint | Tool::Shape => Some(supports::modes),
             Tool::Repair => Some(repair::modes),

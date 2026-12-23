@@ -40,7 +40,10 @@ pub fn sections(ui: &mut egui::Ui, window: &mut Window) {
             .map(|(index, name)| (name, role(op, index)))
             .collect();
         readings(ui, &rows);
-        describe(ui, &tr!("boolean-models-note"));
+        describe(
+            ui,
+            &crate::ui::by_hand(tr!("boolean-models-note-touch"), tr!("boolean-models-note")),
+        );
     });
 }
 

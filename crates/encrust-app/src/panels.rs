@@ -8,6 +8,8 @@ mod inspector;
 
 pub(crate) use inspector::merge_supports;
 mod mask_pane;
+mod narrow;
+mod phone;
 mod plate_strip;
 mod plate_summary;
 mod prepare_row;
@@ -52,7 +54,7 @@ use egui::emath::TSTransform;
 use egui::{Align2, Id, Pos2, Rect, Sense, pos2, vec2};
 
 use crate::state::{Doc, Machine, Tools, View};
-use crate::ui::{card, theme};
+use crate::ui::{card, layer_strip_w, theme};
 use crate::workspace::{Mode, Tool, ViewOptions};
 
 /// Everything the chrome draws against, borrowed for one frame.
@@ -85,7 +87,11 @@ impl Window<'_> {
         egui::Panel::top("title")
             .exact_size(theme::TOP_BAR_H)
             .frame(strip_frame())
-            .show(ui, |ui| title_bar::ui(ui, self));
+            .show(ui, |ui| {
+                let bar = clear_of_notch(ui.ctx(), ui.max_rect());
+                let bar = egui::UiBuilder::new().max_rect(bar);
+                ui.scope_builder(bar, |ui| title_bar::ui(ui, self));
+            });
 
         // Over everything: the keys it lists belong to both halves of the window.
         if self.view.options.sheet {
@@ -105,12 +111,22 @@ impl Window<'_> {
         if still_starting(self) {
             egui::CentralPanel::default()
                 .frame(egui::Frame::new().fill(theme::colors().base))
-                .show(ui, |ui| start::ui(ui, self));
+                .show(ui, |ui| {
+                    let page = clear_of_notch(ui.ctx(), ui.max_rect());
+                    let page = egui::UiBuilder::new().max_rect(page);
+                    ui.scope_builder(page, |ui| start::ui(ui, self));
+                });
             return;
         }
 
-        let stage = ui.available_rect_before_wrap();
-        let (clear, row) = self.columns(ui.ctx(), stage);
+        let stage = clear_of_notch(ui.ctx(), ui.available_rect_before_wrap());
+        self.view.options.fit(stage.size(), *self.tool);
+        let (clear, row) = match self.view.options.narrow {
+            Some(narrow) if narrow.phone => self.phone_columns(ui),
+            Some(_) if phone::short(stage) => self.short_columns(ui.ctx(), stage),
+            Some(_) => self.narrow_columns(ui.ctx(), stage),
+            None => self.columns(ui.ctx(), stage),
+        };
         egui::CentralPanel::default()
             .frame(egui::Frame::new())
             .show(ui, |ui| stage::ui(ui, self, clear, row));
@@ -124,17 +140,7 @@ impl Window<'_> {
         let top = stage.top() + gap;
         let max_h = (stage.height() - 2.0 * gap - 2.0 * CARD_STROKE).max(0.0);
 
-        let corner = pos2(stage.right() - gap, top);
-        let strip = card_at(ctx, "layer-strip", corner, Align2::RIGHT_TOP, max_h, |ui| {
-            egui::Frame::new()
-                .inner_margin(theme::TOOLBAR_PAD)
-                .show(ui, |ui| {
-                    let pad = 2.0 * theme::TOOLBAR_PAD;
-                    ui.set_width(theme::LAYER_STRIP_W - pad - 2.0 * CARD_STROKE);
-                    ui.set_height((max_h - pad).max(0.0));
-                    section::ui(ui, self);
-                });
-        });
+        let strip = self.layer_strip(ctx, pos2(stage.right() - gap, top), max_h);
 
         let between = strip.left() - stage.left();
         let wanted = inspector_w(&options, *self.mode);
@@ -165,6 +171,20 @@ impl Window<'_> {
         let under_row = row.map_or(top, |row| row.bottom() + gap);
         let bottom = (stage.bottom() - gap).max(under_row);
         (Rect::from_x_y_ranges(left..=right, under_row..=bottom), row)
+    }
+
+    /// The layer strip from `corner` down, `max_h` tall.
+    fn layer_strip(&mut self, ctx: &egui::Context, corner: Pos2, max_h: f32) -> Rect {
+        card_at(ctx, "layer-strip", corner, Align2::RIGHT_TOP, max_h, |ui| {
+            egui::Frame::new()
+                .inner_margin(theme::TOOLBAR_PAD)
+                .show(ui, |ui| {
+                    let pad = 2.0 * theme::TOOLBAR_PAD;
+                    ui.set_width(layer_strip_w(ctx) - pad - 2.0 * CARD_STROKE);
+                    ui.set_height((max_h - pad).max(0.0));
+                    section::ui(ui, self);
+                });
+        })
     }
 
     /// The models' and plate's cards widened or put back by their left edge.
@@ -465,6 +485,16 @@ fn drag_edge(ctx: &egui::Context, id: &str, card: Rect, fixed_left: bool) -> Opt
         .inner
 }
 
+/// `rect` without what a phone's notch takes of its sides and the home indicator of its foot:
+/// the ground runs under them, nothing to read or press does.
+fn clear_of_notch(ctx: &egui::Context, rect: Rect) -> Rect {
+    let clear = ctx.content_rect();
+    let left = rect.left().max(clear.left());
+    let right = rect.right().min(clear.right()).max(left);
+    let bottom = rect.bottom().min(clear.bottom()).max(rect.top());
+    Rect::from_x_y_ranges(left..=right, rect.top()..=bottom)
+}
+
 /// The top bar sits on the window's own colour, with a hairline between it and the work.
 fn strip_frame() -> egui::Frame {
     egui::Frame::new()
@@ -555,7 +585,7 @@ mod tests {
 
     #[test]
     fn the_least_window_holds_both_side_cards_and_the_stage() {
-        let room = theme::WINDOW_MIN_W - theme::FLOAT_GAP - theme::LAYER_STRIP_W;
+        let room = theme::WIDE_W - theme::FLOAT_GAP - theme::LAYER_STRIP_W;
         let least = between(
             *theme::INSPECTOR_W_RANGE.start(),
             *theme::SCENE_W_RANGE.start(),

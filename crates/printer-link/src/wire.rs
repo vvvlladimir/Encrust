@@ -2,7 +2,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use net_prusalink::Link;
-use net_sdcp::{Control, Printer, SdcpError, Transfer, Transport};
+use net_sdcp::{Contents, Control, Printer, SdcpError, Transfer, Transport};
 
 use crate::error::SendError;
 use crate::state::State;
@@ -62,6 +62,30 @@ fn upload_sdcp(
         progress(transfer);
         !cancel()
     })
+}
+
+/// Sends a file read from `contents` under `name`, for a front end with no path to give, and
+/// returns the name it landed under. Only a version 3 board is sent to this way (ADR 0515).
+pub fn upload_contents(
+    wire: &Wire,
+    name: &str,
+    contents: &mut dyn Contents,
+    progress: &mut dyn FnMut(Transfer),
+    cancel: &dyn Fn() -> bool,
+) -> Result<String, SendError> {
+    let printer = match wire {
+        Wire::Sdcp(printer) if printer.transport == Transport::WebSocket => printer,
+        Wire::Sdcp(_) | Wire::Prusa(_) => {
+            let printer = wire.name().to_owned();
+            return Err(SendError::NeedsAPath { printer });
+        }
+    };
+    refuse_wrong_type(printer, Path::new(name))?;
+    let sent = net_sdcp::push(printer, name, contents, &mut |transfer| {
+        progress(transfer);
+        !cancel()
+    });
+    Ok(sent?)
 }
 
 /// Fails when the board says it does not print files of this extension.
@@ -143,6 +167,25 @@ mod tests {
             assert!(start_print(&wire, "cube.goo").is_err());
         }
         std::fs::remove_file(path).ok();
+    }
+
+    #[test]
+    fn a_printer_that_fetches_or_wants_a_login_is_not_sent_bare_contents() {
+        let Wire::Sdcp(board) = a_silent_board() else {
+            panic!("a board is reached by SDCP");
+        };
+        let older = Wire::Sdcp(Printer {
+            transport: Transport::Mqtt,
+            ..board
+        });
+        for wire in [older, a_silent_prusa()] {
+            let mut contents = std::io::Cursor::new(b"not a real stack");
+            let sent = upload_contents(&wire, "cube.goo", &mut contents, &mut |_| {}, &|| false);
+            assert!(
+                matches!(sent, Err(SendError::NeedsAPath { .. })),
+                "{sent:?}"
+            );
+        }
     }
 
     #[test]

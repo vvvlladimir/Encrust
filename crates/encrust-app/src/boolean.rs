@@ -22,14 +22,14 @@ pub struct BooleanTool {
 impl BooleanTool {
     /// Why Combine is greyed out, or `None` when it is not.
     pub fn blocker(&self, scene: &Scene) -> Option<String> {
-        (picked(scene).len() < 2).then(|| tr!("boolean-pick-two"))
+        (picked(scene).len() < 2).then(pick_two)
     }
 
     /// Starts combining the picked models, in the order they were picked.
     pub fn start(&mut self, scene: &Scene) -> Result<()> {
         let models = picked(scene);
         if models.len() < 2 {
-            bail!(tr!("boolean-pick-two"));
+            bail!(pick_two());
         }
         self.start_on(&models, self.op, Method::Sampled);
         Ok(())
@@ -150,6 +150,11 @@ fn picked(scene: &Scene) -> Vec<&SceneObject> {
         .iter()
         .filter_map(|id| scene.targets().find(|object| object.id == *id))
         .collect()
+}
+
+/// Why there is nothing to combine yet.
+fn pick_two() -> String {
+    crate::ui::by_hand(tr!("boolean-pick-two-touch"), tr!("boolean-pick-two"))
 }
 
 #[cfg(test)]

@@ -38,7 +38,7 @@ pub(super) fn plain_joints(stack: &mut Stack, window: &mut Window) {
             Some(&close),
         )
     });
-    let NoticeReply { acted, closed } = shown.inner;
+    let NoticeReply { acted, closed, .. } = shown.inner;
     let cut = &mut window.tools.cut;
     if acted {
         let joints = cut.joints();

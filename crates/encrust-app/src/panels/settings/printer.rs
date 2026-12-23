@@ -4,10 +4,12 @@
 mod connection;
 
 use core_pipeline::SlicedFormat;
+use net_sdcp::Access;
 use printer_profiles::{Display, Mirror, PlateInset, PrinterProfile};
 
 use crate::i18n::tr;
 use crate::job::label_of;
+use crate::network::access;
 use crate::panels::Window;
 use crate::panels::settings::{form_card, report, settled};
 use crate::ui::theme;
@@ -59,10 +61,9 @@ pub fn network(ui: &mut egui::Ui, window: &mut Window) {
         return;
     };
     let profile = &mut draft.values;
-    // A browser reaches no printer, so a file is downloaded instead (ADR 0182).
-    match cfg!(target_arch = "wasm32") {
+    match access::of_page() == Some(Access::Unsupported) {
         true => form_card(ui, &tr!("settings-tab-network"), |ui| {
-            hint(ui, &tr!("printer-browser-sends-nothing"));
+            hint(ui, &tr!("printer-browser-unsupported"));
         }),
         false => connection::cards(ui, profile, &mut machine.network),
     }

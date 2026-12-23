@@ -68,7 +68,13 @@ pub(super) fn joints_of(
             if switch(ui, &mut placed, &tr!("cut-place-by-hand")).changed() {
                 switched = Some(placed);
             }
-            describe(ui, &tr!("cut-place-by-hand-note"));
+            describe(
+                ui,
+                &crate::ui::by_hand(
+                    tr!("cut-place-by-hand-note-touch"),
+                    tr!("cut-place-by-hand-note"),
+                ),
+            );
         }
         verdict::read(ui, chosen, read);
     });

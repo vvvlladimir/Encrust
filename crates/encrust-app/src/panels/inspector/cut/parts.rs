@@ -159,7 +159,13 @@ fn parts(ui: &mut egui::Ui, cut: &mut CutTool, object: &SceneObject, plate: &Bui
             2,
         );
     }
-    describe(ui, &tr!("cut-parts-brush-note"));
+    describe(
+        ui,
+        &crate::ui::by_hand(
+            tr!("cut-parts-brush-note-touch"),
+            tr!("cut-parts-brush-note"),
+        ),
+    );
 }
 
 /// A verdict on the parts no way round fits the printer, which want cutting further.

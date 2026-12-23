@@ -1,6 +1,6 @@
 # 0136. A network protocol is a crate of its own
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0515
 - **Date:** 2026-09-29
 
 ## Context

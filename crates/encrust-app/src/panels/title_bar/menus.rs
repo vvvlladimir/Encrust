@@ -12,7 +12,7 @@ use crate::ui::theme::layout::title_bar_menus::RECENT_W;
 pub(super) use crate::ui::theme::layout::title_bar_menus::{MENU_GAP, MENU_PAD};
 use crate::ui::{MENU_W, MenuRow, icon, menu_row, menu_rule, menu_style, menu_sub, theme};
 use crate::workspace::SupportsView;
-use edit::edit_menu;
+pub(super) use edit::edit_menu;
 use egui::containers::menu::MenuConfig;
 use egui::{Align, Layout, vec2};
 use export::export_items;
@@ -78,11 +78,15 @@ fn wide(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 }
 
 /// A row that runs `action`, its keys beside it: the menu is where a shortcut is learned.
-fn action_row<'a>(glyph: Option<&'a str>, label: &'a str, action: Action) -> MenuRow<'a> {
+pub(super) fn action_row<'a>(
+    glyph: Option<&'a str>,
+    label: &'a str,
+    action: Action,
+) -> MenuRow<'a> {
     MenuRow::new(glyph, label).keys(shortcuts::text(action))
 }
 
-fn clicked(ui: &mut egui::Ui, row: &MenuRow<'_>) -> bool {
+pub(super) fn clicked(ui: &mut egui::Ui, row: &MenuRow<'_>) -> bool {
     let pressed = menu_row(ui, row).clicked();
     if pressed {
         ui.close();
@@ -255,7 +259,7 @@ fn every_plate_items(ui: &mut egui::Ui, window: &mut Window) {
 }
 
 /// A file sliced before, sent as it is to the plate's printer; only where the printer in hand
-/// sends over the network, which a browser never does.
+/// sends over the network. A browser's File menu has no such row yet.
 #[cfg(not(target_arch = "wasm32"))]
 fn send_file_row(ui: &mut egui::Ui, window: &mut Window) {
     let Some((name, refused)) = crate::panels::send_file::offer(window.machine) else {
@@ -448,7 +452,15 @@ pub(super) fn view_menu(ui: &mut egui::Ui, window: &mut Window) {
     supports_rows(ui, &mut options.supports);
     menu_rule(ui);
     let sheet = tr!("shortcuts-title");
-    if clicked(ui, &action_row(Some(icon::KEYBOARD), &sheet, Action::Sheet)) {
+    if crate::ui::has_keys()
+        && clicked(ui, &action_row(Some(icon::KEYBOARD), &sheet, Action::Sheet))
+    {
         window.view.options.sheet = true;
+    }
+    #[cfg(target_arch = "wasm32")]
+    if ui.ctx().content_rect().width() < theme::WIDE_W
+        && clicked(ui, &MenuRow::new(None, &tr!("bar-source")))
+    {
+        ui.ctx().open_url(egui::OpenUrl::new_tab(super::SOURCE));
     }
 }

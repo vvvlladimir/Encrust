@@ -7,10 +7,18 @@ use crate::ui::theme;
 use crate::ui::{card, icon, icon_button, icon_toggle};
 use crate::workspace::SupportsView;
 
+const ID: &str = "view-tools";
+
+/// How big the card was last drawn, nothing before its first frame.
+pub fn size(ctx: &egui::Context) -> egui::Vec2 {
+    let drawn = ctx.memory(|memory| memory.area_rect(Id::new(ID)));
+    drawn.map_or(egui::Vec2::ZERO, |card| card.size())
+}
+
 /// The bottom right of the viewport, beside this plate's card: how the viewport is looked
 /// at. Answers where the card stands.
 pub fn ui(ui: &egui::Ui, window: &mut Window, viewport: Rect) -> Rect {
-    egui::Area::new(Id::new("view-tools"))
+    egui::Area::new(Id::new(ID))
         .order(egui::Order::Middle)
         .fixed_pos(viewport.right_bottom())
         .pivot(Align2::RIGHT_BOTTOM)

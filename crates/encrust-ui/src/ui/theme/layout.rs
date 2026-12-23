@@ -70,9 +70,19 @@ pub mod plate_summary {
     pub const FIGURES_GAP: f32 = 8.0;
 }
 
+/// `panels/prepare_row.rs`.
+pub mod prepare_row {
+    /// The least width of the list of recipes.
+    pub const MENU_LEAST_W: f32 = 240.0;
+    /// The least width the picker names its recipe in.
+    pub const NAMED_W: f32 = 90.0;
+}
+
 /// `panels/printer_card/history.rs`.
 pub mod printer_card_history {
     pub const TILE_GAP: f32 = 10.0;
+    /// The least of a tile, which says how many stand in a row.
+    pub const TILE_MIN_W: f32 = 170.0;
     pub const TILE_H: f32 = 60.0;
     pub const PICTURE: f32 = 44.0;
 }
@@ -95,12 +105,22 @@ pub mod printer_card_ring {
 pub mod printer_card_sheet {
     /// How wide the sheet is, and the picture of the plate at its left.
     pub const SHEET_W: f32 = 620.0;
+    /// In a window lower than this the whole body scrolls, as on a phone.
+    pub const LOW_H: f32 = 560.0;
     pub const PICTURE: egui::Vec2 = egui::vec2(240.0, 180.0);
     pub const COLUMN_GAP: f32 = 18.0;
     /// What the sheet leaves of the window's height for its margin, and the least of the
     /// history it shows before that scrolls.
     pub const CHROME_H: f32 = 120.0;
     pub const HISTORY_MIN_H: f32 = 96.0;
+    /// The same on a phone, where the whole body scrolls under the title.
+    pub const PHONE_CHROME_H: f32 = 160.0;
+}
+
+/// `project.rs`.
+pub mod project {
+    /// The question about unsaved work, where the window has the room.
+    pub const UNSAVED_W: f32 = 560.0;
 }
 
 /// `panels/report.rs`.
@@ -137,6 +157,8 @@ pub mod section {
 
 /// `panels/settings.rs`.
 pub mod settings {
+    /// A question over the window, where it has the room.
+    pub const QUESTION_W: f32 = 380.0;
     /// Room over a group name of the list but the first, and under the find line.
     pub const GROUP_GAP: f32 = 10.0;
     pub const FIND_GAP: f32 = 12.0;
@@ -155,6 +177,8 @@ pub mod settings_compensation {
     /// Width of a box in the calculators, points.
     pub const SIZE_W: f32 = 112.0;
     pub const CLOCK_W: f32 = 84.0;
+    /// A calculator, where the window has the room.
+    pub const CALCULATOR_W: f32 = 420.0;
 }
 
 /// `panels/settings/general.rs`.
@@ -177,6 +201,12 @@ pub mod settings_machines {
     pub const TAB_GAP: f32 = 18.0;
     /// Room between two zones offered in an empty list.
     pub const ZONE_GAP: f32 = 12.0;
+}
+
+/// `panels/settings/machines/library.rs`.
+pub mod settings_machines_library {
+    /// The least of a brand's card, which says how many stand side by side.
+    pub const CARD_MIN_W: f32 = 150.0;
 }
 
 /// `panels/settings/machines/resins.rs`.
@@ -228,6 +258,8 @@ pub mod stage_notice {
     /// Points between the cards, and how far above the stage's foot the lowest stands.
     pub const GAP: f32 = 6.0;
     pub const FOOT_RISE: f32 = 8.0;
+    /// A notice of one or two lines.
+    pub const HEIGHT: f32 = 40.0;
     /// Points a notice slides up as it comes in.
     pub const COME_IN: f32 = 6.0;
 }
@@ -257,8 +289,62 @@ pub mod title_bar {
     /// ends of the bar.
     pub const PAD: f32 = 10.0;
     pub const ENDS_GAP: f32 = 12.0;
-    /// A bar narrower than this shows the right end's controls as their glyphs alone.
-    pub const COMPACT_BAR_W: f32 = 720.0;
+    /// With less than this beside the system's window buttons the bar is a phone's.
+    pub const FULL_LEAST_W: f32 = 560.0;
+    /// What a phone's bar keeps bare on a desktop, to drag the window by.
+    pub const GRAB_W: f32 = 28.0;
+    /// The most a phone's chip takes, and the least it keeps before the rings go.
+    pub const PHONE_CHIP_W: f32 = 320.0;
+    pub const PHONE_CHIP_LEAST_W: f32 = 120.0;
+}
+
+/// `panels/narrow.rs`.
+pub mod narrow {
+    pub const FOOT_MARGIN: egui::Margin = egui::Margin::symmetric(12, 8);
+
+    /// A share of the foot's width, in points no more than `most`.
+    pub struct Share {
+        pub of_width: f32,
+        pub most: f32,
+    }
+
+    impl Share {
+        pub fn of(&self, width: f32) -> f32 {
+            (width * self.of_width).clamp(0.0, self.most)
+        }
+    }
+
+    pub const SLICE_W: Share = Share {
+        of_width: 0.31,
+        most: 200.0,
+    };
+    pub const PREPARE_W: Share = Share {
+        of_width: 0.36,
+        most: 240.0,
+    };
+}
+
+/// `panels/phone.rs`.
+pub mod phone {
+    /// A foot's line this narrow has Prepare for print as a glyph, and its figures over the
+    /// buttons where Slice sends too.
+    pub const FOOT_TIGHT_W: f32 = 420.0;
+    /// A stage lower than this has no room for its cards one over another, at any width: the
+    /// layer strip then stands beside them.
+    pub const SHORT_H: f32 = 516.0;
+    /// The least of the models' card there, a row or two in it, before a notice goes beside it.
+    pub const MODELS_LEAST_H: f32 = 150.0;
+    /// One tool of the bar across the foot: its name under its glyph.
+    pub const TOOL_W: f32 = 60.0;
+    /// What the foot keeps for Prepare for print: the recipes' glyph with its caret, and the run.
+    pub const PREPARE_W: f32 = 92.0;
+    pub const SLICE_W: super::narrow::Share = super::narrow::Share {
+        of_width: 0.4,
+        most: 200.0,
+    };
+    /// The sheet's share of the room over the tools at first, and what drawn up tall it leaves.
+    pub const HALF: f32 = 0.5;
+    pub const TALL_LEAVES: f32 = 64.0;
 }
 
 /// `panels/title_bar/chip.rs`.
@@ -267,6 +353,8 @@ pub mod title_bar_chip {
     pub const SHORT_NAMES_W: f32 = 1100.0;
     /// The least of a name the chip shows: enough for a letter and the ellipsis.
     pub const NAME_LEAST_W: f32 = 24.0;
+    /// With less than this a name, the layer height and exposure give way to their glyph.
+    pub const NAME_READABLE_W: f32 = 48.0;
 }
 
 /// `panels/title_bar/menus.rs`.

@@ -30,21 +30,22 @@ pub(super) use crate::ui::theme::layout::settings::{FIND_GAP, GROUP_GAP};
 use crate::ui::window_frame as frame;
 use crate::ui::{
     Inline, NAV_ROW_H, NavAside, chooser_group, find_line, hairline, icon, icon_button,
-    inline_button, nav_row, quiet_button, theme,
+    inline_button, nav_row, theme,
 };
+use crate::ui::{bar_button, heading_button, on_phone};
 use crate::ui::{page_title, page_trail};
-use frame::{child, scrolled, with_header};
+use frame::{Asked, Pane, child, scrolled, with_header};
 pub(super) use profile_files::{ask_for_profile, export_profile, export_text, forget_profile};
 pub use profile_files::{import_dropped, import_profile};
 
 /// The window, while it is open, and the question over it, which may be asked without it.
 pub fn window(ctx: &egui::Context, window: &mut Window) {
     if window.machine.settings.open {
-        let close = frame::show(
+        let asked = frame::show(
             ctx,
             "settings",
-            icon::SETTINGS,
-            &tr!("settings-title"),
+            (icon::SETTINGS, &tr!("settings-title")),
+            window.machine.settings.pane,
             |ui, list, side| {
                 pages(
                     &mut child(ui, list.shrink2(vec2(theme::PANEL_PAD, theme::SECTION_GAP))),
@@ -53,8 +54,14 @@ pub fn window(ctx: &egui::Context, window: &mut Window) {
                 page(ui, side, window);
             },
         );
-        if close {
-            leave(window, Leaving::Close);
+        match asked {
+            Some(Asked::Close) => leave(window, Leaving::Close),
+            // A phone steps out of an open form before it leaves the page.
+            Some(Asked::Back) if editing(&window.machine.settings).is_some() => {
+                leave(window, Leaving::Back);
+            }
+            Some(Asked::Back) => window.machine.settings.pane = Pane::List,
+            None => {}
         }
     }
     ask(ctx, window);
@@ -66,6 +73,16 @@ fn pages(ui: &mut Ui, window: &mut Window) {
     ui.spacing_mut().item_spacing.y = theme::ICON_GAP;
     find_line(ui, &mut window.machine.settings.find, &tr!("settings-find"));
     ui.add_space(FIND_GAP);
+    let room = ui.available_height();
+    egui::ScrollArea::vertical()
+        .id_salt("settings-list")
+        .auto_shrink([false, false])
+        .show(ui, |ui| sections(ui, window, room));
+}
+
+/// The pages themselves in `room` points of height, more of them scrolled.
+fn sections(ui: &mut Ui, window: &mut Window, room: f32) {
+    let top = ui.cursor().top();
     let find = window.machine.settings.find.to_lowercase();
     let groups = [
         (tr!("settings-group-profiles"), &Section::PROFILES[..]),
@@ -94,14 +111,15 @@ fn pages(ui: &mut Ui, window: &mut Window) {
     }
     // The keys are a window of their own, which `?` reaches from anywhere; see ADR 0386.
     let keys = tr!("settings-shortcuts");
-    if keys.to_lowercase().contains(&find) {
+    if crate::ui::has_keys() && keys.to_lowercase().contains(&find) {
         ui.add_space(GROUP_GAP);
         chooser_group(ui, &tr!("settings-group-help"));
         if nav_row(ui, icon::KEYBOARD, &keys, false, NavAside::Elsewhere).clicked() {
             leave(window, Leaving::Keys);
         }
     }
-    ui.add_space((ui.available_height() - NAV_ROW_H).max(0.0));
+    let used = ui.cursor().top() - top;
+    ui.add_space((room - used - NAV_ROW_H).max(0.0));
     let machines = tr!("machines-title");
     if nav_row(ui, icon::PRINTER, &machines, false, NavAside::Elsewhere).clicked() {
         leave(window, Leaving::Machines);
@@ -226,18 +244,26 @@ fn editing(settings: &crate::settings::Settings) -> Option<supports::Open> {
 fn form_heading(ui: &mut Ui, open: &supports::Open, section: Section) -> Option<Heading> {
     ui.horizontal_centered(|ui| {
         let mut pressed = None;
-        if icon_button(ui, icon::BACK, &tr!("profiles-every")).clicked() {
+        let phone = on_phone(ui.ctx());
+        if !phone && icon_button(ui, icon::BACK, &tr!("profiles-every")).clicked() {
             pressed = Some(Heading::Back);
         }
         ui.add_space(theme::NOTE_GAP);
         let parent = section.label();
-        if page_trail(ui, &parent, &open.name, open.kind.as_deref()).clicked() {
+        if page_trail(
+            ui,
+            &parent,
+            &open.name,
+            open.kind.as_deref().filter(|_| !phone),
+        )
+        .clicked()
+        {
             pressed = Some(Heading::Back);
         }
         if let Some(reset) = &open.reset {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 let text = tr!("support-reset");
-                let button = quiet_button(ui, icon::RESET, &text, false, reset.changed);
+                let button = bar_button(ui, icon::RESET, &text, reset.changed);
                 if button.on_hover_text(&reset.help).clicked() {
                     pressed = Some(Heading::Reset);
                 }
@@ -273,8 +299,7 @@ fn heading(ui: &mut Ui, section: Section) -> Option<Heading> {
             {
                 pressed = Some(Heading::New);
             }
-            if inline_button(ui, Inline::new(&tr!("settings-import")).glyph(icon::IMPORT)).clicked()
-            {
+            if heading_button(ui, icon::IMPORT, &tr!("settings-import")).clicked() {
                 pressed = Some(Heading::Import(kind));
             }
         });

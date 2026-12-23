@@ -1,9 +1,11 @@
 use egui::Color32;
 
-use crate::panels::Window;
+use crate::i18n::tr;
+use crate::panels::{CARD_STROKE, Window};
 use crate::shortcuts::{self, Action};
+use crate::ui::theme::layout::phone::TOOL_W;
 use crate::ui::theme::layout::tool_rail::{NAMED_MAX_W, NAMED_MIN_W};
-use crate::ui::{RailButton, rail_button, theme, vertical_hairline};
+use crate::ui::{RailButton, icon, rail_button, theme, vertical_hairline};
 use crate::workspace::Tool;
 
 /// What the row takes besides its buttons: its padding, the gaps and the rules.
@@ -18,27 +20,57 @@ fn chrome() -> f32 {
 /// How the row fits `width`: named buttons share it up to `NAMED_MAX_W` each; under
 /// `NAMED_MIN_W` each, the glyphs stand alone in squares.
 #[derive(Debug, Clone, PartialEq)]
-struct Fit {
+pub struct Fit {
     buttons_w: Vec<f32>,
     button_h: f32,
     labelled: bool,
+    /// Whether the row is swiped, so the tool in hand has to be brought into view.
+    scrolls: bool,
 }
 
 impl Fit {
+    /// The row's glyphs alone, whatever `width` it has.
+    pub fn glyphs(width: f32) -> Self {
+        let count = Tool::on_rail().count();
+        let share = ((width - chrome()) / count as f32).max(0.0);
+        Self::squares(share, count)
+    }
+
+    /// Buttons named however little room there is, for a row that scrolls: as wide as leaves
+    /// the last one in `width` cut through its middle, so that the row shows it goes on.
+    fn named(width: f32) -> Self {
+        let room = width - theme::TOOLBAR_PAD - 2.0 * theme::BUTTON_GAP - 1.0;
+        let step = TOOL_W + theme::ICON_GAP;
+        let whole = (room / step - 0.5).floor().max(1.0);
+        let button_w = (room / (whole + 0.5) - theme::ICON_GAP).max(TOOL_W);
+        Self {
+            buttons_w: vec![button_w; Tool::on_rail().count()],
+            button_h: theme::RAIL_BUTTON_H,
+            labelled: true,
+            scrolls: true,
+        }
+    }
+
     fn into(width: f32, count: usize) -> Self {
         let share = ((width - chrome()) / count as f32).max(0.0);
-        if share >= NAMED_MIN_W {
-            return Self {
-                buttons_w: vec![share.min(NAMED_MAX_W); count],
-                button_h: theme::RAIL_BUTTON_H,
-                labelled: true,
-            };
+        if share < NAMED_MIN_W {
+            return Self::squares(share, count);
         }
+        Self {
+            buttons_w: vec![share.min(NAMED_MAX_W); count],
+            button_h: theme::RAIL_BUTTON_H,
+            labelled: true,
+            scrolls: false,
+        }
+    }
+
+    fn squares(share: f32, count: usize) -> Self {
         let side = share.min(theme::RAIL_ICON_H);
         Self {
             buttons_w: vec![side; count],
             button_h: side,
             labelled: false,
+            scrolls: false,
         }
     }
 
@@ -58,13 +90,29 @@ fn width(room: f32) -> f32 {
 pub fn ui(ui: &mut egui::Ui, window: &mut Window, room: f32) {
     let fit = Fit::into(room, Tool::on_rail().count());
     ui.set_width(width(room));
+    fitted(ui, window, &fit);
+}
+
+/// The row along a phone's foot, its names kept and what does not fit reached by a swipe, a
+/// drag of the mouse or its wheel.
+pub fn scrolled(ui: &mut egui::Ui, window: &mut Window) {
+    let width = ui.available_width();
+    ui.style_mut().always_scroll_the_only_direction = true;
+    egui::ScrollArea::horizontal()
+        .scroll_source(egui::scroll_area::ScrollSource::ALL)
+        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+        .show(ui, |ui| fitted(ui, window, &Fit::named(width)));
+}
+
+/// The row with its buttons as `fit` sizes them.
+pub fn fitted(ui: &mut egui::Ui, window: &mut Window, fit: &Fit) {
     // The row's rect is last frame's: the digits show while the pointer is anywhere on it.
     let row_id = ui.id().with("tool-row");
     let last_row = ui.data(|data| data.get_temp::<egui::Rect>(row_id));
     let keys = last_row.is_some_and(|row| ui.rect_contains_pointer(row));
     let row = egui::Frame::new()
         .inner_margin(theme::TOOLBAR_PAD)
-        .show(ui, |ui| tools(ui, window, &fit, keys))
+        .show(ui, |ui| tools(ui, window, fit, keys))
         .response
         .rect;
     ui.data_mut(|data| data.insert_temp(row_id, row));
@@ -85,27 +133,70 @@ fn tools(ui: &mut egui::Ui, window: &mut Window, fit: &Fit, keys: bool) {
                     ui.add_space(theme::ICON_GAP);
                 }
                 let size = egui::vec2(w, fit.button_h);
-                ui.allocate_ui(size, |ui| button(ui, window, *tool, fit.labelled, keys));
+                ui.allocate_ui(size, |ui| button(ui, window, *tool, fit, keys));
             }
         }
     });
 }
 
-fn button(ui: &mut egui::Ui, window: &mut Window, tool: Tool, labelled: bool, keys: bool) {
+/// The button of a narrow stage's models card, as tall as the row's own in `fit`, lit while the
+/// card is `out`. Answers whether it was pressed.
+pub fn models_button(ui: &mut egui::Ui, fit: &Fit, count: usize, out: bool) -> bool {
+    let name = tr!("models-title");
+    let button = RailButton {
+        glyph: icon::MODEL,
+        name: &name,
+        tooltip: &tr!("models-button", count = count),
+        labelled: false,
+        active: out,
+        badge: None,
+        key: None,
+    };
+    let width = theme::LAYER_STRIP_W - 2.0 * (theme::TOOLBAR_PAD + CARD_STROKE);
+    egui::Frame::new()
+        .inner_margin(theme::TOOLBAR_PAD)
+        .show(ui, |ui| {
+            let size = egui::vec2(width, fit.button_h);
+            ui.allocate_ui(size, |ui| rail_button(ui, &button)).inner
+        })
+        .inner
+        .clicked()
+}
+
+fn button(ui: &mut egui::Ui, window: &mut Window, tool: Tool, fit: &Fit, keys: bool) {
     let (name, tooltip) = (tool.label(), shortcuts::tooltip(Action::Pick(tool)));
     let key = keys.then(|| shortcuts::text(Action::Pick(tool)));
     let button = RailButton {
         glyph: tool.glyph(),
         name: &name,
         tooltip: &tooltip,
-        labelled,
-        active: window.tool.card() == tool,
+        labelled: fit.labelled,
+        active: window.tool.card() == tool && in_use(window),
         badge: badge(ui.ctx(), window, tool),
         key: key.as_deref(),
     };
-    if rail_button(ui, &button).clicked() {
+    let response = rail_button(ui, &button);
+    if fit.scrolls && button.active {
+        follow(&response, tool);
+    }
+    if response.clicked() {
         shortcuts::pick(window, tool);
     }
+}
+
+/// Brings the button of a `tool` just taken in hand into the view of a row that scrolls.
+fn follow(response: &egui::Response, tool: Tool) {
+    let id = egui::Id::new("tool-row-shown");
+    let shown = response.ctx.data(|data| data.get_temp::<Tool>(id));
+    if shown != Some(tool) {
+        response.scroll_to_me(None);
+        response.ctx.data_mut(|data| data.insert_temp(id, tool));
+    }
+}
+
+/// Whether the tool in hand counts as chosen: a narrow window with its card away has none.
+fn in_use(window: &Window) -> bool {
+    window.view.options.narrow.is_none() || window.view.options.inspector
 }
 
 /// The dot a tool carries while it has something the user must deal with. Only Repair,
@@ -171,6 +262,29 @@ mod tests {
     }
 
     #[test]
+    fn glyphs_alone_stay_small_squares_however_wide_the_window() {
+        for width in [500.0, 800.0] {
+            let fit = Fit::glyphs(width);
+            assert!(!fit.labelled);
+            assert!((fit.width() - row_w(theme::RAIL_ICON_H)).abs() < 1e-3);
+        }
+        assert!(Fit::glyphs(300.0).width() <= 300.0 + 1e-3);
+    }
+
+    /// BUG: a phone's row ended flush with a tool's edge, as if there were no more of them.
+    #[test]
+    fn a_row_that_scrolls_shows_half_of_the_next_tool() {
+        for width in [320.0, 375.0, 402.0, 440.0] {
+            let button_w = Fit::named(width).buttons_w[0];
+            assert!(button_w >= TOOL_W, "{button_w} at {width}");
+            let before = theme::TOOLBAR_PAD + 2.0 * theme::BUTTON_GAP + 1.0;
+            let shown = (width - before) / (button_w + theme::ICON_GAP);
+            let cut = shown.fract();
+            assert!((0.4..0.6).contains(&cut), "{shown} tools at {width}");
+        }
+    }
+
+    #[test]
     fn named_buttons_grow_no_wider_than_their_cap() {
         let room = row_w(NAMED_MAX_W) + 400.0;
         let fit = Fit::into(room, 9);
@@ -201,7 +315,7 @@ mod tests {
     #[test]
     fn the_names_show_in_a_window_of_1280_and_go_in_the_least_one() {
         assert!(Fit::into(row_in_window(1280.0), 9).labelled);
-        assert!(!Fit::into(row_in_window(theme::WINDOW_MIN_W), 9).labelled);
+        assert!(!Fit::into(row_in_window(theme::WIDE_W), 9).labelled);
     }
 
     /// BUG: Check's dot waited for the layers, read only with Check open, so two models

@@ -693,3 +693,50 @@ fn every_compensation_reaches_what_the_file_cures() {
         );
     }
 }
+
+#[test]
+fn a_run_short_of_memory_says_so_and_still_writes_the_same_file() {
+    let plate = plate(SlicedFormat::Goo);
+    let bytes_of = |run: &Run| {
+        let mut file = Cursor::new(Vec::new());
+        run.write("plate", &mut file, &mut ())
+            .expect("the plate writes")
+            .expect("nothing cancels it");
+        file.into_inner()
+    };
+    let mut run = Run::of(&plate).expect("the plate has geometry");
+    let ample = bytes_of(&run);
+    assert_eq!(run.fit(u64::MAX), Ok(()));
+
+    let short = run.fit(1).expect_err("no run fits in a byte");
+    assert_eq!(short.free_bytes, 1);
+    assert_eq!(short.needs_bytes, run.peak_bytes(1));
+    assert!(
+        bytes_of(&run) == ample,
+        "one layer at a time, the same file"
+    );
+}
+
+#[test]
+fn baking_takes_memory_for_every_copy_and_more_for_a_mesh_of_its_own() {
+    let needs = |models: Vec<Model>| {
+        let plate = Plate {
+            models,
+            ..plate(SlicedFormat::Goo)
+        };
+        assert_eq!(plate.fits_to_bake(u64::MAX), Ok(()));
+        plate
+            .fits_to_bake(0)
+            .expect_err("nothing bakes in no memory")
+            .needs_bytes
+    };
+    let cube = cube_at(1.0);
+    let copy = Model {
+        transform: Transform::from_translation(Vec3::new(3.0, 0.0, 0.0)),
+        ..cube.clone()
+    };
+    let one = needs(vec![cube.clone()]);
+    let copied = needs(vec![cube.clone(), copy]);
+    let apart = needs(vec![cube, cube_at(3.0)]);
+    assert!(one < copied && copied < apart, "{one} {copied} {apart}");
+}

@@ -158,8 +158,8 @@ paints from tokens only.
 | `summary_button` | A card opening a view of its own: a glyph in the colour of what it found, a title, a line, a chevron |
 | `picture_square` | A square of a picture, or an empty raised one, a caret on a dark disc saying a click opens more: the relief's picture |
 | `notice`, `notice_go` | A verdict in a block: a glyph in its colour, the verdict in plain ink, what to do under it; no stripe; `notice_go` goes to what it is about on a click, the pointing hand over it |
-| `notice_card`, `message_notice`, `job_notice`, `JobLine` | A notice over the stage's foot, 40 tall and at most 440 wide: the glyph alone coloured, the words with an optional small line under them, one action washed in the accent and a close; a message's words wrapping from the top, its first line level with the glyph; a job's turning glyph, share done, a quiet Cancel unless it cannot stop, and bar. The only place a job's progress shows (ADR 0482); every kind in `notice_kinds.png` |
-| `hint_bar` | How to work the viewport with the tool in hand: a pill over the stage under the tool row, a key in `text_high` then what it does, pairs split by a rule; short of room, the keys alone as glyphs, what each does on hover |
+| `notice_card`, `notice_card_beside`, `message_notice`, `job_notice`, `JobLine` | A notice over the stage's foot, 40 tall and at most 440 wide: the glyph alone coloured, the words with an optional small line under them, one action washed in the accent, at most one lesser one a glyph beside it, and a close; a message's words wrapping from the top, its first line level with the glyph; a job's turning glyph, share done, a quiet Cancel unless it cannot stop, and bar. The only place a job's progress shows (ADR 0482); every kind in `notice_kinds.png` |
+| `hint_bar`, `touch_bar`, `touch_said` | How to work the viewport with the tool in hand: a pill over the stage under the tool row, a key in `text_high` then what it does, pairs split by a rule; short of room, the keys alone as glyphs, what each does on hover; [under fingers](touch-bar.md) what a tap does, a chip for each key and a plate for the held one |
 | `figure_grid` | Two by two figures in one bordered box: each name over its figure, the name cut with an ellipsis, the figure never wrapped but shrunk, down to 60 %, to fit its cell, the letters in it (`m`, `s`) set small as its units |
 | `details_fold` | A *Details* row under a `figure_grid`, caret turning; what it opens stands between the grid and the row, so a card standing on the stage's foot grows upward |
 | `dropdown`, `dropdown_menu`, `dropdown_menu_wide`, `dropdown_row` | Every list that drops from a box, one look: the box on `raised` with a hairline, `FIELD_H` tall — a glyph or a colour's dot, what is chosen, `· edited` in `warn`, a count, the caret — none, and no press, over a list holding nothing; the list in the chooser card 6 under the box, as wide as the box or, `wide`, as the row the box shares with a button; each row as tall with its lead, name cut with an ellipsis before its figure, a figure at its right and, when chosen, a wash and a tick. The supports' list is the groups on the picked models — colour, count, hide, remove, Auto's shapes set in under it — over the profiles holding nothing |
@@ -200,7 +200,9 @@ paints from tokens only.
 | `chain_step`, `ChainStep`, `chain_seam`, `chain_drop_mark`, `chain_ghost` | Steps run one after another: a folding card on a rail, its number in a disc on it, a grip, glyph, name, a one-line summary, question mark, switch, caret and its actions, some only while open; seams with a + on the rail; where a dragged card lands, and the card by the pointer |
 | `tag` | A state named at the end of a row, a word in its tone on its wash, a pill; a click on it says more |
 | `found_row` | Something found that is not the user's yet: a dashed row of glyph, name, a figure and Add |
-| `zoom_bar` | Zoom out, the zoom in percent, zoom in and show the whole, small squares in a row for a card over a picture |
+| `zoom_bar`, `two_line_button` | Zoom out, the zoom in percent, zoom in and show the whole, small squares in a row for a card over a picture; a name over its figures, both cut with an ellipsis, pressed as one |
+| `sheet_frame`, `sheet_ground`, `sheet_grip` | A phone's sheet: a card square at its foot, the stage's ground behind its corners, and the strip with a pill across its head it is drawn by |
+| `bar_button`, `bar_confirm`, `heading_button`, `dialog_width` | A window's actions, in words or in a narrow window glyphs alone, and the width it has there |
 | `split_readings` | Figures split two ways, the models' and the supports': the two heads in medium `text_mid` over their columns, a row a name and its two figures, a hairline under every row |
 | `card_title` | The title of a card that states figures rather than a tool, in `text_high`, an aside quieter at its right |
 | `companion_square` | A raised, bordered square of one glyph standing beside a bigger control and as tall as it: 40 beside a primary, 32 beside a picker |
@@ -238,7 +240,7 @@ paints from tokens only.
 | `ChipPart`, `paint_chip` | The print chip: three parts of a glyph, what is chosen and a caret, side by side under one ring |
 | `RingLook`, `paint_ring`, `ring_badge` | A round status beside the chip: a track, an arc for the share done or spinning, the percent or a glyph in the middle, a count in a disc at its corner |
 | `device_row`, `print_picture` | A printer as one row on `raised`, its state word and dot breathing while busy; a print's picture, or the model glyph on `sunken` |
-| `paint_layer_track`, `layer_readout` | The layer strip: its rule with the cured area behind it, scale, fill, risk bars and thumbs; the layer in a sunken box to type into, the count and the height |
+| `paint_layer_track`, `layer_readout` | The layer strip: its rule with the cured area behind it, scale, fill, risk bars and thumbs; the layer in a sunken box to type into, the count and the height, `brief` the box alone |
 | `window_frame` | The Settings and Machine and resin windows' frame: title row, list, header, page, action bar, tabs and table |
 | `section_tab` | One of the tabs over a form that scroll to its blocks: a pill washed in the accent while its block is in view, a quiet *OFF* after it while switched off |
 | `start_title`, `drop_zone_box`, `picture_tile` | The start page's title and lede; the dashed zone a file is dropped on; a tile of a picture over a name, a fetch's `progress_bar` along the picture's foot |
@@ -274,8 +276,7 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Repair, Hollow, Drain | `BANDAIDS`, `CIRCLE_DASHED`, `DROP_HALF_BOTTOM` |
 | Cut, Relief, Supports, Check | `KNIFE`, `STAMP`, `TREE_STRUCTURE`, `LIST_CHECKS` |
 | Print settings, General and the profiles | `SLIDERS_HORIZONTAL`, `SLIDERS` |
-| Machine, resin, network | `PRINTER`, `FLASK`, `WIFI_HIGH` |
-| Agents | `ROBOT` |
+| Machine, resin, network, agents | `PRINTER`, `FLASK`, `WIFI_HIGH`, `ROBOT` |
 | Model view, model beside layer, layer | `CUBE`, `COLUMNS`, `SQUARE_HALF` |
 | Frame, grid, see through, as printed, perspective; all plates | `FRAME_CORNERS`, `GRID_FOUR`, `CIRCLE_HALF`, `SPARKLE`, `PERSPECTIVE`; `SQUARES_FOUR` |
 | Empty plate | `CUBE_FOCUS` |
@@ -286,8 +287,7 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Reset, look again or rescan | `ARROW_COUNTER_CLOCKWISE`, `ARROWS_CLOCKWISE` |
 | Drop to the plate, lay on face, centre | `ALIGN_BOTTOM`, `HAND_POINTING`, `CROSSHAIR` |
 | Mirror, mirror a copy, auto-orient and auto drains, fit | `FLIP_HORIZONTAL`, `COPY_SIMPLE`, `MAGIC_WAND`, `ARROWS_OUT` |
-| Prepare for print | `SEAL_CHECK` |
-| Pause | `PAUSE` |
+| Prepare for print, pause | `SEAL_CHECK`, `PAUSE` |
 | Points, planes; supports as tips, as contacts | `LINE_SEGMENT`, `PARALLELOGRAM`; `TRIANGLE`, `PUSH_PIN` |
 | Pick, place, paint, shape | `CURSOR`, `PLUS`, `PAINT_BRUSH`, `WRENCH` |
 | Texture, text, combine | `CHECKERBOARD`, `TEXT_T`, `UNITE` |
@@ -302,8 +302,8 @@ from `egui-phosphor` only. A glyph a screen needs and the table lacks is added t
 | Undo, redo, select all, move to plate | `ARROW_U_UP_LEFT`, `ARROW_U_UP_RIGHT`, `SELECTION_ALL`, `ARROW_SQUARE_RIGHT` |
 | Appearance, a release's changes, a step not reached | `PALETTE`, `LIST_BULLETS`, `CIRCLE` |
 | Move a step up, down, drag it; work a setting out by an expression | `ARROW_UP`, `ARROW_DOWN`, `DOTS_SIX_VERTICAL`, `FUNCTION` |
-| A recipe's stop condition | `SIGN_OUT` |
-| Put a name into a condition | `BRACKETS_CURLY` |
+| A recipe's stop condition, put a name into a condition | `SIGN_OUT`, `BRACKETS_CURLY` |
+| A phone's menus, the rest of its bar | `LIST`, `DOTS_THREE` |
 | Click, drag, Shift, Option, Command | `MOUSE_LEFT_CLICK`, `HAND_GRABBING`, `ARROW_FAT_UP`, `OPTION`, `COMMAND` |
 
 A glyph stands at one size of `theme::glyph`, named for where it stands: `HELP` 10, `CARET`
@@ -389,20 +389,19 @@ when that layer is the viewport's own; see `docs/decisions/0193`.
 
 ## A small window
 
-A desktop window is never made smaller than 900 by 560 (`theme::WINDOW_MIN_W`, `_H`): there
-both side cards still fit at their floors beside 240 points of stage. In a window narrower
-than the widths their edges were dragged to, the two give way in proportion to what each has
-above its floor and widen again with the window; the dragged widths are kept
-(`panels::fit_side_cards`). The tool row at its glyphs alone needs 300 points between the side cards, so their floors at 900 leave it that. The chip cuts the machine's and the resin's names with an
-ellipsis, the longer first; under 720 the
-bar's right end shows its glyphs alone. A window over the plate keeps 24 points from the
+A desktop window is never made smaller than 360 by 480 (`theme::WINDOW_MIN_W`, `_H`); one too
+small for every card shows [one at a time](ui-screens/narrow.md). At 900 wide both side cards
+fit at their floors beside 240 points of stage. In a window narrower than the widths their
+edges were dragged to, the two give way in proportion to what each has above its floor and widen
+again with the window; the dragged widths are kept (`panels::fit_side_cards`). The tool row at its glyphs alone needs 300 points between the side cards, so their floors at 900 leave it that. The chip cuts the machine's and the resin's names with an
+ellipsis, the longer first; under 900 the bar's right end shows its glyphs alone. A window over the plate keeps 24 points from the
 window's edge, its list giving way to the page down to 28 % of it. The start page holds as
 many tiles to a row as fit at 180, and its drop zone drops its two buttons where they would
 cover its words; a click on the zone still asks.
 
 A browser's canvas has no floor, so no panel may ask egui for a negative size: a room is
 clamped at zero where it is worked out. `app/small_window.rs` draws every screen from one
-point square up to the floor.
+point square up past the floor.
 
 ## The Settings and Machine and resin windows, and the start page
 

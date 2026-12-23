@@ -172,7 +172,7 @@ fn a_run_reports_its_way_to_the_end() {
 
 #[test]
 fn a_worker_that_dies_without_an_outcome_is_a_failure() {
-    let (sender, reports) = mpsc::channel();
+    let (sender, reports) = reports();
     let mut job = SupportJob {
         reports,
         cancel: Arc::new(AtomicBool::new(false)),
@@ -189,7 +189,7 @@ fn a_worker_that_dies_without_an_outcome_is_a_failure() {
 
 #[test]
 fn a_cancelling_job_says_so_instead_of_what_it_does() {
-    let (_sender, reports) = mpsc::channel();
+    let (_sender, reports) = reports();
     let job = SupportJob {
         reports,
         cancel: Arc::new(AtomicBool::new(false)),
@@ -205,7 +205,7 @@ fn a_cancelling_job_says_so_instead_of_what_it_does() {
 /// The bar runs rather than standing at nought while the first stack is cut.
 #[test]
 fn a_run_with_nothing_reported_yet_has_no_share_to_show() {
-    let (_sender, reports) = mpsc::channel();
+    let (_sender, reports) = reports();
     let job = SupportJob {
         reports,
         cancel: Arc::new(AtomicBool::new(false)),

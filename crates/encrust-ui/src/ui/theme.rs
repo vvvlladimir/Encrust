@@ -160,14 +160,22 @@ pub const FLOAT_GAP: f32 = 8.0;
 /// The top bar, and the layer strip down the stage's right edge. On macOS the system
 /// draws its window buttons over the bar's left end, so the bar is tall enough for them.
 pub const TOP_BAR_H: f32 = 44.0;
-/// The least a desktop window may be made: the side cards fit beside a stage still worth
-/// working in, and the bar's names are cut rather than lost.
-pub const WINDOW_MIN_W: f32 = 900.0;
-pub const WINDOW_MIN_H: f32 = 560.0;
+/// The least a desktop window may be made, so it fits any zone a system snaps it into (ADR 0514).
+pub const WINDOW_MIN_W: f32 = 360.0;
+pub const WINDOW_MIN_H: f32 = 480.0;
+/// From this width on both side cards fit beside a stage still worth working in, points.
+pub const WIDE_W: f32 = 900.0;
+/// Narrower than this the window is laid out for a phone, points.
+pub const PHONE_W: f32 = 500.0;
 pub const LAYER_STRIP_W: f32 = 64.0;
+/// The same on a small screen: its toggles and no more.
+pub const LAYER_STRIP_SMALL_W: f32 = 44.0;
 /// A rail button holds a glyph over its name, or stands a square of the glyph alone.
 pub const RAIL_BUTTON_H: f32 = 50.0;
 pub const RAIL_ICON_H: f32 = 36.0;
+/// How far round a control a press still takes it once a finger has touched the window, points:
+/// a 28 square then answers over 44.
+pub const TOUCH_REACH: f32 = 8.0;
 /// Between a surface and the controls at its edge: a card, a menu, a chooser, a notice.
 pub const TOOLBAR_PAD: f32 = 4.0;
 /// The chips and buttons standing in the top bar and the layer strip.

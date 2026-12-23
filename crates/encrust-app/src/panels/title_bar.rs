@@ -4,18 +4,28 @@ use crate::i18n::tr;
 use crate::panels::Window;
 use crate::shortcuts::{self, Action};
 use crate::state::Machine;
+use crate::ui::window_frame::Pane;
 use crate::ui::{icon, icon_button, search_button};
 
 mod agents;
 mod badges;
 mod chip;
 mod menus;
+mod phone;
 use crate::ui::theme;
-use crate::ui::theme::layout::title_bar::{COMPACT_BAR_W, ENDS_GAP, PAD};
+use crate::ui::theme::layout::title_bar::{ENDS_GAP, FULL_LEAST_W, PAD};
 use badges::{beta_badge, update_badge};
 use chip::centred_chip;
 pub use chip::layers_and_exposure;
 use menus::menu;
+
+/// What the window's own close, minimise and maximise take of the bar.
+#[cfg(target_os = "macos")]
+const SYSTEM_BUTTONS_W: f32 = crate::traffic_lights::ROOM;
+#[cfg(target_arch = "wasm32")]
+const SYSTEM_BUTTONS_W: f32 = 0.0;
+#[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]
+const SYSTEM_BUTTONS_W: f32 = 3.0 * (theme::ICON_SIZE + theme::BUTTON_GAP);
 
 /// The bar is the window's own title bar rather than a band under one; see
 /// `docs/decisions/0104` and `0217`.
@@ -33,8 +43,12 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
         toggle_maximised(ui.ctx());
     }
 
+    if bar.width() - SYSTEM_BUTTONS_W < FULL_LEAST_W {
+        return phone::ui(ui, window, bar);
+    }
+
     // The right end goes first, so the tabs know how far they may run.
-    let compact = bar.width() < COMPACT_BAR_W;
+    let compact = bar.width() < theme::WIDE_W;
     let right = ui
         .scope_builder(
             UiBuilder::new()
@@ -42,8 +56,12 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
                 .layout(Layout::right_to_left(Align::Center)),
             |ui| {
                 ui.spacing_mut().item_spacing.x = theme::BUTTON_GAP;
+                #[cfg(target_arch = "wasm32")]
+                if !compact {
+                    source_link(ui);
+                }
                 window_buttons(ui);
-                window_controls(ui, window);
+                window_controls(ui, window, compact);
                 find_button(ui, window, compact);
                 update_badge(ui, window.machine, compact);
                 beta_badge(ui, window.machine, compact);
@@ -71,13 +89,14 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     centred_chip(ui, window, bar, room);
 }
 
-/// What belongs to the whole window rather than to the plate: the sheet of keys and the
-/// Settings window.
-fn window_controls(ui: &mut egui::Ui, window: &mut Window) {
+/// What belongs to the whole window rather than to the plate: the Settings window and, unless
+/// `compact`, the sheet of keys, which View opens too.
+fn window_controls(ui: &mut egui::Ui, window: &mut Window, compact: bool) {
     if icon_button(ui, icon::SETTINGS, &shortcuts::tooltip(Action::Settings)).clicked() {
         toggle_settings(window.machine);
     }
-    if icon_button(ui, icon::KEYBOARD, &shortcuts::tooltip(Action::Sheet)).clicked() {
+    let keys = !compact && crate::ui::has_keys();
+    if keys && icon_button(ui, icon::KEYBOARD, &shortcuts::tooltip(Action::Sheet)).clicked() {
         window.view.options.sheet = true;
     }
 }
@@ -95,25 +114,27 @@ fn toggle_maximised(ctx: &egui::Context) {
     ctx.send_viewport_cmd(egui::ViewportCommand::Maximized(!maximised));
 }
 
-/// macOS keeps drawing its own; every other platform has none, because the strip replaced
-/// the system title bar.
-#[cfg(target_os = "macos")]
+/// None: macOS draws its own, and a browser closes its own tab.
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 fn window_buttons(_ui: &mut egui::Ui) {}
 
-/// A browser tab is closed by the browser. In its place the page offers the source it runs,
-/// at the tag it was built from, as the AGPL asks of a program served over a network.
+/// The source this page runs, at the tag it was built from, as the AGPL asks of a program
+/// served over a network.
 #[cfg(target_arch = "wasm32")]
-fn window_buttons(ui: &mut egui::Ui) {
-    let source = concat!(
-        env!("CARGO_PKG_REPOSITORY"),
-        "/tree/v",
-        env!("CARGO_PKG_VERSION")
-    );
+const SOURCE: &str = concat!(
+    env!("CARGO_PKG_REPOSITORY"),
+    "/tree/v",
+    env!("CARGO_PKG_VERSION")
+);
+
+/// Offers `SOURCE` at the bar's end; a compact bar leaves it to the View menu.
+#[cfg(target_arch = "wasm32")]
+fn source_link(ui: &mut egui::Ui) {
     ui.add_space(theme::ITEM_GAP);
     let label = egui::RichText::new(tr!("bar-source"))
         .font(theme::small())
         .color(theme::colors().text_low);
-    ui.hyperlink_to(label, source)
+    ui.hyperlink_to(label, SOURCE)
         .on_hover_text(tr!("bar-source-tooltip"));
 }
 
@@ -146,6 +167,7 @@ pub fn toggle_settings(machine: &mut Machine) {
         return;
     }
     settings.open = true;
+    settings.pane = Pane::List;
     let catalogue = &machine.slicing.catalogue;
     if settings.support.is_none()
         && let Some(first) = catalogue.supports().next()

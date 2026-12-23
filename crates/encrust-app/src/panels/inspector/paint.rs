@@ -32,11 +32,15 @@ const MAX_FLOOD_DEG: f32 = 180.0;
 /// What a placing mode does. Short, because it stays on screen under the switch for as
 /// long as the tool is in hand.
 fn paint_hint(placing: Placing) -> String {
-    match placing {
-        Placing::Point => tr!("paint-hint-point"),
-        Placing::Paint => tr!("paint-hint-paint"),
-        Placing::Block => tr!("paint-hint-block"),
-        Placing::Erase => tr!("paint-hint-erase"),
+    match (placing, crate::ui::by_fingers()) {
+        (Placing::Point, false) => tr!("paint-hint-point"),
+        (Placing::Point, true) => tr!("paint-hint-point-touch"),
+        (Placing::Paint, false) => tr!("paint-hint-paint"),
+        (Placing::Paint, true) => tr!("paint-hint-paint-touch"),
+        (Placing::Block, false) => tr!("paint-hint-block"),
+        (Placing::Block, true) => tr!("paint-hint-block-touch"),
+        (Placing::Erase, false) => tr!("paint-hint-erase"),
+        (Placing::Erase, true) => tr!("paint-hint-erase-touch"),
     }
 }
 

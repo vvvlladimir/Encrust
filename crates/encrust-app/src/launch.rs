@@ -30,18 +30,24 @@ pub fn run(initial_model: Option<&std::path::Path>) -> anyhow::Result<()> {
     .map_err(|e| anyhow::anyhow!("cannot start the window: {e}"))
 }
 
-/// Opens the window on `canvas`. `bindings` is the URL of the module's JavaScript, which
-/// every worker the window starts imports again; see ADR 0181.
+/// Opens the window on `canvas`: `bindings` is the URL of the module's JavaScript, for its
+/// workers, `heap_bytes` what the page's memory leaves the heap (ADR 0181, 0516).
 #[cfg(target_arch = "wasm32")]
 pub async fn run_web(
     canvas: web_sys::HtmlCanvasElement,
     bindings: String,
+    heap_bytes: u64,
 ) -> Result<(), wasm_bindgen::JsValue> {
+    crate::web::memory::init(heap_bytes);
     crate::web::thread::init(bindings);
+    crate::web::access::init();
+    crate::web::files::sweep_to_send();
     crate::web::keys::keep_from_browser()?;
     let mut options = eframe::WebOptions::default();
     crate::render::ask_for_timestamps(&mut options.wgpu_options);
-    eframe::WebRunner::new()
+    let runner = eframe::WebRunner::new();
+    crate::web::thread::keep_worker_panics_from_the_window();
+    runner
         .start(
             canvas,
             options,

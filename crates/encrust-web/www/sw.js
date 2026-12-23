@@ -5,6 +5,12 @@ const BUILD = "__BUILD__";
 const FILES = __FILES__;
 const CACHE = `encrust-${BUILD}`;
 
+// Not isolated on purpose: a browser takes a tab that leaves its isolated group to a new
+// process, and there the memory of the pages before it is free again (ADR 0512).
+const FRESH = new URL("fresh.html", self.registration.scope).href;
+const TO_A_NEW_PROCESS = `<!doctype html><meta name="color-scheme" content="light dark">
+<script>location.replace("./?fresh")</script>`;
+
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     // A build that cannot be kept still has to isolate the page, so a failure here only
@@ -58,6 +64,10 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) {
+    return;
+  }
+  if (request.url === FRESH) {
+    event.respondWith(new Response(TO_A_NEW_PROCESS, { headers: { "Content-Type": "text/html" } }));
     return;
   }
   event.respondWith((async () => {

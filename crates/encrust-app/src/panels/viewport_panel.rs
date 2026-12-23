@@ -38,6 +38,7 @@ mod drawing;
 mod overlays;
 mod overview;
 pub use overview::{fly_to_front, toggle_all_plates};
+mod held;
 mod paint;
 mod picking;
 mod refusal;
@@ -103,6 +104,7 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) -> egui::Rect {
     let holding = !painting && holds_cut_point(window, rect, &pointer);
     show_carrying(ui.ctx(), window);
     let drag = if carrying || holding {
+        window.view.input.yield_press();
         Drag::None
     } else {
         gesture.drag
@@ -151,8 +153,8 @@ fn steer_camera(
     invert: bool,
     anchor: Option<Vec3>,
 ) {
-    let scrolled = pointer.zooms();
-    if scrolled || (drag != Drag::None && !painting) {
+    let zoomed = zoom_factor(pointer, drag, invert);
+    if zoomed.is_some() || (drag != Drag::None && !painting) {
         view.turn = None;
     }
     match drag {
@@ -165,18 +167,29 @@ fn steer_camera(
         Drag::None => {}
     }
 
-    if scrolled {
-        let scroll = if invert {
-            pointer.scroll
-        } else {
-            -pointer.scroll
-        };
-        let factor = (scroll * ZOOM_PER_SCROLL_POINT).exp();
+    if let Some(factor) = zoomed {
         match anchor {
             Some(anchor) => view.camera.zoom_at(factor, anchor),
             None => view.camera.zoom(factor),
         }
     }
+}
+
+/// What the orbit distance is multiplied by this frame. Fingers the view has hold of scale it
+/// as they spread, whichever way the wheel is set to turn.
+fn zoom_factor(pointer: &Pointer, drag: Drag, invert: bool) -> Option<f32> {
+    if !pointer.zooms() {
+        return None;
+    }
+    if let Some(spread) = pointer.pinch {
+        return (drag == Drag::Pan && spread > 0.0).then(|| spread.recip());
+    }
+    let scroll = if invert {
+        pointer.scroll
+    } else {
+        -pointer.scroll
+    };
+    Some((scroll * ZOOM_PER_SCROLL_POINT).exp())
 }
 
 /// The chrome each tool draws over the 3D pass: bounds, gizmo, measurement, brush.
@@ -254,13 +267,25 @@ pub fn frame_view(scene: &Scene, plate: &BuildPlate, camera: &mut OrbitCamera) {
 fn pointer_state(ui: &egui::Ui, rect: egui::Rect) -> Pointer {
     // Read before the input is borrowed below: asking egui which layer is under a point
     // takes the same lock.
-    let position = ui.ctx().input(|input| input.pointer.hover_pos());
+    let (touch, hover) = ui
+        .ctx()
+        .input(|input| (input.multi_touch(), input.pointer.hover_pos()));
+    let position = touch.map_or(hover, |touch| Some(touch.center_pos));
     let over_viewport = over_the_model(
         rect,
         position,
         position.and_then(|at| ui.ctx().layer_id_at(at)),
         ui.layer_id(),
     );
+    if let Some(touch) = touch {
+        return Pointer {
+            over_viewport,
+            position: position.map(|position| Vec2::new(position.x, position.y)),
+            delta: Vec2::new(touch.translation_delta.x, touch.translation_delta.y),
+            pinch: Some(touch.zoom_delta),
+            ..Pointer::idle()
+        };
+    }
     ui.input(|input| {
         let delta = input.pointer.delta();
         Pointer {
@@ -275,6 +300,7 @@ fn pointer_state(ui: &egui::Ui, rect: egui::Rect) -> Pointer {
             command: input.modifiers.command,
             delta: Vec2::new(delta.x, delta.y),
             scroll: input.smooth_scroll_delta.y,
+            pinch: None,
         }
     })
 }

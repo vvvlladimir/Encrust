@@ -95,7 +95,8 @@ impl Preview {
             return;
         };
         let known = |held: Option<MeasureKey>| held == Some(key);
-        if known(self.measured.as_ref().map(|(key, _)| *key))
+        if known(self.failed)
+            || known(self.measured.as_ref().map(|(key, _)| *key))
             || known(self.measuring.as_ref().map(|(key, _)| *key))
         {
             return;
@@ -146,7 +147,10 @@ impl Preview {
         self.measuring = None;
         match outcome {
             MeasureOutcome::Measured(measured) => self.measured = Some((key, *measured)),
-            MeasureOutcome::Failed(message) => *status = Status::Error(message),
+            MeasureOutcome::Failed(message) => {
+                self.failed = Some(key);
+                *status = Status::Error(message);
+            }
         }
         false
     }

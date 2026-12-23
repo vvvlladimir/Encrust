@@ -14,4 +14,4 @@ pub use net_sdcp::{Ending, Task, Transfer};
 pub use scan::{Found, scan};
 pub use state::State;
 pub use watch::watch;
-pub use wire::{Wire, start_print, state, upload};
+pub use wire::{Wire, start_print, state, upload, upload_contents};

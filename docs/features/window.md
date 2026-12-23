@@ -12,6 +12,19 @@ Part of [what Encrust can do](../features.md).
   the inspector's edge to set its width; double-click it to go back to the default. The
   plate column's edge resets the same way. A width dragged before this row moved is
   forgotten once.
+- **At any size:** the window can be snapped to a half, a third or a quarter of the screen, or
+  made as small as a phone's, 360 × 480 points, and lays itself out for the room it has.
+- **On a tablet held upright**, or in any window under 900 points wide or 560 tall, the model has
+  the whole window: a tool pressed opens its settings over it, pressed again or closed by the cross
+  they go. Models at the right end of the tool row opens the plates and the models. The plate's
+  time and resin, Prepare for print and Slice stay across the foot; press the figures for the
+  rest of them. Wider again, the window is as it was.
+- **On a phone**, or in a window under 500 points wide, the tools lie along the foot, swiped, dragged or scrolled sideways for the rest, and a tool's settings
+  come up over them as a sheet: draw it by its head to make it taller or put it away. Models at
+  the top left opens the models the same way. The menus are behind the button at the top left,
+  the printer and the resin on one chip, and Find, Settings and Redo behind the dots. On its
+  side, the settings stand beside the model, and the models over the plate's figures. Settings
+  and Machine and resin fill the screen, the list first or the page, with an arrow back.
 - **Keyboard:** digits 1 to 9 pick the tools of the row in order, each shown on its tool while
   the pointer is on the row, H hides the picked models, or shows them again once every one
   of them is hidden, Shift+H shows every model on the plate being edited, there is a
@@ -61,7 +74,16 @@ Part of [what Encrust can do](../features.md).
   Hollow, Drain, Relief's text and brush, Supports' pick, place and area, Repair's faces and
   edges, Cut's part mark — a pill under the tool row names the keys and what each does,
   every one a click or a drag with its modifier. In a narrow window only the keys show, as
-  icons, at the tool row's left, each saying what it does under the pointer.
+  icons, at the tool row's left, each saying what it does under the pointer. On a tablet held
+  upright it stands at the left edge, or beside the open tool's settings.
+- **Without a keyboard**, on a tablet or a phone, buttons on the hint bar stand for the keys: turn
+  on Remove, Steps, Several or Surface and a tap or a drag does that until you tap the button
+  again, a line beside it saying what; Clear, Close and Take back act at once. The question mark
+  says what a plain tap does. On a phone they stand at the foot, over the settings.
+  Hold a finger on any button to read what it is.
+  Shortcuts are named nowhere until you press a key of a connected keyboard.
+- **Numbers by touch:** tap a box to type, or swipe it left or right to change it, the figure shown
+  over your finger. Swiping up or down scrolls the settings and changes nothing.
 - With nothing on the plate the models card says so and offers Open a model; the stage
   stays clear.
 - A model's row leaves off its file's extension. A piece cut or drilled from a model says

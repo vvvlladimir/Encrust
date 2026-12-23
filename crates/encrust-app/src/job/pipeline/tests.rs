@@ -58,6 +58,8 @@ fn request(output: PathBuf) -> SliceRequest {
         plate: plate(),
         output,
         threads: 2,
+        free_bytes: || None,
+        despite_memory: false,
     }
 }
 
@@ -198,4 +200,31 @@ fn a_file_the_format_refuses_names_its_whole_path() {
         message.contains(&output.display().to_string()),
         "the user is told which file, not just its stem: {message}"
     );
+}
+
+#[test]
+fn a_plate_the_memory_left_would_not_hold_is_not_started_unless_asked_all_the_same() {
+    let output = temp_goo("short");
+    let cancel = AtomicBool::new(false);
+    let mut request = SliceRequest {
+        free_bytes: || Some(1_000),
+        ..request(output.clone())
+    };
+    let Outcome::Short(short) = run(&request, &cancel, &mut |_| {}) else {
+        panic!("a kilobyte holds no slice");
+    };
+    assert_eq!(short.free_bytes, 1_000);
+    assert!(short.needs_bytes > short.free_bytes);
+    assert!(!output.exists(), "nothing is created for it");
+
+    request.despite_memory = true;
+    let mut done = Vec::new();
+    let outcome = run(&request, &cancel, &mut |message| {
+        if let Progress::Layers { done: layers, .. } = message {
+            done.push(layers);
+        }
+    });
+    assert!(matches!(outcome, Outcome::Written { .. }), "{outcome:?}");
+    assert_eq!(done, [1, 2, 3, 4], "a layer at a time");
+    std::fs::remove_file(&output).expect("the test wrote the file");
 }

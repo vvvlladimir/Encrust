@@ -48,6 +48,8 @@ pub struct Preview {
     /// What the stack cures on the panel it was measured for, and the pass measuring it.
     measured: Option<(MeasureKey, Measured)>,
     measuring: Option<(MeasureKey, MeasureJob)>,
+    /// The measurement that failed last, not started again until something it reads changes.
+    failed: Option<MeasureKey>,
     /// The quick check run in the background, and the plate it waits on.
     quick: Quick,
     /// How the stack was last asked to be folded, which is what the picture follows.

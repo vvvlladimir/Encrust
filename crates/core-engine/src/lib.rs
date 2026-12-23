@@ -14,6 +14,7 @@ mod firm;
 mod fixtures;
 mod held;
 mod kept_poses;
+mod memory;
 mod open;
 mod outputs;
 mod plate;
@@ -45,6 +46,7 @@ pub use held::{
     neck_profile,
 };
 pub use kept_poses::{KEPT_POSES, KEPT_POSES_ENV, kept_poses_folder, orient_for_print_kept};
+pub use memory::{Shortage, layers_within};
 pub use open::{Machine, Opening, object_model, open_plate, open_plate_of, plate_models};
 pub use outputs::{PlateFile, plate_extension, plate_outputs};
 pub use plate::{Model, Plate};

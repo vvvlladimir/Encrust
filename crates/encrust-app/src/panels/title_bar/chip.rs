@@ -4,7 +4,7 @@ use crate::profiles;
 use crate::shortcuts::{self};
 use crate::state::Machine;
 pub(super) use crate::ui::theme::layout::title_bar_chip::NAME_LEAST_W;
-use crate::ui::theme::layout::title_bar_chip::SHORT_NAMES_W;
+use crate::ui::theme::layout::title_bar_chip::{NAME_READABLE_W, SHORT_NAMES_W};
 use crate::ui::{ChipPart, chip_text_w, chooser_frame, icon, paint_chip, theme};
 use crate::workspace::Tool;
 use egui::{Align, Layout, Rect, Sense, UiBuilder, vec2};
@@ -54,7 +54,7 @@ pub(super) fn centred_chip(
 }
 
 /// The plate's machine, resin, layers and exposure within `max_w`, the maker dropped while
-/// `short`; left out below `NAME_LEAST_W` a name.
+/// `short`, the figures under `NAME_READABLE_W` a name; left out below `NAME_LEAST_W` a name.
 pub(super) fn print_chip(ui: &mut egui::Ui, window: &mut Window, max_w: f32, short: bool) {
     let slicing = &window.machine.slicing;
     let untuned = slicing.printer_id.is_some() && slicing.has_resin() && !slicing.resin_is_tuned();
@@ -108,20 +108,22 @@ fn chip_parts(
     let colors = theme::colors();
     let slicing = &window.machine.slicing;
     let layers = layers_and_exposure(window.machine);
-    let settings = ChipPart::new(
-        ui,
-        icon::PARAMETERS,
-        &layers,
-        colors.text_high,
-        "",
-        f32::INFINITY,
-    );
     let printer = match (&slicing.printer, short) {
         (Some(profile), true) => profile.name.clone(),
         _ => window.doc.plate.display_name(),
     };
     let resin = slicing.resin_name();
-    let names_room = max_w - settings.width - 2.0 * ChipPart::chrome_w(icon::CARET_DOWN);
+    let part = |text: &str| {
+        let ink = colors.text_high;
+        ChipPart::new(ui, icon::PARAMETERS, text, ink, "", f32::INFINITY)
+    };
+    let beside =
+        |settings: &ChipPart| max_w - settings.width - 2.0 * ChipPart::chrome_w(icon::CARET_DOWN);
+    let mut settings = part(&layers);
+    if beside(&settings) < 2.0 * NAME_READABLE_W {
+        settings = part("");
+    }
+    let names_room = beside(&settings);
     if names_room < 2.0 * NAME_LEAST_W {
         return None;
     }

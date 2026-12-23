@@ -1,5 +1,5 @@
 //! What a drag on the gizmo has done, drawn while it lasts: where the pivot started, the
-//! line an arrow keeps to, and the amount beside the cursor.
+//! line an arrow keeps to, and the amount beside the cursor or over the finger.
 
 use core_geometry::Vec3;
 
@@ -8,16 +8,13 @@ use crate::i18n::tr;
 use crate::panels::Window;
 use crate::ui::theme;
 
-use super::bounds::figure_plate;
+use super::held::held_plate;
 use super::overlays::projector;
 
 /// How far the arrow's line reaches each way from where the drag began, mm, and how many
 /// times it is halved when an end falls behind the eye.
 const AXIS_LINE_MM: f32 = 1000.0;
 const AXIS_LINE_HALVINGS: u32 = 6;
-
-/// Where the amount stands from the cursor, points: below and to the right of the pointer.
-const READOUT_OFFSET: egui::Vec2 = egui::vec2(36.0, 22.0);
 
 const START_DOT_R: f32 = 3.0;
 const TRAIL_DASH: f32 = 4.0;
@@ -32,10 +29,7 @@ pub(super) fn draw_gizmo_drag(ui: &egui::Ui, window: &Window, viewport: egui::Re
         let on_screen = projector(&window.view.camera, viewport);
         draw_trail(&painter, &on_screen, from, by, axis);
     }
-    if let Some(cursor) = ui.input(|input| input.pointer.latest_pos()) {
-        let (text, colour) = readout(drag);
-        figure_plate(&painter, cursor + READOUT_OFFSET, text, colour);
-    }
+    held_plate(ui, viewport, 0, readout(drag));
 }
 
 /// A dot where the pivot started, a dashed line to where it is, and for an arrow its line

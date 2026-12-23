@@ -1,10 +1,11 @@
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::mpsc::TryRecvError;
 
 use crate::files::Handed;
 use crate::i18n::tr;
+use crate::job::reports::{Reports, reports};
 use crate::plate::BuildPlate;
 use crate::scene::Imported;
 
@@ -93,7 +94,7 @@ enum Report {
 /// which is far too much for a frame; see `docs/decisions/0038`.
 #[derive(Debug)]
 pub struct ImportJob {
-    reports: Receiver<Report>,
+    reports: Reports<Report>,
     file: Handed,
     stage: ImportStage,
     watch: Arc<ImportWatch>,
@@ -132,7 +133,7 @@ impl ImportJob {
         + Send
         + 'static,
     ) -> Self {
-        let (sender, reports) = mpsc::channel();
+        let (sender, reports) = reports();
         let worker_file = file.clone();
         let watch = Arc::new(ImportWatch::default());
         let told = Arc::clone(&watch);
