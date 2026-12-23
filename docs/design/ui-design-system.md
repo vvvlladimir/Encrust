@@ -163,7 +163,7 @@ paints from tokens only.
 | `figure_grid` | Two by two figures in one bordered box: each name over its figure, the name cut with an ellipsis, the figure never wrapped but shrunk, down to 60 %, to fit its cell, the letters in it (`m`, `s`) set small as its units |
 | `details_fold` | A *Details* row under a `figure_grid`, caret turning; what it opens stands between the grid and the row, so a card standing on the stage's foot grows upward |
 | `dropdown`, `dropdown_menu`, `dropdown_menu_wide`, `dropdown_row` | Every list that drops from a box, one look: the box on `raised` with a hairline, `FIELD_H` tall — a glyph or a colour's dot, what is chosen, `· edited` in `warn`, a count, the caret — none, and no press, over a list holding nothing; the list in the chooser card 6 under the box, as wide as the box or, `wide`, as the row the box shares with a button; each row as tall with its lead, name cut with an ellipsis before its figure, a figure at its right and, when chosen, a wash and a tick. The supports' list is the groups on the picked models — colour, count, hide, remove, Auto's shapes set in under it — over the profiles holding nothing |
-| `MenuRow`, `menu_row`, `menu_sub`, `menu_rule`, `menu_style` | A row of the File, Edit and View menus, 28 tall: glyph, or a tick in `accent_soft` for what is on; name; keys or a figure at the right, or a caret that opens a submenu on hover; off, in `text_low` with why under it. A hairline between groups; the menu on `raised` ringed in `line` |
+| `MenuRow`, `menu_row`, `menu_sub`, `menu_rule`, `menu_style` | A row of the File, Edit and View menus, 28 tall, drawn from an `Item` of `panels::menu_bar`, where every menu item is written once (ADR 0512): glyph, or a tick in `accent_soft` for what is on; name; keys or a figure at the right, or a caret that opens a submenu on hover; off, in `text_low` with why under it. A hairline between groups; the menu on `raised` ringed in `line` |
 | `popup_menu`, `context_menu`, `menu_button` | Every menu egui opens, laid out top down and never justified, so a wrapped line keeps its letters' own spacing; `clippy.toml` bans egui's own |
 | `theme_card` | A choice of how the window looks, 140 × 124: a picture of the window in that palette (both halved for System), then a radio, the name and a line under it; chosen, ringed in the accent |
 | `tag_label`, `bullet` | A pill standing in the flow that takes no press, over a group of release notes; one line of prose after a bullet, wrapping under its first word |
@@ -336,7 +336,7 @@ as tall as what it holds; see `docs/decisions/0221`.
 The top bar is the window's own title bar rather than a band under one: it drags the
 window, double-clicks to maximise, and on every platform but macOS draws its own window
 buttons; on macOS the system's are moved onto its centre line. See `docs/decisions/0104`
-and `0217`. The File, Edit and View menus stand at its left end. The chip in the middle of
+and `0217`. The File, Edit and View menus stand at its left end, on macOS in the system's menu bar (ADR 0512). The chip in the middle of
 the window names the machine and the resin, each opening its list, and the layer height
 and exposure, which open the print settings. Left of it, once a printer on the network
 answers, a ring fills with how far the current printer has got, in the colour of what it

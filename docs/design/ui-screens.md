@@ -38,14 +38,14 @@ stripe or a border of its own.
 
 ## Top bar
 
-Left to right: on macOS 72 for the system's buttons, File, Edit, View as quiet text
+Left to right: on macOS 72 for the system's buttons, elsewhere File, Edit, View as quiet text
 buttons; the chip in the middle of the window, staying there as rings come and go, moved only where the ends leave no room; left of it the printer ring (while a printer prints; idle ones are reached from the plate card) and the agents' ring (while an agent has a model in hand); at the right
 the Beta pill, Find (as wide as its word and `⌘K` at its right), the key sheet and the gear as 30
 squares.
 
-On macOS the system's menu under the app's name is AppKit's own, not drawn here (ADR 0444):
-About Encrust · Settings…, Check for Updates… · Services ▸ · Hide Encrust, Hide Others, Show
-All · Quit Encrust.
+On macOS the menus stand in the system's menu bar (ADR 0512), the items below but for: *Encrust*, About Encrust · Settings…, Check for Updates… · Services ▸ · Hide Encrust, Hide Others, Show All · Quit Encrust;
+*View* ends with Enter Full Screen; *Window*, Minimize, Zoom · Bring All to Front, and what AppKit adds; *Help*, Encrust Help (the feature pages) · Keyboard shortcuts · Report a problem….
+Why an item is off is its tooltip, the text at the right of a file or a test print a badge (from macOS 14); under a sheet all but About, Check for Updates, Quit and the system's own rows are off.
 
 A menu of the bar is a `menu_row` list 264 wide on `raised` ringed in `line`, the open title
 on `hover`. Rows 28, glyph column 18, keys right in `text_low`; a hairline between groups; a

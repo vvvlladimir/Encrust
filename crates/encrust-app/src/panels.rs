@@ -8,6 +8,7 @@ mod inspector;
 
 pub(crate) use inspector::merge_supports;
 mod mask_pane;
+pub mod menu_bar;
 mod plate_strip;
 mod plate_summary;
 mod prepare_row;

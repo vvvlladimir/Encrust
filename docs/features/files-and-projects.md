@@ -27,7 +27,8 @@ Part of [what Encrust can do](../features.md).
   file in the window's light or dark colours and can be cleared from the start page or File →
   Open recent.
 - The **File, Edit and View menus** list every action with its keys; one that cannot run says
-  why under itself (Slice to a file with no model, Duplicate with nothing picked).
+  why under itself (Slice to a file with no model, Duplicate with nothing picked). On macOS they
+  are in the system's menu bar, and the reason is the item's tooltip.
 - Start from **Crustling**, the mascot, 30 mm across, downloaded from the project's
   repository on the first click and opened from disk on the next; or from one of **four
   built-in test prints**: detail test, exposure check, surface finish and fit gauge. The

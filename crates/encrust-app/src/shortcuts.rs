@@ -42,6 +42,7 @@ pub fn take(ctx: &egui::Context, raw_input: &mut egui::RawInput) -> Vec<Action> 
             return true;
         }
         match action_of(*key, *modifiers) {
+            Some(action) if keys_are_the_systems(action, *modifiers) => true,
             Some(action) if !typing || matches!(action, Action::Scale(_)) => {
                 fired.push(action);
                 false
@@ -50,6 +51,18 @@ pub fn take(ctx: &egui::Context, raw_input: &mut egui::RawInput) -> Vec<Action> 
         }
     });
     fired
+}
+
+/// Whether System Settings gave the action's menu item other keys, which then replace these.
+/// A key without Command never was the menu's.
+#[cfg(target_os = "macos")]
+fn keys_are_the_systems(action: Action, modifiers: Modifiers) -> bool {
+    modifiers.command && crate::app_menu::is_rekeyed(action)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn keys_are_the_systems(_action: Action, _modifiers: Modifiers) -> bool {
+    false
 }
 
 /// Whether egui answers this key on the control in focus: Enter and Space press it, Esc
