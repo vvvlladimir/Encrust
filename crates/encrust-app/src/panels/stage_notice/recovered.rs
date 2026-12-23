@@ -43,7 +43,7 @@ pub(super) fn recovered(stack: &mut Stack, window: &mut Window) {
         tr!("notice-recover")
     };
     let colors = theme::colors();
-    let NoticeReply { acted, closed } = stack
+    let NoticeReply { acted, closed, .. } = stack
         .card("recovered", |ui| {
             notice_card(
                 ui,

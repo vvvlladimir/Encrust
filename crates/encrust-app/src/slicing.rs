@@ -11,7 +11,9 @@ use core_slicer::{AdaptiveSettings, ONE_SAMPLE, WINDOW_LAYERS};
 use printer_profiles::{Catalogue, EdgeSmoothing, MaterialProfile, PrinterProfile, Renamed};
 
 use crate::i18n::tr;
-use crate::job::{Outcome, SliceJob, SliceRequest, SlicedFormat, models_of, worker_threads};
+use crate::job::{
+    Outcome, SliceJob, SliceRequest, SlicedFormat, free_bytes, models_of, worker_threads,
+};
 use crate::network::Destination;
 use crate::preview::Fold;
 use crate::scene::Scene;
@@ -21,11 +23,13 @@ use core_pipeline::{PanelOverrides, Tolerance, raster_settings};
 mod kept;
 mod plates;
 mod print_settings;
+mod short;
 
 use kept::KeptSlice;
 pub use kept::{SliceInputs, ToSend};
 pub use plates::{NotHere, PlateHands, Queued};
 pub use print_settings::PrintSettings;
+use short::{Asked, HeldBack};
 
 /// Bounds on the layer height field: ten microns is the finest an MSLA panel is worth
 /// slicing in, and above a millimetre no resin cures through.
@@ -82,6 +86,12 @@ pub struct Slicing {
     written: Option<Written>,
     /// What the running job writes from and where it goes, when it writes a file to be sent.
     to_send: Option<ToSend>,
+    /// The plate and file of the running job.
+    asked: Option<Asked>,
+    /// A slice the memory left would not hold, until the user answers it.
+    held_back: Option<HeldBack>,
+    /// Whether the job being started goes on where the memory left would not hold it.
+    despite_memory: bool,
     /// The last file written to be sent of each plate, for the next printer; see `kept`.
     kept: std::collections::HashMap<crate::scene::PlateKey, KeptSlice>,
     /// How many times a printer or resin has been taken into hand this run; see
@@ -128,6 +138,9 @@ impl Default for Slicing {
             job: None,
             written: None,
             to_send: None,
+            asked: None,
+            held_back: None,
+            despite_memory: false,
             kept: std::collections::HashMap::new(),
             chosen: 0,
             queued: Vec::new(),
@@ -468,6 +481,11 @@ impl Slicing {
             .with_context(|| tr!("slicing-no-format", path = output.display().to_string()))?
             .at_revision_of(printer.output);
 
+        self.held_back = None;
+        self.asked = scene.plates().get(plate as usize).map(|plate| Asked {
+            plate: plate.key,
+            output: output.clone(),
+        });
         self.job = Some(SliceJob::spawn(SliceRequest {
             plate: Plate {
                 models,
@@ -484,6 +502,8 @@ impl Slicing {
             },
             output,
             threads: worker_threads(),
+            free_bytes,
+            despite_memory: self.despite_memory,
         }));
         Ok(())
     }
@@ -522,6 +542,11 @@ impl Slicing {
         };
 
         self.job = None;
+        if let Outcome::Short(shortage) = outcome {
+            self.hold_back(shortage);
+            *status = Status::Idle;
+            return false;
+        }
         let to_send = self.to_send.take();
         if let Outcome::Written { path, .. } = &outcome {
             self.written = Some(Written {
@@ -596,6 +621,8 @@ fn report(outcome: Outcome, material: &MaterialProfile) -> Status {
                 clipped = clipped
             ))
         }
+        // Said by a notice of its own, which asks whether to go on.
+        Outcome::Short(_) => Status::Idle,
         Outcome::Cancelled => Status::Info(tr!("slicing-cancelled")),
         Outcome::Failed(message) => Status::Error(message),
     }

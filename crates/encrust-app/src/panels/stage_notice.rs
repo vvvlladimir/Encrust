@@ -1,6 +1,8 @@
 mod jobs;
 mod plain_joints;
+mod ready;
 mod recovered;
+mod short_memory;
 mod tool_jobs;
 
 use egui::{Align2, Id, Rect, RichText, pos2, vec2};
@@ -9,7 +11,7 @@ use crate::i18n::tr;
 use crate::panels::{Window, unreadable_profiles};
 use crate::scene::ObjectId;
 use crate::status::{Change, Status};
-use crate::ui::theme::layout::stage_notice::{COME_IN, FOOT_RISE, GAP};
+use crate::ui::theme::layout::stage_notice::{COME_IN, FOOT_RISE, GAP, HEIGHT};
 use crate::ui::{NoticeReply, icon, message_notice, notice_card, theme, theme::motion};
 
 /// How long a message that is not a failure stays up after it changed, or after the
@@ -31,16 +33,43 @@ pub fn ui(ui: &egui::Ui, window: &mut Window, room: Rect, middle: f32) {
         bottom: room.bottom() - FOOT_RISE,
         jobs: 0,
     };
-    message(&mut stack, &mut window.machine.status, running);
+    let made = crate::files::ready();
+    if !ready::tells(&made, &window.machine.status) {
+        message(&mut stack, &mut window.machine.status, running);
+    }
+    ready::ready(&mut stack, &made);
     unready(&mut stack, window);
     release(&mut stack, window);
     recovered::recovered(&mut stack, window);
     broken(&mut stack, window);
     unreadable(&mut stack, window);
     plain_joints::plain_joints(&mut stack, window);
+    short_memory::short_memory(&mut stack, window);
     jobs::jobs(&mut stack, window);
     let shown = stack.jobs > 0;
-    ctx.data_mut(|data| data.insert_temp(Id::new(JOBS_SHOWN), shown));
+    let height = room.bottom() - stack.bottom;
+    ctx.data_mut(|data| {
+        data.insert_temp(Id::new(JOBS_SHOWN), shown);
+        data.insert_temp(Id::new(STACK_H), height);
+    });
+}
+
+/// The room one notice takes over the stage's foot, points.
+pub const ONE_H: f32 = FOOT_RISE + HEIGHT + GAP;
+
+/// Where egui keeps how high the notices stood on the last frame.
+const STACK_H: &str = "stage-notice-stack-h";
+
+/// The room a card over the stage's foot leaves for the notices: one of them, or as many as
+/// stood there on the last frame.
+pub fn reserved(ctx: &egui::Context) -> f32 {
+    stood(ctx).max(ONE_H)
+}
+
+/// How high the notices stood over the foot on the last frame, nothing with none there.
+pub fn stood(ctx: &egui::Context) -> f32 {
+    let stood = ctx.data(|data| data.get_temp::<f32>(Id::new(STACK_H)));
+    stood.filter(|stood| *stood > FOOT_RISE).unwrap_or(0.0)
 }
 
 /// Where egui keeps whether a job's card stood on the last frame.
@@ -168,6 +197,7 @@ fn broken(stack: &mut Stack, window: &mut Window) {
     let NoticeReply {
         acted: repair,
         closed: keep,
+        ..
     } = shown.inner;
     let held = crate::prepare::holding(window.tools);
     if let (true, Some(why)) = (repair, &held) {

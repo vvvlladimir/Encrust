@@ -2,11 +2,12 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::mpsc::TryRecvError;
 
 use core_volume::Step;
 
 use crate::i18n::tr;
+use crate::job::reports::{Reports, reports};
 
 /// Runs `work` off the thread that draws: on a thread of its own at the desk, and in a
 /// browser on a worker, since the page's thread may never wait; see ADR 0181.
@@ -24,7 +25,7 @@ pub fn spawn(work: impl FnOnce() + Send + 'static) {
 /// ends with is thrown away.
 #[derive(Debug)]
 pub struct Worker<T> {
-    outcome: Receiver<T>,
+    outcome: Reports<T>,
     /// What the run is taken to have ended with when its thread stops without a word.
     lost: fn() -> T,
     stop: Arc<AtomicBool>,
@@ -37,7 +38,7 @@ impl<T: Send + 'static> Worker<T> {
         work: impl FnOnce(&AtomicBool, &core_volume::Progress) -> T + Send + 'static,
         lost: fn() -> T,
     ) -> Self {
-        let (sender, outcome) = mpsc::channel();
+        let (sender, outcome) = reports();
         let stop = Arc::new(AtomicBool::new(false));
         let progress = Arc::new(core_volume::Progress::default());
         let (asked, told) = (Arc::clone(&stop), Arc::clone(&progress));

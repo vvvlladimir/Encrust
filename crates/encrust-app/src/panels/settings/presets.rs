@@ -13,9 +13,8 @@ use crate::panels::Window;
 use crate::panels::settings::{export_profile, forget_profile, report};
 use crate::state::Machine;
 use crate::ui::window_frame::{SIDE_PAD, Table, child, with_footer};
-use crate::ui::{
-    Confirm, confirm_button, describe, icon, is_renaming, quiet_button, rename_box, start_rename,
-};
+use crate::ui::{Confirm, describe, icon, is_renaming, quiet_button, rename_box, start_rename};
+use crate::ui::{bar_button, bar_confirm};
 use crate::workspace::Tool;
 
 const HOLLOW: Table = Table {
@@ -29,6 +28,7 @@ const HOLLOW: Table = Table {
     columns: &[0.0, 0.6, 0.8],
     words: 1,
     lead: 12.0,
+    on_phone: &[(0, 0.0), (1, 0.55), (2, 0.76)],
 };
 
 const DRAIN: Table = Table {
@@ -43,6 +43,7 @@ const DRAIN: Table = Table {
     columns: &[0.0, 0.55, 0.7, 0.85],
     words: 1,
     lead: 12.0,
+    on_phone: &[(0, 0.0), (1, 0.55), (2, 0.76)],
 };
 
 /// What a click on the page asked for, carried out once the page has been drawn.
@@ -196,7 +197,7 @@ fn cells(kind: Kind, entry: &Entry<Preset>) -> Option<Vec<String>> {
 fn actions(ui: &mut Ui, picked: Option<&str>, action: &mut Option<Action>) {
     let some = picked.is_some();
     let owned = |id: &str| id.to_owned();
-    if quiet_button(ui, icon::EXPORT, &tr!("common-export"), false, some).clicked() {
+    if bar_button(ui, icon::EXPORT, &tr!("common-export"), some).clicked() {
         *action = picked.map(owned).map(Action::Export);
     }
     let delete = Confirm {
@@ -206,7 +207,7 @@ fn actions(ui: &mut Ui, picked: Option<&str>, action: &mut Option<Action>) {
         tooltip: &tr!("confirm-cannot-undo"),
         enabled: some,
     };
-    if confirm_button(ui, &delete) {
+    if bar_confirm(ui, &delete) {
         *action = picked.map(owned).map(Action::Delete);
     }
 }

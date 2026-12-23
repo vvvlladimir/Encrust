@@ -53,7 +53,7 @@ impl TransformGizmo {
         self.steps.update_config(GizmoConfig {
             modes,
             orientation: GizmoOrientation::Global,
-            visuals: visuals(STEP_SIZE),
+            visuals: visuals(STEP_SIZE, ui.input(egui::InputState::has_touch_screen)),
             ..seen(viewport, camera, snapping, ui.ctx().pixels_per_point())
         });
 

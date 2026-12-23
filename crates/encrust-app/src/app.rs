@@ -31,6 +31,9 @@ pub struct SlicerApp {
     prefs: Preferences,
     /// The keys this frame asked for, read off the raw input before egui saw it.
     keys: Vec<shortcuts::Action>,
+    fingers: crate::touch::FingerSteps,
+    /// The keys held for a finger on the last frame.
+    holding: egui::Modifiers,
     /// What `encrust-mcp` hands the open window, while it listens.
     #[cfg(not(target_arch = "wasm32"))]
     link: Option<crate::link::Link>,
@@ -49,6 +52,8 @@ impl Default for SlicerApp {
             machine: Machine::default(),
             prefs: Preferences::default(),
             keys: Vec::new(),
+            fingers: crate::touch::FingerSteps::default(),
+            holding: egui::Modifiers::NONE,
             #[cfg(not(target_arch = "wasm32"))]
             link: None,
         }
@@ -64,6 +69,11 @@ impl SlicerApp {
         }
         #[cfg(target_arch = "wasm32")]
         crate::web::hold_context(&cc.egui_ctx);
+        #[cfg(target_arch = "wasm32")]
+        crate::ui::set_hands(crate::ui::Hands {
+            fingers: crate::web::works_by_fingers(),
+            keyboard: false,
+        });
         theme::apply(&cc.egui_ctx);
         // Cmd + and Cmd - are the table's, so the size they set is kept with the preferences.
         cc.egui_ctx
@@ -410,6 +420,10 @@ impl SlicerApp {
         working |= self.land_plugs();
         let (doc, settled) = (&mut self.doc, ctx.input(|input| !input.pointer.any_down()));
         working |= crate::prepare::poll(doc, &mut self.tools, &mut self.machine, settled);
+        // Last, over what each job it ended has said of its own thread.
+        if crate::job::take_lost_thread() {
+            self.machine.status = Status::Error(tr!("web-thread-lost"));
+        }
         working | crate::panels::animate_preview(ctx, &mut self.machine.preview)
     }
 
@@ -457,7 +471,19 @@ impl SlicerApp {
 impl eframe::App for SlicerApp {
     /// The window reads its own keys here, before egui does: see `shortcuts::take`.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            raw_input.safe_area_insets = Some(crate::web::edges::insets(ctx));
+        }
+        crate::touch::hands::learn(&raw_input.events, ctx.text_edit_focused());
         self.keys.extend(shortcuts::take(ctx, raw_input));
+        let now_s = (raw_input.time).unwrap_or_else(|| ctx.input(|input| input.time));
+        let reading = crate::touch::reads_a_tooltip(ctx);
+        if self.fingers.pace(&mut raw_input.events, now_s, reading) {
+            ctx.request_repaint();
+        }
+        self.holding =
+            crate::touch::hands::hold(&mut raw_input.events, self.view.held, self.holding);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
@@ -465,6 +491,7 @@ impl eframe::App for SlicerApp {
         crate::i18n::choose(self.machine.general.language);
         crate::ui::theme::motion::reduce(ui.ctx(), self.machine.general.reduce_motion);
         crate::interface_scale::apply(ui.ctx(), self.machine.general.interface_scale_percent);
+        crate::touch::widen_reach(ui.ctx());
         #[cfg(target_os = "macos")]
         if !ui.input(|input| input.viewport().fullscreen.unwrap_or(false)) {
             crate::traffic_lights::centre(frame, crate::ui::theme::TOP_BAR_H);
@@ -533,6 +560,10 @@ impl eframe::App for SlicerApp {
 #[cfg(test)]
 mod agents_ring;
 #[cfg(test)]
+mod narrow_window;
+#[cfg(test)]
+mod phone_window;
+#[cfg(test)]
 mod plate_card;
 #[cfg(test)]
 mod recipe_page;
@@ -549,6 +580,8 @@ mod stack;
 mod states;
 #[cfg(test)]
 mod support_picking;
+#[cfg(test)]
+mod touch_window;
 
 #[cfg(test)]
 mod tests;

@@ -276,3 +276,53 @@ fn a_plate_its_own_printer_cannot_read_holds_every_plate_back_before_any_is_cut(
         "plate 2 is named: {status:?}"
     );
 }
+
+/// A run over both plates into `name`, its first held back for want of memory.
+fn held_back_run(name: &str) -> (Scene, Slicing, Status) {
+    let (scene, mut slicing) = (two_plates(), slicing());
+    slicing.follow(&plate(&scene, 0));
+    let output = std::env::temp_dir().join(format!("encrust-{}-{name}.goo", std::process::id()));
+    let mut status = Status::Idle;
+    slicing.start_all(&scene, &output, None, &mut status);
+    slicing.job.take().expect("the first plate is being cut");
+    slicing.hold_back(core_engine::Shortage {
+        needs_bytes: 900 << 20,
+        free_bytes: 500 << 20,
+    });
+    (scene, slicing, status)
+}
+
+#[test]
+fn a_run_held_back_goes_on_from_the_same_plate_when_asked_all_the_same() {
+    let (scene, mut slicing, mut status) = held_back_run("held-on");
+    let held = slicing.held_back().expect("it waits for an answer");
+    let figures = held.figures();
+    assert!(
+        figures.contains("900") && figures.contains("500"),
+        "{figures}"
+    );
+    assert!(slicing.queued.is_empty(), "the rest waits with it");
+
+    slicing.slice_anyway(&scene, &mut status);
+    assert!(slicing.job.take().is_some(), "{status:?}");
+    assert!(slicing.held_back().is_none());
+    let left: Vec<u32> = slicing.queued.iter().map(|queued| queued.plate).collect();
+    assert_eq!(left, [1], "the second plate follows the first");
+}
+
+#[test]
+fn a_run_held_back_and_put_away_cuts_nothing_more() {
+    let (scene, mut slicing, mut status) = held_back_run("held-off");
+    slicing.put_held_back_away();
+    slicing.slice_anyway(&scene, &mut status);
+    assert!(slicing.job.is_none() && slicing.queued.is_empty());
+}
+
+#[test]
+fn a_new_slice_takes_the_place_of_one_held_back() {
+    let (scene, mut slicing, _) = held_back_run("held-over");
+    let output = std::env::temp_dir().join(format!("encrust-{}-over.goo", std::process::id()));
+    slicing.start(&scene, 0, output).expect("the plate is cut");
+    assert!(slicing.held_back().is_none());
+    assert!(slicing.queued.is_empty(), "the old run does not follow it");
+}

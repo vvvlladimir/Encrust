@@ -3,12 +3,13 @@
 //! own and answers once; see `docs/decisions/0263`.
 
 use std::collections::BTreeMap;
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::mpsc::TryRecvError;
 
 use printer_link::{Command, State, Task, Wire};
 
 use super::Trouble;
 use crate::i18n::tr;
+use crate::job::{Reports, reports};
 
 /// How many remembered prints are listed under a printer.
 const HISTORY_COUNT: usize = 8;
@@ -89,14 +90,14 @@ pub struct Extras {
 pub(super) struct Out {
     pub(super) key: String,
     errand: Errand,
-    answer: Receiver<Result<Heard, Trouble>>,
+    answer: Reports<Result<Heard, Trouble>>,
 }
 
 impl Out {
     /// Sends `errand` to the printer at the end of `wire`. `state` is what it said last,
     /// which names the print under way.
     pub(super) fn send(key: String, wire: Wire, state: State, errand: Errand) -> Self {
-        let (sender, answer) = mpsc::channel();
+        let (sender, answer) = reports();
         let asked = errand.clone();
         crate::job::spawn(move || {
             let _ = sender.send(run(&wire, &state, asked).map_err(Trouble::of));
@@ -219,7 +220,7 @@ mod tests {
 
     #[test]
     fn a_failed_picture_is_kept_as_missing_and_holds_no_button() {
-        let (sender, answer) = mpsc::channel();
+        let (sender, answer) = reports();
         let out = Out {
             key: "sdcp:aa".to_owned(),
             errand: Errand::Picture {
@@ -250,7 +251,7 @@ mod tests {
 
     #[test]
     fn a_refused_command_is_kept_as_the_printers_trouble() {
-        let (sender, answer) = mpsc::channel();
+        let (sender, answer) = reports();
         let out = Out {
             key: "sdcp:aa".to_owned(),
             errand: Errand::Control(Command::Pause),
@@ -275,7 +276,7 @@ mod tests {
     /// A thread that panicked drops its sender without a word.
     #[test]
     fn an_errand_whose_thread_died_gives_the_buttons_back() {
-        let (sender, answer) = mpsc::channel::<Result<Heard, Trouble>>();
+        let (sender, answer) = reports::<Result<Heard, Trouble>>();
         let out = Out {
             key: "sdcp:aa".to_owned(),
             errand: Errand::Control(Command::Stop),
@@ -294,7 +295,7 @@ mod tests {
     /// Reading the prints runs while the sheet first opens, beside a print under way.
     #[test]
     fn reading_the_prints_leaves_pause_and_stop_in_reach() {
-        let (sender, answer) = mpsc::channel();
+        let (sender, answer) = reports();
         let out = Out {
             key: "sdcp:aa".to_owned(),
             errand: Errand::History,

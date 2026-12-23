@@ -13,6 +13,7 @@ another**, that is an ADR and belongs in `docs/decisions/`.
 |---|---|
 | [mesh-repair.md](mesh-repair.md) | Welding, topology diagnostics, orientation |
 | [slicing.md](slicing.md) | Plane intersection, degenerate cases, contour stitching |
+| [slice-memory.md](slice-memory.md) | What a run holds at its peak, and how it is told beforehand |
 | [rasterisation.md](rasterisation.md) | Pixel mapping, fill rule, coverage anti-aliasing |
 | [viewport.md](viewport.md) | Plate coordinates, orbit camera, the wgpu frame, vertex layouts |
 | [viewport-levels.md](viewport-levels.md) | Lighter levels of a heavy model, what the card affords, a level going up |
@@ -21,6 +22,7 @@ another**, that is an ADR and belongs in `docs/decisions/`.
 | [profiles.md](profiles.md) | The profile catalogue, the user directory, and one resin retuned per printer |
 | [ui-design-system.md](ui-design-system.md) | The Encrust tokens, motion, the widget set, its states and glyphs |
 | [ui-standards.md](ui-standards.md) | How every panel is built: text, units, undo, what is remembered |
+| [touch-bar.md](touch-bar.md) | What stands in place of the hint bar under fingers |
 | [ui-screens.md](ui-screens.md) | Where every part of every screen stands, and how big it is |
 | [distance-queries.md](distance-queries.md) | The nearest point on a mesh, and the winding number that signs it |
 | [surface-path.md](surface-path.md) | The shortest walk over a surface between two of its points |

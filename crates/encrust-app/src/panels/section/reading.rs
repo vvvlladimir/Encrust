@@ -89,8 +89,8 @@ impl Reading {
     }
 
     /// The readout of the layer the cut stands at, and its height. Answers with the layer
-    /// typed, on Enter.
-    pub(super) fn show(&self, ui: &mut egui::Ui) -> Option<usize> {
+    /// typed, on Enter. `brief` leaves the box alone.
+    pub(super) fn show(&self, ui: &mut egui::Ui, brief: bool) -> Option<usize> {
         let words = ReadoutWords {
             of: tr!("section-of", count = self.layers),
             height: mm(self.height_mm),
@@ -105,7 +105,7 @@ impl Reading {
             none_hover: tr!("section-no-layers-yet"),
         };
         let layer = self.at.map(|_| self.layer);
-        layer_readout(ui, layer, &words)
+        layer_readout(ui, layer, &words, brief)
     }
 }
 

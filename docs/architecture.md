@@ -55,11 +55,11 @@ What the masks cure is read off them as they are written, in the rasteriser's pa
 map: `core-analysis` measures each layer's runs — area, pieces, the pull on the film — and
 folds the volume the header, the weight and the price are taken from (ADR 0163).
 
-A written file is the end of the pipeline. Sending it to a printer starts from the path
-alone: `net-sdcp` and `net-prusalink` take it and nothing else (ADR 0136), and the window
-chooses between a file and a printer on the one button that writes (ADR 0138). The two
+A written file is the end of the pipeline. Sending it to a printer starts from the
+file alone: `net-sdcp` and `net-prusalink` take its path, or in a page `net-sdcp` its bytes,
+and nothing else (ADR 0136, 0515), and the window chooses between a file and a printer on the one button that writes (ADR 0138). The two
 protocols meet in `printer-link`, an enum over what a destination can be that the window and
-`encrust printer` both call; a browser downloads the file instead (ADR 0182).
+`encrust printer` both call; a page reaches a version 3 board alone (ADR 0515).
 
 ## What each crate owns
 
@@ -86,7 +86,7 @@ that bind it are in `.claude/rules/architecture.md`.
 | `core-samples` | `TestPrint` — detail, exposure, surface and fit — each built in code with the mark raised on it (ADR 0461) |
 | `core-format` | What every sliced file shares: `PrintJob` with its `ExposurePlan`, `SlicedFileWriter`, `LayerSink`, `FormatError`, the PNG and RLE7 codecs, the Chitu containers' common blocks, `Crc32`, and the bounds every reader puts a header through (ADR 0010, 0168, 0171) |
 | `core-pipeline` | The write stage every front end shares (ADR 0127): `SlicedFormat` picked by extension, `write_to`/`write` streaming a stack into a sink, `measure` without writing, `convert` between containers, `Observer` for progress and stop, `PipelineError` (ADR 0175, 0180) |
-| `core-engine` | The plate every front end runs (ADR 0174): `Model`/`Plate`, `bake` and `Run` writing or measuring it; the autopilot's decisions — `needs_repair`, `hollowing`, `stand_under`, `strengthen` (ADR 0402) and `firm_up`, grown trees checked as springs (ADR 0469); drains (`suggest_drains`, `trapped_in`); Check's fixes (`island_floors`, `lever_holds`, `cup_vents`); `orient_for_print` proving poses, with `KeepClear`; `export_models`, the plate as a model file holds it (ADR 0484); `ShownAt`; `open_plate`, `file_stem`; `drift_of`, how a resin opens a joint's fit; and `project`, the `.encrust` manifest with `ObjectId`s, `insert` and each piece's `PieceRole`s (ADR 0191, 0456, 0483) |
+| `core-engine` | The plate every front end runs (ADR 0174): `Model`/`Plate`, `bake` and `Run` writing or measuring it, told beforehand what it holds in memory (`Run::fit`, ADR 0516); the autopilot's decisions — `needs_repair`, `hollowing`, `stand_under`, `strengthen` (ADR 0402) and `firm_up`, grown trees checked as springs (ADR 0469); drains (`suggest_drains`, `trapped_in`); Check's fixes (`island_floors`, `lever_holds`, `cup_vents`); `orient_for_print` proving poses, with `KeepClear`; `export_models`, the plate as a model file holds it (ADR 0484); `ShownAt`; `open_plate`, `file_stem`; `drift_of`, how a resin opens a joint's fit; and `project`, the `.encrust` manifest with `ObjectId`s, `insert` and each piece's `PieceRole`s (ADR 0191, 0456, 0483) |
 | `core-edit` | `Edit`, one action on a plate naming its object by `ObjectId` and its points in plate mm, and `defaults`, the numbers taken where none is typed (ADR 0456) |
 | `core-document` | `Document`, the plate as `.encrust` holds it, and `apply`, the one way an `Edit` is carried out, into `Applied` or `ApplyError`; the cut (`cut`, `pieces`) and the cut into parts (`found_loops`, `loops_of`), `Body` and Arrange's `Standing`, which the window and the command line both run (ADR 0456); the placing edits over a `PlacingPlate` and plug laying over a `PlugsPlate`, each implemented by the document and the window's scene (ADR 0489, 0490) |
 | `core-recipe` | Recipes: `Recipe` of `Step`s read from TOML, `validate`d into a `Plan`, `measure`d into `Metrics`, each step's `Decision` by `decide`, a plate step as `Edit`s by `edits_of`; `built_in` with `prepare`, `library`/`find`, `RecipeError` (ADR 0403, 0405) |
@@ -99,9 +99,9 @@ that bind it are in `.claude/rules/architecture.md`.
 | `format-svgx` | `SvgxWriter`, `SvgxReader`: a binary header, two bitmap previews and an SVG document whose layers are polygons traced out of the mask (ADR 0169) |
 | `format-cws` | `CwsWriter`, `CwsReader`, `claims`: a zip of eight-bit PNGs, one `slice.conf` and the gcode program that runs them (ADR 0170) |
 | `format-ctb-encrypted` | `CtbEncryptedWriter`, `CtbEncryptedReader`, `claims`: the encrypted `.ctb`, its settings enciphered under the one key the container has and signed (ADR 0298) |
-| `net-sdcp` | `Printer` over SDCP: `discover`/`probe` over UDP, `Control` over a WebSocket or MQTT — pause, resume, stop, history, camera — `upload`, `picture`, `SdcpError` (ADR 0154, 0155, 0263) |
+| `net-sdcp` | `Printer` over SDCP: `discover`/`probe` over UDP, `introduce` over the socket, `Control` over a WebSocket or MQTT — pause, resume, stop, history, camera — `upload`, `push` from anything that reads, `picture`, `SdcpError`; in a browser on the page's own socket and `fetch` (ADR 0154, 0155, 0263, 0515) |
 | `net-prusalink` | `Link` over PrusaLink: `probe`, `upload`, `start_print`, `status`, `job` with pause, resume and stop, `picture`, `PrusaLinkError` (ADR 0152, 0263) |
-| `printer-link` | `Wire` over a board or a Prusa machine, `upload` with the board's pre-flight, `start_print`, `state` into one `State`, `watch` reporting it every period, `control` by `Command`, `history`, `picture` and `camera`, `scan` of both into `Found`, `SendError` (ADR 0182, 0262, 0263) |
+| `printer-link` | `Wire` over a board or a Prusa machine, `upload` and `upload_contents` with the board's pre-flight, `start_print`, `state` into one `State`, `watch` reporting it every period, `control` by `Command`, `history`, `picture` and `camera`, `scan` of both into `Found`, `SendError` (ADR 0182, 0262, 0263) |
 | `encrust-cli` | `encrust` binary, a subcommand per module in `commands/` (ADR 0176): the run — `stage` onto a `core_document::Document`, each shaping flag an `Edit` (ADR 0458), `recipe` and `--prepare`, `pipeline` into a file or a PNG stack — and `estimate`, `render`, `export`, `measure`, `convert`, `printer`, `profiles`, `recipes`, `test-print`, `diagnose`, `batch`, `config`, `completions`; `serve` and its `Steps`, what one run made kept by its hash for the next (ADR 0465); the benches `hollow-lab`, `joint-lab`, `orient-lab`, `support-lab` and `agent-lab` (ADR 0455, 0460). Its flags: `docs/cli/labs.md` |
 | `encrust-web` | The window's browser front end (ADR 0181): `start`, the window on a canvas, and `www/`, the page and its service worker (ADR 0183) |
 | `encrust-mcp` | `encrust-mcp` binary, the MCP server over stdio a chat client starts (ADR 0455): `Server` and its tools, `Jobs` of numbered `Revision`s, each a `Recipe` turned into `encrust` flags and kept with its check; `Cli` running each call in one `encrust serve` (ADR 0465); `Trace`; `Window`, handing the open window revisions and `Edit`s (ADR 0456); `Presence`, how the window lists it (ADR 0462) |
@@ -157,8 +157,8 @@ format-anycubic ──> core-format, core-raster, serde_json, zip
 format-sl1, format-gcode-zip, format-cws ──> core-format, core-raster, zip
 format-ctb-encrypted ──> core-format, core-raster, aes, cbc, sha2
 format-svgx ──> core-format, core-raster, core-slicer, glam
-printer-link ──> net-sdcp, net-prusalink, serde
-net-sdcp ──> (nothing in this workspace; tungstenite, ureq, md-5, serde, if-addrs)
+printer-link ──> net-sdcp, net-prusalink, serde, web-time
+net-sdcp ──> (nothing in this workspace; tungstenite, ureq, md-5, serde, web-time, if-addrs; in a browser web-sys, js-sys, wasm-bindgen, wasm-bindgen-futures)
 net-prusalink ──> (nothing in this workspace; ureq, md-5, serde)
 core-format ──> core-raster, core-slicer, printer-profiles, core-thumbnail, png, zip
 core-thumbnail ──> core-geometry
@@ -194,8 +194,8 @@ whose container is someone else's may take that container's crate with it, as th
 formats take `zip` (ADR 0148). `core-mesh-io` takes `zip` for the same container: it reads 3MF
 through it with `quick-xml`, refusing one whose directory claims a part larger than memory
 before reading any (ADR 0171, 0395). A new printer network protocol is a new `net-*` crate,
-taking the path of a file that is already written and depending on nothing in the workspace at
-all — not even on another `net-*` crate (ADR 0136). Where two of them have something in common,
+taking a file that is already written, by its path or in a page its bytes, and depending on nothing in the workspace at
+all — not even on another `net-*` crate (ADR 0136, 0515). Where two of them have something in common,
 it is settled in `printer-link` above them by an enum over destinations, not by a crate under
 them (ADR 0182).
 
@@ -244,7 +244,7 @@ them (ADR 0182).
   command line and a browser can open a project without a window (ADR 0174).
 - No core crate renders through a GPU; `core-thumbnail` is CPU-only (ADR 0048).
 - `net-sdcp` and `net-prusalink` sit beside the `format-*` crates and depend on nothing in
-  the workspace: each is handed the path of a file that is already written. One protocol is
+  the workspace: each is handed a file that is already written, by its path or in a page its bytes. One protocol is
   one crate, with no shared crate and no sideways edge between them (ADR 0136), and both
   block rather than bringing an async runtime into a synchronous workspace (ADR 0137). What
   the two have in common is settled in `printer-link`, above both and under both binaries,

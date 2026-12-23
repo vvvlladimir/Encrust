@@ -24,6 +24,8 @@ pub(super) struct Quick {
     cut_for: Option<u64>,
     measured: Option<(MeasureKey, Measured)>,
     measuring: Option<(MeasureKey, MeasureJob)>,
+    /// The check that failed last, not started again until something it reads changes.
+    failed: Option<MeasureKey>,
 }
 
 impl Preview {
@@ -70,7 +72,8 @@ impl Preview {
             return;
         };
         let known = |held: Option<MeasureKey>| held == Some(key);
-        if known(self.quick.measured.as_ref().map(|(key, _)| *key))
+        if known(self.quick.failed)
+            || known(self.quick.measured.as_ref().map(|(key, _)| *key))
             || known(self.quick.measuring.as_ref().map(|(key, _)| *key))
         {
             return;
@@ -106,8 +109,9 @@ impl Preview {
         let key = *key;
         self.quick.measuring = None;
         // A quick check that fails says nothing: the full one, once Check is open, says why.
-        if let MeasureOutcome::Measured(measured) = outcome {
-            self.quick.measured = Some((key, *measured));
+        match outcome {
+            MeasureOutcome::Measured(measured) => self.quick.measured = Some((key, *measured)),
+            MeasureOutcome::Failed(_) => self.quick.failed = Some(key),
         }
         false
     }

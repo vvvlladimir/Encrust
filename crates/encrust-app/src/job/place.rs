@@ -1,6 +1,6 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::mpsc::TryRecvError;
 
 use core_engine::{NeedsAsked, needs_on, plan_of};
 use core_geometry::Region;
@@ -10,6 +10,7 @@ use printer_profiles::SupportProfile;
 
 use crate::i18n::tr;
 use crate::job::pipeline::{slice_mesh, thread_pool, worker_threads};
+use crate::job::reports::{Reports, reports};
 use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::supports::Sizing;
 
@@ -83,7 +84,7 @@ enum Report {
 /// too much for a frame; see `docs/decisions/0029`.
 #[derive(Debug)]
 pub struct SupportJob {
-    reports: Receiver<Report>,
+    reports: Reports<Report>,
     cancel: Arc<AtomicBool>,
     /// `None` until the first layer is reported: the stack of the first model is cut
     /// before anything is placed, which is work no share can be taken of.
@@ -94,7 +95,7 @@ impl SupportJob {
     /// Starts the run. The thread is detached: it ends on its own, and dropping the
     /// handle cancels it.
     pub fn spawn(request: SupportRequest) -> Self {
-        let (sender, reports) = mpsc::channel();
+        let (sender, reports) = reports();
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = Arc::clone(&cancel);
 

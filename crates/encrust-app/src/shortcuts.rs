@@ -136,8 +136,11 @@ pub fn chords(action: Action) -> Vec<KeyboardShortcut> {
     keymap::read(|keymap| keymap.chords(action))
 }
 
-/// What the keys of an action read as, or nothing if it has none.
+/// What the keys of an action read as, or nothing if it has none or there are none to press.
 pub fn text(action: Action) -> String {
+    if !crate::ui::has_keys() {
+        return String::new();
+    }
     chords(action).first().map(chord_text).unwrap_or_default()
 }
 

@@ -61,8 +61,8 @@ fn themes(ui: &mut Ui, choice: &mut Appearance) {
             tr!("general-appearance-dark-sub"),
         ),
     ];
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = CARD_GAP;
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(CARD_GAP, CARD_GAP);
         for (value, look, name, sub) in &cards {
             if theme_card(ui, *look, name, sub, *choice == *value).clicked() {
                 *choice = *value;

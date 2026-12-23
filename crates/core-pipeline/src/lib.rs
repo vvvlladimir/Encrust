@@ -18,4 +18,4 @@ pub use format::{
 };
 pub use panel::{FileLayout, PanelOverrides, file_layout, raster_settings};
 pub use read::{Opened, SLICED_EXTENSIONS, open, open_file, reads_sliced_file};
-pub use write::{Observer, Writing, Written, measure, write, write_to};
+pub use write::{MEASURE_LEAST_HELD, Observer, Writing, Written, measure, write, write_to};

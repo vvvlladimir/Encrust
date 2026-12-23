@@ -12,6 +12,12 @@ Part of [what Encrust can do](../features.md).
 - **Zoom to the cursor:** the wheel zooms in towards the model or the plate under the cursor,
   so a small model beside a large one is reached without panning; over empty space it zooms
   on the middle of the view. Zooming out keeps the centre of rotation where it is.
+- **By touch**, in a browser on a tablet or a phone and on a touch screen: one finger turns the
+  view, two slide it, and spreading them zooms in towards what lies between them. A tap picks a
+  model and a double tap frames the plate. The handles are dragged with one finger and are drawn
+  thicker once a finger has touched the window; how far you have moved or turned the model, or
+  why a support may not stand there, is written over your finger. In the layer view two fingers slide the picture
+  and zoom it.
 - **See through models** (x-ray) to find cavities and trapped resin.
 - **Supports whole, tips only, or contacts and direction:** one button in the view tools, or
   the View menu. Tips only draws each support's head, and a small pillar whole; contacts

@@ -10,6 +10,9 @@ pub enum SendError {
     #[error(transparent)]
     Prusa(#[from] PrusaLinkError),
 
+    #[error("{printer} takes a file only from the desktop app or the command line")]
+    NeedsAPath { printer: String },
+
     #[error("{printer} is not printing anything")]
     Idle { printer: String },
 }
@@ -29,7 +32,7 @@ impl SendError {
         match self {
             Self::Sdcp(error) => error.is_unreachable(),
             Self::Prusa(error) => error.is_unreachable(),
-            Self::Idle { .. } => false,
+            Self::Idle { .. } | Self::NeedsAPath { .. } => false,
         }
     }
 }

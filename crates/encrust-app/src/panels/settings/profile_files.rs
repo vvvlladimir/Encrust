@@ -9,6 +9,7 @@ use crate::panels::Window;
 use crate::settings::{Node, Tab};
 use crate::state::Machine;
 use crate::status::Status;
+use crate::ui::window_frame::Pane;
 
 /// Asks for a profile's file and takes it in. A browser answers on a later frame, through
 /// [`import_profile`].
@@ -38,6 +39,7 @@ pub fn import_profile(window: &mut Window, kind: Kind, file: &Handed) {
     match (kind, printer) {
         (Kind::Printer, _) => {
             settings.library = None;
+            settings.pane = Pane::Page;
             settings.pick(catalogue, Node::Printer(id.clone()));
             machines::fill_empty_plate(window, &id);
         }

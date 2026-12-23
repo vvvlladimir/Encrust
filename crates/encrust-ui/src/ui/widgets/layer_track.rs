@@ -58,7 +58,8 @@ pub fn paint_layer_track(
     let round = theme::R_PILL;
 
     if let Some((marks, along)) = marks {
-        marks.paint_profile(painter, *along, rule);
+        let half = PROFILE_HALF_W.min(rect.width() / 2.0);
+        marks.paint_profile(painter, *along, rule, half);
     }
     painter.rect_filled(rule, round, colors.active);
     // With nothing to cut through the rule stands alone: a scale would measure nothing.
@@ -113,8 +114,15 @@ pub struct LayerMark {
 }
 
 impl LayerMarks {
-    /// One filled outline, centred on the rule, running smoothly over the rows' peaks.
-    pub fn paint_profile(&self, painter: &egui::Painter, span: egui::Rangef, rule: Rect) {
+    /// One filled outline, centred on the rule, running smoothly over the rows' peaks, the
+    /// widest `most` either side.
+    pub fn paint_profile(
+        &self,
+        painter: &egui::Painter,
+        span: egui::Rangef,
+        rule: Rect,
+        most: f32,
+    ) {
         let fill = theme::colors().text_low.gamma_multiply(PROFILE_ALPHA);
         let rows = self.widths.len() as f32;
         let x = rule.center().x;
@@ -123,7 +131,7 @@ impl LayerMarks {
         for (row, width) in outline(&self.widths, reach).iter().enumerate() {
             let y = up(span, (row as f32 + 0.5) / rows);
             let half = if *width > 0.0 {
-                RULE_W / 2.0 + width * (PROFILE_HALF_W - RULE_W / 2.0)
+                RULE_W / 2.0 + width * (most - RULE_W / 2.0)
             } else {
                 0.0
             };

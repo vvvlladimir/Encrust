@@ -103,8 +103,8 @@ cut-tilt = Tilt about { $axis }
 cut-tilt-note = Turns the plane about the point where the axis passes through it. At zero in both, the plane is square to the axis.
 cut-through = Through three points
 cut-through-picking = { $left ->
-    [one] Click one more point
-   *[other] Click { $left } more points
+    [one] Pick one more point
+   *[other] Pick { $left } more points
 }
 cut-afterwards = Afterwards
 cut-lay-flat = Lay the halves flat
@@ -154,6 +154,7 @@ cut-joint-flip = On the upper half
 cut-joint-flip-note = What stands on the lower half stands on the upper one instead. Across a line, the upper half is the part.
 cut-place-by-hand = Place by hand
 cut-place-by-hand-note = Click the seam to add a fixing, drag one to move it, click one with Alt to remove it. A red one does not fit where it is and is left out.
+cut-place-by-hand-note-touch = Tap the seam to add a fixing, and drag one to move it. To remove one, turn on Remove above the model and tap it. A red one does not fit where it is and is left out.
 # $lengths is one length, or several apart by a dot, each with its unit.
 cut-rod-length =
     { $count ->
@@ -186,7 +187,7 @@ cut-cutting = Cutting the model
 cut-cancelled = Cutting cancelled
 cut-parts = Parts
 cut-parts-mark = Mark a part
-cut-parts-click = Click the part on the model
+cut-parts-click = Pick the part on the model
 cut-parts-unmark = Clear the mark
 cut-parts-mark-note = With a part marked, Split cuts it off flat where it narrows into the rest of the model, and leaves the rest of the surface as it was.
 cut-parts-smallest = Smallest part
@@ -365,7 +366,7 @@ cut-line = Line
 
 ## panels/inspector/cut/line.rs
 
-cut-line-empty = Click the model to put the first point down.
+cut-line-empty = Press on the model to put the first point down.
 cut-line-points = Points
 cut-line-shape = Shape
 cut-line-open = Open
@@ -376,7 +377,7 @@ cut-line-clear = Clear the line
 cut-snap-corner = Corner
 cut-snap-edge = Edge
 cut-snap-free = Free
-cut-snap-note = What a click puts a point on: the nearest corner or edge where the surface turns, or exactly where it lands.
+cut-snap-note = Where a point goes: the nearest corner or edge where the surface turns, or exactly where you put it.
 # A closed line either cuts across a surface spanned over it, or straight through the model.
 cut-line-film = Across
 cut-line-through = Through
@@ -412,6 +413,7 @@ cut-parts-too-big-which =
 cut-parts-merge = Merge the selected parts
 cut-parts-brush = Paint by hand
 cut-parts-brush-note = A stroke paints with the part selected in the list, or with the part it starts on. With Alt it gives that part's faces to the parts next to it.
+cut-parts-brush-note-touch = A stroke paints with the part selected in the list, or with the part it starts on. Turn on Give above the model, and a stroke gives that part's faces to the parts next to it.
 cut-parts-plain = Other ways to split
 cut-parts-finding = Finding the cuts…
 cut-parts-cuts = Cuts
@@ -580,6 +582,7 @@ supports-placing-block = Block
 supports-placing-erase = Erase
 supports-nothing-visible = Nothing visible on the plate to hold up.
 supports-pick-a-model = Pick a model to grow its supports. Cmd-click adds another model.
+supports-pick-a-model-touch = Pick a model to grow its supports.
 # Beside the cursor while a carried support is refused: what stops it standing there.
 supports-refused-collides = Touches the model
 supports-refused-leans = Leans too far
@@ -755,7 +758,7 @@ supports-clear-preset =
         [one] Remove its { $count } support
        *[other] Remove its { $count } supports
     }
-bin-click-again = Click again to remove
+bin-click-again = Press again to remove
 
 ## panels/settings.rs
 
@@ -1017,6 +1020,10 @@ condition-insert = Insert a value
 ## ui/widgets/layout.rs
 
 dialog-close = Close  Esc
+# The same tooltip where there is no Esc key.
+dialog-close-touch = Close
+# Tooltip of the arrow in the title row of the Settings, Machine and resin and Keyboard shortcuts windows on a phone: one step back, out of an open form or brand, or to the window's list.
+dialog-back = Back
 
 ## ui/widgets/list.rs
 
@@ -1029,6 +1036,12 @@ list-show = Show in the view
 colour-swatch = { $name } { $hex }
 colour-opacity = Opacity { $percent }%
 
+## ui/widgets/touch_bar.rs
+
+# One line of the list behind the touch bar's question mark. $gesture is `hint-tap` or `hint-drag`,
+# $what one of the `hint-*` texts, a thing or a verb: "Tap: two points", "Drag: erase".
+touch-gesture = { $gesture }: { $what }
+
 ## panels/inspector/measure.rs
 
 measure-reading = Reading
@@ -1040,9 +1053,9 @@ measure-snap-to = Snap to
 measure-snap-corner = Corner
 measure-snap-edge = Edge
 measure-snap-free = Free
-measure-snap-corner-note = The nearest corner where the surface turns catches a click.
-measure-snap-edge-note = The nearest edge where the surface turns catches a click.
-measure-snap-free-note = Exactly where the click lands.
+measure-snap-corner-note = A point goes to the nearest corner where the surface turns.
+measure-snap-edge-note = A point goes to the nearest edge where the surface turns.
+measure-snap-free-note = A point stays exactly where you put it.
 measure-show-axes = Show dX, dY, dZ in the view
 measure-along-surface = Measure along the surface
 # A reading's label: the length of the shortest way between the points over the model.
@@ -1052,11 +1065,11 @@ measure-walk-apart = The points are not on one model, so no surface joins them.
 measure-walk-unreachable = The points are on separate shells of the model, so no surface joins them.
 measure-walk-stopped = Cancelled before the way along the surface was found.
 measure-walk-failed = No way along the surface was found: { $why }.
-measure-second-point = Click the second point.
-measure-two-points = Click two points on a model.
+measure-second-point = Pick the second point.
+measure-two-points = Pick two points on a model.
 measure-distance = Distance
-measure-second-face = Click the second flat face.
-measure-two-faces = Click two flat faces on a model.
+measure-second-face = Pick the second flat face.
+measure-two-faces = Pick two flat faces on a model.
 measure-gap = Gap
 measure-angle = Angle
 measure-between-centres = Between centres
@@ -1071,6 +1084,7 @@ hollow-keep-thin = Keep thin parts solid
 hollow-keep-thin-note = Where the model is thinner than this, it stays solid, so thin parts such as fingers and blades are not hollowed.
 hollow-thinner-than = Thinner than
 hollow-keep-solid-clicks = Click the model to keep its wall solid there, shift-click to run a rod on from the last blocker, alt-click a blocker to take it away.
+hollow-keep-solid-clicks-touch = Tap the model to keep its wall solid there. Turn on Rod above the model, and a tap runs a rod on from the last blocker; turn on Remove, and a tap on a blocker takes it away.
 hollow-drainage = Drainage
 hollow-looking = Looking for trapped resin
 hollow-drains = The resin can get out of every cavity on the plate.
@@ -1216,7 +1230,7 @@ text-flat = Flat
 text-follow = Follow the surface
 text-shape-note = The letters stand the depth out of the face or into it, measured from the face where you click, and follow it no further than that depth; on a curved face they stay flat.
 text-follow-note = Every letter is bent onto the face under it and stands the depth out of it or into it all over, however the face curves.
-text-click-note = Click the model to place the text.
+text-click-note = Press on the model to place the text.
 text-stamping = Stamping the text
 text-cancelled = Lettering cancelled
 text-nothing-under = there is no model there to write on
@@ -1237,6 +1251,7 @@ boolean-operation = Operation
 boolean-models = Models
 boolean-none-picked = Nothing picked yet.
 boolean-models-note = In the order they were picked. Click a model to pick it, and Shift or Cmd click to add the next.
+boolean-models-note-touch = In the order they were picked. Turn on Several above the model, then tap each model you want to combine.
 boolean-role-kept = kept
 boolean-role-taken-out = taken out
 boolean-role-joined = joined
@@ -1256,6 +1271,7 @@ boolean-combine =
 boolean-combining = Combining the models
 boolean-cancelled = Combining cancelled
 boolean-pick-two = Pick two or more models on the plate to combine, holding Shift or Cmd.
+boolean-pick-two-touch = Turn on Several above the model, then tap two or more models to combine.
 boolean-not-solid = the model is not a closed solid, so it cannot be cut exactly; repair it first
 boolean-nothing-left = the models combined leave nothing behind
 boolean-failed = the models could not be combined: { $reason }
@@ -1317,6 +1333,10 @@ chip-layers = { $layer } µm · { $exposure } s
 chip-settings = { $tool }, { $summary }
 find-button = Find
 find-tooltip = Find a tool, an action or a model
+# Tooltip of the button on a phone's top bar that opens the File, Edit and View menus.
+bar-menu = Menu
+# Tooltip of the "⋯" button on a phone's top bar: Redo, Find, Settings, Report a problem.
+bar-more = More
 bar-source = Source
 bar-source-tooltip = Encrust is free software under the AGPL-3.0; this is the code it runs
 bar-close = Close
@@ -1950,7 +1970,7 @@ printer-display = Display
 printer-build-volume = Build volume
 printer-output = Output
 printer-firmware = Firmware
-printer-browser-sends-nothing = A browser cannot reach a printer on your network. What is sliced downloads, and goes over on a stick or through the printer's own app.
+printer-browser-unsupported = This browser does not let a page reach the printers on your network. Chrome and Edge do; here a sliced file is downloaded.
 printer-edited-copy = Your edits to a machine this build also ships. The fields you changed keep your values; every other field follows each release.
 printer-use-shipped = Use the shipped profile
 printer-cannot-put-back = cannot put the shipped profile back
@@ -1984,6 +2004,7 @@ printer-output-note = What this machine is sliced into, dialog and printer alike
 
 network-advice-app = If it is switched on, macOS may be keeping Encrust off the local network: allow it under System Settings, Privacy & Security, Local Network.
 network-advice-terminal = If it is switched on, macOS may be keeping this window off the local network. Started from a terminal, it has that terminal's permission: start it from Terminal.app, allow your terminal or editor under System Settings, Privacy & Security, Local Network, or run it as an app with `cargo xtask app`.
+network-advice-browser = Allow this page to reach the local network in the site settings, opened from the icon left of the address, then scan again.
 network-not-reached = not reached yet
 network-printing = { $printer } is printing { $file }
 network-busy = { $name } is busy: { $state }
@@ -2009,6 +2030,11 @@ connection-scan-again = Scan again
 connection-add = Add
 connection-address-hint = Add by address, 192.168.1.42
 connection-none-listed = None yet: tick them below, or add one by its address.
+# In a browser, where nothing is found nearby and each printer is typed in.
+connection-none-typed = None yet: add a printer by its address.
+connection-browser-note = A page cannot search the network for printers. Type the address the printer shows in its network settings. The first time, the browser asks whether this page may reach devices on your local network: allow it.
+# PrusaLink is a protocol's name.
+connection-prusa-in-browser = A page cannot send a file over PrusaLink. Use the desktop app, or download the file and carry it over on a stick.
 connection-speaks = Speaks { $theirs }, not { $ours }
 connection-not-found = Not found on the network
 connection-not-looked = Not looked for yet
@@ -2257,7 +2283,7 @@ position-on-plate = On the plate
 position-centre = Centre
 position-scale-to-fit = Scale to fit
 position-lift = Lift off the plate
-position-click-face = Click a face
+position-click-face = Pick a face
 position-lay-on-face = Lay on face
 position-auto-orient = Auto-orient
 position-limit-tilt = Limit tilt
@@ -2288,9 +2314,13 @@ paint-brush = Brush
 paint-surface-angle = Surface angle
 paint-inside = Inside
 paint-hint-point = Click to place, shift-click for a line from the last one, alt-click to remove.
+paint-hint-point-touch = Tap to place. Above the model, turn on Line for a line from the last one, or Remove to take one away.
 paint-hint-paint = Drag to paint, Cmd-Shift-click a surface, alt to erase.
+paint-hint-paint-touch = Drag to paint. Above the model, turn on Surface to paint a whole surface at a tap, or Erase to take paint off.
 paint-hint-block = Drag to block, Cmd-Shift-click a surface, alt to erase.
+paint-hint-block-touch = Drag to block. Above the model, turn on Surface to block a whole surface at a tap, or Erase to take blocks off.
 paint-hint-erase = Drag to take paint and blocks off, Cmd-Shift-click a surface.
+paint-hint-erase-touch = Drag to take paint and blocks off. Turn on Surface above the model, and a tap clears a whole surface.
 paint-fill-help = How a filled area is held: Rim along its edge, Inside across the rest. Offset is how far in each starts — the rim from the edge, the inside from the rim. A second rim stands inside the first for large flat areas. The inside is laid on a grid, in rings that follow the rim, or scattered. Each can be built to a profile of its own, or to the group in hand. Smaller spacing is denser and holds better, but leaves more marks.
 paint-rim = Rim
 paint-line-spacing = Line spacing
@@ -2324,6 +2354,7 @@ drain-hole-size = Hole size
 drain-trapped-resin = Trapped resin
 drain-opening = Opening
 drain-raft-opening-note = Click the model or its raft to put one down, alt-click a hole to take it away. Each one is cut the moment it is placed, hollow or not, and a click on the floor of a hole drills on through it. Supports are never cut: a click passes through them.
+drain-raft-opening-note-touch = Tap the model or its raft to put one down; to take one away, turn on Remove above the model and tap the hole. Each one is cut the moment it is placed, hollow or not, and a tap on the floor of a hole drills on through it. Supports are never cut: a tap passes through them.
 drain-fact = { $count } trapped
 drain-fact-unchecked = Not checked
 drain-dig = Dig the channel ({ $count } points)
@@ -2343,7 +2374,7 @@ drain-auto-tooltip = Looks for a drain hole and a vent for each pocket of trappe
 drain-auto-looking = Looking for drain holes
 drain-hole = Hole
 drain-channel = Channel
-drain-channel-note = Each click adds a point; the channel takes the hole's width and outline and runs under all of them, open at its two ends alone.
+drain-channel-note = Each press on the model adds a point; the channel takes the hole's width and outline and runs under all of them, open at its two ends alone.
 drain-sizes-note = The depth is measured from the surface inwards. A taper under 1 makes it a cone.
 drain-round = Round
 drain-polygon = Polygon
@@ -2510,6 +2541,18 @@ notice-no-resin-why = Slicing needs exposure times.
 notice-no-printer-why = Slicing needs the screen and the volume of a machine.
 notice-set-up = Set up
 notice-put-away = Put away
+# A file made in a browser on a tablet or a phone; $name is its file name.
+notice-ready-one = { $name } is ready
+notice-ready-several = { $count ->
+    [one] { $count } file is ready
+   *[other] { $count } files are ready
+}
+notice-ready-how = Save it or send it to another app
+# Opens the system's share sheet.
+notice-ready-share = Share
+# Beside Share: saves the file on the device through the browser.
+notice-ready-download = Download
+notice-ready-put-away = Put away without saving
 # A cut into parts was asked for, but some of its cuts would be made with no joint.
 notice-cut-plain = { $count ->
     [one] { $count } cut would get no joint
@@ -2522,6 +2565,14 @@ notice-cut-plain-which = { $count ->
 }
 # Makes the cut into parts though those cuts get no joint.
 notice-cut-anyway = Cut anyway
+# A slice was held back: what the browser lets Encrust use would not hold it.
+notice-slice-short = Slicing may run out of memory
+# Both are megabytes: what the slice takes, and what is left.
+notice-slice-short-by = Needs about { $needs } MB, { $free } MB free
+# Both of the above in one line, for a recipe's run that stops at it.
+notice-slice-short-told = Slicing may run out of memory: needs about { $needs } MB, { $free } MB free
+# Slices the plate though the memory may run out.
+notice-slice-anyway = Slice anyway
 # Over a copy of a plate Encrust kept while it was not saved, from a run that ended without closing.
 notice-recover = The last run ended without saving
 notice-recover-when = Copied { $when }
@@ -2584,7 +2635,7 @@ section-layers-range = Layers { $first } to { $layer }
 ## panels/settings/confirm.rs
 
 confirm-cannot-undo = This cannot be undone.
-confirm-click-again = Click again to go ahead
+confirm-click-again = Press again to go ahead
 confirm-asked-delete = Delete?
 confirm-asked-take-off = Take off?
 confirm-asked-stop = Stop?
@@ -2658,6 +2709,15 @@ models-meets = Meets
 # The models it meets, by name, joined by commas.
 models-meets-names = Meets { $names }. Click to go to where they meet.
 models-title = Models
+# Tooltip of the Models button in a narrow window; counts the models of every plate.
+models-button = { $count ->
+    [one] { $count } model in the project
+   *[other] { $count } models in the project
+}
+# The button on a phone that opens the list of models; counts the models of every plate.
+models-count = Models · { $count }
+# Tooltip of the cross that closes that list on a phone; the models stay in the project.
+models-close = Close the model list
 models-selected = { $count } selected
 models-picked = { $count } picked
 models-project = · { $name }
@@ -2707,8 +2767,10 @@ job-cannot-measure = cannot measure the stack
 
 ## panels/inspector.rs
 
+# Tooltip of the cross on a tool's card: closes the card and goes back to Select.
+inspector-close = Close the tool
 inspector-about-select = Pick a model, then move, turn, size, lay down and mirror it.
-inspector-about-measure = Click two points or two flat faces on a model.
+inspector-about-measure = Pick two points or two flat faces on a model.
 inspector-about-hollow = Cut a cavity to save resin and lighten the peel.
 inspector-about-drain = Let resin out of a hollow model.
 inspector-about-cut-tool = Split a model along a plane, along a line drawn on it, or into its parts.
@@ -2722,6 +2784,7 @@ inspector-about-print-settings = How this plate is cut and exposed. It starts fr
 
 web-cannot-open-dialog = cannot open the file dialog: { $error }
 web-cannot-hand-over = cannot hand over { $name }: { $error }
+web-cannot-keep = the browser cannot keep the sliced file to send it: { $error }
 web-cannot-read = cannot read { $name }: { $error }
 web-nothing-to-open = nothing to open among the files picked; pick a .{ $extensions }
 
@@ -2820,7 +2883,8 @@ repair-pick = Pick
 repair-pick-faces = Faces
 repair-pick-edges = Edges
 repair-pick-faces-note = Drag the brush over a model to pick faces, with alt to let them go; Cmd and Shift together pick a whole surface, as far as it turns no more than the angle. Flip turns them over, Delete drops them.
-repair-pick-edges-note = Click two open edges, drawn round the holes, and Bridge lays faces between them, wound as the faces beside them. A third click lets the first go.
+repair-pick-faces-note-touch = Drag the brush over a model to pick faces. Above the model, turn on Let go to take faces off the pick, or Surface to pick a whole surface, as far as it turns no more than the angle. Flip turns them over, Delete drops them.
+repair-pick-edges-note = Pick two open edges, drawn round the holes, and Bridge lays faces between them, wound as the faces beside them. A third pick lets the first go.
 repair-brush = Brush
 repair-brush-radius = Radius
 repair-flood-angle = Surface angle
@@ -2978,6 +3042,8 @@ import-stage = { $stage } { $name }
 
 ## job/measure.rs
 
+# Both are megabytes: what measuring the plate takes in a browser, and what is left.
+job-measure-short = Not enough memory to measure this plate: needs about { $needs } MB, { $free } MB free
 job-thread-stopped-measuring = the measuring thread stopped without finishing
 
 ## job/orient.rs
@@ -3113,6 +3179,7 @@ scope-keeping =
 select-selection = Selection
 select-on-plate = { $count } on the plate
 select-how = Click a model to pick it. Cmd-click adds one to the selection and shift-click takes everything between, and every tool then works on what is picked.
+select-how-touch = Tap a model to pick it. Turn on Several above the model, and a tap adds a model to the selection or takes it out; every tool then works on what is picked.
 
 ## panels/plate_strip.rs
 
@@ -3175,6 +3242,10 @@ relief-no-pixels = the picture has no pixels
 ## web/opfs.rs
 
 web-no-storage = this browser has no private file storage
+
+## app.rs, in a browser
+
+web-thread-lost = Encrust stopped part way, most likely because the browser ran out of memory. Save the project and reload the page before going on.
 
 ## profiles.rs
 
@@ -3242,6 +3313,53 @@ hint-cut-line-take-back = remove the last point
 hint-cut-spot-add = the seam to add a fixing
 hint-cut-spot-move = a fixing to move it
 hint-cut-spot-remove = a fixing to remove it
+# Where fingers work the window: stands where `hint-click` does, before the same texts.
+hint-tap = Tap
+# Chips over the model, one or two short words each, as they share a phone's width. These stay on
+# until tapped again and change what a tap or a drag does. A message naming one writes it as here.
+touch-remove = Remove
+touch-erase = Erase
+# The handles move in 1 mm and 15° steps.
+touch-steps = Steps
+# A tap adds to the selection.
+touch-several = Several
+touch-rod = Rod
+touch-line = Line
+# A dragged support is carried level, across the plate. Not the levelling of the printer.
+touch-level = Level
+touch-freely = No snap
+# A tap picks a model without writing text on it.
+touch-pick = Pick only
+# The brush gives a part's faces to the parts next to it.
+touch-give = Give
+# The brush takes faces off the pick.
+touch-let-go = Let go
+# A tap takes a whole surface.
+touch-surface = Surface
+# From here on the chips act once: start again, stop picking points, close the line, remove its last point.
+touch-clear = Clear
+touch-stop = Stop
+touch-close-line = Close
+touch-take-back = Take back
+# What a chip that stays on says while it is on: a whole sentence on a plate beside it.
+touch-remove-blocker = Tap a blocker to remove it.
+touch-remove-hole = Tap a hole to remove it.
+touch-remove-support = Tap a support to remove it.
+touch-remove-point = Tap a point to remove it.
+touch-remove-fixing = Tap a fixing to remove it.
+touch-erase-said = Drag over what is painted to erase it.
+touch-steps-said = Drag a handle to move in 1 mm steps or turn in 15° steps.
+touch-steps-supports = Drag a handle to move what is picked in 1 mm steps.
+touch-several-models = Tap a model to add it to the selection or take it out.
+touch-several-supports = Tap a part of a support to add it to what is picked or take it out.
+touch-rod-said = Tap the model to run a rod there from the last blocker.
+touch-line-said = Tap the model to place a line of supports from the last one to there.
+touch-level-said = Drag what is picked to carry it level, across the plate.
+touch-freely-said = Tap to put the point exactly there, without snapping.
+touch-pick-said = Tap a model to pick it without writing on it.
+touch-give-said = Drag over a part to give its faces to the parts next to it.
+touch-let-go-said = Drag over picked faces to let go of them.
+touch-whole-surface = Tap a surface to take the whole of it.
 
 ## panels/send_file.rs
 

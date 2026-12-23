@@ -16,7 +16,8 @@ use crate::state::Machine;
 use crate::ui::theme;
 use crate::ui::theme::layout::settings_supports::{TAB_ROW_H, TABS_H};
 use crate::ui::window_frame::{SIDE_PAD, Table, child, scrolled, stroke, with_footer};
-use crate::ui::{Confirm, Inline, confirm_button, icon, inline_button, quiet_button, subheading};
+use crate::ui::{Confirm, Inline, icon, inline_button, subheading};
+use crate::ui::{bar_button, bar_confirm};
 
 const TABLE: Table = Table {
     heads: || {
@@ -31,6 +32,7 @@ const TABLE: Table = Table {
     columns: &[0.0, 0.42, 0.6, 0.74, 0.88],
     words: 2,
     lead: 12.0,
+    on_phone: &[(0, 0.0), (2, 0.44), (3, 0.64), (4, 0.81)],
 };
 
 /// What a click on the page asked for, carried out once the page has been drawn.
@@ -292,7 +294,7 @@ fn actions(
 ) {
     let some = picked.is_some();
     let picked = picked.cloned();
-    if !editing && quiet_button(ui, icon::EDIT, &tr!("profiles-edit"), false, some).clicked() {
+    if !editing && bar_button(ui, icon::EDIT, &tr!("profiles-edit"), some).clicked() {
         *action = picked.clone().map(|(kind, id)| Action::Edit(kind, id));
     }
     let support = picked
@@ -327,17 +329,11 @@ fn copy_actions(
         true => response.on_disabled_hover_text(tr!("support-save-first")),
         false => response,
     };
-    let duplicate = quiet_button(
-        ui,
-        icon::DUPLICATE,
-        &tr!("action-duplicate"),
-        false,
-        copyable,
-    );
+    let duplicate = bar_button(ui, icon::DUPLICATE, &tr!("action-duplicate"), copyable);
     if why(duplicate).clicked() {
         *action = support.cloned().map(Action::Duplicate);
     }
-    let export = quiet_button(ui, icon::EXPORT, &tr!("common-export"), false, copyable);
+    let export = bar_button(ui, icon::EXPORT, &tr!("common-export"), copyable);
     if why(export).clicked() {
         *action = support.cloned().map(Action::Export);
     }
@@ -366,7 +362,7 @@ fn delete_action(
         tooltip: &tooltip,
         enabled: deletable,
     };
-    if confirm_button(ui, &delete) {
+    if bar_confirm(ui, &delete) {
         *action = support.map(Action::Delete);
     }
 }

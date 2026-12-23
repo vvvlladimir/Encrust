@@ -13,7 +13,8 @@ use crate::ui::theme::layout::send_sheet::{
     CHROME_H, ROW_GAP, ROWS_MAX_H, SCREEN_MARGIN, SEND_W, SHEET_W,
 };
 use crate::ui::{
-    Inline, dialog, dialog_head, hairline, icon, inline_button, quiet_button, state_word, theme,
+    Inline, dialog, dialog_head, dialog_width, hairline, icon, inline_button, quiet_button,
+    state_word, theme,
 };
 
 mod row;
@@ -30,8 +31,8 @@ pub fn ui(ctx: &egui::Context, window: &mut Window) {
     let Some(sheet) = window.machine.network.send_sheet.take() else {
         return;
     };
-    let screen = ctx.viewport_rect();
-    let width = (screen.width() - SCREEN_MARGIN).min(SHEET_W);
+    let screen = ctx.content_rect();
+    let width = dialog_width(ctx, SHEET_W);
     let rows_h = (screen.height() - SCREEN_MARGIN - CHROME_H).min(ROWS_MAX_H);
     let routes = every_plate::routes(window, &sheet);
     let blocker = every_plate::run_blocker(window, &routes);

@@ -30,9 +30,18 @@ pub(super) fn entries(window: &Window) -> Vec<Entry> {
         Entry::Rule,
     ]);
     entries.extend(supports(options.supports));
-    let sheet = Item::action(Some(icon::KEYBOARD), tr!("shortcuts-title"), Action::Sheet);
     entries.push(Entry::Rule);
-    entries.push(sheet.role(Role::Help).into());
+    if crate::ui::has_keys() {
+        let sheet = Item::action(Some(icon::KEYBOARD), tr!("shortcuts-title"), Action::Sheet);
+        entries.push(sheet.role(Role::Help).into());
+    }
+    #[cfg(target_arch = "wasm32")]
+    if crate::web::is_narrow() {
+        let source = Item::new(None, tr!("bar-source"), |ctx, _| {
+            ctx.open_url(egui::OpenUrl::new_tab(crate::panels::title_bar::SOURCE));
+        });
+        entries.push(source.into());
+    }
     entries
 }
 

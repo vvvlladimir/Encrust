@@ -5,13 +5,16 @@ use egui::{Align, Layout, Response, RichText, Sense, Ui, vec2};
 use super::button::{Skin, filled_button};
 use super::{card, icon_button, progress_bar, quiet_button, small_icon_button};
 use crate::i18n::tr;
+use crate::ui::theme::layout::stage_notice::HEIGHT as NOTICE_H;
 use crate::ui::{icon, theme, theme::motion};
 
-/// What was pressed on a [`notice_card`].
+/// What was pressed on a [`notice_card`] or a [`notice_card_beside`].
 #[derive(Default)]
 pub struct NoticeReply {
     /// Its one action.
     pub acted: bool,
+    /// The glyph beside that action.
+    pub beside: bool,
     /// Its close square.
     pub closed: bool,
 }
@@ -27,6 +30,18 @@ pub fn notice_card(
     action: Option<&str>,
     close: Option<&str>,
 ) -> NoticeReply {
+    notice_card_beside(ui, (glyph, tint), (text, detail), action, None, close)
+}
+
+/// A [`notice_card`] with a second way to answer it `beside` its action: a glyph and its tooltip.
+pub fn notice_card_beside(
+    ui: &mut Ui,
+    (glyph, tint): (&str, egui::Color32),
+    (text, detail): (&str, Option<&str>),
+    action: Option<&str>,
+    beside: Option<(&str, &str)>,
+    close: Option<&str>,
+) -> NoticeReply {
     let mut reply = NoticeReply::default();
     notice_frame(ui, NOTICE_MIN_W, |ui| {
         ui.label(
@@ -37,6 +52,9 @@ pub fn notice_card(
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if let Some(close) = close {
                 reply.closed = icon_button(ui, icon::CANCEL, close).clicked();
+            }
+            if let Some((glyph, tooltip)) = beside {
+                reply.beside = icon_button(ui, glyph, tooltip).clicked();
             }
             if let Some(action) = action {
                 reply.acted = washed_button(ui, action).clicked();
@@ -255,12 +273,38 @@ fn washed_button(ui: &mut Ui, text: &str) -> Response {
     filled_button(ui, "", text, size, &skin, true)
 }
 
-/// A notice's height, the most it is wide, and the least a plain one and a job's are.
-const NOTICE_H: f32 = 40.0;
+/// The most a notice is wide, and the least a plain one and a job's are.
 const NOTICE_MAX_W: f32 = 440.0;
 const NOTICE_MIN_W: f32 = 200.0;
 const JOB_MIN_W: f32 = 340.0;
 const NOTICE_GAP: f32 = 10.0;
+
+/// `title` over a `detail`, both cut to the room given, pressed as one button.
+pub fn two_line_button(ui: &mut Ui, title: &str, detail: &str) -> Response {
+    let (rect, response) = ui.allocate_exact_size(ui.available_size(), Sense::click());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, title));
+    let colors = theme::colors();
+    let ground = crate::ui::hover_mix(ui, &response, egui::Color32::TRANSPARENT, colors.hover);
+    ui.painter().rect_filled(rect, theme::R_CONTROL, ground);
+    let lines = [
+        (title, theme::label(), colors.text_high),
+        (detail, theme::small(), colors.text_low),
+    ]
+    .map(|(text, font, ink)| {
+        let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, ink);
+        job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width());
+        (ui.painter().layout_job(job), ink)
+    });
+    let height: f32 = lines.iter().map(|(line, _)| line.size().y).sum();
+    let mut at = rect.left_center() - vec2(0.0, height / 2.0);
+    for (line, ink) in lines {
+        let line_h = line.size().y;
+        ui.painter().galley(at, line, ink);
+        at.y += line_h;
+    }
+    super::focus_ring(ui, &response, theme::R_CONTROL);
+    response
+}
 
 /// What was pressed on a [`zoom_bar`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

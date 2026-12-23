@@ -13,8 +13,8 @@ use crate::scene::MachineIds;
 use crate::settings::{installed_printers, resins_of};
 use crate::ui::theme::layout::send_sheet::ROW_GAP;
 use crate::ui::{
-    DropdownFace, DropdownRow, Lead, boxed, dropdown, dropdown_menu, dropdown_row, state_word,
-    switch, theme,
+    DropdownFace, DropdownRow, Lead, boxed, dropdown, dropdown_menu, dropdown_row, on_phone,
+    state_word, switch, theme,
 };
 
 /// Draws the row of `plate`; answers what it asked.
@@ -40,11 +40,16 @@ pub(super) fn ui(ui: &mut Ui, window: &Window, (plate, way): (u32, &Way)) -> Opt
         {
             asked = Some(Asked::Switch(entry.key));
         }
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = ROW_GAP;
-            let box_w = (ui.available_width() - 2.0 * ROW_GAP) / 3.0;
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(ROW_GAP, ROW_GAP);
+            let room = ui.available_width();
+            // On a phone where it goes has a line of its own.
+            let (box_w, to_w) = match on_phone(ui.ctx()) {
+                true => ((room - ROW_GAP) / 2.0, room),
+                false => ((room - 2.0 * ROW_GAP) / 3.0, (room - 2.0 * ROW_GAP) / 3.0),
+            };
             asked = machine_boxes(ui, window, plate, box_w).or(asked.take());
-            asked = destination_box(ui, window, (plate, way), box_w).or(asked.take());
+            asked = destination_box(ui, window, (plate, way), to_w).or(asked.take());
         });
         if let Way::Cannot(why) = way {
             state_word(ui, why, theme::colors().warn);

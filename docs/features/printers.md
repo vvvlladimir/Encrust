@@ -97,7 +97,13 @@ encrypted profile, and a bundle of several materials in one file, cannot be read
 
 - With a printer set up, the window looks for printers on the network when it opens and
   every 30 s while it is open, and Scan again looks at once; with none set up, it does not
-  look. The browser build never looks.
+  look.
+- **From a browser:** Chrome and Edge, on a computer and on Android, send to Elegoo and Chitu
+  boards that speak SDCP v3, start, pause and stop the print and show its progress. A page
+  cannot search the network, so type the printer's address in Settings, Network; the browser
+  asks once whether the page may reach your local network. A file whose name is already on the
+  printer is sent under a numbered one, `cube-2.goo`. In Safari and Firefox the sliced file is
+  downloaded, or shared from a tablet or a phone.
 - Printer cards in the window show each printer's status, a picture of the plate, and its
   controls. Stop needs a second press, because a stopped print cannot be resumed.
 - Slice to a file from the plate's card, or, while the printer answers and is free, slice
@@ -133,5 +139,5 @@ encrypted profile, and a bundle of several materials in one file, cannot be read
   edge is left out, and one across it is cut there, as in the layers.
 - A Prusa login is kept in the window's settings, never in the profile.
 
-**You cannot:** send from the browser build, or watch the camera inside Encrust (open the
+**You cannot:** send from Safari or Firefox, send over PrusaLink or SDCP v1 from any browser, or watch the camera inside Encrust (open the
 address in a video player).

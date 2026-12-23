@@ -108,7 +108,7 @@ pub fn ui(ctx: &egui::Context, window: &mut Window) {
     let mut chosen = None;
     let top = theme::TOP_BAR_H + theme::PALETTE_TOP;
     let modal = palette_dialog(ctx, id, top).show(ctx, |ui| {
-        ui.set_width(theme::PALETTE_W);
+        ui.set_width(crate::ui::dialog_width(ui.ctx(), theme::PALETTE_W));
         ui.spacing_mut().item_spacing.y = 0.0;
         let steered = steer(ui, lit, list.len());
         let mut moved = steered != lit;
@@ -121,7 +121,9 @@ pub fn ui(ctx: &egui::Context, window: &mut Window) {
             chosen = list.get(lit).map(|entry| entry.found);
         }
         chosen = chosen.or(rows(ui, &list, lit, moved));
-        foot(ui);
+        if crate::ui::has_keys() && !crate::ui::on_phone(ui.ctx()) {
+            foot(ui);
+        }
     });
     let closing = modal.should_close() || chosen.is_some();
     if closing {
@@ -154,7 +156,7 @@ fn steer(ui: &mut egui::Ui, lit: usize, count: usize) -> usize {
 /// the palette is up. Answers whether what is typed changed.
 fn field(ui: &mut egui::Ui, id: egui::Id, query: &mut String) -> bool {
     let (hint, close) = (tr!("find-tooltip"), tr!("hint-esc"));
-    let size = (theme::PALETTE_W, theme::PALETTE_FIELD_H);
+    let size = (ui.available_width(), theme::PALETTE_FIELD_H);
     palette_field(ui, id.with("field"), query, size, (&hint, &close))
 }
 

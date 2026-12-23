@@ -9,8 +9,8 @@ use crate::ui::theme::layout::update_sheet::{
     CHANGES_MAX_H, CHANGES_MIN_H, CHROME_H, GROUP_GAP, HERO_BUTTON_W, SCREEN_MARGIN, SHEET_W,
 };
 use crate::ui::{
-    Inline, StepState, ago, bullet, dialog, dialog_head, hairline, hint, icon, inline_button,
-    progress_bar, quiet_button, release_hero, steps, tag_label, theme,
+    Inline, StepState, ago, bullet, dialog, dialog_head, dialog_width, hairline, hint, icon,
+    inline_button, on_phone, progress_bar, quiet_button, release_hero, steps, tag_label, theme,
 };
 use crate::updates::{
     Note, NoteGroup, Offer, Progress, RELEASES, Stage, Step, Updates, from_store, now_s, open_store,
@@ -27,8 +27,8 @@ pub fn ui(ctx: &egui::Context, machine: &mut Machine) {
         updates.sheet = false;
         return;
     };
-    let screen = ctx.viewport_rect();
-    let width = (screen.width() - SCREEN_MARGIN).min(SHEET_W);
+    let screen = ctx.content_rect();
+    let width = dialog_width(ctx, SHEET_W);
     let changes_h =
         (screen.height() - SCREEN_MARGIN - CHROME_H).clamp(CHANGES_MIN_H, CHANGES_MAX_H);
     let shown = dialog(ctx, egui::Id::new("update-sheet"), 18).show(ctx, |ui| {
@@ -130,7 +130,13 @@ fn foot(ui: &mut Ui, updates: &mut Updates, offer: &Offer) -> bool {
         return false;
     }
     let mut put_by = false;
-    ui.horizontal(|ui| {
+    // A phone's buttons leave no room beside them for why the install is off.
+    if on_phone(ui.ctx())
+        && let Some(why) = Updates::blocked(offer)
+    {
+        hint(ui, &why);
+    }
+    ui.horizontal_wrapped(|ui| {
         let offered = matches!(updates.stage, Stage::Offered(_));
         if offered && quiet_button(ui, "", &tr!("updates-skip"), false, true).clicked() {
             updates.skip();
@@ -175,7 +181,7 @@ fn act(ui: &mut Ui, updates: &mut Updates, offer: &Offer) -> bool {
             {
                 updates.install();
             }
-            if let Some(why) = blocked {
+            if let Some(why) = blocked.filter(|_| !on_phone(ui.ctx())) {
                 hint(ui, &why);
             }
         }

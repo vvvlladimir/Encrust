@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use serde::Deserialize;
+use web_time::Instant;
 
 use crate::error::SdcpError;
 use crate::printer::{Printer, Status, Transport};
@@ -16,10 +17,9 @@ const PROBE: &[u8] = b"M99999";
 /// A reply can arrive at any time inside the window, so the socket wakes up often.
 const POLL: Duration = Duration::from_millis(200);
 
-/// Ask every printer on the local network to introduce itself, for `window`.
-///
-/// Answers are collected until the window closes, because there is no count to wait for.
+/// Asks every printer on the local network to introduce itself, for the whole of `window`.
 /// Fails only when the probe could not go out on any interface.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn discover(window: Duration) -> Result<Vec<Printer>, SdcpError> {
     let socket = probe_socket()?;
     let mut sent = false;
@@ -42,7 +42,30 @@ pub fn discover(window: Duration) -> Result<Vec<Printer>, SdcpError> {
         .collect())
 }
 
+/// Finds nobody: a page has nothing to broadcast with.
+#[cfg(target_arch = "wasm32")]
+pub fn discover(_window: Duration) -> Result<Vec<Printer>, SdcpError> {
+    Ok(Vec::new())
+}
+
+/// Ask one printer by address over its control socket, the only way a page has.
+#[cfg(target_arch = "wasm32")]
+pub fn probe(address: IpAddr, window: Duration) -> Result<Option<Printer>, SdcpError> {
+    answered(crate::introduce(address, window))
+}
+
+/// A board that is not there is nobody found; any other failure is told.
+#[cfg(any(target_arch = "wasm32", test))]
+fn answered(introduced: Result<Printer, SdcpError>) -> Result<Option<Printer>, SdcpError> {
+    match introduced {
+        Ok(printer) => Ok(Some(printer)),
+        Err(SdcpError::NoAnswer { .. }) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 /// Ask one printer by address, for when broadcast does not cross the network.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn probe(address: IpAddr, window: Duration) -> Result<Option<Printer>, SdcpError> {
     let socket = probe_socket()?;
     socket.send_to(PROBE, SocketAddr::from((address, DISCOVERY_PORT)))?;
@@ -77,6 +100,7 @@ fn probe_socket() -> Result<UdpSocket, SdcpError> {
 
 /// Each interface's own broadcast address, then the limited one, which macOS refuses
 /// with `EHOSTUNREACH`; see docs/formats/sdcp.md.
+#[cfg(not(target_arch = "wasm32"))]
 fn broadcast_addresses() -> Vec<Ipv4Addr> {
     let mut addresses: Vec<Ipv4Addr> = interfaces()
         .into_iter()
@@ -105,13 +129,9 @@ fn interfaces() -> Vec<(Ipv4Addr, Ipv4Addr)> {
         .collect()
 }
 
-#[cfg(target_arch = "wasm32")]
-fn interfaces() -> Vec<(Ipv4Addr, Ipv4Addr)> {
-    Vec::new()
-}
-
 /// The address every host of a subnet hears. A point-to-point link, `/31` or `/32`, has
 /// no broadcast to send to.
+#[cfg(not(target_arch = "wasm32"))]
 fn directed_broadcast(ip: Ipv4Addr, netmask: Ipv4Addr) -> Option<Ipv4Addr> {
     let mask = u32::from(netmask);
     (mask.leading_ones() < 31).then(|| Ipv4Addr::from(u32::from(ip) | !mask))
@@ -237,6 +257,14 @@ mod tests {
 
     fn sender() -> IpAddr {
         IpAddr::from([10, 0, 0, 9])
+    }
+
+    #[test]
+    fn a_board_that_is_not_there_is_nobody_and_a_refusal_is_told() {
+        let silent = answered(Err(SdcpError::NoAnswer { address: sender() }));
+        assert!(matches!(silent, Ok(None)), "{silent:?}");
+        let refused = answered(Err(SdcpError::KeptOff));
+        assert!(matches!(refused, Err(SdcpError::KeptOff)), "{refused:?}");
     }
 
     #[test]

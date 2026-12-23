@@ -36,7 +36,9 @@ fn rings() -> EnumSet<GizmoMode> {
     GizmoMode::RotateX | GizmoMode::RotateY | GizmoMode::RotateZ
 }
 
-fn visuals(size: f32) -> GizmoVisuals {
+/// Thicker once a finger has touched the window: it covers what it presses, and a handle is
+/// taken from half its thickness and 5 points off its line.
+fn visuals(size: f32, by_finger: bool) -> GizmoVisuals {
     let [x_color, y_color, z_color] = theme::scene().gizmo;
     GizmoVisuals {
         x_color,
@@ -45,7 +47,7 @@ fn visuals(size: f32) -> GizmoVisuals {
         s_color: theme::colors().knob,
         inactive_alpha: 0.65,
         highlight_color: Some(theme::scene().gizmo_hot),
-        stroke_width: 3.5,
+        stroke_width: if by_finger { 7.0 } else { 3.5 },
         gizmo_size: size,
         ..GizmoVisuals::default()
     }
@@ -161,7 +163,9 @@ impl TransformGizmo {
         }
 
         let snapping = ui.input(|input| input.modifiers.shift);
-        self.configure(viewport, camera, snapping, ui.ctx().pixels_per_point());
+        let by_finger = ui.input(egui::InputState::has_touch_screen);
+        let seen = seen(viewport, camera, snapping, ui.ctx().pixels_per_point());
+        self.configure(seen, by_finger);
 
         let targets: Vec<GizmoTransform> = placements.iter().copied().map(into_gizmo).collect();
         if self.slide.is_some() || self.drag.is_none() {
@@ -273,23 +277,16 @@ impl TransformGizmo {
         paint(ui, viewport, self.circle.draw());
     }
 
-    /// Points the gizmos at the camera's view of `viewport`; `snapping` holds the steps.
-    fn configure(
-        &mut self,
-        viewport: egui::Rect,
-        camera: &OrbitCamera,
-        snapping: bool,
-        pixels_per_point: f32,
-    ) {
+    /// Points the gizmos at the view `seen`, their handles sized for a finger or a cursor.
+    fn configure(&mut self, seen: GizmoConfig, by_finger: bool) {
         let orientation = match self.axes {
             Axes::Global => GizmoOrientation::Global,
             Axes::Local => GizmoOrientation::Local,
         };
-        let seen = seen(viewport, camera, snapping, pixels_per_point);
         let config = |modes, size| GizmoConfig {
             modes,
             orientation,
-            visuals: visuals(size),
+            visuals: visuals(size, by_finger),
             ..seen
         };
         self.rings.update_config(config(rings(), RING_SIZE));

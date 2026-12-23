@@ -29,6 +29,9 @@ use crate::panel::file_panel;
 /// Layers a thread a measured group holds: enough that one slow layer does not idle the rest.
 const MEASURE_GROUP_PER_THREAD: usize = 4;
 
+/// The fewest layers a measurement holds: one group folds while the next is drawn.
+pub const MEASURE_LEAST_HELD: usize = 2;
+
 /// What a front end wants to hear about a run while it is happening.
 ///
 /// Every method has a default, so a caller that wants none of it passes `&mut ()`.
@@ -268,16 +271,20 @@ pub(crate) fn create_sink(path: &Path) -> Result<BufferedSink<File>, PipelineErr
 }
 
 /// Measures what the stack cures without writing it anywhere, so a preview can say what
-/// the print takes. As in `write`, no stack is ever held whole.
+/// the print takes. As in `write`, no stack is ever held whole: at most `held` layers are,
+/// and never fewer than [`MEASURE_LEAST_HELD`].
 pub fn measure(
     source: &dyn Source,
     windows: &Windows,
     settings: &RasterSettings,
     tolerance: &Tolerance,
     mut fold: Measured,
+    held: usize,
     observer: &mut dyn Observer,
 ) -> Result<Option<Measured>, PipelineError> {
-    let group = rayon::current_num_threads().max(1) * MEASURE_GROUP_PER_THREAD;
+    let group = (rayon::current_num_threads().max(1) * MEASURE_GROUP_PER_THREAD)
+        .min(held / MEASURE_LEAST_HELD)
+        .max(1);
     let plan = windows.plan();
     let mut cancelled = false;
     let mut waiting = Vec::new();

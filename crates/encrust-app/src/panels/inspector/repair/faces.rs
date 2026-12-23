@@ -24,7 +24,10 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
         describe(
             ui,
             &match tool.picking {
-                Picking::Faces => tr!("repair-pick-faces-note"),
+                Picking::Faces => crate::ui::by_hand(
+                    tr!("repair-pick-faces-note-touch"),
+                    tr!("repair-pick-faces-note"),
+                ),
                 Picking::Edges => tr!("repair-pick-edges-note"),
             },
         );

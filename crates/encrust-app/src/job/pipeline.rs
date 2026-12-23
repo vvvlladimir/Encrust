@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::{Context, Result};
 use core_analysis::Measured;
-use core_engine::{EngineError, Plate, Run};
+use core_engine::{EngineError, Plate, Run, Shortage};
 #[cfg(target_arch = "wasm32")]
 use core_format::ReadWriteSeek;
 use core_geometry::{Mesh, Scalar};
@@ -22,6 +22,18 @@ pub struct SliceRequest {
     pub output: PathBuf,
     /// Threads the job may use. See [`worker_threads`].
     pub threads: usize,
+    /// Memory left for the job, bytes, asked as each step begins; `None` where nothing limits it.
+    pub free_bytes: fn() -> Option<u64>,
+    /// Whether to go on, a layer at a time, where the memory left would not hold it.
+    pub despite_memory: bool,
+}
+
+impl SliceRequest {
+    /// Asks `fits` of the memory left. Answers what the job is short of where that stops it.
+    fn shortage(&self, fits: impl FnOnce(u64) -> Result<(), Shortage>) -> Option<Shortage> {
+        let short = fits((self.free_bytes)()?).err()?;
+        (!self.despite_memory).then_some(short)
+    }
 }
 
 /// Threads a background job runs on: one fewer than the machine has.
@@ -146,13 +158,14 @@ pub fn slice_mesh(mesh: &Mesh, layer_height_mm: Scalar) -> Result<Sliced> {
 }
 
 /// Measures what the stack cures without writing it, so Preview can say what the print
-/// takes. `None` when cancelled.
+/// takes, no more than `held` layers at once. `None` when cancelled.
 pub fn measure_stack(
     solid: &Solid,
     windows: &Windows,
     settings: &RasterSettings,
     tolerance: &Tolerance,
     fold: Measured,
+    held: usize,
     cancel: &AtomicBool,
 ) -> Result<Option<Measured>> {
     core_pipeline::measure(
@@ -161,6 +174,7 @@ pub fn measure_stack(
         settings,
         tolerance,
         fold,
+        held,
         &mut Cancel(cancel),
     )
     .context(tr!("job-cannot-measure"))
@@ -198,9 +212,15 @@ fn slice_and_write(
     write: impl FnOnce(&Run, &mut Worker<'_>) -> Result<Option<Written>, EngineError>,
 ) -> Result<Outcome> {
     report(Progress::Stage(Stage::Slicing));
-    let run = Run::of(&request.plate)?;
+    if let Some(short) = request.shortage(|free| request.plate.fits_to_bake(free)) {
+        return Ok(Outcome::Short(short));
+    }
+    let mut run = Run::of(&request.plate)?;
     if cancel.load(Ordering::Relaxed) {
         return Ok(Outcome::Cancelled);
+    }
+    if let Some(short) = request.shortage(|free| run.fit(free)) {
+        return Ok(Outcome::Short(short));
     }
 
     report(Progress::Stage(Stage::Rasterising));

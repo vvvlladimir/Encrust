@@ -24,7 +24,7 @@ pub fn find_line(ui: &mut Ui, find: &mut String, hint: &str) {
     if ui.input_mut(|input| input.consume_key(Modifiers::COMMAND, Key::F)) {
         field.request_focus();
     }
-    if find.is_empty() {
+    if find.is_empty() && crate::ui::has_keys() {
         let right = field.rect.right() - FIND_CAP_INSET;
         keycap(ui.painter(), &keys, right, field.rect.center().y);
     }
@@ -51,19 +51,17 @@ pub fn palette_field(
         response.request_focus();
     }
     let rect = response.rect;
-    keycap(
-        ui.painter(),
-        close,
-        rect.right() - f32::from(PALETTE_INSET),
-        rect.center().y,
-    );
+    if crate::ui::has_keys() {
+        let right = rect.right() - f32::from(PALETTE_INSET);
+        keycap(ui.painter(), close, right, rect.center().y);
+    }
     let stroke = Stroke::new(1.0, theme::colors().hairline);
     ui.painter().hline(rect.x_range(), rect.bottom(), stroke);
     response.changed()
 }
 
 /// The bar's way into Find: a sunken box of the glyph, `label` and its `keys`, the glyph
-/// alone in a square when `compact`.
+/// alone in a square when `compact`; no `keys`, no keycap.
 pub fn search_button(ui: &mut Ui, label: &str, keys: &str, compact: bool) -> Response {
     let colors = theme::colors();
     let tint = colors.text_low;
@@ -72,8 +70,11 @@ pub fn search_button(ui: &mut Ui, label: &str, keys: &str, compact: bool) -> Res
         false => {
             let painter = ui.painter();
             let word = painter.layout_no_wrap(label.to_owned(), theme::label(), tint);
-            let keys_w = keycap_width(painter, keys);
-            FIND_TEXT_X + word.size().x + FIND_KEYS_GAP + keys_w + FIND_KEYS_PAD
+            let keys_w = match keys.is_empty() {
+                true => 0.0,
+                false => FIND_KEYS_GAP + keycap_width(painter, keys),
+            };
+            FIND_TEXT_X + word.size().x + keys_w + FIND_KEYS_PAD
         }
     };
     let (rect, response) = ui.allocate_exact_size(vec2(width, FIND_H), Sense::click());
@@ -103,7 +104,9 @@ pub fn search_button(ui: &mut Ui, label: &str, keys: &str, compact: bool) -> Res
     if !compact {
         let at = pos2(rect.left() + FIND_TEXT_X, y);
         painter.text(at, Align2::LEFT_CENTER, label, theme::label(), tint);
-        keycap(painter, keys, rect.right() - FIND_KEYS_PAD, y);
+        if !keys.is_empty() {
+            keycap(painter, keys, rect.right() - FIND_KEYS_PAD, y);
+        }
     }
     focus_ring(ui, &response, theme::R_SURFACE);
     response

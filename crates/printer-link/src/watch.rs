@@ -1,6 +1,7 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use net_sdcp::{Control, Printer, Transport};
+use web_time::Instant;
 
 use crate::error::SendError;
 use crate::state::State;

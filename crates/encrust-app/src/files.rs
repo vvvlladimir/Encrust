@@ -174,6 +174,36 @@ impl Wanted {
     pub fn takes_several(self) -> bool {
         matches!(self, Self::Model | Self::ModelOrProject)
     }
+
+    /// What a file input lets through: the extensions and those of the siblings, or empty,
+    /// which is every file, where the browser does not filter by extension.
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        allow(dead_code, reason = "only a browser has a file input")
+    )]
+    pub fn accept(self, by_extension: bool) -> String {
+        if !by_extension {
+            return String::new();
+        }
+        let siblings: &[&str] = if self.takes_several() { &SIBLINGS } else { &[] };
+        self.extensions()
+            .iter()
+            .chain(siblings)
+            .map(|extension| format!(".{extension}"))
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+}
+
+/// Whether a browser's file input filters by extension. WebKit on iOS greys out files the
+/// list names (webkit.org/b/190982); an iPad says it is a Mac, and no Mac has a touch screen.
+#[cfg_attr(
+    not(target_arch = "wasm32"),
+    allow(dead_code, reason = "only a browser has a file input")
+)]
+pub fn filters_by_extension(user_agent: &str, touch_points: u32) -> bool {
+    let apple = ["iPhone", "iPad", "Macintosh"];
+    touch_points <= 1 || !apple.iter().any(|device| user_agent.contains(device))
 }
 
 /// The meshes a model is read from.
@@ -334,6 +364,36 @@ pub fn save_text(name: &str, _wanted: Wanted, text: &str) -> anyhow::Result<Opti
     Ok(Some(PathBuf::from(name)))
 }
 
+/// The files made and waiting for a press to be shared: a browser's on a touch screen alone.
+pub fn ready() -> Vec<String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        crate::web::ready::names()
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Vec::new()
+    }
+}
+
+/// Opens the system's sheet with the files that are [`ready`].
+pub fn share_ready() {
+    #[cfg(target_arch = "wasm32")]
+    crate::web::ready::share();
+}
+
+/// Downloads the files that are [`ready`], for a device whose sheet has no way to save them.
+pub fn download_ready() {
+    #[cfg(target_arch = "wasm32")]
+    crate::web::ready::download();
+}
+
+/// Lets go of the files that are [`ready`], unshared.
+pub fn put_ready_away() {
+    #[cfg(target_arch = "wasm32")]
+    crate::web::ready::put_away();
+}
+
 /// What a browser's dialogs and downloads came back with since the last frame, or the files
 /// macOS asked the window to open. Otherwise empty: a dialog at the desk answers at once.
 pub fn arrived() -> Vec<Arrived> {
@@ -393,6 +453,27 @@ mod tests {
         for name in ["resin.toml", "resin.cfgx", "resin.ini"] {
             assert!(Wanted::ResinProfile.takes(Path::new(name)), "{name}");
         }
+    }
+
+    #[test]
+    fn a_file_input_names_every_extension_only_where_the_browser_filters_by_it() {
+        let listed = Wanted::Model.accept(true);
+        for extension in [".stl", ".goo", ".mtl"] {
+            assert!(listed.split(',').any(|one| one == extension), "{extension}");
+        }
+        assert_eq!(Wanted::Project.accept(true), ".encrust");
+        assert_eq!(Wanted::Model.accept(false), "");
+    }
+
+    #[test]
+    fn an_ipad_is_told_from_a_mac_by_its_touch_screen() {
+        let mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15";
+        let iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)";
+        let android = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36";
+        assert!(filters_by_extension(mac, 0), "a Mac");
+        assert!(!filters_by_extension(mac, 5), "an iPad");
+        assert!(!filters_by_extension(iphone, 5));
+        assert!(filters_by_extension(android, 5));
     }
 
     #[test]

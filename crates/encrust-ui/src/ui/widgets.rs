@@ -26,15 +26,18 @@ mod list;
 mod menu;
 mod nav;
 mod over_stage;
+mod phone;
 mod picker_line;
 mod print_chip;
 mod release;
 mod search;
 mod section;
+mod sheet;
 mod start_page;
 mod status_ring;
 mod theme_card;
 mod toggle;
+mod touch_bar;
 pub mod window_frame;
 
 pub use bin::{bin_button, confirm_bin};
@@ -76,12 +79,12 @@ pub use layer_track::{
 };
 pub use layout::{
     HELP_D, address_label, block_title_in, body_and_foot, boxed, card, card_foot, card_title,
-    describe, described, describing, dialog, dialog_head, empty_state, field_note, figure_line,
-    file_line, group_columns, hairline, heading, help_mark, hint, inset, meta, mode_column,
-    mode_group, name_line, nested, notice, notice_go, page_heading, page_title, page_trail,
-    palette_dialog, paragraph, progress_bar, progress_bar_of, readings, share_figure, state_word,
-    status_dot, subheading, subheading_with_switch, title_line, tool_title, verdict_card,
-    vertical_hairline,
+    close_tip, describe, described, describing, dialog, dialog_head, empty_state, field_note,
+    figure_line, file_line, group_columns, hairline, heading, help_mark, hint, inset, meta,
+    mode_column, mode_group, name_line, nested, notice, notice_go, page_heading, page_title,
+    page_trail, palette_dialog, paragraph, progress_bar, progress_bar_of, readings, share_figure,
+    state_word, status_dot, subheading, subheading_with_switch, title_line, tool_title,
+    verdict_card, vertical_hairline,
 };
 pub use limited::{Held, PairSide, limit_verdict, limited_pair_row, limited_row, pair_head};
 pub use list::{
@@ -95,14 +98,19 @@ pub use menu::{
 };
 pub use nav::{NAV_ROW_H, NavAside, nav_row};
 pub use over_stage::{
-    JobLine, NoticeReply, Stoppable, ZoomPress, job_notice, message_notice, notice_card, spinner,
-    zoom_bar,
+    JobLine, NoticeReply, Stoppable, ZoomPress, job_notice, message_notice, notice_card,
+    notice_card_beside, spinner, two_line_button, zoom_bar,
+};
+pub use phone::{
+    bar_button, bar_confirm, dialog_width, heading_button, is_short, layer_strip_w, on_phone,
+    small_screen,
 };
 pub use picker_line::{PICKER_ICON_SQUARE, PickerLine, eye_square, picker_foot, picker_line};
 pub use print_chip::{ChipPart, chip_text_w, paint_chip};
 pub use release::{StepState, release_hero, steps};
 pub use search::{find_line, palette_field, palette_row, search_button};
 pub use section::{section, section_with_action, section_with_actions, section_with_switch};
+pub use sheet::{GRIP_H, sheet_frame, sheet_grip, sheet_ground};
 pub use start_page::ZONE_INSET;
 pub use start_page::{
     PictureTile, TILE_PICTURE_H, ZoneWords, drop_zone_box, picture_tile, start_title,
@@ -110,6 +118,7 @@ pub use start_page::{
 pub use status_ring::{RingLook, paint_ring, ring_badge};
 pub use theme_card::{CardLook, theme_card};
 pub use toggle::{SWITCH_W, Segment, Segmented, bare_switch, switch, switch_with_toggle, tone};
+pub use touch_bar::{TouchChip, touch_bar, touch_said};
 
 /// `6h36m39s`, as a printer's own screen states it.
 ///

@@ -3,10 +3,11 @@ use std::ops::RangeInclusive;
 use egui::emath::Numeric;
 use egui::{Align, Color32, DragValue, Layout, Rect, Sense, TextStyle, Ui, UiBuilder, pos2, vec2};
 
-use crate::ui::theme;
+use crate::ui::{on_touch, theme};
 
 mod condition;
 mod rows;
+mod swipe;
 mod text;
 
 pub use condition::{ConditionName, ConditionRow, condition_row};
@@ -158,7 +159,7 @@ fn standard_decimals(unit: &str) -> Option<usize> {
 }
 
 /// The box itself: sunk below the panel, the figure at its right, and the unit, if any,
-/// after it in the quietest tone. The drag and the typing are egui's own `DragValue`.
+/// after it in the quietest tone. A mouse drags and types in egui's own `DragValue`.
 pub(in crate::ui::widgets) fn boxed_field<N: Numeric>(
     ui: &mut Ui,
     field: &Field<'_>,
@@ -183,6 +184,12 @@ pub(in crate::ui::widgets) fn boxed_field<N: Numeric>(
     let value_rect = Rect::from_min_max(rect.min, pos2(rect.right() - unit_w, rect.bottom()));
 
     let response = drag_figure(ui, value_rect, value, (speed, range), decimals);
+    if response.dragged() && on_touch(ui.ctx()) {
+        let figure = value.to_f64();
+        let figure = decimals.map_or_else(|| figure.to_string(), |d| format!("{figure:.d$}"));
+        let text = format!("{figure} {}", field.unit);
+        swipe::show_over(ui, response.id, rect, text.trim_end().to_owned());
+    }
     // The scope above leaves the cursor after the figure, short of the unit: put it back
     // after the whole box, or the next control in a row would sit over the unit.
     ui.advance_cursor_after_rect(rect);
@@ -208,6 +215,11 @@ fn drag_figure<N: Numeric>(
     let builder = UiBuilder::new().max_rect(value_rect).layout(layout);
     ui.scope_builder(builder, |ui| {
         borderless(ui.style_mut(), value_rect.size());
+        let id = ui.next_auto_id();
+        let typed = ui.memory(|memory| memory.has_focus(id) || memory.had_focus_last_frame(id));
+        if on_touch(ui.ctx()) && !typed {
+            return swipe::figure(ui, value, (speed, range), decimals);
+        }
         // egui would otherwise pull a value outside `range` into it every frame, and
         // report that as an edit: a model sunk under the plate would be lifted back.
         // A typed figure is taken when the box is left, not at each key: the first

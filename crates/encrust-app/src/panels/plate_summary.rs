@@ -16,8 +16,8 @@ use crate::slicing::Slicing;
 use crate::state::Machine;
 use crate::ui::theme::layout::plate_summary::{BODY_MARGIN, FIGURES_GAP};
 use crate::ui::{
-    Figure, card_foot, card_title, details_fold, duration, figure_grid, icon, notice, readings,
-    split_readings, theme,
+    Figure, card_foot, card_title, details_fold, duration, figure_grid, icon, notice, popup_menu,
+    readings, split_readings, theme, two_line_button,
 };
 use crate::workspace::Mode;
 
@@ -36,17 +36,64 @@ pub struct Tally {
 pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     egui::Frame::new().inner_margin(BODY_MARGIN).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        if *window.mode == Mode::Preview && window.machine.preview.layer_count() > 0 {
-            layer(ui, window);
-        } else {
-            plate(ui, window);
-        }
+        body(ui, window);
     });
     card_foot().show(ui, |ui| {
         ui.set_width(ui.available_width());
         destination::ui(ui, window);
         slice::ui(ui, window);
     });
+}
+
+/// Whether the card tells of the layer shown rather than of the plate.
+fn tells_the_layer(window: &Window) -> bool {
+    *window.mode == Mode::Preview && window.machine.preview.layer_count() > 0
+}
+
+fn body(ui: &mut egui::Ui, window: &Window) {
+    match tells_the_layer(window) {
+        true => layer(ui, window),
+        false => plate(ui, window),
+    }
+}
+
+/// The card in two lines, for a narrow window's foot: its heading over the figures known. A
+/// press opens the rest over them.
+pub fn brief(ui: &mut egui::Ui, window: &Window) {
+    let scene = &window.doc.scene;
+    let (title, cells) = match tells_the_layer(window) {
+        true => (tr!("summary-layer"), layer_figures(window.machine)),
+        false => {
+            let split = split(&tally(ui.ctx(), scene), window);
+            let time = split.as_ref().and_then(|_| plate_time(window));
+            let currency = &window.machine.slicing.material.details.currency;
+            (
+                plate_name(scene).to_owned(),
+                plate_figures(time, split.as_ref(), currency),
+            )
+        }
+    };
+    let known: Vec<String> = (cells.iter())
+        .filter(|(_, value, _)| value != NO_FIGURE)
+        .map(|(_, value, unit)| format!("{value} {unit}").trim_end().to_owned())
+        .collect();
+    let response = two_line_button(ui, &title, &known.join(" · "));
+    popup_menu(&response)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+        .show(|ui| {
+            ui.set_width(theme::SCENE_W);
+            body(ui, window);
+        });
+}
+
+fn plate_name(scene: &Scene) -> &str {
+    let plate = scene.plates().get(scene.active_plate() as usize);
+    plate.map_or("", |plate| plate.entry.name.as_str())
+}
+
+/// What the plate's resin comes to, `None` with nothing to print.
+fn split(tally: &Tally, window: &Window) -> Option<Split> {
+    (tally.triangles > 0).then(|| Split::of(tally, &window.machine.slicing.material))
 }
 
 /// The card's heading, `aside` at its right.
@@ -61,15 +108,10 @@ fn title_row(ui: &mut egui::Ui, title: &str, aside: Option<&str>) {
 fn plate(ui: &mut egui::Ui, window: &Window) {
     let scene = &window.doc.scene;
     let material = &window.machine.slicing.material;
-    let name = scene.plates().get(scene.active_plate() as usize);
-    title_row(
-        ui,
-        name.map_or("", |plate| plate.entry.name.as_str()),
-        Some(&material.name),
-    );
+    title_row(ui, plate_name(scene), Some(&material.name));
     broken_verdict(ui, scene);
     let tally = tally(ui.ctx(), scene);
-    let split = (tally.triangles > 0).then(|| Split::of(&tally, material));
+    let split = split(&tally, window);
     let time = split.as_ref().and_then(|_| plate_time(window));
     let cells = plate_figures(time, split.as_ref(), &material.details.currency);
     figure_grid(ui, &figures(&cells));

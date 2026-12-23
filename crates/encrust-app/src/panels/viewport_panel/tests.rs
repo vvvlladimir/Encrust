@@ -21,6 +21,23 @@ fn the_handles_are_put_away_while_the_brush_paints_what_shows() {
 }
 
 #[test]
+fn a_pinch_zooms_by_its_own_ratio_and_only_a_view_it_has_hold_of() {
+    let spread = Pointer {
+        over_viewport: true,
+        pinch: Some(2.0),
+        ..Pointer::idle()
+    };
+    for invert in [false, true] {
+        let factor = zoom_factor(&spread, Drag::Pan, invert).expect("the fingers spread");
+        assert!(
+            (factor - 0.5).abs() < 1e-6,
+            "half as far away, got {factor}"
+        );
+    }
+    assert_eq!(zoom_factor(&spread, Drag::None, false), None, "a panel's");
+}
+
+#[test]
 fn framing_an_empty_scene_falls_back_to_the_plate() {
     let plate = BuildPlate::default();
     let mut camera = OrbitCamera::default();

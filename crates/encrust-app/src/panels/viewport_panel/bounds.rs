@@ -119,7 +119,7 @@ fn plate_around(at: egui::Pos2, galley: &egui::Galley) -> egui::Rect {
     egui::Rect::from_center_size(at, galley.size() + egui::vec2(8.0, 4.0))
 }
 
-fn figure_on(
+pub(super) fn figure_on(
     painter: &egui::Painter,
     plate: egui::Rect,
     galley: std::sync::Arc<egui::Galley>,

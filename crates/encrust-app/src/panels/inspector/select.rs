@@ -19,7 +19,10 @@ pub fn nothing_picked(ui: &mut egui::Ui, doc: &mut Doc) {
         &tr!("select-selection"),
         Some(&tr!("select-on-plate", count = count)),
         |ui| {
-            describe(ui, &tr!("select-how"));
+            describe(
+                ui,
+                &crate::ui::by_hand(tr!("select-how-touch"), tr!("select-how")),
+            );
             if secondary_button(ui, icon::SELECT, &tr!("action-select-all")).clicked() {
                 doc.scene.select_here();
             }

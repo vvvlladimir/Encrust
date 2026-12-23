@@ -2,6 +2,7 @@
 //! (ADR 0389).
 
 use crate::i18n::tr;
+use crate::ui::theme::layout::settings::QUESTION_W;
 use crate::ui::{Inline, card, describe, inline_button, theme};
 
 /// How the question was answered.
@@ -18,7 +19,7 @@ pub(super) fn ask(ctx: &egui::Context, name: &str) -> Option<Answer> {
     let modal = egui::Modal::new(egui::Id::new("unsaved-profile"))
         .frame(card().inner_margin(theme::PANEL_MARGIN))
         .show(ctx, |ui| {
-            ui.set_width(380.0);
+            ui.set_width(crate::ui::dialog_width(ui.ctx(), QUESTION_W));
             crate::ui::paragraph(
                 ui,
                 egui::RichText::new(tr!("unsaved-title", name = name))

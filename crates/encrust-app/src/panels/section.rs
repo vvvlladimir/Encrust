@@ -6,7 +6,7 @@ use crate::panels::Window;
 use crate::pick::Shown;
 use crate::preview::Preview;
 use crate::shortcuts::{self, Action};
-use crate::ui::{icon, icon_button, icon_toggle, mode_column, theme};
+use crate::ui::{icon, icon_button, icon_toggle, is_short, mode_column, small_screen, theme};
 use crate::workspace::{Mode, Section};
 
 mod playback;
@@ -54,13 +54,14 @@ pub fn shown(window: &Window) -> Shown {
 /// The strip down the stage's right edge, in every view: view, cut, layer steps, the track
 /// and play. See `docs/decisions/0217`, `0221`.
 pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
+    let brief = is_short(ui.available_height()) || small_screen(ui.ctx());
     ui.with_layout(Layout::top_down(Align::Center), |ui| {
         ui.spacing_mut().item_spacing.y = theme::ICON_GAP;
         ui.add_space(theme::TOOLBAR_PAD);
         views(ui, window);
         ui.add_space(GAP);
         let readout = Reading::of(window);
-        if let Some(layer) = readout.show(ui) {
+        if let Some(layer) = readout.show(ui, brief) {
             go_to_layer(window, layer);
         }
         ui.add_space(GAP);

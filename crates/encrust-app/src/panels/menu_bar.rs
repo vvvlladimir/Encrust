@@ -1,5 +1,5 @@
 //! What the menus hold, each item written once: the window draws them in its top bar, and on
-//! macOS the same items stand in the system's menu bar; see `docs/decisions/0512`.
+//! macOS the same items stand in the system's menu bar; see `docs/decisions/0517`.
 
 mod edit;
 mod export;

@@ -18,7 +18,8 @@ pub enum Reach {
 pub struct Trouble {
     /// The failure with every cause under it, on one line.
     pub message: String,
-    /// Whether the system found no route to it, which on macOS may be its privacy setting.
+    /// Whether the system found no route to it, which on macOS may be its privacy setting
+    /// and on a page the browser's.
     pub unreachable: bool,
 }
 
@@ -33,6 +34,9 @@ impl Trouble {
 
     /// What the user can do about it, when there is something.
     pub fn advice(&self) -> Option<String> {
+        if cfg!(target_arch = "wasm32") {
+            return self.unreachable.then(|| tr!("network-advice-browser"));
+        }
         advice(self.unreachable && cfg!(target_os = "macos"), *IN_A_BUNDLE)
     }
 }

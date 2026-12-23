@@ -51,7 +51,7 @@ fn release(ui: &mut Ui, updates: &mut Updates, offer: &Offer) {
         );
     }
     ui.add_space(theme::ROW_GAP);
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         act(ui, updates, offer);
         let every = tr!("updates-every-change");
         if quiet_button(ui, icon::CHANGES, &every, false, true).clicked() {

@@ -135,8 +135,8 @@ fn ring_risks(ui: &egui::Ui, risks: &[Risk], placed: Rect, panel_mm: Vec2) {
     }
 }
 
-/// Scrolling or pinching over the pane zooms about the cursor, dragging moves the picture,
-/// and a double click shows the whole panel again.
+/// Scrolling or pinching over the pane zooms about the cursor or the fingers' middle, dragging
+/// moves the picture, and a double click shows the whole panel again.
 fn steer(ui: &egui::Ui, preview: &mut Preview, room: Rect, fit_rect: Rect, panel_px: Vec2) {
     // Not focusable: the picture is steered by the pointer alone.
     let response = ui.interact(room, ui.id().with("mask-view"), Sense::CLICK | Sense::DRAG);
@@ -145,10 +145,13 @@ fn steer(ui: &egui::Ui, preview: &mut Preview, room: Rect, fit_rect: Rect, panel
         *view = Default::default();
         return;
     }
+    let touch = ui.input(egui::InputState::multi_touch);
     if response.dragged() {
-        view.pan(response.drag_delta(), fit_rect, panel_px);
+        let delta = touch.map_or(response.drag_delta(), |touch| touch.translation_delta);
+        view.pan(delta, fit_rect, panel_px);
     }
     if let Some(at) = response.hover_pos() {
+        let at = touch.map_or(at, |touch| touch.center_pos);
         let (scroll, pinch) = ui.input(|input| (input.smooth_scroll_delta.y, input.zoom_delta()));
         let factor = pinch * (scroll * ZOOM_PER_POINT).exp();
         if factor != 1.0 {

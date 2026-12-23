@@ -36,6 +36,8 @@ if (!url) throw new Error('give --dist DIR or --url URL');
 try {
   if (args['at-least']) await waitForVersion(url, args['at-least'], Number(args['wait-minutes'] ?? 0));
   if (!failures.length) await open(url);
+  // Only a build made from this commit: the live one may be older than what this asks of it.
+  if (args.dist && !failures.length) await startsOnLittleMemory(url);
 } finally {
   server?.close();
   writeFileSync(join(OUT, 'console.log'), lines.join('\n') + '\n');
@@ -46,14 +48,18 @@ if (failures.length) {
 }
 say('the web window opens and draws a model');
 
-async function open(url) {
-  // The full browser: the headless shell draws no WebGPU canvas. Linux runs it with a window on
-  // the virtual display xvfb-run gives it, where SwiftShader's frames reach the screenshot.
-  const browser = await chromium.launch({
+// The full browser: the headless shell draws no WebGPU canvas. Linux runs it with a window on
+// the virtual display xvfb-run gives it, where SwiftShader's frames reach the screenshot.
+function launch() {
+  return chromium.launch({
     channel: 'chromium',
     headless: process.platform !== 'linux',
     args: gpuFlags(),
   });
+}
+
+async function open(url) {
+  const browser = await launch();
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
   page.on('console', (message) => {
@@ -94,6 +100,41 @@ async function open(url) {
   if (!alive) fail("the page's thread does not answer");
   if (failures.length) await describeGpu(context);
   await browser.close();
+}
+
+// A browser that grants shared memory of 1 GiB at most: the window starts on that, and a reload,
+// with the worker in place, first asks for a new process and does so once (ADR 0512).
+async function startsOnLittleMemory(url) {
+  const browser = await launch();
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    const Memory = WebAssembly.Memory;
+    WebAssembly.Memory = function (limits) {
+      if (limits.maximum > 16_384) throw new RangeError('Out of memory');
+      return new Memory(limits);
+    };
+    WebAssembly.Memory.prototype = Memory.prototype;
+  });
+  await page.goto(url, { waitUntil: 'load', timeout: 60_000 });
+  await startedOnLittle(page, 'a first start');
+  await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 10_000 });
+  let hops = 0;
+  page.on('framenavigated', (frame) => { if (frame.url().endsWith('/fresh.html')) hops++; });
+  await Promise.all([page.waitForURL('**/?fresh', { timeout: 20_000 }), page.reload()])
+    .catch(() => {});
+  await startedOnLittle(page, 'a reload');
+  if (hops !== 1) fail(`a refused reload asked for a new process ${hops} times, not once`);
+  await browser.close();
+}
+
+async function startedOnLittle(page, which) {
+  const started = await page.waitForFunction(
+    () => document.getElementById('encrust') && !document.getElementById('loading'),
+    null, { timeout: 60_000 }).then(() => true, () => false);
+  const notice = await page.locator('#notice').innerText().catch(() => '');
+  if (notice.trim()) fail(`${which} on 1 GiB of memory says: ${notice.trim()}`);
+  else if (!started) fail(`${which} on 1 GiB of memory never opened the window`);
+  else say(`${which} opens the window on 1 GiB of memory`);
 }
 
 // Linux runners have no GPU: SwiftShader on the system's Vulkan loader is the adapter there, and

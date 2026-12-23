@@ -22,7 +22,8 @@ use crate::panels::settings::export_text;
 use crate::settings::{Settings, delete_recipe, duplicate_recipe, new_recipe, save_recipe};
 use crate::status::Status;
 use crate::ui::window_frame::{SIDE_PAD, Table, child, scrolled, with_footer};
-use crate::ui::{Confirm, Inline, confirm_button, hint, icon, inline_button, quiet_button};
+use crate::ui::{Confirm, Inline, hint, icon, inline_button};
+use crate::ui::{bar_button, bar_confirm};
 
 const TABLE: Table = Table {
     heads: || {
@@ -35,6 +36,7 @@ const TABLE: Table = Table {
     columns: &[0.0, 0.62, 0.82],
     words: 2,
     lead: 12.0,
+    on_phone: &[(0, 0.0), (1, 0.6), (2, 0.82)],
 };
 
 /// What a click on the page asked for, carried out once the page has been drawn.
@@ -139,23 +141,20 @@ fn actions(ui: &mut Ui, settings: &Settings, listed: &[Listed], action: &mut Opt
         .as_deref()
         .and_then(|id| listed.iter().find(|entry| entry.id == id));
     let readable = entry.is_some_and(|entry| entry.recipe().is_some());
-    if open.is_none()
-        && quiet_button(ui, icon::EDIT, &tr!("profiles-edit"), false, readable).clicked()
-    {
+    if open.is_none() && bar_button(ui, icon::EDIT, &tr!("profiles-edit"), readable).clicked() {
         *action = picked.clone().map(Action::Open);
     }
     let unsaved = settings.unsaved();
-    let duplicate = quiet_button(
+    let duplicate = bar_button(
         ui,
         icon::DUPLICATE,
         &tr!("action-duplicate"),
-        false,
         readable && !unsaved,
     );
     if duplicate.clicked() {
         *action = picked.clone().map(Action::Duplicate);
     }
-    let export = quiet_button(ui, icon::EXPORT, &tr!("common-export"), false, readable);
+    let export = bar_button(ui, icon::EXPORT, &tr!("common-export"), readable);
     if export.clicked() {
         *action = picked.clone().map(Action::Export);
     }
@@ -181,7 +180,7 @@ fn delete_button(ui: &mut Ui, some: bool, own: bool) -> bool {
         tooltip: &tooltip,
         enabled: own,
     };
-    confirm_button(ui, &delete)
+    bar_confirm(ui, &delete)
 }
 
 /// Save, in the accent while there is something to save that passes its check, and why not

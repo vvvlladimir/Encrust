@@ -43,7 +43,7 @@ buttons; the chip in the middle of the window, staying there as rings come and g
 the Beta pill, Find (as wide as its word and `⌘K` at its right), the key sheet and the gear as 30
 squares.
 
-On macOS the menus stand in the system's menu bar (ADR 0512), the items below but for: *Encrust*, About Encrust · Settings…, Check for Updates… · Services ▸ · Hide Encrust, Hide Others, Show All · Quit Encrust;
+On macOS the menus stand in the system's menu bar (ADR 0517), the items below but for: *Encrust*, About Encrust · Settings…, Check for Updates… · Services ▸ · Hide Encrust, Hide Others, Show All · Quit Encrust;
 *View* ends with Enter Full Screen; *Window*, Minimize, Zoom · Bring All to Front, and what AppKit adds; *Help*, Encrust Help (the feature pages) · Keyboard shortcuts · Report a problem….
 Why an item is off is its tooltip, the text at the right of a file or a test print a badge (from macOS 14); under a sheet all but About, Check for Updates, Quit and the system's own rows are off.
 
@@ -67,7 +67,7 @@ Keyboard shortcuts.
 The chip is three parts in one bordered box 32 tall: printer glyph and machine with a caret,
 flask glyph in the resin's colour and resin with a caret, sliders glyph and `layer height ·
 exposure`, all three in `text_high` (the resin in `warn` while untuned). Each part is its own button and lights in `accent_wash` while what it opens is open. Under 1100 the
-chip drops the maker; under 720 the right end is glyphs only.
+chip drops the maker; under 900 the right end is glyphs only.
 
 The machine and resin parts each open a chooser hanging 6 under the chip from its part's
 left edge, 300 wide, on `raised` with a window's shadow, a capital group name over its rows:
@@ -249,7 +249,7 @@ track. With no stack it reads *No layers*.
   Click or Drag, any modifier named before it (Shift click, Option drag), or Esc. Drawn only
   while the tool in hand has something the pointer does in the viewport (Measure, Hollow,
   Drain, Relief, Supports' Pick, Place and Area, Repair's faces and edges, Cut's line, parts, cuts and fixings placed by hand, the gizmo's Shift drag, on a model or a picked support; Enter and Backspace for the line). Short of room, only the keys show, as glyphs where
-  there is one (mouse click, hand grabbing, on a Mac ⇧ ⌥ ⌘), each naming what it does on hover.
+  there is one (mouse click, hand grabbing, on a Mac ⇧ ⌥ ⌘), each naming what it does on hover. Under fingers: [chips](touch-bar.md).
 - **Gizmo drag:** the amount by the cursor on a size label's plate, signed, in the axis
   colour (text colour for the circle); for a move, a 3 point dot at the start, a dashed line
   to the pivot, and the arrow's line through the start at 45 %. Size labels clear the rings. Picked supports: [their handles](support-handles.md).
@@ -274,11 +274,11 @@ track. With no stack it reads *No layers*.
   Drain holes taken out and plugs cut are one card: *Reading the model for its holes and
   plugs*, passed at once where they are cut near the holes alone, then *Cutting N plugs*, then *Drilling the holes*, at the share of whichever is least
   far along. Its Cancel leaves the holes cut approximately and the new ones without plugs, and
-  says so; a model's plugs land, and say where, only once its holes are out. The Cut tool's are *Reading the model's shape* then *Painting the model into parts*, at the share done, and *Cutting the model*, or the cuts made of how many once counted. *Cut into N parts* that would leave a cut without its joint waits as a `warn` notice instead: *2 cuts would get no joint*, the cuts' numbers and what to change on the small line, *Cut anyway* as its action, its close leaving the model whole; it goes once a cut or a joint changes.
+  says so; a model's plugs land, and say where, only once its holes are out. The Cut tool's are *Reading the model's shape* then *Painting the model into parts*, at the share done, and *Cutting the model*, or the cuts made of how many once counted. *Cut into N parts* that would leave a cut without its joint waits as a `warn` notice instead: *2 cuts would get no joint*, the cuts' numbers and what to change on the small line, *Cut anyway* as its action, its close leaving the model whole; it goes once a cut or a joint changes. A slice the browser's memory would not hold waits the same way: *Slicing may run out of memory*, what it needs and what is free on the small line, *Slice anyway*, its close dropping the slice and the plates after it.
   Waiting, it is a notice instead: the pause glyph in `accent_soft` or the warning glyph in
   `danger`, *Step 3:* and why, *Continue*, or *Retry* after a failed step, as its action and
   End as its close.
-  No printer or no resin is a `danger` notice with the reason on a small line under it.
+  No printer or no resin is a `danger` notice with the reason on a small line under it; a file waiting to be shared is one in `ok` with *Share* and, a glyph beside it, *Download* ([web-build.md](web-build.md), Sharing).
   A plate a run left unsaved, while the plate is empty, is a `warn` notice with the recent
   glyph: *The last run ended without saving*, its project and *copied 10 min ago*
   on the small line, *Restore* as its action; the close discards it at a second press, the
@@ -318,4 +318,4 @@ STL and opens like the rest.
 
 At 900 by 560 the inspector is 272, the models and plate cards 232, the layer strip 64, the
 tool row its glyphs alone, 36 tall, from 8 right of the inspector to 8 left of the models
-card, the chip without the maker and the bar's right end glyphs only.
+card, the chip without the maker. Narrower: [`narrow.md`](ui-screens/narrow.md).

@@ -75,6 +75,10 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0398](0398-the-browser-build-is-opened-in-chromium-before-and-after-it-ships.md) | The browser build is opened in Chromium before it ships and once a week after | Proposed |
 | [0399](0399-a-reload-opens-a-newer-browser-build-and-the-page-keeps-the-module.md) | A reload opens a newer browser build, and the page keeps the module it downloaded | Proposed |
 | [0511](0511-the-browser-module-ships-in-parts.md) | The browser module ships in parts under the host's limit for one file | Accepted |
+| [0512](0512-the-browser-window-starts-on-the-memory-it-is-granted.md) | The browser window starts on the memory it is granted | Proposed |
+| [0516](0516-a-slice-draws-as-many-layers-at-once-as-the-memory-left-holds.md) | A slice draws as many layers at once as the memory left holds | Proposed |
+| [0513](0513-fingers-reach-the-window-in-a-mouses-steps.md) | Fingers reach the window in a mouse's steps, and two of them move the view | Proposed |
+| [0514](0514-a-narrow-window-shows-one-card-at-a-time.md) | A narrow window shows one card at a time over the stage | Proposed |
 | [0288](0288-the-windows-binaries-carry-their-c-runtime-and-the-window-no-console.md) | The Windows binaries carry their C runtime, and the window opens no console | Accepted |
 | [0466](0466-documents-are-held-to-a-size-their-links-resolve-and-a-replaced-record-is-archived.md) | Hold documents to a size, check their links, and archive a record replaced whole | Proposed |
 | [0467](0467-ci-checks-a-tree-once-on-three-linux-jobs-that-keep-their-caches.md) | CI checks a tree once, on three Linux jobs that keep their caches | Proposed; amended by 0508 |
@@ -508,13 +512,14 @@ Grouped by what the decision governs; the number is still the order it was taken
 
 | # | Decision | Status |
 |---|---|---|
-| [0136](0136-a-network-protocol-is-a-crate-of-its-own.md) | A network protocol is a crate of its own | Accepted |
+| [0136](0136-a-network-protocol-is-a-crate-of-its-own.md) | A network protocol is a crate of its own | Accepted; amended by 0515 |
 | [0137](0137-the-network-client-is-synchronous.md) | The network client is synchronous | Accepted |
 | [0152](0152-the-file-goes-up-as-one-put-and-nothing-else.md) | The file goes up as one PUT and nothing else | Accepted |
 | [0153](0153-a-prusa-machine-is-set-up-not-discovered.md) | A Prusa machine is set up, not discovered | Superseded in part by 0182 |
 | [0154](0154-sdcp-version-one-is-the-same-crate-with-a-second-transport.md) | SDCP version 1 is the same crate with a second transport | Accepted |
 | [0155](0155-the-broker-and-the-file-server-are-written-here.md) | The broker and the file server are written here | Accepted |
-| [0182](0182-sending-is-a-crate-both-front-ends-share-and-a-browser-downloads.md) | Sending is a crate both front ends share, and a browser downloads | Accepted |
+| [0182](0182-sending-is-a-crate-both-front-ends-share-and-a-browser-downloads.md) | Sending is a crate both front ends share, and a browser downloads | Superseded in part by 0515 |
+| [0515](0515-a-page-sends-to-a-board-through-the-browsers-permission.md) | A page sends to a version 3 board through the browser's permission | Accepted |
 | [0262](0262-discovery-asks-every-interface-and-the-window-watches-each-printer.md) | Ask every interface for printers, and watch each printer the window lists | Accepted |
 | [0263](0263-the-window-drives-the-printer-and-its-notices-stand-at-the-foot.md) | Let the window drive a printer, and stack its notices at the foot of the stage | Accepted; amended by 0264, 0482 |
 | [0264](0264-a-ring-in-the-top-bar-and-one-row-in-export.md) | Put a ring for the current printer in the top bar, and leave Export one row | Accepted; amended by 0265 |
@@ -558,8 +563,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0135](0135-the-macos-icon-is-squircled-at-source.md) | The macOS icon is squircled at source, not only in the bundle | Accepted |
 | [0157](0157-the-slice-row-carries-two-actions.md) | The Slice row carries two actions, not a destination | Accepted; amended by 0217, 0262, 0348 |
 | [0217](0217-the-window-is-a-top-bar-a-flat-rail-and-a-layer-strip.md) | The window is a top bar, a flat rail, a docked inspector and a layer strip | Accepted; amended by 0218, 0221, 0230, 0231, 0263 |
-| [0444](0444-the-macos-app-menu-is-the-windows-own.md) | Build the macOS application menu in the window, and date About by the binary | Accepted; amended by 0512 |
-| [0512](0512-the-menus-are-written-once-and-macos-shows-them.md) | Write the menus once, and let macOS show them in its menu bar | Accepted |
+| [0444](0444-the-macos-app-menu-is-the-windows-own.md) | Build the macOS application menu in the window, and date About by the binary | Accepted; amended by 0517 |
+| [0517](0517-the-menus-are-written-once-and-macos-shows-them.md) | Write the menus once, and let macOS show them in its menu bar | Accepted |
 | [0445](0445-a-project-opens-from-the-system.md) | Register `.encrust` with each system, and take the files macOS hands over | Accepted |
 | [0446](0446-a-crash-is-offered-at-the-next-start-and-the-report-fills-the-issue-form.md) | Offer the panic a run closed on at the next start, and carry the report into the issue form | Accepted |
 | [0452](0452-an-unsaved-plate-is-copied-aside-and-offered-back.md) | Copy an unsaved plate aside every two minutes, and offer it back after a run that did not close | Proposed |

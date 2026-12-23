@@ -50,7 +50,8 @@ disabled with one sentence why; the way to change that is offered once per panel
   language and the figure never wrapped nor cut but shrunk to fit (`figure_grid`).
 - **Spacing:** a line keeps its letters' own spacing; a menu or popup is never justified
   (`popup_menu`). A time is one run, `12h16m05s`, its units set small, no `≈`.
-- **Tooltips:** every icon-only control has its name and key; an action's says what it does.
+- **Tooltips:** every icon-only control has its name and key; an action's says what it does. Under
+  fingers a press held reads it, without the key: name keys through `shortcuts::text` or `has_keys`.
 - **Voice:** a resin printer user's words, actions as verbs, no internals, no "please" or "!".
 - **Typography:** `×`, `µm`, `°`, `–` for ranges; figures through `theme::figures`.
 - **Length:** a card is its column's width in every language; a name longer than its room

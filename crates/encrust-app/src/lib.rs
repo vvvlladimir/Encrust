@@ -33,6 +33,8 @@ mod link;
 mod measure;
 mod meeting;
 mod network;
+#[cfg(any(target_arch = "wasm32", test))]
+mod notch;
 mod orient;
 mod panels;
 mod pick;
@@ -42,6 +44,8 @@ mod prepare;
 mod preview;
 mod profiles;
 mod project;
+#[cfg(any(target_arch = "wasm32", test))]
+mod ready;
 mod recent;
 mod relief;
 mod render;
@@ -60,6 +64,7 @@ mod surfaces;
 mod system_open;
 mod text;
 mod tool_settings;
+mod touch;
 #[cfg(target_os = "macos")]
 mod traffic_lights;
 mod undo;

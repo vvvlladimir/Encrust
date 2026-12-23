@@ -41,7 +41,11 @@ pub fn ui(ui: &mut Ui, window: &mut Window) {
         .auto_shrink([false, false])
         .show(ui, |ui| {
             let room = ui.available_width();
-            let side = PAD_SIDE.min(((room - TILE_MIN_W) / 2.0).max(0.0));
+            let most = match room < theme::PHONE_W {
+                true => theme::PANEL_PAD,
+                false => PAD_SIDE,
+            };
+            let side = most.min(((room - TILE_MIN_W) / 2.0).max(0.0));
             let width = (room - 2.0 * side).max(0.0);
             let top = ui.max_rect().top() + PAD_TOP;
             let left = ui.max_rect().left() + side;

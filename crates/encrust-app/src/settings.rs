@@ -5,6 +5,7 @@ pub use printer_profiles::unique_id;
 use printer_profiles::{AutoProfile, Catalogue, Kind, PrinterProfile, SupportProfile};
 
 use crate::i18n::tr;
+use crate::ui::window_frame::Pane;
 use crate::undo::Frame;
 
 mod drafts;
@@ -200,6 +201,8 @@ pub struct Settings {
     /// Whether the Settings window is over the plate.
     pub open: bool,
     pub section: Section,
+    /// Which half of either window a phone shows.
+    pub pane: Pane,
     /// Whether the support profile picked in the table is open in its form instead.
     pub editing_support: bool,
     /// The preset picked in the Hollow or Drain table, by id.
@@ -245,6 +248,7 @@ impl Settings {
         resin_id: Option<&str>,
     ) {
         self.machines = true;
+        self.pane = Pane::Page;
         self.tab = Tab::Resins;
         self.kind = None;
         self.library = None;
@@ -289,6 +293,7 @@ impl Settings {
     /// Opens the window on the form of the support profile `profile` was taken from.
     pub fn open_supports(&mut self, catalogue: &Catalogue, profile: &SupportProfile) {
         self.open = true;
+        self.pane = Pane::Page;
         self.section = Section::Supports;
         self.editing_support = true;
         let entry = catalogue
@@ -304,6 +309,7 @@ impl Settings {
     /// Turns to another page, with nothing on it picked or open.
     pub fn turn_to(&mut self, section: Section) {
         self.section = section;
+        self.pane = Pane::Page;
         self.editing_support = false;
         self.preset = None;
         self.recipe_pick = None;

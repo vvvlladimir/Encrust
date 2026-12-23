@@ -1,19 +1,15 @@
-use std::net::{Ipv4Addr, SocketAddr, TcpStream, UdpSocket};
-use std::time::{Duration, Instant};
+use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
+use std::time::Duration;
 
 use serde::Serialize;
-use tungstenite::client::IntoClientRequest as _;
-use tungstenite::handshake::client::ClientHandshake;
-use tungstenite::{Message, WebSocket};
+use web_time::Instant;
 
+use crate::carrier::Socket;
 use crate::error::{ACK_BUSY, SdcpError, print_ack, video_reason};
-use crate::message::{Incoming, Request, request_topic};
+use crate::message::{Incoming, Named, Request, request_topic};
 use crate::mqtt::{Broker, Step, Waiting};
 use crate::printer::{Attributes, Machine, Printer, Status, Transport};
 use crate::task::Task;
-
-/// The board serves its control socket here, see docs/formats/sdcp.md.
-const CONTROL_PORT: u16 = 3030;
 
 /// Where a version 1 board is told which broker to connect to, on the discovery port.
 const DISCOVERY_PORT: u16 = 3000;
@@ -24,6 +20,7 @@ pub(crate) const CMD_START_PRINT: u32 = 128;
 const CMD_PAUSE: u32 = 129;
 const CMD_STOP: u32 = 130;
 const CMD_RESUME: u32 = 131;
+pub(crate) const CMD_FILES: u32 = 258;
 const CMD_HISTORY: u32 = 320;
 const CMD_TASKS: u32 = 321;
 const CMD_VIDEO: u32 = 386;
@@ -38,13 +35,13 @@ const REPORT_PERIOD_MS: u32 = 5000;
 const REPLY_WINDOW: Duration = Duration::from_secs(8);
 
 /// How long a read blocks before the caller's deadline is checked again.
-const POLL: Duration = Duration::from_millis(200);
+pub(crate) const POLL: Duration = Duration::from_millis(200);
 
 /// How long a board that has just taken a file is given to check it before it will print.
-const READY_WINDOW: Duration = Duration::from_secs(60);
+pub(crate) const READY_WINDOW: Duration = Duration::from_secs(60);
 
 /// How long to wait before asking a board that is still busy again.
-const RETRY_PAUSE: Duration = Duration::from_secs(2);
+pub(crate) const RETRY_PAUSE: Duration = Duration::from_secs(2);
 
 /// The control connection to one printer: what it is doing, and what to do next.
 pub struct Control {
@@ -54,6 +51,8 @@ pub struct Control {
     /// Whether a status report arrived since the last time one was asked for.
     reported: bool,
     attributes: Attributes,
+    /// The board named by the last message that named one, and the brand it answers under.
+    named: Named,
     /// The fields of the answer last waited for, beside its `Ack`.
     answer: Option<serde_json::Map<String, serde_json::Value>>,
 }
@@ -61,7 +60,7 @@ pub struct Control {
 /// The two ways a board is reached. Version 3 serves a socket; version 1 connects to a
 /// broker we run and is published to on a topic of its own.
 enum Link {
-    Socket(Box<WebSocket<TcpStream>>),
+    Socket(Box<Socket>),
     Broker { broker: Broker, topic: String },
 }
 
@@ -72,7 +71,7 @@ impl Control {
     /// waiting for it to connect back; see `docs/formats/sdcp.md`.
     pub fn connect(printer: &Printer, timeout: Duration) -> Result<Self, SdcpError> {
         let link = match printer.transport {
-            Transport::WebSocket => Link::Socket(Box::new(socket(printer, timeout)?)),
+            Transport::WebSocket => Link::Socket(Box::new(Socket::open(printer.address, timeout)?)),
             Transport::Mqtt => broker(printer, timeout)?,
         };
         let mut control = Self {
@@ -81,6 +80,7 @@ impl Control {
             status: Status::default(),
             reported: false,
             attributes: Attributes::default(),
+            named: Named::default(),
             answer: None,
         };
         if matches!(control.printer.transport, Transport::Mqtt) {
@@ -220,9 +220,7 @@ impl Control {
 
     /// Sends one command and waits for its acknowledgement.
     pub(crate) fn request<T: Serialize>(&mut self, cmd: u32, data: T) -> Result<u32, SdcpError> {
-        let (request, request_id) = Request::new(&self.printer, cmd, data);
-        let text = serde_json::to_string(&request)?;
-        self.link.send(&text)?;
+        let request_id = self.say(cmd, data)?;
         let deadline = Instant::now() + REPLY_WINDOW;
         self.pump(Some(&request_id), deadline)?
             .ok_or(SdcpError::TimedOut {
@@ -231,8 +229,30 @@ impl Control {
             })
     }
 
+    /// Sends one command without waiting, and answers the ID its answer will carry.
+    pub(crate) fn say<T: Serialize>(&mut self, cmd: u32, data: T) -> Result<String, SdcpError> {
+        let (request, request_id) = Request::new(&self.printer, cmd, data);
+        self.link.send(&serde_json::to_string(&request)?)?;
+        Ok(request_id)
+    }
+
+    /// Addresses what is said from now on to the board that has been named here, if any has.
+    pub(crate) fn address_the_named(&mut self) -> bool {
+        let known = !self.named.board.is_empty();
+        if known {
+            self.printer.mainboard_id.clone_from(&self.named.board);
+            self.printer.brand_id.clone_from(&self.named.brand);
+        }
+        known
+    }
+
+    /// The attributes as last reported, empty before any report.
+    pub(crate) fn reported_attributes(&self) -> &Attributes {
+        &self.attributes
+    }
+
     /// Sends a command whose only success is `Ack 0`, and answers the rest of its reply.
-    fn ask<T: Serialize>(
+    pub(crate) fn ask<T: Serialize>(
         &mut self,
         cmd: u32,
         data: T,
@@ -276,6 +296,7 @@ impl Control {
 
     /// Files one report, and reports the acknowledgement the caller is waiting for.
     fn take(&mut self, text: &str, topic: Option<&str>, awaited: Option<&str>) -> Option<u32> {
+        self.named.learn(text);
         match Incoming::parse(text, topic) {
             Ok(Incoming::Status(status)) => {
                 self.status = *status;
@@ -322,7 +343,7 @@ impl Control {
 impl Link {
     fn send(&mut self, text: &str) -> Result<(), SdcpError> {
         match self {
-            Self::Socket(socket) => Ok(socket.send(Message::text(text.to_owned()))?),
+            Self::Socket(socket) => socket.send(text),
             Self::Broker { broker, topic } => broker.publish(topic, text),
         }
     }
@@ -330,12 +351,7 @@ impl Link {
     /// One report, with the topic it arrived on when the transport knows it.
     fn read(&mut self, deadline: Instant) -> Result<Option<(Option<String>, String)>, SdcpError> {
         match self {
-            Self::Socket(socket) => match socket.read() {
-                Ok(Message::Text(text)) => Ok(Some((None, text.to_string()))),
-                Ok(_) => Ok(None),
-                Err(error) if would_block(&error) => Ok(None),
-                Err(error) => Err(error.into()),
-            },
+            Self::Socket(socket) => Ok(socket.read(deadline)?.map(|text| (None, text))),
             Self::Broker { broker, .. } => match broker.step(deadline)? {
                 Step::Message(topic, payload) => Ok(Some((Some(topic), payload))),
                 // A closed broker reports `Idle` at once, so waiting on it would spin.
@@ -344,17 +360,6 @@ impl Link {
             },
         }
     }
-}
-
-fn socket(printer: &Printer, timeout: Duration) -> Result<WebSocket<TcpStream>, SdcpError> {
-    let address = SocketAddr::from((printer.address, CONTROL_PORT));
-    let stream = TcpStream::connect_timeout(&address, timeout)?;
-    stream.set_read_timeout(Some(timeout))?;
-    let url = format!("ws://{address}/websocket");
-    let (socket, _) =
-        tungstenite::client(url.into_client_request()?, stream).map_err(handshake_failed)?;
-    socket.get_ref().set_read_timeout(Some(POLL))?;
-    Ok(socket)
 }
 
 /// Binds a broker, tells the board its port with `M66666`, and waits for it to connect and
@@ -397,7 +402,7 @@ struct StartPrint<'a> {
 
 /// The `{}` a command without arguments carries.
 #[derive(Serialize)]
-struct Empty {}
+pub(crate) struct Empty {}
 
 #[derive(Serialize)]
 #[serde(rename_all = "PascalCase")]
@@ -412,7 +417,7 @@ struct Enable {
 }
 
 /// The list an answer carries under `name`; one that carries none was not answered.
-fn listed<T: serde::de::DeserializeOwned>(
+pub(crate) fn listed<T: serde::de::DeserializeOwned>(
     fields: &mut serde_json::Map<String, serde_json::Value>,
     name: &str,
 ) -> Result<Vec<T>, SdcpError> {
@@ -428,39 +433,9 @@ struct ReportPeriod {
     time_period: u32,
 }
 
-/// A handshake that was interrupted cannot be resumed here, because the socket is
-/// blocking; either way the connection did not open.
-fn handshake_failed(error: tungstenite::HandshakeError<ClientHandshake<TcpStream>>) -> SdcpError {
-    match error {
-        tungstenite::HandshakeError::Failure(error) => error.into(),
-        tungstenite::HandshakeError::Interrupted(_) => SdcpError::TimedOut {
-            what: "the control handshake",
-            seconds: REPLY_WINDOW.as_secs(),
-        },
-    }
-}
-
-fn would_block(error: &tungstenite::Error) -> bool {
-    match error {
-        tungstenite::Error::Io(io) => matches!(
-            io.kind(),
-            std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
-        ),
-        _ => false,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_read_timeout_is_not_a_broken_connection() {
-        let timed_out =
-            tungstenite::Error::Io(std::io::Error::from(std::io::ErrorKind::WouldBlock));
-        assert!(would_block(&timed_out));
-        assert!(!would_block(&tungstenite::Error::ConnectionClosed));
-    }
 
     #[test]
     fn a_start_print_command_names_the_file_as_the_protocol_spells_it() {

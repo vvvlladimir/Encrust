@@ -78,7 +78,7 @@ pub struct KeptSlice {
 impl Drop for KeptSlice {
     fn drop(&mut self) {
         if self.owned {
-            let _ = std::fs::remove_file(&self.path);
+            crate::network::delete_temporary(&self.path);
         }
     }
 }

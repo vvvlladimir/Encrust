@@ -6,6 +6,8 @@
 const STACK_BYTES = 2 << 20;
 const NAME = "encrust-thread";
 
+let started = 0;
+
 const IN_WORKER = typeof WorkerGlobalScope !== "undefined" && self.name === NAME;
 
 // Every thread is started by the page. A worker's own child starts only once that worker
@@ -15,33 +17,86 @@ export function startThread(bindings, module, memory) {
     self.postMessage({ start: { bindings, module, memory } });
     return;
   }
-  const worker = new Worker(new URL(import.meta.url), { type: "module", name: NAME });
+  const lost = async (took) => (await import(bindings)).encrustThreadLost(took);
+  // An address of its own: WebKit takes a script it has just loaded from memory, and a worker
+  // started so is outside the service worker, which offline is all that has the bindings.
+  const script = new URL(`?${started++}`, import.meta.url);
+  const worker = new Worker(script, { type: "module", name: NAME });
   worker.onmessage = ({ data }) => {
     if (data.start) {
       startThread(data.start.bindings, data.start.module, data.start.memory);
-    } else if (data.offer) {
-      offerFile(data.offer.name, data.offer.blob);
+    } else if (data.made) {
+      const { name, blob, slot } = data.made;
+      import(bindings).then((page) => page.encrustFileMade(name, blob, slot));
+    } else if (data.call) {
+      import(bindings).then((page) => page.encrustRunOnPage());
+    } else if (data.lost) {
+      lost(data.lost.took);
     }
   };
+  // A worker whose script never came up.
+  worker.onerror = () => lost(false);
   worker.postMessage({ bindings, module, memory });
 }
 
-// Hands a file to the user as a download, which only the page can start.
-export function offerFile(name, blob) {
-  if (IN_WORKER) {
-    self.postMessage({ offer: { name, blob } });
-    return;
+// Only the page can hand a file to the user. Answers whether this was a worker, which has now
+// passed it on.
+export function passToPage(name, blob, slot) {
+  if (IN_WORKER) self.postMessage({ made: { name, blob, slot } });
+  return IN_WORKER;
+}
+
+// A worker's errand to a printer goes through the page: see carrier/browser.rs in net-sdcp.
+export function callPage() {
+  self.postMessage({ call: true });
+}
+
+// Files left by a page closed before it deleted them; a day old, so none of another tab's.
+export async function sweepStored(prefix) {
+  const root = await navigator.storage.getDirectory();
+  for await (const [name, entry] of root.entries()) {
+    if (!name.startsWith(prefix) || entry.kind !== "file") continue;
+    const { lastModified } = await entry.getFile();
+    if (Date.now() - lastModified > 86_400_000) await root.removeEntry(name);
   }
+}
+
+// Settles once the browser has long taken what it needs of the file.
+export async function downloadFile(name, blob) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = name;
   link.click();
-  // Long after the browser has taken what it needs from it.
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  await new Promise((done) => setTimeout(done, 60_000));
+  URL.revokeObjectURL(link.href);
+}
+
+// A tablet with a mouse beside it still says so.
+export function worksByFingers() {
+  return matchMedia("(pointer: coarse)").matches;
+}
+
+// A desk shares files too, but there a download lands where the user looks for it.
+export function shareable(name, blob) {
+  if (!worksByFingers() || !navigator.canShare) return undefined;
+  const file = new File([blob], name, { type: blob.type || "application/octet-stream" });
+  return navigator.canShare({ files: [file] }) ? file : undefined;
+}
+
+export async function shareFiles(files) {
+  try {
+    await navigator.share({ files });
+    return true;
+  } catch (error) {
+    if (error.name === "AbortError") return false;
+    console.warn("Encrust could not share, downloading:", error);
+    throw error;
+  }
 }
 
 if (IN_WORKER) {
   self.onmessage = async ({ data }) => {
+    let took = false;
     try {
       const bindings = await import(data.bindings);
       const exports = bindings.initSync({
@@ -49,12 +104,15 @@ if (IN_WORKER) {
         memory: data.memory,
         thread_stack_size: STACK_BYTES,
       });
+      took = true;
       await bindings.encrustRunThread();
       // Hands the stack and thread-locals back to the shared allocator.
       exports.__wbindgen_thread_destroy();
     } catch (error) {
-      // A panic ends here: the page has no other way to hear of it.
+      // A panic or a trap, such as memory running out: it drops nothing, so the window
+      // would wait on this thread for good.
       console.error("encrust thread:", error);
+      self.postMessage({ lost: { took } });
     }
     close();
   };

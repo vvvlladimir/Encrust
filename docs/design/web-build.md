@@ -42,7 +42,7 @@ never takes over a running page: that page's threads import the module script as
 start, and the new script over the old memory would not run. With a second tab open, the
 new build waits until the old tabs close. Only the first worker takes the page at once,
 which is what isolates it. `manifest.webmanifest` and the icons
-under `icons/` make the page installable. The top bar carries a Source link to the tag
+under `icons/` make the page installable. The top bar, or View in a narrow window, carries a Source link to the tag
 the build was made from, which the AGPL asks of a program served over a network.
 
 Each release carries the build as `encrust-web.tar.gz` (the `web` job in `release.yml`, on a
@@ -51,6 +51,7 @@ the site repository, which pins it in `src/data/web-app.json` and serves it at
 `encrust.app/app/run/`; the site checks daily as well. The site moves this `_headers` under
 that prefix and replaces its own Content-Security-Policy there with one allowing
 `'wasm-unsafe-eval'` and the page's inline script, whose hash it takes from each build. A
+build sends to printers only under a policy with `connect-src 'self' http: ws:`. A
 build that needs anything more from the page's policy (another origin, `blob:` workers) needs
 that script changed first: `scripts/web-app.mjs` in the site repository.
 
@@ -66,7 +67,24 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
   page starts workers: Chromium starts a worker's child only once that worker returns to
   its event loop, which one blocked building a pool never does. The first job builds
   rayon's global pool; the page's thread is a pool of one with `use_current_thread`, so
-  nothing it runs in parallel ever waits.
+  nothing it runs in parallel ever waits. Each worker's script has an address of its own, or
+  WebKit starts all but the first outside the service worker and none of them runs offline.
+- **Memory.** The page makes the shared memory and hands it to the module, at a
+  limit of 4 GiB. Refused, it goes once through `fresh.html`, which `sw.js` answers and which
+  gives the tab a new process, then takes the first of 4, 2, 1 and 0.5 GiB it is granted
+  (ADR 0512). The window is told the limit and counts what is in use (`web/memory.rs`), so a
+  slice draws no more layers at once than fit, and one that would not fit is held back behind
+  a notice; the background check keeps to the same room (ADR 0516, [slice-memory.md](slice-memory.md)).
+- **Starting.** The page names the stage it is in: *Loading* the module, *Preparing* it, which
+  is compiling, and *Starting the graphics*, which is the GPU and the window. A stage that
+  stands for 10 s offers a reload.
+- **A thread that dies.** A panic, or a trap such as memory running out, drops nothing in
+  wasm, so a job's channel stays open and nobody hears of it. The worker tells the page, which
+  counts the thread as lost, and every job running then ends as failed (`job/reports.rs`),
+  since any of them may be waiting on it. One lost before it took its task leaves that in the
+  queue, so the next start brings a worker more for it. The window goes on, on one thread fewer and without
+  the memory that thread held, and asks for the project to be saved and the page reloaded. A
+  trap on the page's own thread leaves no window: the page says so in its place.
 - **Never block the page's thread.** No contended lock, no blocking `recv`, no parallel
   loop expecting help there: wasm traps on `Atomics.wait` on that thread. Jobs report over
   channels the window drains with `try_recv`, as at the desk.
@@ -74,17 +92,35 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
   thread-local of the page's thread instead of egui's callback map (`render.rs`).
 - **Files.** A sliced file is written on its worker to private storage through a
   `FileSystemSyncAccessHandle`, a megabyte per call: unbuffered, a million-face plate took
-  36 s instead of 1.2 s. Every file goes to one entry, `sliced-file`, so the storage keeps
-  the last one rather than all. The worker hands the file to the page, which alone may start
-  a download. A browser without private storage, such as a private window, gets it written
-  in memory.
+  36 s instead of 1.2 s. A file goes to the first free entry of `sliced-file`,
+  `sliced-file-1` and on, so the storage keeps the files not yet handed over rather than all.
+  The worker hands the file to the page, which alone may start a download. A browser without
+  private storage, such as a private window, gets it written in memory.
+- **Sharing.** Where the main pointer is a finger and `navigator.canShare` takes the file, it
+  waits on a card at the stage's foot instead of downloading (`web/ready.rs`): the browser
+  opens the system's sheet only from inside a press. Its entry stays taken until it is
+  shared, downloaded or put away. A sheet closed keeps the card; a share refused downloads the
+  file. A download holds its entry a minute, for the browser reads the file after it is told to.
+- **Printers.** A worker's errand blocks as at the desk, while the page's thread holds its
+  WebSocket and makes its requests: a worker's `fetch` to the local network is refused, and a
+  blocked worker hears no events (`carrier/browser.rs` in `net-sdcp`, `run_on_page` in
+  `web/thread.rs`). `web/access.rs` follows the `local-network` permission; without one the file
+  is downloaded. A file to be sent is kept in private storage as `to-send-…` and deleted with
+  the kept slice, or by a later page once a day old (ADR 0515).
+- **Edges.** The page pads its top by the safe area; the sides and the foot are the window's
+  (`web/edges.rs`), which reads them off elements as big as the insets and hands them to egui.
+  iOS gives a phone on its side both sides alike, so `window.orientation` tells the notch's.
+  After a turn it can leave the page scrolled, which the page undoes unless the keyboard is up.
+  iOS lays an installed app opened on its side out under an empty band as tall as the status bar,
+  which no page can paint into; turning the phone upright and back takes it away.
 - **Storage.** Preferences are the `localStorage` entry `encrust.preferences`, and each of
   the user's profiles one entry under `encrust.profiles/`.
 
 ### Checking a build
 
 `.github/scripts/web-smoke/smoke.mjs` opens a build in Chromium, drops a cube on it and
-fails unless the window draws it with no shader, GPU or start-up error (ADR 0398). It runs
+fails unless the window draws it with no shader, GPU or start-up error (ADR 0398). A build on
+disk must also start where the browser grants 1 GiB. It runs
 before a release attaches the build and on the live site after; locally:
 
 ```sh
@@ -100,12 +136,35 @@ frame is blank. A failure keeps `chrome://gpu` as `gpu.txt` beside its log.
 The desktop's shader compiler accepts WGSL a browser refuses, such as `>>` beside `&`
 without brackets; only this check sees it.
 
+### Checking on a device
+
+A phone or a tablet runs what no desktop run shows: its memory limit, its storage, its share
+sheet. The page is opened over `https`, or `localhost` by a port forwarded over the cable, as a
+page isolated for threads needs either. Its console is read from a computer: Safari's Develop
+menu for iOS, once Web Inspector is on in the device's Safari settings; `chrome://inspect` for
+Android, once USB debugging is on.
+
+```js
+// Isolated for threads, and what the machine says of itself
+({isolated: crossOriginIsolated, worker: !!navigator.serviceWorker?.controller, cores: navigator.hardwareConcurrency})
+// The most shared memory it grants (ADR 0512); again after eight reloads
+for (const gib of [4, 2, 1, 0.5, 0.25]) { try { new WebAssembly.Memory({initial: 256, maximum: gib * 16384, shared: true}); console.log(gib, "ok") } catch (e) { console.log(gib, e.message) } }
+// The adapter's limits; Safari's console takes no `await`
+navigator.gpu.requestAdapter().then(a => console.log(a.limits.maxBufferSize, a.limits.maxTextureDimension2D))
+navigator.storage.estimate().then(r => console.log(JSON.stringify(r)))
+```
+
+Then by hand, from cleared site data: the first start; an STL, a 3MF, an OBJ with its texture,
+an `.encrust` and a sliced file opened; the view turned, moved and pinched, a long press; a
+plate sliced, then shared or downloaded; the page added to the home screen and opened in flight
+mode; the device turned over; the page left and come back to.
+
 ### What a browser does not have yet
 
-- The printer network: a sliced file is downloaded, and the Network card says so (ADR 0182).
+- Finding printers, PrusaLink and version 1 boards; Safari and Firefox reach no printer (ADR 0515).
+- *Send a sliced file* from the File menu.
 - Updates; the Updates page is hidden.
 - A warning before the tab is closed over unsaved work.
-- A worker that panics ends without an outcome, so its job never finishes.
 
 ### Measured, 2026-10-04
 

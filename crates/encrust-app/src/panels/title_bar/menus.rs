@@ -64,7 +64,7 @@ pub(super) fn menu(ui: &mut egui::Ui, window: &mut Window) {
     ui.add_space(PAD);
 }
 
-fn show(ui: &mut egui::Ui, window: &mut Window, entries: Vec<Entry>) {
+pub(super) fn show(ui: &mut egui::Ui, window: &mut Window, entries: Vec<Entry>) {
     for entry in entries {
         match entry {
             Entry::Item(item) => show_item(ui, window, item),

@@ -17,12 +17,14 @@ use crate::settings::{
 use crate::ui::theme::layout::settings_machines::TAB_GAP;
 pub(super) use crate::ui::theme::layout::settings_machines::ZONE_GAP;
 use crate::ui::window_frame::{
-    LIST_FOOT_H, SIDE_PAD, child, scrolled, stroke, tab_button, with_footer, with_header,
+    Asked, HEADER_H, HEADER_TWO_LINES_H, LIST_FOOT_H, Pane, SIDE_PAD, child, scrolled, stroke,
+    tab_button, with_footer, with_header_of,
 };
 use crate::ui::{
     EntryRow, Inline, SquareLook, bin_button, entry_row, icon, icon_button, inline_button,
-    page_heading, quiet_button, theme, zone_button,
+    page_heading, theme, zone_button,
 };
+use crate::ui::{bar_button, on_phone};
 
 /// What a click in the window asked for, carried out once the window has been drawn.
 enum Action {
@@ -64,21 +66,30 @@ pub fn window(ctx: &egui::Context, window: &mut Window) {
         return;
     }
     let mut action = None;
-    let close = crate::ui::window_frame::show(
+    let asked = crate::ui::window_frame::show(
         ctx,
         "machine-and-resin",
-        icon::PRINTER,
-        &tr!("machines-title"),
+        (icon::PRINTER, &tr!("machines-title")),
+        window.machine.settings.pane,
         |ui, list, side| body(ui, list, side, window, &mut action),
     );
     if let Some(action) = action {
         apply(window, action);
     }
-    if close {
-        window.machine.settings.close_machines();
-        return;
+    match asked {
+        Some(Asked::Close) => return window.machine.settings.close_machines(),
+        Some(Asked::Back) => back(&mut window.machine.settings),
+        None => {}
     }
     calculators(ctx, window);
+}
+
+/// A step back on a phone: out of the resin's form or the library's brand, else to the list.
+fn back(settings: &mut crate::settings::Settings) {
+    let brand = settings.library.as_mut().and_then(|shop| shop.brand.take());
+    if brand.is_none() && !std::mem::take(&mut settings.editing_resin) {
+        settings.pane = Pane::List;
+    }
 }
 
 /// The machines down the left, and the library or the machine picked beside them.
@@ -241,7 +252,11 @@ fn machine(ui: &mut Ui, side: Rect, window: &mut Window, action: &mut Option<Act
     };
     let (name, maker) = (draft.values.name.clone(), draft.values.manufacturer.clone());
     let id = draft.id.clone();
-    let (mut head, content) = with_header(ui, side);
+    let tall = match on_phone(ui.ctx()) {
+        true => HEADER_TWO_LINES_H,
+        false => HEADER_H,
+    };
+    let (mut head, content) = with_header_of(ui, side, tall);
     heading(&mut head, &name, &maker, &mut window.machine.settings.tab);
     match window.machine.settings.tab {
         Tab::Resins => resins::tab(ui, content, window, &id, action),
@@ -254,24 +269,36 @@ fn machine(ui: &mut Ui, side: Rect, window: &mut Window, action: &mut Option<Act
     }
 }
 
-/// The machine's name and maker on the left, the tabs on the right, underlined while open.
+/// The machine's name and maker on the left, the tabs on the right, underlined while open;
+/// on a phone the tabs under the name.
 fn heading(ui: &mut Ui, name: &str, maker: &str, tab: &mut Tab) {
+    let mut tabs = |ui: &mut Ui, all: &mut dyn Iterator<Item = Tab>| {
+        ui.spacing_mut().item_spacing.x = TAB_GAP;
+        for each in all {
+            if tab_button(ui, &each.label(), *tab == each).clicked() {
+                *tab = each;
+            }
+        }
+    };
+    if on_phone(ui.ctx()) {
+        ui.add_space(theme::ITEM_GAP);
+        ui.horizontal(|ui| page_heading(ui, name, maker));
+        ui.with_layout(Layout::left_to_right(Align::Max), |ui| {
+            tabs(ui, &mut Tab::ALL.into_iter());
+        });
+        return;
+    }
     ui.horizontal_centered(|ui| {
         page_heading(ui, name, maker);
         ui.with_layout(Layout::right_to_left(Align::Max), |ui| {
-            ui.spacing_mut().item_spacing.x = TAB_GAP;
-            for each in Tab::ALL.into_iter().rev() {
-                if tab_button(ui, &each.label(), *tab == each).clicked() {
-                    *tab = each;
-                }
-            }
+            tabs(ui, &mut Tab::ALL.into_iter().rev());
         });
     });
 }
 
 /// What the Machine tab's bar offers: writing the machine out, and printing on it.
 fn machine_actions(ui: &mut Ui, window: &Window, id: &str, action: &mut Option<Action>) {
-    if quiet_button(ui, icon::EXPORT, &tr!("common-export"), false, true).clicked() {
+    if bar_button(ui, icon::EXPORT, &tr!("common-export"), true).clicked() {
         *action = Some(Action::Export(Kind::Printer, id.to_owned()));
     }
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -339,6 +366,7 @@ fn apply(window: &mut Window, action: Action) {
         Action::Export(kind, id) => return export_profile(window.machine, kind, &id),
         writing => write(window.machine, writing),
     };
+    window.machine.settings.pane = Pane::Page;
     if let Some(node) = &picked {
         fill_empty_plate(window, node.printer());
     }

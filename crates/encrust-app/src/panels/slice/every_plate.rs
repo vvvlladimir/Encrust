@@ -5,6 +5,7 @@ use printer_profiles::Connection;
 
 use crate::file_name::{file_name, plate_stems};
 use crate::i18n::tr;
+use crate::network::access::usable;
 use crate::network::{Destination, SendSheet, temporary_path};
 use crate::panels::Window;
 use crate::ui::{MENU_W, MenuRow, icon, menu_row, menu_style, popup_menu};
@@ -41,7 +42,7 @@ pub fn offer(window: &Window) -> Option<Offer> {
 /// Why the Send plates sheet cannot open, `None` inside when it can; `None` where no plate
 /// sends. What keeps one plate back is said on its row in the sheet.
 fn send_blocker(window: &Window) -> Option<Option<String>> {
-    if cfg!(target_arch = "wasm32") || !any_plate_sends(window) {
+    if !any_plate_sends(window) {
         return None;
     }
     let busy = window
@@ -64,7 +65,7 @@ fn any_plate_sends(window: &Window) -> bool {
 /// Whether `plate` prints on a printer that takes files over the network.
 pub fn sends(window: &Window, plate: u32) -> bool {
     let (_, printer) = window.machine.slicing.printer_of(&window.doc.scene, plate);
-    printer.is_some_and(|printer| printer.connection != Connection::None)
+    printer.is_some_and(|printer| usable(printer.connection) != Connection::None)
 }
 
 /// The menu the primary's caret opens: Slice all, and Send all where a plate sends.

@@ -2,22 +2,28 @@ use printer_link::{Ending, Task};
 
 use crate::i18n::tr;
 use crate::network::{Errand, Extras};
-use crate::ui::theme::layout::printer_card_history::{PICTURE, TILE_GAP, TILE_H};
+use crate::ui::theme::layout::printer_card_history::{PICTURE, TILE_GAP, TILE_H, TILE_MIN_W};
 use crate::ui::{ago, hint, icon, quiet_button, theme};
 use crate::ui::{print_picture, state_word, title_line};
 
-/// Tiles to a row, the gap between two, and a tile's height and picture, points.
+/// Tiles to a row at most, and the padding of one, points.
 const COLUMNS: usize = 3;
 const TILE_PAD: i8 = 8;
 
-/// How wide each of a row's tiles is drawn in a row of `width`.
-pub(super) fn tile_w(width: f32) -> f32 {
-    ((width - TILE_GAP * (COLUMNS - 1) as f32) / COLUMNS as f32).max(0.0)
+/// How many tiles stand in a row of `width`.
+fn columns(width: f32) -> usize {
+    ((width / TILE_MIN_W) as usize).clamp(1, COLUMNS)
 }
 
-/// How tall the tiles for `prints` stand.
-pub(super) fn height(prints: usize) -> f32 {
-    prints.div_ceil(COLUMNS).max(1) as f32 * (TILE_H + TILE_GAP)
+/// How wide each of a row's tiles is drawn in a row of `width`.
+pub(super) fn tile_w(width: f32) -> f32 {
+    let columns = columns(width) as f32;
+    ((width - TILE_GAP * (columns - 1.0)) / columns).max(0.0)
+}
+
+/// How tall the tiles for `prints` stand in rows of `width`.
+pub(super) fn height(prints: usize, width: f32) -> f32 {
+    prints.div_ceil(columns(width)).max(1) as f32 * (TILE_H + TILE_GAP)
 }
 
 /// The prints the printer remembers as tiles, several to a row, each with its picture;
@@ -46,10 +52,11 @@ pub(super) fn list(ui: &mut egui::Ui, extras: Option<&Extras>) -> Option<Errand>
 }
 
 fn tiles(ui: &mut egui::Ui, tasks: &[Task], extras: Option<&Extras>) {
-    let width = tile_w(ui.available_width());
+    let room = ui.available_width();
+    let width = tile_w(room);
     let now_s = crate::updates::now_s();
     ui.spacing_mut().item_spacing = egui::vec2(TILE_GAP, TILE_GAP);
-    for row in tasks.chunks(COLUMNS) {
+    for row in tasks.chunks(columns(room)) {
         ui.horizontal_top(|ui| {
             for task in row {
                 let picture = extras
@@ -152,9 +159,16 @@ mod tests {
     #[test]
     fn three_tiles_share_a_row_and_a_fourth_starts_the_next() {
         assert!((tile_w(620.0) * 3.0 + TILE_GAP * 2.0 - 620.0).abs() < 1e-3);
+        assert!(
+            (tile_w(342.0) * 2.0 + TILE_GAP - 342.0).abs() < 1e-3,
+            "two to a phone's row"
+        );
         assert_eq!(tile_w(0.0), 0.0, "a row with no room draws nothing");
-        assert_eq!(height(3), height(1));
-        assert!(height(4) > height(3), "a fourth print starts a second row");
+        assert_eq!(height(3, 620.0), height(1, 620.0));
+        assert!(
+            height(4, 620.0) > height(3, 620.0),
+            "a fourth print starts a second row"
+        );
     }
 
     #[test]

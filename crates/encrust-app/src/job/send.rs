@@ -1,10 +1,11 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::mpsc::{Sender, TryRecvError};
 
 use crate::i18n::tr;
-use printer_link::{SendError, Wire};
+use crate::job::reports::{Reports, reports};
+use printer_link::{SendError, Transfer, Wire};
 
 /// What a job does to the printer it is pointed at.
 pub enum Action {
@@ -50,7 +51,7 @@ pub enum SendOutcome {
 
 /// A transfer or a print command running on its own thread.
 pub struct SendJob {
-    progress: Receiver<SendProgress>,
+    progress: Reports<SendProgress>,
     cancel: Arc<AtomicBool>,
     printer: String,
     key: String,
@@ -63,7 +64,7 @@ pub struct SendJob {
 impl SendJob {
     /// Starts the errand. The thread is detached and dropping the handle cancels it.
     pub fn spawn(request: SendRequest) -> Self {
-        let (sender, progress) = mpsc::channel();
+        let (sender, progress) = reports();
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = Arc::clone(&cancel);
         let printer = request.name.clone();
@@ -71,8 +72,14 @@ impl SendJob {
         let starting = matches!(request.action, Action::StartPrint { .. });
         let counts_bytes = request.wire.counts_bytes();
 
+        #[cfg(not(target_arch = "wasm32"))]
         crate::job::spawn(move || {
-            let outcome = run(&request, &worker_cancel, &sender);
+            let outcome = run(&request, &worker_cancel, &sender, &mut from_disk);
+            let _ = sender.send(SendProgress::Finished(outcome));
+        });
+        #[cfg(target_arch = "wasm32")]
+        crate::web::thread::spawn_async(move || async move {
+            let outcome = run_from_page(&request, &worker_cancel, &sender).await;
             let _ = sender.send(SendProgress::Finished(outcome));
         });
 
@@ -150,18 +157,69 @@ impl Drop for SendJob {
     }
 }
 
-fn run(request: &SendRequest, cancel: &AtomicBool, sender: &Sender<SendProgress>) -> SendOutcome {
+/// Sends the file at a path to a printer: progress heard, a cancel asked for.
+type Upload<'a> = dyn FnMut(&Wire, &Path, &mut dyn FnMut(Transfer), &dyn Fn() -> bool) -> Result<String, SendError>
+    + 'a;
+
+#[cfg(not(target_arch = "wasm32"))]
+fn from_disk(
+    wire: &Wire,
+    path: &Path,
+    progress: &mut dyn FnMut(Transfer),
+    cancelled: &dyn Fn() -> bool,
+) -> Result<String, SendError> {
+    printer_link::upload(wire, path, progress, cancelled)
+}
+
+/// The errand on a page, whose file is opened first: only then may the worker block.
+#[cfg(target_arch = "wasm32")]
+async fn run_from_page(
+    request: &SendRequest,
+    cancel: &AtomicBool,
+    sender: &Sender<SendProgress>,
+) -> SendOutcome {
+    let mut kept = match &request.action {
+        Action::Upload { path } => match crate::web::files::open_to_send(path).await {
+            Ok(file) => Some(file),
+            Err(error) => {
+                return SendOutcome::Failed(tr!("web-cannot-keep", error = error.to_string()));
+            }
+        },
+        Action::StartPrint { .. } => None,
+    };
+    run(
+        request,
+        cancel,
+        sender,
+        &mut |wire, path, progress, cancelled| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            match kept.as_mut() {
+                Some(file) => printer_link::upload_contents(wire, &name, file, progress, cancelled),
+                None => Err(SendError::NeedsAPath {
+                    printer: wire.name().to_owned(),
+                }),
+            }
+        },
+    )
+}
+
+fn run(
+    request: &SendRequest,
+    cancel: &AtomicBool,
+    sender: &Sender<SendProgress>,
+    upload: &mut Upload<'_>,
+) -> SendOutcome {
     let printer = request.name.clone();
     let cancelled = || cancel.load(Ordering::Relaxed);
     let finished = match &request.action {
         Action::Upload { path } => {
-            let mut progress = |transfer: printer_link::Transfer| {
+            let mut progress = |transfer: Transfer| {
                 let _ = sender.send(SendProgress::Uploading {
                     sent_bytes: transfer.sent_bytes,
                     total_bytes: transfer.total_bytes,
                 });
             };
-            printer_link::upload(&request.wire, path, &mut progress, &cancelled)
+            upload(&request.wire, path, &mut progress, &cancelled)
                 .map(|filename| SendOutcome::Sent { printer, filename })
         }
         Action::StartPrint { filename } => {
@@ -185,9 +243,11 @@ fn failed(error: &SendError) -> SendOutcome {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::job::reports::counting;
     use net_prusalink::Link;
     use net_sdcp::{Printer, Transport};
     use std::net::IpAddr;
+    use std::sync::atomic::AtomicU32;
 
     fn a_printer() -> Printer {
         Printer {
@@ -204,7 +264,7 @@ mod tests {
     }
 
     /// A handle with no worker behind it, so the counters can be driven by hand.
-    fn idle_job(progress: Receiver<SendProgress>, starting: bool) -> SendJob {
+    fn idle_job(progress: Reports<SendProgress>, starting: bool) -> SendJob {
         SendJob {
             progress,
             cancel: Arc::new(AtomicBool::new(false)),
@@ -219,7 +279,7 @@ mod tests {
 
     #[test]
     fn a_transfer_without_a_packet_yet_has_no_fraction() {
-        let (_sender, progress) = mpsc::channel();
+        let (_sender, progress) = reports();
         let job = idle_job(progress, false);
         assert_eq!(job.fraction(), None);
         assert_eq!(job.label(), "Connecting to Saturn");
@@ -227,7 +287,7 @@ mod tests {
 
     #[test]
     fn the_fraction_follows_the_bytes_that_land() {
-        let (sender, progress) = mpsc::channel();
+        let (sender, progress) = reports();
         let mut job = idle_job(progress, false);
         sender
             .send(SendProgress::Uploading {
@@ -242,7 +302,7 @@ mod tests {
 
     #[test]
     fn a_protocol_that_counts_nothing_still_says_it_is_sending() {
-        let (_sender, progress) = mpsc::channel();
+        let (_sender, progress) = reports();
         let mut job = idle_job(progress, false);
         job.counts_bytes = false;
         assert_eq!(job.fraction(), None);
@@ -251,13 +311,13 @@ mod tests {
 
     #[test]
     fn starting_a_print_says_so_rather_than_counting_bytes() {
-        let (_sender, progress) = mpsc::channel();
+        let (_sender, progress) = reports();
         assert_eq!(idle_job(progress, true).label(), "Starting Saturn");
     }
 
     #[test]
     fn cancelling_shows_in_the_label() {
-        let (_sender, progress) = mpsc::channel();
+        let (_sender, progress) = reports();
         let job = idle_job(progress, false);
         job.cancel();
         assert!(job.is_cancelling());
@@ -266,7 +326,7 @@ mod tests {
 
     #[test]
     fn a_worker_that_dies_without_an_outcome_is_a_failure() {
-        let (sender, progress) = mpsc::channel();
+        let (sender, progress) = reports();
         let mut job = idle_job(progress, false);
         assert_eq!(job.poll(), None, "an empty channel means still running");
         drop(sender);
@@ -276,18 +336,29 @@ mod tests {
         assert!(message.contains("stopped"), "got {message}");
     }
 
+    /// BUG: a transfer whose thread trapped in a browser was shown as running for good.
+    #[test]
+    fn a_thread_lost_with_its_channel_open_ends_the_transfer_as_a_failure() {
+        static LOST: AtomicU32 = AtomicU32::new(0);
+        let (_sender, progress) = counting(&LOST);
+        let mut job = idle_job(progress, false);
+        assert_eq!(job.poll(), None, "still running");
+        LOST.fetch_add(1, Ordering::Relaxed);
+        assert!(matches!(job.poll(), Some(SendOutcome::Failed(_))));
+    }
+
     #[test]
     fn a_failed_transfer_leaves_the_file_to_whoever_owns_it() {
         let path = std::env::temp_dir().join("encrust-send-kept.goo");
         std::fs::write(&path, b"not a real stack").expect("the temporary directory is writable");
-        let (sender, _progress) = mpsc::channel();
+        let (sender, _progress) = reports();
         let request = SendRequest {
             name: a_printer().name,
             key: "sdcp:aa".to_owned(),
             wire: Wire::Sdcp(a_printer()),
             action: Action::Upload { path: path.clone() },
         };
-        let outcome = run(&request, &AtomicBool::new(false), &sender);
+        let outcome = run(&request, &AtomicBool::new(false), &sender, &mut from_disk);
         assert!(matches!(outcome, SendOutcome::Failed(_)), "nothing listens");
         assert!(path.exists(), "another printer may still be sent the file");
         std::fs::remove_file(&path).expect("the test wrote the file");
@@ -297,14 +368,14 @@ mod tests {
     fn a_prusa_machine_that_is_not_there_fails_rather_than_hangs() {
         let path = std::env::temp_dir().join("encrust-send-prusa.sl1");
         std::fs::write(&path, b"not a real archive").expect("the temporary directory is writable");
-        let (sender, _progress) = mpsc::channel();
+        let (sender, _progress) = reports();
         let request = SendRequest {
             name: "sl1.local".to_owned(),
             key: "prusa:127.0.0.1:1".to_owned(),
             wire: Wire::Prusa(Link::api_key("127.0.0.1:1", "key")),
             action: Action::Upload { path: path.clone() },
         };
-        let outcome = run(&request, &AtomicBool::new(false), &sender);
+        let outcome = run(&request, &AtomicBool::new(false), &sender, &mut from_disk);
         assert!(matches!(outcome, SendOutcome::Failed(_)), "nothing listens");
         std::fs::remove_file(&path).expect("the test wrote the file");
     }

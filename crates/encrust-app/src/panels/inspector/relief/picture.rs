@@ -19,7 +19,7 @@ pub(super) const THUMB_PX: usize = 64;
 /// there is to choose instead, with the buttons for a picture of one's own.
 pub(super) fn picker(ui: &mut egui::Ui, window: &mut Window) {
     let width = ui.available_width();
-    let room = width - THUMB_PT - ui.spacing().item_spacing.x;
+    let room = (width - THUMB_PT - ui.spacing().item_spacing.x).max(0.0);
     let square = ui
         .horizontal(|ui| {
             let left = egui::Layout::top_down(egui::Align::Min);

@@ -43,6 +43,9 @@ const TARGET_DIR: &str = "target/web";
 /// The module `wasm-bindgen` writes, and the name its first part keeps.
 const MODULE: &str = "encrust_web_bg.wasm";
 
+/// The module's JavaScript, beside it.
+const BINDINGS: &str = "encrust_web.js";
+
 /// Under the 25 MiB the site's host takes per file; see ADR 0511.
 const PART_BYTES: usize = 20 * 1024 * 1024;
 
@@ -171,7 +174,7 @@ fn copy_icons(from: &Path, to: &Path) -> Result<()> {
 }
 
 /// Writes a build id taken from every file's bytes into the service worker, with the files it
-/// keeps offline, and into the page, with the module's parts and size.
+/// keeps offline, and into the page, with the module's parts, size and first memory.
 fn stamp_build(pkg: &Path, parts: &[String]) -> Result<()> {
     let mut files = Vec::new();
     listed(pkg, pkg, &mut files)?;
@@ -192,6 +195,9 @@ fn stamp_build(pkg: &Path, parts: &[String]) -> Result<()> {
             .with_context(|| format!("cannot read the size of {part}"))?
             .len();
     }
+    let bindings = std::fs::read_to_string(pkg.join(BINDINGS)).context("cannot read bindings")?;
+    let memory_pages = initial_pages(&bindings)
+        .with_context(|| format!("{BINDINGS} creates no memory the page could size"))?;
     stamp(
         &pkg.join("sw.js"),
         &[
@@ -205,8 +211,18 @@ fn stamp_build(pkg: &Path, parts: &[String]) -> Result<()> {
             ("__BUILD__", build),
             ("__MODULE_BYTES__", module_bytes.to_string()),
             ("__MODULE_PARTS__", format!("{parts:?}")),
+            ("__MEMORY_PAGES__", memory_pages.to_string()),
         ],
     )
+}
+
+/// The pages of memory the module asks for at the least, as `wasm-bindgen` wrote them.
+fn initial_pages(bindings: &str) -> Option<u32> {
+    let (_, rest) = bindings.split_once("new WebAssembly.Memory({initial:")?;
+    rest.split(|c: char| !c.is_ascii_digit())
+        .next()?
+        .parse()
+        .ok()
 }
 
 fn stamp(file: &Path, values: &[(&str, String)]) -> Result<()> {
@@ -256,6 +272,14 @@ mod tests {
             .collect();
         std::fs::remove_dir_all(&dir).expect("the directory is this test's own");
         (names, parts)
+    }
+
+    #[test]
+    fn the_first_memory_is_read_from_the_bindings() {
+        let bindings =
+            "memory: memory || new WebAssembly.Memory({initial:129,maximum:65536,shared:true}),";
+        assert_eq!(initial_pages(bindings), Some(129));
+        assert_eq!(initial_pages("memory: memory,"), None);
     }
 
     #[test]

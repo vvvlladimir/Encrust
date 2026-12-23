@@ -48,6 +48,11 @@ fn cube_stl() -> String {
     text
 }
 
+/// Where a panel was drawn, `None` while it is away.
+pub(super) fn panel(harness: &Harness<'_, SlicerApp>, id: &str) -> Option<egui::Rect> {
+    egui::PanelState::load(&harness.ctx, egui::Id::new(id)).map(|state| state.outer_rect)
+}
+
 /// The window on the pictured machine and a resin, with one cube picked on the plate when
 /// `cube`.
 pub(super) fn app(cube: bool) -> SlicerApp {
@@ -114,6 +119,12 @@ pub(super) fn drawn(
     harness
 }
 
+/// Where the area `id` was last drawn.
+pub(super) fn area(harness: &Harness<'_, SlicerApp>, id: &str) -> egui::Rect {
+    let area = (harness.ctx).memory(|memory| memory.area_rect(egui::Id::new(id)));
+    area.unwrap_or_else(|| panic!("{id} is drawn"))
+}
+
 /// The pictured machine and two resins on it.
 pub(super) fn with_machines(mut app: SlicerApp, name: &str) -> SlicerApp {
     let mut catalogue = own_printer(name);
@@ -138,10 +149,6 @@ pub(super) fn with_machines(mut app: SlicerApp, name: &str) -> SlicerApp {
 
 /// The window over `machines` of the user's own and none of their resins: the pictured
 /// machine, or none at all.
-#[cfg_attr(
-    not(feature = "snapshots"),
-    expect(dead_code, reason = "only pictured")
-)]
 pub(super) fn with_nothing(mut app: SlicerApp, machines: bool) -> SlicerApp {
     app.machine.slicing.catalogue = match machines {
         true => own_printer("no-resin"),

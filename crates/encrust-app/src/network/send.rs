@@ -7,14 +7,43 @@ use printer_link::Wire;
 use std::path::{Path, PathBuf};
 
 /// Where a stack goes when it is written only to be sent.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn temporary_path(name: &str) -> PathBuf {
-    std::env::temp_dir().join(name)
+    temporary_dir().join(name)
+}
+
+/// A folder of its own each time: a page's storage deletes a file in its own time, which must
+/// not be that of the next one by the same name.
+#[cfg(target_arch = "wasm32")]
+pub fn temporary_path(name: &str) -> PathBuf {
+    let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH);
+    let folder = now.map_or(0, |since| since.as_millis()).to_string();
+    temporary_dir().join(folder).join(name)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn temporary_dir() -> PathBuf {
+    std::env::temp_dir()
+}
+
+/// Only a name: `web::files` keeps what is written under it in the browser's own storage.
+#[cfg(target_arch = "wasm32")]
+fn temporary_dir() -> PathBuf {
+    PathBuf::from("/to-send")
+}
+
+/// Deletes a file the window wrote for itself. One that is gone already is no trouble.
+pub fn delete_temporary(path: &Path) {
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = std::fs::remove_file(path);
+    #[cfg(target_arch = "wasm32")]
+    crate::web::files::forget_to_send(path);
 }
 
 /// A file the window wrote for itself is deleted once another takes its place; one the
 /// user named is theirs and stays.
 pub fn is_temporary(path: &Path) -> bool {
-    path.starts_with(std::env::temp_dir())
+    path.starts_with(temporary_dir())
 }
 
 /// The Send plates sheet while it is open: the plates switched off for this run, which
@@ -182,11 +211,8 @@ impl Network {
     /// Drains the scan and the errand into the stage notice. Returns whether either is
     /// still running, which is what tells the window to keep repainting.
     pub fn poll(&mut self, status: &mut Status) -> bool {
-        for watch in self.watches.values_mut() {
-            while let Ok(reading) = watch.reports.try_recv() {
-                watch.last = Some(reading);
-            }
-        }
+        // One whose thread is gone is started again by the next scan.
+        self.watches.retain(|_, watch| watch.listen());
         let extras = &mut self.extras;
         self.out
             .retain(|out| !out.take(extras.entry(out.key.clone()).or_default()));

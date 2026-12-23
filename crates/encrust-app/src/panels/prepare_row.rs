@@ -6,6 +6,7 @@ use core_recipe::{Listed, Origin};
 use crate::i18n::tr;
 use crate::panels::Window;
 use crate::settings::Section;
+use crate::ui::theme::layout::prepare_row::{MENU_LEAST_W, NAMED_W};
 use crate::ui::{
     DropdownFace, DropdownRow, Lead, companion_square, dropdown, dropdown_menu_wide, dropdown_row,
     group_name, hairline, icon, picker_foot, theme,
@@ -58,9 +59,12 @@ fn recipe(ui: &mut egui::Ui, window: &mut Window, width: f32, row_w: f32) {
         .iter()
         .find(|entry| entry.id == *chosen)
         .map_or(chosen.as_str(), Listed::name);
-    let face = DropdownFace::plain(icon::PREPARE, name);
+    // A phone's foot has room for the glyph and the caret alone.
+    let named = width >= NAMED_W;
+    let face = DropdownFace::plain(icon::PREPARE, if named { name } else { "" });
     let response = dropdown(ui, &face, width).on_hover_text(tr!("prepare-row-recipe"));
-    let (choice, edit) = menu(&response, row_w, &listed, chosen).unwrap_or_default();
+    let (choice, edit) =
+        menu(&response, row_w.max(MENU_LEAST_W), &listed, chosen).unwrap_or_default();
     if let Some(id) = choice {
         window.tools.prepare.recipe = id;
     }

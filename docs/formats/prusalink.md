@@ -110,8 +110,8 @@ chunked instead — which PrusaLink does not take. The window animates its bar r
 filling it, and a cancel only lands before the PUT begins (ADR 0152).
 
 A page in a browser cannot call any of this. The machine answers no CORS preflight, and a
-digest login or an API key is a header that needs one, so the web build only downloads
-(ADR 0182).
+digest login or an API key is a header that needs one, so the web build downloads
+what a Prusa machine prints (ADR 0515).
 
 Older firmware — PrusaLink before 0.7, SL1 before 1.8.0 — has no `upload-by-put` and takes
 only the OctoPrint-style multipart `POST /api/files/{storage}`. That is refused here by
