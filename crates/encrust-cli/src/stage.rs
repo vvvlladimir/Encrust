@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 
 use anyhow::{Result, bail};
+use core_document::StoodOnSupports;
 use core_edit::ObjectId;
 use core_engine::{Cutting, Drained, Model, Plate, SupportPlan};
 use core_format::ExposurePlan;
@@ -141,6 +142,8 @@ pub struct Part {
     pub parts_cut: Option<PartsCutReport>,
     /// The degrees about Z it was turned by to fit the plate, asked by nobody.
     pub turned_to_fit_deg: Option<Scalar>,
+    /// Whether an edit of this run took off the supports it stood on, and none stand since.
+    pub supports_dropped: bool,
     /// Where it stands on the plate: what carries its own frame onto the plate's.
     pub placed: Option<Transform>,
 }
@@ -239,20 +242,29 @@ pub fn stage(
         }
         Given::Project(path) => {
             project::refuse_for_projects(job)?;
-            let mut cuts = joint::CutReports::default();
+            let mut told = on_project::Told::default();
             let mut opened = project::updated(project::opened(path, watch)?, job)?;
+            let mut stood = StoodOnSupports::of(&opened.0.manifest.objects);
             let plate_index = match plate {
                 Some(number) => project::chosen_plate(&opened.0.manifest, number)?,
                 None => opened.0.manifest.active_plate,
             };
             if project::shaped_by_flags(job, arrange) {
-                (opened, cuts) =
+                (opened, told) =
                     on_project::shaped(path, opened, plate_index, (job, arrange), watch)?;
+                if job.supports.asked() {
+                    // A piece that needs none was asked for its supports, not robbed of them.
+                    stood = StoodOnSupports::of(&opened.0.manifest.objects);
+                }
             }
             let opened = on_project::named_on_plate(opened, plate_index, job)?;
             let (project, seed) = job.edits.applied(opened)?;
             let mut staged = project::stage_checked(path, (&project, &seed), plate, job, watch)?;
-            cuts.give(&mut staged.parts);
+            told.give(&mut staged.parts);
+            say_dropped(
+                &mut staged.parts,
+                &stood.dropped_in(&project.manifest.objects),
+            );
             Ok(staged)
         }
         Given::Projects(paths) => {
@@ -267,6 +279,20 @@ pub fn stage(
             let laid = project::updated((laid, None), job)?;
             let (project, seed) = job.edits.applied(laid)?;
             project::stage_checked(&paths[0], (&project, &seed), None, job, watch)
+        }
+    }
+}
+
+/// Marks each of `parts` among `dropped`, and says it stands on no supports any more.
+fn say_dropped(parts: &mut [Part], dropped: &[ObjectId]) {
+    for part in parts {
+        part.supports_dropped = part.id.is_some_and(|id| dropped.contains(&id));
+        if part.supports_dropped {
+            tracing::warn!(
+                "{} stands on no supports now: the edit that changed its shape took them off; \
+                 --supports stands them again",
+                part.name
+            );
         }
     }
 }

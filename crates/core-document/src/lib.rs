@@ -63,5 +63,5 @@ pub use room::{
     make_room_on, meeting_of, onto_the_plate, place_by,
 };
 pub use split::{part_off_at, part_settings};
-pub use supports::{standing_meshes, support_near};
+pub use supports::{StoodOnSupports, standing_meshes, support_near};
 pub use surface::{all_near, nearest_on};

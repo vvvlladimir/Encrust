@@ -117,7 +117,10 @@ A flag wins over the plate file or project, which wins over the profiles' own nu
 
 A project's support groups stay as saved; `--update-profiles` brings each up to the support
 profile it was built to as your catalogue saves it now, the numbers changed on its plate kept,
-as the window's **Update to the saved profile** does (ADR 0468):
+as the window's **Update to the saved profile** does (ADR 0468). `--supports` and
+`--support-profile` stand the objects they shape on the profile named, as on a model; an object
+left out keeps the supports it had. An edit that takes supports off — a cut, a label, a repair —
+is said in a warning and as `supports_dropped` on the model it left bare:
 
 ```sh
 encrust slice plate.encrust --update-profiles -o plate.goo

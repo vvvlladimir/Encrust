@@ -245,16 +245,16 @@ impl Jobs {
         made.then_some(plate)
     }
 
-    /// The plate revision `revision` stands as: the project it opened, else the plate its check
-    /// wrote.
+    /// The plate revision `revision` stands as: the one its check wrote, else the project it
+    /// opened where no step shapes it.
     pub fn plate_of(&self, revision: &Revision) -> Result<PathBuf> {
-        if revision.recipe.is_project() {
-            return Ok(revision.recipe.model.clone());
-        }
         let plate = self
             .dir(&revision.job)?
             .join(RevisionFile::Plate.of(revision.number));
         if !plate.is_file() {
+            if revision.recipe.is_project() && !revision.recipe.scoped() {
+                return Ok(revision.recipe.model.clone());
+            }
             bail!(
                 "revision {} of {} keeps no plate",
                 revision.number,

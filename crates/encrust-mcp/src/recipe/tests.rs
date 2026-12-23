@@ -550,11 +550,10 @@ fn steps_naming_objects_run_on_the_plate_before_them_by_only() {
         "every object: {:?}",
         runs[2]
     );
-    assert!(
-        runs[2].contains(&"--arrange".to_owned()),
-        "spread last: {:?}",
-        runs[2]
-    );
+    let spread: Vec<usize> = (0..runs.len())
+        .filter(|&at| runs[at].contains(&"--arrange".to_owned()))
+        .collect();
+    assert_eq!(spread, [0], "spread once, by the step that asked: {runs:?}");
 }
 
 #[test]
@@ -726,6 +725,74 @@ fn a_pose_runs_on_the_pieces_after_a_cut_naming_some_objects() {
             .iter()
             .any(|f| f.starts_with("--only")),
         "on every piece: {runs:?}"
+    );
+}
+
+/// A modelling moving object `id` by 5 mm along X.
+fn moved(id: u64) -> Modelling {
+    Modelling {
+        move_mm: Some([5.0, 0.0, 0.0]),
+        objects: vec![id],
+        ..Modelling::default()
+    }
+}
+
+fn run_with(runs: &[Vec<String>], flag: &str) -> Option<usize> {
+    (runs.iter()).position(|run| run.iter().any(|given| given.starts_with(flag)))
+}
+
+#[test]
+fn a_piece_moved_later_leaves_the_turn_before_the_cut() {
+    let mut recipe = plain();
+    recipe.ask_pose(Some(Pose::Rotate {
+        degrees: [40.0, 0.0, 0.0],
+    }));
+    recipe.ask_modelling(Some(Modelling {
+        cut: Some(
+            serde_json::from_value(serde_json::json!({"axis": "z", "at_mm": 8.0}))
+                .expect("a cut reads"),
+        ),
+        ..Modelling::default()
+    }));
+    recipe.ask_modelling(Some(moved(3)));
+
+    let runs = recipe.runs().expect("runs");
+    for flag in ["--rotate=40,0,0", "--cut=z:8"] {
+        assert!(runs[0].contains(&flag.to_owned()), "{flag} in {runs:?}");
+    }
+    assert_eq!(run_with(&runs[1..], "--rotate"), None, "{runs:?}");
+    assert_eq!(run_with(&runs, "--move"), Some(1), "{runs:?}");
+}
+
+#[test]
+fn a_pose_asked_on_pieces_keeps_its_place_among_the_modellings() {
+    let mut recipe = plain();
+    recipe.ask_modelling(Some(moved(1)));
+    recipe.ask_modelling(Some(moved(2)));
+    recipe.ask_pose(Some(Pose::Rotate {
+        degrees: [0.0, 0.0, 30.0],
+    }));
+    recipe.ask_modelling(Some(moved(3)));
+    let order = |recipe: &Recipe| -> Vec<String> {
+        let runs = recipe.runs().expect("runs");
+        (runs.iter().skip(1))
+            .map(|run| {
+                let named =
+                    |flag: &&String| flag.starts_with("--only") || flag.starts_with("--rotate");
+                run.iter().find(named).cloned().unwrap_or_default()
+            })
+            .collect()
+    };
+    assert_eq!(
+        order(&recipe),
+        ["--only=1", "--only=2", "--rotate=0,0,30", "--only=3"]
+    );
+
+    recipe.ask_modelling(Some(moved(2)));
+    assert_eq!(
+        order(&recipe),
+        ["--only=1", "--rotate=0,0,30", "--only=3", "--only=2"],
+        "a piece asked again shapes what the pose stood"
     );
 }
 

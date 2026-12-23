@@ -117,6 +117,9 @@ job's `prints.jsonl`.
 `import_resin` runs `profiles import` on the file given, `create_resin` `profiles new-resin`
 on the numbers given; `write_test_print` runs `test-print`
 into the folder given.
+A revision keeps the steps in the order they were asked: a turn stays before the cut that
+followed it, and `arrange` spreads the plate at its own step, so a piece moved later stays
+where it was moved.
 `set_pose`, `set_hollow`, `set_drains` and `set_supports` check the changed recipe with
 `estimate --check-drainage` and keep it as the next revision only if the command line took
 it; every check is set `--against` the revision before and the autopilot, and the answer

@@ -256,6 +256,7 @@ pub(crate) fn stage(
                 joint: None,
                 parts_cut: None,
                 turned_to_fit_deg: None,
+                supports_dropped: false,
                 placed: Some(object.transform),
             })
             .collect(),
@@ -492,8 +493,7 @@ pub fn shaped_by_flags(job: &JobArgs, arrange: bool) -> bool {
         || transform.placing.copies_it()
         || job.hollow.wanted()
         || job.hollow.cutting()
-        || job.supports.supports.is_some()
-        || job.supports.support_profile.is_some()
+        || job.supports.asked()
         || job.supports.support_cavity
         || job.fixes.asked()
 }

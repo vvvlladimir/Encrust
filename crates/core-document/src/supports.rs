@@ -286,11 +286,13 @@ fn wall_outside(
 }
 
 mod carried;
+mod dropped;
 mod groups;
 mod merge;
 mod standing;
 
 pub(crate) use carried::stand_at;
+pub use dropped::StoodOnSupports;
 use groups::{group_for, plan_for, stand_needs, table_of};
 pub(crate) use merge::apply_merge;
 pub use merge::support_near;

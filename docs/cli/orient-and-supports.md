@@ -17,7 +17,7 @@ support under it, as the window's Grow does (ADR 0422, 0469); and
 as the outside, as the window's **Support the cavity** does (ADR 0332). `--support-at X,Y,Z`,
 repeated, stands one more support under the surface nearest each point, in the same frame as
 `--drain-at`, built as sturdy as a steadying one, as a click in the window's **Edit** mode
-places it; `--support-only-at` stands those alone (ADR 0459). `--shown-at X,Y,Z[:R]`, repeated, paints the faces
+places it; `--support-only-at` stands those alone, in place of any a project had (ADR 0459). `--shown-at X,Y,Z[:R]`, repeated, paints the faces
 within `R` mm (4) of each point as the side meant to be seen, as the window's Clean surface
 brush does: Auto stands contacts there 1.3 times as far apart, on its lightest tips (ADR 0425,
 0459). A plate file's `supports` takes `auto` too. With both, the search counts as overhang what that

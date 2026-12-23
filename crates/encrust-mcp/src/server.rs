@@ -381,7 +381,7 @@ impl Server {
             let against = self
                 .jobs
                 .against(&revision.job, revision.number.checked_sub(1));
-            let outcome = self.estimate(&revision.recipe, &against, &ctx).await?;
+            let outcome = self.estimate(&revision, &against, &ctx).await?;
             Ok(revised_with(&revision, &outcome, None, at.every_risk))
         };
         Ok(answer(checked.await))

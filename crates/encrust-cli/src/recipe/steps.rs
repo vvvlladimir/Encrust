@@ -39,9 +39,9 @@ pub(super) fn run(
         return Ok(Did::nothing("the model is hollow already"));
     }
     let first_supports = kind == StepKind::Supports && piece.supported_by.is_none();
-    if kind == StepKind::Supports {
-        hold_profile(piece, staging, settings)?;
-    }
+    let held = (kind == StepKind::Supports)
+        .then(|| hold_profile(piece, staging, settings))
+        .transpose()?;
     let placed = (staging.mesh(piece.id).and_then(|mesh| mesh.aabb()))
         .context("the model has no surface")?;
     let area = ctx
@@ -65,7 +65,11 @@ pub(super) fn run(
         }
         let faces = staging.mesh(piece.id).map_or(0, |mesh| mesh.faces.len());
         let started = Instant::now();
-        let applied = match staging.apply(&edit, piece.id, ctx.watch.stop) {
+        let made = match &held {
+            Some(profile) => built_to(&edit, profile.clone()),
+            None => edit.clone(),
+        };
+        let applied = match staging.apply(&made, piece.id, ctx.watch.stop) {
             Err(ApplyError::NoCavity(_)) => {
                 piece.note(Metric::Trapped, 0.0);
                 return Ok(Did::nothing("no cavity to drain"));
@@ -92,17 +96,28 @@ fn whole_plate(placed: Aabb) -> ([Scalar; 2], [Scalar; 2]) {
     ([placed.mins.x, placed.mins.y], [size.x, size.y])
 }
 
-/// The profile a supports step names, put on the plate as the group in hand where it is the
-/// user's or a flag's, so the edit builds to it.
-fn hold_profile(piece: &Piece, staging: &mut Staging, settings: &Settings) -> Result<()> {
+/// The profile a supports step names, a flag's or the user's among them, put on the plate for
+/// the piece; answers what its edit names, `None` for the group in hand.
+fn hold_profile(
+    piece: &Piece,
+    staging: &mut Staging,
+    settings: &Settings,
+) -> Result<Option<String>> {
+    let named = text(settings, "profile");
     let plan = match &piece.shaping.supports {
         Some(plan) => plan.clone(),
-        None => plan_of(text(settings, "profile").unwrap_or(AUTO))?,
+        None => plan_of(named.unwrap_or(AUTO))?,
     };
-    if plan.sizing().is_none() {
-        staging.hold_profile(plan.placing());
+    Ok(staging.take_up(piece.id, &plan, named))
+}
+
+/// `edit` standing its supports by `held` in place of the profile its step names.
+fn built_to(edit: &Edit, held: Option<String>) -> Edit {
+    let mut edit = edit.clone();
+    if let Edit::Supports { profile, .. } = &mut edit {
+        *profile = held;
     }
-    Ok(())
+    edit
 }
 
 /// `edit` with what the flags give that no step setting holds: the lattice, the infill, the
@@ -377,10 +392,10 @@ pub(super) fn hold_up(
     contacts: &[Vec3],
     ctx: &Ctx,
 ) -> Result<()> {
-    staging.hold_profile(plan.placing());
+    staging.hold_profile(piece.id, plan.placing());
     let edit = Edit::Supports {
         object: piece.id,
-        profile: Some(plan.placing().name),
+        profile: None,
         at_mm: contacts.to_vec(),
         only_at: true,
         cavity: false,

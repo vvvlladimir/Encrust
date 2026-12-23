@@ -1,7 +1,7 @@
 //! A step asked for some of the job's objects stands beside what was asked before for the
 //! others; one asked for every object stands in for all of them (ADR 0458).
 
-use super::{Drains, Hollow, Modelling, Recipe, Supports};
+use super::{Drains, Hollow, Modelling, Pose, Recipe, Supports};
 
 /// A step that may name some of the job's objects.
 pub trait ForObjects {
@@ -53,7 +53,32 @@ fn ask<T: ForObjects>(first: &mut Option<T>, more: &mut Vec<T>, asked: Option<T>
 
 impl Recipe {
     pub fn ask_modelling(&mut self, modelling: Option<Modelling>) {
+        let place = self.pose_place();
+        let named = modelling.as_ref().map_or(&[][..], |m| &m.objects);
+        // One of `more_modelling` asked again goes to the end, past a pose that stood after it.
+        let moved = (self.more_modelling.iter())
+            .position(|kept| !named.is_empty() && kept.objects == named)
+            .is_some_and(|at| at + 1 < place);
         ask(&mut self.modelling, &mut self.more_modelling, modelling);
+        let place = place - usize::from(moved);
+        self.pose_after = (self.pose.is_some()).then(|| {
+            if self.models_some() {
+                place.min(self.modellings().count())
+            } else {
+                0
+            }
+        });
+    }
+
+    /// Stands the model, or the pieces the modelling asked so far makes of it, at `pose`.
+    pub fn ask_pose(&mut self, pose: Option<Pose>) {
+        let place = if self.models_some() {
+            self.modellings().count()
+        } else {
+            0
+        };
+        self.pose_after = pose.is_some().then_some(place);
+        self.pose = pose;
     }
 
     pub fn ask_hollow(&mut self, hollow: Option<Hollow>) {

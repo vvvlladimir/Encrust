@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Result, anyhow};
-use core_document::{Applied, ApplyError, Document, apply, standing_meshes};
-use core_edit::{CutLine, Edit, ObjectId, PartsPrecision};
+use core_document::{Applied, ApplyError, Document, StoodOnSupports, apply, standing_meshes};
+use core_edit::{AUTO, CutLine, Edit, ObjectId, PartsPrecision};
 use core_engine::project::{
     AutoSizing, Group, Manifest, ObjectState, Project, SlicingState, SupportState, english_title,
 };
@@ -120,6 +120,11 @@ impl Staging {
         self.oriented.insert(object, summary);
     }
 
+    /// What the search chose for each object it stood, taken to report.
+    pub(super) fn take_oriented(&mut self) -> HashMap<ObjectId, OrientSummary> {
+        std::mem::take(&mut self.oriented)
+    }
+
     /// The plate as a project, as the edits left it, with the key a server keeps it under.
     pub(crate) fn into_project(self) -> (Project, Seed) {
         (self.document.into_project(), self.kept)
@@ -207,18 +212,44 @@ impl Staging {
             .unwrap_or_default()
     }
 
-    /// Takes `profile` up as the plate's group in hand, as a front end puts a profile of its
-    /// own on the plate before an edit names it.
-    pub(crate) fn hold_profile(&mut self, profile: SupportProfile) {
+    /// Puts what `plan` builds to on the plate for object `id`, as [`hold`] does for a run of
+    /// models, and answers the profile its `Supports` edit names, `None` for the group in hand;
+    /// a group linked to the catalogue id it was `named` by stays as saved.
+    pub(crate) fn take_up(
+        &mut self,
+        id: ObjectId,
+        plan: &SupportPlan,
+        named: Option<&str>,
+    ) -> Option<String> {
+        if let Some(auto) = plan.sizing() {
+            if let Some((_, key)) = &mut self.kept {
+                *key = key.then(format!("size {auto:?}").as_bytes());
+            }
+            self.document.hold_sizing(auto);
+            return Some(AUTO.to_owned());
+        }
+        let linked = named.filter(|named| {
+            let groups = &self.document.support_state().groups;
+            (groups.iter().filter_map(|group| group.link.as_ref())).any(|link| link.id == **named)
+        });
+        if linked.is_none() {
+            self.hold_profile(id, plan.placing());
+        }
+        linked.map(str::to_owned)
+    }
+
+    /// Takes `profile` up as the plate's group in hand for object `id`, as a front end puts a
+    /// profile of its own on the plate before an edit builds to it.
+    pub(crate) fn hold_profile(&mut self, id: ObjectId, profile: SupportProfile) {
         if let Some((_, key)) = &mut self.kept {
-            *key = key.then(format!("hold {profile:?}").as_bytes());
+            *key = key.then(format!("hold {} {profile:?}", id.0).as_bytes());
         }
         let group = Group {
             name: profile.name.clone(),
             profile,
             link: None,
         };
-        self.document.hold_group(group);
+        self.document.hold_group_for(id, group);
     }
 
     /// Whether object `id` carries a cavity.
@@ -287,6 +318,16 @@ impl Staging {
         (self.owners.iter())
             .find(|(object, _)| *object == id)
             .map(|(_, entry)| *entry)
+    }
+
+    /// Which objects stand on supports now, to say later whose an edit took off.
+    pub(super) fn stood(&self) -> StoodOnSupports {
+        StoodOnSupports::of(self.document.objects())
+    }
+
+    /// The objects `stood` had on supports that stand on none now.
+    pub(super) fn dropped_since(&self, stood: &StoodOnSupports) -> Vec<ObjectId> {
+        stood.dropped_in(self.document.objects())
     }
 
     /// Every object, in plate order.
@@ -460,6 +501,7 @@ fn parts_of(
             parts_cut: None,
             placed: Some(object.transform),
             turned_to_fit_deg: None,
+            supports_dropped: false,
         });
         part_entries.push(entry);
     }

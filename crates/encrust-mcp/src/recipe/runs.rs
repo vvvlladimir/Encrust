@@ -49,7 +49,7 @@ impl Recipe {
             }
         }
         let base = Recipe {
-            pose: self.pose.clone().filter(|_| !self.models_some()),
+            pose: self.pose.clone().filter(|_| self.pose_place() == 0),
             modelling: None,
             more_modelling: Vec::new(),
             hollow: None,
@@ -79,13 +79,6 @@ impl Recipe {
         if let Some(fixes) = self.fixes.as_ref().filter(|fixes| fixes.asked()) {
             runs.push(self.answers_run(fixes));
         }
-        let arranged = self.modellings().any(|m| m.arrange);
-        if arranged
-            && let Some(last) = runs.last_mut()
-            && !last.iter().any(|flag| flag == "--arrange")
-        {
-            last.push("--arrange".into());
-        }
         Ok(runs)
     }
 
@@ -102,24 +95,36 @@ impl Recipe {
         run
     }
 
-    /// Whether the modelling names some objects, so the pose runs on its pieces after it
-    /// (ADR 0458).
-    fn models_some(&self) -> bool {
+    /// Whether a modelling names some objects.
+    pub(super) fn models_some(&self) -> bool {
         self.modellings().any(|m| !m.objects.is_empty())
+    }
+
+    /// How many modellings run before the pose, none where it stands the whole model with the
+    /// first run. A job begun before `pose_after` stood it on the pieces, last (ADR 0458).
+    pub(super) fn pose_place(&self) -> usize {
+        let all = self.modellings().count();
+        match self.pose_after {
+            Some(place) => place.min(all),
+            None if self.models_some() => all,
+            None => 0,
+        }
     }
 
     /// Each step's objects and flags, in the command line's order.
     fn steps(&self) -> Vec<(Vec<u64>, Vec<String>)> {
         let mut steps = Vec::new();
-        for modelling in self.modellings() {
+        let place = self.pose_place();
+        let posed = self.pose.as_ref().filter(|_| place > 0);
+        for (at, modelling) in self.modellings().enumerate() {
             let mut flags = Vec::new();
             modelling.push_flags(&mut flags);
             steps.push((modelling.objects.clone(), flags));
-        }
-        if let Some(pose) = self.pose.as_ref().filter(|_| self.models_some()) {
-            let mut flags = Vec::new();
-            pose.push_flags(&mut flags);
-            steps.push((Vec::new(), flags));
+            if let Some(pose) = posed.filter(|_| at + 1 == place) {
+                let mut flags = Vec::new();
+                pose.push_flags(&mut flags);
+                steps.push((Vec::new(), flags));
+            }
         }
         for hollow in self.hollow.iter().chain(&self.more_hollow) {
             let mut flags = Vec::new();

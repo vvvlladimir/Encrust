@@ -1,6 +1,7 @@
 //! A saved plate shaped by the flags: the objects `--only` names, else every one on the plate,
 //! repaired, placed, modelled and finished by the edits a run of models makes (ADR 0458).
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
@@ -9,11 +10,38 @@ use core_engine::project::{Project, SlicingState};
 
 use super::document::{Seed, Staging};
 use super::joint::CutReports;
-use super::{Shaping, finished, landing, laying, modelled, placed, repaired};
+use super::{Finished, Part, Shaping, finished, landing, laying, modelled, placed, repaired};
 use crate::args::JobArgs;
-use crate::pipeline::{Watch, saved_model_report};
+use crate::pipeline::{OrientSummary, Watch, saved_model_report};
 use crate::profiles::Chosen;
 use crate::recipe;
+
+/// What shaping a plate found of its objects, which the project written does not hold.
+#[derive(Default)]
+pub(crate) struct Told {
+    cuts: CutReports,
+    oriented: HashMap<ObjectId, OrientSummary>,
+    finished: HashMap<ObjectId, Finished>,
+}
+
+impl Told {
+    /// Gives each of `parts` its cut, the way the search stood it, the drains found and the
+    /// contacts no column could stand under.
+    pub(crate) fn give(mut self, parts: &mut [Part]) {
+        self.cuts.give(parts);
+        for part in parts {
+            let Some(id) = part.id else { continue };
+            part.oriented = self.oriented.remove(&id);
+            let Some(done) = self.finished.remove(&id) else {
+                continue;
+            };
+            part.drains = done.drains;
+            if let (Some(stands), Some(asked)) = (&mut part.supports, done.supports) {
+                stands.unheld = asked.unheld;
+            }
+        }
+    }
+}
 
 /// `project`'s plate `plate` with every flag given made as edits of the objects they shape,
 /// then spread over the plate where `arrange`.
@@ -23,7 +51,7 @@ pub(crate) fn shaped(
     plate: u32,
     (job, arrange): (&JobArgs, bool),
     watch: &Watch,
-) -> Result<((Project, Seed), CutReports)> {
+) -> Result<((Project, Seed), Told)> {
     let machine = crate::project::machine(&project.manifest, plate, job)?;
     let stand_in = crate::project::stands_in(&machine, job);
     let named = project.manifest.machine_of(plate).0;
@@ -67,13 +95,20 @@ pub(crate) fn shaped(
         watch,
     )?;
     let cuts = std::mem::take(&mut staging.cuts);
-    finished::finished(&mut staging, &entries, (printer, drift_mm), watch)?;
+    let finished = finished::finished(&mut staging, &entries, (printer, drift_mm), watch)?;
+    let mut oriented = staging.take_oriented();
+    oriented.extend(first.zip(found.pop().and_then(|(_, oriented)| oriented)));
+    let told = Told {
+        cuts,
+        oriented,
+        finished: finished.into_iter().collect(),
+    };
     staging = answered(staging, path, &machine, job, watch)?;
     placed::copied(&mut staging, &entries, printer, watch)?;
     if arrange {
         laying::arranged(&mut staging, &entries, printer, watch)?;
     }
-    Ok((staging.into_project(), cuts))
+    Ok((staging.into_project(), told))
 }
 
 /// `staging` with Check's answers the flags ask for, on the machine the run slices for.

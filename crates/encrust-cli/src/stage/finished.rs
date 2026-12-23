@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, anyhow, bail};
 use core_document::{ApplyError, Report};
-use core_edit::{AUTO, Edit, ObjectId};
+use core_edit::{Edit, ObjectId};
 use core_engine::SupportPlan;
 use core_engine::project::HollowState;
 use core_geometry::{Scalar, Vec3};
@@ -75,7 +75,12 @@ fn finish(
     done.drains = searched(staging, id, hollow, watch)?;
     plugged(staging, id, (path, hollow), (printer, drift_mm), watch)?;
     if let Some(plan) = &placed_plan(staging, id, shaping) {
-        done.supports = Some(supported(staging, id, plan, watch)?);
+        done.supports = Some(supported(
+            staging,
+            id,
+            (plan, shaping.supports_id.as_deref()),
+            watch,
+        )?);
         merged(staging, id, plan, watch)?;
     }
     rafted(staging, id, hollow, watch)?;
@@ -383,22 +388,18 @@ pub(crate) fn usable_area(printer: &PrinterProfile) -> ([Scalar; 2], [Scalar; 2]
 fn supported(
     staging: &mut Staging,
     id: ObjectId,
-    plan: &SupportPlan,
+    (plan, named): (&SupportPlan, Option<&str>),
     watch: &Watch,
 ) -> Result<SupportReport> {
-    let profile = match plan.sizing() {
-        Some(_) => AUTO.to_owned(),
-        None => plan.placing().name,
-    };
     let edit = Edit::Supports {
         object: id,
-        profile: Some(profile),
+        profile: staging.take_up(id, plan, named),
         at_mm: plan.by_hand.at_mm.clone(),
         only_at: plan.by_hand.only,
         cavity: plan.cavity,
         shown_at: plan.shown_at.clone(),
         clean_surface: false,
-        anew: false,
+        anew: plan.by_hand.only,
     };
     let applied = staging
         .apply(&edit, id, watch.stop)

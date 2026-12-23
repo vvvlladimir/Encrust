@@ -444,6 +444,11 @@ fn shown_at(text: &str) -> Result<ShownAt, String> {
 }
 
 impl SupportArgs {
+    /// Whether this run stands supports.
+    pub fn asked(&self) -> bool {
+        self.supports.is_some() || self.support_profile.is_some()
+    }
+
     /// What this run stands supports to, or `None` for a run that stands none.
     pub fn plan(&self) -> Result<Option<SupportPlan>> {
         let plan = if let Some(path) = &self.support_profile {

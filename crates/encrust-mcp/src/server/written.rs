@@ -119,7 +119,7 @@ impl Server {
 
     /// The input and flags that stage `revision`: the plate it was made on, or the plate its
     /// runs left where its steps name objects, which no flags stage alone; else its recipe.
-    fn staged(&self, revision: &Revision) -> Result<Vec<String>> {
+    pub(super) fn staged(&self, revision: &Revision) -> Result<Vec<String>> {
         let plate = match self.jobs.made_on_plate(revision) {
             Some(plate) => plate,
             None if revision.recipe.scoped() => self.jobs.plate_of(revision)?,

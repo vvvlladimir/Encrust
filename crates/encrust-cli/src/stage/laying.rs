@@ -193,16 +193,20 @@ pub(super) fn laid(
     if arrange {
         arranged(&mut staging, entries, held.0, watch)?;
     }
+    let stood = staging.stood();
     each_edit(&edits.listed()?, |edit| {
         let first = staging.ids().first().copied().unwrap_or(ObjectId::UNSET);
         let object = edit.object().unwrap_or(first);
         staging.apply(edit, object, watch.stop).map_err(said)?;
         Ok(())
     })?;
+    let dropped = staging.dropped_since(&stood);
     let out = edits.project_out.as_deref();
-    crate::spent::timed("stage:laid", || {
+    let mut laid = crate::spent::timed("stage:laid", || {
         staging.laid((found, finished), (entries, out), held.0, watch.talk)
-    })
+    })?;
+    super::say_dropped(&mut laid.parts, &dropped);
+    Ok(laid)
 }
 
 /// `--arrange`: every object spread over the usable plate with its supports, as the window's

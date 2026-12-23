@@ -1938,3 +1938,84 @@ async fn a_field_no_tool_has_is_refused_by_its_name_at_any_depth() {
         assert!(said.contains(field), "{said}");
     }
 }
+
+/// Calls `tool` on `job` with `args` and answers it, held to `check` seeing the same models.
+async fn edited(client: &Client, tool: &'static str, job: &str, mut args: Value) -> Value {
+    args["job"] = json!(job);
+    let made = call(client, tool, args).await;
+    assert!(!failed(&made), "{tool}: {}", answer_text(&made));
+    let made = answer(&made);
+    let checked = answer(&call(client, "check", json!({"job": job})).await);
+    assert_eq!(
+        checked["report"]["models"], made["report"]["models"],
+        "check sees what {tool} answered"
+    );
+    made
+}
+
+/// The box of each model of a check, plate mm, rounded to a tenth.
+fn boxes(checked: &Value) -> Vec<Vec<i64>> {
+    let tenths = |value: &Value| (value.as_f64().expect("a number") * 10.0).round() as i64;
+    (checked["report"]["models"]
+        .as_array()
+        .expect("models")
+        .iter())
+    .map(|model| {
+        let bounds = model["fit"]["bounds_mm"].as_array().expect("two corners");
+        (bounds
+            .iter()
+            .flat_map(|corner| corner.as_array().expect("a corner")))
+        .map(tenths)
+        .collect()
+    })
+    .collect()
+}
+
+#[tokio::test]
+async fn a_piece_moved_after_a_turn_and_a_cut_leaves_the_cut_where_it_was() {
+    let dir = scratch("turn-cut-move");
+    let (model, client) = cube_and_server(&dir).await;
+    let job = start(&client, &model).await;
+    let turn = json!({"pose": {"by": "rotate", "degrees": [40, 0, 0]}});
+    edited(&client, "set_pose", &job, turn).await;
+    let cut = json!({"modelling": {"cut": {"axis": "z", "at_mm": 8, "upright": true}}});
+    let before = boxes(&edited(&client, "set_shape", &job, cut).await);
+    let step = json!({"modelling": {"move_mm": [5, 0, 0], "objects": [3]}});
+    let after = boxes(&edited(&client, "set_shape", &job, step).await);
+    assert_eq!(after[0], before[0], "the piece not named stays");
+    let mut moved = before[1].clone();
+    moved[0] += 50;
+    moved[3] += 50;
+    assert_eq!(after[1], moved, "the one named moves 5 mm and no more");
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
+async fn a_piece_moved_after_the_plate_was_arranged_stays_moved() {
+    let dir = scratch("arrange-move");
+    let (model, client) = cube_and_server(&dir).await;
+    let job = start(&client, &model).await;
+    let cut =
+        json!({"modelling": {"cut": {"axis": "z", "at_mm": 9, "upright": true}, "arrange": true}});
+    let before = boxes(&edited(&client, "set_shape", &job, cut).await);
+    let step = json!({"modelling": {"move_mm": [5, 0, 0], "objects": [3]}});
+    let moved = boxes(&edited(&client, "set_shape", &job, step).await);
+    assert_eq!(moved[1][0], before[1][0] + 50);
+    let hollow = json!({"hollow": {"wall_mm": 2, "objects": [3]}});
+    let hollowed = boxes(&edited(&client, "set_hollow", &job, hollow).await);
+    assert_eq!(hollowed, moved, "a later edit arranges nothing");
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
+async fn poses_are_compared_on_the_pieces_of_a_cut() {
+    let dir = scratch("poses-of-pieces");
+    let (model, client) = cube_and_server(&dir).await;
+    let job = start(&client, &model).await;
+    let cut = json!({"modelling": {"cut": {"axis": "z", "at_mm": 9}, "objects": [1]}});
+    edited(&client, "set_shape", &job, cut).await;
+    let ask = json!({"job": job, "count": 2, "pictures": false});
+    let compared = call(&client, "compare_poses", ask).await;
+    assert!(!failed(&compared), "{}", answer_text(&compared));
+    client.cancel().await.expect("the server stops");
+}

@@ -19,7 +19,7 @@ const PROJECT: &str = "a project the window saved: its models stand as saved, an
     the autopilot and recipes prepare models from their files only.";
 
 /// `run`'s flags with the plate the run before wrote in the place left for it.
-fn after(run: Vec<String>, previous: Option<&std::path::Path>) -> Vec<String> {
+pub(super) fn after(run: Vec<String>, previous: Option<&std::path::Path>) -> Vec<String> {
     let previous = previous.map(|path| path.display().to_string());
     (run.into_iter())
         .map(|flag| match (&previous, flag == crate::recipe::PREVIOUS) {
@@ -152,24 +152,10 @@ impl Server {
     ) -> Result<(Outcome, Option<String>, Option<PathBuf>)> {
         let mut runs = recipe.runs()?;
         let last = runs.pop().unwrap_or_default();
-        let mut previous: Option<PathBuf> = None;
-        for run in runs {
-            let plate = self.jobs.scratch_plate()?;
-            let mut args = vec!["estimate".to_owned(), "--stage-only".to_owned()];
-            args.extend(after(run, previous.as_deref()));
-            args.push(format!("--project-out={}", plate.display()));
-            let outcome = self.watched(&args, ctx).await;
-            if let Some(before) = previous.replace(plate) {
-                let _ = std::fs::remove_file(before);
-            }
-            match outcome {
-                Ok(outcome) if outcome.exit_code == 0 => {}
-                failed => {
-                    let _ = previous.map(std::fs::remove_file);
-                    return failed.map(|outcome| (outcome, None, None));
-                }
-            }
-        }
+        let previous = match self.staged_through(runs, ctx).await? {
+            Ok(previous) => previous,
+            Err(refused) => return Ok((refused, None, None)),
+        };
         let out = self.jobs.scratch_steps()?;
         let mut args = vec!["estimate".to_owned()];
         args.extend(after(last, previous.as_deref()));
@@ -189,6 +175,34 @@ impl Server {
             return Ok((outcome, steps, None));
         }
         Ok((outcome, steps, Some(plate).filter(|plate| plate.is_file())))
+    }
+
+    /// The scratch plate `runs` leave, each on the plate of the one before, for the caller to
+    /// remove; none for no runs, and the outcome of one the command line refused.
+    pub(super) async fn staged_through(
+        &self,
+        runs: Vec<Vec<String>>,
+        ctx: &Context,
+    ) -> Result<Result<Option<PathBuf>, Outcome>> {
+        let mut previous: Option<PathBuf> = None;
+        for run in runs {
+            let plate = self.jobs.scratch_plate()?;
+            let mut args = vec!["estimate".to_owned(), "--stage-only".to_owned()];
+            args.extend(after(run, previous.as_deref()));
+            args.push(format!("--project-out={}", plate.display()));
+            let outcome = self.watched(&args, ctx).await;
+            if let Some(before) = previous.replace(plate) {
+                let _ = std::fs::remove_file(before);
+            }
+            match outcome {
+                Ok(outcome) if outcome.exit_code == 0 => {}
+                failed => {
+                    let _ = previous.map(std::fs::remove_file);
+                    return failed.map(Err);
+                }
+            }
+        }
+        Ok(Ok(previous))
     }
 
     /// Keeps the plate a check wrote as the revision's, which the window is shown.
@@ -220,14 +234,15 @@ impl Server {
         reply
     }
 
+    /// A check of `revision` as it is written and drawn.
     pub(super) async fn estimate(
         &self,
-        recipe: &Recipe,
+        revision: &Revision,
         against: &[String],
         ctx: &Context,
     ) -> Result<Outcome> {
         let mut args = vec!["estimate".to_owned()];
-        args.extend(recipe.flags());
+        args.extend(self.staged(revision)?);
         args.extend(against.iter().cloned());
         self.watched(&args, ctx).await
     }
