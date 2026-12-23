@@ -29,6 +29,9 @@ impl Server {
         if laid.send && laid.output.is_none() {
             bail!("name the output to send; a plate is sent as the file written for it");
         }
+        if laid.start && !laid.send {
+            bail!("`start` starts what `send` sent: set both, or neither");
+        }
         let revisions = (laid.jobs.iter())
             .map(|job| self.jobs.open(job, None))
             .collect::<Result<Vec<Revision>>>()?;

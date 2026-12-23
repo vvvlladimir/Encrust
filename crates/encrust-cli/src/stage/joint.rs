@@ -19,6 +19,13 @@ pub struct JointReport {
     pub notes: Vec<String>,
 }
 
+impl JointReport {
+    /// Whether the halves were left plain where a joint was asked.
+    pub fn is_missing(&self) -> bool {
+        self.fit.asked > 0 && self.fit.placed == 0
+    }
+}
+
 /// What became of a cut into parts, held by each part it made.
 #[derive(Debug, Clone, Serialize)]
 pub struct PartsCutReport {
@@ -40,6 +47,13 @@ pub struct PartsCutReport {
     /// thousands of points.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub loops: Vec<CutLoopReport>,
+}
+
+impl PartsCutReport {
+    /// Whether every seam was left plain where joints were asked.
+    pub fn is_missing(&self) -> bool {
+        self.unjoined > 0 && self.placed == 0
+    }
 }
 
 /// A loop a cut into parts ran along, to give back as one of `--parts-loops`.

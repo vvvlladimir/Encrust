@@ -22,7 +22,8 @@ resin (0 while its tolerance is on), the drift `--drain-plugs` takes off the typ
 reads it to write a plug edit's final gap. `slicing.trapped` lists each pocket `trapped_pockets` counts: `at_mm`, a point inside its
 lowest layer where a hole would go, `volume_mm3` and `bounds_mm` `{min, max}`. `slicing.cautions`,
 present only when there are any, says what in the settings no good print comes out of: a printer's
-limit passed, no light, no lift, or a retract unlike its lift.
+limit passed, no light, no lift, a retract unlike
+its lift, or an exposure the file's format rounds.
 `supports.contacts_at_mm` lists where each contact touches the model: the points
 `--merge-supports` names supports by. `supports.no_room_at_mm` lists where each contact
 `no_room_for` counts touches the model, and
@@ -62,14 +63,16 @@ they can overlap.
 | 0 | Done |
 | 1 | The run failed |
 | 2 | The arguments were wrong |
-| 3 | `--strict`, and a model has defects or does not fit; nothing is written |
+| 3 | `--strict`, and a model has defects, does not fit or was cut for a joint that fits nowhere; nothing is written |
 | 4 | A batch in which at least one model failed |
 | 130 | Stopped by Ctrl-C |
 | 141 | What read the output went away, as `\| head` does; the run ends there |
 
 A file is written beside the one it is for, as `encrust-*.part`, and takes its name only once
 whole: a run that fails, is stopped, or ends in code 3 under `--strict` leaves what stood
-there as it was. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files
+there as it was. So is
+every other file a run writes, a model, a picture, a profile or a recipe; a hard link of the old
+file keeps what it held. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files
 are; anything else in it stays. `export` and `--recipe-out` refuse a file the plate is read
 from, and `--project-out` any name but an `.encrust`. The report still names every defect
 `--strict` found. A stack that would cure nothing, its model wholly off the plate, is refused

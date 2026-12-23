@@ -42,8 +42,8 @@ the report's `compared` gives, under each name, its `standing` — `beats`, `mat
 a file that does not read or has no score is answered with its `error` (ADR 0460).
 
 ```sh
-encrust --json estimate model.stl --printer elegoo-mars-4-ultra --prepare > autopilot.json
-encrust --json estimate model.stl --printer elegoo-mars-4-ultra --hollow 2 --drain-at auto \
+encrust --json estimate model.stl --printer elegoo-mars-4-ultra --resin my-grey --prepare > autopilot.json
+encrust --json estimate model.stl --printer elegoo-mars-4-ultra --resin my-grey --hollow 2 --drain-at auto \
   --supports auto --against autopilot=autopilot.json
 ```
 
@@ -54,7 +54,7 @@ flags ask for alone. A flag no recipe step holds — a point, a turn, the modell
 out. `save_recipe` keeps it as a recipe the window and `--recipe` run (ADR 0461):
 
 ```sh
-encrust estimate model.stl --printer elegoo-mars-4-ultra --prepare --hollow 2.5 \
+encrust estimate model.stl --printer elegoo-mars-4-ultra --resin my-grey --prepare --hollow 2.5 \
   --recipe-out steps.toml
 ```
 

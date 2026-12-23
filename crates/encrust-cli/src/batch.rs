@@ -194,6 +194,11 @@ pub(crate) fn sliced_name(
     (stem, file)
 }
 
+/// A file its system keeps out of sight, as the `._part.stl` macOS leaves beside `part.stl`.
+fn is_hidden(path: &Path) -> bool {
+    (path.file_name()).is_some_and(|name| name.to_string_lossy().starts_with('.'))
+}
+
 /// Every model in `input`, sorted by name so two runs over one directory report in the
 /// same order. Subdirectories are not walked: a batch is a folder of parts.
 fn models_in(input: &Path) -> Result<Vec<PathBuf>> {
@@ -201,7 +206,7 @@ fn models_in(input: &Path) -> Result<Vec<PathBuf>> {
         .with_context(|| format!("cannot read {}", input.display()))?
         .filter_map(std::result::Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.is_file())
+        .filter(|path| path.is_file() && !is_hidden(path))
         .filter(|path| {
             path.extension()
                 .and_then(|e| e.to_str())

@@ -142,6 +142,7 @@ pub(crate) const FIELDS: &[(&str, &str)] = &[
     ("support-only-at", "supports.only_at"),
     ("support-profile", "supports.profile"),
     ("supports", "supports"),
+    ("symptom", "symptoms"),
     ("transition-layers", "transition_layers"),
     ("unkeyed", "unkeyed"),
     ("wait-after-lift", "wait_after_lift_s"),

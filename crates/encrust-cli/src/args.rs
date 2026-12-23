@@ -32,8 +32,10 @@ use crate::sliced_file::{CtbRevision, warn_if_carried};
 use crate::supports::{MergePoints, merge_points};
 
 mod orient_pick;
+mod unexposed;
 
 pub use orient_pick::OrientPick;
+pub(crate) use unexposed::{given, warn_of_unexposed};
 
 /// Which printer to check against and which resin to expose with.
 #[derive(Debug, Clone, Default, clap::Args)]

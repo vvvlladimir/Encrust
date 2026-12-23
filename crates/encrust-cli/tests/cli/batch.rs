@@ -137,3 +137,25 @@ fn a_batch_answers_json_with_its_summary() {
     assert_eq!(summary["schema"], 1);
     assert_eq!(summary["models"], 2);
 }
+
+#[test]
+fn a_hidden_file_of_the_folder_is_no_model_of_the_batch() {
+    let input = batch_input("hidden");
+    fs::write(
+        input.join("._alpha.stl"),
+        b"what a Mac leaves beside a file",
+    )
+    .expect("writable");
+    let out = output_dir("batch-hidden");
+    let output = encrust(&[
+        "batch",
+        input.to_str().expect("ascii path"),
+        "--profile",
+        test_panel().to_str().expect("ascii path"),
+        "-o",
+        out.to_str().expect("ascii path"),
+    ]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let summary = fs::read_to_string(out.join("batch.json")).expect("the batch report is written");
+    assert!(summary.contains("\"failed\": 0"), "{summary}");
+}

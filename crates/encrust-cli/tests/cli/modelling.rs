@@ -460,3 +460,32 @@ fn a_fixing_placed_by_hand_where_it_does_not_fit_says_why() {
     assert!(told.contains("1 of 2 fixings fit"), "{told}");
     assert!(told.contains("too near the edge of the cut face"), "{told}");
 }
+
+#[test]
+fn a_cut_whose_joint_fits_nowhere_is_unclean_and_fails_a_strict_run() {
+    let model = write_box_stl("joint-missing", 20.0, 12, 0);
+    let (panel, resin) = (shipped_profile(), test_resin());
+    let checked = |size: &str| {
+        estimate(&[
+            model.to_str().unwrap(),
+            "--profile",
+            panel.to_str().unwrap(),
+            "--material",
+            resin.to_str().unwrap(),
+            "--cut",
+            "z:10",
+            "--joint",
+            "pins",
+            "--peg-size",
+            size,
+            "--arrange",
+            "--strict",
+            "--json",
+        ])
+    };
+    let missing = checked("30:30");
+    assert_eq!(missing.status.code(), Some(3), "{}", stderr(&missing));
+    assert_eq!(json(&missing)["status"], "unclean");
+    let joined = checked("3:6");
+    assert_eq!(joined.status.code(), Some(0), "{}", stderr(&joined));
+}

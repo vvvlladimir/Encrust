@@ -8,7 +8,7 @@ use core_geometry::Vec3;
 use core_thumbnail::{Look, Marker, Part, Rendered, Rgb, ThumbnailSettings, View, render_view};
 use serde::Serialize;
 
-use crate::args::JobArgs;
+use crate::args::{JobArgs, warn_of_unexposed};
 use crate::commands::GlobalArgs;
 use crate::commands::slice::PlateArgs;
 use crate::exit::{Exit, Stop};
@@ -65,6 +65,7 @@ impl RenderCommand {
         let targets = self.targets()?;
         let watch = global.watch(stop);
         let plate = &self.plate;
+        warn_of_unexposed(&self.job, "render draws the plate");
         let job = self.job.shaping_only();
         let staged = stage::stage(&plate.inputs, plate.arrange, plate.plate, &job, &watch)?;
         if self.job.strict && !staged.parts.iter().all(stage::Part::is_clean) {
@@ -180,7 +181,8 @@ fn write_png(rendered: &Rendered, path: &Path) -> Result<()> {
         fs::create_dir_all(directory)
             .with_context(|| format!("cannot make {}", directory.display()))?;
     }
-    fs::write(path, bytes).with_context(|| format!("cannot write {}", path.display()))
+    core_pipeline::replace_with(path, bytes)
+        .with_context(|| format!("cannot write {}", path.display()))
 }
 
 fn report(global: &GlobalArgs, pictures: &[Picture]) -> Result<()> {

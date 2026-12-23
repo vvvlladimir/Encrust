@@ -10,7 +10,7 @@ itself — `--drain-at` below is what lets the resin out:
 
 ```sh
 encrust slice model.stl \
-  --printer elegoo-mars-4-ultra --hollow 2 \
+  --printer elegoo-mars-4-ultra --resin my-grey --hollow 2 \
   --infill hive --infill-cell 6 --infill-density 0.3 --precision 0.5 -o model.goo
 ```
 
@@ -26,7 +26,7 @@ the window's Hollow tool does: the ball fills the model there, or reaches
 run a rod on from each to the next, as shift-clicks do; repeat the flag for more (ADR 0396):
 
 ```sh
-encrust slice figure.stl --printer elegoo-mars-4-ultra --hollow 2 \
+encrust slice figure.stl --printer elegoo-mars-4-ultra --resin my-grey --hollow 2 \
   --keep-solid 40,20,15:40,20,45 --keep-solid 60,30,70 --keep-solid-size 3 -o figure.goo
 ```
 
@@ -35,7 +35,7 @@ any `--hollow-mode`, as the Hollow tool's Keep thin parts solid does (ADR 0404):
 fingers and a sword's blade stay solid while its body is hollowed.
 
 ```sh
-encrust slice figure.stl --printer elegoo-mars-4-ultra --hollow 2 --keep-solid-under 6 \
+encrust slice figure.stl --printer elegoo-mars-4-ultra --resin my-grey --hollow 2 --keep-solid-under 6 \
   -o figure.goo
 ```
 
@@ -55,7 +55,7 @@ given), `--magnet-size D:T` (or `--magnet 5x2`), `--key-size W:H` and `--unkeyed
 the Cut tool's fields do (ADR 0459), as do those below. Each half is laid on its cut face as the window's Lay flat does, but a
 half something stands on, and dowels stand beside it (ADR 0456); what of a joint does
 not fit or is built smaller is printed with the sizes that would fit, and is `joint` in the
-report of each piece; a cut needs
+report of each piece, a defect where none of it went in; a cut needs
 `--arrange`, unless `--cut-upright` leaves the halves standing as they were cut. Each piece is
 hollowed, drilled and supported on its own, as the window's tools would each half (ADR 0458);
 a recipe still takes a model as one, so `--prepare` and `--recipe` refuse a cut model.
@@ -137,7 +137,7 @@ prints the bounds to pick it out of:
 
 ```sh
 encrust slice model.stl \
-  --printer elegoo-mars-4-ultra --hollow 2 --drain 4 --drain-at 30,30,60 -o model.goo
+  --printer elegoo-mars-4-ultra --resin my-grey --hollow 2 --drain 4 --drain-at 30,30,60 -o model.goo
 ```
 
 `--drain-at auto` drills, after hollowing and before supports, the holes the engine proves
@@ -173,7 +173,7 @@ A resin whose tolerance compensation is off takes its hole and outer offsets off
 so the fit prints as asked. A plug that finds no free spot stands past the plate's right edge, and the run says so.
 
 ```sh
-encrust slice figure.stl --printer elegoo-mars-4-ultra --hollow 2 \
+encrust slice figure.stl --printer elegoo-mars-4-ultra --resin my-grey --hollow 2 \
   --drain 5 --drain-sides 6 --drain-at 30,30,0 --drain-plugs -o figure.goo
 ```
 
@@ -185,10 +185,10 @@ the whole model; a press into painted faces only is painted in the window (ADR 0
 
 ```sh
 encrust slice textured.obj \
-  --printer elegoo-mars-4-ultra --relief 0.4 --precision 0.6 -o model.goo
+  --printer elegoo-mars-4-ultra --resin my-grey --relief 0.4 --precision 0.6 -o model.goo
 
 encrust slice part.stl \
-  --printer elegoo-mars-4-ultra --relief 0.4 --relief-image knurl.png --relief-tile 6 \
+  --printer elegoo-mars-4-ultra --resin my-grey --relief 0.4 --relief-image knurl.png --relief-tile 6 \
   --relief-angle 45 -o part.goo
 ```
 
@@ -199,7 +199,7 @@ within that many degrees of facing the plate, or straight up, as they are (ADR 0
 
 ```sh
 encrust slice part.stl \
-  --printer elegoo-mars-4-ultra --relief 0.4 --relief-image stone.png --relief-symmetric \
+  --printer elegoo-mars-4-ultra --resin my-grey --relief 0.4 --relief-image stone.png --relief-symmetric \
   --relief-smooth 1.5 --relief-hold-bottom 5 -o part.goo
 ```
 

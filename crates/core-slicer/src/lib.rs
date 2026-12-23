@@ -24,7 +24,7 @@ pub use error::SliceError;
 pub use layer::Layer;
 pub use offset::offset_contours;
 pub use plan::LayerPlan;
-pub use settings::{MAX_LAYERS, ONE_SAMPLE, SliceSettings};
+pub use settings::{MAX_LAYERS, ONE_SAMPLE, SliceSettings, check_stack};
 pub use sliced::Sliced;
 pub use solid::{Repeated, Solid, Source};
 pub use windows::{WINDOW_LAYERS, Windows};

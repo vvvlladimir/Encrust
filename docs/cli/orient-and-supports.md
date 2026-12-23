@@ -43,9 +43,9 @@ another pick, a render of it — reads it in place of searching (ADR 0464). `ENC
 names another folder, or `off` for none.
 
 ```sh
-encrust estimate bust.stl --printer elegoo-mars-4-ultra --supports auto --orient \
+encrust estimate bust.stl --printer elegoo-mars-4-ultra --resin my-grey --supports auto --orient \
   --orient-choices 4 --orient-keep-clear 60,40,52 --json
-encrust slice bust.stl --printer elegoo-mars-4-ultra --supports auto --orient --orient-pick 2 \
+encrust slice bust.stl --printer elegoo-mars-4-ultra --resin my-grey --supports auto --orient --orient-pick 2 \
   -o bust.goo
 ```
 
@@ -55,14 +55,14 @@ it off that face stands it on supports. For example:
 
 ```sh
 encrust slice model.stl \
-  --printer elegoo-mars-4-ultra --orient --orient-goal least-peel --max-tilt 30 \
+  --printer elegoo-mars-4-ultra --resin my-grey --orient --orient-goal least-peel --max-tilt 30 \
   --center -o model.goo
 
 encrust slice model.stl \
-  --printer elegoo-mars-4-ultra --supports medium --center --lift 3 -o model.goo
+  --printer elegoo-mars-4-ultra --resin my-grey --supports medium --center --lift 3 -o model.goo
 
 encrust slice model.stl \
-  --printer elegoo-mars-4-ultra --hollow 2 --supports auto --support-cavity -o model.goo
+  --printer elegoo-mars-4-ultra --resin my-grey --hollow 2 --supports auto --support-cavity -o model.goo
 ```
 
 Supports grow under the model where it stands, as the window's do: a model on the plate gets
@@ -80,6 +80,6 @@ has nowhere to stand for, stops the run and says which:
 
 ```sh
 encrust estimate model.stl --supports medium --json > found.json
-encrust slice model.stl --printer elegoo-mars-4-ultra --supports medium \
+encrust slice model.stl --printer elegoo-mars-4-ultra --resin my-grey --supports medium \
   --merge-supports "-2.65,-1.75,9.97;-1.75,0.05,9.97" -o model.goo
 ```

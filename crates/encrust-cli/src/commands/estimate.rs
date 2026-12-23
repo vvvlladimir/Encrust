@@ -166,6 +166,6 @@ fn write_recipe(job: &JobArgs, path: &Path) -> Result<()> {
         );
     }
     let recipe = crate::recipe::folded(asked.as_ref().map(|asked| &asked.plan), &shaping);
-    std::fs::write(path, recipe.to_toml())
+    core_pipeline::replace_with(path, recipe.to_toml())
         .with_context(|| format!("cannot write the recipe to {}", path.display()))
 }

@@ -142,7 +142,10 @@ fn read(path: &Path) -> Result<Vec<Edit>> {
         .with_context(|| format!("cannot read the edits {}", path.display()))?;
     let not_edits = || format!("{} is not a JSON list of edits", path.display());
     check_numbers(&serde_json::from_str(&text).with_context(not_edits)?)?;
-    serde_json::from_str(&text).with_context(not_edits)
+    let edits: Vec<Edit> = serde_json::from_str(&text).with_context(not_edits)?;
+    // Read as edits, a size typed as a whole number is a float, and a face's index is not.
+    check_numbers(&serde_json::to_value(&edits).with_context(not_edits)?)?;
+    Ok(edits)
 }
 
 /// Refuses a number anywhere in `value` past what one on the command line may be.

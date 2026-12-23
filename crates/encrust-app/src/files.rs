@@ -348,7 +348,7 @@ pub fn save_text(name: &str, wanted: Wanted, text: &str) -> anyhow::Result<Optio
     let Some(path) = dialog.save_file() else {
         return Ok(None);
     };
-    std::fs::write(&path, text)
+    core_pipeline::replace_with(&path, text)
         .with_context(|| tr!("error-cannot-write", path = path.display().to_string()))?;
     Ok(Some(path))
 }

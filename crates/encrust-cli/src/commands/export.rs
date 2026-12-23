@@ -1,11 +1,12 @@
+use std::io;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use core_engine::{ExportedModel, export_models};
-use core_mesh_io::{ExportPart, MeshFormat, write_mesh_file};
+use core_mesh_io::{ExportPart, MeshFormat, write_mesh};
 use serde::Serialize;
 
-use crate::args::JobArgs;
+use crate::args::{JobArgs, warn_of_unexposed};
 use crate::commands::GlobalArgs;
 use crate::commands::slice::PlateArgs;
 use crate::exit::{Exit, Stop};
@@ -34,15 +35,16 @@ pub struct ExportCommand {
 impl ExportCommand {
     pub fn run(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         self.plate.check()?;
-        if MeshFormat::for_path(&self.output).is_err() {
+        let Ok(format) = MeshFormat::for_path(&self.output) else {
             bail!(
                 "{}: export writes a .3mf or an .stl, named by the extension",
                 self.output.display()
             );
-        }
+        };
         self.plate.refuse_writing_over(&self.output)?;
         let watch = global.watch(stop);
         let plate = &self.plate;
+        warn_of_unexposed(&self.job, "export writes the models");
         let job = self.job.shaping_only();
         let staged = stage::stage(&plate.inputs, plate.arrange, plate.plate, &job, &watch)?;
         if self.job.strict && !staged.parts.iter().all(stage::Part::is_clean) {
@@ -64,7 +66,8 @@ impl ExportCommand {
                 supports: Some(&model.supports),
             })
             .collect();
-        write_mesh_file(&self.output, &parts)
+        let write = |sink: &mut _| write_mesh(format, &parts, sink).map_err(io::Error::other);
+        core_pipeline::replace_file(&self.output, write)
             .with_context(|| format!("cannot write {}", self.output.display()))?;
         let report = Report::of(&self.output, &names, &exported);
         report.print(global)?;

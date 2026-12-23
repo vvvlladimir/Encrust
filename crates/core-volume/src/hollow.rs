@@ -75,8 +75,8 @@ pub fn lattice_mm(thickness_mm: Scalar, precision: Scalar, area_mm2: Scalar) -> 
     };
     asked
         .min(resolves_the_wall)
-        .max(the_model_allows)
         .clamp(FINE_LATTICE_MM, COARSE_LATTICE_MM)
+        .max(the_model_allows)
 }
 
 /// Which surface the wall is measured from.

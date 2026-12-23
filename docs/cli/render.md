@@ -15,7 +15,8 @@ disc where the point is seen, a hollow ring where the model stands in front of i
 picture frames the models alone, so a far mark does not shrink them; one off the picture is
 drawn at its edge nearest the point. Neither
 a printer nor a resin has to be named, for models or in a project (`export` alike); `--strict` exits 3 and draws nothing when
-the plate has a defect.
+the plate has a defect. A setting of the exposure, the motion, the layers or the masks has no
+effect on a picture, nor on an `export`, and one typed is warned of.
 
 ```sh
 encrust render model.stl --printer elegoo-mars-4-ultra --resin my-grey \

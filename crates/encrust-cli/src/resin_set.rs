@@ -4,6 +4,7 @@
 use anyhow::{Result, bail};
 use printer_profiles::{MaterialProfile, PrinterProfile, Rests, WaitMode, ranges};
 
+use crate::args::given;
 use crate::numbers::{layers, within};
 
 /// The waits a resting printer takes, which holding the light off rules out.
@@ -103,6 +104,39 @@ impl ResinSet {
         };
         self.apply(&mut printed);
         printed
+    }
+
+    /// The flags typed, by name.
+    pub fn flags_typed(&self) -> Vec<&'static str> {
+        given([
+            ("--exposure", self.exposure.is_some()),
+            ("--bottom-exposure", self.bottom_exposure.is_some()),
+            ("--bottom-layers", self.bottom_layers.is_some()),
+            ("--transition-layers", self.transition_layers.is_some()),
+            ("--light-off-delay", self.light_off_delay.is_some()),
+            ("--lift-distance", self.lift_distance.is_some()),
+            ("--lift-speed", self.lift_speed.is_some()),
+            ("--retract-distance", self.retract_distance.is_some()),
+            ("--retract-speed", self.retract_speed.is_some()),
+            ("--wait-before-lift", self.wait_before_lift.is_some()),
+            ("--wait-after-lift", self.wait_after_lift.is_some()),
+            ("--wait-after-retract", self.wait_after_retract.is_some()),
+            (
+                "--bottom-wait-before-lift",
+                self.bottom_wait_before_lift.is_some(),
+            ),
+            (
+                "--bottom-wait-after-lift",
+                self.bottom_wait_after_lift.is_some(),
+            ),
+            (
+                "--bottom-wait-after-retract",
+                self.bottom_wait_after_retract.is_some(),
+            ),
+            ("--light-power", self.light_power.is_some()),
+            ("--bottom-light-power", self.bottom_light_power.is_some()),
+        ])
+        .collect()
     }
 
     /// Refuses the exposures for a file cut already, which keeps the ones its layers state.

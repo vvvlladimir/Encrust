@@ -128,3 +128,45 @@ fn a_project_naming_no_printer_is_exported_and_drawn_and_not_sliced() {
         stderr(&sliced)
     );
 }
+
+#[test]
+fn an_export_over_a_hard_link_of_its_input_leaves_the_input_whole() {
+    let model = write_box_stl("export-linked", 16.0, 12, 0);
+    let before = std::fs::read(&model).expect("the fixture reads");
+    let out = output_file("export-linked.stl");
+    std::fs::hard_link(&model, &out).expect("both are in the temporary directory");
+    let (model, out) = (model.to_str().unwrap(), out.to_str().unwrap());
+    let output = encrust(&["export", model, "--scale", "2", "-o", out]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(std::fs::read(model).expect("it stands"), before);
+    let grown = StlLoader.load(out.as_ref()).expect("the STL reads").mesh;
+    let size = grown.aabb().expect("a cube has a box");
+    let across = (size.maxs - size.mins).x;
+    assert!(
+        (across - 32.0).abs() < 0.01,
+        "16 mm twice over, got {across}"
+    );
+}
+
+#[test]
+fn a_print_setting_given_to_an_export_is_said_to_do_nothing() {
+    let model = write_box_stl("export-exposed", 16.0, 12, 0);
+    let out = output_file("export-exposed.stl");
+    let args = [
+        "export",
+        model.to_str().unwrap(),
+        "-o",
+        out.to_str().unwrap(),
+    ];
+    let typed = encrust(&[&args[..], &["--exposure", "3", "--anti-alias"]].concat());
+    assert!(typed.status.success(), "{}", stderr(&typed));
+    for flag in ["--exposure", "--anti-alias"] {
+        assert!(stderr(&typed).contains(flag), "{}", stderr(&typed));
+    }
+    let plain = encrust(&args);
+    assert!(
+        !stderr(&plain).contains("without effect"),
+        "{}",
+        stderr(&plain)
+    );
+}

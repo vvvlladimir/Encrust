@@ -39,12 +39,14 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup show
       - run: cargo update --workspace
+      # A workspace of its own, whose lock carries the same crates' versions.
+      - run: cargo update --workspace --manifest-path fuzz/Cargo.toml
       - name: Commit the refreshed lock
         run: |
-          git diff --quiet -- Cargo.lock && exit 0
+          git diff --quiet -- Cargo.lock fuzz/Cargo.lock && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Cargo.lock
+          git add Cargo.lock fuzz/Cargo.lock
           git commit -m "chore: refresh Cargo.lock for the release"
           git push
 

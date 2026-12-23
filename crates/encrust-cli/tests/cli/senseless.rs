@@ -76,15 +76,17 @@ fn a_model_with_a_vertex_at_infinity_is_refused_not_welded() {
 #[test]
 fn a_number_past_any_size_in_the_edits_is_refused_by_its_name() {
     let edits = output_file("senseless-edits.json");
-    fs::write(
-        &edits,
-        r#"[{"kind": "move", "object": 1, "by_mm": [1e30, 0, 0]}]"#,
-    )
-    .expect("a writable temporary directory");
-    let output = cube_with("edits", &["--edits", edits.to_str().expect("a UTF-8 path")]);
-    let said = stderr(&output);
-    assert_eq!(output.status.code(), Some(1), "{said}");
-    assert!(said.contains("`by_mm`"), "{said}");
+    for past in ["1e30", "1000000000000000000", "-100001"] {
+        fs::write(
+            &edits,
+            format!(r#"[{{"edit": "move", "object": 1, "by_mm": [{past}, 0, 0]}}]"#),
+        )
+        .expect("a writable temporary directory");
+        let output = cube_with("edits", &["--edits", edits.to_str().expect("a UTF-8 path")]);
+        let said = stderr(&output);
+        assert_eq!(output.status.code(), Some(1), "{past}: {said}");
+        assert!(said.contains("`by_mm`"), "{past}: {said}");
+    }
 }
 
 #[test]

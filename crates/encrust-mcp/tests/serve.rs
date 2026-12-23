@@ -1518,10 +1518,16 @@ async fn a_print_reported_is_read_against_the_revision_written_and_kept_with_the
 
     let none = call(&client, "report_print", json!({"job": job, "symptoms": []})).await;
     assert!(failed(&none), "a print with no symptom is refused");
+    assert!(
+        answer_text(&none).contains("`symptoms`") && !answer_text(&none).contains("--symptom"),
+        "{}",
+        answer_text(&none)
+    );
     client.cancel().await.expect("the server stops");
     let kept = fs::read_to_string(dir.join("jobs").join(&job).join("prints.jsonl"))
         .expect("the print is kept with the job");
     assert!(kept.contains("split along the side"), "{kept}");
+    assert_eq!(kept.lines().count(), 1, "the one refused is not kept");
 }
 
 #[tokio::test]
@@ -1732,6 +1738,19 @@ async fn jobs_on_two_printers_are_checked_a_plate_each_and_laid_only_by_ids() {
         answer_text(&sent).contains("name the output"),
         "{}",
         answer_text(&sent)
+    );
+
+    let unsent = json!({"jobs": [first, second], "start": true});
+    let started = call(&client, "plate_jobs", unsent).await;
+    assert!(failed(&started), "nothing is sent to start");
+
+    let unheld = json!({"job": first, "pose": {"by": "search", "goal": "auto",
+        "picks": [{"object": 99, "pick": 2}]}});
+    let posed = call(&client, "set_pose", unheld).await;
+    assert!(
+        failed(&posed) && answer_text(&posed).contains("object 99"),
+        "{}",
+        answer_text(&posed)
     );
 
     let by_file = json!({"job": second, "printer": profile("test-panel.toml"), "resin": profile("test-resin.toml")});
@@ -2018,4 +2037,15 @@ async fn poses_are_compared_on_the_pieces_of_a_cut() {
     let compared = call(&client, "compare_poses", ask).await;
     assert!(!failed(&compared), "{}", answer_text(&compared));
     client.cancel().await.expect("the server stops");
+}
+
+#[test]
+fn a_client_that_closes_before_it_says_anything_ends_the_server_well() {
+    let ended = std::process::Command::new(env!("CARGO_BIN_EXE_encrust-mcp"))
+        .args(["--no-window", "--jobs"])
+        .arg(scratch("closed-early"))
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("the server runs");
+    assert!(ended.status.success(), "{ended:?}");
 }

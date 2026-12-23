@@ -34,7 +34,7 @@ pub const MAX_LAYERS: u32 = 100_000;
 
 /// Refuses layers of `layer_height_mm`, not a number above zero, and a stack `height_mm` tall
 /// of more than [`MAX_LAYERS`] of them.
-pub(crate) fn check_stack(layer_height_mm: Scalar, height_mm: Scalar) -> Result<(), SliceError> {
+pub fn check_stack(layer_height_mm: Scalar, height_mm: Scalar) -> Result<(), SliceError> {
     if !layer_height_mm.is_finite() || layer_height_mm <= 0.0 {
         return Err(SliceError::NonPositiveLayerHeight(layer_height_mm));
     }

@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, bail};
 use core_document::{ApplyError, Report, area_of, degrees_of, euler_degrees, landing_mm};
 use core_edit::{Edit, ObjectId, OrientAim};
 use core_geometry::{Quat, Vec2, Vec3, drop_to_plate};
@@ -62,6 +62,9 @@ pub(super) fn placed(
     (trial, printer): (Option<&str>, Option<&PrinterProfile>),
     watch: &Watch,
 ) -> Result<()> {
+    for (_, shaping) in entries {
+        refuse_unknown_picks(staging, &shaping.import.transform)?;
+    }
     for (entry, ((_, oriented), (_, shaping))) in found.iter_mut().zip(entries).enumerate() {
         let ids = staging.targets(entry);
         for &id in &ids {
@@ -215,6 +218,23 @@ fn orient_edit(
     };
     pick_and_keep_clear(&mut edit, transform);
     edit
+}
+
+/// Refuses an `--orient-pick` naming an object the plate does not hold.
+pub(crate) fn refuse_unknown_picks(staging: &Staging, transform: &TransformArgs) -> Result<()> {
+    let Some(pick) = transform.orient_pick.as_ref().filter(|_| transform.orient) else {
+        return Ok(());
+    };
+    let held = staging.ids();
+    let unknown = (pick.by_object.iter()).find(|(id, _)| !held.contains(&ObjectId(*id)));
+    if let Some((id, _)) = unknown {
+        let held: Vec<String> = held.iter().map(|id| id.0.to_string()).collect();
+        bail!(
+            "--orient-pick names object {id}, and the plate holds {}",
+            held.join(", ")
+        );
+    }
+    Ok(())
 }
 
 /// Gives the search `edit` the way `--orient-pick` takes and the points `--orient-keep-clear`

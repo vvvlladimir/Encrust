@@ -237,3 +237,42 @@ fn an_exposure_typed_for_the_run_lengthens_the_print_over_the_resins() {
         "9 s a layer takes longer than the resin's: {own} s, then {longer} s"
     );
 }
+
+#[test]
+fn a_model_no_stack_holds_is_refused_before_it_is_hollowed() {
+    let model = write_box_stl("past-any-stack", 20_000.0, 12, 0);
+    let output = estimate(&[
+        model.to_str().unwrap(),
+        "--profile",
+        test_panel().to_str().unwrap(),
+        "--hollow",
+        "2",
+    ]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("100000 layers"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn an_exposure_the_container_rounds_is_said_as_it_is_written() {
+    let (model, resin) = (write_box_stl("rounded", 5.0, 12, 0), test_resin());
+    let cautions = |exposure: &str| {
+        let output = estimate(&[
+            model.to_str().unwrap(),
+            "--printer",
+            "creality-halot-lite-cl-89l",
+            "--material",
+            resin.to_str().unwrap(),
+            "--exposure",
+            exposure,
+            "--json",
+        ]);
+        assert!(output.status.success(), "{}", stderr(&output));
+        json(&output)["slicing"]["cautions"].to_string()
+    };
+    assert!(cautions("3.25").contains("3.3 s"), "{}", cautions("3.25"));
+    assert!(!cautions("3.2").contains("coarser"), "{}", cautions("3.2"));
+}

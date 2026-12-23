@@ -114,6 +114,15 @@ impl Status {
             .unwrap_or(Machine::Idle)
     }
 
+    /// Whether no print runs, is paused or is on its way: nothing to pause, resume or stop.
+    pub fn is_at_rest(&self) -> bool {
+        let ended = matches!(
+            self.print_info.stage(),
+            Stage::Idle | Stage::Stopped | Stage::Complete
+        );
+        self.machine() == Machine::Idle && ended
+    }
+
     /// Whether the board is still taking in a file it was just sent, which ends on its own.
     pub fn is_settling(&self) -> bool {
         self.machine() == Machine::Transferring || self.print_info.stage() == Stage::CheckingFile
@@ -322,6 +331,19 @@ fn one_or_many<'de, D: serde::Deserializer<'de>>(source: D) -> Result<Vec<u32>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_board_is_at_rest_only_where_neither_it_nor_its_print_says_otherwise() {
+        let at_rest = |machine: u32, stage: u32| {
+            let report =
+                format!(r#"{{"CurrentStatus":[{machine}],"PrintInfo":{{"Status":{stage}}}}}"#);
+            let status: Status = serde_json::from_str(&report).expect("a status report");
+            status.is_at_rest()
+        };
+        assert!(at_rest(0, 0) && at_rest(0, 9), "idle, and done printing");
+        assert!(!at_rest(1, 3), "printing");
+        assert!(!at_rest(0, 6), "paused, whatever the machine says");
+    }
 
     #[test]
     fn current_status_reads_both_a_number_and_an_array() {

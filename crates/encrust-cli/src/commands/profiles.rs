@@ -111,7 +111,8 @@ impl ProfilesCommand {
 fn show(args: &ShowArgs, global: &GlobalArgs) -> Result<()> {
     let (kind, toml) = profiles::show(&args.id, args.kind.map(Kind::from))?;
     if let Some(path) = &args.output {
-        std::fs::write(path, &toml).with_context(|| format!("cannot write {}", path.display()))?;
+        core_pipeline::replace_with(path, &toml)
+            .with_context(|| format!("cannot write {}", path.display()))?;
     }
     if global.json {
         return json::print(&serde_json::json!({

@@ -28,7 +28,8 @@ only before it starts (ADR 0152).
 ENCRUST_PRUSALINK_PASSWORD=… encrust printer send model.sl1 sl1.local --prusalink --start
 ```
 
-`pause`, `resume` and `stop` act on the print under way, as the printer card's buttons do;
+`pause`, `resume` and `stop` act on the print under way, as the printer card's buttons do, and
+fail where none is;
 a stopped print cannot be resumed, and this asks nothing first. `history` lists the last
 prints an Elegoo board remembers (`--count`, 10 by default); a Prusa machine keeps none.
 `camera on` prints the RTSP address an Elegoo board streams to, for a video player; `camera

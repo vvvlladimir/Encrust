@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use core_document::StoodOnSupports;
 use core_edit::ObjectId;
 use core_engine::{Cutting, Drained, Model, Plate, SupportPlan};
@@ -155,6 +155,16 @@ impl Part {
             && self.hollow.as_ref().is_none_or(HollowReport::is_clean)
             && self.standing.as_ref().is_none_or(|check| check.fit.fits())
             && self.meets.is_empty()
+            && !self.left_unjoined()
+    }
+
+    /// Whether a joint asked of the cut it came from was put in nowhere.
+    fn left_unjoined(&self) -> bool {
+        self.joint.as_ref().is_some_and(JointReport::is_missing)
+            || self
+                .parts_cut
+                .as_ref()
+                .is_some_and(PartsCutReport::is_missing)
     }
 
     /// How the model sits on the plate: where it was put down, or else as imported.
@@ -354,6 +364,7 @@ pub fn plate_of(
     }
     let (staging, found) = laying::shaped(entries, (job, chosen), watch, asked.is_some())?;
     check_pieces(&staging, entries, (&job.model, arrange), asked.is_some())?;
+    refuse_past_any_stack(&staging, (job, chosen))?;
     watch.stop.check()?;
 
     let drift_mm = chosen.material.compensation.fit_drift_mm();
@@ -377,6 +388,23 @@ pub fn plate_of(
     });
     staged.saved = saved;
     Ok(staged)
+}
+
+/// Refuses, before anything is hollowed, a model no stack holds whichever way it is stood; one
+/// `--edits` still shapes is left to the cut.
+fn refuse_past_any_stack(staging: &Staging, (job, chosen): (&JobArgs, &Chosen)) -> Result<()> {
+    if job.profile.shapes_only || job.edits.edits.is_some() {
+        return Ok(());
+    }
+    for id in staging.ids() {
+        let Some(bounds) = staging.mesh(id).and_then(|mesh| mesh.aabb()) else {
+            continue;
+        };
+        let least_mm = (bounds.maxs - bounds.mins).min_element();
+        core_slicer::check_stack(chosen.material.layer_height_mm, least_mm)
+            .context("cannot work out the layers")?;
+    }
+    Ok(())
 }
 
 /// The plate `laid` staged on the machine, its parts marked where they meet, drained where a
@@ -423,6 +451,9 @@ fn laid_by_recipe(
     ctx: &recipe::Ctx,
 ) -> Result<(Laid, Option<Saved>)> {
     let printer = ctx.chosen.printer.as_ref();
+    for (_, shaping) in entries {
+        placed::refuse_unknown_picks(&staging, &shaping.import.transform)?;
+    }
     let left = recipe::lay(asked, (staging, found), entries, ctx)?;
     let mut staging = left.staging;
     placed::copied(&mut staging, entries, printer, ctx.watch)?;

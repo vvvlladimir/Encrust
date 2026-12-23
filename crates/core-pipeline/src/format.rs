@@ -176,6 +176,17 @@ impl SlicedFormat {
         }
     }
 
+    /// The normal and the bottom exposure, seconds, as this file states them: the ones asked,
+    /// but where the container counts in tenths or whole seconds.
+    pub fn stated_exposures_s(self, (normal_s, bottom_s): (f32, f32)) -> (f32, f32) {
+        match self {
+            Self::Cxdlp(CxdlpVersion::V3) | Self::Cxline => {
+                format_creality::stated_exposures_s(normal_s, bottom_s)
+            }
+            _ => (normal_s, bottom_s),
+        }
+    }
+
     /// Extension of the file this writes, without the dot.
     pub fn extension(self) -> &'static str {
         match self {

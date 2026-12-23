@@ -134,10 +134,10 @@ pub(crate) fn measure_plate(
 ) -> Result<(SliceReport, Print)> {
     let run = crate::spent::timed("check:build", || Run::measuring(&plate))?;
     core_format::check_by_layer(run.job())?;
-    let material = plate.material.clone();
+    let (material, format) = (plate.material.clone(), plate.format);
     drop(plate);
     let mut slice = report_of(run.solid(), run.windows(), drainage, &material);
-    slice.cautions = cautions_of(run.job());
+    slice.cautions = cautions_of(run.job(), format);
     let mut watching = Watching {
         report: &mut slice,
         bar: watch.progress.then(|| bar("layers")),

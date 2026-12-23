@@ -23,12 +23,18 @@ impl Command {
     }
 }
 
-/// Pauses, resumes or stops the print under way; a Prusa machine is first asked which job runs,
-/// as the command is addressed to it.
+/// Pauses, resumes or stops the print under way; the machine is first asked whether one is, and
+/// refused as [`SendError::Idle`] where none runs.
 pub fn control(wire: &Wire, command: Command) -> Result<(), SendError> {
     match wire {
         Wire::Sdcp(printer) => {
             let mut control = Control::connect(printer, CONNECT_TIMEOUT)?;
+            // A board acknowledges the command with nothing to carry it out on.
+            if control.refresh_status()?.is_at_rest() {
+                return Err(SendError::Idle {
+                    printer: printer.name.clone(),
+                });
+            }
             match command {
                 Command::Pause => control.pause()?,
                 Command::Resume => control.resume()?,

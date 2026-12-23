@@ -584,7 +584,7 @@ impl Summary {
 
 pub fn write<T: Serialize>(path: &Path, report: &T) -> Result<()> {
     let text = serde_json::to_vec_pretty(report)?;
-    std::fs::write(path, text)?;
+    core_pipeline::replace_with(path, text)?;
     Ok(())
 }
 

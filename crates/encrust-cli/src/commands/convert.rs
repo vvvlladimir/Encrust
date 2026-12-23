@@ -85,7 +85,7 @@ impl ConvertCommand {
             created_unix_s: now_unix_s(),
         };
         if let Ok(job) = converting.job_of(source.facts()) {
-            warn_of(&cautions_of(&job));
+            warn_of(&cautions_of(&job, converting.format));
         }
         let converted = convert(&mut source, &converting, &self.output, &mut watching)
             .with_context(|| format!("cannot convert {}", self.input.display()))?;
