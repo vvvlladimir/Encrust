@@ -585,3 +585,28 @@ fn a_pws_asking_for_no_passes_is_refused() {
         Some(FormatError::AntiAliasLevels { levels: 0, .. })
     ));
 }
+
+#[test]
+fn a_panel_of_oblong_pixels_reads_back_at_its_own_size() {
+    let mut job = job(1);
+    (job.printer.display.width_mm, job.printer.display.height_mm) = (0.8, 0.8);
+    let blank = [LayerRuns::builder(WIDTH_PX, HEIGHT_PX).finish()];
+    let mut file = write(&job, &blank);
+    let size = |file: &[u8]| {
+        let open = AnycubicReader
+            .open(std::io::Cursor::new(file.to_vec()))
+            .expect("what we wrote is one of these");
+        open.facts().display_mm.expect("the pixel is stated")
+    };
+    let (width_mm, height_mm) = size(&file);
+    assert!(
+        (width_mm - 0.8).abs() < 1e-3 && (height_mm - 0.8).abs() < 1e-3,
+        "16 pixels of 50 um by 8 of 100, got {width_mm} x {height_mm}"
+    );
+
+    // A block without the pair leaves the header's one number, which is all there is.
+    let pixel = u32_at(&file, MACHINE_ADDRESS) as usize + 0x9C;
+    file[pixel..pixel + 8].fill(0);
+    let (width_mm, height_mm) = size(&file);
+    assert!((width_mm - 1.6).abs() < 1e-3 && (height_mm - 0.8).abs() < 1e-3);
+}

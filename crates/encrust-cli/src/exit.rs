@@ -1,6 +1,9 @@
 //! How a run ends: the exit codes `docs/cli.md` promises, and the Ctrl-C that stops one.
 
+use std::any::Any;
 use std::fmt;
+use std::io;
+use std::panic::{self, AssertUnwindSafe};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -51,6 +54,39 @@ impl fmt::Display for Cancelled {
 }
 
 impl std::error::Error for Cancelled {}
+
+/// What a shell reports of a program killed for writing to a closed pipe.
+const PIPE_CLOSED: u8 = 141;
+
+/// `work`'s code, or [`PIPE_CLOSED`] without a word once what reads its output has gone away,
+/// as `| head` does. `println!` panics there, and unwinding removes what was half written.
+pub fn until_the_pipe_closes(work: impl FnOnce() -> u8) -> u8 {
+    let told = panic::take_hook();
+    panic::set_hook(Box::new(move |info| {
+        if !is_closed_pipe(info.payload()) {
+            told(info);
+        }
+    }));
+    panic::catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|payload| {
+        if is_closed_pipe(payload.as_ref()) {
+            PIPE_CLOSED
+        } else {
+            panic::resume_unwind(payload)
+        }
+    })
+}
+
+/// Whether a panic is `println!`'s or `eprintln!`'s over a pipe nobody reads, told by the number
+/// the system gave the error: its words are the system's own.
+fn is_closed_pipe(payload: &(dyn Any + Send)) -> bool {
+    (payload.downcast_ref::<String>())
+        .and_then(|said| said.strip_prefix("failed printing to std"))
+        .and_then(|said| said.rsplit_once("(os error ")?.1.strip_suffix(')'))
+        .and_then(|number| number.parse().ok())
+        .is_some_and(|number| {
+            io::Error::from_raw_os_error(number).kind() == io::ErrorKind::BrokenPipe
+        })
+}
 
 /// Whether the user has asked the run to stop, shared between the Ctrl-C handler and the
 /// run it interrupts.
@@ -103,5 +139,14 @@ mod tests {
         let stop = Stop::default();
         assert!(!stop.request());
         assert!(stop.request(), "the handler hard-exits on this one");
+    }
+    #[test]
+    fn only_a_pipe_nobody_reads_is_told_from_a_panic() {
+        let said = |text: &str| is_closed_pipe(&text.to_owned());
+        let closed = io::Error::from_raw_os_error(if cfg!(windows) { 232 } else { 32 });
+        assert!(said(&format!("failed printing to stdout: {closed}")));
+        let full = io::Error::from_raw_os_error(5);
+        assert!(!said(&format!("failed printing to stdout: {full}")));
+        assert!(!said(&format!("a layer was lost: {closed}")));
     }
 }

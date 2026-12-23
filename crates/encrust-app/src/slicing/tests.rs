@@ -158,7 +158,7 @@ fn carrying_the_resin_along_writes_the_same_exposures() {
         created_unix_s: 0,
     };
     let (before, after) = (job(&before), job(&after));
-    for index in [0, 10, 100, 250, 399] {
+    for index in (0..20).chain([100, 250, 399]) {
         let (was, is) = (
             before.exposure_of_layer_s(index),
             after.exposure_of_layer_s(index),

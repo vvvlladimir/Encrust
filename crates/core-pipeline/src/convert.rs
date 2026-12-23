@@ -116,7 +116,7 @@ fn job_of(facts: &SlicedFile, converting: &Converting<'_>) -> Result<PrintJob, P
     material.exposure_s = facts.exposure_s;
     material.bottom_exposure_s = facts.bottom_exposure_s;
     material.bottom_layers = facts.bottom_layers;
-    material.transition_layers = transition_of(facts);
+    material.transition_layers = transition_of(facts, printer);
     let material = material.on(printer);
 
     let shading = if facts.grey_steps <= 2 {
@@ -178,7 +178,7 @@ fn plan_of(facts: &SlicedFile) -> LayerPlan {
 
 /// Layers right above the bottom block carrying the resin's own ramp down to the normal exposure.
 /// Read back as bands they would make a file a header-only machine must refuse (ADR 0090).
-fn transition_of(facts: &SlicedFile) -> u16 {
+fn transition_of(facts: &SlicedFile, printer: &PrinterProfile) -> u16 {
     let above = facts
         .layers
         .get(facts.bottom_layers as usize..)
@@ -190,12 +190,24 @@ fn transition_of(facts: &SlicedFile) -> u16 {
     let Ok(count) = u16::try_from(ramp) else {
         return 0;
     };
-    let linear = |step: usize| {
-        let fraction = (step + 1) as f32 / (ramp + 1) as f32;
-        facts.bottom_exposure_s + (facts.exposure_s - facts.bottom_exposure_s) * fraction
+    let bottom_s = facts.bottom_exposure_s;
+    let ramps_to = |end_s: f32| {
+        above[..ramp].iter().enumerate().all(|(step, entry)| {
+            let fraction = (step + 1) as f32 / (ramp + 1) as f32;
+            (entry.exposure_s - bottom_s - (end_s - bottom_s) * fraction).abs() <= 1e-3
+        })
     };
-    let is_ramp = (0..ramp).all(|step| (above[step].exposure_s - linear(step)).abs() <= 1e-3);
-    if is_ramp { count } else { 0 }
+    // Files of Encrust 0.11 ramp to the resin's exposure and not the header's; a machine that
+    // reads the header alone never saw the difference.
+    let own_end_s = above.first().map_or(bottom_s, |first| {
+        bottom_s + (first.exposure_s - bottom_s) * (ramp + 1) as f32
+    });
+    let unread = !printer.firmware.per_layer_settings && ramp > 1;
+    if ramps_to(facts.exposure_s) || (unread && ramps_to(own_end_s)) {
+        count
+    } else {
+        0
+    }
 }
 
 /// Whether a layer's own exposure is not the one the header states for the stack.

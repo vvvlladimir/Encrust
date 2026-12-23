@@ -145,8 +145,14 @@ fn outputs_for(models: &[PathBuf], batch: &Batch, chosen: &Chosen) -> Result<Vec
     let mut seen = std::collections::HashSet::with_capacity(outputs.len());
     let folded = |named: &Named| named.file.to_string_lossy().to_lowercase();
     if let Some(twice) = outputs.iter().find(|named| !seen.insert(folded(named))) {
+        // Two of one name differ in what follows the dot, `a.stl` and `a.3mf`.
+        let tag = if batch.name.contains("{model}") {
+            "{ext}"
+        } else {
+            "{model}"
+        };
         bail!(
-            "--name {} gives two models the one file {}; put {{model}} in it",
+            "--name {} gives two models the one file {}; put {tag} in it",
             batch.name,
             twice.file.display()
         );

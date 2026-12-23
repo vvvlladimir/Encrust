@@ -1,9 +1,15 @@
 use std::ffi::OsString;
 use std::process::ExitCode;
 
-use encrust_cli::{Stop, exit_code, init_tracing, json_error, parse_from, run, usage_error};
+use encrust_cli::{
+    Stop, exit_code, init_tracing, json_error, parse_from, run, until_the_pipe_closes, usage_error,
+};
 
 fn main() -> ExitCode {
+    ExitCode::from(until_the_pipe_closes(encrust))
+}
+
+fn encrust() -> u8 {
     let args: Vec<OsString> = std::env::args_os().collect();
     let wants_json = args
         .iter()
@@ -39,5 +45,5 @@ fn main() -> ExitCode {
             println!("{}", json_error(error));
         }
     }
-    ExitCode::from(exit_code(&result))
+    exit_code(&result)
 }

@@ -16,8 +16,8 @@ profiles' values again; a button at its foot takes them back at once. To change 
 - **Several cutting planes per layer** for finer detail in each mask.
 
 ## Exposure
-- Normal and bottom exposure, number of bottom layers, transition layers between them
-  (linear).
+- Normal and bottom exposure, number of bottom layers, transition layers between them,
+  falling evenly to the normal exposure of the layer height you print at.
 - **Exposure bands:** a different exposure over a height range, as many bands as you like.
   The bottom layers always keep the resin's own exposure.
   *Limit:* some printers read only the file's header, so their exposure cannot change with

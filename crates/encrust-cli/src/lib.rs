@@ -46,7 +46,7 @@ pub mod score;
 
 pub use commands::{Cli, Command, GlobalArgs, init_tracing, run};
 pub use config::{parse_from, usage_error};
-pub use exit::{Cancelled, Exit, Stop, exit_code};
+pub use exit::{Cancelled, Exit, Stop, exit_code, until_the_pipe_closes};
 pub use json::{SCHEMA, error as json_error};
 pub use steps::Steps;
 pub use supports::SupportReport;

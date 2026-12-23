@@ -86,20 +86,19 @@ impl PrintJob {
 
     /// Exposure of layer `index`, seconds: the resin's, unless a band of height covers it.
     ///
-    /// The bottom block and its transition keep the resin's ramp whatever the bands say;
-    /// see `docs/decisions/0090-exposure-is-banded-by-height.md`.
+    /// The bottom block and its transition ramp down to the header's exposure, as firmware does
+    /// (ADR 0142), whatever the bands say (ADR 0090).
     pub fn exposure_of_layer_s(&self, index: u32) -> f32 {
         let material = &self.material;
-        let base = material.exposure_of_layer_s(index);
         // The bottom block is exposed for adhesion to the plate rather than for curing
         // through, so a thin bottom layer keeps the resin's own long exposure.
         if index < material.bottom_layers + u32::from(material.transition_layers) {
-            return base;
+            return material.exposure_towards_s(index, self.header_exposure_s());
         }
         let banded = self
             .exposure
             .exposure_at_s(self.layer_z_mm(index))
-            .unwrap_or(base);
+            .unwrap_or(material.exposure_s);
         self.for_thickness(banded, self.layer_height_mm(index))
     }
 

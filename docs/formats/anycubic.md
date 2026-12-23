@@ -240,7 +240,8 @@ The block **states a length of 24 and writes 56 bytes of fields**, as known file
 layer codec's name (`pw0Img`) in 16, the highest anti-alias level (16), a property count —
 1, 7 at 517 and 15 at 518 — the panel in millimetres, the travel, the file's own revision,
 the colour the machine paints behind a preview, the pixel along X and along Y in micrometres
-as `f32`, eight zero words, a panel count of 1, a zero word, the resolution as two `u16`, and
+as `f32` — a panel of oblong pixels is read back at its size by this pair, the header having one
+number for both — eight zero words, a panel count of 1, a zero word, the resolution as two `u16`, and
 four zero words.
 
 **Software**, 164 bytes with no name: the writing program's name in 32 bytes, a length of 128 as a

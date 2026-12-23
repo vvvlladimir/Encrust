@@ -92,6 +92,15 @@ fn a_template_giving_two_models_one_file_is_refused() {
     let models = [PathBuf::from("models/a.stl"), PathBuf::from("models/b.stl")];
     let error = outputs_for(&models, &command.batch(), &grey()).expect_err("one file twice");
     assert!(error.to_string().contains("two models"), "got {error:#}");
+    assert!(error.to_string().contains("put {model}"), "got {error:#}");
+
+    let command = named("{model}");
+    let models = [PathBuf::from("models/a.3mf"), PathBuf::from("models/a.stl")];
+    let error = outputs_for(&models, &command.batch(), &grey()).expect_err("one file twice");
+    assert!(
+        error.to_string().contains("put {ext}"),
+        "the model's name is in it already: {error:#}"
+    );
 }
 
 #[test]

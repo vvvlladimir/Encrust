@@ -197,15 +197,21 @@ impl MaterialProfile {
     /// Exposure of layer `index`, counted from the plate, in seconds.
     /// Transition layers ramp linearly from the bottom exposure to the normal one.
     pub fn exposure_of_layer_s(&self, index: u32) -> f32 {
+        self.exposure_towards_s(index, self.exposure_s)
+    }
+
+    /// The same in a stack whose normal layers take `normal_s`, as one cut at another height than
+    /// the resin was measured at does.
+    pub fn exposure_towards_s(&self, index: u32, normal_s: f32) -> f32 {
         if index < self.bottom_layers {
             return self.bottom_exposure_s;
         }
         let step = index - self.bottom_layers;
         if step >= u32::from(self.transition_layers) {
-            return self.exposure_s;
+            return normal_s;
         }
         let fraction = (step + 1) as f32 / (f32::from(self.transition_layers) + 1.0);
-        self.bottom_exposure_s + (self.exposure_s - self.bottom_exposure_s) * fraction
+        self.bottom_exposure_s + (normal_s - self.bottom_exposure_s) * fraction
     }
 
     /// True while layer `index` still belongs to the bottom block.

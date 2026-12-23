@@ -63,6 +63,7 @@ they can overlap.
 | 3 | `--strict`, and a model has defects or does not fit; nothing is written |
 | 4 | A batch in which at least one model failed |
 | 130 | Stopped by Ctrl-C |
+| 141 | What read the output went away, as `\| head` does; the run ends there |
 
 A file is written beside the one it is for, as `encrust-*.part`, and takes its name only once
 whole: a run that fails, is stopped, or ends in code 3 under `--strict` leaves what stood
