@@ -13,7 +13,7 @@ use core_engine::project::{
 };
 use core_engine::{Model, SupportPlan};
 use core_geometry::{
-    Aabb, BoundingVolume, Mesh, Scalar, Transform, Vec3, signed_volume, transform_mesh,
+    Aabb, BoundingVolume, Mesh, Quat, Scalar, Transform, Vec3, signed_volume, transform_mesh,
 };
 use core_volume::Cancel;
 use printer_profiles::{PrinterProfile, SupportProfile};
@@ -39,6 +39,8 @@ pub(crate) struct Staging {
     plate: u32,
     /// What the search chose for each piece it stood, where an entry was cut into several.
     oriented: HashMap<ObjectId, OrientSummary>,
+    /// The rotation each object was given to fit the plate as it landed, and the turn, degrees.
+    turned: HashMap<ObjectId, (Quat, Scalar)>,
     /// What each cut came to, with the objects it made.
     pub(super) cuts: CutReports,
     /// What a server keeps and the key of the plate as it stands, where each edit is reused.
@@ -83,6 +85,7 @@ impl Staging {
             only,
             plate: 0,
             oriented: HashMap::new(),
+            turned: HashMap::new(),
             cuts: CutReports::default(),
             kept,
         }
@@ -106,6 +109,7 @@ impl Staging {
             only,
             plate,
             oriented: HashMap::new(),
+            turned: HashMap::new(),
             cuts: CutReports::default(),
             kept: kept.map(|(steps, key)| (steps, key.then(asked.as_bytes()))),
         }
@@ -121,13 +125,29 @@ impl Staging {
         (self.document.into_project(), self.kept)
     }
 
-    /// The objects of entry `entry` the flags shape: on the plate worked on, named by `--only`
-    /// where it names any, never a plug.
+    /// The objects of entry `entry` the flags shape: those of [`Self::models_of`] named by
+    /// `--only` where it names any.
     pub(crate) fn targets(&self, entry: usize) -> Vec<ObjectId> {
-        (self.ids_of(entry).into_iter())
+        (self.models_of(entry).into_iter())
             .filter(|id| self.only.is_empty() || self.only.contains(id))
+            .collect()
+    }
+
+    /// The objects of entry `entry` on the plate worked on but a plug, whatever `--only` names.
+    pub(super) fn models_of(&self, entry: usize) -> Vec<ObjectId> {
+        (self.ids_of(entry).into_iter())
             .filter(|&id| self.shapeable(id))
             .collect()
+    }
+
+    /// Notes that `object` was turned from `before` to stand on the plate, if it was.
+    pub(super) fn note_turned(&mut self, object: ObjectId, before: Transform) {
+        let now = self.transform(object).rotation;
+        if now != before.rotation {
+            let by = now * before.rotation.inverse();
+            let degrees = (2.0 * by.z.atan2(by.w)).to_degrees();
+            self.turned.insert(object, (now, degrees));
+        }
     }
 
     /// Every object of the plate worked on but a plug, whatever `--only` names.
@@ -380,6 +400,7 @@ impl Staging {
             &mut self.oriented,
         );
         self.cuts.give(&mut parts);
+        say_turned(&mut parts, &self.turned);
         let owners = stood(&mut parts, &models, (&holders, &part_at), (printer, talk));
         Ok(Laid {
             parts,
@@ -438,10 +459,30 @@ fn parts_of(
             joint: None,
             parts_cut: None,
             placed: Some(object.transform),
+            turned_to_fit_deg: None,
         });
         part_entries.push(entry);
     }
     (parts, part_entries, part_at)
+}
+
+/// Tells each of `parts` the turn it was given to fit the plate, where nothing stood it
+/// another way since: nobody asked for it.
+fn say_turned(parts: &mut [Part], turned: &HashMap<ObjectId, (Quat, Scalar)>) {
+    for part in parts {
+        let given = part.id.and_then(|id| turned.get(&id));
+        let stands = part.placed.map(|placed| placed.rotation);
+        part.turned_to_fit_deg = given
+            .filter(|(rotation, _)| Some(*rotation) == stands)
+            .map(|(_, degrees)| *degrees);
+        if let Some(degrees) = part.turned_to_fit_deg {
+            tracing::warn!(
+                "{} is longer than the plate is across and was turned {degrees:.0} degrees about \
+                 Z to fit it; --rotate stands it another way",
+                part.input.display()
+            );
+        }
+    }
 }
 
 /// Checks where each of `parts` stands, its models and their supports as one box; answers the

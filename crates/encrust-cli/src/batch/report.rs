@@ -161,6 +161,9 @@ pub struct PartReport {
     /// What became of the cut into parts it came from: seams left plain, loops that cut nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parts_cut: Option<PartsCutReport>,
+    /// The degrees about Z it was turned by to fit the plate it is too long for, asked by nobody.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turned_to_fit_deg: Option<Scalar>,
     /// What carries a point between the model's own frame and the plate's, for a client that
     /// keeps points on the model (`--points-in-object`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -339,6 +342,7 @@ impl PartReport {
             recipe: part.recipe.clone(),
             joint: part.joint.clone(),
             parts_cut: part.parts_cut.clone(),
+            turned_to_fit_deg: part.turned_to_fit_deg,
             frame: part.placed.and_then(Placed::of),
         }
     }
@@ -359,6 +363,7 @@ impl PartReport {
             recipe: None,
             joint: None,
             parts_cut: None,
+            turned_to_fit_deg: None,
             frame: None,
         }
     }

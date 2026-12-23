@@ -43,7 +43,8 @@ impl ExportCommand {
         self.plate.refuse_writing_over(&self.output)?;
         let watch = global.watch(stop);
         let plate = &self.plate;
-        let staged = stage::stage(&plate.inputs, plate.arrange, plate.plate, &self.job, &watch)?;
+        let job = self.job.shaping_only();
+        let staged = stage::stage(&plate.inputs, plate.arrange, plate.plate, &job, &watch)?;
         if self.job.strict && !staged.parts.iter().all(stage::Part::is_clean) {
             Report::default().print(global)?;
             return Ok(Exit::Unclean);

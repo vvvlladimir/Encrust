@@ -5,7 +5,10 @@ Part of [the command line](../cli.md).
 Several models go on one plate. Each model opened from a file lands as the window opens it:
 over the middle of the usable plate, then on the free room nearest, one after another
 (ADR 0489). So a plate point a flag takes, `--cut`, `--drain-at` or `--mark`, is where the
-model landed, which the report gives; `--move` and a plate file's `position` place it after.
+model landed, which the report gives; `--move` and a plate file's `position` place it after. A
+model longer than the plate of the printer named is turned about Z the least that fits it, with a
+warning and `turned_to_fit_deg` in the report; one a flag scales, rotates or orients is not, and
+with no printer named nothing is.
 `--arrange` spreads them over the usable plate last, the standard printer's where none is named,
 once each stands on its supports, biggest first with their supports' footprint, into as small a
 pile as it finds, a quarter turn about the vertical where that packs tighter, and turns one longer
@@ -127,7 +130,7 @@ Every object of a plate has an id, kept across saves (ADR 0456): `inspect plate.
 each plate with its printer and resin, then the objects — id, name, plate, where it stands, whether it is hollow, its support trees and the model a
 plug is for — and every model a report names carries its `id`, a piece of a cut or a copy
 named `input #id`. `--only 2,3` shapes those objects alone, on models as on a project, every
-object when left out; a point flag — `--drain-at X,Y,Z`, `--channel`, `--keep-solid`,
+object when left out, and a plate file refuses it; a point flag — `--drain-at X,Y,Z`, `--channel`, `--keep-solid`,
 `--support-at`, `--shown-at`, `--merge-supports`, `--drain-support-at` — names one model, so
 with several shaped it asks for `--only`. `--points-in-object` reads those points in the
 model's own frame, as its mesh holds it, and carries each onto the plate where the model stands

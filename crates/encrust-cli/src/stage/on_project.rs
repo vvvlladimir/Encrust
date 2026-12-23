@@ -25,8 +25,10 @@ pub(crate) fn shaped(
     watch: &Watch,
 ) -> Result<((Project, Seed), CutReports)> {
     let machine = crate::project::machine(&project.manifest, plate, job)?;
-    let printer_changed = machine.printer_id.as_deref() != project.manifest.machine_of(plate).0;
-    let printer = Some(&machine.printer);
+    let stand_in = crate::project::stands_in(&machine, job);
+    let named = project.manifest.machine_of(plate).0;
+    let printer_changed = !stand_in && machine.printer_id.as_deref() != named;
+    let printer = (!stand_in).then_some(&machine.printer);
     let drift_mm = machine.resin.compensation.fit_drift_mm();
     project.manifest.active_plate = plate;
     let only = job.only.iter().copied().map(ObjectId).collect();

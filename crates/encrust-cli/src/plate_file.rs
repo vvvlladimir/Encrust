@@ -110,6 +110,11 @@ pub fn stage(path: &Path, arrange: bool, job: &JobArgs, watch: &Watch) -> Result
     let layer_height_mm = job.slicing.layer_height.or(plate.layer_height_mm);
     let chosen = flags.printed(chosen, layer_height_mm)?;
 
+    if !job.only.is_empty() {
+        bail!(
+            "--only names objects of a plate, and a plate file shapes each model by its own keys"
+        );
+    }
     let base = Shaping::of(job)?;
     if plate.models.len() > 1 {
         refuse_one_model_flags(&base, false)?;
@@ -152,6 +157,7 @@ fn shaping_of(flags: &Shaping, model: &ModelEntry, cavity: bool) -> Result<Shapi
             cavity,
             ..crate::profiles::plan_of(id)?
         });
+        shaping.supports_id = Some(id.to_owned());
         shaping.keyed.supports = true;
     }
     if !shaping.hollow.wanted()

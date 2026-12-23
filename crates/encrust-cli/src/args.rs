@@ -35,7 +35,7 @@ mod orient_pick;
 pub use orient_pick::OrientPick;
 
 /// Which printer to check against and which resin to expose with.
-#[derive(Debug, Default, clap::Args)]
+#[derive(Debug, Clone, Default, clap::Args)]
 #[command(next_help_heading = "Printer and resin")]
 pub struct ProfileArgs {
     /// Printer profile as a TOML file. Wins over --printer.
@@ -66,6 +66,11 @@ pub struct ProfileArgs {
     /// until the user names theirs (ADR 0457); no file is written on it.
     #[arg(long, conflicts_with_all = ["profile", "printer", "material", "resin"])]
     pub standard_machine: bool,
+
+    /// Set by a run that shapes the plate and exposes nothing: a printer or resin it lacks is
+    /// stood in for, and nothing is held against the stand-in.
+    #[arg(skip)]
+    pub shapes_only: bool,
 }
 
 impl ProfileArgs {
@@ -90,7 +95,9 @@ impl ProfileArgs {
         }
         Ok(Chosen {
             material,
-            invented_exposure: chosen.invented_exposure && !self.standard_machine,
+            invented_exposure: chosen.invented_exposure
+                && !self.standard_machine
+                && !self.shapes_only,
             ..chosen
         })
     }
@@ -371,7 +378,7 @@ impl From<Goal> for OrientPreset {
 }
 
 /// What the model stands on.
-#[derive(Debug, clap::Args)]
+#[derive(Debug, Clone, clap::Args)]
 #[command(next_help_heading = "Supports")]
 pub struct SupportArgs {
     /// Stand supports under the model before slicing it, built to a profile of the
@@ -479,7 +486,7 @@ impl SupportArgs {
 }
 
 /// How the model is cut into layers, and how long each is exposed.
-#[derive(Debug, clap::Args)]
+#[derive(Debug, Clone, clap::Args)]
 #[command(next_help_heading = "Slicing")]
 pub struct SliceArgs {
     /// Layer thickness in millimetres. Defaults to the material profile's own height.
@@ -522,7 +529,7 @@ pub struct SliceArgs {
 }
 
 /// How each layer becomes a mask on the panel.
-#[derive(Debug, clap::Args)]
+#[derive(Debug, Clone, clap::Args)]
 #[command(next_help_heading = "Masks")]
 pub struct RasterArgs {
     /// Shade each edge pixel by how much of it the model covers, whatever the resin says.
@@ -582,7 +589,7 @@ pub struct RasterArgs {
 }
 
 /// Everything one model's run is told, shared by `slice` and `batch`.
-#[derive(Debug, clap::Args)]
+#[derive(Debug, Clone, clap::Args)]
 pub struct JobArgs {
     #[command(flatten)]
     pub profile: ProfileArgs,
@@ -639,6 +646,18 @@ pub struct JobArgs {
 }
 
 impl JobArgs {
+    /// The same job for a run that shapes the plate and exposes nothing.
+    pub fn shaping_only(&self) -> Self {
+        let profile = ProfileArgs {
+            shapes_only: true,
+            ..self.profile.clone()
+        };
+        Self {
+            profile,
+            ..self.clone()
+        }
+    }
+
     /// The recipe each model is prepared by, by id or path: `--recipe`, or `prepare` for
     /// `--prepare`.
     pub fn recipe_asked(&self) -> Option<&str> {

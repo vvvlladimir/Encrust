@@ -7,7 +7,7 @@ use anyhow::{Result, bail};
 use core_edit::ObjectId;
 use core_engine::{Cutting, Drained, Model, Plate, SupportPlan};
 use core_format::ExposurePlan;
-use core_geometry::{Aabb, BoundingVolume, Mesh, Transform, Vec2, placed_aabb};
+use core_geometry::{Aabb, BoundingVolume, Mesh, Scalar, Transform, Vec2, placed_aabb};
 use core_pipeline::{PanelOverrides, SlicedFormat};
 use printer_profiles::{MaterialProfile, PrinterProfile};
 
@@ -54,6 +54,8 @@ pub struct Shaping {
     pub import: ImportArgs,
     pub hollow: HollowArgs,
     pub supports: Option<SupportPlan>,
+    /// The catalogue id those supports were named by, `None` for a profile of a file.
+    pub supports_id: Option<String>,
     /// Where the middle of the model's footprint goes, plate millimetres, standing on the
     /// plate; `None` leaves it where the file and the flags put it.
     pub position: Option<Vec2>,
@@ -79,6 +81,8 @@ impl Shaping {
             import: job.import.clone(),
             hollow: job.hollow.clone(),
             supports: job.supports.plan()?,
+            supports_id: (job.supports.supports.clone())
+                .filter(|_| job.supports.support_profile.is_none()),
             position: None,
             keyed: Keyed::default(),
             only: job.only.iter().copied().map(ObjectId).collect(),
@@ -92,6 +96,7 @@ impl Shaping {
             import,
             hollow: untyped()?,
             supports: None,
+            supports_id: None,
             position: None,
             keyed: Keyed::default(),
             only: Vec::new(),
@@ -134,6 +139,8 @@ pub struct Part {
     pub joint: Option<JointReport>,
     /// What became of the cut into parts it came from.
     pub parts_cut: Option<PartsCutReport>,
+    /// The degrees about Z it was turned by to fit the plate, asked by nobody.
+    pub turned_to_fit_deg: Option<Scalar>,
     /// Where it stands on the plate: what carries its own frame onto the plate's.
     pub placed: Option<Transform>,
 }

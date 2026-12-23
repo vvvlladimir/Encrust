@@ -5,9 +5,12 @@ use std::sync::Arc;
 
 use core_edit::{Axis, Edit, ObjectId, Room};
 use core_geometry::{FastMap, FastSet, Mesh, Transform, Vec2, Vec3};
+use core_plate::PlateArea;
 
 use super::{area_of, array_cells, astray_of, beside_mm, clear_the_way, packing_of};
-use crate::arrange::{NoFootprint, Spread, Standing, make_room, no_footprint, spread};
+use crate::arrange::{
+    NoFootprint, Spread, Standing, make_room, no_footprint, spread, standing_rect,
+};
 use crate::error::ApplyError;
 use crate::placement::moved;
 
@@ -127,9 +130,31 @@ pub fn make_room_on<P: PlacingPlate + ?Sized>(
         .filter_map(|id| index_of.get(id).copied())
         .collect();
     let spread = spread_with(plate, &ids, |standing| {
-        make_room(standing, &moving, area_of(room), &packing_of(room))
+        let area = area_for(standing, &moving, room);
+        make_room(standing, &moving, area, &packing_of(room))
     })?;
     stood(plate, &ids, &spread, false)
+}
+
+/// The usable area of `room`; a stand-in, which bounds nothing, reaches as far as each of
+/// `moving` stands, so none is turned or set aside for a plate nobody named.
+fn area_for(standing: &[Standing<'_>], moving: &[usize], room: &Room) -> PlateArea {
+    let area = area_of(room);
+    if !room.stand_in {
+        return area;
+    }
+    let cell_mm = packing_of(room).cell_mm;
+    (moving.iter())
+        .filter_map(|&index| standing_rect(&standing[index]))
+        .filter(|rect| {
+            (rect.max - rect.min)
+                .cmpgt(area.high_mm - area.low_mm)
+                .any()
+        })
+        .fold(area, |area, rect| PlateArea {
+            low_mm: area.low_mm.min(rect.min - cell_mm),
+            high_mm: area.high_mm.max(rect.max + cell_mm),
+        })
 }
 
 /// Moves only what meets another or stands past `room`, the least it takes; where one finds no

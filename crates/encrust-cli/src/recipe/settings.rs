@@ -6,7 +6,6 @@ use core_recipe::{Resolved, StepKind};
 
 use super::prepared::profile_name;
 use crate::hollowing::{HollowArgs, Mode};
-use crate::profiles::AUTO;
 use crate::stage::Shaping;
 
 pub(super) type Settings = core_recipe::ResolvedSettings;
@@ -76,11 +75,9 @@ pub(super) fn typed_over(kind: StepKind, mut settings: Settings, shaping: &Shapi
         StepKind::Drain => drain_over(hollow, &mut set),
         StepKind::Supports => {
             if let Some(plan) = &shaping.supports {
-                // Steps ask for the automatic profile by its word, not by its name.
-                let profile = match plan.sizing() {
-                    Some(_) => AUTO.to_owned(),
-                    None => profile_name(plan),
-                };
+                // A step finds its profile by id; only one of a file has none but its name.
+                let named = shaping.supports_id.clone();
+                let profile = named.unwrap_or_else(|| profile_name(plan));
                 set("profile", Resolved::Text(profile));
                 if plan.cavity {
                     set("cavity", Resolved::Bool(true));

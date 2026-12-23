@@ -12,6 +12,8 @@ going is answered as failed at once. What one run made, the next
 reuses: a file read, each plate after each edit, each model as cut and each plate's check, kept
 by the hash of what made it, so a run that changes its tenth step pays from the tenth step on;
 a project it wrote is taken back as the plate it wrote. Nothing is kept on disk (ADR 0465).
+When the input ends, the runs asked are finished and answered before `serve` ends; they stop
+only where nobody reads the output any longer, which a space written between lines finds out.
 
 ```sh
 printf '%s\n' '{"id":1,"args":["estimate","bust.stl","--standard-machine","--hollow","2"]}' | encrust serve

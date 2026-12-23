@@ -65,6 +65,25 @@ fn making_room_moves_only_the_objects_named() {
 }
 
 #[test]
+fn a_model_larger_than_a_stand_in_plate_stays_as_it_stands() {
+    let mut document = heap(1, 100.0);
+    let before = bounds_of(&document, ObjectId(1));
+    let edit = Edit::MakeRoom {
+        objects: vec![ObjectId(1)],
+        unplaced: Vec::new(),
+        room: Room::stand_in([0.0, 0.0], [120.0, 60.0]),
+    };
+
+    applied(&mut document, &edit);
+
+    assert_eq!(
+        bounds_of(&document, ObjectId(1)),
+        before,
+        "a plate nobody named neither turns a 100 mm cube nor sets it aside"
+    );
+}
+
+#[test]
 fn clearing_the_way_parts_two_cubes_that_meet() {
     let mut document = heap(2, 10.0);
 

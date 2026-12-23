@@ -103,3 +103,28 @@ fn a_project_object_keeps_its_whole_name() {
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(json(&output)["models"][0]["name"], "v1.5 base");
 }
+
+#[test]
+fn a_project_naming_no_printer_is_exported_and_drawn_and_not_sliced() {
+    let model = write_box_stl("export-no-printer", 10.0, 12, 0);
+    let project = output_file("export-no-printer.encrust");
+    let (project, out) = (
+        project.to_str().unwrap(),
+        output_file("export-no-printer.stl"),
+    );
+    let saved = estimate(&[model.to_str().unwrap(), "--project-out", project]);
+    assert!(saved.status.success(), "{}", stderr(&saved));
+
+    let exported = encrust(&["export", project, "-o", out.to_str().unwrap()]);
+    assert!(exported.status.success(), "{}", stderr(&exported));
+    let png = output_file("export-no-printer.png");
+    let png = png.to_str().unwrap();
+    let drawn = encrust(&["render", project, "--view", "top", "--strict", "-o", png]);
+    assert!(drawn.status.success(), "{}", stderr(&drawn));
+    let sliced = estimate(&[project]);
+    assert!(
+        stderr(&sliced).contains("names no printer"),
+        "{}",
+        stderr(&sliced)
+    );
+}

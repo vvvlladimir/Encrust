@@ -19,7 +19,7 @@ use crate::supports::SupportReport;
 use core_engine::{Machine, Model, Opening, object_model, open_plate_of, plate_models};
 use core_format::ExposurePlan;
 use core_volume::Cancel;
-use printer_profiles::{MaterialProfile, PrinterProfile};
+use printer_profiles::{MaterialProfile, PrinterProfile, STANDARD_PRINTER};
 
 use crate::args::JobArgs;
 use crate::meeting;
@@ -208,6 +208,7 @@ pub(crate) fn stage(
     let plate = plate.unwrap_or_else(|| saved_plate(path, manifest));
     // The project keeps no print settings: the resin's, under what the flags change (ADR 0380).
     let machine = printed(tuned(manifest, plate, job)?, job)?;
+    let stand_in = stands_in(&machine, job);
     let built = open_plate_of(
         models_of(project, plate, seed),
         project,
@@ -247,12 +248,14 @@ pub(crate) fn stage(
                 hollow: saved_hollow(manifest, object, meshes),
                 drains: None,
                 supports: saved_supports(manifest, object, model),
-                standing: bounds(model).map(|bounds| FitCheck::of(&bounds, &built.printer)),
+                standing: (bounds(model).filter(|_| !stand_in))
+                    .map(|bounds| FitCheck::of(&bounds, &built.printer)),
                 meets: Vec::new(),
                 prepared: None,
                 recipe: None,
                 joint: None,
                 parts_cut: None,
+                turned_to_fit_deg: None,
                 placed: Some(object.transform),
             })
             .collect(),
@@ -260,7 +263,7 @@ pub(crate) fn stage(
         cutting: cutting_of(job, &material, false),
         panel: overrides_of(&job.raster, &material),
         exposure: ExposurePlan::new(job.slicing.exposure_at.clone()),
-        printer: Some(built.printer),
+        printer: (!stand_in).then_some(built.printer),
         material,
         remove_islands: built.remove_islands,
         hanging_passes: built.hanging_passes,
@@ -360,6 +363,10 @@ fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
             let why = format!("--printer {id} is not among your printers");
             (printer_of(id, &why)?, Some(id.to_owned()))
         }
+        (None, None) if flags.shapes_only => match had(printer_named, number, printer_of) {
+            Some(printer) => (printer, printer_named.map(str::to_owned)),
+            None => (printer_of(STANDARD_PRINTER, "the standard printer")?, None),
+        },
         (None, None) => {
             let id = printer_named.with_context(|| {
                 format!("plate {number} of the project names no printer: pick one with --printer")
@@ -375,6 +382,7 @@ fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
             .with_context(|| format!("cannot load {}", path.display()))?,
         (None, Some(id)) => resin_of(id, &format!("--resin {id} is not among your resins"))?,
         (None, None) if flags.standard_machine => MaterialProfile::default(),
+        (None, None) if flags.shapes_only => had(resin_named, number, resin_of).unwrap_or_default(),
         (None, None) => {
             let id = resin_named.with_context(|| {
                 format!("plate {number} of the project names no resin: pick one with --resin")
@@ -394,6 +402,26 @@ fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
         printer_id,
         resin,
     })
+}
+
+/// What `read` makes of the profile plate `number` names, `None` where it names none or, said
+/// aloud, one the user has not: a run that shapes the plate alone goes on without it.
+fn had<T>(
+    named: Option<&str>,
+    number: u32,
+    read: impl FnOnce(&str, &str) -> Result<T>,
+) -> Option<T> {
+    let id = named?;
+    let why =
+        format!("{id} of plate {number} is not among yours, so the plate is shaped without it");
+    read(id, &why)
+        .map_err(|error| tracing::warn!("{error}"))
+        .ok()
+}
+
+/// Whether `machine` stands in for a printer nobody named, which holds nothing back.
+pub(crate) fn stands_in(machine: &Machine, job: &JobArgs) -> bool {
+    job.profile.shapes_only && machine.printer_id.is_none() && job.profile.profile.is_none()
 }
 
 fn printer_of(id: &str, why: &str) -> Result<PrinterProfile> {

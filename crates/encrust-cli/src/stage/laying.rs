@@ -105,7 +105,7 @@ pub(crate) fn placed_by_edits(
     repaired::repaired(&mut staging, &mut found, entries, watch)?;
     let placing = (trial.as_deref(), printer);
     if land {
-        landing::landed(&mut staging, entries.len(), printer, watch)?;
+        landing::landed(&mut staging, entries, printer, watch)?;
     }
     placed::placed(&mut staging, &mut found, entries, placing, watch)?;
     repaired::pressed(&mut staging, entries, watch)?;
@@ -167,7 +167,7 @@ fn read_again_where_moved(
     printer: Option<&PrinterProfile>,
 ) -> Result<()> {
     for (entry, ((import, _), (_, shaping))) in found.iter_mut().zip(entries).enumerate() {
-        let first = staging.targets(entry).first().copied();
+        let first = staging.models_of(entry).first().copied();
         let mesh = first.and_then(|id| staging.mesh(id));
         if let Some(mesh) = mesh.filter(|_| landed || repaired::reshaped(&shaping.import)) {
             read_again(import, &mesh, printer)?;
