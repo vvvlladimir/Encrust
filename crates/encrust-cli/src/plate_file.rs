@@ -1,7 +1,6 @@
 //! `plate.toml`: a plate of several models written by hand or by a script, each with its
 //! own placement, supports and wall. The format is `docs/cli.md`; ADR 0179.
 
-use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail};
@@ -12,7 +11,7 @@ use serde::Deserialize;
 
 use crate::args::JobArgs;
 use crate::hollowing::Mode;
-use crate::numbers::{finite, positive};
+use crate::numbers::{check_finite, check_positive, check_within};
 use crate::pipeline::Watch;
 use crate::profiles::{self, Selection};
 use crate::stage::{Shaping, Staged, plate_of, refuse_one_model_flags};
@@ -107,38 +106,22 @@ pub fn read(path: &Path) -> Result<PlateFile> {
 
 /// Refuses a number no flag for the same setting takes.
 fn check_numbers(plate: &PlateFile) -> Result<()> {
-    let held = |name: &str, value: Option<Scalar>, range: RangeInclusive<Scalar>| match value {
-        Some(value) if !range.contains(&value) => {
-            bail!(
-                "`{name}` is {value}, not from {} to {}",
-                range.start(),
-                range.end()
-            )
-        }
-        _ => Ok(()),
+    let named = |name: &str, held: Result<Scalar, String>| match held {
+        Ok(_) => Ok(()),
+        Err(why) => Err(anyhow!("`{name}`: {why}")),
     };
-    for wall in plate
-        .models
-        .iter()
-        .filter_map(|model| model.hollow.as_ref())
-    {
-        held("wall_mm", Some(wall.wall_mm), ranges::WALL_MM)?;
-        held(
-            "keep_solid_under_mm",
-            wall.keep_solid_under_mm,
-            ranges::SOLID_UNDER_MM,
-        )?;
+    for wall in (plate.models.iter()).filter_map(|model| model.hollow.as_ref()) {
+        named("wall_mm", check_within(wall.wall_mm, &ranges::WALL_MM))?;
+        if let Some(under_mm) = wall.keep_solid_under_mm {
+            let held = check_within(under_mm, &ranges::SOLID_UNDER_MM);
+            named("keep_solid_under_mm", held)?;
+        }
     }
     if let Some(layer_height_mm) = plate.layer_height_mm {
-        positive(&layer_height_mm.to_string())
-            .map_err(|why| anyhow!("`layer_height_mm`: {why}"))?;
+        named("layer_height_mm", check_positive(layer_height_mm))?;
     }
     let placed = plate.models.iter().flat_map(ModelEntry::placing);
-    placed.into_iter().try_for_each(|(name, value)| {
-        finite(&value.to_string())
-            .map(|_| ())
-            .map_err(|why| anyhow!("`{name}`: {why}"))
-    })
+    (placed.into_iter()).try_for_each(|(name, value)| named(name, check_finite(value)))
 }
 
 /// The files the plate `path` describes reads its models from.

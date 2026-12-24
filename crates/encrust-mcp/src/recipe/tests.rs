@@ -764,6 +764,57 @@ fn a_piece_moved_later_leaves_the_turn_before_the_cut() {
     assert_eq!(run_with(&runs, "--move"), Some(1), "{runs:?}");
 }
 
+/// A cut of the whole model across Z at 8 mm.
+fn cut_whole(arrange: bool) -> Modelling {
+    Modelling {
+        cut: Some(
+            serde_json::from_value(serde_json::json!({"axis": "z", "at_mm": 8.0}))
+                .expect("a cut reads"),
+        ),
+        arrange,
+        ..Modelling::default()
+    }
+}
+
+#[test]
+fn a_turn_asked_after_a_cut_of_the_whole_model_turns_its_pieces() {
+    for arrange in [false, true] {
+        let mut recipe = plain();
+        recipe.ask_modelling(Some(cut_whole(arrange)));
+        recipe.ask_pose(Some(Pose::Rotate {
+            degrees: [90.0, 0.0, 0.0],
+        }));
+        let runs = recipe.runs().expect("runs");
+        assert_eq!(run_with(&runs, "--cut=z:8"), Some(0), "{runs:?}");
+        assert_eq!(run_with(&runs, "--rotate"), Some(1), "{runs:?}");
+        let spread = run_with(&runs[1..], "--arrange").is_some();
+        assert_eq!(spread, arrange, "turned pieces are spread again: {runs:?}");
+        assert!(recipe.scoped(), "its plate is what later calls stage");
+    }
+}
+
+#[test]
+fn a_cut_asked_again_after_a_turn_cuts_what_was_turned() {
+    let mut recipe = plain();
+    recipe.ask_modelling(Some(cut_whole(false)));
+    recipe.ask_pose(Some(Pose::Rotate {
+        degrees: [90.0, 0.0, 0.0],
+    }));
+    recipe.ask_modelling(Some(cut_whole(false)));
+    assert_eq!(recipe.runs().expect("runs").len(), 1);
+}
+
+#[test]
+fn a_recipe_that_prepares_a_cut_model_stays_one_run() {
+    let mut recipe = Recipe {
+        prepare: true,
+        ..plain()
+    };
+    recipe.ask_modelling(Some(cut_whole(true)));
+    recipe.ask_pose(Some(Pose::search(Goal::Auto, None)));
+    assert_eq!(recipe.runs().expect("runs").len(), 1);
+}
+
 #[test]
 fn a_pose_asked_on_pieces_keeps_its_place_among_the_modellings() {
     let mut recipe = plain();

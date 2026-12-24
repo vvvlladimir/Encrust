@@ -2,7 +2,8 @@
 
 use core_geometry::Scalar;
 use core_joint::{
-    FLANK_DEG, Fit, GRIP_PCT, JointKind, Joints, Pegs, Profile, SWING_DEG, Size, TAPER_DEG,
+    CLEARANCE_MM, FLANK_DEG, Fit, GRIP_PCT, JointKind, Joints, Pegs, Profile, SWING_DEG, Size,
+    TAPER_DEG,
 };
 
 use super::super::OFFSET_STEP;
@@ -16,9 +17,8 @@ use crate::ui::{
 /// The most fixings one piece of a cut face takes.
 const MAX_PER_PIECE: u32 = 6;
 
-/// Millimetres per point of drag on a clearance, and the most one is set to.
+/// Millimetres per point of drag on a clearance.
 const CLEARANCE_STEP: f64 = 0.01;
-const MOST_CLEARANCE_MM: Scalar = 1.0;
 
 /// Degrees, and percents, per point of drag.
 const ANGLE_STEP: f64 = 0.5;
@@ -209,7 +209,6 @@ fn clearance(ui: &mut egui::Ui, joints: &mut Joints, kind: JointKind) {
         JointKind::Ball => &mut joints.ball.clearance_mm,
     };
     let (label, unit) = (tr!("cut-clearance"), tr!("unit-mm"));
-    let range = 0.0..=MOST_CLEARANCE_MM;
-    number_row(ui, &label, value, &unit, CLEARANCE_STEP, range, 2);
+    number_row(ui, &label, value, &unit, CLEARANCE_STEP, CLEARANCE_MM, 2);
     describe(ui, &tr!("cut-clearance-note"));
 }

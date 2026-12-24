@@ -29,6 +29,7 @@ use crate::window::Window;
 
 mod after;
 mod asked;
+mod joints;
 mod library;
 mod on_plate;
 mod plate_edits;

@@ -34,6 +34,7 @@ pub(crate) use document::{Seed, Staging, said};
 pub(crate) use finished::{
     Finished, hollow_report, merged, placed_plan, support_report, usable_area,
 };
+pub(crate) use joint::CutReports;
 pub use joint::{JointReport, PartsCutReport};
 pub(crate) use landing::room_of;
 pub(crate) use laying::placed_by_edits;
@@ -159,7 +160,7 @@ impl Part {
     }
 
     /// Whether a joint asked of the cut it came from was put in nowhere.
-    fn left_unjoined(&self) -> bool {
+    pub fn left_unjoined(&self) -> bool {
         self.joint.as_ref().is_some_and(JointReport::is_missing)
             || self
                 .parts_cut
@@ -268,7 +269,7 @@ pub fn stage(
                 }
             }
             let opened = on_project::named_on_plate(opened, plate_index, job)?;
-            let (project, seed) = job.edits.applied(opened)?;
+            let (project, seed) = job.edits.applied(opened, &mut told.cuts)?;
             let mut staged = project::stage_checked(path, (&project, &seed), plate, job, watch)?;
             told.give(&mut staged.parts);
             say_dropped(
@@ -287,8 +288,12 @@ pub fn stage(
             }
             let laid = project::laid_together(paths, arrange.then_some(job))?;
             let laid = project::updated((laid, None), job)?;
-            let (project, seed) = job.edits.applied(laid)?;
-            project::stage_checked(&paths[0], (&project, &seed), None, job, watch)
+            let mut cuts = CutReports::default();
+            let (project, seed) = job.edits.applied(laid, &mut cuts)?;
+            let mut staged =
+                project::stage_checked(&paths[0], (&project, &seed), None, job, watch)?;
+            cuts.give(&mut staged.parts);
+            Ok(staged)
         }
     }
 }

@@ -7,9 +7,8 @@ use printer_profiles::{AutoProfile, SupportProfile};
 use super::Document;
 
 impl Document {
-    /// Takes `group` up as the group in hand, in place of the plate's group of its name, as
-    /// the Supports panel takes up a profile chosen; answers its number. A `group` naming no
-    /// link keeps the one it replaces, so what it differs by reads as the plate's edit.
+    /// Takes `group` up in hand in place of the plate's group of its name; answers its number.
+    /// One naming no link keeps the one it replaces: what differs is the plate's edit (ADR 0468).
     pub(super) fn hold_group(&mut self, mut group: Group) -> u16 {
         let supports = &mut self.project.manifest.supports;
         let named =

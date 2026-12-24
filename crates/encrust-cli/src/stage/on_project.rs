@@ -19,7 +19,7 @@ use crate::recipe;
 /// What shaping a plate found of its objects, which the project written does not hold.
 #[derive(Default)]
 pub(crate) struct Told {
-    cuts: CutReports,
+    pub(super) cuts: CutReports,
     oriented: HashMap<ObjectId, OrientSummary>,
     finished: HashMap<ObjectId, Finished>,
 }

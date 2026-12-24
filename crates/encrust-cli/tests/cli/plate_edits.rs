@@ -133,6 +133,28 @@ fn a_cut_edit_on_a_model_writes_its_two_halves() {
     assert_eq!(project.manifest.objects.len(), 2, "the cube's two halves");
 }
 
+/// A cut in two of object 1 joined by pins far wider than its 20 mm face.
+const CUT_WITH_NO_ROOM: &str = r#"[{"edit": "cut", "object": 1, "axis": "z", "at_mm": 15.0,
+    "joints": {"kind": "pins", "pegs": {"auto_size": false, "diameter_mm": 30.0,
+    "length_mm": 30.0}}}]"#;
+
+#[test]
+fn a_cut_edit_whose_joint_fits_nowhere_is_unclean_on_a_project_and_on_a_model() {
+    let edits = edits_file("edit-unjoined.json", CUT_WITH_NO_ROOM);
+    let on_project = estimate_edited(&edits, &output_file("edit-unjoined.encrust"));
+    let on_model = estimate_model(
+        &write_box_stl("edit-unjoined", 20.0, 12, 0),
+        &output_file("edit-unjoined-model.encrust"),
+        &["--edits", edits.to_str().expect("a UTF-8 path"), "--json"],
+    );
+    for output in [on_project, on_model] {
+        assert!(output.status.success(), "{}", stderr(&output));
+        let report = json(&output);
+        assert_eq!(report["status"], "unclean", "{report}");
+        assert_eq!(report["models"][0]["left_unjoined"], true, "{report}");
+    }
+}
+
 /// The shell and the cavity a run writes into the project at `out`, or why it failed.
 fn shell_written(out: &Path) -> (Vec<core_geometry::Vec3>, f32) {
     let project = load(out).expect("the project written reads back");

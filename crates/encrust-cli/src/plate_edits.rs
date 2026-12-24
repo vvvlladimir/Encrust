@@ -13,9 +13,9 @@ use core_geometry::{Mesh, Orientation, diagnose};
 use core_volume::Cancel;
 use serde_json::Value;
 
-use crate::numbers::finite;
+use crate::numbers::check_finite;
 use crate::report::ImportReport;
-use crate::stage::Seed;
+use crate::stage::{CutReports, Seed};
 use crate::steps::{Edited, edit_bytes};
 
 /// The edits a run makes to a project's plate, and where the plate they leave is written.
@@ -50,8 +50,13 @@ impl EditArgs {
         }
     }
 
-    /// `project` with `--edits` carried out on it, written to `--project-out` where asked.
-    pub(crate) fn applied(&self, (project, mut seed): (Project, Seed)) -> Result<(Project, Seed)> {
+    /// `project` with `--edits` carried out on it, written to `--project-out` where asked; what
+    /// each cut came to is noted in `cuts`.
+    pub(crate) fn applied(
+        &self,
+        (project, mut seed): (Project, Seed),
+        cuts: &mut CutReports,
+    ) -> Result<(Project, Seed)> {
         let mut document = Document::from_project(project);
         document.keep_poses_in(crate::kept_poses::folder());
         each_edit(&self.listed()?, |edit| {
@@ -60,11 +65,13 @@ impl EditArgs {
             if let Some((steps, key)) = &next
                 && let Some(edited) = steps.plate(*key)
             {
+                cuts.note(&edited.applied);
                 document = edited.document;
             } else {
                 let stage = crate::spent::edit_stage(edit);
                 let applied =
                     crate::spent::timed(&stage, || apply(&mut document, edit, Cancel::never()))?;
+                cuts.note(&applied);
                 if let Some((steps, key)) = &next {
                     let edited = Edited {
                         document: document.clone(),
@@ -152,7 +159,8 @@ fn read(path: &Path) -> Result<Vec<Edit>> {
 fn check_numbers(value: &Value) -> Result<()> {
     match value {
         Value::Number(number) if number.is_f64() => {
-            finite(&number.to_string()).map_err(anyhow::Error::msg)?;
+            let value = number.as_f64().unwrap_or(f64::NAN);
+            check_finite(value as f32).map_err(anyhow::Error::msg)?;
             Ok(())
         }
         Value::Array(items) => items.iter().try_for_each(check_numbers),

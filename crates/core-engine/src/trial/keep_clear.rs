@@ -26,7 +26,7 @@ impl KeepClear {
         at_mm: &[Vec3],
         radius_mm: Scalar,
     ) -> Option<Self> {
-        let (_, offset) = turned_mid_plate(mesh, seen, middle_mm * 2.0)?;
+        let (_, offset) = turned_mid_plate(mesh, seen, middle_mm)?;
         let back = seen.inverse();
         Some(Self {
             at_mm: at_mm.iter().map(|at| back * (*at - offset)).collect(),

@@ -221,6 +221,25 @@ fn a_grid_beside_another_model_stands_its_cells_the_clearance_apart() {
 }
 
 #[test]
+fn a_grid_past_the_most_columns_or_rows_is_refused_before_a_copy_is_made() {
+    for (columns, rows) in [(21, 1), (1, 100_000)] {
+        let mut document = heap(1, 10.0);
+        let edit = Edit::Array {
+            object: ObjectId(1),
+            columns,
+            rows,
+            room: room(),
+        };
+        let refused = crate::apply(&mut document, &edit, Cancel::never());
+        assert_eq!(
+            refused.err(),
+            Some(ApplyError::GridTooLarge { columns, rows })
+        );
+        assert_eq!(document.ids(), [ObjectId(1)]);
+    }
+}
+
+#[test]
 fn a_copy_of_nothing_on_the_plate_is_refused() {
     let mut document = heap(1, 10.0);
     let edit = Edit::Copy {

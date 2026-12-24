@@ -103,7 +103,7 @@ pub(crate) struct CutReports {
 impl CutReports {
     /// Notes what the cut `applied` made came to: its joint where one was asked, or the
     /// outcome of a cut into parts.
-    pub(super) fn note(&mut self, applied: &Applied) {
+    pub(crate) fn note(&mut self, applied: &Applied) {
         let pieces: Vec<ObjectId> = applied.added.iter().map(|(id, _)| *id).collect();
         let ids = pieces.iter().map(|id| id.0).collect();
         match &applied.report {
@@ -144,6 +144,12 @@ impl CutReports {
             }
             _ => {}
         }
+    }
+
+    /// Whether a cut left every place plain where a joint was asked.
+    pub(crate) fn any_missing(&self) -> bool {
+        self.joints.iter().any(|(_, joint)| joint.is_missing())
+            || self.parts.iter().any(|(_, parts)| parts.is_missing())
     }
 
     /// Gives each of `parts` what became of the last cut of each kind it came from.

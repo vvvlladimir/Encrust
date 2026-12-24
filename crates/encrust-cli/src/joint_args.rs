@@ -75,7 +75,7 @@ pub struct JointArgs {
 
     /// Gap a side between what goes in and what it goes into, millimetres. A resin whose
     /// tolerance compensation is off takes its hole and outer offsets off this.
-    #[arg(long, value_name = "MM", requires = "joint", value_parser = finite)]
+    #[arg(long, value_name = "MM", requires = "joint", value_parser = within(core_joint::CLEARANCE_MM))]
     pub joint_clearance: Option<Scalar>,
 
     /// Stand pins, cones, a key, a dovetail or a ball on the upper half in place of the lower.

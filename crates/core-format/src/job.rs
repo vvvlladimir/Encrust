@@ -84,10 +84,8 @@ impl PrintJob {
         self.plan.is_uniform()
     }
 
-    /// Exposure of layer `index`, seconds: the resin's, unless a band of height covers it.
-    ///
-    /// The bottom block and its transition ramp down to the header's exposure, as firmware does
-    /// (ADR 0142), whatever the bands say (ADR 0090).
+    /// Exposure of layer `index`, seconds: the resin's, or its band's of height (ADR 0090); the
+    /// bottom block and its transition ramp to the header's whatever the bands say (ADR 0142).
     pub fn exposure_of_layer_s(&self, index: u32) -> f32 {
         let material = &self.material;
         // The bottom block is exposed for adhesion to the plate rather than for curing

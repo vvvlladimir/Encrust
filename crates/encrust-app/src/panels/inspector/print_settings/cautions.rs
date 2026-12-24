@@ -17,7 +17,7 @@ pub(super) fn of_exposure(ui: &mut egui::Ui, slicing: &Slicing) {
     for rounded in slicing.format.rounded_exposures(asked) {
         let format = slicing.format.extension();
         let asked = format!("{:.2}", rounded.asked_s);
-        let stated = rounded.stated_s.to_string();
+        let stated = format!("{:.2}", rounded.stated_s);
         let line = if rounded.bottom {
             tr!(
                 "print-rounded-bottom",

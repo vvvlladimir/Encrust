@@ -71,7 +71,7 @@ they can overlap.
 A file is written beside the one it is for, as `encrust-*.part`, and takes its name only once
 whole: a run that fails, is stopped, or ends in code 3 under `--strict` leaves what stood
 there as it was. So is
-every other file a run writes, a model, a picture, a profile or a recipe; a hard link of the old
+every other file a run writes, a model, a picture, a recipe or a profile put out by `-o`; a hard link of the old
 file keeps what it held. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files
 are; anything else in it stays. `export` and `--recipe-out` refuse a file the plate is read
 from, and `--project-out` any name but an `.encrust`. The report still names every defect

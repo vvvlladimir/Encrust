@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use core_edit::{Axis, Edit, ObjectId, Room};
+use core_edit::{Axis, Edit, ObjectId, Room, ranges};
 use core_geometry::{FastMap, FastSet, Mesh, Transform, Vec2, Vec3};
 use core_plate::PlateArea;
 
@@ -247,6 +247,10 @@ pub fn array_on<P: PlacingPlate + ?Sized>(
     grid: (usize, usize),
     room: &Room,
 ) -> Result<Placed, ApplyError> {
+    let (columns, rows) = grid;
+    if columns.max(rows) > *ranges::ARRAY_SIDE.end() as usize {
+        return Err(ApplyError::GridTooLarge { columns, rows });
+    }
     let alone = plate.printable() == [object];
     let (cells, transform) = {
         let supports = plate.supports(&[object]);

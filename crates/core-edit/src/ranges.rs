@@ -52,5 +52,13 @@ pub const RELIEF_SMOOTH_PX: RangeInclusive<Scalar> = 0.0..=20.0;
 /// Degrees off the plate, or off straight up, a face is left as it is within.
 pub const RELIEF_HOLD_DEG: RangeInclusive<Scalar> = 0.0..=90.0;
 
+/// Millimetres a repair stitches a seam over: wider than one, it is a gap.
+pub const SEAM_MM: RangeInclusive<Scalar> = 0.0..=1.0;
+/// Square millimetres under which a repair drops a shell: past a hundred it is a part.
+pub const SMALLEST_SHELL_MM2: RangeInclusive<Scalar> = 0.0..=100.0;
+
+/// Millimetres a model is lifted off the plate.
+pub const LIFT_MM: RangeInclusive<Scalar> = 0.0..=100.0;
+
 /// Degrees an orient may turn a model from the way it stands: half a turn is any way at all.
 pub const TILT_DEG: RangeInclusive<Scalar> = 0.0..=180.0;

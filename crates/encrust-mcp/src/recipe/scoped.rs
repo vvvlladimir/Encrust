@@ -86,7 +86,7 @@ impl Recipe {
 
     /// Stands the model, or the pieces the modelling asked so far makes of it, at `pose`.
     pub fn ask_pose(&mut self, pose: Option<Pose>) {
-        let place = if self.models_some() {
+        let place = if self.models_some() || self.makes_pieces() || self.labels() {
             self.modellings().count()
         } else {
             0

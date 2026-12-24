@@ -77,7 +77,8 @@ stands on the upper half what stands on the lower,
 `--dovetail-size W:D` a dovetail, `--ball-size MM` and `--ball-grip PCT` a ball joint.
 `--joint-at "X,Y,Z X,Y,Z …"` puts each fixing at a plate point, set down on the cut; one that does
 not fit is named with why and left out. It is for one cut, so not with `--parts`. A resin whose
-tolerance compensation is off has its offsets taken off the clearance. The report's `joint` has
+tolerance compensation is off has its offsets taken off the clearance. A cut whose joint fits
+nowhere, by a flag or by `--edits`, is `left_unjoined` on each half and unclean. The report's `joint` has
 `spots`, where each fixing stands and its `size_mm`, diameter and length as built, and `rods_mm`.
 
 ```sh

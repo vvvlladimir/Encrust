@@ -3,7 +3,7 @@
 
 use core_plate::{OrientGoal, OrientPreset};
 
-use super::{MAX_LIFT_MM, POSITION_DRAG};
+use super::POSITION_DRAG;
 use crate::arrange::copies_of;
 use crate::i18n::tr;
 use crate::panels::Window;
@@ -126,7 +126,7 @@ pub(in crate::panels::inspector) fn lift(ui: &mut egui::Ui, scene: &mut Scene, i
         &mut lift_mm,
         &tr!("unit-mm"),
         POSITION_DRAG,
-        0.0..=MAX_LIFT_MM,
+        core_edit::ranges::LIFT_MM,
         2,
     ) {
         lift_picked(scene, lift_mm);

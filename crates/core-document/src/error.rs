@@ -124,6 +124,9 @@ pub enum ApplyError {
     /// An object with no surface, which stands nowhere on the plate to be arranged.
     #[error("object {0} has no footprint on the plate")]
     NoFootprint(ObjectId),
+    /// A grid of copies of more columns or rows than [`core_edit::ranges::ARRAY_SIDE`] holds.
+    #[error("a grid of {columns} by {rows} is past {} columns or rows", core_edit::ranges::ARRAY_SIDE.end())]
+    GridTooLarge { columns: usize, rows: usize },
     /// An object whose transform cannot be inverted, so no plate point maps onto it.
     #[error("object {0} has a transform that cannot be inverted")]
     BadTransform(ObjectId),

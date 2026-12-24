@@ -8,6 +8,10 @@ use core_engine::project::{PlateEntry, Project, insert};
 
 use super::{laid_of, open};
 use crate::args::JobArgs;
+use crate::stage::CutReports;
+
+/// A cut of `--edits` left plain, said before any plate is written.
+const UNJOINED: &str = "the joint of a cut in --edits does not fit: the halves are left plain";
 
 /// The project `--all-plates` runs over, `slice` and `estimate` alike: the one given as saved,
 /// or several laid a plate to each machine; brought up to date and edited as one plate is.
@@ -29,7 +33,15 @@ pub fn every_plate(inputs: &[PathBuf], (job, arrange): (&JobArgs, bool)) -> Resu
         false => open(&inputs[0])?,
     };
     let opened = super::updated((project, None), job)?;
-    Ok(job.edits.applied(opened)?.0)
+    let mut cuts = CutReports::default();
+    let (project, _) = job.edits.applied(opened, &mut cuts)?;
+    if cuts.any_missing() {
+        if job.strict {
+            bail!("{UNJOINED}");
+        }
+        tracing::warn!("{UNJOINED}");
+    }
+    Ok(project)
 }
 
 /// `paths`, each project's plate laid on the plate of its printer and resin, the plates in

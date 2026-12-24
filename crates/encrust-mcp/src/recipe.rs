@@ -47,7 +47,7 @@ pub struct Recipe {
     pub relief: Option<Relief>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pose: Option<Pose>,
-    /// How many modellings naming some objects stood when `pose` was asked: it stands the pieces
+    /// How many modellings that made pieces stood when `pose` was asked: it stands the pieces
     /// they made, and those asked since shape what it stood. Absent in a job begun before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pose_after: Option<usize>,

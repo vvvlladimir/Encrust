@@ -149,12 +149,12 @@ pub struct ImportArgs {
     pub repair: Option<RepairMethod>,
 
     /// How far a vertex may stand off an open edge for --repair to stitch it in, millimetres.
-    #[arg(long, value_name = "MM", default_value_t = DEFAULT_SEAM_TOLERANCE, requires = "repair", value_parser = not_negative)]
+    #[arg(long, value_name = "MM", default_value_t = DEFAULT_SEAM_TOLERANCE, requires = "repair", value_parser = within(ranges::SEAM_MM))]
     pub seam_tolerance: Scalar,
 
     /// Smallest area a shell enclosing nothing keeps under --repair, square millimetres.
     #[arg(long, value_name = "MM2", default_value_t = DEFAULT_SMALLEST_SHELL_MM2,
-          requires = "repair", value_parser = not_negative)]
+          requires = "repair", value_parser = within(ranges::SMALLEST_SHELL_MM2))]
     pub smallest_shell: Scalar,
 
     /// Turn these faces the other way, numbered from 0 on the model as import leaves it.
@@ -261,7 +261,7 @@ pub struct TransformArgs {
 
     /// Stand the model this high off the plate once placed, mm, room for supports under it;
     /// an --orient on supports stands its poses at it too.
-    #[arg(long, value_name = "MM", value_parser = not_negative)]
+    #[arg(long, value_name = "MM", value_parser = within(ranges::LIFT_MM))]
     pub lift: Option<f32>,
 
     /// Turn the model the way it prints best, at its --scale and before anything else.

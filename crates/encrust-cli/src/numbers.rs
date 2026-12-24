@@ -9,12 +9,18 @@ const MOST: f32 = 100_000.0;
 
 /// A number, never `nan` or an infinity: either would reach the geometry as if it were a size.
 pub(crate) fn finite(text: &str) -> Result<f32, String> {
-    let value = (f32::from_str(text.trim()).ok())
-        .filter(|value| value.is_finite())
-        .ok_or_else(|| format!("{text:?} is not a number"))?;
+    let value = f32::from_str(text.trim()).map_err(|_| format!("{text:?} is not a number"))?;
+    check_finite(value)
+}
+
+/// `value`, read out of a file, held to what [`finite`] takes on the command line.
+pub(crate) fn check_finite(value: f32) -> Result<f32, String> {
+    if !value.is_finite() {
+        return Err(format!("{value} is not a number"));
+    }
     if value.abs() > MOST {
         return Err(format!(
-            "{text} is past {MOST}, the most a number here may be"
+            "{value} is past {MOST}, the most a number here may be"
         ));
     }
     Ok(value)
@@ -24,17 +30,19 @@ pub(crate) fn finite(text: &str) -> Result<f32, String> {
 pub(crate) fn within(
     range: RangeInclusive<f32>,
 ) -> impl Fn(&str) -> Result<f32, String> + Clone + Send + Sync + 'static {
-    move |text| {
-        let value = finite(text)?;
-        if range.contains(&value) {
-            return Ok(value);
-        }
-        Err(format!(
-            "{text} is not from {} to {}",
-            range.start(),
-            range.end()
-        ))
+    move |text| check_within(finite(text)?, &range)
+}
+
+/// `value`, read out of a file, held to what [`within`] takes on the command line.
+pub(crate) fn check_within(value: f32, range: &RangeInclusive<f32>) -> Result<f32, String> {
+    if range.contains(&value) {
+        return Ok(value);
     }
+    Err(format!(
+        "{value} is not from {} to {}",
+        range.start(),
+        range.end()
+    ))
 }
 
 /// A count of bottom or transition layers.
@@ -59,10 +67,15 @@ pub(crate) fn share(text: &str) -> Result<f32, String> {
 
 /// A size, time or speed that means nothing at zero.
 pub(crate) fn positive(text: &str) -> Result<f32, String> {
-    let value = finite(text)?;
+    check_positive(finite(text)?)
+}
+
+/// `value`, read out of a file, held to what [`positive`] takes on the command line.
+pub(crate) fn check_positive(value: f32) -> Result<f32, String> {
+    let value = check_finite(value)?;
     (value > 0.0)
         .then_some(value)
-        .ok_or_else(|| format!("{text} is not a number above zero"))
+        .ok_or_else(|| format!("{value} is not a number above zero"))
 }
 
 /// A distance or wait that may be none at all.

@@ -197,7 +197,8 @@ pub(super) fn laid(
     each_edit(&edits.listed()?, |edit| {
         let first = staging.ids().first().copied().unwrap_or(ObjectId::UNSET);
         let object = edit.object().unwrap_or(first);
-        staging.apply(edit, object, watch.stop).map_err(said)?;
+        let applied = staging.apply(edit, object, watch.stop).map_err(said)?;
+        staging.cuts.note(&applied);
         Ok(())
     })?;
     let dropped = staging.dropped_since(&stood);

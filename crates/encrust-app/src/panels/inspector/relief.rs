@@ -1,8 +1,8 @@
-use core_edit::ranges;
 mod picture;
 
 use picture::picker;
 
+use core_edit::ranges;
 use core_volume::Tiling;
 
 use crate::i18n::tr;
@@ -152,7 +152,7 @@ fn holding(ui: &mut egui::Ui, window: &mut Window) {
             angle,
             &tr!("unit-deg"),
             1.0,
-            core_edit::ranges::RELIEF_HOLD_DEG,
+            ranges::RELIEF_HOLD_DEG,
             0,
         );
     }

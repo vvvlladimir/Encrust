@@ -19,16 +19,19 @@ impl NewFile {
     /// An empty file for `path`, refused where `path` could not be written itself.
     pub fn beside(path: &Path) -> io::Result<Self> {
         // Renamed over a link, the file would take the link's place and not its target's.
-        let target = path.canonicalize().unwrap_or_else(|_| path.to_owned());
+        let target = written_through(path);
         let replaced = match OpenOptions::new().write(true).open(&target) {
-            Ok(file) => Some(file.metadata()?.permissions()),
+            Ok(file) => {
+                let found = file.metadata()?;
+                // Closed and opened again, a pipe would end for the one who reads it.
+                if !found.is_file() {
+                    return Ok(Self::of(file, None, target));
+                }
+                Some(found.permissions())
+            }
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(error),
         };
-        if std::fs::metadata(&target).is_ok_and(|found| !found.is_file()) {
-            let device = OpenOptions::new().write(true).open(&target)?;
-            return Ok(Self::of(device, None, target));
-        }
         let part = Part(target.with_file_name(part_name()));
         let file = OpenOptions::new()
             .read(true)
@@ -66,6 +69,21 @@ impl NewFile {
         drop(file);
         std::fs::rename(&part.0, target)
     }
+}
+
+/// The file writing to `path` makes or writes over: past a link, one to nothing yet included.
+fn written_through(path: &Path) -> PathBuf {
+    if let Ok(found) = path.canonicalize() {
+        return found;
+    }
+    let Ok(linked) = path.read_link() else {
+        return path.to_owned();
+    };
+    let named = path
+        .parent()
+        .map_or(linked.clone(), |dir| dir.join(&linked));
+    // A second link to nothing, or a loop of them, is left for the open to refuse.
+    named.canonicalize().unwrap_or(named)
 }
 
 /// Puts what `fill` writes in the place of the file at `path`, whole or not at all.
@@ -189,6 +207,18 @@ mod tests {
     fn a_device_is_written_itself() {
         replace_with(Path::new("/dev/null"), "new").expect("it takes anything");
         assert!(!Path::new("/dev/null").is_file(), "it is still a device");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_nothing_yet_is_written_through() {
+        let folder = folder("dangling");
+        let link = folder.join("link.goo");
+        std::os::unix::fs::symlink("new.goo", &link).expect("unix has links");
+        written(&link).keep().expect("the folder is writable");
+        assert!(link.is_symlink(), "the link was not replaced");
+        let made = std::fs::read(folder.join("new.goo")).expect("its target was made");
+        assert_eq!(made, b"new");
     }
 
     #[cfg(unix)]

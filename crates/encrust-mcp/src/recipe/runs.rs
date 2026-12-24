@@ -34,6 +34,7 @@ impl Recipe {
             || !self.more_drains.is_empty()
             || !self.more_supports.is_empty()
             || self.fixes.as_ref().is_some_and(|f| named(&f.objects))
+            || self.pose.is_some() && self.pose_place() > 0
             || answered && self.makes_pieces()
     }
 
@@ -112,15 +113,31 @@ impl Recipe {
         self.modellings().any(|m| !m.objects.is_empty())
     }
 
+    /// Whether a modelling writes a label, at a point of the model as it stood then.
+    pub(super) fn labels(&self) -> bool {
+        self.modellings().any(|m| m.label.is_some())
+    }
+
     /// How many modellings run before the pose, none where it stands the whole model with the
     /// first run. A job begun before `pose_after` stood it on the pieces, last (ADR 0458).
     pub(super) fn pose_place(&self) -> usize {
         let all = self.modellings().count();
+        // The autopilot and a recipe prepare in one run, and stand the pieces themselves.
+        if !self.models_some() && (self.prepare || self.steps_by.is_some()) {
+            return 0;
+        }
         match self.pose_after {
             Some(place) => place.min(all),
             None if self.models_some() => all,
             None => 0,
         }
+    }
+
+    /// Whether the first `place` modellings spread the plate and moved no piece of it since, so
+    /// that pieces turned after it are spread again.
+    fn spreads_whole(&self, place: usize) -> bool {
+        let whole = |m: &super::Modelling| m.objects.is_empty();
+        self.modellings().take(place).all(whole) && self.modellings().take(place).any(|m| m.arrange)
     }
 
     /// Each step, in the command line's order.
@@ -144,7 +161,12 @@ impl Recipe {
             if let Some(pose) = posed.filter(|_| at + 1 == place) {
                 steps.push(Step {
                     turns: true,
-                    ..step(&[], &|flags| pose.push_flags(flags))
+                    ..step(&[], &|flags| {
+                        pose.push_flags(flags);
+                        if self.spreads_whole(place) {
+                            flags.push("--arrange".to_owned());
+                        }
+                    })
                 });
             }
         }

@@ -106,7 +106,7 @@ impl Server {
         runs.truncate(at + 1);
         let search = runs.pop().unwrap_or_default();
         let plate = match self.staged_through(runs, ctx).await? {
-            Ok(plate) => plate,
+            Ok((plate, _)) => plate,
             Err(refused) => bail!("the pieces to stand could not be made: {}", refused.report),
         };
         let flags = after(search, plate.as_deref());

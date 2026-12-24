@@ -2010,6 +2010,54 @@ async fn a_piece_moved_after_a_turn_and_a_cut_leaves_the_cut_where_it_was() {
 }
 
 #[tokio::test]
+async fn a_turn_after_a_cut_of_the_whole_model_turns_the_pieces_it_made() {
+    let dir = scratch("cut-turn");
+    let (model, client) = cube_and_server(&dir).await;
+    let job = start(&client, &model).await;
+    let cut = json!({"modelling": {"cut": {"axis": "z", "at_mm": 5, "upright": true}}});
+    edited(&client, "set_shape", &job, cut).await;
+    let turn = json!({"pose": {"by": "rotate", "degrees": [90, 0, 0]}});
+    let turned = boxes(&edited(&client, "set_pose", &job, turn).await);
+    // The 20 x 20 plates 5 and 15 mm thick, each stood on its side.
+    let mut deep: Vec<i64> = turned.iter().map(|b| b[4] - b[1]).collect();
+    deep.sort_unstable();
+    assert_eq!(deep, [50, 150], "tenths of a mm along Y: {turned:?}");
+    assert!(turned.iter().all(|b| b[5] - b[2] == 200), "{turned:?}");
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
+async fn a_joint_that_fits_nowhere_is_said_and_refused_whatever_follows_the_cut() {
+    let dir = scratch("unjoined");
+    let (model, client) = cube_and_server(&dir).await;
+    let job = start(&client, &model).await;
+    let cut = json!({"modelling": {"cut": {"axis": "z", "at_mm": 10, "upright": true,
+        "joint": "pins", "peg_mm": [30, 30]}, "arrange": true}});
+    let made = edited(&client, "set_shape", &job, cut).await;
+    assert_eq!(made["report"]["status"], "unclean", "{made}");
+
+    let step = json!({"modelling": {"move_mm": [0, 1, 0], "objects": [3]}});
+    let moved = edited(&client, "set_shape", &job, step).await;
+    assert_eq!(moved["report"]["status"], "unclean", "{moved}");
+    let checked = answer(&call(&client, "check", json!({"job": job})).await);
+    assert_eq!(checked["report"]["status"], "unclean", "{checked}");
+
+    let output = dir.join("cut.goo");
+    let mut write = json!({"job": job, "output": output});
+    let refused = call(&client, "write_file", write.clone()).await;
+    assert!(failed(&refused) && !output.exists());
+    assert!(
+        answer_text(&refused).contains("joint"),
+        "{}",
+        answer_text(&refused)
+    );
+    write["accept_defects"] = json!(true);
+    let written = call(&client, "write_file", write).await;
+    assert!(!failed(&written), "{}", answer_text(&written));
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
 async fn a_piece_moved_after_the_plate_was_arranged_stays_moved() {
     let dir = scratch("arrange-move");
     let (model, client) = cube_and_server(&dir).await;
