@@ -1,8 +1,13 @@
 # Mesh repair and inspection
 
 What `core-geometry` does to a freshly imported mesh, in this order: weld, inspect,
-orient — and, when the user asks for it, close what is still open. Why it lives there:
+stitch, orient — and, when the user asks for it, close what is still open. Why it lives there:
 ADR 0005, ADR 0194 and ADR 0195.
+
+`settle(mesh, mapped)` is what import does after the weld, for the window and the command
+line alike: drop doubled faces, orient, stitch, and orient again if anything was stitched. A
+seam is known by its sides walking it opposite ways, so the winding comes first; an open
+patch has no outside, so it comes last too (ADR 0521).
 
 ## Why welding comes first
 
@@ -190,8 +195,8 @@ A vertex is laid into an open edge when it lies strictly between its ends, withi
 tolerance of it, and ends an open edge walked the other way along the same line. The last
 condition keeps a sheet merely standing on an edge from being sewn into it. A split that
 would leave a face with no area is skipped. The open corners are hashed on a grid with
-cells of the mean open edge, at least two tolerances, and each edge is walked in half-cell
-steps over the 27 cells around each, so the cost follows the open edges' total length.
+cells of the mean open edge, at least two tolerances, and each edge is walked a cell's length
+at a time over the cells the box round each piece meets, so the cost follows the open edges' total length.
 A face has one edge split a pass; four passes cover its three edges.
 
 `DEFAULT_SEAM_TOLERANCE` is 0.01 mm. On the test models it closes every crack of one

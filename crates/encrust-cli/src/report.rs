@@ -75,6 +75,8 @@ pub struct ImportReport {
     pub welded: Welded,
     /// Faces laid over others on the same corners that were dropped.
     pub doubled: usize,
+    /// Seams stitched on the way in, before any repair asked for.
+    pub seams_stitched: usize,
     pub diagnostics: Option<MeshDiagnostics>,
     pub orientation: Option<Orientation>,
     /// What `--repair` changed, when it was asked for.
@@ -197,6 +199,9 @@ impl fmt::Display for ImportReport {
             }
         }
 
+        if self.seams_stitched > 0 {
+            writeln!(f, "  seams         {} stitched", self.seams_stitched)?;
+        }
         if let Some(orientation) = &self.orientation {
             writeln!(f, "  orientation   {}", describe_orientation(orientation))?;
         }

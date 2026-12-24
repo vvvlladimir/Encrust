@@ -12,7 +12,7 @@ use core_engine::{
 };
 use core_geometry::{
     Bvh, Mat4, Mesh, Prominence, Quat, Region, Scalar, Transform, Vec3, center_over_plate,
-    drop_to_plate, lift_over_plate, orient_outward, transform_mesh, weld,
+    drop_to_plate, lift_over_plate, settle, transform_mesh, weld,
 };
 use core_slicer::{PlaneSliceEngine, SliceEngine, SliceSettings};
 use core_supports::{
@@ -94,7 +94,7 @@ impl Supported {
 pub fn load(path: &Path) -> Result<Mesh> {
     let loaded = pipeline::load(path)?;
     let mut mesh = weld(&loaded.mesh, core_geometry::DEFAULT_WELD_TOLERANCE).mesh;
-    orient_outward(&mut mesh);
+    settle(&mut mesh, loaded.is_mapped());
     Ok(mesh)
 }
 

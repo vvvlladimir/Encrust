@@ -1,4 +1,4 @@
-//! What import does to a mesh before it is placed: doubled faces dropped, winding fixed, and
+//! What import does to a mesh before it is placed: `settle`, and
 //! what was found; the changes by hand and the repair are edits (`stage/repaired.rs`).
 
 use std::path::Path;
@@ -6,9 +6,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use core_document::ApplyError;
 use core_engine::hollowing;
-use core_geometry::{
-    Aabb, Mat3, Mesh, MeshDiagnostics, Welded, diagnose, orient_outward, remove_duplicate_faces,
-};
+use core_geometry::{Aabb, Mat3, Mesh, MeshDiagnostics, Welded, diagnose, settle};
 use core_volume::{Cancel, Progress};
 use printer_profiles::PrinterProfile;
 
@@ -19,28 +17,25 @@ use crate::progress::bar;
 use crate::report::{FitCheck, ImportReport};
 use crate::stats::MeshStats;
 
-/// Drops doubled faces, fixes the winding and says what import found.
+/// Settles the mesh, `mapped` where its file carried a texture, and says what import found.
 pub(super) fn checked(
     mesh: &mut Mesh,
-    (input, welded): (&Path, Welded),
+    (input, welded, mapped): (&Path, Welded, bool),
     args: &ImportArgs,
     profile: Option<&PrinterProfile>,
 ) -> Result<ImportReport> {
-    // Before the orientation fix: a face laid over another reads as a branch to it.
-    let doubled = if args.no_validate {
-        0
-    } else {
-        remove_duplicate_faces(mesh).len()
-    };
-    let orientation = (!args.no_validate).then(|| orient_outward(mesh));
+    let settled = (!args.no_validate).then(|| settle(mesh, mapped));
     let facts = Facts::of(mesh, !args.no_validate, profile)?;
     Ok(ImportReport {
         path: input.to_path_buf(),
         stats: facts.stats,
         welded,
-        doubled,
+        doubled: settled.as_ref().map_or(0, |settled| settled.doubled.len()),
+        seams_stitched: settled
+            .as_ref()
+            .map_or(0, |settled| settled.stitched.edges_split),
         diagnostics: facts.diagnostics,
-        orientation,
+        orientation: settled.map(|settled| settled.orientation),
         mended: None,
         wrapped: None,
         crossing_pairs: None,
@@ -68,6 +63,7 @@ pub(crate) fn saved_model_report(
             dropped: Vec::new(),
         },
         doubled: 0,
+        seams_stitched: 0,
         diagnostics: facts.diagnostics,
         orientation: None,
         mended: None,

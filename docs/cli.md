@@ -15,7 +15,9 @@ named without a resin is refused rather than given stock numbers.
 The dev profile is optimised (ADR 0037); every quoted timing is a release timing.
 
 A model is welded as it is read, vertices nearer than `--weld-tolerance` mm merged;
-`--no-validate` skips the topology check and the orientation fix; `--repair` stitches seams,
+seams between patches meshed at different densities are stitched, but on a model with a
+texture (ADR 0521), and faces drawn twice and wound wrong are fixed. `--no-validate` skips all
+of that and the topology check; `--repair` stitches seams,
 drops specks, patches holes and drops doubled faces as the window's Repair does, keeping the
 model as it came if that would leave more wrong (ADR 0349). `--repair=close-holes`,
 `=close-small-holes` or `=turn` runs part of it (ADR 0351), `=wrap` wraps every shell in one

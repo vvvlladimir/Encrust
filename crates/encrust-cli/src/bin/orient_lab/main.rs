@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use anyhow::{Context, Result};
 use clap::Parser;
 use core_engine::{SupportPlan, Trial};
-use core_geometry::{Mesh, orient_outward, weld};
+use core_geometry::{Mesh, settle, weld};
 use core_plate::OrientPreset;
 use encrust_cli::pipeline;
 use printer_profiles::{Catalogue, MaterialProfile, PrinterProfile, SupportProfile};
@@ -315,6 +315,6 @@ fn rejudged(kept: &Report, args: &Args) -> Result<Report> {
 fn load(path: &Path) -> Result<Mesh> {
     let loaded = pipeline::load(path)?;
     let mut mesh = weld(&loaded.mesh, core_geometry::DEFAULT_WELD_TOLERANCE).mesh;
-    orient_outward(&mut mesh);
+    settle(&mut mesh, loaded.is_mapped());
     Ok(mesh)
 }

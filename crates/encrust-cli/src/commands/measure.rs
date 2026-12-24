@@ -4,8 +4,8 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use core_geometry::{
-    Adjacency, Bvh, DEFAULT_WELD_TOLERANCE, Mat4, Scalar, SurfacePath, SurfacePoint, Vec3,
-    remove_duplicate_faces, surface_path, weld,
+    Adjacency, Bvh, DEFAULT_WELD_TOLERANCE, Mat4, Scalar, SurfacePath, SurfacePoint, Vec3, settle,
+    surface_path, weld,
 };
 use serde::Serialize;
 
@@ -52,7 +52,7 @@ impl MeasureCommand {
         let loaded = pipeline::load(&self.input)?;
         // Repaired as import repairs it, so the walk crosses the faces the window's does.
         let mut mesh = weld(&loaded.mesh, DEFAULT_WELD_TOLERANCE).mesh;
-        remove_duplicate_faces(&mut mesh);
+        settle(&mut mesh, loaded.is_mapped());
         let bvh = Bvh::build(&mesh);
         let on = |near: Vec3| {
             let closest = bvh

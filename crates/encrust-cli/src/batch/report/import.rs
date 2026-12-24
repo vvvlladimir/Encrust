@@ -113,7 +113,8 @@ pub(super) fn repair_of(import: &ImportReport) -> Repair {
         crossing_pairs: import.crossing_pairs,
         holes_closed: mended.map_or(0, |mended| mended.filled.loops_filled),
         holes_left: mended.map_or(0, |mended| mended.filled.loops_left),
-        seams_stitched: mended.map_or(0, |mended| mended.stitched.edges_split),
+        seams_stitched: import.seams_stitched
+            + mended.map_or(0, |mended| mended.stitched.edges_split),
         shells_dropped: mended.map_or(0, |mended| mended.shells_dropped),
         wrapped: import
             .wrapped

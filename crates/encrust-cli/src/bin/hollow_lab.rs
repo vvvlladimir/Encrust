@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use anyhow::{Context, Result};
-use core_geometry::{Bvh, Mesh, Scalar, orient_outward, weld};
+use core_geometry::{Bvh, Mesh, Scalar, settle, weld};
 use core_mesh_io::{MeshLoader, StlLoader};
 use core_volume::{
     Cancel, FieldSettings, HollowMode, HollowSettings, InfillPattern, InfillSettings, SignMode,
@@ -331,6 +331,6 @@ fn load(path: &std::path::Path) -> Result<Mesh> {
         .load(path)
         .with_context(|| format!("cannot load {}", path.display()))?;
     let mut mesh = weld(&loaded.mesh, core_geometry::DEFAULT_WELD_TOLERANCE).mesh;
-    orient_outward(&mut mesh);
+    settle(&mut mesh, loaded.is_mapped());
     Ok(mesh)
 }

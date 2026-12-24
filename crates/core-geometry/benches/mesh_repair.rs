@@ -3,7 +3,7 @@ mod bodies;
 
 use core_geometry::{
     Bvh, DEFAULT_SEAM_TOLERANCE, DEFAULT_WELD_TOLERANCE, Mesh, diagnose, orient_outward,
-    remove_duplicate_faces, self_intersections, split, stitch_seams, weld,
+    remove_duplicate_faces, self_intersections, settle, split, stitch_seams, weld,
 };
 use criterion::{Criterion, criterion_group, criterion_main};
 
@@ -107,6 +107,13 @@ fn benchmarks(c: &mut Criterion) {
         b.iter_batched(
             || dense.clone(),
             |mut mesh| orient_outward(&mut mesh),
+            criterion::BatchSize::LargeInput,
+        );
+    });
+    group.bench_function("settle", |b| {
+        b.iter_batched(
+            || dense.clone(),
+            |mut mesh| settle(&mut mesh, false),
             criterion::BatchSize::LargeInput,
         );
     });

@@ -4,8 +4,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use core_document::landing_mm;
 use core_geometry::{
-    DEFAULT_WELD_TOLERANCE, Heightmap, Transform, Welded, diagnose, orient_outward,
-    remove_duplicate_faces, weld,
+    DEFAULT_WELD_TOLERANCE, Heightmap, Settled, Transform, Welded, diagnose, settle, weld,
 };
 use core_mesh_io::{Loaded, ModelFile, loader_for_extension};
 
@@ -166,8 +165,7 @@ pub fn open_dialog(window: &mut crate::panels::Window) {
 ///
 /// The repair order matches the CLI's: weld first, because on an unwelded mesh every edge
 /// looks like a boundary and neither the orientation fix nor the diagnostics mean
-/// anything; then the faces laid over others, which would read as branching. `stage` is
-/// called before each part of the work starts.
+/// anything; then `settle`. `stage` is called before each part of the work starts.
 pub fn prepare(
     file: &Handed,
     plate: &BuildPlate,
@@ -199,14 +197,10 @@ pub fn prepare(
     // Repaired in place and moved out at the end, so a mesh of tens of megabytes is
     // never held twice.
     let mut welded = weld(&loaded.mesh, DEFAULT_WELD_TOLERANCE);
-    let doubled = remove_duplicate_faces(&mut welded.mesh);
-    // Kept only where there is a map to carry through the repair, which is the one thing
-    // that renumbers and turns round the faces it is indexed by.
-    let before = loaded.uvs.is_some().then(|| welded.mesh.faces.clone());
-    let orientation = orient_outward(&mut welded.mesh);
-    let mapped = before.and_then(|before| mapped(&loaded, &welded, &doubled, &before));
+    let settled = settle(&mut welded.mesh, loaded.is_mapped());
+    let mapped = mapped(&loaded, &welded, &settled);
     let diagnostics = diagnose(&welded.mesh);
-    let summary = ImportSummary::new(&welded, doubled.len(), orientation, diagnostics);
+    let summary = ImportSummary::new(&welded, &settled, diagnostics);
     let mesh = welded.mesh;
 
     let bounds = mesh
@@ -232,13 +226,8 @@ pub fn prepare(
 /// A file that carries coordinates but no image it can read is not mapped: there would be
 /// nothing to press. One image it cannot read among several is refused whole rather than
 /// silently renumbering the rest, which the map is indexed by.
-fn mapped(
-    loaded: &Loaded,
-    welded: &Welded,
-    doubled: &[u32],
-    before: &[[u32; 3]],
-) -> Option<Arc<Mapped>> {
-    if loaded.textures.is_empty() {
+fn mapped(loaded: &Loaded, welded: &Welded, settled: &Settled) -> Option<Arc<Mapped>> {
+    if !loaded.is_mapped() {
         return None;
     }
     let heights: Vec<Heightmap> = loaded
@@ -251,13 +240,6 @@ fn mapped(
                 .ok()
         })
         .collect::<Option<_>>()?;
-    let flipped: Vec<u32> = before
-        .iter()
-        .zip(&welded.mesh.faces)
-        .enumerate()
-        .filter(|(_, (was, is))| was != is)
-        .map(|(face, _)| face as u32)
-        .collect();
 
     Some(Arc::new(Mapped {
         names: loaded
@@ -269,8 +251,8 @@ fn mapped(
             .uvs
             .as_ref()?
             .without(&welded.dropped)
-            .without(doubled)
-            .flipping(&flipped),
+            .without(&settled.doubled)
+            .flipping(&settled.turned),
         heights,
     }))
 }
@@ -340,6 +322,17 @@ mod tests {
             "an import stands on the plate, got {}",
             imported.transform.translation
         );
+    }
+
+    #[test]
+    fn a_seamed_box_lands_closed_and_says_its_seams_were_stitched() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../encrust-cli/tests/fixtures/seamed-box.stl");
+        let imported = prepared(&path).expect("the fixture opens");
+
+        assert!(imported.summary.is_sound(), "{:?}", imported.summary);
+        assert_eq!(imported.summary.seams_stitched, 4);
+        assert_eq!(imported.summary.repairs().len(), 1);
     }
 
     #[test]

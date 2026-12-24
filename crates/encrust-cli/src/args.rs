@@ -138,7 +138,7 @@ pub struct ImportArgs {
     #[arg(long, value_name = "MM", default_value_t = DEFAULT_WELD_TOLERANCE, value_parser = not_negative)]
     pub weld_tolerance: Scalar,
 
-    /// Skip the topology check, dropping faces laid over others, and the orientation fix.
+    /// Skip the topology check, dropping faces laid over others, stitching seams and fixing the winding.
     #[arg(long)]
     pub no_validate: bool,
 

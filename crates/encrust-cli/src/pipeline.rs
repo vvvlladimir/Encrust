@@ -122,7 +122,12 @@ pub fn import(
     // Before the orientation fix, which rewinds the faces the file's texture map is indexed by.
     let mut mesh = press_relief(welded.mesh.clone(), &welded, &loaded, args, talk)?;
     let import = crate::spent::timed("import:check", || {
-        checked(&mut mesh, (input, welded), args, profile)
+        checked(
+            &mut mesh,
+            (input, welded, loaded.is_mapped()),
+            args,
+            profile,
+        )
     })?;
     Ok((mesh, import))
 }

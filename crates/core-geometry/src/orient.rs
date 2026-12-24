@@ -24,6 +24,16 @@ pub struct Orientation {
 }
 
 impl Orientation {
+    /// What this pass and `later`, run on the mesh it left, changed together.
+    #[must_use]
+    pub(crate) fn then(self, later: Self) -> Self {
+        Self {
+            flipped_faces: self.flipped_faces + later.flipped_faces,
+            inverted_shells: self.inverted_shells + later.inverted_shells,
+            orientable: later.orientable,
+        }
+    }
+
     pub fn unchanged(&self) -> bool {
         self.flipped_faces == 0
     }

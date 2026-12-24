@@ -21,6 +21,7 @@ fn a_hollowed_ball_with_resin_in_it() -> Scene {
         ImportSummary {
             vertices_merged: 0,
             faces_removed: 0,
+            seams_stitched: 0,
             orientation: core_geometry::Orientation {
                 flipped_faces: 0,
                 inverted_shells: 0,
@@ -357,6 +358,7 @@ fn an_open_box() -> Scene {
         ImportSummary {
             vertices_merged: 0,
             faces_removed: 0,
+            seams_stitched: 0,
             orientation: core_geometry::Orientation {
                 flipped_faces: 0,
                 inverted_shells: 0,
