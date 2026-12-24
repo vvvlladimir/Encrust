@@ -18,10 +18,10 @@ use crate::panels::rest_fields;
 use crate::panels::settings::{compensation, form_card, grouped_card, name_row, report, settled};
 use crate::settings::{Node, ResinDraft, rename_resin};
 use crate::state::Machine;
-use crate::ui::theme::layout::settings_resin::SMALL_DROPDOWN_W;
+use crate::ui::theme::layout::settings_resin::{SMALL_DROPDOWN_W, SMALL_MENU_W};
 use crate::ui::{
     DropdownFace, DropdownRow, Held, Segment, Segmented, colour_field, describe, dropdown,
-    dropdown_menu, dropdown_row, field_label, hint, limited_row, number_field, number_row,
+    dropdown_menu_wide, dropdown_row, field_label, hint, limited_row, number_field, number_row,
     text_row, theme,
 };
 
@@ -223,46 +223,14 @@ fn price_row(ui: &mut egui::Ui, details: &mut ResinDetails) {
     ui.horizontal(|ui| {
         field_label(ui, &tr!("summary-price"), theme::colors().text_mid, "");
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let shown = unit_label(details.price_per);
-            let face = DropdownFace {
-                lead: None,
-                label: &shown,
-                edited: false,
-                count: None,
-                empty: false,
-            };
-            let response = dropdown(ui, &face, SMALL_DROPDOWN_W);
-            dropdown_menu(&response, |ui| {
-                for unit in [PriceUnit::Kilogram, PriceUnit::Litre] {
-                    let name = unit_label(unit);
-                    let row = DropdownRow::named(&name, details.price_per == unit);
-                    if dropdown_row(ui, &row).clicked() {
-                        details.price_per = unit;
-                        ui.close();
-                    }
-                }
-            });
+            let units = [PriceUnit::Kilogram, PriceUnit::Litre];
+            small_choice(ui, &mut details.price_per, units, |unit| unit_label(*unit));
             crate::ui::paragraph(
                 ui,
                 egui::RichText::new(tr!("resin-per")).color(theme::colors().text_low),
             );
-            let face = DropdownFace {
-                lead: None,
-                label: &details.currency,
-                edited: false,
-                count: None,
-                empty: false,
-            };
-            let response = dropdown(ui, &face, SMALL_DROPDOWN_W);
-            dropdown_menu(&response, |ui| {
-                for currency in CURRENCIES {
-                    let row = DropdownRow::named(currency, details.currency == currency);
-                    if dropdown_row(ui, &row).clicked() {
-                        details.currency = currency.to_owned();
-                        ui.close();
-                    }
-                }
-            });
+            let currencies = CURRENCIES.map(str::to_owned);
+            small_choice(ui, &mut details.currency, currencies, String::clone);
             number_field(
                 ui,
                 &tr!("summary-price"),
@@ -273,6 +241,33 @@ fn price_row(ui: &mut egui::Ui, details: &mut ResinDetails) {
                 theme::FIELD_W,
             );
         });
+    });
+}
+
+/// A box of a few letters and the list under it, wider than the box so each name is whole.
+fn small_choice<T: PartialEq>(
+    ui: &mut egui::Ui,
+    chosen: &mut T,
+    offered: impl IntoIterator<Item = T>,
+    name_of: impl Fn(&T) -> String,
+) {
+    let shown = name_of(chosen);
+    let face = DropdownFace {
+        lead: None,
+        label: &shown,
+        edited: false,
+        count: None,
+        empty: false,
+    };
+    let response = dropdown(ui, &face, SMALL_DROPDOWN_W);
+    dropdown_menu_wide(&response, SMALL_MENU_W, |ui| {
+        for choice in offered {
+            let name = name_of(&choice);
+            if dropdown_row(ui, &DropdownRow::named(&name, *chosen == choice)).clicked() {
+                *chosen = choice;
+                ui.close();
+            }
+        }
     });
 }
 
@@ -346,4 +341,41 @@ fn held_seconds_row(ui: &mut egui::Ui, label: &str, value: &mut f32, held: Held<
         Some(2),
         held,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use egui_kittest::Harness;
+    use egui_kittest::kittest::Queryable as _;
+    use printer_profiles::ResinDetails;
+
+    use crate::ui::theme;
+
+    /// BUG: the lists of the price row were as narrow as their boxes, so a name was cut to an
+    /// ellipsis under the tick.
+    #[test]
+    fn a_chosen_unit_and_currency_are_whole_in_their_lists() {
+        for name in ["kg", "€"] {
+            let details = ResinDetails {
+                currency: "€".to_owned(),
+                ..ResinDetails::default()
+            };
+            let mut harness = Harness::builder().build_ui_state(
+                theme::dressed(|ui, details: &mut ResinDetails| super::price_row(ui, details)),
+                details,
+            );
+            harness.get_by_label(name).click();
+            harness.run_steps(8);
+            let whole = harness
+                .output()
+                .shapes
+                .iter()
+                .filter(|clipped| {
+                    matches!(&clipped.shape, egui::Shape::Text(text)
+                        if text.galley.text() == name && !text.galley.elided)
+                })
+                .count();
+            assert_eq!(whole, 2, "the box and the row under it both read {name}");
+        }
+    }
 }

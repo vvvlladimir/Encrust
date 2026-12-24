@@ -128,8 +128,8 @@ pub fn dropdown_menu<R>(response: &Response, add: impl FnOnce(&mut Ui) -> R) -> 
     menu(response, PopupCloseBehavior::CloseOnClick, width, add)
 }
 
-/// A [`dropdown_menu`] `width` points wide, for a box sharing its row with a button the list
-/// may hang under too.
+/// A [`dropdown_menu`] `width` points wide, for a box too narrow for its rows or sharing its
+/// row with a button the list may hang under too.
 pub fn dropdown_menu_wide<R>(
     response: &Response,
     width: f32,
