@@ -37,8 +37,8 @@ pub use join::{
 pub use nearby::{Claim, MOST_REACH_MM, Nearby};
 pub use seam::Seam;
 pub use settings::{
-    Ball, Dovetail, Drift, FLANK_DEG, Frustum, GRIP_PCT, JointAsked, JointKind, Joints, Key,
-    Magnets, Pegs, Profile, Rod, SWING_DEG, TAPER_DEG,
+    Ball, CLEARANCE_MM, Dovetail, Drift, FLANK_DEG, Frustum, GRIP_PCT, JointAsked, JointKind,
+    Joints, Key, Magnets, Pegs, Profile, Rod, SWING_DEG, TAPER_DEG,
 };
 pub use size::Size;
 pub use worked::{Reach, Workpiece, work_planned};

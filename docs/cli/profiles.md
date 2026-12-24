@@ -16,7 +16,12 @@ one you have; `--printer ID` sets an imported resin up on that machine (ADR 0233
 encrust profiles import grey.toml --kind resin --printer elegoo-mars-4-ultra
 ```
 
-A file in your folder that no longer reads is left out with a warning, and the shipped
+A profile file is held to the ranges of the flags and the window's fields, and one with a
+number past them or a key Encrust does not know is refused, naming it (ADR 0520). A resin's
+`[printers.<id>]` table is used where the run is on that printer, by `--printer` or by a
+`--profile` file with its maker and name; one for an id the catalogue has none of is warned of.
+
+A file in your folder that does not read is left out with a warning, and the shipped
 profile of its id is used. `profiles reset-unreadable` throws away those copies of shipped
 profiles; a file under an id of your own is kept unless `--with-own` deletes it too, as the
 window's Delete does (ADR 0344):
@@ -26,11 +31,11 @@ encrust profiles reset-unreadable
 encrust profiles reset-unreadable --with-own
 ```
 
-Without `--kind`, `FILE` is a sliced file and its resin is taken in: whatever the file states
-of exposure, transition, waits, lifts and light power, our defaults for the rest, set up on
-the machine the file was cut for. That machine is found by the panel and the name the file
-gives; where several share the panel and the file names none, `--printer ID` says which
-(ADR 0293):
+Without `--kind`, or with `--kind resin`, `FILE` is a sliced file and its resin is taken in:
+whatever the file states of exposure, transition, waits, lifts and light power, our defaults
+for the rest, set up on the machine the file was cut for. That machine is found by the panel
+and the name the file gives; where several share the panel and the file names none, `--printer
+ID` says which (ADR 0293):
 
 ```sh
 encrust profiles import printed.goo

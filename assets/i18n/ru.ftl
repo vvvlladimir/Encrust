@@ -1182,6 +1182,16 @@ print-transition-type = Тип перехода
 print-linear = Линейный
 print-step = Ступенчато между слоями
 print-resting = Отдых
+print-no-light = Мощность света для обычных слоёв — 0, поэтому они не отвердеют.
+print-no-light-bottom = Мощность света для нижних слоёв — 0, поэтому они не отвердеют.
+print-no-lift = Между обычными слоями платформа не поднимается, поэтому они не оторвутся от плёнки.
+print-no-lift-bottom = Между нижними слоями платформа не поднимается, поэтому они не оторвутся от плёнки.
+# $lift and $retract carry their unit.
+print-uneven = Между обычными слоями платформа поднимается на { $lift }, а возвращается на { $retract }. Возврат должен быть равен подъёму.
+print-uneven-bottom = Между нижними слоями платформа поднимается на { $lift }, а возвращается на { $retract }. Возврат должен быть равен подъёму.
+# The file keeps exposures in coarse steps; $format is its extension.
+print-rounded = Файл .{ $format } округляет экспозицию: вместо { $asked } с в него запишется { $stated } с, и печать пойдёт с этим временем.
+print-rounded-bottom = Файл .{ $format } округляет экспозицию нижних слоёв: вместо { $asked } с в него запишется { $stated } с, и печать пойдёт с этим временем.
 
 ## panels/inspector/relief.rs
 
@@ -1257,6 +1267,7 @@ text-done = Надпись на { $name } готова
 text-bad-font = этот шрифт не читается: { $reason }
 text-missing-glyph = в этом шрифте нет символа «{ $character }»
 text-blank = писать нечего
+text-too-long = надпись длиннее { $most } символов
 text-bad-size = буквам нужны высота и глубина
 text-off-the-model = здесь надпись не встаёт на модель
 relief-mode-texture = Текстура
@@ -2122,6 +2133,7 @@ slicing-supports-growing = Поддержки ещё строятся.
 slicing-plate-cannot = Платформа { $number }: { $reason }
 slicing-plate-no-printer = У платформы { $number } нет принтера
 slicing-steps-by-header = Этот принтер двигает платформу на высоту слоя из заголовка.
+slicing-one-for-the-stack = В файле .{ $format } одна экспозиция и одна высота слоя на всю печать, поэтому удалите полосы экспозиции и выключите адаптивную высоту.
 slicing-no-printer = профиль принтера не загружен
 slicing-no-resin = смола не выбрана, а готовой экспозиции нет — её подбирают на своём принтере
 slicing-nothing-visible-error = на платформе нет видимых моделей для нарезки
@@ -2934,6 +2946,7 @@ edit-mended =
     }
 edit-no-such-face = В { $name } нет грани { $number }; грани нумеруются с 0
 edit-no-such-shell = В { $name } нет оболочки { $number }; оболочки нумеруются с 1
+edit-nothing-left = Это вся модель { $name }: после удаления ничего не останется
 edit-bridge-not-open = Одно из рёбер уже не открыто, соединять нечего
 edit-bridge-same = Ребро нельзя соединить с самим собой
 edit-bridge-in-line = Рёбра лежат на одной прямой, грань между ними не ляжет

@@ -3,8 +3,7 @@
 use core_edit::ObjectId;
 use core_edit::{Edit, Room};
 use core_engine::project::{hollow_of, supports_without_drilled};
-use core_geometry::Transform;
-use core_geometry::{Bvh, Mesh, Scalar, Vec3};
+use core_geometry::{Aabb, BoundingVolume, Bvh, Mesh, Scalar, Transform, Vec3};
 use core_volume::{Cancel, Channel, DrainHole, HoleKind, HoleSize, ModelHollow, drill};
 
 use crate::apply::{Applied, Report};
@@ -198,11 +197,11 @@ fn clear_drilled_out(document: &mut Document, id: ObjectId, drilled: &[DrainHole
 }
 
 /// The channel of `diameter_mm` along `points_mm`, plate mm, in the own space of object `id`
-/// standing under `transform`, refused where it cannot be drilled.
+/// standing under `transform`, its surface behind `bvh`, refused where it cannot be drilled.
 pub fn channel_in(
+    bvh: &Bvh,
     transform: Transform,
-    points_mm: &[Vec3],
-    diameter_mm: Scalar,
+    (points_mm, diameter_mm): (&[Vec3], Scalar),
     id: ObjectId,
 ) -> Result<Channel, ApplyError> {
     let inverse = transform
@@ -215,11 +214,21 @@ pub fn channel_in(
         diameter_mm: diameter_mm / transform.least_scale(),
         ..Channel::default()
     };
+    if !reaches(&channel, bvh) {
+        return Err(ApplyError::ChannelMissed(id));
+    }
     drill(&[], std::slice::from_ref(&channel)).map_err(|error| ApplyError::Failed {
         object: id,
         reason: error.to_string(),
     })?;
     Ok(channel)
+}
+
+/// Whether the box of `channel` meets the box of the model behind `bvh`, both its own space.
+fn reaches(channel: &Channel, bvh: &Bvh) -> bool {
+    let radius_mm = channel.diameter_mm / 2.0;
+    let dug = Aabb::from_points(channel.points.iter().copied()).loosened(radius_mm);
+    bvh.bounds().is_some_and(|model| model.intersects(&dug))
 }
 
 /// Digs a channel of `diameter_mm` along `points_mm` into object `id`, which it keeps with its
@@ -231,7 +240,8 @@ pub(crate) fn apply_channel(
     diameter_mm: Scalar,
 ) -> Result<Applied, ApplyError> {
     let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
-    let channel = channel_in(state.transform, points_mm, diameter_mm, id)?;
+    let bvh = Bvh::build(&meshes.source);
+    let channel = channel_in(&bvh, state.transform, (points_mm, diameter_mm), id)?;
     let mut hollow = hollow_of(&state.hollow, meshes);
     hollow.add_channel(channel);
     let (drains, channels) = (hollow.drains().to_vec(), hollow.channels().to_vec());

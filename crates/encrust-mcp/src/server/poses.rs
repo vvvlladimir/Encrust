@@ -5,6 +5,7 @@ use anyhow::{Result, bail};
 use rmcp::model::{CallToolResult, ContentBlock};
 use serde_json::{Value, json};
 
+use super::revise::after;
 use super::{Context, Server};
 use crate::jobs::Revision;
 use crate::params::{ComparePoses, View};
@@ -62,7 +63,7 @@ pub(super) fn turned(recipe: &mut Recipe, pose: Option<Pose>) -> Option<&'static
         .map(|hollow| !std::mem::take(&mut hollow.keep_solid_at_mm).is_empty())
         .collect();
     let had_points = dropped.contains(&true) || kept_solid.contains(&true);
-    recipe.pose = pose;
+    recipe.ask_pose(pose);
     match (had_drains, had_points) {
         (false, false) => None,
         (true, false) => Some(DRAINS_CLEARED),
@@ -79,7 +80,7 @@ impl Server {
         ctx: &Context,
     ) -> Result<CallToolResult> {
         let latest = self.jobs.open(&compare.job, None)?;
-        let pose = match compare.pose {
+        let pose = match compare.pose.clone() {
             Some(pose @ Pose::Search { .. }) => pose,
             Some(Pose::Rotate { .. }) => bail!("compare_poses compares the ways a search finds"),
             None => match &latest.recipe.pose {
@@ -94,13 +95,35 @@ impl Server {
         }
         self.seat_keep_clear(&mut pose, &latest)?;
         let mut recipe = latest.recipe.clone();
-        recipe.pose = Some(pose.clone());
+        recipe.ask_pose(Some(pose.clone()));
         for drains in recipe.drains_mut() {
             drains.at_mm.clear();
         }
+        // The search stands the pieces the runs before it made, or the whole model in the first.
+        let mut runs = recipe.runs()?;
+        let searches = |run: &Vec<String>| run.iter().any(|flag| flag == "--orient");
+        let at = runs.iter().position(searches).unwrap_or(0);
+        runs.truncate(at + 1);
+        let search = runs.pop().unwrap_or_default();
+        let plate = match self.staged_through(runs, ctx).await? {
+            Ok((plate, _)) => plate,
+            Err(refused) => bail!("the pieces to stand could not be made: {}", refused.report),
+        };
+        let flags = after(search, plate.as_deref());
+        let compared = self.compared(&compare, (&latest, &pose), &flags, ctx).await;
+        let _ = plate.map(std::fs::remove_file);
+        compared
+    }
+
+    /// The ways `flags` search, each with its numbers and pictures, for `pose` on `latest`.
+    async fn compared(
+        &self,
+        compare: &ComparePoses,
+        (latest, pose): (&Revision, &Pose),
+        flags: &[String],
+        ctx: &Context,
+    ) -> Result<CallToolResult> {
         let count = compare.count.unwrap_or(COUNT).clamp(2, 8);
-        // The search runs in the first run, before any step naming some objects (ADR 0458).
-        let flags = recipe.runs()?.swap_remove(0);
         let mut args = vec!["estimate".to_owned(), "--stage-only".to_owned()];
         args.extend(flags.iter().cloned());
         args.push(format!("--orient-choices={count}"));
@@ -128,17 +151,11 @@ impl Server {
             .to_string(),
         )];
         if compare.pictures.unwrap_or(true) {
-            let views = compare.views.unwrap_or_else(|| vec![View::Iso]);
+            let views = compare.views.clone().unwrap_or_else(|| vec![View::Iso]);
             for pick in 1..=most as u64 {
                 let picked = picked_at(&objects, pick);
                 let drawn = self
-                    .drawn_pick(
-                        &flags,
-                        (&latest, pick, &picked),
-                        &views,
-                        compare.size_px,
-                        ctx,
-                    )
+                    .drawn_pick(flags, (latest, pick, &picked), &views, compare.size_px, ctx)
                     .await?;
                 content.extend(drawn);
             }

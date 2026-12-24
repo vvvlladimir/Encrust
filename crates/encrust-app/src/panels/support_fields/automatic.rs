@@ -1,9 +1,7 @@
-use super::{
-    COARSE_STEP, MAX_DENSITY, MAX_OVERHANG_DEG, MIN_DENSITY, MIN_OVERHANG_DEG, degrees, mm, number,
-    was,
-};
+use super::{COARSE_STEP, degrees, mm, number, was};
 use crate::i18n::tr;
 use crate::ui::describe;
+use printer_profiles::ranges::support as limits;
 use printer_profiles::{AUTO_SIZES, AutoProfile, SupportProfile};
 
 /// What the automatic run holds up, how thickly, and how far the profile lifts a model.
@@ -20,7 +18,7 @@ pub(super) fn automatic(
         was(saved, |p| p.z_lift_mm),
         &mut profile.z_lift_mm,
         COARSE_STEP,
-        0.0..=30.0,
+        limits::LIFT,
     );
 }
 
@@ -34,7 +32,7 @@ pub fn held_up(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option<&S
         &tr!("support-overhang"),
         was(saved, |p| p.max_overhang_deg),
         overhang,
-        MIN_OVERHANG_DEG..=MAX_OVERHANG_DEG,
+        limits::OVERHANG_DEG,
     );
     mm(
         ui,
@@ -42,7 +40,7 @@ pub fn held_up(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option<&S
         was(saved, |p| p.contact_spacing_mm),
         &mut profile.contact_spacing_mm,
         COARSE_STEP,
-        0.5..=20.0,
+        limits::CONTACT_SPACING,
     );
     mm(
         ui,
@@ -50,7 +48,7 @@ pub fn held_up(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option<&S
         was(saved, |p| p.steep_contact_spacing_mm),
         &mut profile.steep_contact_spacing_mm,
         COARSE_STEP,
-        0.5..=20.0,
+        limits::CONTACT_SPACING,
     );
     number(
         ui,
@@ -59,7 +57,7 @@ pub fn held_up(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option<&S
         &mut profile.density,
         &tr!("unit-times"),
         COARSE_STEP,
-        MIN_DENSITY..=MAX_DENSITY,
+        limits::DENSITY,
         2,
     );
 }
@@ -72,7 +70,7 @@ pub fn islands(ui: &mut egui::Ui, auto: &mut AutoProfile, shipped: Option<&AutoP
         label: |label| label,
         unit: tr!("unit-mm2"),
         step: COARSE_STEP,
-        max: MAX_ISLAND_MM2,
+        max: *limits::ISLAND_MM2.end(),
         decimals: 1,
     };
     island.show(
@@ -98,7 +96,7 @@ pub fn sizes(
         label: |shape| tr!("support-size-share", shape = shape),
         unit: tr!("unit-mm3"),
         step: LOAD_STEP,
-        max: MAX_LOAD_MM3,
+        max: *limits::SHARE_MM3.end(),
         decimals: 0,
     };
     load.show(
@@ -113,7 +111,7 @@ pub fn sizes(
         label: |shape| tr!("support-size-step", shape = shape),
         unit: tr!("unit-mm3"),
         step: COARSE_STEP,
-        max: MAX_STEP_MM3,
+        max: *limits::STEP_MM3.end(),
         decimals: 1,
     };
     let [least_step, heavier_steps @ ..] = &mut auto.step_volume_mm3;
@@ -139,7 +137,7 @@ pub fn steps(
         label: |shape| tr!("support-step-height", shape = shape),
         unit: tr!("unit-mm"),
         step: COARSE_STEP,
-        max: MAX_STEP_HEIGHT_MM,
+        max: *limits::STEP_HEIGHT.end(),
         decimals: 2,
     };
     height.show(
@@ -176,7 +174,7 @@ pub fn steadying(ui: &mut egui::Ui, auto: &mut AutoProfile, shipped: Option<&Aut
         shipped.map(|auto| auto.steady_spacing_mm),
         &mut auto.steady_spacing_mm,
         COARSE_STEP,
-        0.5..=MAX_STEADY_SPACING_MM,
+        limits::STEADY_SPACING,
     );
     number(
         ui,
@@ -185,7 +183,7 @@ pub fn steadying(ui: &mut egui::Ui, auto: &mut AutoProfile, shipped: Option<&Aut
         &mut auto.steady_area_mm2,
         &tr!("unit-mm2"),
         COARSE_STEP,
-        0.0..=MAX_ISLAND_MM2,
+        limits::ISLAND_MM2,
         1,
     );
 }
@@ -233,18 +231,4 @@ impl Measure {
     }
 }
 
-/// Bounds and step on where an automatic profile moves to a heavier shape: an island as
-/// large as a thumbnail, a part as heavy as a bust, and a shelf as large as a plate.
-pub(super) const MAX_ISLAND_MM2: f32 = 100.0;
-
-pub(super) const MAX_LOAD_MM3: f32 = 100_000.0;
-
-pub(super) const MAX_STEP_MM3: f32 = 1_000.0;
-
-/// How far above a step its neighbourhood may be held: past a model's own tip, nothing.
-pub(super) const MAX_STEP_HEIGHT_MM: f32 = 20.0;
-
 pub(super) const LOAD_STEP: f64 = 10.0;
-
-/// How far apart steadying supports may stand: a plate's width holds only a few.
-const MAX_STEADY_SPACING_MM: f32 = 40.0;

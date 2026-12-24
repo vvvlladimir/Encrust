@@ -76,6 +76,7 @@ body (they are separate bodies that touch); keep in an STL which triangles were 
 - While a project is being saved, a card at the foot of the view says so, and *Saved*
   follows once it is on disk. You keep working meanwhile; a second Save writes once the first
   is on disk, and closing the window, or Save and close, waits for the file to be written.
+- A save cut short, by a full disk or a crash, leaves the project saved before it whole.
 - It reopens instantly, without rebuilding anything, and the command line can slice it
   directly.
 - Opening a project, from the menu, the recent list or by dropping it on the window, over

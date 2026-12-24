@@ -1,7 +1,7 @@
 //! The supports edit as the window carries it out: points stood, then the tool's run, each
 //! through the tool that does it for a hand.
 
-use core_document::{ApplyError, support_near};
+use core_document::{ApplyError, all_near, nearest_on, support_near};
 use core_edit::{AUTO, Edit, ObjectId};
 use core_engine::ShownAt;
 use core_engine::project::Link;
@@ -34,6 +34,13 @@ pub(super) fn start_supports(
     };
     let scene = &mut window.doc.scene;
     let model = scene.get_mut(object).ok_or_else(|| no_object(object))?;
+    let inverse = (model.transform.inverse_matrix())
+        .ok_or_else(|| ApplyError::BadTransform(object).to_string())?;
+    let named_mm = (at_mm.iter().map(|near| (*near, 0.0)))
+        .chain(shown_at.iter().map(|shown| (shown.at_mm, shown.radius_mm)));
+    let stands = (model.transform, inverse);
+    all_near(model.support_surface().1, stands, named_mm, object)
+        .map_err(|error| error.to_string())?;
     let tool = &mut window.tools.supports;
     if *anew {
         model.supports.clear();
@@ -86,9 +93,9 @@ fn stand_points(
     let inverse = (model.transform.inverse_matrix())
         .ok_or_else(|| ApplyError::BadTransform(object).to_string())?;
     for plate in at_mm {
-        let near = inverse.transform_point3(*plate);
-        let closest = (model.support_surface().1.closest(near))
-            .ok_or_else(|| ApplyError::NoSurface(object).to_string())?;
+        let stands = (model.transform, inverse);
+        let closest = nearest_on(model.support_surface().1, stands, *plate, object)
+            .map_err(|error| error.to_string())?;
         let contact = model.transform.to_matrix().transform_point3(closest.point);
         model.supports.add(contact, model.transform, group);
     }

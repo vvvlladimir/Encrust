@@ -20,7 +20,10 @@ left corner as the model prints, after placement and any `--lift` — the frame
 `slicing.fit_drift_mm` is how much wider, mm a side, a hole-and-part fit prints with the run's
 resin (0 while its tolerance is on), the drift `--drain-plugs` takes off the typed gap; `encrust-mcp`
 reads it to write a plug edit's final gap. `slicing.trapped` lists each pocket `trapped_pockets` counts: `at_mm`, a point inside its
-lowest layer where a hole would go, `volume_mm3` and `bounds_mm` `{min, max}`.
+lowest layer where a hole would go, `volume_mm3` and `bounds_mm` `{min, max}`. `slicing.cautions`,
+present only when there are any, says what in the settings no good print comes out of: a printer's
+limit passed, no light, no lift, a retract unlike
+its lift, or an exposure the file's format rounds.
 `supports.contacts_at_mm` lists where each contact touches the model: the points
 `--merge-supports` names supports by. `supports.no_room_at_mm` lists where each contact
 `no_room_for` counts touches the model, and
@@ -60,20 +63,33 @@ they can overlap.
 | 0 | Done |
 | 1 | The run failed |
 | 2 | The arguments were wrong |
-| 3 | `--strict`, and a model has defects or does not fit; nothing is left on disk |
+| 3 | `--strict`, and a model has defects, does not fit or was cut for a joint that fits nowhere; nothing is written |
 | 4 | A batch in which at least one model failed |
 | 130 | Stopped by Ctrl-C |
+| 141 | What read the output went away, as `\| head` does; the run ends there |
 
-`--strict` keeps nothing it would not print: the file or the PNG directory of a run that
-ends in code 3 is taken off the disk again, so the exit code and what is there say the same
-thing. The report still names every defect that led to it.
+A file is written beside the one it is for, as `encrust-*.part`, and takes its name only once
+whole: a run that fails, is stopped, or ends in code 3 under `--strict` leaves what stood
+there as it was. So is
+every other file a run writes, a model, a picture, a recipe or a profile put out by `-o`; a hard link of the old
+file keeps what it held. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files
+are; anything else in it stays. `export` and `--recipe-out` refuse a file the plate is read
+from, and `--project-out` any name but an `.encrust`. The report still names every defect
+`--strict` found. A stack that would cure nothing, its model wholly off the plate, is refused
+with code 1 rather than written, as is one of more than 100 000 layers.
 
-A number typed after a flag may be negative — `--rotate -90,0,0`, `--relief -0.5`,
-`--drain-at -5,0,0` — and `--rotate=-90,0,0` is the same thing.
+A number typed after a flag may be negative — `--rotate -90,0,0`, `--relief -0.5`, `--drain-at
+-5,0,0` — and `--rotate=-90,0,0` is the same thing. `nan` and `inf` are no numbers, nor is
+anything past 100 000 either side of zero, in a flag, a plate file or `--edits`; a flag whose
+setting the window has a field for takes what the field does, and one refused says from what to
+what (ADR 0519). A point that names a place on the model — `--drain-at`, `--label-at`,
+`--support-at`, `--keep-solid`, `--shown-at` — snaps to the surface nearest it, and is refused
+outside the model's box and more than 25 mm from its surface, as is a `--channel` that misses
+the model.
 
 On a terminal `slice` draws a bar over the layers on stderr, and `batch` one over the
 models; `--no-progress`, `--quiet` and `--json` turn it off. The first Ctrl-C stops the run
 between layers, inside the cavity a `--hollow` run is building, between the models of a
-batch and between the pictures of a `render`, and removes the file it was writing; a second
+batch and between the pictures of a `render`, and removes what it was writing; a second
 one exits at once. `inspect`, `info`
 and `profiles` write at most one small file, so one Ctrl-C ends them.

@@ -17,16 +17,16 @@ pub struct KeepClear {
 }
 
 impl KeepClear {
-    /// Points given on the plate as `mesh` stood turned by `seen`, centred over a plate
-    /// `plate_mm` across and on z = 0, taken back into `mesh`'s own frame.
+    /// Points given on the plate as `mesh` stood turned by `seen`, centred on
+    /// `middle_mm` of the plate and on z = 0, taken back into `mesh`'s own frame.
     pub fn seen_turned(
         mesh: &Mesh,
         seen: Quat,
-        plate_mm: Vec2,
+        middle_mm: Vec2,
         at_mm: &[Vec3],
         radius_mm: Scalar,
     ) -> Option<Self> {
-        let (_, offset) = turned_mid_plate(mesh, seen, plate_mm)?;
+        let (_, offset) = turned_mid_plate(mesh, seen, middle_mm)?;
         let back = seen.inverse();
         Some(Self {
             at_mm: at_mm.iter().map(|at| back * (*at - offset)).collect(),
@@ -79,7 +79,7 @@ mod tests {
         let cube = cuboid(Vec3::ZERO, Vec3::splat(10.0));
         let seen = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
         let given = [Vec3::new(55.0, 45.0, 0.0)];
-        let kept = KeepClear::seen_turned(&cube, seen, Vec2::splat(100.0), &given, 1.0)
+        let kept = KeepClear::seen_turned(&cube, seen, Vec2::splat(50.0), &given, 1.0)
             .expect("a cube has bounds");
         let back = kept.at_mm[0];
         assert!(

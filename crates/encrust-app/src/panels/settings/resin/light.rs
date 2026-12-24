@@ -3,9 +3,8 @@
 use super::{COARSE_STEP, FINE_STEP};
 use crate::i18n::tr;
 use crate::settings::ResinDraft;
-use crate::slicing::{MAX_LAYER_HEIGHT_MM, MIN_LAYER_HEIGHT_MM};
 use crate::ui::{Carried, Held, carried_row, hint, limit_verdict, limited_row};
-use printer_profiles::{Limit, MaterialProfile, PrinterLimits, PrinterTuning};
+use printer_profiles::{Limit, MaterialProfile, PrinterLimits, PrinterTuning, ranges};
 
 /// Exposure: how long each layer is lit, and how hard. The exposure is measured at the
 /// layer height above it and follows it, saying so until it is touched.
@@ -43,7 +42,7 @@ pub(super) fn layer_height_row(ui: &mut egui::Ui, resin: &mut ResinDraft, limit:
         &mut layer_height_mm,
         &tr!("unit-mm"),
         FINE_STEP,
-        MIN_LAYER_HEIGHT_MM..=MAX_LAYER_HEIGHT_MM,
+        ranges::LAYER_HEIGHT_MM,
         Some(3),
         Held::layer_height(limit),
     ) {
@@ -66,7 +65,7 @@ pub(super) fn exposure_row(
         &mut values.exposure_s,
         &unit,
         FINE_STEP,
-        limit.range(0.05..=120.0),
+        limit.range(ranges::EXPOSURE_S),
         2,
         was.map(|(exposure_s, _)| exposure_s),
     );
@@ -106,7 +105,7 @@ pub(super) fn bottom_and_power(
             &mut values.bottom_exposure_s,
             &tr!("unit-s"),
             COARSE_STEP,
-            0.05..=600.0,
+            ranges::BOTTOM_EXPOSURE_S,
             Some(2),
             Held::unexplained(&limits.bottom_exposure_s),
         );
@@ -120,7 +119,7 @@ pub(super) fn bottom_and_power(
             &mut values.bottom_layers,
             "",
             1.0,
-            1..=200,
+            1..=*ranges::BLOCK_LAYERS.end(),
             None,
             held,
         );
@@ -140,7 +139,16 @@ pub(super) fn bottom_and_power(
 pub(super) fn transition_row(ui: &mut egui::Ui, values: &mut MaterialProfile, held: Held<'_>) {
     let mut layers = u32::from(values.transition_layers);
     let label = tr!("print-transition-layers");
-    if limited_row(ui, &label, &mut layers, "", 1.0, 0..=200, None, held) {
+    if limited_row(
+        ui,
+        &label,
+        &mut layers,
+        "",
+        1.0,
+        ranges::BLOCK_LAYERS,
+        None,
+        held,
+    ) {
         values.transition_layers = layers as u16;
     }
     if values.transition_layers > 0 {

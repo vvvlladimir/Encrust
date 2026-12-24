@@ -40,7 +40,7 @@ impl InspectCommand {
         if crate::stage::describes_a_project(&self.input) {
             return self.list_objects(global);
         }
-        let chosen = self.profile.resolve()?;
+        let chosen = self.profile.resolve(None)?;
         let started = Instant::now();
         let asked = pipeline::Inspect {
             intersections: self.intersections,

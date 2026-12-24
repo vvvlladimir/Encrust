@@ -66,3 +66,16 @@ fn a_report_that_is_not_json_is_refused() {
         stderr(&output)
     );
 }
+
+#[test]
+fn json_that_reports_no_print_is_refused() {
+    let report = output_file("diagnose-empty.json");
+    fs::write(&report, "{}").expect("a writable file");
+    let output = encrust(&["diagnose", report.to_str().unwrap(), "--symptom", "hole"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("as a check"),
+        "{}",
+        stderr(&output)
+    );
+}

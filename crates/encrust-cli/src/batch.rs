@@ -5,7 +5,6 @@ mod report;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use core_geometry::Scalar;
 use core_pipeline::SlicedFormat;
 use rayon::prelude::*;
 
@@ -145,8 +144,14 @@ fn outputs_for(models: &[PathBuf], batch: &Batch, chosen: &Chosen) -> Result<Vec
     let mut seen = std::collections::HashSet::with_capacity(outputs.len());
     let folded = |named: &Named| named.file.to_string_lossy().to_lowercase();
     if let Some(twice) = outputs.iter().find(|named| !seen.insert(folded(named))) {
+        // Two of one name differ in what follows the dot, `a.stl` and `a.3mf`.
+        let tag = if batch.name.contains("{model}") {
+            "{ext}"
+        } else {
+            "{model}"
+        };
         bail!(
-            "--name {} gives two models the one file {}; put {{model}} in it",
+            "--name {} gives two models the one file {}; put {tag} in it",
             batch.name,
             twice.file.display()
         );
@@ -155,24 +160,19 @@ fn outputs_for(models: &[PathBuf], batch: &Batch, chosen: &Chosen) -> Result<Vec
 }
 
 fn output_for(model: &Path, batch: &Batch, chosen: &Chosen, when: jiff::civil::DateTime) -> Named {
-    let layer_height_mm = batch
-        .job
-        .slicing
-        .layer_height
-        .unwrap_or(chosen.material.layer_height_mm);
-    let (stem, file) = sliced_name(batch.name, model, (chosen, layer_height_mm), when);
+    let (stem, file) = sliced_name(batch.name, model, chosen, when);
     Named {
         file: batch.output.join(file),
         report: batch.output.join(format!("{stem}.json")),
     }
 }
 
-/// The stem `template` makes of `model` sliced for `chosen` at `layer_height_mm`, and its file:
+/// The stem `template` makes of `model` sliced for `chosen`, and its file:
 /// with the printer's extension, or none for a PNG stack, a directory, with no printer.
 pub(crate) fn sliced_name(
     template: &str,
     model: &Path,
-    (chosen, layer_height_mm): (&Chosen, Scalar),
+    chosen: &Chosen,
     when: jiff::civil::DateTime,
 ) -> (String, String) {
     let printer = chosen.printer.as_ref();
@@ -181,7 +181,7 @@ pub(crate) fn sliced_name(
         model_ext: &model.extension().unwrap_or_default().to_string_lossy(),
         printer: printer.map_or("", |printer| &printer.name),
         resin: &chosen.material.name,
-        layer_height_mm,
+        layer_height_mm: chosen.material.layer_height_mm,
         plate: 1,
         when,
     };
@@ -194,6 +194,11 @@ pub(crate) fn sliced_name(
     (stem, file)
 }
 
+/// A file its system keeps out of sight, as the `._part.stl` macOS leaves beside `part.stl`.
+fn is_hidden(path: &Path) -> bool {
+    (path.file_name()).is_some_and(|name| name.to_string_lossy().starts_with('.'))
+}
+
 /// Every model in `input`, sorted by name so two runs over one directory report in the
 /// same order. Subdirectories are not walked: a batch is a folder of parts.
 fn models_in(input: &Path) -> Result<Vec<PathBuf>> {
@@ -201,7 +206,7 @@ fn models_in(input: &Path) -> Result<Vec<PathBuf>> {
         .with_context(|| format!("cannot read {}", input.display()))?
         .filter_map(std::result::Result::ok)
         .map(|entry| entry.path())
-        .filter(|path| path.is_file())
+        .filter(|path| path.is_file() && !is_hidden(path))
         .filter(|path| {
             path.extension()
                 .and_then(|e| e.to_str())

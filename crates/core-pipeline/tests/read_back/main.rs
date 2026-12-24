@@ -271,6 +271,7 @@ fn stated_by(extension: &str) -> PrinterTuning {
             transition_layers: Some(2),
             bottom_retract_speed_mm_min: Some(150.0),
             bottom_light_off_delay_s: Some(0.0),
+            waits: Some(told().waits),
             ..bottom
         },
         "pwmx" => PrinterTuning {
@@ -281,7 +282,16 @@ fn stated_by(extension: &str) -> PrinterTuning {
         // The test printer has no buffer, so the block states it off (ADR 0370).
         "cxdlpv4" => PrinterTuning {
             buffer: Some(Buffer::default()),
-            ..PrinterTuning::default()
+            bottom_light_off_delay_s: Some(0.0),
+            ..rests
+        },
+        // Millimetres and seconds whole, the fraction dropped as its writer drops it.
+        "cxdlp" => PrinterTuning {
+            lift_distance_mm: Some(6.0),
+            retract_distance_mm: Some(6.0),
+            bottom_lift_distance_mm: Some(7.0),
+            bottom_retract_speed_mm_min: None,
+            ..bottom
         },
         // Two bottom layers and a ramp of two fade over five; read back, the firmware's one
         // first layer leaves a ramp of three ending on the same layer.

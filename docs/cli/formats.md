@@ -4,7 +4,8 @@ Part of [the command line](../cli.md).
 
 The output extension picks the format (ADR 0047): `.goo`, `.prz`, `.ctb`, `.cbddlp`, `.photon`,
 `.sl1`, `.sl1s`, `.zip`, `.crmaslice`, `.cxdlp`, `.cxdlpv4`, `.svgx`, `.cws`, `.fdg`, `.phz`, `.photons`, `.cxline`, one of the Anycubic extensions in
-`docs/formats/anycubic.md` or `docs/formats/pwsz.md`, or a name with no extension for a directory of PNGs. A container
+`docs/formats/anycubic.md` or `docs/formats/pwsz.md`, or a name with no extension for a directory of PNGs. Any other
+extension is refused as a slip; a directory whose name holds a dot is typed with a `/` after it. A container
 name is refused without `--printer` or `--profile`: the panel is what the masks are drawn on,
 and a run that cannot write the file it was asked for fails rather than reports success.
 A `.ctb` name is written at the revision the printer profile names: version 5, or the
@@ -29,15 +30,18 @@ than any of its own machines have — a `.cbddlp` above 1440 x 2560 px, an `.svg
 The resin's print settings can be typed for one run over its own numbers, as the window's
 Print settings change the plate in hand (ADR 0459): `--exposure` and `--bottom-exposure`
 seconds, `--bottom-layers` and `--transition-layers`, `--light-off-delay`, `--lift-distance`,
-`--lift-speed` and `--retract-speed`, `--wait-before-lift`, `--wait-after-lift` and
+`--lift-speed`, `--retract-distance` and `--retract-speed`, `--wait-before-lift`, `--wait-after-lift` and
 `--wait-after-retract` (any wait makes the printer rest rather than hold the light off), the
 bottom layers' own `--bottom-wait-before-lift`, `--bottom-wait-after-lift` and
 `--bottom-wait-after-retract` (ADR 0479), and
-`--light-power` and `--bottom-light-power`, 0 to 255. A resin must still be named.
+`--light-power` and `--bottom-light-power`, 0 to 255. A resin must still be named. Each number is
+written as typed, whatever the layer height, over the resin's table for the printer; the plate
+comes down as far as `--lift-distance` lifts it unless told otherwise, and a setting the printer
+holds itself is refused (ADR 0517).
 
-An `.sl1` states one exposure and one layer height for the whole stack, so `--exposure-at`
-and `--adaptive` are refused rather than flattened under an `.sl1` name (ADR 0148). A `.zip`
-is the other archive and carries both, because every number it states is per layer in its
+An `.sl1`, `.cxdlp`, `.cxline` or `.svgx` states one exposure and one layer height for the
+whole stack, so `--exposure-at` and `--adaptive` are refused, by `estimate` as by `slice`,
+rather than flattened under its name (ADR 0148). A `.cxdlpv4` carries both. A `.zip` is the other archive and carries both, because every number it states is per layer in its
 `run.gcode` (ADR 0167).
 
 `info` opens any of those containers, whoever wrote it, prints what the file states, and

@@ -1,6 +1,12 @@
+use std::path::Path;
+
 use core_geometry::{Heightmap, Mesh, Scalar, UvMap};
 
 use crate::MeshIoError;
+
+/// The farthest from zero a vertex may lie, mm: 10 km, past which an `f32` no longer holds a
+/// millimetre and a weld cell no longer fits its index.
+const FARTHEST_MM: Scalar = 1.0e7;
 
 /// Everything a loader read out of one file.
 ///
@@ -24,6 +30,26 @@ impl Loaded {
             mesh,
             uvs: None,
             textures: Vec::new(),
+        }
+    }
+
+    /// Itself, refused as a malformed `format` file at `path` where a vertex is no point: `nan`,
+    /// an infinity, or past any size a model has.
+    pub(crate) fn of_points(self, path: &Path, format: &'static str) -> Result<Self, MeshIoError> {
+        let astray = |coordinate: &Scalar| !(-FARTHEST_MM..=FARTHEST_MM).contains(coordinate);
+        let vertices = &self.mesh.vertices;
+        let found = (vertices.iter()).position(|vertex| vertex.to_array().iter().any(astray));
+        match found {
+            None => Ok(self),
+            Some(at) => Err(MeshIoError::Malformed {
+                path: path.to_owned(),
+                format,
+                reason: format!(
+                    "vertex {} lies at {}, which is no place",
+                    at + 1,
+                    vertices[at]
+                ),
+            }),
         }
     }
 }

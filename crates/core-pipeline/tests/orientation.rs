@@ -237,6 +237,7 @@ fn a_conversion_lays_the_plate_out_as_the_new_container_does() {
             format: SlicedFormat::Photons,
             name: "orientation",
             printer: &printer,
+            cut_for: None,
             material: &resin,
             created_unix_s: 0,
         },
@@ -249,6 +250,35 @@ fn a_conversion_lays_the_plate_out_as_the_new_container_does() {
         lit_box_of(converted.into_inner(), "mirrored.photons"),
         ROWS_FROM_FAR_EDGE,
         "the X mirror comes out, as a .photons cut for this machine has it"
+    );
+}
+
+#[test]
+fn a_file_cut_for_a_machine_of_another_mirror_is_laid_out_for_the_new_one() {
+    let (lcd, plain) = (printer("lcd-mirror"), printer("normal"));
+    let goo = written(plain.clone(), SlicedFormat::Goo);
+    let mut source = open(Path::new("plain.goo"), Cursor::new(goo)).expect("reads back");
+    let resin = MaterialProfile::default();
+    let mut converted = Cursor::new(Vec::new());
+    convert_to(
+        &mut source,
+        &Converting {
+            format: SlicedFormat::Goo,
+            name: "orientation",
+            printer: &lcd,
+            cut_for: Some(&plain),
+            material: &resin,
+            created_unix_s: 0,
+        },
+        &mut converted,
+        &mut (),
+    )
+    .expect("the file converts")
+    .expect("nothing cancelled the run");
+    assert_eq!(
+        lit_box_of(converted.into_inner(), "converted.goo"),
+        lit_box(lcd, SlicedFormat::Goo, "sliced.goo"),
+        "it lies as the same slab sliced for that machine"
     );
 }
 

@@ -5,6 +5,7 @@
 use anyhow::{Result, bail};
 use serde_json::{Value, json};
 
+use super::joints::UNJOINED;
 use super::reply::Reply;
 use super::{Context, Server};
 use crate::jobs::Revision;
@@ -29,6 +30,9 @@ impl Server {
         if laid.send && laid.output.is_none() {
             bail!("name the output to send; a plate is sent as the file written for it");
         }
+        if laid.start && !laid.send {
+            bail!("`start` starts what `send` sent: set both, or neither");
+        }
         let revisions = (laid.jobs.iter())
             .map(|job| self.jobs.open(job, None))
             .collect::<Result<Vec<Revision>>>()?;
@@ -37,6 +41,12 @@ impl Server {
             .all(|revision| revision.recipe.names_a_machine())
         {
             bail!("{UNNAMED_MACHINE}");
+        }
+        if laid.output.is_some()
+            && !laid.accept_defects
+            && let Some(plain) = (revisions.iter()).find(|revision| self.keeps_unjoined(revision))
+        {
+            bail!("job {}: {UNJOINED}", plain.job);
         }
         let first = &revisions[0].recipe;
         let one_machine = (revisions.iter())

@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use printer_profiles::{Kind, ProfileError, ProfileStore};
+use printer_profiles::{KeptProfile, Kind, ProfileError, ProfileStore};
 
 const PREFIX: &str = "encrust.profiles/";
 
@@ -17,7 +17,7 @@ impl ProfileStore for PageProfiles {
         PathBuf::from(format!("{}/{id}.toml", kind.dir()))
     }
 
-    fn read_all(&self, kind: Kind) -> Result<Vec<(String, PathBuf, String)>, ProfileError> {
+    fn read_all(&self, kind: Kind) -> Result<Vec<KeptProfile>, ProfileError> {
         let Some(storage) = storage() else {
             return Ok(Vec::new());
         };
@@ -35,7 +35,11 @@ impl ProfileStore for PageProfiles {
                 continue;
             };
             if let Some(toml) = storage.get_item(&key).ok().flatten() {
-                read.push((id.to_owned(), self.path_of(kind, id), toml));
+                read.push(KeptProfile {
+                    id: id.to_owned(),
+                    path: self.path_of(kind, id),
+                    toml: Ok(toml),
+                });
             }
         }
         Ok(read)

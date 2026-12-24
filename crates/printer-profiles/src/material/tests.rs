@@ -113,11 +113,46 @@ retract_speed_mm_min = 150.0
     .unwrap_err();
     assert!(matches!(
         err,
-        ProfileError::NonPositive {
+        ProfileError::OutOfRange {
             field: "exposure_s",
             ..
         }
     ));
+}
+
+#[test]
+fn a_number_that_is_not_finite_is_rejected() {
+    let loaded = |resin: &MaterialProfile| {
+        let text = toml::to_string(resin).expect("serialises");
+        MaterialProfile::from_toml_str(&text, path()).expect_err("rejected")
+    };
+    for value in [f32::NAN, f32::INFINITY] {
+        let error = loaded(&MaterialProfile {
+            exposure_s: value,
+            ..MaterialProfile::default()
+        });
+        assert!(matches!(
+            error,
+            ProfileError::OutOfRange {
+                field: "exposure_s",
+                ..
+            }
+        ));
+        let error = loaded(&MaterialProfile {
+            waits: Waits {
+                after_lift_s: value,
+                ..Waits::default()
+            },
+            ..MaterialProfile::default()
+        });
+        assert!(matches!(
+            error,
+            ProfileError::OutOfRange {
+                field: "waits.after_lift_s",
+                ..
+            }
+        ));
+    }
 }
 
 #[test]
@@ -133,7 +168,7 @@ fn a_negative_rest_is_rejected() {
     let error = MaterialProfile::from_toml_str(&text, path()).expect_err("rejected");
     assert!(matches!(
         error,
-        ProfileError::Negative {
+        ProfileError::OutOfRange {
             field: "waits.after_lift_s",
             ..
         }
@@ -347,10 +382,8 @@ fn a_zero_in_a_tuning_is_rejected_and_names_its_printer() {
     let err = MaterialProfile::from_toml_str(&broken, path()).unwrap_err();
     assert!(matches!(
         err,
-        ProfileError::NonPositiveTuning {
-            field: "exposure_s",
-            ..
-        }
+        ProfileError::Tuning { source, .. }
+            if matches!(*source, ProfileError::OutOfRange { field: "exposure_s", .. })
     ));
 }
 
@@ -379,4 +412,74 @@ fn a_bottom_layer_comes_down_as_far_as_both_lifts_went_up() {
         peel.retract_mm,
         peel.second_retract_mm
     );
+}
+
+#[test]
+fn a_lift_typed_brings_the_plate_back_as_far_as_both_stages_took_it() {
+    let mut resin = MaterialProfile {
+        second_stage: SecondStage {
+            lift_distance_mm: 3.0,
+            retract_distance_mm: 1.0,
+            ..SecondStage::default()
+        },
+        ..MaterialProfile::default()
+    };
+    resin.lift_by(5.0);
+    assert!(
+        (resin.retract_distance_mm - 7.0).abs() < 1e-5,
+        "5 + 3 mm up, so 7 + 1 mm down, not {}",
+        resin.retract_distance_mm
+    );
+}
+
+#[test]
+fn a_file_is_held_to_the_ranges_its_flags_take() {
+    let refused = |field: &'static str, edit: fn(&mut MaterialProfile)| {
+        let mut resin = MaterialProfile::default();
+        edit(&mut resin);
+        let text = toml::to_string(&resin).expect("serialises");
+        let error = MaterialProfile::from_toml_str(&text, path()).expect_err("rejected");
+        assert!(
+            matches!(error, ProfileError::OutOfRange { field: named, .. } if named == field),
+            "{field}: {error}"
+        );
+    };
+    refused("exposure_s", |resin| resin.exposure_s = 5000.0);
+    refused("exposure_s", |resin| resin.exposure_s = 1e30);
+    refused("lift_distance_mm", |resin| resin.lift_distance_mm = 1e30);
+    refused("bottom_layers", |resin| resin.bottom_layers = 201);
+    refused("second_stage.lift_distance_mm", |resin| {
+        resin.second_stage.lift_distance_mm = 101.0;
+    });
+    refused("compensation.shrink_x_pct", |resin| {
+        resin.compensation.shrink_x_pct = 1e30;
+    });
+    let price = MaterialProfile {
+        details: ResinDetails {
+            price: -1.0,
+            ..ResinDetails::default()
+        },
+        ..MaterialProfile::default()
+    };
+    let text = toml::to_string(&price).expect("serialises");
+    let error = MaterialProfile::from_toml_str(&text, path()).expect_err("rejected");
+    assert!(matches!(
+        error,
+        ProfileError::OutOfRange {
+            field: "details.price",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_key_no_resin_has_is_refused_wherever_it_stands() {
+    let good = toml::to_string(&MaterialProfile::default()).expect("serialises");
+    let top = format!("exposure = 2.0\n{good}");
+    let waits = good.replace("[waits]", "[waits]\nbefore_lift = 2.0");
+    let details = good.replace("[details]", "[details]\ncolour = 2.0");
+    for odd in [top, waits, details] {
+        let error = MaterialProfile::from_toml_str(&odd, path()).expect_err("a slip");
+        assert!(matches!(error, ProfileError::Parse { .. }), "{error}");
+    }
 }

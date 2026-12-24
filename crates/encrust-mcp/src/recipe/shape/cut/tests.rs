@@ -267,3 +267,23 @@ fn a_position_with_no_direction_or_no_plane_at_all_still_reaches_the_command_lin
         "a cut naming no plane"
     );
 }
+
+#[test]
+fn a_cut_that_names_no_one_plane_is_refused() {
+    let checked = |fields: serde_json::Value| {
+        let cut: Cut = serde_json::from_value(fields).expect("a cut reads");
+        cut.check().is_ok()
+    };
+    let through = serde_json::json!([[0, 0, 0], [1, 0, 0], [0, 1, 0]]);
+    assert!(checked(serde_json::json!({"axis": "z", "at_mm": 10})));
+    assert!(checked(
+        serde_json::json!({"normal": [1, 0, 1], "at_mm": 10})
+    ));
+    assert!(checked(serde_json::json!({"through_mm": through})));
+    assert!(!checked(serde_json::json!({"at_mm": 10})), "no direction");
+    assert!(!checked(serde_json::json!({"axis": "z"})), "no position");
+    let both = serde_json::json!({"axis": "z", "normal": [1, 0, 1], "at_mm": 10});
+    assert!(!checked(both), "two directions");
+    let twice = serde_json::json!({"axis": "z", "at_mm": 10, "through_mm": through});
+    assert!(!checked(twice), "two planes");
+}

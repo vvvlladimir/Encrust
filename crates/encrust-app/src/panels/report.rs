@@ -196,7 +196,7 @@ fn save(text: &str, _status: &mut Status) {
     crate::dialogs::show(
         move || dialog.save_file(),
         move |window, path| {
-            let written = std::fs::write(&path, text)
+            let written = core_pipeline::replace_with(&path, &text)
                 .with_context(|| tr!("report-cannot-write", path = path.display().to_string()));
             let _ = window.machine.status.report(
                 &tr!("status-saved", name = path.display().to_string()),

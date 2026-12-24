@@ -85,3 +85,26 @@ fn a_point_off_the_number_line_is_refused_as_not_a_number() {
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(said.contains("not a number"), "{said}");
 }
+
+#[test]
+fn a_joint_no_piece_shows_room_for_fails_a_strict_cut_with_3() {
+    let boxes = [([0.0; 3], [20.0; 3]), ([8.0, 0.0, 0.0], [30.0, 20.0, 20.0])];
+    let model = write_boxes_stl("strict-joint", &boxes);
+    let (panel, resin) = (whole_panel(), test_resin());
+    let output = estimate(&[
+        model.to_str().unwrap(),
+        "--profile",
+        panel.to_str().unwrap(),
+        "--material",
+        resin.to_str().unwrap(),
+        "--cut",
+        "x:43.6",
+        "--joint",
+        "pins",
+        "--arrange",
+        "--strict",
+    ]);
+    let said = [stdout(&output), stderr(&output)].concat();
+    assert!(said.contains("left plain"), "{said}");
+    assert_eq!(output.status.code(), Some(3), "{said}");
+}

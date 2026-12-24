@@ -178,3 +178,19 @@ fn a_format_survives_the_round_trip_through_a_profile() {
         assert_eq!(SlicedFormat::from(family), format);
     }
 }
+
+#[test]
+fn a_file_counting_in_tenths_says_which_exposure_it_rounds() {
+    let rounded = SlicedFormat::Cxdlp(CxdlpVersion::V3).rounded_exposures((3.25, 30.0));
+    let [normal] = rounded.as_slice() else {
+        panic!("the normal one alone is rounded, got {rounded:?}");
+    };
+    assert!(!normal.bottom);
+    assert!((normal.asked_s - 3.25).abs() < 1e-6, "3.25 s asked");
+    assert!(
+        (normal.stated_s - 3.3).abs() < 1e-3,
+        "3.3 s stated, got {}",
+        normal.stated_s
+    );
+    assert!(SlicedFormat::Goo.rounded_exposures((3.25, 30.0)).is_empty());
+}

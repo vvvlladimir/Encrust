@@ -1,7 +1,7 @@
 use core_raster::RasterSettings;
 use core_slicer::LayerPlan;
 use core_thumbnail::Thumbnail;
-use printer_profiles::{LimitBreach, MaterialProfile, PrinterProfile};
+use printer_profiles::{LimitBreach, MaterialProfile, PrintFault, PrinterProfile};
 
 use crate::timestamp::format_utc;
 use crate::{ExposurePlan, exposure_for_mm};
@@ -84,22 +84,19 @@ impl PrintJob {
         self.plan.is_uniform()
     }
 
-    /// Exposure of layer `index`, seconds: the resin's, unless a band of height covers it.
-    ///
-    /// The bottom block and its transition keep the resin's ramp whatever the bands say;
-    /// see `docs/decisions/0090-exposure-is-banded-by-height.md`.
+    /// Exposure of layer `index`, seconds: the resin's, or its band's of height (ADR 0090); the
+    /// bottom block and its transition ramp to the header's whatever the bands say (ADR 0142).
     pub fn exposure_of_layer_s(&self, index: u32) -> f32 {
         let material = &self.material;
-        let base = material.exposure_of_layer_s(index);
         // The bottom block is exposed for adhesion to the plate rather than for curing
         // through, so a thin bottom layer keeps the resin's own long exposure.
         if index < material.bottom_layers + u32::from(material.transition_layers) {
-            return base;
+            return material.exposure_towards_s(index, self.header_exposure_s());
         }
         let banded = self
             .exposure
             .exposure_at_s(self.layer_z_mm(index))
-            .unwrap_or(base);
+            .unwrap_or(material.exposure_s);
         self.for_thickness(banded, self.layer_height_mm(index))
     }
 
@@ -140,6 +137,11 @@ impl PrintJob {
             ..self.material.clone()
         };
         self.printer.limits.breaches(&printed)
+    }
+
+    /// What the job's settings would have the printer do that no good print comes out of.
+    pub fn print_faults(&self) -> Vec<PrintFault> {
+        self.material.faults_on(&self.printer)
     }
 
     /// When the file was made as `YYYY-MM-DD hh:mm:ss` in UTC.

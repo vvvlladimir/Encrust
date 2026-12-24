@@ -1037,3 +1037,18 @@ fn a_printer_named_alone_takes_the_first_resin_set_up_on_it_as_the_window_does()
         "grey is not set up on the Mars"
     );
 }
+
+#[test]
+fn a_plate_files_numbers_are_held_as_the_flags_hold_theirs() {
+    for (name, key) in [
+        ("wall_mm", "hollow = { wall_mm = 1e30 }"),
+        ("rotate", "rotate = [nan, 0, 0]"),
+    ] {
+        let body = format!("[[model]]\npath = \"CUBE\"\n{key}\n");
+        let plate = plate_file(&format!("held-{name}"), &body);
+        let output = estimate(&[plate.to_str().unwrap()]);
+        assert_eq!(output.status.code(), Some(1), "{}", stdout(&output));
+        let said = stderr(&output);
+        assert!(said.contains(&format!("`{name}`")), "{said}");
+    }
+}

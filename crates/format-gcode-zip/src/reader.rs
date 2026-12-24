@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use core_format::{
     FormatError, LayerEntry, OpenFile, PrinterTuning, ReadSeek, SlicedFile, SlicedFileReader,
     decode_grey, layer_in_range, panel_in_range, png_shape, read_entry, read_png_preview,
-    stated_distance_mm, stated_pwm, stated_speed_mm_min, stated_wait_s,
+    stated_distance_mm, stated_pwm, stated_rests_by_block, stated_speed_mm_min, stated_wait_s,
 };
 use core_raster::Run;
 use zip::ZipArchive;
@@ -93,7 +93,11 @@ impl SlicedFileReader for GcodeZipReader {
                 print_time_s: number("estimatedPrintTime").map(|seconds| seconds as u32),
                 volume_mm3: number("volume").map(|ml| ml * 1000.0),
                 grey_steps: 256,
-                stated: with_lit_power(&stated(number), &blocks, bottom_layers),
+                stated: with_rests(
+                    with_lit_power(&stated(number), &blocks, bottom_layers),
+                    &blocks,
+                    bottom_layers,
+                ),
                 layers: entries,
                 preview,
             },
@@ -137,6 +141,23 @@ fn with_lit_power(stated: &PrinterTuning, blocks: &[Block], bottom_layers: u32) 
     }
 }
 
+/// `stated` with the rests the bottom block's first layer and the first past it dwell for.
+fn with_rests(stated: PrinterTuning, blocks: &[Block], bottom_layers: u32) -> PrinterTuning {
+    let past_bottom = (bottom_layers as usize).min(blocks.len().saturating_sub(1));
+    let (Some(bottom), Some(normal)) = (blocks.first(), blocks.get(past_bottom)) else {
+        return stated;
+    };
+    let light_off_s = stated.light_off_delay_s.unwrap_or_default();
+    let bottom_light_off_s = stated.bottom_light_off_delay_s.unwrap_or(light_off_s);
+    PrinterTuning {
+        waits: stated_rests_by_block(
+            bottom.dwells.rests_s(bottom_light_off_s),
+            normal.dwells.rests_s(light_off_s),
+        ),
+        ..stated
+    }
+}
+
 /// Whether an archive is one of these, which is the presence of the program it runs.
 ///
 /// Both archive containers we read start `PK`, so a file renamed on the way out of another
@@ -151,6 +172,44 @@ struct Block {
     exposure_s: f32,
     /// The power the light comes on at, 0–255.
     power: Option<f32>,
+    dwells: Dwells,
+}
+
+/// What a layer's block waits for before its light comes on, by the plate's moves so far.
+#[derive(Default)]
+struct Dwells {
+    moves: u32,
+    before_lift_s: f32,
+    after_lift_s: f32,
+    /// After the plate is back down: a rest, the light-off delay, or both.
+    before_light_s: f32,
+}
+
+impl Dwells {
+    fn wait(&mut self, seconds: f32) {
+        match self.moves {
+            0 => self.before_lift_s += seconds,
+            1 => self.after_lift_s += seconds,
+            _ => self.before_light_s += seconds,
+        }
+    }
+
+    /// The rests before lift, after lift and after retract; the last dwell is the header's
+    /// light-off delay up to that delay's length.
+    fn rests_s(&self, light_off_s: f32) -> [f32; 3] {
+        // A plate that only steps up has no lift to rest around.
+        let [before_lift_s, after_lift_s, before_light_s] = match self.moves {
+            0 | 1 => [0.0, 0.0, self.before_lift_s + self.after_lift_s],
+            _ => [self.before_lift_s, self.after_lift_s, self.before_light_s],
+        };
+        // A dwell is whole milliseconds, so less than one is no rest.
+        let after_retract_s = Some(before_light_s - light_off_s).filter(|rest| *rest > 1e-3);
+        [
+            before_lift_s,
+            after_lift_s,
+            after_retract_s.unwrap_or_default(),
+        ]
+    }
 }
 
 /// The program split into its header keys, what wrote it, and one record per layer block.
@@ -169,6 +228,7 @@ fn parse(program: &str) -> (BTreeMap<String, String>, Option<String>, Vec<Block>
                 z_mm: 0.0,
                 exposure_s: 0.0,
                 power: None,
+                dwells: Dwells::default(),
             });
         } else if let Some(z) = line
             .strip_prefix(";PositionZ:")
@@ -191,14 +251,17 @@ fn parse(program: &str) -> (BTreeMap<String, String>, Option<String>, Vec<Block>
             if let Some(block) = blocks.last_mut().filter(|block| block.power.is_none()) {
                 block.power = power;
             }
-        } else if let Some(ms) = lit
-            .then(|| command(line, "G4 P").and_then(|ms| ms.parse::<f32>().ok()))
-            .flatten()
-        {
-            if let Some(block) = blocks.last_mut() {
-                block.exposure_s = ms / 1000.0;
+        } else if let Some(block) = blocks.last_mut() {
+            let ms = command(line, "G4 P").and_then(|ms| ms.parse::<f32>().ok());
+            match ms.map(|ms| ms / 1000.0) {
+                Some(seconds) if lit => {
+                    block.exposure_s = seconds;
+                    lit = false;
+                }
+                Some(seconds) if block.power.is_none() => block.dwells.wait(seconds),
+                None if line.starts_with("G0 Z") => block.dwells.moves += 1,
+                _ => {}
             }
-            lit = false;
         }
     }
     (settings, slicer, blocks)

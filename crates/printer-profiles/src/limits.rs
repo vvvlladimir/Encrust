@@ -271,7 +271,7 @@ impl SecondStageLimits {
             .fields()
             .into_iter()
             .zip(limits)
-            .map(|((field, value), limit)| (field, limit, value))
+            .map(|((field, value, _), limit)| (field, limit, value))
     }
 }
 

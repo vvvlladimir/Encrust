@@ -6,7 +6,9 @@
 use std::sync::Arc;
 
 use core_geometry::{Bvh, Transform, Vec3, cuboid, cylinder, diagnose, signed_volume};
-use core_text::{Font, Frame, LabelSettings, Shape, TextError, label, outline, prism};
+use core_text::{
+    Font, Frame, LabelSettings, MOST_CHARACTERS, Shape, TextError, label, outline, prism,
+};
 
 fn plex() -> Font {
     let path = concat!(
@@ -104,6 +106,17 @@ fn a_character_the_font_lacks_is_named() {
 #[test]
 fn spaces_alone_are_nothing_to_write() {
     assert_eq!(outline(&plex(), "   ", 10.0), Err(TextError::Blank));
+}
+
+#[test]
+fn a_text_longer_than_a_label_is_refused() {
+    let longest = "A".repeat(MOST_CHARACTERS);
+    assert!(outline(&plex(), &longest, 10.0).is_ok());
+    let longer = longest + "A";
+    assert!(matches!(
+        outline(&plex(), &longer, 10.0),
+        Err(TextError::TooLong { .. })
+    ));
 }
 
 #[test]

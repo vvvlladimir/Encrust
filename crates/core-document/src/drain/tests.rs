@@ -552,3 +552,17 @@ fn a_channel_of_one_point_cannot_be_drilled() {
 }
 
 mod kept_plugs;
+
+#[test]
+fn a_channel_beside_the_model_misses_it() {
+    let mut document = Document::from_project(cube());
+    let beside = Edit::Channel {
+        object: CUBE,
+        points_mm: vec![Vec3::new(15.0, 5.0, 2.0), Vec3::new(15.0, 5.0, 8.0)],
+        diameter_mm: 2.0,
+    };
+    assert!(matches!(
+        apply(&mut document, &beside, Cancel::never()),
+        Err(crate::ApplyError::ChannelMissed(CUBE))
+    ));
+}

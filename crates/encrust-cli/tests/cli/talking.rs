@@ -219,3 +219,32 @@ fn pausing_a_printer_that_prints_nothing_says_so() {
         stderr(&output)
     );
 }
+
+#[test]
+fn a_reader_that_goes_away_ends_the_run_without_a_word() {
+    let (reader, writer) = std::io::pipe().expect("a pipe opens");
+    drop(reader);
+    let output = Command::new(env!("CARGO_BIN_EXE_encrust"))
+        .args(["profiles", "list"])
+        .stdout(writer)
+        .output()
+        .expect("the encrust binary runs");
+    assert_eq!(output.status.code(), Some(141), "{}", stderr(&output));
+    assert_eq!(stderr(&output), "", "no panic is told of");
+}
+
+#[test]
+fn an_error_names_an_object_by_its_number_and_a_read_as_a_read() {
+    let path = write_box_stl("error-words", 10.0, 12, 0);
+    let output = estimate(&[path.to_str().unwrap(), "--standard-machine", "--scale", "0"]);
+    let said = stderr(&output);
+    assert!(said.contains("object 1 "), "{said}");
+    assert!(!said.contains("ObjectId"), "{said}");
+
+    let folder = std::env::temp_dir().join("encrust-cli-out-a-folder.goo");
+    fs::create_dir_all(&folder).expect("a temp folder is made");
+    let output = encrust(&["info", folder.to_str().unwrap()]);
+    let said = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{said}");
+    assert!(!said.contains("cannot write"), "{said}");
+}

@@ -83,6 +83,11 @@ impl Bvh {
         self.nodes.is_empty()
     }
 
+    /// The box around every face, `None` with no face.
+    pub fn bounds(&self) -> Option<Aabb> {
+        self.nodes.first().map(|root| root.bounds)
+    }
+
     /// Nearest face that `ray` hits, in the space of the mesh the hierarchy was built from.
     pub fn raycast(&self, ray: &Ray) -> Option<RayHit> {
         self.raycast_within(ray, Scalar::INFINITY)

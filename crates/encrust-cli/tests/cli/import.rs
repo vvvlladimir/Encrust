@@ -352,7 +352,7 @@ fn the_relief_reading_and_holding_flags_reach_the_press() {
     let refused = with("95");
     assert_eq!(
         refused.status.code(),
-        Some(1),
+        Some(2),
         "a face cannot be past level: {}",
         stderr(&refused)
     );

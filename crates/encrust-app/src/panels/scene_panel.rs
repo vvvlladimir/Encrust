@@ -4,6 +4,7 @@ use marks::{import_mark, meeting_mark, trouble};
 
 use egui::{Sense, vec2};
 
+use core_edit::ranges;
 use core_engine::project::PieceRole;
 
 use crate::arrange::{copies_of, lay_out_array};
@@ -20,9 +21,6 @@ use crate::ui::{
     inline_button, menu_row, menu_sub, secondary_button, small_icon_button, theme, tone,
 };
 use crate::ui::{ModelRow, model_row, name_line};
-
-/// More copies than this in one go is a slip of the mouse, not an intention.
-const ARRAY_MAX: u32 = 20;
 
 /// The models card at the right of the stage: which plate, what stands on it, what can be
 /// done to it. Scrolls past `max_h` points; see `docs/decisions/0221`.
@@ -176,8 +174,15 @@ fn array(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
             ui.set_width(POPUP_W);
             let array = &mut window.tools.array;
             let (columns, rows) = (tr!("models-columns"), tr!("models-rows"));
-            count_row(ui, &columns, &mut array.columns, "", 0.05, 1..=ARRAY_MAX);
-            count_row(ui, &rows, &mut array.rows, "", 0.05, 1..=ARRAY_MAX);
+            count_row(
+                ui,
+                &columns,
+                &mut array.columns,
+                "",
+                0.05,
+                ranges::ARRAY_SIDE,
+            );
+            count_row(ui, &rows, &mut array.rows, "", 0.05, ranges::ARRAY_SIDE);
             ui.add_space(theme::NOTE_GAP);
             if secondary_button(ui, icon::ARRAY, &tr!("models-lay-out")).clicked()
                 && let Some(id) = picked.first()

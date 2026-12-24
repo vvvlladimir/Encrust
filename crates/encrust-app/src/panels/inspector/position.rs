@@ -28,9 +28,6 @@ const TURN_DEG: f32 = 45.0;
 /// picked nor sliced.
 const MIN_SCALE: f32 = 1e-3;
 
-/// The highest a model may be lifted off the plate by typing, millimetres.
-pub(super) const MAX_LIFT_MM: f32 = 100.0;
-
 /// Position and angle take any value.
 const ANY: std::ops::RangeInclusive<f32> = f32::MIN..=f32::MAX;
 /// What a screen reader calls each axis's boxes.

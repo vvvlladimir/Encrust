@@ -10,14 +10,14 @@ use std::io::Cursor;
 use std::path::Path;
 
 use core_format::{
-    ExposurePlan, LayerPlan, LayerSink, OpenFile, PrintJob, SlicedFileReader, SlicedFileWriter,
-    Thumbnail,
+    ExposurePlan, ExposureRange, FormatError, LayerPlan, LayerSink, OpenFile, PrintJob,
+    SlicedFileReader, SlicedFileWriter, Thumbnail,
 };
 use core_raster::{Grey, LayerMask, LayerRuns, PixelPitch, RasterSettings, Shading};
 use format_creality::{
     CxdlpReader, CxdlpSink, CxdlpV4Reader, CxdlpV4Sink, CxdlpV4Writer, CxdlpWriter, WholeImageRuns,
 };
-use printer_profiles::{Buffer, MaterialProfile, PrinterProfile};
+use printer_profiles::{Buffer, MaterialProfile, PrinterProfile, WaitMode, Waits};
 
 const WIDTH_PX: u32 = 24;
 const HEIGHT_PX: u32 = 12;
@@ -344,6 +344,49 @@ fn a_version_four_file_states_the_resins_buffer_over_the_machines() {
 }
 
 #[test]
+fn a_version_four_file_gives_back_the_resins_motion_rests_and_light() {
+    let mut job = job(4);
+    job.material = MaterialProfile {
+        lift_distance_mm: 7.0,
+        lift_speed_mm_min: 77.0,
+        retract_distance_mm: 6.0,
+        retract_speed_mm_min: 155.0,
+        bottom_lift_distance_mm: 9.0,
+        bottom_lift_speed_mm_min: 44.0,
+        bottom_retract_speed_mm_min: 133.0,
+        light_pwm: 200,
+        bottom_light_pwm: 230,
+        light_off_delay_s: 0.0,
+        bottom_light_off_delay_s: Some(0.0),
+        buffer: Some(Buffer::default()),
+        ..job.material
+    };
+    job.material.second_stage.lift_distance_mm = 2.0;
+    job.material.second_stage.lift_speed_mm_min = 180.0;
+    job.material.second_stage.retract_distance_mm = 3.0;
+    job.material.second_stage.retract_speed_mm_min = 90.0;
+    job.material.waits = Waits {
+        mode: WaitMode::Rest,
+        before_lift_s: 0.5,
+        after_lift_s: 1.0,
+        after_retract_s: 1.5,
+        bottom: None,
+    };
+    let bytes = write_v4(&job, &vec![layer(); 4], 1.0);
+
+    let opened = CxdlpV4Reader
+        .open(Cursor::new(&bytes))
+        .expect("our own file opens");
+    let read = opened.facts().resin("read back");
+
+    let expected = MaterialProfile {
+        name: "read back".to_owned(),
+        ..job.material
+    };
+    assert_eq!(read, expected, "every setting the file has a place for");
+}
+
+#[test]
 fn a_buffer_switched_off_is_written_as_nothing_at_all() {
     let off = Buffer {
         enabled: false,
@@ -425,4 +468,22 @@ fn a_cl_103_layer_is_one_stream_of_runs_across_its_rows() {
     let runs = opened.layer(0).expect("the layer reads back");
     assert_eq!(runs.len(), 1);
     assert_eq!((runs[0].length, runs[0].value), (WIDTH_PX * HEIGHT_PX, 255));
+}
+
+#[test]
+fn a_stack_whose_exposure_varies_is_refused() {
+    let mut job = job(3);
+    job.exposure = ExposurePlan::new(vec![ExposureRange::new(0.0, 1.0, 3.0)]);
+    let mut file = Cursor::new(Vec::new());
+    let refused = CxdlpWriter.begin(&job, &mut file).err();
+    assert!(
+        matches!(
+            refused,
+            Some(FormatError::FixedForWholeStack {
+                field: "exposure",
+                ..
+            })
+        ),
+        "{refused:?}"
+    );
 }

@@ -1,8 +1,8 @@
 //! Each edit started through the tool that carries it out for a hand.
 
 use core_document::{
-    ApplyError, CutAsked, LabelAsked, MendAsked, ReliefAsked, blockers_along, mirrored, moved,
-    part_settings, repair_settings, sized_to, turned_to,
+    ApplyError, CutAsked, LabelAsked, MendAsked, ReliefAsked, blockers_along, keeping_lift,
+    mirrored, moved, part_settings, repair_settings, sized_to, turned_to,
 };
 use core_edit::{Edit, ObjectId, Op};
 use core_engine::project::HollowState;
@@ -329,11 +329,13 @@ fn start_placing(window: &mut Window, edit: &Edit) -> Result<Option<ObjectId>, S
         }
         Edit::Rotate { object, degrees } => place(window, object, |transform, mesh| {
             Ok(turned_to(transform, mesh, degrees))
-        }),
+        })
+        .and_then(|_| keep_lift(window, object)),
         Edit::Scale { object, factors } => place(window, object, |transform, mesh| {
             sized_to(transform, mesh, factors)
                 .ok_or_else(|| ApplyError::BadScale(object).to_string())
-        }),
+        })
+        .and_then(|_| keep_lift(window, object)),
         Edit::Lift { object, lift_mm } => {
             let model = (window.doc.scene.get_mut(object)).ok_or_else(|| no_object(object))?;
             model.lift_to(lift_mm);
@@ -349,6 +351,14 @@ fn start_placing(window: &mut Window, edit: &Edit) -> Result<Option<ObjectId>, S
         }),
         _ => Ok(None),
     }
+}
+
+/// Stands `id` back at the lift asked for it, which a turn or a size takes off.
+fn keep_lift(window: &mut Window, id: ObjectId) -> Result<Option<ObjectId>, String> {
+    let object = (window.doc.scene.get_mut(id)).ok_or_else(|| no_object(id))?;
+    let raft_mm = object.supports.raft_lift_mm();
+    object.transform = keeping_lift(object.transform, &object.mesh, raft_mm, object.lift_mm);
+    Ok(None)
 }
 
 /// Sets the transform of `id` to what `to` makes of it and the object's own mesh.

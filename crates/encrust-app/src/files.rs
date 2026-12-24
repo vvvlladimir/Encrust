@@ -362,7 +362,7 @@ pub fn save_text(_machine: &mut Machine, name: &str, wanted: Wanted, text: &str)
         move || dialog.save_file(),
         move |window, path| {
             let path_shown = path.display().to_string();
-            let written = std::fs::write(&path, text)
+            let written = core_pipeline::replace_with(&path, &text)
                 .with_context(|| tr!("error-cannot-write", path = path_shown.clone()));
             window.machine.status = exported(path_shown, written);
         },

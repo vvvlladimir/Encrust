@@ -73,8 +73,13 @@ pub(super) fn start_channel(
     diameter_mm: f32,
 ) -> Result<Option<ObjectId>, String> {
     let model = (window.doc.scene.get_mut(object)).ok_or_else(|| no_object(object))?;
-    let channel = channel_in(model.transform, points_mm, diameter_mm, object)
-        .map_err(|error| error.to_string())?;
+    let channel = channel_in(
+        &model.bvh,
+        model.transform,
+        (points_mm, diameter_mm),
+        object,
+    )
+    .map_err(|error| error.to_string())?;
     model.hollow.add_channel(channel);
     Ok(None)
 }

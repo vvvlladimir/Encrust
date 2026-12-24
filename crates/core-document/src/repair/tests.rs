@@ -111,6 +111,20 @@ fn a_second_shell_is_no_shell_of_one_cube() {
 }
 
 #[test]
+fn dropping_the_only_shell_is_refused() {
+    let mut document = Document::from_project(cube());
+    let asked = MendAsked {
+        drop_shells: vec![1],
+        ..MendAsked::default()
+    };
+
+    let error = apply(&mut document, &mend_of(CUBE, asked), Cancel::never())
+        .expect_err("a cube is one shell");
+
+    assert_eq!(error, ApplyError::NoFaceLeft(CUBE));
+}
+
+#[test]
 fn a_bridge_of_an_edge_to_itself_is_refused_naming_the_edges() {
     let mut document = Document::from_project(cube());
     let asked = MendAsked {

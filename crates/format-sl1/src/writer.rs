@@ -2,7 +2,7 @@ use std::io::Write;
 
 use core_format::{
     FormatError, LayerSink, PrintJob, ReadWriteSeek, SlicedFileWriter, Thumbnail,
-    check_layer_pushed, check_layers_finished, validate,
+    check_layer_pushed, check_layers_finished, check_whole_stack, validate,
 };
 use core_raster::LayerRuns;
 use zip::ZipWriter;
@@ -105,20 +105,7 @@ impl SlicedFileWriter for Sl1Writer {
     ) -> Result<Self::Sink<'w>, FormatError> {
         validate(job)?;
 
-        // The container states one exposure and one layer height for the whole stack, so a
-        // stack that varies would be written as one that does not.
-        if !job.exposure.is_empty() {
-            return Err(FormatError::FixedForWholeStack {
-                format: "sl1",
-                field: "exposure",
-            });
-        }
-        if !job.is_uniform() {
-            return Err(FormatError::FixedForWholeStack {
-                format: "sl1",
-                field: "layer height",
-            });
-        }
+        check_whole_stack(job, "sl1")?;
 
         let mut zip = ZipWriter::new(sink);
         write_thumbnails(&mut zip, job.thumbnail.as_ref())?;

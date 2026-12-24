@@ -167,7 +167,11 @@ fn ask_destination(
 
 #[cfg(not(target_arch = "wasm32"))]
 fn write(path: &Path, parts: &[ExportPart<'_>]) -> Result<(), MeshIoError> {
-    core_mesh_io::write_mesh_file(path, parts)
+    let format = MeshFormat::for_path(path)?;
+    core_pipeline::replace_file(path, |sink| {
+        core_mesh_io::write_mesh(format, parts, sink).map_err(std::io::Error::other)
+    })
+    .map_err(|source| MeshIoError::Write { source })
 }
 
 #[cfg(target_arch = "wasm32")]

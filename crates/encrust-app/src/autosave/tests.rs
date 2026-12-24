@@ -177,7 +177,7 @@ fn a_failed_write_is_said_once_until_one_succeeds() {
 
     assert!(matches!(
         copied(&mut run, 1, None),
-        Some(ProjectError::Io(_))
+        Some(ProjectError::Write(_))
     ));
     assert!(copied(&mut run, 2, None).is_none(), "said once");
     std::fs::create_dir_all(&dir).expect("the folder comes back");
