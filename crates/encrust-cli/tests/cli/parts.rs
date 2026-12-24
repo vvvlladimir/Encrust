@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use crate::modelling::{shaped, succeeded};
+use crate::modelling::{shaped, shaped_on, succeeded};
 use crate::support::*;
 
 /// Two balls of radius 10 mm, 40 mm apart along X, on a rod of radius 3 mm in rings a
@@ -31,7 +31,12 @@ fn write_dumbbell_stl(name: &str) -> PathBuf {
 #[test]
 fn a_dumbbell_is_cut_into_its_two_halves_at_the_fewest() {
     let path = write_dumbbell_stl("model-parts");
-    let (output, _) = shaped("parts", &[&path], &["--parts", "low", "--arrange"]);
+    let (output, _) = shaped_on(
+        &whole_panel(),
+        "parts",
+        &[&path],
+        &["--parts", "low", "--arrange"],
+    );
     succeeded(&output);
     assert!(
         stdout(&output).contains("Cut into 2 parts"),
@@ -139,7 +144,8 @@ fn the_loops_parts_finds_are_written_and_cut_along_again() {
     let path = write_dumbbell_stl("model-parts-out");
     let written = path.with_extension("loops.json");
     let written_arg = written.to_string_lossy().into_owned();
-    let (output, _) = shaped(
+    let (output, _) = shaped_on(
+        &whole_panel(),
         "parts-out",
         &[&path],
         &[
@@ -159,7 +165,8 @@ fn the_loops_parts_finds_are_written_and_cut_along_again() {
         Some(1),
         "one loop parts two halves: {loops}"
     );
-    let (again, _) = shaped(
+    let (again, _) = shaped_on(
+        &whole_panel(),
         "parts-out-again",
         &[&path],
         &["--parts-loops", &written_arg, "--arrange"],

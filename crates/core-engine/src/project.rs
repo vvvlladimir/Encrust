@@ -137,6 +137,9 @@ impl Default for Array {
 pub enum ProjectError {
     #[error("cannot read the project file")]
     Io(#[from] std::io::Error),
+    // The caller names the file it was asked for, so a second name here only says it twice.
+    #[error(transparent)]
+    Write(std::io::Error),
     #[error("this is not an Encrust project: {0}")]
     NotAProject(String),
     #[error(
@@ -559,8 +562,8 @@ pub fn write_to<W: Write + Seek>(sink: W, project: &Project) -> Result<(), Proje
     Ok(())
 }
 
-/// Writes the project to `path`, replacing whatever was there but a project of a newer
-/// format, whose contents this build would lose.
+/// Writes the project to `path`, replacing whatever was there once it is whole on disk, but
+/// never a project of a newer format, whose contents this build would lose.
 pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
     if let Some(written_by) = newer_at(path) {
         return Err(ProjectError::NewerOnDisk {
@@ -568,8 +571,12 @@ pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
             written_by,
         });
     }
-    let file = std::fs::File::create(path)?;
-    write_to(std::io::BufWriter::new(file), project)
+    let mut file = core_pipeline::NewFile::beside(path).map_err(ProjectError::Write)?;
+    write_to(file.sink(), project).map_err(|error| match error {
+        ProjectError::Io(source) => ProjectError::Write(source),
+        other => other,
+    })?;
+    file.keep().map_err(ProjectError::Write)
 }
 
 /// Reads a project back from `source`. A file of a format this build cannot read is refused

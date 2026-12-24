@@ -17,7 +17,7 @@ use crate::line_cut::{LineAsked, apply_cut_along};
 use crate::orient::{OrientAsked, apply_orient};
 use crate::parts::{PartsAsked, apply_parts};
 use crate::piece::Role;
-use crate::placement::{lifted_to, moved, sized_to, turned_to};
+use crate::placement::{keeping_lift, lifted_to, moved, sized_to, turned_to};
 use crate::plate_contents::{delete, duplicate, mirrored};
 use crate::relief::{ReliefAsked, apply_relief};
 use crate::repair::{HandMended, MendAsked, apply_mend, apply_repair};
@@ -337,11 +337,15 @@ fn apply_placement(
     edit: &Edit,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
+    let (state, _) = document.object(id).ok_or(ApplyError::NoObject(id))?;
+    let (raft_mm, lift_mm) = (state.supports.raft_lift_mm, state.lift_mm);
+    let kept = |transform, mesh: &Mesh| keeping_lift(transform, mesh, raft_mm, lift_mm);
     place(document, id, cancel, |transform, mesh| match *edit {
         Edit::Move { by_mm, .. } => Ok(moved(transform, by_mm)),
-        Edit::Rotate { degrees, .. } => Ok(turned_to(transform, mesh, degrees)),
+        Edit::Rotate { degrees, .. } => Ok(kept(turned_to(transform, mesh, degrees), mesh)),
         Edit::Scale { factors, .. } => {
-            sized_to(transform, mesh, factors).ok_or(ApplyError::BadScale(id))
+            let sized = sized_to(transform, mesh, factors).ok_or(ApplyError::BadScale(id))?;
+            Ok(kept(sized, mesh))
         }
         Edit::Mirror { axis, .. } => Ok(mirrored(transform, mesh, axis)),
         _ => Ok(transform),

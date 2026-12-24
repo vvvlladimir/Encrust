@@ -8,7 +8,7 @@ use std::sync::Arc;
 use toml::{Table, Value};
 
 use super::{Entry, Kind, Source, Unreadable, shipped_printer};
-use crate::{PrinterProfile, ProfileError, ProfileStore};
+use crate::{KeptProfile, PrinterProfile, ProfileError, ProfileStore};
 
 /// Marks a file as edits over the shipped printer of its id, not a whole profile.
 const MARKER: &str = "edits_over_shipped";
@@ -28,8 +28,8 @@ pub(super) fn overlay_printers(
     store: &dyn ProfileStore,
 ) -> Result<Vec<Unreadable>, ProfileError> {
     let mut unreadable = Vec::new();
-    for (id, path, text) in store.read_all(Kind::Printer)? {
-        match read(store, &id, &path, &text) {
+    for KeptProfile { id, path, toml } in store.read_all(Kind::Printer)? {
+        match toml.and_then(|text| read(store, &id, &path, &text)) {
             Ok(profile) => {
                 let source = Source::User(path);
                 map.insert(

@@ -27,7 +27,9 @@ Why bitmaps rather than no-fit polygons: `docs/decisions/0088`; the score and th
 
 `place` stands a few models among others that stay: one clear where it stands stays, any other
 goes to the free cell nearest where it stands brought inside the area, searched ring by ring
-outwards from there, inside the margin first and then flush. Import, copies, Array, a printer change, plugs and Move to free space go through it.
+outwards from there, inside the margin first and then flush. Copies of one shape from one
+start share what was found taken: laying a model only takes room, so the next copy starts at the
+ring the last one ended on. Import, copies, Array, a printer change, plugs and Move to free space go through it.
 
 What the window, the command line and the agents do with it is one logic in `core_document`'s
 `room.rs` and `room/placing.rs`: what is astray or meets another, clearing the way, bringing a

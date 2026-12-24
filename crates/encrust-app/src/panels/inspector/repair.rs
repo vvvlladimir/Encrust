@@ -1,3 +1,4 @@
+use core_edit::ranges;
 use core_geometry::{MendMethod, MeshDiagnostics};
 use core_volume::RepairMethod;
 
@@ -23,11 +24,6 @@ const METHODS: [RepairMethod; 6] = [
 
 /// Per point of drag, mm or mm².
 const STEP: f64 = 0.01;
-
-/// Bounds on the lengths the panel edits: a seam wider than a millimetre is a gap, and a
-/// speck past a square centimetre a part.
-const MAX_SEAM_MM: f32 = 1.0;
-const MAX_SHELL_MM2: f32 = 100.0;
 
 mod faces;
 mod shells;
@@ -236,7 +232,7 @@ fn settings(ui: &mut egui::Ui, state: &mut RepairState) {
             &mut settings.mend.seam_tolerance_mm,
             &tr!("unit-mm"),
             STEP,
-            0.0..=MAX_SEAM_MM,
+            ranges::SEAM_MM,
             2,
         );
         number_row(
@@ -245,7 +241,7 @@ fn settings(ui: &mut egui::Ui, state: &mut RepairState) {
             &mut settings.mend.smallest_shell_mm2,
             &tr!("unit-mm2"),
             STEP,
-            0.0..=MAX_SHELL_MM2,
+            ranges::SMALLEST_SHELL_MM2,
             2,
         );
     });

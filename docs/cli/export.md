@@ -15,8 +15,8 @@ Each model stands where it stands on the plate, with its drain holes and channel
 and a hollow model's cavity inside it. No shrinkage is applied: the file is the model at the
 size it was modelled. `--without-supports` leaves the supports and the raft out; `--only ID`
 writes only the objects of a project with those ids, as `inspect` lists them. A model whose
-drain holes could not be cut is written whole there, with a warning. No printer needs naming;
-the one given only shapes the supports. `--strict` exits 3 and writes nothing when a model
+drain holes could not be cut is written whole there, with a warning. No printer needs naming,
+for a project that names none or one you have not either; the one given only shapes the supports. `--strict` exits 3 and writes nothing when a model
 has a defect of its own — a repair left undone, a hollow that failed, a model off the plate or
 meeting another; the layer check of `slice` is not run. Its `--json` report then has no
 `path`.

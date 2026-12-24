@@ -15,6 +15,12 @@ use super::ObjectState;
 #[serde(transparent)]
 pub struct ObjectId(pub u64);
 
+impl std::fmt::Display for ObjectId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 impl ObjectId {
     /// Not given yet: an object of a file written before ids, until it is read.
     pub const UNSET: Self = Self(0);

@@ -436,7 +436,7 @@ fn a_relative_path_from_the_client_is_refused() {
         }),
         ..plain()
     };
-    assert!(recipe.check_paths().is_err());
+    assert!(recipe.check().is_err());
 }
 
 #[test]
@@ -550,11 +550,10 @@ fn steps_naming_objects_run_on_the_plate_before_them_by_only() {
         "every object: {:?}",
         runs[2]
     );
-    assert!(
-        runs[2].contains(&"--arrange".to_owned()),
-        "spread last: {:?}",
-        runs[2]
-    );
+    let spread: Vec<usize> = (0..runs.len())
+        .filter(|&at| runs[at].contains(&"--arrange".to_owned()))
+        .collect();
+    assert_eq!(spread, [0], "spread once, by the step that asked: {runs:?}");
 }
 
 #[test]
@@ -729,6 +728,125 @@ fn a_pose_runs_on_the_pieces_after_a_cut_naming_some_objects() {
     );
 }
 
+/// A modelling moving object `id` by 5 mm along X.
+fn moved(id: u64) -> Modelling {
+    Modelling {
+        move_mm: Some([5.0, 0.0, 0.0]),
+        objects: vec![id],
+        ..Modelling::default()
+    }
+}
+
+fn run_with(runs: &[Vec<String>], flag: &str) -> Option<usize> {
+    (runs.iter()).position(|run| run.iter().any(|given| given.starts_with(flag)))
+}
+
+#[test]
+fn a_piece_moved_later_leaves_the_turn_before_the_cut() {
+    let mut recipe = plain();
+    recipe.ask_pose(Some(Pose::Rotate {
+        degrees: [40.0, 0.0, 0.0],
+    }));
+    recipe.ask_modelling(Some(Modelling {
+        cut: Some(
+            serde_json::from_value(serde_json::json!({"axis": "z", "at_mm": 8.0}))
+                .expect("a cut reads"),
+        ),
+        ..Modelling::default()
+    }));
+    recipe.ask_modelling(Some(moved(3)));
+
+    let runs = recipe.runs().expect("runs");
+    for flag in ["--rotate=40,0,0", "--cut=z:8"] {
+        assert!(runs[0].contains(&flag.to_owned()), "{flag} in {runs:?}");
+    }
+    assert_eq!(run_with(&runs[1..], "--rotate"), None, "{runs:?}");
+    assert_eq!(run_with(&runs, "--move"), Some(1), "{runs:?}");
+}
+
+/// A cut of the whole model across Z at 8 mm.
+fn cut_whole(arrange: bool) -> Modelling {
+    Modelling {
+        cut: Some(
+            serde_json::from_value(serde_json::json!({"axis": "z", "at_mm": 8.0}))
+                .expect("a cut reads"),
+        ),
+        arrange,
+        ..Modelling::default()
+    }
+}
+
+#[test]
+fn a_turn_asked_after_a_cut_of_the_whole_model_turns_its_pieces() {
+    for arrange in [false, true] {
+        let mut recipe = plain();
+        recipe.ask_modelling(Some(cut_whole(arrange)));
+        recipe.ask_pose(Some(Pose::Rotate {
+            degrees: [90.0, 0.0, 0.0],
+        }));
+        let runs = recipe.runs().expect("runs");
+        assert_eq!(run_with(&runs, "--cut=z:8"), Some(0), "{runs:?}");
+        assert_eq!(run_with(&runs, "--rotate"), Some(1), "{runs:?}");
+        let spread = run_with(&runs[1..], "--arrange").is_some();
+        assert_eq!(spread, arrange, "turned pieces are spread again: {runs:?}");
+        assert!(recipe.scoped(), "its plate is what later calls stage");
+    }
+}
+
+#[test]
+fn a_cut_asked_again_after_a_turn_cuts_what_was_turned() {
+    let mut recipe = plain();
+    recipe.ask_modelling(Some(cut_whole(false)));
+    recipe.ask_pose(Some(Pose::Rotate {
+        degrees: [90.0, 0.0, 0.0],
+    }));
+    recipe.ask_modelling(Some(cut_whole(false)));
+    assert_eq!(recipe.runs().expect("runs").len(), 1);
+}
+
+#[test]
+fn a_recipe_that_prepares_a_cut_model_stays_one_run() {
+    let mut recipe = Recipe {
+        prepare: true,
+        ..plain()
+    };
+    recipe.ask_modelling(Some(cut_whole(true)));
+    recipe.ask_pose(Some(Pose::search(Goal::Auto, None)));
+    assert_eq!(recipe.runs().expect("runs").len(), 1);
+}
+
+#[test]
+fn a_pose_asked_on_pieces_keeps_its_place_among_the_modellings() {
+    let mut recipe = plain();
+    recipe.ask_modelling(Some(moved(1)));
+    recipe.ask_modelling(Some(moved(2)));
+    recipe.ask_pose(Some(Pose::Rotate {
+        degrees: [0.0, 0.0, 30.0],
+    }));
+    recipe.ask_modelling(Some(moved(3)));
+    let order = |recipe: &Recipe| -> Vec<String> {
+        let runs = recipe.runs().expect("runs");
+        (runs.iter().skip(1))
+            .map(|run| {
+                let named =
+                    |flag: &&String| flag.starts_with("--only") || flag.starts_with("--rotate");
+                run.iter().find(named).cloned().unwrap_or_default()
+            })
+            .collect()
+    };
+    assert_eq!(
+        order(&recipe),
+        ["--only=1", "--only=2", "--rotate=0,0,30", "--only=3"]
+    );
+
+    recipe.ask_modelling(Some(moved(2)));
+    assert_eq!(
+        order(&recipe),
+        ["--only=1", "--rotate=0,0,30", "--only=3", "--only=2"],
+        "a piece asked again shapes what the pose stood"
+    );
+}
+
 #[test]
 fn a_search_keeps_the_turn_its_check_chose_and_stands_by_it_after() {
     let mut recipe = Recipe {
@@ -831,4 +949,44 @@ fn a_mirrored_copy_and_a_grid_become_their_flags() {
 fn a_grid_of_no_columns_is_refused_where_it_is_read() {
     let read = serde_json::from_value::<Modelling>(serde_json::json!({"array": [0, 3]}));
     assert!(read.is_err(), "no columns is not a grid: {read:?}");
+}
+
+#[test]
+fn a_piece_moved_again_past_a_pose_leaves_the_cut_before_the_turn() {
+    let mut recipe = plain();
+    recipe.ask_modelling(Some(Modelling {
+        cut: Some(
+            serde_json::from_value(serde_json::json!({"axis": "z", "at_mm": 8.0}))
+                .expect("a cut reads"),
+        ),
+        ..Modelling::default()
+    }));
+    recipe.ask_modelling(Some(moved(2)));
+    recipe.ask_pose(Some(Pose::Rotate {
+        degrees: [40.0, 0.0, 0.0],
+    }));
+    recipe.ask_modelling(Some(moved(2)));
+
+    let runs = recipe.runs().expect("runs");
+    let at = |flag| run_with(&runs, flag).expect("the step is kept");
+    assert!(at("--cut=z:8") < at("--rotate"), "{runs:?}");
+    assert!(at("--rotate") < at("--move"), "{runs:?}");
+}
+
+#[test]
+fn the_first_piece_moved_again_past_a_pose_is_moved_once_and_after_it() {
+    let mut recipe = plain();
+    recipe.ask_modelling(Some(moved(1)));
+    recipe.ask_pose(Some(Pose::Rotate {
+        degrees: [40.0, 0.0, 0.0],
+    }));
+    recipe.ask_modelling(Some(moved(1)));
+
+    let runs = recipe.runs().expect("runs");
+    let moves = runs.iter().flatten().filter(|f| f.starts_with("--move"));
+    assert_eq!(moves.count(), 1, "{runs:?}");
+    assert!(
+        run_with(&runs, "--rotate") < run_with(&runs, "--move"),
+        "{runs:?}"
+    );
 }

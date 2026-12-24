@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use printer_profiles::{MaterialProfile, PrinterProfile};
+use printer_profiles::{Catalogue, MaterialProfile, PrinterProfile};
 
 use crate::panels::Window;
 
@@ -15,7 +15,8 @@ pub fn set_machine(window: &mut Window, (printer, resin): (&str, &str)) -> Resul
         let (profile, id) = if is_toml(printer) {
             let loaded = PrinterProfile::load(Path::new(printer))
                 .with_context(|| format!("reading {printer}"))?;
-            (loaded, None)
+            let id = listed_as(&window.machine.slicing.catalogue, &loaded);
+            (loaded, id)
         } else {
             let entry = window.machine.slicing.catalogue.printer(printer)?;
             (entry.profile.clone(), Some(printer.to_owned()))
@@ -36,6 +37,15 @@ pub fn set_machine(window: &mut Window, (printer, resin): (&str, &str)) -> Resul
         held.set_material(profile);
     }
     Ok(())
+}
+
+/// The catalogue's id of a printer given by its file, whose tables a resin is tuned by.
+fn listed_as(catalogue: &Catalogue, loaded: &PrinterProfile) -> Option<String> {
+    let id = catalogue.id_of_printer(loaded)?;
+    let same = catalogue
+        .printer(id)
+        .is_ok_and(|entry| entry.profile == *loaded);
+    same.then(|| id.to_owned())
 }
 
 fn is_toml(named: &str) -> bool {

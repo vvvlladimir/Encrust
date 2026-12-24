@@ -4,6 +4,7 @@ use anyhow::{Result, bail};
 use rmcp::model::{CallToolResult, ContentBlock};
 use serde_json::json;
 
+use super::joints::UNJOINED;
 use super::reply::{Reply, answer, images, reported};
 use super::revise::machine_of;
 use super::{Context, MOST_MARKED, Server, findings};
@@ -38,6 +39,9 @@ impl Server {
             (revision.recipe.printer, revision.recipe.resin) = (printer, resin);
         } else if !models && !revision.recipe.names_a_machine() {
             bail!("{UNNAMED_MACHINE}");
+        }
+        if !write.accept_defects && self.keeps_unjoined(&revision) {
+            bail!("{UNJOINED}");
         }
         let mut args = vec![if models { "export" } else { "slice" }.to_owned()];
         args.extend(self.staged(&revision)?);
@@ -119,7 +123,7 @@ impl Server {
 
     /// The input and flags that stage `revision`: the plate it was made on, or the plate its
     /// runs left where its steps name objects, which no flags stage alone; else its recipe.
-    fn staged(&self, revision: &Revision) -> Result<Vec<String>> {
+    pub(super) fn staged(&self, revision: &Revision) -> Result<Vec<String>> {
         let plate = match self.jobs.made_on_plate(revision) {
             Some(plate) => plate,
             None if revision.recipe.scoped() => self.jobs.plate_of(revision)?,

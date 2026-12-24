@@ -23,12 +23,13 @@ impl Command {
     }
 }
 
-/// Pauses, resumes or stops the print under way; a Prusa machine is first asked which job runs,
-/// as the command is addressed to it.
+/// Pauses, resumes or stops the print under way; the machine is first asked whether one is, and
+/// refused as [`SendError::Idle`] where none runs.
 pub fn control(wire: &Wire, command: Command) -> Result<(), SendError> {
     match wire {
         Wire::Sdcp(printer) => {
             let mut control = Control::connect(printer, CONNECT_TIMEOUT)?;
+            refuse_at_rest(control.refresh_status()?, &printer.name)?;
             match command {
                 Command::Pause => control.pause()?,
                 Command::Resume => control.resume()?,
@@ -48,6 +49,16 @@ pub fn control(wire: &Wire, command: Command) -> Result<(), SendError> {
             Ok(())
         }
     }
+}
+
+/// Refuses a board that prints nothing: it would acknowledge the command and carry out none.
+fn refuse_at_rest(status: &net_sdcp::Status, printer: &str) -> Result<(), SendError> {
+    if status.is_at_rest() {
+        return Err(SendError::Idle {
+            printer: printer.to_owned(),
+        });
+    }
+    Ok(())
 }
 
 /// The `count` most recent prints the printer remembers, most recent first. A Prusa
@@ -157,6 +168,21 @@ mod tests {
         let prusa = Wire::Prusa(Link::api_key("127.0.0.1:1", "key"));
         assert!(history(&prusa, 5).expect("nothing is asked").is_empty());
         assert_eq!(camera(&prusa, true).expect("nothing is asked"), None);
+    }
+
+    #[test]
+    fn a_board_printing_nothing_has_nothing_to_pause() {
+        let asked = |report: &str| {
+            let status = serde_json::from_str(report).expect("a status report");
+            refuse_at_rest(&status, "Saturn")
+        };
+        let idle = asked(r#"{"CurrentStatus":[0],"PrintInfo":{"Status":0}}"#);
+        assert!(
+            matches!(&idle, Err(SendError::Idle { printer }) if printer == "Saturn"),
+            "{idle:?}"
+        );
+        let paused = asked(r#"{"CurrentStatus":[0],"PrintInfo":{"Status":6}}"#);
+        assert!(paused.is_ok(), "a paused print can be resumed: {paused:?}");
     }
 
     /// A machine that answers the job query with an empty 204, as one printing nothing does.

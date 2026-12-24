@@ -62,6 +62,9 @@ pub(super) fn typed_over(kind: StepKind, mut settings: Settings, shaping: &Shapi
             if let Some(tilt) = import.transform.max_tilt {
                 set("max_tilt_deg", Resolved::Number(tilt));
             }
+            if import.transform.clean_surface {
+                set("clean_surface", Resolved::Bool(true));
+            }
         }
         StepKind::Repair => {
             if let Some(method) = import.repair {
@@ -72,7 +75,10 @@ pub(super) fn typed_over(kind: StepKind, mut settings: Settings, shaping: &Shapi
         StepKind::Drain => drain_over(hollow, &mut set),
         StepKind::Supports => {
             if let Some(plan) = &shaping.supports {
-                set("profile", Resolved::Text(profile_name(plan)));
+                // A step finds its profile by id; only one of a file has none but its name.
+                let named = shaping.supports_id.clone();
+                let profile = named.unwrap_or_else(|| profile_name(plan));
+                set("profile", Resolved::Text(profile));
                 if plan.cavity {
                     set("cavity", Resolved::Bool(true));
                 }

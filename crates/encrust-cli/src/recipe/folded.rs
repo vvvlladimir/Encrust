@@ -47,6 +47,26 @@ pub(super) fn of_flags(shaping: &Shaping) -> Recipe {
     }
 }
 
+/// `recipe` with the supports step `--supports` asks where it has none of its own, before what
+/// checks, spreads or writes the plate the supports stand on.
+pub(super) fn with_supports(mut recipe: Recipe, shaping: &Shaping) -> Recipe {
+    let stands = |step: &Step| step.enabled && step.kind == StepKind::Supports;
+    if shaping.supports.is_none() || recipe.steps.iter().any(stands) {
+        return recipe;
+    }
+    let mut step = bare(StepKind::Supports);
+    fold(&mut step, shaping);
+    let reads_the_plate = |step: &Step| {
+        matches!(
+            step.kind,
+            StepKind::Check | StepKind::Arrange | StepKind::Save | StepKind::Gate
+        )
+    };
+    let at = recipe.steps.iter().position(reads_the_plate);
+    recipe.steps.insert(at.unwrap_or(recipe.steps.len()), step);
+    recipe
+}
+
 fn fold(step: &mut Step, shaping: &Shaping) {
     if forced(shaping).any(|(typed, _)| typed == step.kind) {
         step.when = None;

@@ -10,7 +10,8 @@ use std::io::Cursor;
 use std::path::Path;
 
 use core_format::{
-    ExposurePlan, LayerPlan, LayerSink, OpenFile, PrintJob, SlicedFileReader, SlicedFileWriter,
+    ExposurePlan, ExposureRange, FormatError, LayerPlan, LayerSink, OpenFile, PrintJob,
+    SlicedFileReader, SlicedFileWriter,
 };
 use core_raster::{Grey, LayerMask, LayerRuns, PixelPitch, RasterSettings, Shading};
 use format_svgx::{SvgxReader, SvgxSink, SvgxWriter};
@@ -215,4 +216,22 @@ fn every_shipped_machine_that_reads_this_container_can_be_written() {
             .unwrap_or_else(|error| panic!("{} cannot be written: {error}", entry.id));
     }
     assert!(found >= 7, "only {found} machines name this container");
+}
+
+#[test]
+fn a_stack_whose_exposure_varies_is_refused() {
+    let mut job = job(3);
+    job.exposure = ExposurePlan::new(vec![ExposureRange::new(0.0, 1.0, 3.0)]);
+    let mut file = Cursor::new(Vec::new());
+    let refused = SvgxWriter.begin(&job, &mut file).err();
+    assert!(
+        matches!(
+            refused,
+            Some(FormatError::FixedForWholeStack {
+                field: "exposure",
+                ..
+            })
+        ),
+        "{refused:?}"
+    );
 }

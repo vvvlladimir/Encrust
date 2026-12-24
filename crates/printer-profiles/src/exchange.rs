@@ -96,20 +96,31 @@ impl Catalogue {
         height_px: u32,
         machine: Option<&str>,
     ) -> Option<&str> {
+        match self.printers_of_panel(width_px, height_px, machine)[..] {
+            [one] => Some(one.id.as_str()),
+            _ => None,
+        }
+    }
+
+    /// The printers a sliced file may have been cut for: those of its panel, whichever way it
+    /// is stated, that `machine` names, or all of them where it names none.
+    pub fn printers_of_panel(
+        &self,
+        width_px: u32,
+        height_px: u32,
+        machine: Option<&str>,
+    ) -> Vec<&Entry<PrinterProfile>> {
         let fits = |entry: &&Entry<PrinterProfile>| {
             let display = &entry.profile.display;
             (display.width_px, display.height_px) == (width_px, height_px)
                 || (display.width_px, display.height_px) == (height_px, width_px)
         };
         let named = |entry: &&Entry<PrinterProfile>| {
-            machine.is_some_and(|machine| names(&entry.profile, machine))
+            machine.is_some_and(|machine| entry.profile.is_called(machine))
         };
         let panel: Vec<_> = self.printers().filter(fits).collect();
         let picked: Vec<_> = panel.iter().copied().filter(named).collect();
-        match (picked.as_slice(), panel.as_slice()) {
-            ([one], _) | ([], [one]) => Some(one.id.as_str()),
-            _ => None,
-        }
+        if picked.is_empty() { panel } else { picked }
     }
 
     /// The printer a resin another program exported was set up for: by its panel as
@@ -121,7 +132,7 @@ impl Catalogue {
         }
         let mut named = self
             .printers()
-            .filter(|entry| machine.is_some_and(|machine| names(&entry.profile, machine)));
+            .filter(|entry| machine.is_some_and(|machine| entry.profile.is_called(machine)));
         match (named.next(), named.next()) {
             (Some(one), None) => Some(one.id.as_str()),
             _ => None,
@@ -234,16 +245,8 @@ pub(crate) fn slug(name: &str) -> String {
     stem.trim_end_matches('-').to_owned()
 }
 
-/// Whether `machine` is what `profile`'s firmware or label calls it.
-fn names(profile: &PrinterProfile, machine: &str) -> bool {
-    let label = format!("{} {}", profile.manufacturer, profile.name);
-    [profile.machine_name(), label.as_str()]
-        .iter()
-        .any(|name| same_name(name, machine))
-}
-
 /// Whether two machine names are one, whatever their case and spacing.
-fn same_name(ours: &str, theirs: &str) -> bool {
+pub(crate) fn same_name(ours: &str, theirs: &str) -> bool {
     ours.split_whitespace()
         .map(str::to_lowercase)
         .eq(theirs.split_whitespace().map(str::to_lowercase))

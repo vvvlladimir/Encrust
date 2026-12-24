@@ -1165,6 +1165,16 @@ print-transition-type = Transition type
 print-linear = Linear
 print-step = Step between layers
 print-resting = Resting
+print-no-light = Light power is 0 for the normal layers, so they do not cure.
+print-no-light-bottom = Light power is 0 for the bottom layers, so they do not cure.
+print-no-lift = The plate never lifts between the layers, so they do not peel off the film.
+print-no-lift-bottom = The plate never lifts between the bottom layers, so they do not peel off the film.
+# $lift and $retract carry their unit.
+print-uneven = The plate lifts { $lift } between the layers and comes back { $retract }. It has to come back as far as it lifted.
+print-uneven-bottom = The plate lifts { $lift } between the bottom layers and comes back { $retract }. It has to come back as far as it lifted.
+# The file keeps exposures in coarse steps; $format is its extension.
+print-rounded = A .{ $format } file keeps exposure in coarser steps: { $asked } s is written, and printed, as { $stated } s.
+print-rounded-bottom = A .{ $format } file keeps bottom exposure in coarser steps: { $asked } s is written, and printed, as { $stated } s.
 
 ## panels/inspector/relief.rs
 
@@ -1238,6 +1248,7 @@ text-done = Wrote on { $name }
 text-bad-font = this font cannot be read: { $reason }
 text-missing-glyph = this font has no letter for { $character }
 text-blank = there is nothing to write
+text-too-long = the text is longer than the { $most } characters a label takes
 text-bad-size = the letters need a height and a depth
 text-off-the-model = the text does not stand on the model there
 relief-mode-texture = Texture
@@ -2140,6 +2151,7 @@ slicing-supports-growing = The supports are still being built.
 slicing-plate-cannot = Plate { $number }: { $reason }
 slicing-plate-no-printer = Plate { $number } has no printer
 slicing-steps-by-header = This printer steps the plate by the header's layer height.
+slicing-one-for-the-stack = A .{ $format } file has one exposure and one layer height for the whole print, so remove the exposure bands and turn off adaptive height.
 slicing-no-printer = no printer profile is loaded
 slicing-no-resin = no resin is chosen, and an exposure is measured rather than shipped
 slicing-nothing-visible-error = nothing visible on the plate to slice
@@ -2931,6 +2943,7 @@ edit-mended =
     }
 edit-no-such-face = { $name } has no face { $number }; faces are numbered from 0
 edit-no-such-shell = { $name } has no shell { $number }; shells are numbered from 1
+edit-nothing-left = That is the whole of { $name }: dropping it would leave nothing
 edit-bridge-not-open = One of the edges is not open any more, so there is nothing to bridge
 edit-bridge-same = An edge cannot be bridged to itself
 edit-bridge-in-line = The two edges lie on one line, so no face spans them

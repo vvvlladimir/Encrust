@@ -25,6 +25,10 @@ mod places;
 /// one meets few buckets and a bucket holds few bodies.
 const BUCKET_MM: Scalar = 10.0;
 
+/// The most buckets one body's box is put in along a side: past any plate, so only a body
+/// kilometres across, from a slip in its unit, makes the buckets wider.
+const MOST_BUCKETS_ACROSS: Scalar = 256.0;
+
 /// What a body on the plate is: a model, or the supports and raft standing under one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BodyKind {
@@ -156,7 +160,10 @@ fn candidates(
     bodies: &[Body<'_>],
     bounds: &[Option<Aabb>],
 ) -> FastMap<[usize; 2], Vec<[usize; 2]>> {
-    let mut buckets = Buckets::new(BUCKET_MM);
+    let widest_mm = (bounds.iter().flatten())
+        .map(|found| (found.maxs - found.mins).truncate().max_element())
+        .fold(0.0, Scalar::max);
+    let mut buckets = Buckets::new(BUCKET_MM.max(widest_mm / MOST_BUCKETS_ACROSS));
     for (index, found) in bounds.iter().enumerate() {
         if let Some(found) = found {
             buckets.insert_over(found.mins.truncate(), found.maxs.truncate(), &index);

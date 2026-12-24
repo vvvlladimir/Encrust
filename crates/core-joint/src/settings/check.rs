@@ -7,6 +7,8 @@ use crate::error::JointError;
 use crate::outline::inner_share;
 use crate::size::Size;
 
+/// Millimetres a side between what goes in and what it goes into: past one it rattles.
+pub const CLEARANCE_MM: RangeInclusive<Scalar> = 0.0..=1.0;
 /// How far a frustum's sides may lean in, degrees.
 pub const TAPER_DEG: RangeInclusive<Scalar> = 0.0..=45.0;
 /// How far a dovetail's flanks may lean out, degrees.

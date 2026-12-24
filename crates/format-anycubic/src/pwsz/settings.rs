@@ -208,7 +208,7 @@ fn slice_parameters(job: &PrintJob, flavour: PwszFlavour, zdown_speed: &Value) -
         "bott_layers": material.bottom_layers,
         "bott_off_time": material.bottom_light_off_s(),
         "bott_time": material.bottom_exposure_s,
-        "exposure_time": material.exposure_s,
+        "exposure_time": job.header_exposure_s(),
         // The format states the edge blur here as well.
         "gray_level": job.raster.stated_blur_px(),
         "off_time": material.light_off_s(),

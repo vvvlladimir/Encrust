@@ -55,7 +55,8 @@ impl TestPrintCommand {
         let part = ExportPart::bare(print.file(), &mesh);
         // The file is an STL whatever its name says.
         let bytes = mesh_bytes(MeshFormat::Stl, &[part])?;
-        std::fs::write(&path, bytes).with_context(|| format!("cannot write {}", path.display()))?;
+        core_pipeline::replace_with(&path, bytes)
+            .with_context(|| format!("cannot write {}", path.display()))?;
         if global.json {
             json::print(&serde_json::json!({ "print": print.name(), "path": path }))?;
         } else if !global.quiet {

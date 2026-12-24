@@ -11,8 +11,7 @@ use rayon::prelude::*;
 use crate::error::PipelineError;
 use crate::format::SlicedFormat;
 use crate::panel::{PanelOverrides, file_layout, raster_settings};
-use crate::write::create_sink;
-use crate::write::{Destination, Feed, Observer};
+use crate::write::{Destination, Feed, Observer, keep, new_file};
 
 /// A sliced file read back and written again in another container (ADR 0180).
 pub struct Converting<'a> {
@@ -22,6 +21,9 @@ pub struct Converting<'a> {
     /// The machine the new file is for. Its panel must be the one the masks were drawn
     /// for: a mask is never resampled.
     pub printer: &'a PrinterProfile,
+    /// The machine the masks were cut for, which decides how they lie in the file; `None` for
+    /// one nobody knows, taken as `printer` (ADR 0518).
+    pub cut_for: Option<&'a PrinterProfile>,
     /// Where the lifts, waits and price come from. The layer height and every exposure are
     /// the file's own.
     pub material: &'a MaterialProfile,
@@ -60,10 +62,12 @@ pub fn convert_to(
         job: &job,
     };
     let pixel_mm2 = job.raster.pitch.x * job.raster.pitch.y;
-    // The file was cut for this panel, so it lies as this machine takes that container.
-    let (mirror, name) = (converting.printer.mirror, converting.printer.machine_name());
-    let from = file_layout(source.facts().format, mirror, name);
-    let to = file_layout(converting.format.extension(), mirror, name);
+    let layout = |extension: &str, machine: &PrinterProfile| {
+        file_layout(extension, machine.mirror, machine.machine_name())
+    };
+    let cut_for = converting.cut_for.unwrap_or(converting.printer);
+    let from = layout(source.facts().format, cut_for);
+    let to = layout(converting.format.extension(), converting.printer);
     destination.write(
         sink,
         &mut Layers {
@@ -77,21 +81,20 @@ pub fn convert_to(
     )
 }
 
-/// The same into a file at `path`, which is removed again when the run fails or is
-/// cancelled.
+/// The same into a file at `path`, which may be `source`'s own. A run that fails or is
+/// cancelled leaves whatever stood there.
 pub fn convert(
     source: &mut impl OpenFile,
     converting: &Converting<'_>,
     path: &Path,
     observer: &mut dyn Observer,
 ) -> Result<Option<Converted>, PipelineError> {
-    let mut buffered = create_sink(path)?;
-    let converted = convert_to(source, converting, &mut buffered, observer);
-    if !matches!(converted, Ok(Some(_))) {
-        drop(buffered);
-        let _ = std::fs::remove_file(path);
+    let mut file = new_file(path)?;
+    let converted = convert_to(source, converting, file.sink(), observer)?;
+    if converted.is_some() {
+        keep(file, path)?;
     }
-    converted
+    Ok(converted)
 }
 
 /// The header the new file carries: the file's stack, exposures and preview on the new
@@ -118,8 +121,15 @@ fn job_of(facts: &SlicedFile, converting: &Converting<'_>) -> Result<PrintJob, P
     material.exposure_s = facts.exposure_s;
     material.bottom_exposure_s = facts.bottom_exposure_s;
     material.bottom_layers = facts.bottom_layers;
-    material.transition_layers = transition_of(facts);
+    let ramp = transition_of(facts, printer);
+    material.transition_layers = ramp;
     let material = material.on(printer);
+    // A machine that reads the header alone runs its own transition, so the ramp is no band.
+    let transition = if printer.firmware.per_layer_settings {
+        material.transition_layers
+    } else {
+        ramp
+    };
 
     let shading = if facts.grey_steps <= 2 {
         Shading::Binary
@@ -135,7 +145,7 @@ fn job_of(facts: &SlicedFile, converting: &Converting<'_>) -> Result<PrintJob, P
                 ..PanelOverrides::default()
             },
         ),
-        exposure: bands_of(facts, &plan, material.transition_layers),
+        exposure: bands_of(facts, &plan, transition),
         plan,
         material,
         volume_mm3: facts.volume_mm3.unwrap_or(0.0),
@@ -180,7 +190,7 @@ fn plan_of(facts: &SlicedFile) -> LayerPlan {
 
 /// Layers right above the bottom block carrying the resin's own ramp down to the normal exposure.
 /// Read back as bands they would make a file a header-only machine must refuse (ADR 0090).
-fn transition_of(facts: &SlicedFile) -> u16 {
+fn transition_of(facts: &SlicedFile, printer: &PrinterProfile) -> u16 {
     let above = facts
         .layers
         .get(facts.bottom_layers as usize..)
@@ -192,12 +202,24 @@ fn transition_of(facts: &SlicedFile) -> u16 {
     let Ok(count) = u16::try_from(ramp) else {
         return 0;
     };
-    let linear = |step: usize| {
-        let fraction = (step + 1) as f32 / (ramp + 1) as f32;
-        facts.bottom_exposure_s + (facts.exposure_s - facts.bottom_exposure_s) * fraction
+    let bottom_s = facts.bottom_exposure_s;
+    let ramps_to = |end_s: f32| {
+        above[..ramp].iter().enumerate().all(|(step, entry)| {
+            let fraction = (step + 1) as f32 / (ramp + 1) as f32;
+            (entry.exposure_s - bottom_s - (end_s - bottom_s) * fraction).abs() <= 1e-3
+        })
     };
-    let is_ramp = (0..ramp).all(|step| (above[step].exposure_s - linear(step)).abs() <= 1e-3);
-    if is_ramp { count } else { 0 }
+    // Files of Encrust 0.11 ramp to the resin's exposure and not the header's; a machine that
+    // reads the header alone never saw the difference.
+    let own_end_s = above.first().map_or(bottom_s, |first| {
+        bottom_s + (first.exposure_s - bottom_s) * (ramp + 1) as f32
+    });
+    let unread = !printer.firmware.per_layer_settings && ramp > 1;
+    if ramps_to(facts.exposure_s) || (unread && ramps_to(own_end_s)) {
+        count
+    } else {
+        0
+    }
 }
 
 /// Whether a layer's own exposure is not the one the header states for the stack.

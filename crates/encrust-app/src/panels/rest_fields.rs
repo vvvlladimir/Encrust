@@ -1,7 +1,7 @@
 //! The rests at each stop of a peel, every layer's and then the bottom block's own, in both
 //! the print settings and the resin form (ADR 0479).
 
-use printer_profiles::{Rests, WaitMode, Waits};
+use printer_profiles::{Rests, WaitMode, Waits, ranges};
 
 use crate::i18n::tr;
 use crate::ui::{number_row, subheading};
@@ -44,7 +44,7 @@ fn three(ui: &mut egui::Ui, rests: &mut [f32; 3], step: f64) -> bool {
     ];
     let mut typed = false;
     for (label, value) in labels.iter().zip(rests.iter_mut()) {
-        typed |= number_row(ui, label, value, &tr!("unit-s"), step, 0.0..=60.0, 2);
+        typed |= number_row(ui, label, value, &tr!("unit-s"), step, ranges::REST_S, 2);
     }
     typed
 }

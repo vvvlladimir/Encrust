@@ -54,6 +54,7 @@ impl EstimateCommand {
             return self.run_every_plate(global, stop);
         }
         if let Some(path) = &self.recipe_out {
+            self.plate.refuse_writing_over(path)?;
             write_recipe(&self.job, path)?;
         }
         let started = Instant::now();
@@ -158,7 +159,13 @@ struct Compared<'a> {
 fn write_recipe(job: &JobArgs, path: &Path) -> Result<()> {
     let asked = crate::recipe::Asked::of(job)?;
     let shaping = stage::Shaping::of(job)?;
+    if shaping.supports.is_some() && shaping.supports_id.is_none() {
+        tracing::warn!(
+            "the recipe names the support profile of a file, which it runs with only where the \
+             profile is among yours; `encrust profiles import` puts it there"
+        );
+    }
     let recipe = crate::recipe::folded(asked.as_ref().map(|asked| &asked.plan), &shaping);
-    std::fs::write(path, recipe.to_toml())
+    core_pipeline::replace_with(path, recipe.to_toml())
         .with_context(|| format!("cannot write the recipe to {}", path.display()))
 }

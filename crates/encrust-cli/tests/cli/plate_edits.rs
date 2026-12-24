@@ -133,6 +133,28 @@ fn a_cut_edit_on_a_model_writes_its_two_halves() {
     assert_eq!(project.manifest.objects.len(), 2, "the cube's two halves");
 }
 
+/// A cut in two of object 1 joined by pins far wider than its 20 mm face.
+const CUT_WITH_NO_ROOM: &str = r#"[{"edit": "cut", "object": 1, "axis": "z", "at_mm": 15.0,
+    "joints": {"kind": "pins", "pegs": {"auto_size": false, "diameter_mm": 30.0,
+    "length_mm": 30.0}}}]"#;
+
+#[test]
+fn a_cut_edit_whose_joint_fits_nowhere_is_unclean_on_a_project_and_on_a_model() {
+    let edits = edits_file("edit-unjoined.json", CUT_WITH_NO_ROOM);
+    let on_project = estimate_edited(&edits, &output_file("edit-unjoined.encrust"));
+    let on_model = estimate_model(
+        &write_box_stl("edit-unjoined", 20.0, 12, 0),
+        &output_file("edit-unjoined-model.encrust"),
+        &["--edits", edits.to_str().expect("a UTF-8 path"), "--json"],
+    );
+    for output in [on_project, on_model] {
+        assert!(output.status.success(), "{}", stderr(&output));
+        let report = json(&output);
+        assert_eq!(report["status"], "unclean", "{report}");
+        assert_eq!(report["models"][0]["left_unjoined"], true, "{report}");
+    }
+}
+
 /// The shell and the cavity a run writes into the project at `out`, or why it failed.
 fn shell_written(out: &Path) -> (Vec<core_geometry::Vec3>, f32) {
     let project = load(out).expect("the project written reads back");
@@ -371,4 +393,43 @@ fn an_orient_naming_the_users_own_printer_and_resin_is_proved_as_the_flag_proves
         "proved on the standard printer and stock resin numbers: {}",
         stderr(&output)
     );
+}
+
+#[test]
+fn a_project_written_for_a_printer_keeps_its_format_and_what_its_slices_leave_out() {
+    let model = write_box_stl("project-format", 20.0, 12, 0);
+    let written = |printer: &str, from: &Path, extra: &[&str]| {
+        let out = output_file(&format!("project-format-{printer}.encrust"));
+        let resin = test_resin();
+        let mut args = vec![
+            from.to_str().expect("a UTF-8 path"),
+            "--printer",
+            printer,
+            "--material",
+            resin.to_str().expect("a UTF-8 path"),
+            "--project-out",
+            out.to_str().expect("a UTF-8 path"),
+        ];
+        args.extend_from_slice(extra);
+        let output = estimate(&args);
+        assert!(output.status.success(), "{}", stderr(&output));
+        let slicing = load(&out).expect("the project reads back").manifest.slicing;
+        (out, slicing)
+    };
+    let states = |id: &str| {
+        let catalogue = printer_profiles::Catalogue::bundled().expect("the catalogue reads");
+        catalogue.printer(id).expect("it is shipped").profile.output
+    };
+
+    let first = "anycubic-photon-mono-4-ultra";
+    let flags = ["--center", "--remove-islands", "--hanging-passes", "2"];
+    let (project, slicing) = written(first, &model, &flags);
+    assert_eq!(slicing.format, states(first));
+    assert_ne!(slicing.format, Default::default(), "not the default format");
+    assert!(slicing.remove_islands);
+    assert_eq!(slicing.hanging_passes, 2);
+
+    let other = "elegoo-saturn-4-ultra";
+    let (_, moved) = written(other, &project, &[]);
+    assert_eq!(moved.format, states(other), "moved to another printer");
 }

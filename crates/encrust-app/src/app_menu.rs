@@ -1,5 +1,5 @@
 //! The menus in the system's menu bar on macOS: those the window draws elsewhere, and the
-//! ones macOS has besides; see `docs/decisions/0444` and `0517`.
+//! ones macOS has besides; see `docs/decisions/0444` and `0521`.
 
 mod keys;
 mod rows;

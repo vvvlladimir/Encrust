@@ -146,8 +146,8 @@ fn a_zero_small_pillar_length_is_rejected() {
     let err = SupportProfile::from_toml_str(&toml_of(&broken), path()).unwrap_err();
     assert!(matches!(
         err,
-        ProfileError::NonPositive {
-            field: "small_pillar max_length_mm",
+        ProfileError::OutOfRange {
+            field: "small_pillar.max_length_mm",
             ..
         }
     ));
@@ -173,8 +173,8 @@ fn islands_spaced_out_of_order_or_at_nothing_are_rejected() {
     let err = SupportProfile::from_toml_str(&toml_of(&nothing), path()).unwrap_err();
     assert!(matches!(
         err,
-        ProfileError::NonPositive {
-            field: "islands share",
+        ProfileError::OutOfRange {
+            field: "islands.share",
             ..
         }
     ));
@@ -187,8 +187,8 @@ fn a_zero_contact_is_rejected() {
     let err = SupportProfile::from_toml_str(&toml_of(&broken), path()).unwrap_err();
     assert!(matches!(
         err,
-        ProfileError::NonPositive {
-            field: "contact_diameter_mm",
+        ProfileError::OutOfRange {
+            field: "tip.contact_diameter_mm",
             ..
         }
     ));
@@ -204,8 +204,8 @@ fn a_contact_may_meet_the_surface_but_not_stand_off_it() {
     let err = SupportProfile::from_toml_str(&toml_of(&flush), path()).unwrap_err();
     assert!(matches!(
         err,
-        ProfileError::NonPositive {
-            field: "contact_depth_mm",
+        ProfileError::OutOfRange {
+            field: "tip.contact_depth_mm",
             ..
         }
     ));
@@ -229,7 +229,7 @@ fn a_steep_spacing_of_zero_is_rejected() {
     let err = SupportProfile::from_toml_str(&toml_of(&broken), path()).unwrap_err();
     assert!(matches!(
         err,
-        ProfileError::NonPositive {
+        ProfileError::OutOfRange {
             field: "steep_contact_spacing_mm",
             ..
         }
@@ -243,7 +243,7 @@ fn a_density_of_zero_is_rejected() {
     let err = SupportProfile::from_toml_str(&toml_of(&broken), path()).unwrap_err();
     assert!(matches!(
         err,
-        ProfileError::NonPositive {
+        ProfileError::OutOfRange {
             field: "density",
             ..
         }
@@ -257,8 +257,8 @@ fn an_overhang_angle_past_a_right_angle_is_rejected() {
     let err = SupportProfile::from_toml_str(&toml_of(&broken), path()).unwrap_err();
     assert!(matches!(
         err,
-        ProfileError::OutOfOrder {
-            smaller: "max_overhang_deg",
+        ProfileError::OutOfRange {
+            field: "max_overhang_deg",
             ..
         }
     ));
@@ -271,7 +271,7 @@ fn a_two_sided_pillar_is_rejected() {
     let err = SupportProfile::from_toml_str(&toml_of(&broken), path()).unwrap_err();
     assert!(matches!(
         err,
-        ProfileError::TooFew {
+        ProfileError::OutOfRange {
             field: "facets",
             ..
         }
@@ -281,7 +281,7 @@ fn a_two_sided_pillar_is_rejected() {
 #[test]
 fn a_contact_wider_than_the_pillar_under_it_is_a_nail_head_not_an_error() {
     let mut nailed = SupportProfile::shipped("medium").expect("the medium preset ships");
-    nailed.tip.contact_diameter_mm = nailed.middle.diameter_mm + 1.0;
+    nailed.tip.contact_diameter_mm = nailed.middle.diameter_mm + 0.5;
     SupportProfile::from_toml_str(&toml_of(&nailed), path())
         .expect("a head wider than its pillar is a cone that narrows");
 }
@@ -321,7 +321,7 @@ fn a_flare_wider_than_the_pad_it_meets_is_rejected() {
     assert!(matches!(
         err,
         ProfileError::OutOfOrder {
-            smaller: "bottom lower_diameter_mm",
+            smaller: "bottom.lower_diameter_mm",
             ..
         }
     ));
@@ -335,7 +335,7 @@ fn a_foot_narrower_than_the_thickest_trunk_is_rejected() {
     assert!(matches!(
         err,
         ProfileError::OutOfOrder {
-            larger: "platform_diameter_mm",
+            larger: "bottom.platform_diameter_mm",
             ..
         }
     ));
@@ -349,7 +349,7 @@ fn a_trunk_thinner_than_the_pillar_it_carries_is_rejected() {
     assert!(matches!(
         err,
         ProfileError::OutOfOrder {
-            smaller: "diameter_mm",
+            smaller: "middle.diameter_mm",
             ..
         }
     ));
@@ -468,4 +468,46 @@ fn a_density_too_low_to_mean_anything_spaces_as_the_lowest_that_does() {
         lowest,
         "placement spaces a density of 0.01 as {MIN_DENSITY}"
     );
+}
+
+#[test]
+fn a_number_past_what_the_window_offers_is_refused_by_its_key() {
+    let refused = |field: &'static str, edit: fn(&mut SupportProfile)| {
+        let mut broken = SupportProfile::shipped("medium").expect("the medium preset ships");
+        edit(&mut broken);
+        let error = SupportProfile::from_toml_str(&toml_of(&broken), path())
+            .expect_err("no pillar, contact or lattice comes out of it");
+        assert!(
+            matches!(error, ProfileError::OutOfRange { field: named, .. } if named == field),
+            "{field}: {error}"
+        );
+    };
+    refused("density", |profile| profile.density = 1000.0);
+    refused("facets", |profile| profile.facets = 100_000);
+    refused("contact_spacing_mm", |profile| {
+        profile.contact_spacing_mm = 99_999.0;
+    });
+    refused("tip.contact_diameter_mm", |profile| {
+        profile.tip.contact_diameter_mm = 100.0;
+    });
+    refused("islands.share", |profile| {
+        profile.islands.share[2] = f32::INFINITY;
+    });
+    refused("bracing.rise_mm", |profile| profile.bracing.rise_mm = 0.0);
+}
+
+#[test]
+fn a_key_no_support_has_is_refused_by_its_dotted_name() {
+    let good = toml_of(&SupportProfile::shipped("medium").expect("the medium preset ships"));
+    for (table, key) in [("[tip]", "tip.contct_mm"), ("[raft]", "raft.contct_mm")] {
+        let odd = good.replace(table, &format!("{table}\ncontct_mm = 1.0"));
+        let error = SupportProfile::from_toml_str(&odd, path()).expect_err("a slip");
+        assert!(
+            matches!(&error, ProfileError::UnknownKey { key: named, .. } if named == key),
+            "{error}"
+        );
+    }
+    let odd = format!("densty = 2.0\n{good}");
+    let error = SupportProfile::from_toml_str(&odd, path()).expect_err("a slip");
+    assert!(matches!(error, ProfileError::UnknownKey { key, .. } if key == "densty"));
 }

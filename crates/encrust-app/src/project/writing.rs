@@ -122,5 +122,5 @@ fn store(path: &Path, project: &Project) -> Result<(), ProjectError> {
     core_engine::project::write_to(&mut sink, project)?;
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     crate::web::files::download(&name, sink.get_ref())
-        .map_err(|error| ProjectError::Io(crate::web::opfs::failed(error)))
+        .map_err(|error| ProjectError::Write(crate::web::opfs::failed(error)))
 }

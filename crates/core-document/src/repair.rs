@@ -96,6 +96,9 @@ pub fn mended(
         })?;
     }
     done.faces_dropped = remove_faces(mesh, &dropped);
+    if mesh.is_empty() {
+        return Err(ApplyError::NoFaceLeft(object));
+    }
     Ok(done)
 }
 

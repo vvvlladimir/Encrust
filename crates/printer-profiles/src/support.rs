@@ -2,7 +2,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::ProfileError;
+use crate::{ProfileError, ranges, strict};
 
 mod bracing;
 mod branching;
@@ -17,7 +17,6 @@ pub use raft::{Raft, RaftShape, RaftStyle};
 pub use segments::{
     BottomSegment, ContactShape, MiddleSegment, PlatformShape, SmallPillar, TipSegment, TopSegment,
 };
-pub(crate) use validate::overhang_within_right_angle;
 
 /// Shape of one support, from the tip on the model down to the foot on the plate, and how several
 /// merge on the way down. See `docs/design/supports.md`.
@@ -110,15 +109,12 @@ fn default_steep_contact_spacing_mm() -> f32 {
     3.3
 }
 
-/// A ceiling, in the degrees-from-vertical the overhang angle is measured in.
-const RIGHT_ANGLE_DEG: f32 = 90.0;
-
 /// The lowest density that still means anything. Below it the spacing runs away.
-pub const MIN_DENSITY: f32 = 0.1;
+pub const MIN_DENSITY: f32 = *ranges::support::DENSITY.start();
 
 /// The closest two contacts are ever put, millimetres: under this they are one contact on any
 /// panel Encrust writes for.
-pub const MIN_CONTACT_SPACING_MM: f32 = 0.5;
+pub const MIN_CONTACT_SPACING_MM: f32 = *ranges::support::CONTACT_SPACING.start();
 
 /// The angle resin holds up on its own before a surface starts to sag, the default every
 /// slicer ships.
@@ -132,8 +128,14 @@ fn default_facets() -> u32 {
     12
 }
 
-/// The fewest sides that still enclose an area.
-const MIN_FACETS: u32 = 3;
+/// What a file of an older release may state, which nothing reads now (ADR 0238, 0241).
+const RETIRED: [&str; 5] = [
+    "top.upper_diameter_mm",
+    "top.lower_diameter_mm",
+    "bottom.upper_diameter_mm",
+    "raft.area_ratio",
+    "branching.trunk_from_height_mm",
+];
 
 impl SupportProfile {
     /// The support profile this build ships under `id`, as its file in `assets/profiles/supports/`
@@ -264,10 +266,7 @@ impl SupportProfile {
     }
 
     pub fn from_toml_str(source: &str, path: &Path) -> Result<Self, ProfileError> {
-        let profile: Self = toml::from_str(source).map_err(|source| ProfileError::Parse {
-            path: path.to_owned(),
-            source,
-        })?;
+        let profile: Self = strict::read(source, path, &RETIRED)?;
         profile.validate()?;
         Ok(profile)
     }

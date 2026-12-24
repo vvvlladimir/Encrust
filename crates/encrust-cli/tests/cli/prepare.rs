@@ -8,12 +8,6 @@ use serde_json::Value;
 
 use crate::support::*;
 
-/// The panel that lights its whole 80 mm build volume; `test-panel.toml` would clip a cube
-/// of `CUBE_MM` centred on it.
-fn whole_panel() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/project-panel.toml")
-}
-
 /// About the least cube the autopilot hollows at a 2 mm wall: 28³ less 6 · 28² · 2 saves
 /// 12.5 ml, past the 10 ml floor of `core_volume::MIN_SAVED_MM3`.
 const CUBE_MM: f32 = 28.0;
@@ -237,4 +231,15 @@ fn an_against_without_a_name_is_an_argument_error() {
     let model = box_of("against-bare", Vec3::splat(10.0));
     let output = estimate(&[model.to_str().unwrap(), "--against", "kept.json"]);
     assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+}
+
+#[test]
+fn a_lift_flag_lifts_a_prepared_model() {
+    let model = box_of("prepare-lifted", Vec3::splat(20.0));
+    let flags = ["--lift", "3", "--supports", "medium"];
+    let report = prepared(&model, "prepare-lifted", &flags);
+    let stands = &report["supports"];
+    let lifted_mm = stands["lifted_mm"].as_f64().expect("it is lifted");
+    assert!((lifted_mm - 3.0).abs() < 1e-3, "3 mm, got {lifted_mm}");
+    assert!(stands["contacts"].as_u64() > Some(0), "{stands}");
 }

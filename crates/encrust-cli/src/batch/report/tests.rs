@@ -17,6 +17,7 @@ fn reported(name: &str, status: Status, resin_mm3: f32) -> ModelReport {
             open_contours: 0,
             fit_drift_mm: 0.0,
             hole_drift_mm: 0.0,
+            cautions: Vec::new(),
         }),
         cured: Some(Cured {
             resin_mm3,

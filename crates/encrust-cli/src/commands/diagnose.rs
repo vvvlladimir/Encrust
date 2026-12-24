@@ -24,7 +24,8 @@ impl DiagnoseCommand {
             .with_context(|| format!("cannot read {}", self.report.display()))?;
         let report = serde_json::from_str(&text)
             .with_context(|| format!("{} is not a --json report", self.report.display()))?;
-        let diagnosis = diagnose(&report, &self.symptoms)?;
+        let diagnosis = diagnose(&report, &self.symptoms)
+            .with_context(|| format!("cannot read {} as a check", self.report.display()))?;
         if global.json {
             json::print(&diagnosis)?;
         } else if !global.quiet {

@@ -4,7 +4,8 @@
 /// layers it was handed, which no format is allowed to paper over.
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {
-    #[error("cannot write output")]
+    // Met reading and writing alike; the caller names the file and which of the two it was.
+    #[error(transparent)]
     Io(#[from] std::io::Error),
 
     #[error("job has no layers")]

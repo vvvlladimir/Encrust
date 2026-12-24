@@ -13,7 +13,7 @@ pub enum WaitMode {
 /// The rests of `WaitMode::Rest`, seconds each; the bottom block takes its own where the
 /// resin states them, and every other layer's where not (ADR 0479).
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Waits {
     pub mode: WaitMode,
     pub before_lift_s: f32,
@@ -25,7 +25,7 @@ pub struct Waits {
 
 /// The three rests of one block of layers, seconds each.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Rests {
     pub before_lift_s: f32,
     pub after_lift_s: f32,

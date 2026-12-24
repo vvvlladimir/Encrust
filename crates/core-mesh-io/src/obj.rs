@@ -34,7 +34,7 @@ impl MeshLoader for ObjLoader {
                 |source| MeshIoError::Malformed {
                     path: path.to_owned(),
                     format: "OBJ",
-                    reason: reader.rejected().unwrap_or_else(|| source.to_string()),
+                    reason: (reader.rejected()).unwrap_or_else(|| said(source, reader.lines())),
                 },
             )?;
 
@@ -48,11 +48,34 @@ impl MeshLoader for ObjLoader {
             textures = textures.len(),
             "loaded OBJ"
         );
-        Ok(Loaded {
+        let loaded = Loaded {
             mesh,
             uvs,
             textures,
-        })
+        };
+        loaded.of_points(path, "OBJ")
+    }
+}
+
+/// What `error` is, at the last of the `lines` read where the line itself is at fault; an index
+/// out of bounds is found once a whole object is read.
+fn said(error: tobj::LoadError, lines: usize) -> String {
+    use tobj::LoadError::{
+        ColorParseError, FaceParseError, InvalidObjectName, NormalParseError, PositionParseError,
+        ReadError, TexcoordParseError, UnrecognizedCharacter,
+    };
+    match error {
+        ReadError => format!("line {lines} is not text"),
+        UnrecognizedCharacter
+        | PositionParseError
+        | ColorParseError
+        | NormalParseError
+        | TexcoordParseError
+        | FaceParseError
+        | InvalidObjectName => {
+            format!("{error} on line {lines}")
+        }
+        _ => error.to_string(),
     }
 }
 

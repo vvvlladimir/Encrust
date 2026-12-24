@@ -8,6 +8,8 @@ use crate::{PrinterProfile, ProfileError};
 
 mod buffer;
 mod edges;
+mod faults;
+mod held;
 mod peel;
 mod second_stage;
 mod tuning;
@@ -15,6 +17,7 @@ mod waits;
 
 pub use buffer::Buffer;
 pub use edges::EdgeSmoothing;
+pub use faults::PrintFault;
 pub use peel::LayerPeel;
 pub use second_stage::SecondStage;
 pub use tuning::PrinterTuning;
@@ -22,6 +25,7 @@ pub use waits::{Rests, WaitMode, Waits};
 
 /// Exposure and motion settings for one resin.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MaterialProfile {
     pub name: String,
     pub layer_height_mm: f32,
@@ -91,7 +95,7 @@ pub struct MaterialProfile {
 
 /// What a resin is, what it looks like and what it costs: nothing a machine changes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct ResinDetails {
     /// The family on the bottle: standard, ABS-like, water washable, high clear.
     pub kind: String,
@@ -197,15 +201,21 @@ impl MaterialProfile {
     /// Exposure of layer `index`, counted from the plate, in seconds.
     /// Transition layers ramp linearly from the bottom exposure to the normal one.
     pub fn exposure_of_layer_s(&self, index: u32) -> f32 {
+        self.exposure_towards_s(index, self.exposure_s)
+    }
+
+    /// The same in a stack whose normal layers take `normal_s`, as one cut at another height than
+    /// the resin was measured at does.
+    pub fn exposure_towards_s(&self, index: u32, normal_s: f32) -> f32 {
         if index < self.bottom_layers {
             return self.bottom_exposure_s;
         }
         let step = index - self.bottom_layers;
         if step >= u32::from(self.transition_layers) {
-            return self.exposure_s;
+            return normal_s;
         }
         let fraction = (step + 1) as f32 / (f32::from(self.transition_layers) + 1.0);
-        self.bottom_exposure_s + (self.exposure_s - self.bottom_exposure_s) * fraction
+        self.bottom_exposure_s + (normal_s - self.bottom_exposure_s) * fraction
     }
 
     /// True while layer `index` still belongs to the bottom block.
@@ -354,6 +364,14 @@ impl MaterialProfile {
         }
     }
 
+    /// Lifts a normal layer's first stage by `lift_mm`, and brings the plate back as far as both
+    /// stages take it up (ADR 0363).
+    pub fn lift_by(&mut self, lift_mm: f32) {
+        self.lift_distance_mm = lift_mm;
+        self.retract_distance_mm =
+            (self.lift_total_mm() - self.second_stage.retract_distance_mm).max(0.0);
+    }
+
     /// The whole climb of a normal layer's lift, both stages, mm.
     pub fn lift_total_mm(&self) -> f32 {
         self.lift_distance_mm + self.second_stage.lift_distance_mm
@@ -401,56 +419,14 @@ impl MaterialProfile {
     }
 
     fn validate(&self) -> Result<(), ProfileError> {
-        self.validate_values()?;
+        self.hold_to_ranges()?;
         for printer in self.printers.keys() {
-            self.for_printer(printer)
-                .validate_values()
-                .map_err(|error| match error {
-                    ProfileError::NonPositive { field, value } => ProfileError::NonPositiveTuning {
-                        printer: printer.clone(),
-                        field,
-                        value,
-                    },
-                    other => other,
-                })?;
-        }
-        Ok(())
-    }
-
-    pub(crate) fn validate_values(&self) -> Result<(), ProfileError> {
-        let checks = [
-            ("layer_height_mm", self.layer_height_mm),
-            ("exposure_s", self.exposure_s),
-            ("bottom_exposure_s", self.bottom_exposure_s),
-            ("lift_speed_mm_min", self.lift_speed_mm_min),
-            ("retract_speed_mm_min", self.retract_speed_mm_min),
-            ("bottom_lift_speed_mm_min", self.bottom_lift_speed_mm_min),
-            (
-                "bottom_retract_speed_mm_min",
-                self.bottom_retract_speed_mm_min,
-            ),
-            ("density_g_cm3", self.density_g_cm3),
-        ];
-        for (field, value) in checks {
-            if value <= 0.0 {
-                return Err(ProfileError::NonPositive { field, value });
-            }
-        }
-        let others = [
-            ("details.price", self.details.price),
-            (
-                "bottom_light_off_delay_s",
-                self.bottom_light_off_delay_s.unwrap_or(0.0),
-            ),
-        ];
-        let others = others
-            .into_iter()
-            .chain(self.waits.fields())
-            .chain(self.second_stage.fields());
-        for (field, value) in others {
-            if value < 0.0 {
-                return Err(ProfileError::Negative { field, value });
-            }
+            (self.for_printer(printer).hold_to_ranges()).map_err(|source| {
+                ProfileError::Tuning {
+                    printer: printer.clone(),
+                    source: Box::new(source),
+                }
+            })?;
         }
         Ok(())
     }

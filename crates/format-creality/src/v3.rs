@@ -6,6 +6,7 @@ mod lines;
 pub(crate) mod reader;
 mod writer;
 
+pub use blocks::stated_exposures_s;
 pub use lines::{EncodedLayer, decode};
 pub use reader::{CxdlpReader, OpenCxdlp};
 pub use writer::{CxdlpSink, CxdlpWriter};

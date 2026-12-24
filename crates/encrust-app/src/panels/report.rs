@@ -196,7 +196,7 @@ fn save(text: &str, status: &mut Status) {
     else {
         return;
     };
-    let written = std::fs::write(&path, text)
+    let written = core_pipeline::replace_with(&path, text)
         .with_context(|| tr!("report-cannot-write", path = path.display().to_string()));
     let _ = status.report(
         &tr!("status-saved", name = path.display().to_string()),
