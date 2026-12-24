@@ -28,7 +28,7 @@ impl Document {
         supports.active
     }
 
-    /// [`Self::hold_group`] for object `id` alone: every other object standing in the group
+    /// Takes `group` up in hand for object `id` alone: every other object standing in the group
     /// keeps the profile it was built to as its own, and `id` stands on the profile's raft.
     pub fn hold_group_for(&mut self, id: ObjectId, group: Group) -> u16 {
         let held = (self.project.manifest.supports.groups.iter())

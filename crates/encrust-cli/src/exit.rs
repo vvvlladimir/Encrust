@@ -58,7 +58,7 @@ impl std::error::Error for Cancelled {}
 /// What a shell reports of a program killed for writing to a closed pipe.
 const PIPE_CLOSED: u8 = 141;
 
-/// `work`'s code, or [`PIPE_CLOSED`] without a word once what reads its output has gone away,
+/// `work`'s code, or code 141 without a word once what reads its output has gone away,
 /// as `| head` does. `println!` panics there, and unwinding removes what was half written.
 pub fn until_the_pipe_closes(work: impl FnOnce() -> u8) -> u8 {
     let told = panic::take_hook();
