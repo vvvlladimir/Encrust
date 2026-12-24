@@ -109,10 +109,9 @@ impl Target {
         unsafe { msg_send![super(this), init] }
     }
 
-    /// Whether the item can run; a file dialog holds the whole app until it is answered.
+    /// Whether the item can run; a file dialog holds the whole app until its answer is acted on.
     fn is_on(&self, item: &NSMenuItem) -> bool {
-        let app = NSApplication::sharedApplication(MainThreadMarker::from(self));
-        app.modalWindow().is_none() && self.of(item, |pick| pick.enabled).unwrap_or(false)
+        !crate::dialogs::is_open() && self.of(item, |pick| pick.enabled).unwrap_or(false)
     }
 
     /// Whether the item's keys are the window's own, read by `shortcuts::take`.
@@ -209,7 +208,6 @@ pub fn answer(ctx: &Context, window: &mut Window) {
         let is_idle = ivars.asked.borrow().is_empty();
         (!is_idle && !ends_typing(ctx, &ivars.waited)).then(|| ivars.asked.take())
     });
-    // The bar is let go of first: a file dialog opened here asks it which items are on.
     for run in asked.unwrap_or_default() {
         run(ctx, window);
     }

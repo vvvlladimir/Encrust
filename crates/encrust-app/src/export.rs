@@ -89,22 +89,21 @@ pub fn export(window: &mut Window, with_supports: bool) {
         [only] => only.name.stem().to_owned(),
         _ => tr!("export-plate-name"),
     };
-    let Some(path) = destination(&stem) else {
-        return;
-    };
     let names: Vec<String> = objects.iter().map(|object| object.name.title()).collect();
     let models: Vec<_> = objects.into_iter().map(model_of).collect();
-    let job = Worker::spawn(
-        move |stop, _| {
-            let exported = export_models(&models, with_supports);
-            match stop.load(Ordering::Relaxed) {
-                true => Outcome::Stopped,
-                false => written(&path, &names, &exported),
-            }
-        },
-        || Outcome::Failed(tr!("export-lost")),
-    );
-    window.machine.exporting.job = Some(job);
+    ask_destination(window, &stem, move |window, path| {
+        let job = Worker::spawn(
+            move |stop, _| {
+                let exported = export_models(&models, with_supports);
+                match stop.load(Ordering::Relaxed) {
+                    true => Outcome::Stopped,
+                    false => written(&path, &names, &exported),
+                }
+            },
+            || Outcome::Failed(tr!("export-lost")),
+        );
+        window.machine.exporting.job = Some(job);
+    });
 }
 
 fn written(path: &Path, names: &[String], exported: &[ExportedModel]) -> Outcome {
@@ -138,22 +137,32 @@ fn written(path: &Path, names: &[String], exported: &[ExportedModel]) -> Outcome
 
 /// The file the user named, `.3mf` unless they asked for an STL.
 #[cfg(not(target_arch = "wasm32"))]
-fn destination(stem: &str) -> Option<PathBuf> {
-    let path = rfd::FileDialog::new()
+fn ask_destination(
+    _window: &mut Window,
+    stem: &str,
+    then: impl FnOnce(&mut Window<'_>, PathBuf) + 'static,
+) {
+    let dialog = rfd::FileDialog::new()
         .add_filter(tr!("filter-3mf"), &["3mf"])
         .add_filter(tr!("filter-stl"), &["stl"])
-        .set_file_name(format!("{stem}.3mf"))
-        .save_file()?;
-    Some(match MeshFormat::for_path(&path) {
-        Ok(_) => path,
-        Err(_) => path.with_extension("3mf"),
-    })
+        .set_file_name(format!("{stem}.3mf"));
+    crate::dialogs::show(
+        move || dialog.save_file(),
+        move |window, path| match MeshFormat::for_path(&path) {
+            Ok(_) => then(window, path),
+            Err(_) => then(window, path.with_extension("3mf")),
+        },
+    );
 }
 
 /// A browser asks where a download goes itself, so the file is only named.
 #[cfg(target_arch = "wasm32")]
-fn destination(stem: &str) -> Option<PathBuf> {
-    Some(PathBuf::from(format!("{stem}.3mf")))
+fn ask_destination(
+    window: &mut Window,
+    stem: &str,
+    then: impl FnOnce(&mut Window<'_>, PathBuf) + 'static,
+) {
+    then(window, PathBuf::from(format!("{stem}.3mf")));
 }
 
 #[cfg(not(target_arch = "wasm32"))]
