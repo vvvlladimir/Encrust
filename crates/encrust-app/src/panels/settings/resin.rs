@@ -8,6 +8,7 @@ use light::light;
 
 use printer_profiles::{
     Buffer, MaterialProfile, PriceUnit, PrinterLimits, PrinterTuning, ResinDetails, WaitMode,
+    ranges,
 };
 
 use crate::i18n::tr;
@@ -267,7 +268,7 @@ fn price_row(ui: &mut egui::Ui, details: &mut ResinDetails) {
                 &tr!("summary-price"),
                 &mut details.price,
                 0.1,
-                0.0..=10_000.0,
+                ranges::PRICE,
                 Some(2),
                 theme::FIELD_W,
             );
@@ -341,7 +342,7 @@ fn held_seconds_row(ui: &mut egui::Ui, label: &str, value: &mut f32, held: Held<
         value,
         &unit,
         FINE_STEP,
-        0.0..=60.0,
+        ranges::REST_S,
         Some(2),
         held,
     );

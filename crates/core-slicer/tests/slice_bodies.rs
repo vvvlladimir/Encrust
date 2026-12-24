@@ -8,7 +8,7 @@ mod shared;
 
 use std::f32::consts::PI;
 
-use core_geometry::{Scalar, Transform, Vec3, transform_mesh};
+use core_geometry::{Mesh, Scalar, Transform, Vec3, transform_mesh};
 use core_slicer::{
     AdaptiveSettings, Contour, PlaneSliceEngine, SliceEngine, SliceError, SliceSettings, Sliced,
     WINDOW_LAYERS, Winding, Windows, adaptive_plan,
@@ -308,4 +308,22 @@ fn a_model_wholly_under_the_plate_is_refused() {
         adaptive_plan(&buried, &adaptive),
         Err(SliceError::UnderThePlate { .. })
     ));
+}
+
+#[test]
+fn a_model_with_no_height_is_flat_wherever_it_lies() {
+    for z in [0.0, 5.0] {
+        let sheet = Mesh::new(
+            vec![
+                Vec3::new(0.0, 0.0, z),
+                Vec3::new(10.0, 0.0, z),
+                Vec3::new(0.0, 10.0, z),
+            ],
+            vec![[0, 1, 2]],
+        );
+        assert!(matches!(
+            PlaneSliceEngine.slice(&sheet, &SliceSettings::default()),
+            Err(SliceError::Flat)
+        ));
+    }
 }

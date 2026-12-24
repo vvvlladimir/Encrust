@@ -42,8 +42,8 @@ the report's `compared` gives, under each name, its `standing` — `beats`, `mat
 a file that does not read or has no score is answered with its `error` (ADR 0460).
 
 ```sh
-encrust --json estimate model.stl --printer elegoo-mars-4-ultra --prepare > autopilot.json
-encrust --json estimate model.stl --printer elegoo-mars-4-ultra --hollow 2 --drain-at auto \
+encrust --json estimate model.stl --printer elegoo-mars-4-ultra --resin my-grey --prepare > autopilot.json
+encrust --json estimate model.stl --printer elegoo-mars-4-ultra --resin my-grey --hollow 2 --drain-at auto \
   --supports auto --against autopilot=autopilot.json
 ```
 
@@ -54,7 +54,7 @@ flags ask for alone. A flag no recipe step holds — a point, a turn, the modell
 out. `save_recipe` keeps it as a recipe the window and `--recipe` run (ADR 0461):
 
 ```sh
-encrust estimate model.stl --printer elegoo-mars-4-ultra --prepare --hollow 2.5 \
+encrust estimate model.stl --printer elegoo-mars-4-ultra --resin my-grey --prepare --hollow 2.5 \
   --recipe-out steps.toml
 ```
 
@@ -74,11 +74,12 @@ that does not keep one height, its thinnest and thickest layer in place of the h
 number.
 
 `convert` writes a sliced file again in the container its output names, for the printer
-given. The masks are copied, never resampled, so the printer's panel must be the size the
-file was drawn for, in pixels and, where the file records it, in millimetres. The file is
-taken as cut for that printer, and each layer is mirrored along X, Y or both where the new
-container lays the plate out otherwise (ADR 0366). The layer heights and every exposure are the file's own, and the resin
-gives the lifts, waits and price. A ramp above the bottom block is read back as the resin
+given, which may be the file itself. The masks are copied, never resampled, so the printer's panel must be the size the
+file was drawn for, in pixels and, where the file records it, in millimetres. Each
+layer is mirrored along X, Y or both where the printer the file names, or the printers of its
+panel, lay the plate out otherwise than the new one does; a file that does not tell is taken as
+cut for the new printer, with a warning (ADR 0366, 0518). The layer heights and every exposure are the file's own, so
+`--exposure` and the flags beside it are refused, and the resin gives the lifts, waits and price. A ramp above the bottom block is read back as the resin
 transition it is and stated again as one, so a machine that reads the header alone still
 takes the file; any other run of exposures becomes a band of height, which such a machine
 refuses. The file's preview goes into the new one's records (ADR 0401). A stack of varying
@@ -100,7 +101,8 @@ encrust measure figure.stl --from 12,4,30 --to -6,10,2 --along-surface
 `diagnose REPORT --symptom S` reads what a print showed against the `--json` report of the
 `estimate` or `slice` that made its file, and answers each symptom's likely causes, those
 the report shows first with what it shows, each with the step it belongs to and the change
-to try (`docs/design/print-failures.md`). `--symptom` is given once for each of
+to try (`docs/design/print-failures.md`). A file that reports no print is refused.
+`--symptom` is given once for each of
 `off-plate`, `layer-split`, `hole`, `support-pulled`, `face-mark`, `resin-crack`:
 
 ```sh

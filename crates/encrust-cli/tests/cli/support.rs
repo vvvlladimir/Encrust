@@ -173,6 +173,11 @@ pub fn test_panel() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/test-panel.toml")
 }
 
+/// A panel that lights the whole of its 80 mm build volume, for what `test_panel` would clip.
+pub fn whole_panel() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/project-panel.toml")
+}
+
 /// A fresh, empty output directory of its own for each test.
 pub fn output_dir(name: &str) -> PathBuf {
     let path = std::env::temp_dir().join(format!("encrust-cli-out-{name}"));

@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
 use core_edit::defaults::{SHOWN_RADIUS_MM, lattice_precision};
+use core_edit::ranges;
 use core_engine::{ByHand, ShownAt, SupportPlan};
 use core_format::ExposureRange;
 use core_geometry::{
@@ -20,21 +21,24 @@ use printer_profiles::{STANDARD_PRINTER, SupportProfile};
 use crate::fixes::FixArgs;
 use crate::hollowing::HollowArgs;
 use crate::modelling::ModelArgs;
+use crate::numbers::{finite, not_negative, positive, share, within};
 use crate::placing::PlacingArgs;
 use crate::plate_edits::EditArgs;
 use crate::profiles::{Chosen, Selection};
 use crate::raster_report::parse_grey_range;
 use crate::report::{parse_exposure_band, parse_rotation, parse_scale};
 use crate::resin_set::ResinSet;
-use crate::sliced_file::CtbRevision;
+use crate::sliced_file::{CtbRevision, warn_if_carried};
 use crate::supports::{MergePoints, merge_points};
 
 mod orient_pick;
+mod unexposed;
 
 pub use orient_pick::OrientPick;
+pub(crate) use unexposed::{given, warn_of_unexposed};
 
 /// Which printer to check against and which resin to expose with.
-#[derive(Debug, Default, clap::Args)]
+#[derive(Debug, Clone, Default, clap::Args)]
 #[command(next_help_heading = "Printer and resin")]
 pub struct ProfileArgs {
     /// Printer profile as a TOML file. Wins over --printer.
@@ -65,15 +69,42 @@ pub struct ProfileArgs {
     /// until the user names theirs (ADR 0457); no file is written on it.
     #[arg(long, conflicts_with_all = ["profile", "printer", "material", "resin"])]
     pub standard_machine: bool,
+
+    /// Set by a run that shapes the plate and exposes nothing: a printer or resin it lacks is
+    /// stood in for, and nothing is held against the stand-in.
+    #[arg(skip)]
+    pub shapes_only: bool,
 }
 
 impl ProfileArgs {
-    /// The printer and resin named, the resin's numbers typed for this run in place of its own.
-    pub fn resolve(&self) -> Result<Chosen> {
-        let mut chosen = crate::profiles::resolve(&self.selection())?;
-        self.set.apply(&mut chosen.material);
-        chosen.invented_exposure &= !self.standard_machine;
-        Ok(chosen)
+    /// The printer and resin named, the resin as this run prints it at `layer_height_mm`.
+    pub fn resolve(&self, layer_height_mm: Option<Scalar>) -> Result<Chosen> {
+        let chosen = crate::profiles::resolve(&self.selection())?;
+        self.printed(chosen, layer_height_mm)
+    }
+
+    /// `chosen` with its resin as this run prints it: at `layer_height_mm`, by the numbers typed.
+    pub(crate) fn printed(
+        &self,
+        chosen: Chosen,
+        layer_height_mm: Option<Scalar>,
+    ) -> Result<Chosen> {
+        let material = self.set.over(&chosen.material, layer_height_mm);
+        if let Some(printer) = &chosen.printer {
+            if !self.shapes_only {
+                self.set.check_on(&material, printer)?;
+            }
+            if self.set.exposure.is_none() {
+                warn_if_carried(&chosen.material, &material);
+            }
+        }
+        Ok(Chosen {
+            material,
+            invented_exposure: chosen.invented_exposure
+                && !self.standard_machine
+                && !self.shapes_only,
+            ..chosen
+        })
     }
 
     /// The catalogue printer named, the standard one with `--standard-machine`.
@@ -104,7 +135,7 @@ impl ProfileArgs {
 #[command(next_help_heading = "Model")]
 pub struct ImportArgs {
     /// Distance below which vertices are merged, millimetres.
-    #[arg(long, value_name = "MM", default_value_t = DEFAULT_WELD_TOLERANCE)]
+    #[arg(long, value_name = "MM", default_value_t = DEFAULT_WELD_TOLERANCE, value_parser = not_negative)]
     pub weld_tolerance: Scalar,
 
     /// Skip the topology check, dropping faces laid over others, and the orientation fix.
@@ -118,12 +149,12 @@ pub struct ImportArgs {
     pub repair: Option<RepairMethod>,
 
     /// How far a vertex may stand off an open edge for --repair to stitch it in, millimetres.
-    #[arg(long, value_name = "MM", default_value_t = DEFAULT_SEAM_TOLERANCE, requires = "repair")]
+    #[arg(long, value_name = "MM", default_value_t = DEFAULT_SEAM_TOLERANCE, requires = "repair", value_parser = within(ranges::SEAM_MM))]
     pub seam_tolerance: Scalar,
 
     /// Smallest area a shell enclosing nothing keeps under --repair, square millimetres.
     #[arg(long, value_name = "MM2", default_value_t = DEFAULT_SMALLEST_SHELL_MM2,
-          requires = "repair")]
+          requires = "repair", value_parser = within(ranges::SMALLEST_SHELL_MM2))]
     pub smallest_shell: Scalar,
 
     /// Turn these faces the other way, numbered from 0 on the model as import leaves it.
@@ -162,7 +193,7 @@ pub struct ImportArgs {
 
     /// Press the file's own texture into the model as relief, this many mm deep; negative sinks it.
     /// Needs a model carrying UVs and an image beside it, or --relief-image.
-    #[arg(long, value_name = "MM", allow_hyphen_values = true)]
+    #[arg(long, value_name = "MM", allow_hyphen_values = true, value_parser = within(ranges::RELIEF_MM))]
     pub relief: Option<Scalar>,
 
     /// Press this picture in instead, tiled over the model from three sides, so a model
@@ -172,13 +203,14 @@ pub struct ImportArgs {
 
     /// How wide one tile of --relief-image is on the model, millimetres.
     #[arg(long, value_name = "MM", default_value_t = Tiling::default().tile_mm,
-          requires = "relief_image")]
+          requires = "relief_image", value_parser = within(ranges::RELIEF_TILE_MM))]
     pub relief_tile: Scalar,
 
     /// How far the tiles of --relief-image are turned, degrees.
     #[arg(
         long,
         value_name = "DEG",
+        value_parser = finite,
         default_value_t = 0.0,
         allow_hyphen_values = true,
         requires = "relief_image"
@@ -195,20 +227,20 @@ pub struct ImportArgs {
     pub relief_symmetric: bool,
 
     /// Blur the texture by this many of its pixels before pressing it.
-    #[arg(long, value_name = "PX", default_value_t = 0.0, requires = "relief")]
+    #[arg(long, value_name = "PX", default_value_t = 0.0, requires = "relief", value_parser = within(ranges::RELIEF_SMOOTH_PX))]
     pub relief_smooth: Scalar,
 
     /// Leave faces within this many degrees of facing the plate as they are.
-    #[arg(long, value_name = "DEG", default_value_t = 0.0, requires = "relief")]
+    #[arg(long, value_name = "DEG", default_value_t = 0.0, requires = "relief", value_parser = within(ranges::RELIEF_HOLD_DEG))]
     pub relief_hold_bottom: Scalar,
 
     /// Leave faces within this many degrees of facing straight up as they are.
-    #[arg(long, value_name = "DEG", default_value_t = 0.0, requires = "relief")]
+    #[arg(long, value_name = "DEG", default_value_t = 0.0, requires = "relief", value_parser = within(ranges::RELIEF_HOLD_DEG))]
     pub relief_hold_top: Scalar,
 
     /// How fine the lattice --relief and --hollow are cut on, 0 to 1. Not the layer height:
     /// the outside of the model never passes through the lattice.
-    #[arg(long, value_name = "0..1", default_value_t = lattice_precision())]
+    #[arg(long, value_name = "0..1", default_value_t = lattice_precision(), value_parser = share)]
     pub precision: Scalar,
 }
 
@@ -229,7 +261,7 @@ pub struct TransformArgs {
 
     /// Stand the model this high off the plate once placed, mm, room for supports under it;
     /// an --orient on supports stands its poses at it too.
-    #[arg(long, value_name = "MM")]
+    #[arg(long, value_name = "MM", value_parser = within(ranges::LIFT_MM))]
     pub lift: Option<f32>,
 
     /// Turn the model the way it prints best, at its --scale and before anything else.
@@ -246,7 +278,7 @@ pub struct TransformArgs {
     pub clean_surface: bool,
 
     /// How far --orient may turn the model from the way its file stands it, degrees.
-    #[arg(long, value_name = "DEG", requires = "orient")]
+    #[arg(long, value_name = "DEG", requires = "orient", value_parser = within(ranges::TILT_DEG))]
     pub max_tilt: Option<Scalar>,
 
     /// Report the search's best N ways to stand the model, each with what it prints.
@@ -276,7 +308,7 @@ pub struct TransformArgs {
         value_name = "MM",
         default_value_t = 4.0,
         requires = "orient_keep_clear"
-    )]
+    , value_parser = positive)]
     pub orient_keep_clear_radius: Scalar,
 
     #[command(flatten)]
@@ -351,7 +383,7 @@ impl From<Goal> for OrientPreset {
 }
 
 /// What the model stands on.
-#[derive(Debug, clap::Args)]
+#[derive(Debug, Clone, clap::Args)]
 #[command(next_help_heading = "Supports")]
 pub struct SupportArgs {
     /// Stand supports under the model before slicing it, built to a profile of the
@@ -409,17 +441,18 @@ fn shown_at(text: &str) -> Result<ShownAt, String> {
     };
     let at_mm = crate::hollowing::point(point)?;
     let radius_mm = match radius {
-        Some(radius) => radius
-            .parse::<Scalar>()
-            .ok()
-            .filter(|mm| *mm > 0.0 && mm.is_finite())
-            .ok_or_else(|| format!("{radius} is not a radius in mm above 0"))?,
+        Some(radius) => positive(radius)?,
         None => SHOWN_RADIUS_MM,
     };
     Ok(ShownAt { at_mm, radius_mm })
 }
 
 impl SupportArgs {
+    /// Whether this run stands supports.
+    pub fn asked(&self) -> bool {
+        self.supports.is_some() || self.support_profile.is_some()
+    }
+
     /// What this run stands supports to, or `None` for a run that stands none.
     pub fn plan(&self) -> Result<Option<SupportPlan>> {
         let plan = if let Some(path) = &self.support_profile {
@@ -463,11 +496,11 @@ impl SupportArgs {
 }
 
 /// How the model is cut into layers, and how long each is exposed.
-#[derive(Debug, clap::Args)]
+#[derive(Debug, Clone, clap::Args)]
 #[command(next_help_heading = "Slicing")]
 pub struct SliceArgs {
     /// Layer thickness in millimetres. Defaults to the material profile's own height.
-    #[arg(short = 'l', long, value_name = "MM")]
+    #[arg(short = 'l', long, value_name = "MM", value_parser = positive)]
     pub layer_height: Option<Scalar>,
 
     /// Exposure over a band of print height, repeatable: --exposure-at 0:10:4.5.
@@ -481,12 +514,12 @@ pub struct SliceArgs {
     pub adaptive: bool,
 
     /// Stair-step an adaptive stack may leave on the surface, millimetres.
-    #[arg(long, value_name = "MM", default_value_t = AdaptiveSettings::default().cusp_mm)]
+    #[arg(long, value_name = "MM", default_value_t = AdaptiveSettings::default().cusp_mm, value_parser = positive)]
     pub cusp: Scalar,
 
     /// Thinnest layer an adaptive stack may use, millimetres. Every thickness is a whole
     /// number of it; defaults to half the layer height, which always is one.
-    #[arg(long, value_name = "MM")]
+    #[arg(long, value_name = "MM", value_parser = positive)]
     pub min_layer_height: Option<Scalar>,
 
     /// Sample this many planes inside each layer, so a feature thinner than a layer is
@@ -506,7 +539,7 @@ pub struct SliceArgs {
 }
 
 /// How each layer becomes a mask on the panel.
-#[derive(Debug, clap::Args)]
+#[derive(Debug, Clone, clap::Args)]
 #[command(next_help_heading = "Masks")]
 pub struct RasterArgs {
     /// Shade each edge pixel by how much of it the model covers, whatever the resin says.
@@ -566,7 +599,7 @@ pub struct RasterArgs {
 }
 
 /// Everything one model's run is told, shared by `slice` and `batch`.
-#[derive(Debug, clap::Args)]
+#[derive(Debug, Clone, clap::Args)]
 pub struct JobArgs {
     #[command(flatten)]
     pub profile: ProfileArgs,
@@ -623,6 +656,18 @@ pub struct JobArgs {
 }
 
 impl JobArgs {
+    /// The same job for a run that shapes the plate and exposes nothing.
+    pub fn shaping_only(&self) -> Self {
+        let profile = ProfileArgs {
+            shapes_only: true,
+            ..self.profile.clone()
+        };
+        Self {
+            profile,
+            ..self.clone()
+        }
+    }
+
     /// The recipe each model is prepared by, by id or path: `--recipe`, or `prepare` for
     /// `--prepare`.
     pub fn recipe_asked(&self) -> Option<&str> {

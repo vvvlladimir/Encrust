@@ -359,6 +359,7 @@ pub fn reason(error: &TextError) -> String {
             tr!("text-missing-glyph", character = character.to_string())
         }
         TextError::Blank => tr!("text-blank"),
+        TextError::TooLong { most, .. } => tr!("text-too-long", most = *most),
         TextError::BadSize { .. } => tr!("text-bad-size"),
         TextError::OffTheModel => tr!("text-off-the-model"),
     }

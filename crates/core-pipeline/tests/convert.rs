@@ -127,6 +127,7 @@ fn converting<'a>(printer: &'a PrinterProfile, material: &'a MaterialProfile) ->
         format: SlicedFormat::Goo,
         name: "converted",
         printer,
+        cut_for: None,
         material,
         created_unix_s: 0,
     }
@@ -324,4 +325,49 @@ fn a_band_of_height_is_still_refused_on_a_machine_reading_the_header_alone() {
             ..
         }
     ));
+}
+
+#[test]
+fn a_ramp_to_another_exposure_than_the_headers_converts_for_a_machine_that_reads_no_layers() {
+    let mut source = written();
+    for (entry, exposure_s) in source.facts.layers.iter_mut().zip([20.0, 14.0, 8.0, 3.0]) {
+        entry.exposure_s = exposure_s;
+    }
+    source.facts.exposure_s = 3.0;
+    let resin = MaterialProfile::default();
+    let mut sink = Cursor::new(Vec::new());
+    let blind = header_only(printer(WIDTH_PX));
+    convert_to(&mut source, &converting(&blind, &resin), &mut sink, &mut ())
+        .expect("two layers falling 6 s each are a ramp the machine makes itself")
+        .expect("nobody cancels it");
+
+    source.facts.layers[2].exposure_s = 9.0;
+    let error = convert_to(&mut source, &converting(&blind, &resin), &mut sink, &mut ())
+        .expect_err("two layers falling unevenly are bands");
+    assert!(matches!(
+        error,
+        PipelineError::Write {
+            source: FormatError::PerLayerUnsupported { .. }
+        }
+    ));
+}
+
+#[test]
+fn a_ramp_converts_for_a_machine_that_holds_its_transition_at_none() {
+    let mut blind = header_only(printer(WIDTH_PX));
+    blind.locked.transition_layers = Some(0);
+    let resin = MaterialProfile::default();
+    let mut sink = Cursor::new(Vec::new());
+
+    let converted = convert_to(
+        &mut with_a_ramp(),
+        &converting(&blind, &resin),
+        &mut sink,
+        &mut (),
+    );
+
+    assert!(
+        matches!(converted, Ok(Some(_))),
+        "slicing for it leaves the ramp out too: {converted:?}"
+    );
 }

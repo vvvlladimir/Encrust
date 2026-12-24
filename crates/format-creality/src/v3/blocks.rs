@@ -128,6 +128,15 @@ pub(crate) fn tenths(seconds: f32) -> u16 {
     (seconds * 10.0).round().clamp(0.0, f32::from(u16::MAX)) as u16
 }
 
+/// The normal and the bottom exposure, seconds, as the container keeps `normal_s` and
+/// `bottom_s`: tenths of a second and whole seconds.
+pub fn stated_exposures_s(normal_s: f32, bottom_s: f32) -> (f32, f32) {
+    (
+        f32::from(tenths(normal_s)) / 10.0,
+        f32::from(seconds(bottom_s)),
+    )
+}
+
 pub(crate) fn seconds(value: f32) -> u16 {
     value.round().clamp(0.0, f32::from(u16::MAX)) as u16
 }

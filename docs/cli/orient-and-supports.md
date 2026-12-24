@@ -17,7 +17,7 @@ support under it, as the window's Grow does (ADR 0422, 0469); and
 as the outside, as the window's **Support the cavity** does (ADR 0332). `--support-at X,Y,Z`,
 repeated, stands one more support under the surface nearest each point, in the same frame as
 `--drain-at`, built as sturdy as a steadying one, as a click in the window's **Edit** mode
-places it; `--support-only-at` stands those alone (ADR 0459). `--shown-at X,Y,Z[:R]`, repeated, paints the faces
+places it; `--support-only-at` stands those alone, in place of any a project had (ADR 0459). `--shown-at X,Y,Z[:R]`, repeated, paints the faces
 within `R` mm (4) of each point as the side meant to be seen, as the window's Clean surface
 brush does: Auto stands contacts there 1.3 times as far apart, on its lightest tips (ADR 0425,
 0459). A plate file's `supports` takes `auto` too. With both, the search counts as overhang what that
@@ -34,7 +34,7 @@ stands the model the Nth way instead of the first, and a pick past the ways foun
 run; `--orient-pick N,ID:K,...` stands object ID of a cut its own way K, the others the Nth.
 `--orient-keep-clear X,Y,Z`, repeated, keeps supports off the surface near each point,
 given in plate mm as the model stood turned by `--orient-keep-clear-turn X,Y,Z` (none when
-left out) and centred on z = 0: with a printer, the sound poses whose supports touch fewest
+left out) and centred on the usable plate, on z = 0: with a printer, the sound poses whose supports touch fewest
 points within `--orient-keep-clear-radius` (4 mm) are ranked first, and a pose with a cup, a
 tearing pull or an overflow never above a sound one (ADR 0460).
 A release build keeps each search under the user's cache (`poses/v1`, a folder per build, which
@@ -43,9 +43,9 @@ another pick, a render of it — reads it in place of searching (ADR 0464). `ENC
 names another folder, or `off` for none.
 
 ```sh
-encrust estimate bust.stl --printer elegoo-mars-4-ultra --supports auto --orient \
+encrust estimate bust.stl --printer elegoo-mars-4-ultra --resin my-grey --supports auto --orient \
   --orient-choices 4 --orient-keep-clear 60,40,52 --json
-encrust slice bust.stl --printer elegoo-mars-4-ultra --supports auto --orient --orient-pick 2 \
+encrust slice bust.stl --printer elegoo-mars-4-ultra --resin my-grey --supports auto --orient --orient-pick 2 \
   -o bust.goo
 ```
 
@@ -55,19 +55,20 @@ it off that face stands it on supports. For example:
 
 ```sh
 encrust slice model.stl \
-  --printer elegoo-mars-4-ultra --orient --orient-goal least-peel --max-tilt 30 \
+  --printer elegoo-mars-4-ultra --resin my-grey --orient --orient-goal least-peel --max-tilt 30 \
   --center -o model.goo
 
 encrust slice model.stl \
-  --printer elegoo-mars-4-ultra --supports medium --center --lift 3 -o model.goo
+  --printer elegoo-mars-4-ultra --resin my-grey --supports medium --center --lift 3 -o model.goo
 
 encrust slice model.stl \
-  --printer elegoo-mars-4-ultra --hollow 2 --supports auto --support-cavity -o model.goo
+  --printer elegoo-mars-4-ultra --resin my-grey --hollow 2 --supports auto --support-cavity -o model.goo
 ```
 
 Supports grow under the model where it stands, as the window's do: a model on the plate gets
 none under its floor. `--lift MM` stands it that high first, last of the placing flags, as the
-window's **Lift off the plate** does; an `--orient` on supports stands its poses at it too. The
+window's **Lift off the plate** does; an `--orient` on supports stands its poses at it too, and
+so does the search of `--prepare` or a recipe. The
 report's `supports.lifted_mm` says how high it stands.
 
 `--merge-supports X,Y,Z;X,Y,Z` joins the supports whose contacts lie within half a millimetre
@@ -80,6 +81,6 @@ has nowhere to stand for, stops the run and says which:
 
 ```sh
 encrust estimate model.stl --supports medium --json > found.json
-encrust slice model.stl --printer elegoo-mars-4-ultra --supports medium \
+encrust slice model.stl --printer elegoo-mars-4-ultra --resin my-grey --supports medium \
   --merge-supports "-2.65,-1.75,9.97;-1.75,0.05,9.97" -o model.goo
 ```

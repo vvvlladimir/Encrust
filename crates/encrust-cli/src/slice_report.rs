@@ -13,6 +13,8 @@ pub struct SliceReport {
     pub fit_drift_mm: Scalar,
     /// How much wider a hole about something not printed comes out, mm a side.
     pub hole_drift_mm: Scalar,
+    /// What is odd about the settings it prints at, for a run that prints.
+    pub cautions: Vec<String>,
     plan: LayerPlan,
     layers: usize,
     contours: usize,
@@ -35,6 +37,7 @@ impl SliceReport {
             settings,
             fit_drift_mm: 0.0,
             hole_drift_mm: 0.0,
+            cautions: Vec::new(),
             plan,
             layers: 0,
             contours: 0,
@@ -65,6 +68,7 @@ impl SliceReport {
             settings: self.settings,
             fit_drift_mm: self.fit_drift_mm,
             hole_drift_mm: self.hole_drift_mm,
+            cautions: self.cautions.clone(),
             plan: self.plan.clone(),
             layers: self.layers,
             contours: self.contours,

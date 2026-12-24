@@ -4,6 +4,7 @@ use core_geometry::Scalar;
 use core_joint::{Drift, JointAsked, JointKind, Joints};
 
 use crate::modelling::{Points, points};
+use crate::numbers::{finite, positive, within};
 
 /// What `--joint` joins the halves of a cut by.
 #[derive(Debug, Clone, Copy, clap::ValueEnum)]
@@ -74,7 +75,7 @@ pub struct JointArgs {
 
     /// Gap a side between what goes in and what it goes into, millimetres. A resin whose
     /// tolerance compensation is off takes its hole and outer offsets off this.
-    #[arg(long, value_name = "MM", requires = "joint")]
+    #[arg(long, value_name = "MM", requires = "joint", value_parser = within(core_joint::CLEARANCE_MM))]
     pub joint_clearance: Option<Scalar>,
 
     /// Stand pins, cones, a key, a dovetail or a ball on the upper half in place of the lower.
@@ -92,12 +93,12 @@ pub struct JointArgs {
         value_name = "DEG",
         allow_hyphen_values = true,
         requires = "joint"
-    )]
+    , value_parser = finite)]
     pub joint_rotation: Option<Scalar>,
 
     /// How far a cone's sides lean in, a dovetail's flanks lean out, or a half leans over on
     /// its ball, degrees.
-    #[arg(long, value_name = "DEG", requires = "joint")]
+    #[arg(long, value_name = "DEG", requires = "joint", value_parser = finite)]
     pub joint_angle: Option<Scalar>,
 
     /// Where each fixing stands, "X,Y,Z X,Y,Z …", plate millimetres, set down on the cut, in
@@ -117,11 +118,11 @@ pub struct JointArgs {
     pub magnet_size: Option<[Scalar; 2]>,
 
     /// A metal rod's diameter, millimetres.
-    #[arg(long, value_name = "MM", requires = "joint")]
+    #[arg(long, value_name = "MM", requires = "joint", value_parser = positive)]
     pub joint_rod: Option<Scalar>,
 
     /// How far a metal rod goes into each half, millimetres.
-    #[arg(long, value_name = "MM", requires = "joint")]
+    #[arg(long, value_name = "MM", requires = "joint", value_parser = positive)]
     pub rod_depth: Option<Scalar>,
 
     /// The tongue's width and height, millimetres.
@@ -133,11 +134,11 @@ pub struct JointArgs {
     pub dovetail_size: Option<[Scalar; 2]>,
 
     /// A ball's diameter, millimetres.
-    #[arg(long, value_name = "MM", requires = "joint")]
+    #[arg(long, value_name = "MM", requires = "joint", value_parser = positive)]
     pub ball_size: Option<Scalar>,
 
     /// How much of a ball's height its cup holds, percent.
-    #[arg(long, value_name = "PCT", requires = "joint")]
+    #[arg(long, value_name = "PCT", requires = "joint", value_parser = within(core_joint::GRIP_PCT))]
     pub ball_grip: Option<Scalar>,
 
     /// Make every peg the same width, so the halves go together either way.
@@ -176,11 +177,5 @@ fn pair(text: &str) -> Result<[Scalar; 2], String> {
     let (a, b) = text
         .split_once([':', 'x', '×'])
         .ok_or_else(|| format!("two sizes are A:B, such as 4:6 or 4x6, got {text:?}"))?;
-    let size = |part: &str| -> Result<Scalar, String> {
-        let mm: Scalar = part.trim().parse().map_err(|error| format!("{error}"))?;
-        (mm.is_finite() && mm > 0.0)
-            .then_some(mm)
-            .ok_or_else(|| format!("a size is above nought, got {part:?}"))
-    };
-    Ok([size(a)?, size(b)?])
+    Ok([positive(a)?, positive(b)?])
 }

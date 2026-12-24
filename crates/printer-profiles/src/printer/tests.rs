@@ -209,10 +209,58 @@ fn a_resins_table_for_the_machine_overrides_its_lock_and_another_machines_does_n
 #[test]
 fn a_locked_speed_of_zero_is_refused() {
     let locked = format!("{SAMPLE}\n[locked]\nlift_speed_mm_min = 0.0\n");
+    let error = PrinterProfile::from_toml_str(&locked, path()).expect_err("no speed is a lock");
+    let ProfileError::Locked { source } = error else {
+        panic!("a lock's own error, got {error:?}");
+    };
     assert!(matches!(
-        PrinterProfile::from_toml_str(&locked, path()),
-        Err(ProfileError::NonPositiveLocked {
+        *source,
+        ProfileError::NonPositive {
             field: "lift_speed_mm_min",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_locked_number_past_its_range_is_refused_by_its_key() {
+    for (key, value) in [
+        ("exposure_s", "1e30"),
+        ("lift_distance_mm", "inf"),
+        ("lift_distance_mm", "nan"),
+        ("light_off_delay_s", "1e30"),
+    ] {
+        let locked = format!(
+            "{SAMPLE}
+[locked]
+{key} = {value}
+"
+        );
+        let error = PrinterProfile::from_toml_str(&locked, path()).expect_err("past any machine");
+        let ProfileError::Locked { source } = error else {
+            panic!("a lock's own error, got {error:?}");
+        };
+        assert!(
+            matches!(*source, ProfileError::OutOfRange { field, .. } if field == key),
+            "{key} = {value}: {source:?}"
+        );
+    }
+}
+
+#[test]
+fn a_buffer_past_its_range_is_refused_by_its_key() {
+    let buffer = format!(
+        "{SAMPLE}
+[buffer]
+enabled = true
+height_mm = 1e30
+speed_mm_min = 60
+"
+    );
+    assert!(matches!(
+        PrinterProfile::from_toml_str(&buffer, path()),
+        Err(ProfileError::OutOfRange {
+            field: "buffer.height_mm",
             ..
         })
     ));
@@ -231,7 +279,7 @@ fn zero_dimension_is_rejected() {
     let err = PrinterProfile::from_toml_str(&broken, path()).unwrap_err();
     assert!(matches!(
         err,
-        ProfileError::NonPositive {
+        ProfileError::OutOfRange {
             field: "display.width_mm",
             ..
         }
@@ -318,4 +366,38 @@ fn a_bound_plate_whose_printer_does_not_answer_goes_nowhere_else() {
         Err("10.0.0.1".to_owned())
     );
     assert!(listing(&[]).reach_for(None, None, &[], answers).is_none());
+}
+
+#[test]
+fn a_build_volume_no_printer_has_is_refused_by_its_axis() {
+    for (axis, field) in [
+        ("x", "build_volume.x"),
+        ("y", "build_volume.y"),
+        ("z", "build_volume.z"),
+    ] {
+        for value in ["1e30", "inf", "0.0"] {
+            let mut table: Table = toml::from_str(SAMPLE).expect("the sample is TOML");
+            let volume = table["build_volume"].as_table_mut().expect("a table");
+            let number = value.parse().expect("a number");
+            volume.insert(axis.to_owned(), Value::Float(number));
+            let error = PrinterProfile::from_toml_str(&table.to_string(), path());
+            assert!(
+                matches!(error, Err(ProfileError::OutOfRange { field: named, .. }) if named == field),
+                "{field} = {value}: {error:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_key_no_printer_has_is_refused_and_one_an_older_release_wrote_is_not() {
+    for (table, slip) in [("[display]", "widthpx = 1"), ("[build_volume]", "w = 1.0")] {
+        let odd = SAMPLE.replace(table, &format!("{table}\n{slip}"));
+        assert!(matches!(
+            PrinterProfile::from_toml_str(&odd, path()),
+            Err(ProfileError::Parse { .. })
+        ));
+    }
+    let old = SAMPLE.replace("[display]", "[display]\ngrey_floor = 10");
+    PrinterProfile::from_toml_str(&old, path()).expect("a floor read before ADR 0378 loads");
 }

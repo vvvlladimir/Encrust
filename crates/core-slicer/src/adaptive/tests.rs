@@ -213,3 +213,35 @@ fn a_zero_thickness_floor_is_rejected_and_an_empty_mesh_too() {
         SliceError::EmptyMesh
     ));
 }
+
+#[test]
+fn a_floor_too_fine_for_the_model_is_refused_unplanned() {
+    let fine = AdaptiveSettings {
+        min_height_mm: 1e-7,
+        ..settings()
+    };
+    assert!(matches!(
+        plan(&box_mesh(Vec3::ONE), &fine).unwrap_err(),
+        SliceError::TooManyLayers { .. }
+    ));
+}
+
+#[test]
+fn a_thickness_or_a_cusp_that_is_no_number_is_rejected() {
+    let height = AdaptiveSettings {
+        max_height_mm: Scalar::NAN,
+        ..settings()
+    };
+    assert!(matches!(
+        plan(&box_mesh(Vec3::ONE), &height).unwrap_err(),
+        SliceError::NonPositiveLayerHeight(_)
+    ));
+    let cusp = AdaptiveSettings {
+        cusp_mm: Scalar::NAN,
+        ..settings()
+    };
+    assert!(matches!(
+        plan(&box_mesh(Vec3::ONE), &cusp).unwrap_err(),
+        SliceError::NonPositiveCusp(_)
+    ));
+}

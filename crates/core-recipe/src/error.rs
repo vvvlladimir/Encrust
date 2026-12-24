@@ -58,6 +58,8 @@ pub enum RecipeError {
     DivisionByZero { text: String },
     #[error("`{name}` in the recipe's vars has the name of a model's variable")]
     Shadowed { name: String },
+    #[error("`{name}` in the recipe's vars is read by no step")]
+    UnusedVar { name: String },
     #[error("step {step}: `{name}` is measured only after `{after:?}`, which does not come first")]
     NotYetKnown {
         step: usize,

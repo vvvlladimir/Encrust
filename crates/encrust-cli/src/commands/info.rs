@@ -49,7 +49,7 @@ impl InfoCommand {
         if let Some(number) = self.layer {
             let layer = sliced_read::layer(&self.file, number.get())?;
             if let Some(png) = &self.png {
-                std::fs::write(png, layer.png()?)
+                core_pipeline::replace_with(png, layer.png()?)
                     .with_context(|| format!("cannot write {}", png.display()))?;
             }
             if global.json {
@@ -67,7 +67,7 @@ impl InfoCommand {
         }
         let info = sliced_read::read(&self.file)?;
         if let Some(thumbnail) = &self.thumbnail {
-            std::fs::write(thumbnail, info.preview_png()?)
+            core_pipeline::replace_with(thumbnail, info.preview_png()?)
                 .with_context(|| format!("cannot write {}", thumbnail.display()))?;
         }
         if global.json {

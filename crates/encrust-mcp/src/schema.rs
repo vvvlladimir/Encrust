@@ -1,6 +1,9 @@
 //! Each tool's input schema in the subset every local client reads: no `$ref`, union, `null`,
 //! `const` or number format (`docs/design/ai-integration.md`, "Any other local client").
 
+mod fields;
+
+pub use fields::check_fields;
 use rmcp::model::JsonObject;
 use serde_json::{Value, json};
 

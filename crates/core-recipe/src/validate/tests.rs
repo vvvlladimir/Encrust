@@ -113,6 +113,13 @@ fn recipe_var_is_a_number_in_conditions() {
 }
 
 #[test]
+fn a_var_no_step_reads_is_refused_by_name() {
+    let text =
+        "[vars]\nbig = 3\nbgi = 4\n".to_owned() + &step("hollow", "when = \"height_mm > big\"");
+    assert!(matches!(plan(&text), Err(RecipeError::UnusedVar { name }) if name == "bgi"));
+}
+
+#[test]
 fn var_named_like_a_metric_shadows_it() {
     let text = "[vars]\nfaces = 3\n".to_owned() + &step("hollow", "");
     assert!(matches!(plan(&text), Err(RecipeError::Shadowed { name }) if name == "faces"));

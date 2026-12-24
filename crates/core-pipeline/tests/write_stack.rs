@@ -373,13 +373,33 @@ impl Observer for StopAfterOne {
 #[test]
 fn a_cancelled_run_leaves_no_half_written_file_behind() {
     let path = temp("cancelled", "goo");
+    let _ = std::fs::remove_file(&path);
+    cancelled_into(&path);
+    assert!(
+        !path.exists(),
+        "a file stopped part way would still look printable"
+    );
+}
+
+#[test]
+fn a_cancelled_run_leaves_the_file_that_stood_there() {
+    let path = temp("cancelled-over", "goo");
+    std::fs::write(&path, "the last good run").expect("the temporary directory is writable");
+    cancelled_into(&path);
+    let left = std::fs::read(&path).expect("the file still stands");
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(left, b"the last good run");
+}
+
+/// Writes the box into `path`, stopped once its first layer is in.
+fn cancelled_into(path: &Path) {
     let mut observer = StopAfterOne {
         seen: AtomicBool::new(false),
         layers: 0,
     };
     let written = run(
         &on_the_plate(),
-        &path,
+        path,
         SlicedFormat::Goo,
         1,
         Measured::new(0),
@@ -390,10 +410,6 @@ fn a_cancelled_run_leaves_no_half_written_file_behind() {
     assert_eq!(
         observer.layers, 1,
         "the cancel landed after the first layer"
-    );
-    assert!(
-        !path.exists(),
-        "a file stopped part way would still look printable"
     );
 }
 
@@ -623,4 +639,34 @@ fn a_measurement_held_to_a_few_layers_finds_what_a_whole_one_does() {
     for held in [core_pipeline::MEASURE_LEAST_HELD, 3] {
         assert_eq!(measured(held), whole, "{held} layers held");
     }
+}
+
+#[test]
+fn a_stack_that_cures_nothing_is_refused_and_leaves_the_file_that_stood_there() {
+    let path = temp("blank", "goo");
+    std::fs::write(&path, b"the last good file").expect("a temp file writes");
+    let mesh = box_mesh(Vec3::new(50.0, 50.0, 0.0), Vec3::new(54.0, 54.0, 2.0));
+    let raster = panel();
+    let windows = windows_of(&mesh, 1024);
+    let job = job(windows.plan().clone(), raster);
+    let request = Writing {
+        format: SlicedFormat::Goo,
+        name: "blank",
+        job: &job,
+        source: &mesh,
+        windows: &windows,
+        settings: &raster,
+        window: 2,
+        fold: Measured::new(0),
+    };
+
+    let error = write_stack(&request, &path, &mut ()).expect_err("nothing would print");
+    assert!(matches!(error, core_pipeline::PipelineError::Blank));
+    let kept = std::fs::read(&path).expect("the file still stands");
+    std::fs::remove_file(&path).expect("the test wrote the file");
+    assert_eq!(kept, b"the last good file");
+
+    let mut held = Cursor::new(Vec::new());
+    let error = core_pipeline::write_to(&request, &mut held, &mut ()).expect_err("nor in memory");
+    assert!(matches!(error, core_pipeline::PipelineError::Blank));
 }

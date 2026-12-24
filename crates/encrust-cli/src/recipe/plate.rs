@@ -34,7 +34,7 @@ impl Run<'_> {
             .iter()
             .any(|piece| self.staging.hollowed(piece.id));
         let ctx = self.ctx;
-        let machine = (ctx.job, ctx.chosen, ctx.layer_height_mm);
+        let machine = (ctx.job, ctx.chosen);
         Staged {
             fingerprint: self.staging.fingerprint(),
             ..staged((Vec::new(), models), drainage, machine, false)
@@ -288,8 +288,7 @@ impl Run<'_> {
         let template = text(settings, "name").unwrap_or(DEFAULT_TEMPLATE);
         let named = self.pieces.first().map(|piece| piece.input.clone());
         let when = jiff::ZonedDateTime::now().datetime();
-        let machine = (ctx.chosen, ctx.layer_height_mm);
-        let (_, file) = sliced_name(template, &named.unwrap_or_default(), machine, when);
+        let (_, file) = sliced_name(template, &named.unwrap_or_default(), ctx.chosen, when);
         std::fs::create_dir_all(&folder)
             .with_context(|| format!("cannot make the folder {}", folder.display()))?;
         let output = folder.join(file);

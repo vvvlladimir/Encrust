@@ -120,7 +120,7 @@ step (the last column) is refused in a condition placed before that step.
 | `islands` | the cut stack's islands the model hangs from, and those that hang from none | `check` |
 | `peel_n`, `support_ml` | the stack's hardest pull on the film, N; the model's supports, ml | `check` |
 
-A `[vars]` name may not shadow one of these.
+A `[vars]` name may not shadow one of these, and one no step reads is refused by name.
 
 ## Conditions
 
@@ -154,7 +154,9 @@ setting it shapes in every step of its kind: `--hollow 3` is every hollow step's
 `--rotate` makes `turned` true. `--orient`, `--repair`, `--hollow` and `--supports` also run
 every step of their kind whatever its `when` (`decide_forced`), at the step, not at import; a
 recipe with no enabled step of that kind refuses the flag, naming it as typed: the flag, or the
-plate file's `hollow` or `supports`.
+plate file's `hollow` or `supports`. `--supports` alone is given a step instead, before the first
+that checks, spreads or writes the plate, so Check's answers can follow supports asked with them.
+What no setting holds, a picked pose and points given by hand, is laid over the step's edit.
 
 A step that fails goes by `on_fail`: `skip` goes on to the next step; `stop` ends the run on
 the command line, and in the window waits at that step with the plate the user's, Continue

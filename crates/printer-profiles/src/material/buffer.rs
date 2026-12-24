@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::ranges::{self, Held};
 use crate::{MaterialProfile, PrinterProfile};
 
 /// A slow stretch of travel the firmware runs itself, then rests before the exposure: the
@@ -11,6 +12,27 @@ pub struct Buffer {
     pub height_mm: f32,
     pub speed_mm_min: f32,
     pub light_off_delay_s: f32,
+}
+
+impl Buffer {
+    /// Each number by its key, with the range it is held to; one switched off states no speed.
+    pub(crate) fn fields(&self) -> [Held; 3] {
+        let speed = ranges::BUFFER_SPEED_MM_MIN;
+        let least = if self.enabled { *speed.start() } else { 0.0 };
+        [
+            ("buffer.height_mm", self.height_mm, ranges::BUFFER_HEIGHT_MM),
+            (
+                "buffer.speed_mm_min",
+                self.speed_mm_min,
+                least..=*speed.end(),
+            ),
+            (
+                "buffer.light_off_delay_s",
+                self.light_off_delay_s,
+                ranges::REST_S,
+            ),
+        ]
+    }
 }
 
 impl MaterialProfile {

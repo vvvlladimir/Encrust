@@ -19,12 +19,12 @@ use crate::supports::SupportReport;
 use core_engine::{Machine, Model, Opening, object_model, open_plate_of, plate_models};
 use core_format::ExposurePlan;
 use core_volume::Cancel;
-use printer_profiles::{MaterialProfile, PrinterProfile};
+use printer_profiles::{MaterialProfile, PrinterProfile, STANDARD_PRINTER};
 
 use crate::args::JobArgs;
 use crate::meeting;
 use crate::pipeline::{Watch, cutting_of, overrides_of, raster_window, warn_if_grey_ignored};
-use crate::profiles::catalogue;
+use crate::profiles::{Chosen, OnPrinter, catalogue, tuned_on};
 use crate::report::FitCheck;
 use crate::sliced_file::now_unix_s;
 use crate::stage::{Part, Seed, Staged, bounds, print_off_the_plate};
@@ -206,7 +206,9 @@ pub(crate) fn stage(
 ) -> Result<Staged> {
     let manifest = &project.manifest;
     let plate = plate.unwrap_or_else(|| saved_plate(path, manifest));
-    let machine = machine(manifest, plate, job)?;
+    // The project keeps no print settings: the resin's, under what the flags change (ADR 0380).
+    let machine = printed(tuned(manifest, plate, job)?, job)?;
+    let stand_in = stands_in(&machine, job);
     let built = open_plate_of(
         models_of(project, plate, seed),
         project,
@@ -219,11 +221,7 @@ pub(crate) fn stage(
     )
     .with_context(|| format!("cannot build the plate {} holds", path.display()))?;
     warn_if_grey_ignored(&job.raster, Some(&built.printer));
-    // The project keeps no print settings: the resin's, under what the flags change (ADR 0380).
-    let material = match job.slicing.layer_height {
-        Some(height_mm) => built.material.rescaled_to(height_mm),
-        None => built.material,
-    };
+    let material = built.material;
 
     let on_plate: Vec<_> = (manifest.objects.iter().zip(&project.models))
         .filter(|(object, _)| object.printable_on(plate))
@@ -250,20 +248,23 @@ pub(crate) fn stage(
                 hollow: saved_hollow(manifest, object, meshes),
                 drains: None,
                 supports: saved_supports(manifest, object, model),
-                standing: bounds(model).map(|bounds| FitCheck::of(&bounds, &built.printer)),
+                standing: (bounds(model).filter(|_| !stand_in))
+                    .map(|bounds| FitCheck::of(&bounds, &built.printer)),
                 meets: Vec::new(),
                 prepared: None,
                 recipe: None,
                 joint: None,
                 parts_cut: None,
+                turned_to_fit_deg: None,
+                supports_dropped: false,
                 placed: Some(object.transform),
             })
             .collect(),
         models: built.models,
-        cutting: cutting_of(job, material.layer_height_mm, &material.compensation, false),
+        cutting: cutting_of(job, &material, false),
         panel: overrides_of(&job.raster, &material),
         exposure: ExposurePlan::new(job.slicing.exposure_at.clone()),
-        printer: Some(built.printer),
+        printer: (!stand_in).then_some(built.printer),
         material,
         remove_islands: built.remove_islands,
         hanging_passes: built.hanging_passes,
@@ -324,9 +325,32 @@ fn saved_supports(
     })
 }
 
-/// The printer and resin the flags name, else those `plate` names, from the user's catalogue;
-/// the engine tunes the resin to the machine as the window does.
+/// The printer and resin the flags name, else those `plate` names, from the user's catalogue,
+/// the resin as this run prints it on the printer.
 pub(crate) fn machine(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
+    let machine = tuned(manifest, plate, job)?;
+    let resin = (job.profile.set).over(&machine.resin, job.slicing.layer_height);
+    Ok(Machine { resin, ..machine })
+}
+
+/// `machine` as [`machine`] answers it, said where the exposure is not the resin's own and
+/// refused where the printer holds what a flag sets.
+fn printed(machine: Machine, job: &JobArgs) -> Result<Machine> {
+    let chosen = Chosen {
+        printer: Some(machine.printer.clone()),
+        material: machine.resin,
+        invented_exposure: false,
+    };
+    let chosen = (job.profile).printed(chosen, job.slicing.layer_height)?;
+    Ok(Machine {
+        resin: chosen.material,
+        ..machine
+    })
+}
+
+/// The printer and resin of `plate`, the resin with the printer's tuning laid over it, so that
+/// what a flag sets after it stands: the engine finds nothing left to tune.
+fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
     let flags = &job.profile;
     let (printer_named, resin_named) = manifest.machine_of(plate);
     let number = plate + 1;
@@ -340,6 +364,10 @@ pub(crate) fn machine(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<
             let why = format!("--printer {id} is not among your printers");
             (printer_of(id, &why)?, Some(id.to_owned()))
         }
+        (None, None) if flags.shapes_only => match had(printer_named, number, printer_of) {
+            Some(printer) => (printer, printer_named.map(str::to_owned)),
+            None => (printer_of(STANDARD_PRINTER, "the standard printer")?, None),
+        },
         (None, None) => {
             let id = printer_named.with_context(|| {
                 format!("plate {number} of the project names no printer: pick one with --printer")
@@ -350,11 +378,12 @@ pub(crate) fn machine(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<
             (printer_of(id, &why)?, Some(id.to_owned()))
         }
     };
-    let mut resin = match (&flags.material, &flags.resin) {
+    let resin = match (&flags.material, &flags.resin) {
         (Some(path), _) => MaterialProfile::load(path)
             .with_context(|| format!("cannot load {}", path.display()))?,
         (None, Some(id)) => resin_of(id, &format!("--resin {id} is not among your resins"))?,
         (None, None) if flags.standard_machine => MaterialProfile::default(),
+        (None, None) if flags.shapes_only => had(resin_named, number, resin_of).unwrap_or_default(),
         (None, None) => {
             let id = resin_named.with_context(|| {
                 format!("plate {number} of the project names no resin: pick one with --resin")
@@ -365,12 +394,36 @@ pub(crate) fn machine(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<
             resin_of(id, &why)?
         }
     };
-    flags.set.apply(&mut resin);
+    let on = match (&flags.profile, printer_id.as_deref()) {
+        (Some(path), _) => Some(OnPrinter::File(path, &printer)),
+        (None, id) => id.map(OnPrinter::Id),
+    };
+    let resin = tuned_on(&resin, on.as_ref())?;
     Ok(Machine {
         printer,
         printer_id,
         resin,
     })
+}
+
+/// What `read` makes of the profile plate `number` names, `None` where it names none or, said
+/// aloud, one the user has not: a run that shapes the plate alone goes on without it.
+fn had<T>(
+    named: Option<&str>,
+    number: u32,
+    read: impl FnOnce(&str, &str) -> Result<T>,
+) -> Option<T> {
+    let id = named?;
+    let why =
+        format!("{id} of plate {number} is not among yours, so the plate is shaped without it");
+    read(id, &why)
+        .map_err(|error| tracing::warn!("{error}"))
+        .ok()
+}
+
+/// Whether `machine` stands in for a printer nobody named, which holds nothing back.
+pub(crate) fn stands_in(machine: &Machine, job: &JobArgs) -> bool {
+    job.profile.shapes_only && machine.printer_id.is_none() && job.profile.profile.is_none()
 }
 
 fn printer_of(id: &str, why: &str) -> Result<PrinterProfile> {
@@ -389,12 +442,16 @@ fn resin_of(id: &str, why: &str) -> Result<MaterialProfile> {
     Ok(entry.profile.clone())
 }
 
-/// `opened` with its support groups brought up to the profiles the user's catalogue saved
-/// since, where `--update-profiles` asks; then no step a server kept fits it.
+/// `opened` with its islands taken out where `--remove-islands` asks, and its support groups
+/// brought up to the profiles saved since where `--update-profiles` does, no kept step fitting.
 pub(crate) fn updated(
     (mut project, seed): (Project, Seed),
     job: &JobArgs,
 ) -> Result<(Project, Seed)> {
+    if job.raster.remove_islands {
+        let slicing = &mut project.manifest.slicing;
+        (slicing.remove_islands, slicing.hanging_passes) = (true, job.raster.hanging_passes);
+    }
     if !job.supports.update_profiles {
         return Ok((project, seed));
     }
@@ -408,15 +465,13 @@ pub(crate) fn updated(
     Ok((project, None))
 }
 
-/// The flags a project cannot take: a recipe, which prepares models as they come in, the
-/// islands it slices as saved, and models combined from files.
+/// The flags a project cannot take: a recipe, which prepares models as they come in, and
+/// models combined from files.
 pub fn refuse_for_projects(job: &JobArgs) -> Result<()> {
     job.hollow.check_flags()?;
     let refused = [
         ("--prepare", job.prepare),
         ("--recipe", job.recipe.is_some()),
-        ("--remove-islands", job.raster.remove_islands),
-        ("--hanging-passes", job.raster.hanging_passes != 0),
         ("--combine", job.model.combine.is_some()),
     ];
     if let Some((flag, _)) = refused.iter().find(|(_, given)| *given) {
@@ -439,8 +494,7 @@ pub fn shaped_by_flags(job: &JobArgs, arrange: bool) -> bool {
         || transform.placing.copies_it()
         || job.hollow.wanted()
         || job.hollow.cutting()
-        || job.supports.supports.is_some()
-        || job.supports.support_profile.is_some()
+        || job.supports.asked()
         || job.supports.support_cavity
         || job.fixes.asked()
 }
@@ -479,5 +533,18 @@ mod tests {
         let staged = stage(&path, &project, None, (&flags.job, &None)).expect("it stages");
         assert!(staged.remove_islands);
         assert_eq!(staged.hanging_passes, 2, "as the window would slice it");
+    }
+
+    #[test]
+    fn islands_asked_out_of_a_project_saved_with_them_are_taken_out() {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cube.encrust");
+        let project = load(&fixture).expect("the fixture is a project");
+        assert!(!project.manifest.slicing.remove_islands, "saved with them");
+        let flags = Flags::parse_from(["encrust", "--remove-islands", "--hanging-passes", "3"]);
+
+        refuse_for_projects(&flags.job).expect("a project takes the flags");
+        let (project, _) = updated((project, None), &flags.job).expect("it is brought up to date");
+        let slicing = &project.manifest.slicing;
+        assert_eq!((slicing.remove_islands, slicing.hanging_passes), (true, 3));
     }
 }

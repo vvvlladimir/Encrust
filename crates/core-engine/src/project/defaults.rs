@@ -1,7 +1,8 @@
 //! What a plate starts at: the numbers a fresh window's tools hold before anything is set.
 
+use core_pipeline::SlicedFormat;
 use core_volume::{HoleSize, HollowSettings, InfillSettings, PartSettings};
-use printer_profiles::SupportProfile;
+use printer_profiles::{PrinterProfile, SupportProfile};
 
 use super::{
     Array, Axis, CutState, DrainState, FillProfiles, Group, HollowState, Keep, LineSettings,
@@ -13,6 +14,16 @@ pub const FIRST_GROUP: &str = "Default";
 
 /// What the first plate of a project is called.
 pub const FIRST_PLATE: &str = "Plate 1";
+
+impl SlicingState {
+    /// Nothing taken out of the slices, written in the format `printer` reads.
+    pub fn on(printer: &PrinterProfile) -> Self {
+        Self {
+            format: SlicedFormat::stated_by(printer).into(),
+            ..Self::default()
+        }
+    }
+}
 
 impl Default for HollowState {
     fn default() -> Self {
@@ -97,8 +108,19 @@ impl Manifest {
 mod tests {
     use std::io::Cursor;
 
+    use printer_profiles::OutputFormat;
+
     use super::super::{Project, read_from, write_to};
     use super::*;
+
+    #[test]
+    fn a_plate_on_a_printer_is_written_in_the_format_the_printer_reads() {
+        let printer = PrinterProfile {
+            output: OutputFormat::Ctb5,
+            ..PrinterProfile::default()
+        };
+        assert_eq!(SlicingState::on(&printer).format, OutputFormat::Ctb5);
+    }
 
     #[test]
     fn a_new_manifest_comes_back_equal_in_every_field() {

@@ -470,6 +470,15 @@ fn a_body_whose_centre_of_mass_is_off_its_box_middle_keeps_the_box_middle() {
 }
 
 #[test]
+fn a_model_is_centred_on_the_area_named_not_on_the_proving_printers() {
+    let volume = PrinterProfile::default().build_volume;
+    let named = plate_middle(Some(([10.0, 0.0], [80.0, 40.0])), &volume);
+    assert_eq!(named, Vec2::new(50.0, 20.0));
+    let unnamed = plate_middle(None, &volume);
+    assert_eq!(unnamed, Vec2::new(volume.x, volume.y) / 2.0);
+}
+
+#[test]
 fn a_place_kept_clear_on_a_moved_object_is_read_in_its_own_frame() {
     let cube = core_geometry::cuboid(Vec3::ZERO, Vec3::splat(10.0));
     let standing = Transform::from_translation(Vec3::new(20.0, 0.0, 0.0));

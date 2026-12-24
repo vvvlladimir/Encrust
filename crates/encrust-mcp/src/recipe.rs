@@ -17,7 +17,6 @@ mod slicing;
 pub use by_object::{ObjectBox, PlatePoints, split_by_object};
 pub use finish::{Drains, Fixes, HoleKind, Hollow, Supports};
 pub use runs::PREVIOUS;
-pub use scoped::ForObjects;
 pub use shape::{Cut, Mend, Modelling, Relief};
 pub use slicing::Slicing;
 
@@ -48,6 +47,10 @@ pub struct Recipe {
     pub relief: Option<Relief>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pose: Option<Pose>,
+    /// How many modellings that made pieces stood when `pose` was asked: it stands the pieces
+    /// they made, and those asked since shape what it stood. Absent in a job begun before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pose_after: Option<usize>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hollow: Option<Hollow>,
     /// Hollows asked later for some objects alone, each over `hollow` for those objects.
@@ -174,6 +177,7 @@ impl Recipe {
             more_modelling: Vec::new(),
             relief: None,
             pose: None,
+            pose_after: None,
             hollow: None,
             more_hollow: Vec::new(),
             drains: None,
@@ -190,7 +194,7 @@ impl Recipe {
     /// through later revisions; a pose after a cut stands each piece and keeps none.
     pub fn pin_pose(&mut self, report: &Value) {
         let models = report["models"].as_array().map_or(0, Vec::len);
-        let after_cut = self.modellings().any(|m| !m.objects.is_empty());
+        let after_cut = self.pose_place() > 0;
         let Some(Pose::Search { stood_deg, .. }) = self.pose.as_mut() else {
             return;
         };
@@ -335,9 +339,12 @@ impl Recipe {
 }
 
 impl Recipe {
-    /// Refuses a path from the client that is not absolute and a name that would read as a
-    /// flag, before anything reaches the command line.
-    pub fn check_paths(&self) -> anyhow::Result<()> {
+    /// Refuses a path from the client that is not absolute, a name that would read as a flag
+    /// and a cut that names no plane, before anything reaches the command line.
+    pub fn check(&self) -> anyhow::Result<()> {
+        for cut in self.modellings().filter_map(|m| m.cut.as_ref()) {
+            cut.check()?;
+        }
         if let Some(recipe) = &self.steps_by {
             crate::params::plain(recipe, "the recipe")?;
         }

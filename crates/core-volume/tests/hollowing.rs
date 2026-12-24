@@ -850,6 +850,20 @@ fn a_budget_too_small_for_the_lattice_coarsens_the_cavity_rather_than_failing() 
 }
 
 #[test]
+fn no_surface_is_cut_into_more_squares_than_the_ceiling() {
+    for area_mm2 in [1.0e5, 4.0e6, 1.0e8, 1.0e12] {
+        for precision in [0.0, 0.5, 1.0] {
+            let lattice_mm = core_volume::lattice_mm(2.0, precision, area_mm2);
+            let squares = area_mm2 / (lattice_mm * lattice_mm);
+            assert!(
+                squares <= 7.0e6 * 1.001,
+                "{squares} squares at {lattice_mm} mm over {area_mm2} mm2, expected 7e6 at most"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_lattice_is_bounded_by_the_surface_it_pays_for() {
     // A field's cost is the surface over the square of the spacing, so sixteen times the
     // surface asks for four times the spacing. Both are past the point where the finest

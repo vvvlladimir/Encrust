@@ -59,7 +59,8 @@ Everything is big-endian unless a field says otherwise.
 | — | u32 + 9 bytes | the magic again, as a footer |
 | — | u32 | checksum |
 
-The speeds are millimetres a second where our profiles hold millimetres a minute. The
+A reader takes the resin's motion, wait and light from these numbers. The speeds are
+millimetres a second where our profiles hold millimetres a minute. The
 corrections in the version 3 block — distortion, XY and Z compensation, each a flag and a
 little-endian value — are written off, ours being in the masks
 (`docs/design/compensation.md`). Five bytes follow: the anti-alias level (4 with it off),
@@ -113,7 +114,9 @@ four zero while it is off, as the maker's slicer writes them. A row of the layer
 address, size, data type 0, centroid distance, the area the layer cures in whole mm², two
 reserved words — and the address points at a 44-byte motion block whose eleven floats carry this layer's own lift,
 retract and rests, with the run-length data behind it. **The size field counts that block
-and the data together**, which is the opposite of the `.ctb` convention.
+and the data together**, which is the opposite of the `.ctb` convention. A reader takes the
+resin's motion and rests from the first layer's block and the first one's past the bottom
+layers, and from the header what a block leaves at zero.
 
 ### A version 4 layer
 

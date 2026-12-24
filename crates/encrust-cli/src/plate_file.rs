@@ -3,13 +3,15 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
+use core_edit::ranges;
 use core_engine::SupportPlan;
 use core_geometry::{Scalar, Vec2, Vec3};
 use serde::Deserialize;
 
 use crate::args::JobArgs;
 use crate::hollowing::Mode;
+use crate::numbers::{check_finite, check_positive, check_within};
 use crate::pipeline::Watch;
 use crate::profiles::{self, Selection};
 use crate::stage::{Shaping, Staged, plate_of, refuse_one_model_flags};
@@ -44,6 +46,29 @@ pub struct ModelEntry {
     pub hollow: Option<Wall>,
 }
 
+impl ModelEntry {
+    /// Every number it places the model by, with its key.
+    fn placing(&self) -> Vec<(&'static str, Scalar)> {
+        let scale = self.scale.map(|scale| match scale {
+            Scale::Uniform(factor) => [factor; 3],
+            Scale::PerAxis(factors) => factors,
+        });
+        let named = |name, values: &[Scalar]| values.iter().map(|value| (name, *value)).collect();
+        let of = |name, values: Option<&[Scalar]>| -> Vec<_> {
+            values.map_or_else(Vec::new, |values| named(name, values))
+        };
+        [
+            of("rotate", self.rotate.as_ref().map(<[Scalar; 3]>::as_slice)),
+            of("scale", scale.as_ref().map(<[Scalar; 3]>::as_slice)),
+            of(
+                "position",
+                self.position.as_ref().map(<[Scalar; 2]>::as_slice),
+            ),
+        ]
+        .concat()
+    }
+}
+
 /// One factor for every axis, or one each.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(untagged)]
@@ -75,7 +100,39 @@ pub fn read(path: &Path) -> Result<PlateFile> {
     if plate.models.is_empty() {
         bail!("{} names no [[model]]", path.display());
     }
+    check_numbers(&plate).with_context(|| format!("in {}", path.display()))?;
     Ok(plate)
+}
+
+/// Refuses a number no flag for the same setting takes.
+fn check_numbers(plate: &PlateFile) -> Result<()> {
+    let named = |name: &str, held: Result<Scalar, String>| match held {
+        Ok(_) => Ok(()),
+        Err(why) => Err(anyhow!("`{name}`: {why}")),
+    };
+    for wall in (plate.models.iter()).filter_map(|model| model.hollow.as_ref()) {
+        named("wall_mm", check_within(wall.wall_mm, &ranges::WALL_MM))?;
+        if let Some(under_mm) = wall.keep_solid_under_mm {
+            let held = check_within(under_mm, &ranges::SOLID_UNDER_MM);
+            named("keep_solid_under_mm", held)?;
+        }
+    }
+    if let Some(layer_height_mm) = plate.layer_height_mm {
+        named("layer_height_mm", check_positive(layer_height_mm))?;
+    }
+    let placed = plate.models.iter().flat_map(ModelEntry::placing);
+    (placed.into_iter()).try_for_each(|(name, value)| named(name, check_finite(value)))
+}
+
+/// The files the plate `path` describes reads its models from.
+pub fn model_paths(path: &Path) -> Result<Vec<PathBuf>> {
+    let beside = path.parent().unwrap_or(Path::new("."));
+    let plate = read(path)?;
+    Ok(plate
+        .models
+        .iter()
+        .map(|model| beside.join(&model.path))
+        .collect())
 }
 
 /// Stages the plate `path` describes. A flag wins over the file, and the file over the
@@ -88,18 +145,22 @@ pub fn stage(path: &Path, arrange: bool, job: &JobArgs, watch: &Watch) -> Result
     }
 
     let flags = &job.profile;
+    // The standard machine stands in for both, the file's resin with it.
+    let named = (!flags.standard_machine).then_some(&plate);
     let chosen = profiles::resolve(&Selection {
-        printer_id: flags.printer.as_deref().or(plate.printer.as_deref()),
+        printer_id: (flags.printer_id()).or(named.and_then(|plate| plate.printer.as_deref())),
         printer_path: flags.profile.as_deref(),
-        resin_id: flags.resin.as_deref().or(plate.resin.as_deref()),
+        resin_id: (flags.resin.as_deref()).or(named.and_then(|plate| plate.resin.as_deref())),
         resin_path: flags.material.as_deref(),
     })?;
-    let layer_height = job
-        .slicing
-        .layer_height
-        .or(plate.layer_height_mm)
-        .unwrap_or(chosen.material.layer_height_mm);
+    let layer_height_mm = job.slicing.layer_height.or(plate.layer_height_mm);
+    let chosen = flags.printed(chosen, layer_height_mm)?;
 
+    if !job.only.is_empty() {
+        bail!(
+            "--only names objects of a plate, and a plate file shapes each model by its own keys"
+        );
+    }
     let base = Shaping::of(job)?;
     if plate.models.len() > 1 {
         refuse_one_model_flags(&base, false)?;
@@ -122,7 +183,7 @@ pub fn stage(path: &Path, arrange: bool, job: &JobArgs, watch: &Watch) -> Result
             "--support-cavity holds up a hollowed model's cavity, and no model is both hollowed and supported"
         );
     }
-    plate_of(&entries, arrange, layer_height, job, &chosen, watch)
+    plate_of(&entries, arrange, job, &chosen, watch)
 }
 
 /// What the flags ask of every model, with this entry's own settings where a flag was not
@@ -142,6 +203,7 @@ fn shaping_of(flags: &Shaping, model: &ModelEntry, cavity: bool) -> Result<Shapi
             cavity,
             ..crate::profiles::plan_of(id)?
         });
+        shaping.supports_id = Some(id.to_owned());
         shaping.keyed.supports = true;
     }
     if !shaping.hollow.wanted()
@@ -152,9 +214,6 @@ fn shaping_of(flags: &Shaping, model: &ModelEntry, cavity: bool) -> Result<Shapi
         shaping.hollow.open_floor = wall.open_floor;
         shaping.keyed.hollow = true;
         if let Some(under_mm) = wall.keep_solid_under_mm {
-            if !under_mm.is_finite() || under_mm <= 0.0 {
-                bail!("a plate file's `keep_solid_under_mm` is a thickness, so not {under_mm}");
-            }
             let kept = &mut shaping.hollow.keep_solid.under_mm;
             *kept = kept.or(Some(under_mm));
         }

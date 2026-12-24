@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, anyhow, bail};
 use core_document::{ApplyError, Report, area_of, degrees_of, euler_degrees, landing_mm};
 use core_edit::{Edit, ObjectId, OrientAim};
 use core_geometry::{Quat, Vec2, Vec3, drop_to_plate};
@@ -62,6 +62,9 @@ pub(super) fn placed(
     (trial, printer): (Option<&str>, Option<&PrinterProfile>),
     watch: &Watch,
 ) -> Result<()> {
+    for (_, shaping) in entries {
+        refuse_unknown_picks(staging, &shaping.import.transform)?;
+    }
     for (entry, ((_, oriented), (_, shaping))) in found.iter_mut().zip(entries).enumerate() {
         let ids = staging.targets(entry);
         for &id in &ids {
@@ -158,7 +161,12 @@ fn stand_at(staging: &mut Staging, object: ObjectId, position: Vec2, watch: &Wat
 }
 
 /// Stands the object `lift_mm` over its raft and keeps the lift, as the window's Lift row does.
-fn lift(staging: &mut Staging, object: ObjectId, lift_mm: f32, watch: &Watch) -> Result<()> {
+pub(crate) fn lift(
+    staging: &mut Staging,
+    object: ObjectId,
+    lift_mm: f32,
+    watch: &Watch,
+) -> Result<()> {
     let edit = Edit::Lift { object, lift_mm };
     staging.apply(&edit, object, watch.stop).map_err(said)?;
     Ok(())
@@ -198,22 +206,60 @@ fn orient_edit(
     printer: Option<&PrinterProfile>,
 ) -> Edit {
     let area = printer.map(usable_area);
-    let keep_clear = !transform.orient_keep_clear.is_empty();
-    Edit::Orient {
+    let mut edit = Edit::Orient {
         object,
         goal: aim_of(transform.orient_goal),
         max_tilt_deg: transform.max_tilt,
         clean_surface: transform.clean_surface,
-        pick: usize::from(OrientPick::of(transform.orient_pick.as_ref(), object)).saturating_sub(1),
+        pick: 0,
         plate_mm: area.map(|(_, size)| size),
         low_mm: area.map_or([0.0, 0.0], |(low, _)| low),
         printer: shipped_printer(trial, false),
         resin: None,
-        keep_clear_mm: transform.orient_keep_clear.clone(),
-        keep_clear_radius_mm: Some(transform.orient_keep_clear_radius),
-        keep_clear_seen_deg: keep_clear
-            .then(|| transform.orient_keep_clear_turn.unwrap_or(Vec3::ZERO)),
+        keep_clear_mm: Vec::new(),
+        keep_clear_radius_mm: None,
+        keep_clear_seen_deg: None,
         lift_mm: transform.lift,
+    };
+    pick_and_keep_clear(&mut edit, transform);
+    edit
+}
+
+/// Refuses an `--orient-pick` naming an object the plate does not hold.
+pub(crate) fn refuse_unknown_picks(staging: &Staging, transform: &TransformArgs) -> Result<()> {
+    let Some(pick) = transform.orient_pick.as_ref().filter(|_| transform.orient) else {
+        return Ok(());
+    };
+    let held = staging.ids();
+    let unknown = (pick.by_object.iter()).find(|(id, _)| !held.contains(&ObjectId(*id)));
+    if let Some((id, _)) = unknown {
+        let held: Vec<String> = held.iter().map(|id| id.0.to_string()).collect();
+        bail!(
+            "--orient-pick names object {id}, and the plate holds {}",
+            held.join(", ")
+        );
+    }
+    Ok(())
+}
+
+/// Gives the search `edit` the way `--orient-pick` takes and the points `--orient-keep-clear`
+/// names, which no step of a recipe holds.
+pub(crate) fn pick_and_keep_clear(edit: &mut Edit, transform: &TransformArgs) {
+    if let Edit::Orient {
+        object,
+        pick,
+        keep_clear_mm,
+        keep_clear_radius_mm,
+        keep_clear_seen_deg,
+        ..
+    } = edit
+    {
+        let way = OrientPick::of(transform.orient_pick.as_ref(), *object);
+        *pick = usize::from(way).saturating_sub(1);
+        keep_clear_mm.clone_from(&transform.orient_keep_clear);
+        *keep_clear_radius_mm = Some(transform.orient_keep_clear_radius);
+        *keep_clear_seen_deg = (!keep_clear_mm.is_empty())
+            .then(|| transform.orient_keep_clear_turn.unwrap_or(Vec3::ZERO));
     }
 }
 
@@ -227,8 +273,7 @@ fn searched(staging: &mut Staging, edit: &Edit, object: ObjectId, watch: &Watch)
             "--orient-pick {}: the search found {found} ways to stand this model",
             pick + 1
         ),
-        ApplyError::Cancelled => said(error),
-        other => anyhow::Error::new(other).context("cannot find an orientation for this model"),
+        other => said(other).context("cannot find an orientation for this model"),
     })?;
     Ok(applied.report)
 }

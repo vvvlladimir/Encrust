@@ -11,12 +11,17 @@ use toml::{Table, Value};
 
 use crate::commands::Cli;
 
-/// clap's complaint as an error document carries it: its first line, without the usage
-/// that follows for a reader at a terminal.
+/// clap's complaint as an error document carries it: its first paragraph on one line, without
+/// the usage that follows for a reader at a terminal.
 pub fn usage_error(error: &clap::Error) -> anyhow::Error {
     let rendered = error.render().to_string();
-    let line = rendered.lines().next().unwrap_or_default();
-    anyhow::anyhow!("{}", line.strip_prefix("error: ").unwrap_or(line))
+    let said: Vec<&str> = rendered
+        .lines()
+        .map(str::trim)
+        .take_while(|line| !line.is_empty())
+        .collect();
+    let said = said.join(" ");
+    anyhow::anyhow!("{}", said.strip_prefix("error: ").unwrap_or(&said))
 }
 
 /// Parses `args` as clap would, then once more with every flag the `--config` file names and
@@ -160,6 +165,15 @@ mod tests {
             "typed wins"
         );
         assert!(slice.job.import.transform.center, "written fills in");
+    }
+
+    #[test]
+    fn a_missing_flag_is_named_in_the_one_line_said() {
+        let error = parsed(&["encrust", "estimate", "a.stl", "--joint-count", "2"])
+            .expect_err("a joint's count needs a joint");
+        let said = usage_error(&error).to_string();
+        assert!(said.contains("not provided: --"), "{said}");
+        assert!(!said.contains('\n') && !said.contains("Usage"), "{said}");
     }
 
     #[test]

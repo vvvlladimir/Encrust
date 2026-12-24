@@ -74,7 +74,40 @@ fn an_unparsable_vertex_names_the_format() {
     let err = ObjLoader
         .load(&fixture("broken.obj"))
         .expect_err("a vertex of words is not a position");
-    assert!(matches!(err, MeshIoError::Malformed { format: "OBJ", .. }));
+    let MeshIoError::Malformed { format, reason, .. } = err else {
+        panic!("a vertex of words is a malformed file, not an I/O fault");
+    };
+    assert_eq!(format, "OBJ");
+    assert!(reason.contains("line"), "says which line: {reason}");
+}
+
+/// Why an OBJ of `bytes` is not read.
+fn refused(bytes: &[u8]) -> String {
+    let mut source = std::io::Cursor::new(bytes);
+    let read = ObjLoader.read(ModelFile {
+        path: Path::new("model.obj"),
+        source: &mut source,
+        beside: &|_| None,
+    });
+    match read {
+        Err(MeshIoError::Malformed { reason, .. }) => reason,
+        other => panic!("read as {other:?}"),
+    }
+}
+
+#[test]
+fn a_line_that_is_not_text_is_named_by_its_number() {
+    let reason = refused(b"v 0 0 0\nv 1 0 0\nv \xff 1 0\n");
+    assert_eq!(reason, "line 3 is not text");
+}
+
+#[test]
+fn a_vertex_at_no_place_is_refused() {
+    for far in ["inf", "nan", "1e30"] {
+        let file = format!("v 0 0 0\nv 1 0 0\nv 0 {far} 0\nf 1 2 3\n");
+        let reason = refused(file.as_bytes());
+        assert!(reason.contains("vertex 3"), "{far}: {reason}");
+    }
 }
 
 #[test]

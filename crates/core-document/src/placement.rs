@@ -32,6 +32,19 @@ pub fn lifted_to(
     Some(moved(transform, lift_by(&bounds, raft_lift_mm, lift_mm)))
 }
 
+/// `transform` of an object turned or sized, which stands it on the plate, stood back `lift_mm`
+/// over its raft where that lift was asked for.
+pub fn keeping_lift(
+    transform: Transform,
+    mesh: &Mesh,
+    raft_lift_mm: Scalar,
+    lift_mm: Option<Scalar>,
+) -> Transform {
+    lift_mm
+        .and_then(|lift_mm| lifted_to(transform, mesh, raft_lift_mm, lift_mm))
+        .unwrap_or(transform)
+}
+
 /// `transform` with its translation moved by `by_mm`.
 pub fn moved(transform: Transform, by_mm: Vec3) -> Transform {
     Transform {

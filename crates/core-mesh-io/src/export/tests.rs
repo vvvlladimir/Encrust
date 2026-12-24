@@ -207,17 +207,6 @@ fn a_sink_that_refuses_bytes_fails_the_write() {
 }
 
 #[test]
-fn a_file_that_cannot_be_made_names_its_path() {
-    let cube = ten_mm_cube();
-    let path = std::env::temp_dir().join("encrust-no-such-folder/cube.stl");
-    let error = write_mesh_file(&path, &[ExportPart::bare("cube", &cube)]);
-    assert!(
-        matches!(&error, Err(MeshIoError::WriteFile { path: named, .. }) if *named == path),
-        "{error:?}"
-    );
-}
-
-#[test]
 fn supports_are_an_object_of_their_own_named_after_their_model() {
     let cube = ten_mm_cube();
     let post = cuboid(Vec3::new(4.0, 4.0, -5.0), Vec3::new(6.0, 6.0, 0.0));

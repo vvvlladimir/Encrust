@@ -11,6 +11,7 @@ use serde::Serialize;
 
 use crate::commands::GlobalArgs;
 use crate::exit::{Cancelled, Exit, Stop};
+use crate::numbers::not_negative;
 use crate::{json, progress};
 
 mod control;
@@ -46,7 +47,7 @@ pub struct DiscoverArgs {
     pub address: Vec<IpAddr>,
 
     /// How long to listen for answers, seconds.
-    #[arg(long, value_name = "S", default_value_t = 2.0)]
+    #[arg(long, value_name = "S", default_value_t = 2.0, value_parser = not_negative)]
     pub wait: f32,
 }
 
@@ -81,7 +82,7 @@ pub struct MachineArgs {
     pub password: Option<String>,
 
     /// How long a board is given to answer, seconds.
-    #[arg(long, value_name = "S", default_value_t = SEND_WAIT_S)]
+    #[arg(long, value_name = "S", default_value_t = SEND_WAIT_S, value_parser = not_negative)]
     pub wait: f32,
 }
 

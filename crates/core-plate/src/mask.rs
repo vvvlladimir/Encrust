@@ -13,6 +13,10 @@ pub struct Mask {
 
 const BITS: usize = 64;
 
+/// The most cells a footprint is across: 10 m at 1 mm, far past any plate. A model wider than
+/// that is taken to cover them all, since its own shadow would be gigabytes no plate can hold.
+const MOST_ACROSS: usize = 10_000;
+
 impl Mask {
     pub fn empty(width: usize, height: usize) -> Self {
         let stride = width.div_ceil(BITS);
@@ -30,6 +34,19 @@ impl Mask {
 
     pub fn height(&self) -> usize {
         self.height
+    }
+
+    /// Every cell of a mask as wide and as high as asked, set.
+    fn full(width: usize, height: usize) -> Self {
+        let mut mask = Self::empty(width, height);
+        let last = u64::MAX >> ((BITS - width % BITS) % BITS);
+        for row in mask.words.chunks_mut(mask.stride.max(1)) {
+            row.fill(u64::MAX);
+            if let Some(word) = row.last_mut() {
+                *word = last;
+            }
+        }
+        mask
     }
 
     pub fn is_empty(&self) -> bool {
@@ -94,9 +111,7 @@ impl Mask {
             }
             self.shifted_row(y, at_x, other.stride, &mut row);
             let target = &mut other.words[(at_y + y) * other.stride..][..other.stride];
-            for (word, shifted) in target.iter_mut().zip(&row) {
-                *word |= shifted;
-            }
+            or_into(target, &row);
         }
     }
 
@@ -107,19 +122,41 @@ impl Mask {
             return self.clone();
         }
         let mut grown = Mask::empty(self.width + 2 * cells, self.height + 2 * cells);
+        let (mut across, mut shifted) = (vec![0; grown.stride], Vec::new());
         for y in 0..self.height {
-            for x in 0..self.width {
-                if !self.get(x, y) {
-                    continue;
-                }
-                for dy in y..=(y + 2 * cells) {
-                    for dx in x..=(x + 2 * cells) {
-                        grown.set(dx, dy);
-                    }
-                }
+            across.fill(0);
+            for by in 0..=2 * cells {
+                self.shifted_row(y, by, grown.stride, &mut shifted);
+                or_into(&mut across, &shifted);
+            }
+            for row in grown.words[y * grown.stride..]
+                .chunks_mut(grown.stride)
+                .take(2 * cells + 1)
+            {
+                or_into(row, &across);
             }
         }
         grown
+    }
+
+    /// The mask less its first `x` columns and first `y` rows.
+    pub fn without_corner(self, (x, y): (usize, usize)) -> Mask {
+        if (x, y) == (0, 0) {
+            return self;
+        }
+        let mut left = Mask::empty(self.width.saturating_sub(x), self.height.saturating_sub(y));
+        let (word_shift, bit_shift) = (x / BITS, x % BITS);
+        let rows = self.words.chunks(self.stride.max(1)).skip(y);
+        for (row, kept) in rows.zip(left.words.chunks_mut(left.stride.max(1))) {
+            for (at, word) in kept.iter_mut().enumerate() {
+                let bits = |at: usize| row.get(at + word_shift).copied().unwrap_or(0);
+                *word = bits(at) >> bit_shift;
+                if bit_shift > 0 {
+                    *word |= bits(at + 1) << (BITS - bit_shift);
+                }
+            }
+        }
+        left
     }
 
     /// The mask turned a quarter counter-clockwise about its middle: cell `(x, y)` lands on
@@ -156,6 +193,12 @@ impl Mask {
                 }
             }
         }
+    }
+}
+
+fn or_into(words: &mut [u64], more: &[u64]) {
+    for (word, bits) in words.iter_mut().zip(more) {
+        *word |= bits;
     }
 }
 
@@ -213,11 +256,17 @@ impl Footprint {
                 ),
                 |(lo, hi), point| (lo.min(*point), hi.max(*point)),
             );
-        let size = maxs - mins;
-        let empty = Mask::empty(
-            ((size.x / cell_mm).ceil() as usize).max(1),
-            ((size.y / cell_mm).ceil() as usize).max(1),
-        );
+        let cells = ((maxs - mins) / cell_mm).ceil();
+        let (width, height) = ((cells.x as usize).max(1), (cells.y as usize).max(1));
+        if width.max(height) > MOST_ACROSS {
+            return Some(Self {
+                mask: Mask::full(width.min(MOST_ACROSS), height.min(MOST_ACROSS)),
+                supports: None,
+                corner_mm: mins,
+                cell_mm,
+            });
+        }
+        let empty = Mask::empty(width, height);
         let mut mask = empty.clone();
         rasterise(&mut mask, model.0, &placed_model, mins, cell_mm);
         let supports = (supports.iter().any(|(mesh, _)| !mesh.faces.is_empty())).then(|| {
@@ -257,6 +306,11 @@ impl Footprint {
     /// The middle of the cells, plate millimetres.
     pub fn middle_mm(&self) -> Vec2 {
         self.corner_mm + self.size_mm() / 2.0
+    }
+
+    /// Whether this covers the same cells as `other` from its corner, wherever each stands.
+    pub(crate) fn covers_as(&self, other: &Self) -> bool {
+        self.mask == other.mask && self.supports == other.supports
     }
 
     /// The cells the model or its supports cover.
@@ -330,145 +384,4 @@ fn walk(mask: &mut Mask, from: Vec2, to: Vec2, cell_mm: Scalar) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use core_geometry::Vec3;
-
-    /// Axis-aligned box, twelve triangles, spanning 0..size on every axis.
-    fn cuboid(size: Vec3) -> Mesh {
-        core_geometry::cuboid(Vec3::ZERO, size)
-    }
-
-    #[test]
-    fn a_box_covers_every_cell_of_its_own_footprint() {
-        let footprint = Footprint::of(
-            &cuboid(Vec3::new(10.0, 6.0, 4.0)),
-            Transform::default(),
-            1.0,
-        )
-        .expect("a box has a footprint");
-
-        assert_eq!((footprint.mask.width(), footprint.mask.height()), (10, 6));
-        assert_eq!(footprint.area_cells(), 60, "the whole 10 by 6 rectangle");
-        assert_eq!(footprint.corner_mm, Vec2::ZERO);
-    }
-
-    #[test]
-    fn a_standing_footprint_keeps_the_model_and_its_supports_apart() {
-        let model = cuboid(Vec3::splat(4.0));
-        let pad = Transform::from_translation(Vec3::new(-6.0, 0.0, 0.0));
-        let footprint = Footprint::standing(
-            (&model, Transform::default()),
-            &[(&cuboid(Vec3::splat(2.0)), pad)],
-            1.0,
-        )
-        .expect("two boxes have a footprint");
-        let supports = footprint.supports.as_ref().expect("the pad is a support");
-
-        assert_eq!(
-            footprint.corner_mm,
-            Vec2::new(-6.0, 0.0),
-            "from the pad's corner"
-        );
-        assert_eq!(footprint.mask.width(), 10, "-6 mm to 4 mm");
-        assert!(
-            supports.get(1, 1) && !footprint.mask.get(1, 1),
-            "the pad is a support"
-        );
-        assert!(
-            footprint.mask.get(8, 3) && !supports.get(8, 3),
-            "the model is the body"
-        );
-        assert!(
-            !footprint.mask.get(4, 3) && !supports.get(4, 3),
-            "the gap between them, -2 to -1 mm and over the pad's height, is left free"
-        );
-        assert_eq!(
-            footprint.area_cells(),
-            footprint.mask.count() + supports.count(),
-            "both, apart, each counted once"
-        );
-    }
-
-    #[test]
-    fn a_footprint_follows_the_placement() {
-        let placed = Transform::from_translation(Vec3::new(20.0, 5.0, 0.0));
-        let footprint =
-            Footprint::of(&cuboid(Vec3::splat(4.0)), placed, 1.0).expect("a box has a footprint");
-        assert_eq!(footprint.corner_mm, Vec2::new(20.0, 5.0));
-    }
-
-    #[test]
-    fn a_sliver_thinner_than_a_cell_still_marks_cells() {
-        // A triangle 20 mm long and 0.05 mm wide: no cell centre falls inside it.
-        let mesh = Mesh::new(
-            vec![
-                Vec3::new(0.0, 0.0, 0.0),
-                Vec3::new(20.0, 0.05, 0.0),
-                Vec3::new(20.0, 0.0, 0.0),
-            ],
-            vec![[0, 1, 2]],
-        );
-        let footprint =
-            Footprint::of(&mesh, Transform::default(), 1.0).expect("a sliver has a footprint");
-        assert!(
-            footprint.area_cells() >= 20,
-            "the edges are walked, got {} cells",
-            footprint.area_cells()
-        );
-    }
-
-    #[test]
-    fn a_quarter_turn_stands_a_wide_footprint_on_end_about_its_middle() {
-        let footprint = Footprint::of(
-            &cuboid(Vec3::new(10.0, 4.0, 2.0)),
-            Transform::default(),
-            1.0,
-        )
-        .expect("a box has a footprint");
-        let turned = footprint.quarter_turned();
-        assert_eq!((turned.mask.width(), turned.mask.height()), (4, 10));
-        assert_eq!(
-            turned.middle_mm(),
-            footprint.middle_mm(),
-            "turned about its middle"
-        );
-        assert_eq!(
-            turned.corner_mm,
-            Vec2::new(3.0, -3.0),
-            "middle (5, 2) less (2, 5)"
-        );
-        assert_eq!(turned.area_cells(), footprint.area_cells());
-    }
-
-    #[test]
-    fn growing_a_mask_reaches_out_by_the_cells_asked_for() {
-        let mut mask = Mask::empty(1, 1);
-        mask.set(0, 0);
-        let grown = mask.grown(2);
-
-        // The gap reaches outside the part: a single cell grown by two is a 5 by 5 block,
-        // and the corner it is painted at moves back by the same two.
-        assert_eq!((grown.width(), grown.height()), (5, 5));
-        assert_eq!(grown.count(), 25);
-    }
-
-    #[test]
-    fn a_mask_hits_what_was_painted_where_it_would_go() {
-        let mut plate = Mask::empty(200, 4);
-        let mut part = Mask::empty(2, 2);
-        part.set(0, 0);
-        part.set(1, 1);
-
-        // Painted across a word boundary, to catch a shift that loses the carry.
-        part.paint(&mut plate, 63, 0);
-        assert!(plate.get(63, 0) && plate.get(64, 1));
-
-        assert!(part.hits(&plate, 63, 0));
-        assert!(!part.hits(&plate, 100, 0), "nothing is painted out there");
-        assert!(
-            part.hits(&plate, 199, 0),
-            "a part hanging off the edge does not fit"
-        );
-    }
-}
+mod tests;

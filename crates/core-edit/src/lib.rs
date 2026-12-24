@@ -6,6 +6,7 @@ pub mod defaults;
 mod edit;
 mod normal;
 mod parts;
+pub mod ranges;
 mod room;
 
 pub use bridge::bridge_edges;

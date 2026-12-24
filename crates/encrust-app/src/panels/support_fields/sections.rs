@@ -1,7 +1,8 @@
-use super::{COARSE_STEP, FINE_STEP, MAX_BRANCH_DEG, MIN_BRANCH_DEG, degrees, mm, number, was};
+use super::{COARSE_STEP, FINE_STEP, degrees, mm, number, was};
 use crate::i18n::tr;
 use crate::ui::theme;
 use crate::ui::{Segment, Segmented, describe, nested, switch};
+use printer_profiles::ranges::support as limits;
 use printer_profiles::{
     Branching, ContactShape, Grid, PlatformShape, Raft, RaftShape, RaftStyle, SupportProfile,
 };
@@ -25,7 +26,7 @@ pub(super) fn top(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option
         was(saved, |p| p.tip.contact_diameter_mm),
         &mut tip.contact_diameter_mm,
         FINE_STEP,
-        0.05..=2.0,
+        limits::CONTACT_DIAMETER,
     );
     mm(
         ui,
@@ -33,7 +34,7 @@ pub(super) fn top(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option
         was(saved, |p| p.tip.contact_depth_mm),
         &mut tip.contact_depth_mm,
         FINE_STEP,
-        0.0..=1.0,
+        limits::BITE,
     );
     let length = &mut profile.top.length_mm;
     mm(
@@ -42,7 +43,7 @@ pub(super) fn top(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option
         was(saved, |p| p.top.length_mm),
         length,
         COARSE_STEP,
-        0.2..=10.0,
+        limits::TOP_LENGTH,
     );
 }
 
@@ -59,7 +60,7 @@ pub(super) fn main(
         was(saved, |p| p.middle.diameter_mm),
         &mut profile.middle.diameter_mm,
         COARSE_STEP,
-        0.3..=6.0,
+        limits::PILLAR_DIAMETER,
     );
     mm(
         ui,
@@ -67,7 +68,7 @@ pub(super) fn main(
         was(saved, |p| p.clearance_mm),
         &mut profile.clearance_mm,
         FINE_STEP,
-        0.0..=3.0,
+        limits::CLEARANCE,
     );
     // Every trunk widens towards its base, branched or not (ADR 0242).
     mm(
@@ -76,7 +77,7 @@ pub(super) fn main(
         was(saved, |p| p.branching.max_trunk_diameter_mm),
         &mut profile.branching.max_trunk_diameter_mm,
         COARSE_STEP,
-        0.3..=10.0,
+        limits::TRUNK_DIAMETER,
     );
 }
 
@@ -106,7 +107,7 @@ pub(super) fn bottom(
         was(saved, |p| p.bottom.platform_diameter_mm),
         &mut bottom.platform_diameter_mm,
         COARSE_STEP,
-        1.0..=30.0,
+        limits::FOOT_DIAMETER,
     );
     mm(
         ui,
@@ -114,7 +115,7 @@ pub(super) fn bottom(
         was(saved, |p| p.bottom.platform_thickness_mm),
         &mut bottom.platform_thickness_mm,
         COARSE_STEP,
-        0.2..=5.0,
+        limits::FOOT_THICKNESS,
     );
     mm(
         ui,
@@ -122,7 +123,7 @@ pub(super) fn bottom(
         was(saved, |p| p.bottom.lower_diameter_mm),
         &mut bottom.lower_diameter_mm,
         COARSE_STEP,
-        0.1..=15.0,
+        limits::FLARE_DIAMETER,
     );
 }
 
@@ -156,7 +157,7 @@ pub(super) fn small_pillar(
             was(saved, |p| p.small_pillar.diameter_mm),
             &mut pillar.diameter_mm,
             FINE_STEP,
-            0.1..=3.0,
+            limits::SMALL_PILLAR_DIAMETER,
         );
         mm(
             ui,
@@ -164,7 +165,7 @@ pub(super) fn small_pillar(
             was(saved, |p| p.small_pillar.upper_depth_mm),
             &mut pillar.upper_depth_mm,
             FINE_STEP,
-            0.0..=1.0,
+            limits::BITE,
         );
         mm(
             ui,
@@ -172,7 +173,7 @@ pub(super) fn small_pillar(
             was(saved, |p| p.small_pillar.lower_depth_mm),
             &mut pillar.lower_depth_mm,
             FINE_STEP,
-            0.0..=1.0,
+            limits::BITE,
         );
         mm(
             ui,
@@ -180,7 +181,7 @@ pub(super) fn small_pillar(
             was(saved, |p| p.small_pillar.max_length_mm),
             &mut pillar.max_length_mm,
             COARSE_STEP,
-            0.5..=50.0,
+            limits::SMALL_PILLAR_LENGTH,
         );
     });
 }
@@ -214,7 +215,7 @@ pub(super) fn branching_fields(
         &tr!("support-branch-angle"),
         was(saved, |p| p.branching.max_angle_deg),
         angle,
-        MIN_BRANCH_DEG..=MAX_BRANCH_DEG,
+        limits::BRANCH_DEG,
     );
     let reach = &mut branching.max_merge_distance_mm;
     number(
@@ -224,7 +225,7 @@ pub(super) fn branching_fields(
         reach,
         &tr!("unit-mm"),
         COARSE_STEP,
-        1.0..=40.0,
+        limits::MERGE_DISTANCE,
         1,
     );
     mm(
@@ -233,7 +234,7 @@ pub(super) fn branching_fields(
         was(saved, |p| p.branching.max_strut_length_mm),
         &mut branching.max_strut_length_mm,
         COARSE_STEP,
-        1.0..=40.0,
+        limits::STRUT_LENGTH,
     );
     let mut tips = branching.max_tips_per_trunk as f32;
     number(
@@ -243,7 +244,7 @@ pub(super) fn branching_fields(
         &mut tips,
         "",
         0.05,
-        1.0..=MAX_TIPS_PER_TRUNK as f32,
+        *limits::TIPS_PER_TRUNK.start() as f32..=*limits::TIPS_PER_TRUNK.end() as f32,
         0,
     );
     branching.max_tips_per_trunk = tips.round() as u32;
@@ -324,7 +325,7 @@ pub(super) fn raft_fields(ui: &mut egui::Ui, raft: &mut Raft, saved: Option<&Sup
         was(saved, |p| p.raft.margin_mm),
         &mut raft.margin_mm,
         COARSE_STEP,
-        0.0..=20.0,
+        limits::RAFT_MARGIN,
     );
     mm(
         ui,
@@ -332,17 +333,13 @@ pub(super) fn raft_fields(ui: &mut egui::Ui, raft: &mut Raft, saved: Option<&Sup
         was(saved, |p| p.raft.thickness_mm),
         &mut raft.thickness_mm,
         COARSE_STEP,
-        0.2..=6.0,
+        limits::RAFT_THICKNESS,
     );
     degrees(
         ui,
         &tr!("support-wall-slope"),
         was(saved, |p| p.raft.slope_deg),
         &mut raft.slope_deg,
-        0.0..=75.0,
+        limits::RAFT_SLOPE_DEG,
     );
 }
-
-/// The most tips the field lets one trunk carry; past this a profile merges without a
-/// limit in all but name.
-pub(super) const MAX_TIPS_PER_TRUNK: u32 = 64;

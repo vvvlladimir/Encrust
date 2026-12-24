@@ -1,3 +1,4 @@
+use core_edit::ranges;
 use core_volume::HoleShape;
 use printer_profiles::Kind;
 
@@ -18,25 +19,10 @@ use crate::ui::{
 const COARSE_STEP: f64 = 0.05;
 const FINE_STEP: f64 = 0.01;
 
-/// Bounds on a hole. Under half a millimetre the resin holds itself in by surface tension,
-/// and past twenty it is a window rather than a drain.
-const MIN_HOLE_MM: f32 = 0.5;
-const MAX_HOLE_MM: f32 = 20.0;
-
-/// Bounds on the depth. It has to cross the wall to be a drain, and there is nothing to
-/// drill through past the height of a plate.
-const MIN_DEPTH_MM: f32 = 0.5;
-const MAX_DEPTH_MM: f32 = 50.0;
-
 /// The sides a hole turns to polygon with, and how far it may be turned: past half a turn
 /// every polygon repeats itself.
 const DEFAULT_SIDES: u8 = 6;
 const MAX_TURN_DEG: f32 = 180.0;
-
-/// Bounds on a plug's gap, millimetres a side: past half a millimetre it rattles in its
-/// hole, and under nothing it is pressed in.
-const MIN_PLUG_GAP_MM: f32 = 0.0;
-const MAX_PLUG_GAP_MM: f32 = 0.5;
 
 /// The holes that let the resin out of a hollow model, and the resin that cannot get out
 /// yet.
@@ -200,7 +186,7 @@ fn sizes(ui: &mut egui::Ui, tools: &mut Tools) {
         &mut tools.drain.state.diameter_mm,
         &tr!("unit-mm"),
         COARSE_STEP,
-        MIN_HOLE_MM..=MAX_HOLE_MM,
+        ranges::HOLE_MM,
         1,
     );
     number_row(
@@ -209,7 +195,7 @@ fn sizes(ui: &mut egui::Ui, tools: &mut Tools) {
         &mut tools.drain.state.depth_mm,
         &tr!("unit-mm"),
         COARSE_STEP,
-        MIN_DEPTH_MM..=MAX_DEPTH_MM,
+        ranges::HOLE_DEPTH_MM,
         1,
     );
     number_row(
@@ -218,7 +204,7 @@ fn sizes(ui: &mut egui::Ui, tools: &mut Tools) {
         &mut tools.drain.state.taper,
         &tr!("unit-times"),
         FINE_STEP,
-        0.1..=1.0,
+        ranges::HOLE_TAPER,
         2,
     );
 
@@ -282,7 +268,7 @@ fn plug_gap(ui: &mut egui::Ui, tools: &mut Tools) {
         &mut tools.drain.state.plug_gap_mm,
         &tr!("unit-mm"),
         FINE_STEP,
-        MIN_PLUG_GAP_MM..=MAX_PLUG_GAP_MM,
+        ranges::PLUG_GAP_MM,
         2,
     );
 }

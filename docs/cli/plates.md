@@ -3,22 +3,24 @@
 Part of [the command line](../cli.md).
 
 Several models go on one plate. Each model opened from a file lands as the window opens it:
-over the middle of the usable plate, then on the free room nearest, one after another
-(ADR 0489). So a plate point a flag takes, `--cut`, `--drain-at` or `--mark`, is where the
-model landed, which the report gives; `--move` and a plate file's `position` place it after.
-`--arrange` spreads them over the usable plate last, the standard printer's where none is named,
-once each stands on its supports, biggest first with their supports' footprint, into as small a
-pile as it finds, a quarter turn about the vertical where that packs tighter, and turns one longer
-than the plate by the least that fits it (ADR 0418, 0458, 0488); one that finds no room is warned
-of and stands past the plate's right edge, clear of the rest.
-`--rotate` and `--scale` turn and size a model about its centre of mass and stand it on the
-plate, as the window's Position panel does; `--mirror x|y|z` mirrors it where its middle stays,
-`--move X,Y,Z` moves it by that much once placed. As the window's Duplicate, mirrored copy and
-Array make them, `--copies N` prints N more of it, each beside it and then on the free room
-nearest; `--mirror-copy x|y|z` lays a mirrored copy so; `--array 3x2` lays a grid of 3 columns
-and 2 rows, the model in the first cell (ADR 0459, 0489). `--center` and a `--drain-at` point
-aim at one model, so they are refused for several; `--drain-at auto` drains each model on its
-own:
+over the middle of the usable plate, then on the free room nearest, one after another (ADR
+0489). So a plate point a flag takes, `--cut`, `--drain-at` or `--mark`, is where the model
+landed, which the report gives; `--move` and a plate file's `position` place it after. A model
+longer than the plate of the printer named is turned about Z the least that fits it, with a
+warning and `turned_to_fit_deg` in the report; one a flag scales, rotates or orients is not,
+and with no printer named nothing is. `--arrange` spreads them over the usable plate last, the
+standard printer's where none is named, once each stands on its supports, biggest first with
+their supports' footprint, into as small a pile as it finds, a quarter turn about the vertical
+where that packs tighter, and turns one longer than the plate by the least that fits it (ADR
+0418, 0458, 0488); one that finds no room is warned of and stands past the plate's right edge,
+clear of the rest. `--rotate` and `--scale` turn and size a model about its centre of mass and
+stand it on the plate, as the window's Position panel does; `--mirror x|y|z` mirrors it where
+its middle stays, `--move X,Y,Z` moves it by that much once placed. As the window's Duplicate,
+mirrored copy and Array make them, `--copies N` prints N more of it, 400 at most, each beside
+it and then on the free room nearest; `--mirror-copy x|y|z` lays a mirrored copy so; `--array
+3x2` lays a grid of 3 columns and 2 rows, 20 of either at most, the model in the first cell
+(ADR 0459, 0489). `--center` and a `--drain-at` point aim at one model, so they are refused for
+several; `--drain-at auto` drains each model on its own:
 
 ```sh
 encrust slice a.stl b.stl c.stl \
@@ -56,19 +58,18 @@ hollow = { wall_mm = 2.0, mode = "internal" }   # or "external" for a mould; ope
 # keep_solid_under_mm = 6 in `hollow` keeps the wall solid where the model is thinner, as --keep-solid-under
 ```
 
-A project saved by the window slices its models as they were saved: the file holds its
-shells and its support trees, and nothing is built again (ADR 0191). A flag that shapes a
-model — `--hollow`, `--supports`, `--rotate`, `--cut`, `--mirror`, `--arrange` and the rest —
-is made as the same edit of every object of the plate, or of those `--only` names, and
-`--project-out` writes the plate they leave (ADR 0458), but never over a project a newer
-Encrust saved (ADR 0496); `--prepare`, `--recipe`, Check's
-answers, `--combine` and the island flags, which a project slices as saved, are refused.
-`--printer` and `--resin` replace the project's own. It keeps no print
-settings (ADR 0380): they are the printer's and resin's, under `--layer-height`,
-`--adaptive`, `--samples-per-layer`, `--exposure-at`, the mask flags and `--slice-window` as
-for a model. The project names
-its printer and resin by id only (ADR 0261): one that is not among your profiles has to be
-named by a flag, `--profile` and `--material` included.
+A project saved by the window slices its models as they were saved: the file holds its shells
+and its support trees, and nothing is built again (ADR 0191). A flag that shapes a model —
+`--hollow`, `--supports`, `--rotate`, `--cut`, `--mirror`, `--arrange` and the rest — is made
+as the same edit of every object of the plate, or of those `--only` names, and `--project-out`
+writes the plate they leave (ADR 0458), but never over a project a newer Encrust saved (ADR
+0496); `--prepare`, `--recipe` and `--combine` are refused; `--remove-islands` takes the
+islands out whatever was saved. `--printer` and `--resin` replace the project's own. It keeps
+no print settings (ADR 0380): they are the printer's and resin's, under the print settings
+typed (`--exposure` and the rest), `--layer-height`, `--adaptive`, `--samples-per-layer`,
+`--exposure-at`, the mask flags and `--slice-window` as for a model. The project names its
+printer and resin by id only (ADR 0261): one that is not among your profiles has to be named by
+a flag, `--profile` and `--material` included.
 
 A project of several plates slices the plate it was saved on and says so; `--plate N`
 picks another, counted from one as the plate bar shows them, for `slice` and `estimate`.
@@ -116,7 +117,11 @@ A flag wins over the plate file or project, which wins over the profiles' own nu
 
 A project's support groups stay as saved; `--update-profiles` brings each up to the support
 profile it was built to as your catalogue saves it now, the numbers changed on its plate kept,
-as the window's **Update to the saved profile** does (ADR 0468):
+as the window's **Update to the saved profile** does (ADR 0468). `--supports` and
+`--support-profile` stand the objects they shape anew on the profile named, in place of the
+supports saved, as on a model; an object
+left out keeps the supports it had. An edit that takes supports off — a cut, a label, a repair —
+is said in a warning and as `supports_dropped` on the model it left bare:
 
 ```sh
 encrust slice plate.encrust --update-profiles -o plate.goo
@@ -126,7 +131,7 @@ Every object of a plate has an id, kept across saves (ADR 0456): `inspect plate.
 each plate with its printer and resin, then the objects — id, name, plate, where it stands, whether it is hollow, its support trees and the model a
 plug is for — and every model a report names carries its `id`, a piece of a cut or a copy
 named `input #id`. `--only 2,3` shapes those objects alone, on models as on a project, every
-object when left out; a point flag — `--drain-at X,Y,Z`, `--channel`, `--keep-solid`,
+object when left out, and a plate file refuses it; a point flag — `--drain-at X,Y,Z`, `--channel`, `--keep-solid`,
 `--support-at`, `--shown-at`, `--merge-supports`, `--drain-support-at` — names one model, so
 with several shaped it asks for `--only`. `--points-in-object` reads those points in the
 model's own frame, as its mesh holds it, and carries each onto the plate where the model stands

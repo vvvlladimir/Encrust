@@ -14,7 +14,7 @@ use core_format::{
 };
 use core_raster::{Grey, LayerMask, LayerRuns, PixelPitch, RasterSettings, Shading};
 use format_gcode_zip::{GcodeZipReader, GcodeZipSink, GcodeZipWriter};
-use printer_profiles::{MaterialProfile, PrinterProfile};
+use printer_profiles::{MaterialProfile, PrinterProfile, WaitMode, Waits};
 
 const WIDTH_PX: u32 = 16;
 const HEIGHT_PX: u32 = 8;
@@ -253,4 +253,43 @@ fn a_banded_exposure_and_a_mixed_stack_survive_the_round_trip() {
         (layers[0].exposure_s - 2.5).abs() < 1e-6,
         "the layer below the band keeps the resin's own exposure"
     );
+}
+
+/// The waits a file of `material`'s four layers reads back.
+fn waits_read_back(material: MaterialProfile) -> (Waits, f32) {
+    let job = PrintJob { material, ..job(4) };
+    let bytes = write(&job, &blank(4), 1.0);
+    let opened = GcodeZipReader
+        .open(Cursor::new(&bytes))
+        .expect("our own archive opens");
+    let resin = opened.facts().resin("read back");
+    (resin.waits, resin.light_off_delay_s)
+}
+
+#[test]
+fn the_rests_around_a_peel_read_back_from_where_the_program_waits() {
+    let waits = Waits {
+        mode: WaitMode::Rest,
+        before_lift_s: 0.5,
+        after_lift_s: 1.0,
+        after_retract_s: 1.5,
+        bottom: None,
+    };
+    let material = MaterialProfile {
+        waits,
+        ..job(4).material
+    };
+    assert_eq!(waits_read_back(material).0, waits);
+}
+
+#[test]
+fn a_light_off_delay_is_not_read_as_a_rest() {
+    let material = MaterialProfile {
+        light_off_delay_s: 0.7,
+        bottom_light_off_delay_s: Some(2.0),
+        ..job(4).material
+    };
+    let (waits, light_off_s) = waits_read_back(material);
+    assert_eq!(waits, Waits::default());
+    assert!((light_off_s - 0.7).abs() < 1e-6, "got {light_off_s} s");
 }

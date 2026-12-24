@@ -8,6 +8,16 @@ use crate::support::*;
 
 /// Slices `models` at 1 mm into a PNG stack with whatever flags follow.
 pub(crate) fn shaped(name: &str, models: &[&Path], extra: &[&str]) -> (Output, PathBuf) {
+    shaped_on(&test_panel(), name, models, extra)
+}
+
+/// The same on `panel`.
+pub(crate) fn shaped_on(
+    panel: &Path,
+    name: &str,
+    models: &[&Path],
+    extra: &[&str],
+) -> (Output, PathBuf) {
     let out = output_dir(name);
     let mut args: Vec<String> = models
         .iter()
@@ -16,7 +26,7 @@ pub(crate) fn shaped(name: &str, models: &[&Path], extra: &[&str]) -> (Output, P
     args.extend(
         [
             "--profile",
-            test_panel().to_str().unwrap(),
+            panel.to_str().unwrap(),
             "--layer-height",
             "1",
             "-o",
@@ -103,7 +113,7 @@ fn a_joint_size_that_is_no_size_is_refused() {
         ],
     );
     assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("above nought"));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("above zero"));
 }
 
 #[test]
@@ -449,4 +459,33 @@ fn a_fixing_placed_by_hand_where_it_does_not_fit_says_why() {
     let told = stdout(&output);
     assert!(told.contains("1 of 2 fixings fit"), "{told}");
     assert!(told.contains("too near the edge of the cut face"), "{told}");
+}
+
+#[test]
+fn a_cut_whose_joint_fits_nowhere_is_unclean_and_fails_a_strict_run() {
+    let model = write_box_stl("joint-missing", 20.0, 12, 0);
+    let (panel, resin) = (shipped_profile(), test_resin());
+    let checked = |size: &str| {
+        estimate(&[
+            model.to_str().unwrap(),
+            "--profile",
+            panel.to_str().unwrap(),
+            "--material",
+            resin.to_str().unwrap(),
+            "--cut",
+            "z:10",
+            "--joint",
+            "pins",
+            "--peg-size",
+            size,
+            "--arrange",
+            "--strict",
+            "--json",
+        ])
+    };
+    let missing = checked("30:30");
+    assert_eq!(missing.status.code(), Some(3), "{}", stderr(&missing));
+    assert_eq!(json(&missing)["status"], "unclean");
+    let joined = checked("3:6");
+    assert_eq!(joined.status.code(), Some(0), "{}", stderr(&joined));
 }

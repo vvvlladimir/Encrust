@@ -3,7 +3,7 @@
 
 use core_format::{
     Fields, FormatError, LayerSink, PrintJob, ReadWriteSeek, SlicedFileWriter, check_layer_pushed,
-    check_layers_finished, validate,
+    check_layers_finished, check_whole_stack, validate,
 };
 use core_raster::{LayerRuns, Ring};
 
@@ -37,6 +37,7 @@ impl SlicedFileWriter for CxlineWriter {
         sink: &'w mut dyn ReadWriteSeek,
     ) -> Result<Self::Sink<'w>, FormatError> {
         validate(job)?;
+        check_whole_stack(job, self.extension())?;
         let (layers, width, height) =
             (job.layer_count(), job.raster.width_px, job.raster.height_px);
         if layers > u32::from(u16::MAX)
