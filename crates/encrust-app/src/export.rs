@@ -140,7 +140,7 @@ fn written(path: &Path, names: &[String], exported: &[ExportedModel]) -> Outcome
 fn ask_destination(
     _window: &mut Window,
     stem: &str,
-    then: impl FnOnce(&mut Window<'_>, PathBuf) + Send + 'static,
+    then: impl FnOnce(&mut Window<'_>, PathBuf) + 'static,
 ) {
     let dialog = rfd::FileDialog::new()
         .add_filter(tr!("filter-3mf"), &["3mf"])
@@ -160,7 +160,7 @@ fn ask_destination(
 fn ask_destination(
     window: &mut Window,
     stem: &str,
-    then: impl FnOnce(&mut Window<'_>, PathBuf) + Send + 'static,
+    then: impl FnOnce(&mut Window<'_>, PathBuf) + 'static,
 ) {
     then(window, PathBuf::from(format!("{stem}.3mf")));
 }

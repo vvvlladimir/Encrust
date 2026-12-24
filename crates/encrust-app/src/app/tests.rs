@@ -1,5 +1,6 @@
 use super::*;
 
+mod file_dialog;
 mod printer_edits;
 
 #[test]

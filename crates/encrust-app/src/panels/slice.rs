@@ -360,7 +360,7 @@ fn slice_into(window: &mut Window, run: Run, name: &str, path: &std::path::Path)
 fn ask_path(
     window: &mut Window,
     name: String,
-    then: impl FnOnce(&mut Window<'_>, std::path::PathBuf) + Send + 'static,
+    then: impl FnOnce(&mut Window<'_>, std::path::PathBuf) + 'static,
 ) {
     let slicing = &window.machine.slicing;
     let format = slicing.format;
@@ -385,7 +385,7 @@ fn ask_path(
 fn ask_path(
     window: &mut Window,
     name: String,
-    then: impl FnOnce(&mut Window<'_>, std::path::PathBuf) + Send + 'static,
+    then: impl FnOnce(&mut Window<'_>, std::path::PathBuf) + 'static,
 ) {
     then(window, name.into());
 }

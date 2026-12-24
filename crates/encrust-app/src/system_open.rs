@@ -102,8 +102,8 @@ pub fn wake(ctx: &egui::Context) {
     WAKE.set(Some(ctx.clone()));
 }
 
-/// The window to wake when an answer comes, once there is one.
-pub fn window() -> Option<egui::Context> {
+/// The context to wake when an answer comes, once the window has one.
+pub fn context() -> Option<egui::Context> {
     WAKE.with_borrow(Clone::clone)
 }
 

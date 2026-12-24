@@ -1,65 +1,74 @@
 //! The system's file dialogs. On macOS one runs between two of the window's events: resized inside
 //! an event it aborts the process (<https://github.com/rust-windowing/winit/issues/3992>).
 
-use std::cell::Cell;
+use std::cell::RefCell;
 use std::path::PathBuf;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use crate::panels::Window;
 
-type Then = Box<dyn FnOnce(&mut Window<'_>, PathBuf) + Send>;
+type Then = Box<dyn FnOnce(&mut Window<'_>, PathBuf)>;
 
-/// The answers not acted on yet, `None` from a dialog backed out of.
-static ANSWERS: Mutex<Vec<(Option<PathBuf>, Then)>> = Mutex::new(Vec::new());
+/// The dialog on screen, and what is to be done with the path named in it.
+struct Asked {
+    answer: Receiver<Option<PathBuf>>,
+    then: Then,
+}
 
 thread_local! {
-    static OPEN: Cell<usize> = const { Cell::new(0) };
+    static ASKED: RefCell<Option<Asked>> = const { RefCell::new(None) };
 }
 
-/// Whether a dialog shown by this thread still waits for its answer to be acted on.
+/// Whether a dialog still waits for its answer to be acted on.
 pub fn is_open() -> bool {
-    OPEN.get() > 0
+    ASKED.with_borrow(Option::is_some)
 }
 
-fn answers() -> MutexGuard<'static, Vec<(Option<PathBuf>, Then)>> {
-    ANSWERS.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// Shows the dialog `ask` runs, and has the path named in it handed to `then` by [`take`]: at the
-/// end of this frame, on macOS of a later one. A dialog backed out of hands over nothing.
+/// Shows the dialog `ask` runs, unless one is open, and has the path named in it handed to `then`
+/// by [`take`]: at the end of this frame, on macOS of a later one.
 pub fn show(
     ask: impl FnOnce() -> Option<PathBuf> + Send + 'static,
-    then: impl FnOnce(&mut Window<'_>, PathBuf) + Send + 'static,
+    then: impl FnOnce(&mut Window<'_>, PathBuf) + 'static,
 ) {
-    OPEN.set(OPEN.get() + 1);
+    if is_open() {
+        return;
+    }
+    let (answered, answer) = channel();
+    let then = Box::new(then);
+    ASKED.set(Some(Asked { answer, then }));
     #[cfg(target_os = "macos")]
-    let window = crate::system_open::window();
-    let answer = move || {
-        let path = ask();
-        answers().push((path, Box::new(then)));
+    let context = crate::system_open::context();
+    let run = move || {
+        // Nobody listens once the window is gone.
+        let _ = answered.send(ask());
         #[cfg(target_os = "macos")]
-        if let Some(window) = window {
-            window.request_repaint();
+        if let Some(context) = context {
+            context.request_repaint();
         }
     };
     // Asked from a thread, `rfd` runs the dialog on the main one as soon as this frame is over.
     #[cfg(target_os = "macos")]
-    std::thread::spawn(answer);
+    std::thread::spawn(run);
     #[cfg(not(target_os = "macos"))]
-    answer();
+    run();
 }
 
-/// Acts on the answers given since it was last called.
+/// Acts on the answer once it is given; a dialog backed out of, or lost, does nothing.
 pub fn take(window: &mut Window, ctx: &egui::Context) {
-    let answers = std::mem::take(&mut *answers());
-    OPEN.set(OPEN.get().saturating_sub(answers.len()));
-    if !answers.is_empty() {
-        ctx.request_repaint();
-    }
-    for (path, then) in answers {
-        if let Some(path) = path {
-            then(window, path);
-        }
+    let answered = ASKED.with_borrow_mut(|asked| {
+        let path = match asked.as_ref()?.answer.try_recv() {
+            Ok(path) => path,
+            Err(TryRecvError::Disconnected) => None,
+            Err(TryRecvError::Empty) => return None,
+        };
+        Some((asked.take()?.then, path))
+    });
+    let Some((then, path)) = answered else {
+        return;
+    };
+    ctx.request_repaint();
+    if let Some(path) = path {
+        then(window, path);
     }
 }
 
@@ -98,6 +107,34 @@ mod tests {
         );
         assert!(is_open(), "until the window has heard of it");
         assert_eq!(first_answer(&answer), None);
+    }
+
+    #[test]
+    fn a_second_dialog_is_not_shown_over_the_first() {
+        let (first, answer) = mpsc::channel();
+        let (second, refused) = mpsc::channel::<PathBuf>();
+        show(
+            || Some(PathBuf::from("first.stl")),
+            move |_, path| first.send(path).expect("the test still waits"),
+        );
+        show(
+            || Some(PathBuf::from("second.stl")),
+            move |_, path| second.send(path).expect("the test still waits"),
+        );
+        assert_eq!(first_answer(&answer), Some(PathBuf::from("first.stl")));
+        assert_eq!(first_answer(&refused), None);
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn a_dialog_lost_with_its_thread_does_not_stay_open() {
+        let (answered, answer) = mpsc::channel::<PathBuf>();
+        show(
+            || panic!("the dialog is lost"),
+            move |_, path| answered.send(path).expect("the test still waits"),
+        );
+        assert_eq!(first_answer(&answer), None);
+        assert!(!is_open(), "the window goes on");
     }
 
     /// Takes answers as the frames of a window do, until one comes or none can any more.
