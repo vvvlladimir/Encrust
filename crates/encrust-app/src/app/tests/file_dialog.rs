@@ -17,6 +17,7 @@ fn open_a_dialog() {
 fn wait(app: &mut SlicerApp, done: impl Fn(&SlicerApp) -> bool) {
     let ctx = egui::Context::default();
     for _ in 0..1000 {
+        crate::dialogs::between_frames();
         crate::dialogs::take(&mut app.window(), &ctx);
         app.take_in(&ctx);
         if done(app) {

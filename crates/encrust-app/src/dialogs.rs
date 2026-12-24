@@ -27,7 +27,7 @@ pub fn is_open() -> bool {
 /// Shows the dialog `ask` runs, unless one is open, and has the path named in it handed to `then`
 /// by [`take`]: at the end of this frame, on macOS of a later one.
 pub fn show(
-    ask: impl FnOnce() -> Option<PathBuf> + Send + 'static,
+    ask: impl FnOnce() -> Option<PathBuf> + 'static,
     then: impl FnOnce(&mut Window<'_>, PathBuf) + 'static,
 ) {
     if is_open() {
@@ -46,9 +46,8 @@ pub fn show(
             context.request_repaint();
         }
     };
-    // Asked from a thread, `rfd` runs the dialog on the main one as soon as this frame is over.
     #[cfg(target_os = "macos")]
-    std::thread::spawn(run);
+    between_events::run(run);
     #[cfg(not(target_os = "macos"))]
     run();
 }
@@ -69,6 +68,69 @@ pub fn take(window: &mut Window, ctx: &egui::Context) {
     ctx.request_repaint();
     if let Some(path) = path {
         then(window, path);
+    }
+}
+
+/// Work the run loop itself starts. From another thread `rfd` makes the dialog a block of the main
+/// queue, which stands still under it, and a save panel expanded there cannot be resized.
+#[cfg(target_os = "macos")]
+mod between_events {
+    use std::cell::Cell;
+
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2::{AllocAnyThread, DefinedClass, define_class, msg_send, sel};
+    use objc2_foundation::NSObject;
+
+    define_class!(
+        #[unsafe(super(NSObject))]
+        #[name = "EncrustBetweenEvents"]
+        #[ivars = Cell<Option<Box<dyn FnOnce()>>>]
+        struct Runner;
+
+        impl Runner {
+            #[unsafe(method(runWork))]
+            fn run_work(&self) {
+                if let Some(work) = self.ivars().take() {
+                    work();
+                }
+            }
+        }
+    );
+
+    /// Has the run loop of this thread run `work` once what it is handling is over.
+    pub fn run(work: impl FnOnce() + 'static) {
+        let runner = Runner::alloc().set_ivars(Cell::new(Some(Box::new(work))));
+        // SAFETY: `init` is NSObject's own; the run loop keeps the runner until it has sent it
+        // `runWork`, which takes no argument.
+        unsafe {
+            let runner: Retained<Runner> = msg_send![super(runner), init];
+            let () = msg_send![
+                &runner,
+                performSelector: sel!(runWork),
+                withObject: None::<&AnyObject>,
+                afterDelay: 0.0_f64
+            ];
+        }
+    }
+}
+
+/// Has a dialog shown run, as it does between two frames.
+#[cfg(test)]
+pub fn between_frames() {
+    #[cfg(target_os = "macos")]
+    // SAFETY: both classes are Foundation's, and the mode is the default one's name.
+    unsafe {
+        use objc2::{class, msg_send, rc::Retained, runtime::AnyObject};
+
+        let run_loop: Retained<AnyObject> = msg_send![class!(NSRunLoop), currentRunLoop];
+        let until: Retained<AnyObject> =
+            msg_send![class!(NSDate), dateWithTimeIntervalSinceNow: 0.01_f64];
+        let _: bool = msg_send![
+            &run_loop,
+            runMode: objc2_foundation::ns_string!("kCFRunLoopDefaultMode"),
+            beforeDate: &*until
+        ];
     }
 }
 
@@ -98,6 +160,22 @@ mod tests {
         assert_eq!(first_answer(&answer), Some(PathBuf::from("bust.stl")));
     }
 
+    /// BUG: asked for from another thread, a save panel expanded by its arrow could not be resized.
+    #[test]
+    fn a_dialog_runs_on_the_thread_that_asks() {
+        let (asked, thread) = mpsc::channel();
+        show(
+            move || {
+                let _ = asked.send(std::thread::current().id());
+                Some(PathBuf::from("bust.stl"))
+            },
+            |_, _| {},
+        );
+        between_frames();
+        let ran_on = thread.recv_timeout(Duration::from_secs(5));
+        assert_eq!(ran_on, Ok(std::thread::current().id()));
+    }
+
     #[test]
     fn a_dialog_backed_out_of_does_nothing() {
         let (answered, answer) = mpsc::channel::<PathBuf>();
@@ -125,22 +203,11 @@ mod tests {
         assert_eq!(first_answer(&refused), None);
     }
 
-    #[test]
-    #[cfg(target_os = "macos")]
-    fn a_dialog_lost_with_its_thread_does_not_stay_open() {
-        let (answered, answer) = mpsc::channel::<PathBuf>();
-        show(
-            || panic!("the dialog is lost"),
-            move |_, path| answered.send(path).expect("the test still waits"),
-        );
-        assert_eq!(first_answer(&answer), None);
-        assert!(!is_open(), "the window goes on");
-    }
-
     /// Takes answers as the frames of a window do, until one comes or none can any more.
     fn first_answer(answer: &mpsc::Receiver<PathBuf>) -> Option<PathBuf> {
         let mut parts = Parts::of(Doc::default(), Tool::Supports);
         loop {
+            between_frames();
             take(&mut parts.window(), &egui::Context::default());
             match answer.recv_timeout(Duration::from_millis(10)) {
                 Ok(path) => return Some(path),
