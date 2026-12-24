@@ -29,7 +29,7 @@ const FINE_STEP: f64 = 0.01;
 const COARSE_STEP: f64 = 0.5;
 
 /// The currencies a price can be quoted in.
-const CURRENCIES: [&str; 6] = ["€", "$", "£", "₽", "¥", "₴"];
+const CURRENCIES: [&str; 7] = ["€", "$", "£", "₽", "¥", "₴", "Kč"];
 
 /// The resin open in the list, as the printer it sits under has it, written back as it
 /// is edited.
@@ -355,9 +355,9 @@ mod tests {
     /// ellipsis under the tick.
     #[test]
     fn a_chosen_unit_and_currency_are_whole_in_their_lists() {
-        for name in ["kg", "€"] {
+        for (name, currency) in [("kg", "€"), ("€", "€"), ("Kč", "Kč")] {
             let details = ResinDetails {
-                currency: "€".to_owned(),
+                currency: currency.to_owned(),
                 ..ResinDetails::default()
             };
             let mut harness = Harness::builder().build_ui_state(
