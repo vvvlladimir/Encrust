@@ -555,8 +555,8 @@ fn lay(picture: &Picture, mesh: &Mesh, sizing: Mat3, tiling: Tiling) -> Mapped {
     }
 }
 
-/// Asks for a picture and takes it as what the Relief tool presses in. In a browser the
-/// answer comes on a later frame, through [`load_picture`].
+/// Asks for a picture and takes it as what the Relief tool presses in. In a browser
+/// and on macOS the answer comes on a later frame, through [`load_picture`].
 pub fn open_picture(tool: &mut ReliefTool, status: &mut Status) {
     if let Some(file) = files::pick(Wanted::ReliefPicture) {
         load_picture(tool, status, &file);

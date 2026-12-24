@@ -164,7 +164,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0091](0091-a-stack-is-planned-not-counted.md) | A stack is a plan of boundaries, not a count times a height | Accepted |
 | [0114](0114-unite-a-layers-planes-by-brightness.md) | A layer is sampled at several planes, united by brightness on the runs | Accepted |
 | [0134](0134-a-layer-starts-at-the-near-edge-of-the-plate.md) | Write the plate as it stands, and leave mirroring to the header | Accepted; amended by 0366 |
-| [0366](0366-a-file-lays-the-plate-out-as-known-files-do.md) | Lay a file's plate out as known files do, and name the panel by the maker's mirror | Accepted; amended by 0478, 0480 |
+| [0366](0366-a-file-lays-the-plate-out-as-known-files-do.md) | Lay a file's plate out as known files do, and name the panel by the maker's mirror | Accepted; amended by 0478, 0480, 0518 |
+| [0518](0518-a-conversion-reads-the-plate-as-the-files-own-machine-lays-it.md) | A conversion reads the plate as the file's own machine lays it | Accepted |
 | [0478](0478-a-dlp-projector-takes-the-plate-as-it-stands.md) | Lay a DLP projector's `.goo` plate out as it stands | Accepted |
 | [0480](0480-the-mars-4-max-and-explorer-max-lay-the-plate-out-as-it-stands.md) | Lay the Mars 4 Max's and Explorer Max's plate out as it stands | Accepted |
 | [0187](0187-nothing-under-the-plate-is-cut.md) | Nothing under the plate is cut | Accepted; amended by 0199 |
@@ -205,7 +206,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0375](0375-a-sliced-file-sink-reads-back.md) | A sliced-file sink can be read back | Accepted |
 | [0067](0067-the-resin-volume-is-patched-in-at-finish.md) | The resin volume is patched into the header at `finish` | Accepted |
 | [0090](0090-exposure-is-banded-by-height.md) | Exposure varies by bands of height, and the bottom block is out of reach | Accepted |
-| [0128](0128-the-exposure-follows-the-layer-in-sight.md) | The exposure follows the layer in sight | Accepted |
+| [0128](0128-the-exposure-follows-the-layer-in-sight.md) | The exposure follows the layer in sight | Accepted; amended by 0517 |
+| [0517](0517-a-number-typed-for-a-run-is-the-number-printed.md) | A number typed for a run is the number printed | Accepted |
 | [0133](0133-a-written-height-is-a-whole-micron.md) | Round every height a file states to the micron | Accepted |
 | [0143](0143-exposure-follows-the-working-curve.md) | Exposure follows the working curve, measured or assumed | Accepted |
 | [0144](0144-compensation-belongs-to-the-resin-on-a-machine.md) | Compensation belongs to the resin on a machine | Accepted |
@@ -602,6 +604,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0465](0465-a-chat-client-is-answered-short-by-one-encrust-serve-that-keeps-each-step.md) | Answer a chat client short, from one `encrust serve` that keeps each step by its hash | Accepted |
 | [0482](0482-a-job-shows-its-progress-only-at-the-stages-foot.md) | Show a job's progress and Cancel only in the notice stack at the stage's foot | Proposed |
 | [0483](0483-a-piece-keeps-what-it-is-apart-from-its-name.md) | Keep what a piece is apart from its model's name | Proposed |
+| [0519](0519-a-setting-has-one-range-and-a-point-one-model.md) | A setting has one range, and a point names a place on its model | Accepted |
+| [0520](0520-a-profile-file-is-read-as-strictly-as-a-flag.md) | A profile file is read as strictly as a flag | Accepted |
 
 ### Replaced outright
 

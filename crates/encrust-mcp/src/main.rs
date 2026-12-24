@@ -2,6 +2,7 @@
 //! driving the `encrust` command line. See `docs/design/ai-integration.md`.
 
 mod agents;
+mod fields;
 mod findings;
 mod jobs;
 mod params;
@@ -20,6 +21,7 @@ use std::time::Duration;
 use agent_link::cache_dir;
 use anyhow::{Context, Result, bail};
 use rmcp::ServiceExt;
+use rmcp::service::ServerInitializeError;
 use rmcp::transport::stdio;
 
 use crate::agents::{BEAT, Presence};
@@ -49,14 +51,19 @@ async fn main() -> Result<()> {
             beating.beat();
         }
     });
-    let service = Server::new(cli, jobs, shown)
-        .serve(stdio())
-        .await
-        .context("starting the MCP server on stdio")?;
-    let served = service.waiting().await.context("serving MCP");
+    let served = served(Server::new(cli, jobs, shown)).await;
     beat.abort();
     presence.close();
-    served.map(drop)
+    served
+}
+
+/// Serves on stdio until the client closes it, which one may do before it said anything.
+async fn served(server: Server) -> Result<()> {
+    let service = match server.serve(stdio()).await {
+        Err(ServerInitializeError::ConnectionClosed(_)) => return Ok(()),
+        started => started.context("starting the MCP server on stdio")?,
+    };
+    service.waiting().await.context("serving MCP").map(drop)
 }
 
 fn parse(

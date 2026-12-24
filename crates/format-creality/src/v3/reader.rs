@@ -1,10 +1,10 @@
 use core_format::{
-    FormatError, LayerEntry, OpenFile, PrinterTuning, ReadSeek, Reads, SlicedFile,
-    SlicedFileReader, Thumbnail, layer_in_range, panel_in_range, read_raw_preview, rgb_of_565,
+    FormatError, LayerEntry, OpenFile, ReadSeek, Reads, SlicedFile, SlicedFileReader, Thumbnail,
+    layer_in_range, panel_in_range, read_raw_preview, rgb_of_565,
 };
 use core_raster::Run;
 
-use crate::family::MAGIC;
+use crate::family::{MAGIC, stated};
 
 use super::blocks::{PAGE_BREAK, PREVIEW_SIZES_PX};
 use super::lines::{LINE_BYTES, decode};
@@ -58,14 +58,14 @@ impl SlicedFileReader for CxdlpReader {
         let display_mm_x = read_utf16_number(&mut reads)?;
         let display_mm_y = read_utf16_number(&mut reads)?;
         let layer_height_mm = read_utf16_number(&mut reads)?.unwrap_or_default();
-        let exposure_s = f32::from(reads.u16_be()?) / 10.0;
-        let wait_s = f32::from(reads.u16_be()?);
-        let bottom_exposure_s = f32::from(reads.u16_be()?);
-        let bottom_layers = u32::from(reads.u16_be()?);
-        reads.skip(2 * 5)?;
-        let bottom_light_pwm = reads.u16_be()?;
-        let light_pwm = reads.u16_be()?;
-        let _ = (wait_s, bottom_light_pwm, light_pwm);
+        let mut settings = [0; 11];
+        for value in &mut settings {
+            *value = reads.u16_be()?;
+        }
+        let [exposure, wait_s, bottom_exposure_s, bottom_layers, ..] = settings;
+        let exposure_s = f32::from(exposure) / 10.0;
+        let bottom_exposure_s = f32::from(bottom_exposure_s);
+        let bottom_layers = u32::from(bottom_layers);
 
         // The area table, then the block version 3 added: a reader takes the resin and the
         // slicer's name out of it and steps over the corrections behind them.
@@ -121,7 +121,7 @@ impl SlicedFileReader for CxdlpReader {
                 print_time_s: None,
                 volume_mm3: None,
                 grey_steps: 256,
-                stated: PrinterTuning::default(),
+                stated: stated(settings, f32::from(wait_s)),
                 layers,
                 preview: Some(preview),
             },

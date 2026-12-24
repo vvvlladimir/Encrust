@@ -110,6 +110,11 @@ async fn serve_at_home(
         .expect("the server answers the handshake")
 }
 
+/// The low corner of the box the first model of a check stands in, plate mm.
+fn low_corner(checked: &Value) -> Value {
+    checked["report"]["models"][0]["fit"]["bounds_mm"][0].clone()
+}
+
 async fn call(client: &Client, tool: &'static str, args: Value) -> CallToolResult {
     let Value::Object(arguments) = args else {
         panic!("arguments are an object");
@@ -311,10 +316,11 @@ async fn a_cut_a_slicing_and_supports_placed_by_hand_are_each_kept_as_the_comman
         height,
         "0.1 mm layers are half as many as the test resin's 0.05 mm ones"
     );
+    let under = low_corner(&answer(&sliced));
     let held = call(
         &client,
         "set_supports",
-        json!({"job": job, "supports": {"profile": "medium", "at_mm": [[10.0, 10.0, 0.0]], "only_at": true}}),
+        json!({"job": job, "supports": {"profile": "medium", "at_mm": [under], "only_at": true}}),
     )
     .await;
     assert!(
@@ -1512,10 +1518,16 @@ async fn a_print_reported_is_read_against_the_revision_written_and_kept_with_the
 
     let none = call(&client, "report_print", json!({"job": job, "symptoms": []})).await;
     assert!(failed(&none), "a print with no symptom is refused");
+    assert!(
+        answer_text(&none).contains("`symptoms`") && !answer_text(&none).contains("--symptom"),
+        "{}",
+        answer_text(&none)
+    );
     client.cancel().await.expect("the server stops");
     let kept = fs::read_to_string(dir.join("jobs").join(&job).join("prints.jsonl"))
         .expect("the print is kept with the job");
     assert!(kept.contains("split along the side"), "{kept}");
+    assert_eq!(kept.lines().count(), 1, "the one refused is not kept");
 }
 
 #[tokio::test]
@@ -1728,6 +1740,19 @@ async fn jobs_on_two_printers_are_checked_a_plate_each_and_laid_only_by_ids() {
         answer_text(&sent)
     );
 
+    let unsent = json!({"jobs": [first, second], "start": true});
+    let started = call(&client, "plate_jobs", unsent).await;
+    assert!(failed(&started), "nothing is sent to start");
+
+    let unheld = json!({"job": first, "pose": {"by": "search", "goal": "auto",
+        "picks": [{"object": 99, "pick": 2}]}});
+    let posed = call(&client, "set_pose", unheld).await;
+    assert!(
+        failed(&posed) && answer_text(&posed).contains("object 99"),
+        "{}",
+        answer_text(&posed)
+    );
+
     let by_file = json!({"job": second, "printer": profile("test-panel.toml"), "resin": profile("test-resin.toml")});
     let moved = call(&client, "set_machine", by_file).await;
     assert!(!failed(&moved), "{}", answer(&moved));
@@ -1914,4 +1939,161 @@ async fn supports_asked_after_a_cut_the_window_holds_reach_it_as_the_plate_check
         Some(3),
         "the window is shown the plate with the supports: {lines:?}"
     );
+}
+
+#[tokio::test]
+async fn a_field_no_tool_has_is_refused_by_its_name_at_any_depth() {
+    let dir = scratch("unknown-field");
+    let (model, client) = cube_and_server(&dir).await;
+    let slipped = json!({"model": model, "priner": "elegoo-saturn-4-ultra"});
+    let refused = call(&client, "start_job", slipped).await;
+    let shape = json!({"job": "none", "modelling": {"moove_mm": [1.0, 0.0, 0.0]}});
+    let nested = call(&client, "set_shape", shape).await;
+    client.cancel().await.expect("the server stops");
+
+    for (reply, field) in [(refused, "`priner`"), (nested, "`modelling.moove_mm`")] {
+        assert_eq!(reply.is_error, Some(true));
+        let said = answer(&reply)["error"].to_string();
+        assert!(said.contains(field), "{said}");
+    }
+}
+
+/// Calls `tool` on `job` with `args` and answers it, held to `check` seeing the same models.
+async fn edited(client: &Client, tool: &'static str, job: &str, mut args: Value) -> Value {
+    args["job"] = json!(job);
+    let made = call(client, tool, args).await;
+    assert!(!failed(&made), "{tool}: {}", answer_text(&made));
+    let made = answer(&made);
+    let checked = answer(&call(client, "check", json!({"job": job})).await);
+    assert_eq!(
+        checked["report"]["models"], made["report"]["models"],
+        "check sees what {tool} answered"
+    );
+    made
+}
+
+/// The box of each model of a check, plate mm, rounded to a tenth.
+fn boxes(checked: &Value) -> Vec<Vec<i64>> {
+    let tenths = |value: &Value| (value.as_f64().expect("a number") * 10.0).round() as i64;
+    (checked["report"]["models"]
+        .as_array()
+        .expect("models")
+        .iter())
+    .map(|model| {
+        let bounds = model["fit"]["bounds_mm"].as_array().expect("two corners");
+        (bounds
+            .iter()
+            .flat_map(|corner| corner.as_array().expect("a corner")))
+        .map(tenths)
+        .collect()
+    })
+    .collect()
+}
+
+#[tokio::test]
+async fn a_piece_moved_after_a_turn_and_a_cut_leaves_the_cut_where_it_was() {
+    let dir = scratch("turn-cut-move");
+    let (model, client) = cube_and_server(&dir).await;
+    let job = start(&client, &model).await;
+    let turn = json!({"pose": {"by": "rotate", "degrees": [40, 0, 0]}});
+    edited(&client, "set_pose", &job, turn).await;
+    let cut = json!({"modelling": {"cut": {"axis": "z", "at_mm": 8, "upright": true}}});
+    let before = boxes(&edited(&client, "set_shape", &job, cut).await);
+    let step = json!({"modelling": {"move_mm": [5, 0, 0], "objects": [3]}});
+    let after = boxes(&edited(&client, "set_shape", &job, step).await);
+    assert_eq!(after[0], before[0], "the piece not named stays");
+    let mut moved = before[1].clone();
+    moved[0] += 50;
+    moved[3] += 50;
+    assert_eq!(after[1], moved, "the one named moves 5 mm and no more");
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
+async fn a_turn_after_a_cut_of_the_whole_model_turns_the_pieces_it_made() {
+    let dir = scratch("cut-turn");
+    let (model, client) = cube_and_server(&dir).await;
+    let job = start(&client, &model).await;
+    let cut = json!({"modelling": {"cut": {"axis": "z", "at_mm": 5, "upright": true}}});
+    edited(&client, "set_shape", &job, cut).await;
+    let turn = json!({"pose": {"by": "rotate", "degrees": [90, 0, 0]}});
+    let turned = boxes(&edited(&client, "set_pose", &job, turn).await);
+    // The 20 x 20 plates 5 and 15 mm thick, each stood on its side.
+    let mut deep: Vec<i64> = turned.iter().map(|b| b[4] - b[1]).collect();
+    deep.sort_unstable();
+    assert_eq!(deep, [50, 150], "tenths of a mm along Y: {turned:?}");
+    assert!(turned.iter().all(|b| b[5] - b[2] == 200), "{turned:?}");
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
+async fn a_joint_that_fits_nowhere_is_said_and_refused_whatever_follows_the_cut() {
+    let dir = scratch("unjoined");
+    let (model, client) = cube_and_server(&dir).await;
+    let job = start(&client, &model).await;
+    let cut = json!({"modelling": {"cut": {"axis": "z", "at_mm": 10, "upright": true,
+        "joint": "pins", "peg_mm": [30, 30]}, "arrange": true}});
+    let made = edited(&client, "set_shape", &job, cut).await;
+    assert_eq!(made["report"]["status"], "unclean", "{made}");
+
+    let step = json!({"modelling": {"move_mm": [0, 1, 0], "objects": [3]}});
+    let moved = edited(&client, "set_shape", &job, step).await;
+    assert_eq!(moved["report"]["status"], "unclean", "{moved}");
+    let checked = answer(&call(&client, "check", json!({"job": job})).await);
+    assert_eq!(checked["report"]["status"], "unclean", "{checked}");
+
+    let output = dir.join("cut.goo");
+    let mut write = json!({"job": job, "output": output});
+    let refused = call(&client, "write_file", write.clone()).await;
+    assert!(failed(&refused) && !output.exists());
+    assert!(
+        answer_text(&refused).contains("joint"),
+        "{}",
+        answer_text(&refused)
+    );
+    write["accept_defects"] = json!(true);
+    let written = call(&client, "write_file", write).await;
+    assert!(!failed(&written), "{}", answer_text(&written));
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
+async fn a_piece_moved_after_the_plate_was_arranged_stays_moved() {
+    let dir = scratch("arrange-move");
+    let (model, client) = cube_and_server(&dir).await;
+    let job = start(&client, &model).await;
+    let cut =
+        json!({"modelling": {"cut": {"axis": "z", "at_mm": 9, "upright": true}, "arrange": true}});
+    let before = boxes(&edited(&client, "set_shape", &job, cut).await);
+    let step = json!({"modelling": {"move_mm": [5, 0, 0], "objects": [3]}});
+    let moved = boxes(&edited(&client, "set_shape", &job, step).await);
+    assert_eq!(moved[1][0], before[1][0] + 50);
+    let hollow = json!({"hollow": {"wall_mm": 2, "objects": [3]}});
+    let hollowed = boxes(&edited(&client, "set_hollow", &job, hollow).await);
+    assert_eq!(hollowed, moved, "a later edit arranges nothing");
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
+async fn poses_are_compared_on_the_pieces_of_a_cut() {
+    let dir = scratch("poses-of-pieces");
+    let (model, client) = cube_and_server(&dir).await;
+    let job = start(&client, &model).await;
+    let cut = json!({"modelling": {"cut": {"axis": "z", "at_mm": 9}, "objects": [1]}});
+    edited(&client, "set_shape", &job, cut).await;
+    let ask = json!({"job": job, "count": 2, "pictures": false});
+    let compared = call(&client, "compare_poses", ask).await;
+    assert!(!failed(&compared), "{}", answer_text(&compared));
+    client.cancel().await.expect("the server stops");
+}
+
+#[test]
+fn a_client_that_closes_before_it_says_anything_ends_the_server_well() {
+    let ended = std::process::Command::new(env!("CARGO_BIN_EXE_encrust-mcp"))
+        .args(["--no-window", "--jobs"])
+        .arg(scratch("closed-early"))
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("the server runs");
+    assert!(ended.status.success(), "{ended:?}");
 }

@@ -25,21 +25,6 @@ const FINE_STEP: f64 = 0.01;
 const COARSE_STEP: f64 = 0.05;
 const ANGLE_STEP: f64 = 0.5;
 
-/// Bounds on the density field. A tenth is a support where the part cannot do without
-/// one; four is a bed of them.
-const MIN_DENSITY: f32 = 0.1;
-const MAX_DENSITY: f32 = 4.0;
-
-/// Bounds on the overhang angle, degrees from vertical. Nothing is a wall and everything
-/// is a ceiling, so neither end is worth reaching.
-const MIN_OVERHANG_DEG: f32 = 5.0;
-const MAX_OVERHANG_DEG: f32 = 85.0;
-
-/// Bounds on how far a branch may lean, degrees from vertical. Upright never merges and
-/// anything past the profile's own ceiling stops descending; see `docs/decisions/0040`.
-const MIN_BRANCH_DEG: f32 = 5.0;
-const MAX_BRANCH_DEG: f32 = 80.0;
-
 /// One group of a profile's fields, from the tip down to the plate and then the run that
 /// places them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

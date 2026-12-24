@@ -7,6 +7,7 @@ use std::io::{BufRead, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,10 @@ type Out = Arc<Mutex<dyn Write + Send>>;
 /// A run's stack, bytes: the main thread's a run of its own has, not a spawned thread's 2 MiB.
 const STACK: usize = 8 << 20;
 
+/// How often a run is looked at once the input ended, and how often its reader is.
+const STEP: Duration = Duration::from_millis(20);
+const HEARTBEAT: Duration = Duration::from_secs(1);
+
 impl ServeCommand {
     pub fn run(&self) -> Result<Exit> {
         let steps = Arc::new(Steps::default());
@@ -74,13 +79,30 @@ impl ServeCommand {
                 Err(error) => tracing::warn!("serve: a line that asks nothing, {error}: {line}"),
             }
         }
-        for stop in lock(&going).values() {
-            stop.request();
-        }
-        for thread in threads {
-            let _ = thread.join();
-        }
+        finished(threads, (&going, &out));
         Ok(Exit::Success)
+    }
+}
+
+/// Waits for the runs asked before the input ended, which a pipe ends at once, and stops them
+/// where nobody reads the answers any longer: a space between lines finds that out.
+fn finished(threads: Vec<JoinHandle<()>>, (going, out): (&Going, &Out)) {
+    let mut asked_at = Instant::now();
+    while threads.iter().any(|thread| !thread.is_finished()) {
+        std::thread::sleep(STEP);
+        if asked_at.elapsed() < HEARTBEAT {
+            continue;
+        }
+        asked_at = Instant::now();
+        let mut out = lock(out);
+        if out.write_all(b" ").and_then(|()| out.flush()).is_err() {
+            for stop in lock(going).values() {
+                stop.request();
+            }
+        }
+    }
+    for thread in threads {
+        let _ = thread.join();
     }
 }
 

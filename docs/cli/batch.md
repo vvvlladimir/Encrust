@@ -2,13 +2,13 @@
 
 Part of [the command line](../cli.md).
 
-A folder of parts: every flag of `slice` applies to each model, one file and one
+A folder of parts, hidden files left out: every flag of `slice` applies to each model, one file and one
 `<name>.json` report each, named by `--name`, plus `batch.json` over the lot. `--jobs` cuts
 several at once. A model that fails does not stop the others; it is exit code 4 at the end:
 
 ```sh
 encrust batch models/ \
-  --printer elegoo-mars-4-ultra --center --orient --supports light -o out/
+  --printer elegoo-mars-4-ultra --resin my-grey --center --orient --supports light -o out/
 ```
 
 `--name` names each file by a template, as the window's File name setting does: `{model}`,

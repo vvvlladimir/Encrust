@@ -105,6 +105,12 @@ pub struct Cause {
 /// The likely causes of each of `symptoms`, read against `report`, the `--json` report of the
 /// check or slice of the file that was printed.
 pub fn diagnose(report: &Value, symptoms: &[Symptom]) -> Result<Diagnosis> {
+    let checked = report["slicing"].is_object() && report["models"].is_array();
+    if !checked {
+        bail!(
+            "it is not the --json report of an `estimate` or a `slice`: it says nothing of a print"
+        );
+    }
     let map: Map = toml::from_str(MAP).context("the map of print failures does not read")?;
     let symptoms = symptoms
         .iter()

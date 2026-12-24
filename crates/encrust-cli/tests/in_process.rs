@@ -175,9 +175,9 @@ fn an_open_mesh_fails_a_strict_run_without_an_error() {
 }
 
 #[test]
-fn a_name_no_writer_claims_is_written_as_a_png_stack() {
+fn a_name_without_an_extension_is_written_as_a_png_stack() {
     let model = write_box_stl("png", 4.0);
-    let out = temp("png-stack", "d");
+    let out = temp("png-stack", "").with_extension("");
 
     slice(&[
         &as_str(&model),

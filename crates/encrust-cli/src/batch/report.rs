@@ -161,6 +161,15 @@ pub struct PartReport {
     /// What became of the cut into parts it came from: seams left plain, loops that cut nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parts_cut: Option<PartsCutReport>,
+    /// The joint asked of the cut it came from was put in nowhere, so the halves are plain.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub left_unjoined: bool,
+    /// The degrees about Z it was turned by to fit the plate it is too long for, asked by nobody.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub turned_to_fit_deg: Option<Scalar>,
+    /// An edit of this run took off the supports it stood on, and none stand since.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub supports_dropped: bool,
     /// What carries a point between the model's own frame and the plate's, for a client that
     /// keeps points on the model (`--points-in-object`).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -233,6 +242,9 @@ pub struct Slicing {
     pub fit_drift_mm: Scalar,
     /// How much wider a hole about something not printed comes out, mm a side.
     pub hole_drift_mm: Scalar,
+    /// Each setting printed as asked that no good print comes out of, or past the printer's limits.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub cautions: Vec<String>,
 }
 
 /// What the written masks cure, and the layers that pull hardest on the film. Layers
@@ -339,6 +351,9 @@ impl PartReport {
             recipe: part.recipe.clone(),
             joint: part.joint.clone(),
             parts_cut: part.parts_cut.clone(),
+            left_unjoined: part.left_unjoined(),
+            turned_to_fit_deg: part.turned_to_fit_deg,
+            supports_dropped: part.supports_dropped,
             frame: part.placed.and_then(Placed::of),
         }
     }
@@ -359,6 +374,9 @@ impl PartReport {
             recipe: None,
             joint: None,
             parts_cut: None,
+            left_unjoined: false,
+            turned_to_fit_deg: None,
+            supports_dropped: false,
             frame: None,
         }
     }
@@ -380,6 +398,7 @@ impl Slicing {
             open_contours: slice.open_contours(),
             fit_drift_mm: slice.fit_drift_mm,
             hole_drift_mm: slice.hole_drift_mm,
+            cautions: slice.cautions.clone(),
         }
     }
 }
@@ -570,7 +589,7 @@ impl Summary {
 
 pub fn write<T: Serialize>(path: &Path, report: &T) -> Result<()> {
     let text = serde_json::to_vec_pretty(report)?;
-    std::fs::write(path, text)?;
+    core_pipeline::replace_with(path, text)?;
     Ok(())
 }
 

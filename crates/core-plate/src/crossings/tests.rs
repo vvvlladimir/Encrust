@@ -406,3 +406,10 @@ fn a_body_under_a_new_key_is_asked_again() {
     );
     assert_ne!(asked[0].seam_mm.len(), 0, "they still share x = 6..10 mm");
 }
+
+#[test]
+fn bodies_kilometres_across_are_searched_in_as_few_buckets_and_still_found_to_meet() {
+    let slab = cuboid(Vec3::ZERO, Vec3::new(1e7, 1e7, 10.0));
+    let met = crossings(&keyed_cubes(&slab, Vec3::splat(5.0), [1, 2]));
+    assert_eq!(met.len(), 1, "one slab stands 5 mm into the other");
+}

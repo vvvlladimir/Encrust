@@ -1,19 +1,47 @@
 //! A saved plate shaped by the flags: the objects `--only` names, else every one on the plate,
 //! repaired, placed, modelled and finished by the edits a run of models makes (ADR 0458).
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use core_edit::ObjectId;
-use core_engine::project::Project;
+use core_engine::project::{Project, SlicingState};
 
 use super::document::{Seed, Staging};
 use super::joint::CutReports;
-use super::{Shaping, finished, landing, laying, modelled, placed, repaired};
+use super::{Finished, Part, Shaping, finished, landing, laying, modelled, placed, repaired};
 use crate::args::JobArgs;
-use crate::pipeline::{Watch, saved_model_report};
+use crate::pipeline::{OrientSummary, Watch, saved_model_report};
 use crate::profiles::Chosen;
 use crate::recipe;
+
+/// What shaping a plate found of its objects, which the project written does not hold.
+#[derive(Default)]
+pub(crate) struct Told {
+    pub(super) cuts: CutReports,
+    oriented: HashMap<ObjectId, OrientSummary>,
+    finished: HashMap<ObjectId, Finished>,
+}
+
+impl Told {
+    /// Gives each of `parts` its cut, the way the search stood it, the drains found and the
+    /// contacts no column could stand under.
+    pub(crate) fn give(mut self, parts: &mut [Part]) {
+        self.cuts.give(parts);
+        for part in parts {
+            let Some(id) = part.id else { continue };
+            part.oriented = self.oriented.remove(&id);
+            let Some(done) = self.finished.remove(&id) else {
+                continue;
+            };
+            part.drains = done.drains;
+            if let (Some(stands), Some(asked)) = (&mut part.supports, done.supports) {
+                stands.unheld = asked.unheld;
+            }
+        }
+    }
+}
 
 /// `project`'s plate `plate` with every flag given made as edits of the objects they shape,
 /// then spread over the plate where `arrange`.
@@ -23,10 +51,12 @@ pub(crate) fn shaped(
     plate: u32,
     (job, arrange): (&JobArgs, bool),
     watch: &Watch,
-) -> Result<((Project, Seed), CutReports)> {
+) -> Result<((Project, Seed), Told)> {
     let machine = crate::project::machine(&project.manifest, plate, job)?;
-    let printer_changed = machine.printer_id.as_deref() != project.manifest.machine_of(plate).0;
-    let printer = Some(&machine.printer);
+    let stand_in = crate::project::stands_in(&machine, job);
+    let named = project.manifest.machine_of(plate).0;
+    let printer_changed = !stand_in && machine.printer_id.as_deref() != named;
+    let printer = (!stand_in).then_some(&machine.printer);
     let drift_mm = machine.resin.compensation.fit_drift_mm();
     project.manifest.active_plate = plate;
     let only = job.only.iter().copied().map(ObjectId).collect();
@@ -64,14 +94,22 @@ pub(crate) fn shaped(
         None,
         watch,
     )?;
+    super::refuse_past_any_stack(&staging, job, machine.resin.layer_height_mm)?;
     let cuts = std::mem::take(&mut staging.cuts);
-    finished::finished(&mut staging, &entries, (printer, drift_mm), watch)?;
+    let finished = finished::finished(&mut staging, &entries, (printer, drift_mm), watch)?;
+    let mut oriented = staging.take_oriented();
+    oriented.extend(first.zip(found.pop().and_then(|(_, oriented)| oriented)));
+    let told = Told {
+        cuts,
+        oriented,
+        finished: finished.into_iter().collect(),
+    };
     staging = answered(staging, path, &machine, job, watch)?;
     placed::copied(&mut staging, &entries, printer, watch)?;
     if arrange {
         laying::arranged(&mut staging, &entries, printer, watch)?;
     }
-    Ok((staging.into_project(), cuts))
+    Ok((staging.into_project(), told))
 }
 
 /// `staging` with Check's answers the flags ask for, on the machine the run slices for.
@@ -90,11 +128,9 @@ fn answered(
         material: machine.resin.clone(),
         invented_exposure: false,
     };
-    let layer_height_mm = (job.slicing.layer_height).unwrap_or(machine.resin.layer_height_mm);
     let ctx = recipe::Ctx {
         job,
         chosen: &chosen,
-        layer_height_mm,
         watch,
     };
     recipe::answered(staging, path, &ctx)
@@ -126,6 +162,12 @@ pub(crate) fn named_on_plate(
     let printer = named_printer.or(was_printer).map(str::to_owned);
     let mut changed = manifest.machine_of(plate) != (printer.as_deref(), resin.as_deref());
     if changed {
+        if plate == manifest.active_plate
+            && let Some(id) = printer.as_deref().filter(|id| Some(*id) != was_printer)
+        {
+            let catalogue = crate::profiles::catalogue()?;
+            manifest.slicing.format = SlicingState::on(&catalogue.printer(id)?.profile).format;
+        }
         manifest.set_machine(plate, printer, resin);
     }
     if job.edits.machine_on_every_plate {

@@ -194,7 +194,7 @@ fn the_goo_layers_carry_the_bottom_and_transition_exposures() {
         "--material",
         test_resin().to_str().unwrap(),
         "--layer-height",
-        "1",
+        "0.1",
         "-o",
         out.to_str().unwrap(),
     ]);
@@ -205,14 +205,18 @@ fn the_goo_layers_carry_the_bottom_and_transition_exposures() {
         .map(|(exposure, _)| *exposure)
         .collect();
 
-    // Six bottom layers at 30 s, then eight transition layers ramping down towards 2.5 s.
+    // Six bottom layers at 30 s, then eight falling evenly to the 4.12 s that 0.1 mm takes of a
+    // resin measured at 2.5 s and 0.05 mm.
     assert!((exposures[0] - 30.0).abs() < 1e-5);
     assert!((exposures[5] - 30.0).abs() < 1e-5);
-    assert!(exposures[6] < 30.0 && exposures[6] > 2.5);
-    assert!(
-        exposures[9] < exposures[6],
-        "the ramp keeps falling layer by layer"
-    );
+    assert!((exposures[14] - 4.1218).abs() < 1e-3);
+    let step_s = (30.0 - exposures[14]) / 9.0;
+    for (index, pair) in exposures[5..=14].windows(2).enumerate() {
+        assert!(
+            (pair[0] - pair[1] - step_s).abs() < 1e-3,
+            "step {index} of the ramp is {step_s} s, got {pair:?}"
+        );
+    }
 }
 
 #[test]
@@ -648,4 +652,57 @@ fn a_layer_past_what_the_machine_takes_is_written_but_reported() {
         warning.contains("layer_height_mm is 0.3") && warning.contains("takes 0.01 to 0.2"),
         "the warning names the setting and the span the machine takes: {warning}"
     );
+}
+
+/// Slices a cube for `printer` at twice the height the resin was measured at.
+fn sliced_thick(name: &str, printer: &str) -> std::path::PathBuf {
+    let model = write_box_stl(name, 10.0, 12, 0);
+    let out = output_file(name);
+    let resin = test_resin();
+    let output = slice(&[
+        model.to_str().unwrap(),
+        "--printer",
+        printer,
+        "-m",
+        resin.to_str().unwrap(),
+        "--layer-height",
+        "0.1",
+        "-o",
+        out.to_str().unwrap(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    out
+}
+
+#[test]
+fn a_file_cut_off_the_resins_height_converts_for_its_own_machine() {
+    let file = sliced_thick("own-thick.goo", "elegoo-saturn-4-ultra");
+    let again = output_file("own-thick-again.goo");
+    let resin = test_resin();
+    let output = encrust(&[
+        "convert",
+        file.to_str().unwrap(),
+        "--printer",
+        "elegoo-saturn-4-ultra",
+        "-m",
+        resin.to_str().unwrap(),
+        "-o",
+        again.to_str().unwrap(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+}
+
+#[test]
+fn info_states_the_panel_and_the_exposure_the_file_prints_with() {
+    let info = |file: &std::path::Path| {
+        json(&encrust(&["--json", "info", file.to_str().unwrap()]))["file"].clone()
+    };
+    let oblong = info(&sliced_thick("oblong.m5sp", "anycubic-photon-mono-m5s-pro"));
+    let width_mm = oblong["display_mm"][0].as_f64().expect("a width");
+    assert!((width_mm - 223.642).abs() < 0.1, "got {width_mm} mm");
+
+    let archive = info(&sliced_thick("thick.pm7", "anycubic-photon-mono-m7"));
+    let exposure_s = archive["exposure_s"].as_f64().expect("an exposure");
+    // 2.5 s at 0.05 mm, along the working curve of a depth of 0.1 mm.
+    assert!((exposure_s - 4.1218).abs() < 1e-3, "got {exposure_s} s");
 }

@@ -7,7 +7,7 @@ mod kinds;
 
 pub use asked::JointAsked;
 pub(crate) use check::LEAST_TIP_MM;
-pub use check::{FLANK_DEG, GRIP_PCT, SWING_DEG, TAPER_DEG};
+pub use check::{CLEARANCE_MM, FLANK_DEG, GRIP_PCT, SWING_DEG, TAPER_DEG};
 pub use kinds::{Ball, Dovetail, Frustum, JointKind, Key, Magnets, Pegs, Profile, Rod};
 
 /// The tightest a fit is drawn for a resin whose own offsets open it, millimetres a side.

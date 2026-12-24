@@ -48,6 +48,6 @@ impl MeshLoader for StlLoader {
             faces = mesh.faces.len(),
             "loaded STL"
         );
-        Ok(Loaded::plain(mesh))
+        Loaded::plain(mesh).of_points(path, "STL")
     }
 }

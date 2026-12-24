@@ -46,10 +46,10 @@ pub enum ProfileError {
         source: toml::ser::Error,
     },
 
-    #[error("{field} must be greater than zero, got {value}")]
+    #[error("{field} must be a number greater than zero, got {value}")]
     NonPositive { field: &'static str, value: f32 },
 
-    #[error("{field} cannot be negative, got {value}")]
+    #[error("{field} must be a number, zero or more, got {value}")]
     Negative { field: &'static str, value: f32 },
 
     #[error("the plate inset leaves nothing of the plate to stand a model on")]
@@ -61,18 +61,32 @@ pub enum ProfileError {
     #[error("display.grey_min is {min}, above display.grey_max of {max}")]
     InvertedGreyRange { min: u8, max: u8 },
 
-    #[error("tuning for printer {printer}: {field} must be greater than zero, got {value}")]
-    NonPositiveTuning {
-        printer: String,
+    #[error("{field} must be from {low} to {high}, got {value}")]
+    OutOfRange {
         field: &'static str,
         value: f32,
+        low: f32,
+        high: f32,
     },
+
+    #[error("in its table for printer {printer}")]
+    Tuning {
+        printer: String,
+        #[source]
+        source: Box<ProfileError>,
+    },
+
+    #[error("{path} states {key}, which no such profile has: a misspelled key would do nothing")]
+    UnknownKey { path: PathBuf, key: String },
 
     #[error("the limit on {field} runs out of order: min, warn_min, warn_max, max")]
     DisorderedLimit { field: &'static str },
 
-    #[error("the locked {field} must be greater than zero, got {value}")]
-    NonPositiveLocked { field: &'static str, value: f32 },
+    #[error("among the settings the printer locks")]
+    Locked {
+        #[source]
+        source: Box<ProfileError>,
+    },
 
     #[error("there is no {kind} called {id} in the catalogue")]
     Unknown { kind: &'static str, id: String },
@@ -91,13 +105,6 @@ pub enum ProfileError {
 
     #[error("{id} is not a usable profile name: use letters, digits and dashes")]
     BadId { id: String },
-
-    #[error("{field} must be at least {minimum}, got {value}")]
-    TooFew {
-        field: &'static str,
-        minimum: u32,
-        value: u32,
-    },
 
     #[error("{smaller} ({smaller_value}) must not exceed {larger} ({larger_value})")]
     OutOfOrder {

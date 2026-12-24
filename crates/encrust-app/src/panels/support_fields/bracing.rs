@@ -4,10 +4,8 @@ use crate::ui::{
     Segment, Segmented, bare_switch, count_row, describe, field_label, icon, icon_toggle, kept,
     nested, switch, theme,
 };
+use printer_profiles::ranges::support as limits;
 use printer_profiles::{BracePattern, Bracing, BracingPreset, SupportProfile};
-
-/// The most levels a bracing zone may take: past that the middle has nothing left to fill.
-pub(super) const MAX_BRACE_LEVELS: u32 = 6;
 
 /// The struts tying tall trunks together: a preset or every number once fine-tuning is asked
 /// for. The window decides which shows; a non-preset profile opens on the numbers.
@@ -128,7 +126,7 @@ pub(super) fn bracing_numbers(
         was(saved, |p| p.bracing.diameter_mm),
         &mut bracing.diameter_mm,
         FINE_STEP,
-        0.1..=3.0,
+        limits::BRACE_DIAMETER,
     );
     spacing(ui, bracing, saved);
     ui.add_space(theme::ICON_GAP);
@@ -147,7 +145,7 @@ fn spacing(ui: &mut egui::Ui, bracing: &mut Bracing, saved: Option<&SupportProfi
         &mut bracing.max_spacing_mm,
         &mm_unit,
         COARSE_STEP,
-        1.0..=40.0,
+        limits::BRACE_SPACING,
         1,
     );
     number(
@@ -157,7 +155,7 @@ fn spacing(ui: &mut egui::Ui, bracing: &mut Bracing, saved: Option<&SupportProfi
         &mut bracing.start_height_mm,
         &mm_unit,
         COARSE_STEP,
-        0.0..=40.0,
+        limits::BRACE_START,
         1,
     );
     number(
@@ -167,7 +165,7 @@ fn spacing(ui: &mut egui::Ui, bracing: &mut Bracing, saved: Option<&SupportProfi
         &mut bracing.rise_mm,
         &mm_unit,
         COARSE_STEP,
-        1.0..=40.0,
+        limits::BRACE_RISE,
         1,
     );
 }
@@ -206,7 +204,7 @@ pub(super) fn buttress(ui: &mut egui::Ui, bracing: &mut Bracing, saved: Option<&
         was(saved, |p| p.bracing.buttress.pair_above_mm),
         &mut buttress.pair_above_mm,
         COARSE_STEP,
-        1.0..=200.0,
+        limits::BUTTRESS_ABOVE,
     );
     mm(
         ui,
@@ -214,7 +212,7 @@ pub(super) fn buttress(ui: &mut egui::Ui, bracing: &mut Bracing, saved: Option<&
         was(saved, |p| p.bracing.buttress.one_above_mm),
         &mut buttress.one_above_mm,
         COARSE_STEP,
-        1.0..=200.0,
+        limits::BUTTRESS_ABOVE,
     );
 }
 
@@ -235,5 +233,5 @@ pub(super) fn pattern_row(ui: &mut egui::Ui, label: &str, pattern: &mut BracePat
 }
 
 pub(super) fn levels_row(ui: &mut egui::Ui, label: &str, levels: &mut u32) {
-    count_row(ui, label, levels, "", 0.05, 0..=MAX_BRACE_LEVELS);
+    count_row(ui, label, levels, "", 0.05, limits::BRACE_LEVELS);
 }

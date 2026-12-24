@@ -153,6 +153,8 @@ that path as a stdio server; `encrust` beside it is found on its own.
 - **Schemas every client reads.** At start each tool's input schema is folded into the subset
   the strictest clients take: `$ref` written in place, unions into one type or `enum`, no
   `null`, `const` or number format (`encrust-mcp/src/schema.rs`, tested on every tool).
+- **No field dropped unread.** A field the tool's schema does not list, at any depth, refuses the
+  call and is named by its path with the fields there are (`schema/fields.rs`).
 - **Rules in the tools.** A client may not show the server's instructions to its model, so
   each rule that guards the user — ask for the printer and resin, send and start only when
   asked — is also in its tool's description.

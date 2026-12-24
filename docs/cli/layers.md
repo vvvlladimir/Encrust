@@ -7,7 +7,7 @@ resin's ramp whatever a band says:
 
 ```sh
 encrust slice model.stl \
-  --printer elegoo-mars-4-ultra --exposure-at 4:6:9.5 -o model.goo
+  --printer elegoo-mars-4-ultra --resin my-grey --exposure-at 4:6:9.5 -o model.goo
 ```
 
 Thick layers on a vertical wall, thin on a shallow slope, against a cusp target. Needs a
@@ -32,7 +32,7 @@ printer that takes grey, and works with `--no-anti-alias` too, the step then the
 
 ```sh
 encrust slice model.stl \
-  --printer elegoo-saturn-4-ultra --smooth-layer-steps -o model.goo
+  --printer elegoo-saturn-4-ultra --resin my-grey --smooth-layer-steps -o model.goo
 ```
 
 Every island taken out of the file, and nothing that stood on one: what stood on it is
@@ -41,5 +41,5 @@ hanging, one layer a pass, as the Check tool does:
 
 ```sh
 encrust slice model.stl \
-  --printer elegoo-mars-4-ultra --remove-islands --hanging-passes 2 -o model.goo
+  --printer elegoo-mars-4-ultra --resin my-grey --remove-islands --hanging-passes 2 -o model.goo
 ```

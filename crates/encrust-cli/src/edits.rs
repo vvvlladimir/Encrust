@@ -54,6 +54,14 @@ pub(crate) fn refused(
         ApplyError::NoSuchShell { number, .. } => {
             anyhow!("--drop-shells: there is no shell {number}; the model has {shells}")
         }
+        ApplyError::NoFaceLeft(_) => {
+            let flag = if args.drop_faces.is_empty() {
+                "--drop-shells"
+            } else {
+                "--drop-faces"
+            };
+            anyhow!("{flag}: that is the whole model, so nothing would be left of it")
+        }
         ApplyError::NoBridge {
             edges: [a, b],
             reason,

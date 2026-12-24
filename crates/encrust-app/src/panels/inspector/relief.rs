@@ -2,6 +2,7 @@ mod picture;
 
 use picture::picker;
 
+use core_edit::ranges;
 use core_volume::Tiling;
 
 use crate::i18n::tr;
@@ -15,22 +16,12 @@ use crate::ui::{
 
 use super::paint::{COARSE_STEP, MAX_BRUSH_MM, MIN_BRUSH_MM};
 
-/// Bounds on one tile of a picture, millimetres: under a millimetre it is finer than the
-/// lattice can carry, and past two hundred one tile covers the plate.
-const MIN_TILE_MM: f32 = 1.0;
-const MAX_TILE_MM: f32 = 200.0;
 const TILE_STEP: f64 = 0.1;
 
 /// Per point of drag: a relief is measured in tenths of a millimetre, precision in whole
 /// percent.
 const DEPTH_STEP: f64 = 0.05;
 
-/// Past two millimetres a relief is a shape of its own rather than a texture, and it
-/// would cost a band that wide on every voxel of the field.
-const MAX_DEPTH_MM: f32 = 2.0;
-
-/// Past twenty pixels of blur a picture read down to 1024 pixels has lost its pattern.
-const MAX_SMOOTHING_PX: f32 = 20.0;
 const SMOOTHING_STEP: f64 = 0.1;
 
 /// The tool's three jobs behind one switch at its head — a texture pressed in, text
@@ -143,7 +134,7 @@ fn reading(ui: &mut egui::Ui, window: &mut Window) {
         &mut state.smoothing_px,
         &tr!("unit-px"),
         SMOOTHING_STEP,
-        0.0..=MAX_SMOOTHING_PX,
+        ranges::RELIEF_SMOOTH_PX,
         1,
     );
 }
@@ -155,7 +146,15 @@ fn holding(ui: &mut egui::Ui, window: &mut Window) {
         (tr!("relief-hold-bottom"), &mut state.bottom_deg),
         (tr!("relief-hold-top"), &mut state.top_deg),
     ] {
-        number_row(ui, &label, angle, &tr!("unit-deg"), 1.0, 0.0..=90.0, 0);
+        number_row(
+            ui,
+            &label,
+            angle,
+            &tr!("unit-deg"),
+            1.0,
+            ranges::RELIEF_HOLD_DEG,
+            0,
+        );
     }
     describe(ui, &tr!("relief-hold-note"));
 }
@@ -168,7 +167,7 @@ fn tiling(ui: &mut egui::Ui, tiling: &mut Tiling) {
         &mut tiling.tile_mm,
         &tr!("unit-mm"),
         TILE_STEP,
-        MIN_TILE_MM..=MAX_TILE_MM,
+        ranges::RELIEF_TILE_MM,
         1,
     );
     number_row(
@@ -190,7 +189,7 @@ fn depth(ui: &mut egui::Ui, window: &mut Window) {
         &mut window.tools.relief.state.amplitude_mm,
         &tr!("unit-mm"),
         DEPTH_STEP,
-        -MAX_DEPTH_MM..=MAX_DEPTH_MM,
+        ranges::RELIEF_MM,
         2,
     );
     switch(

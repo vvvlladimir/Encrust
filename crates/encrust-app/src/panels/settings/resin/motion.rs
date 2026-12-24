@@ -1,5 +1,5 @@
 use printer_profiles::{
-    MaterialProfile, PrinterLimits, PrinterTuning, SecondStage, SecondStageLimits,
+    MaterialProfile, PrinterLimits, PrinterTuning, SecondStage, SecondStageLimits, ranges,
 };
 
 use super::COARSE_STEP;
@@ -300,7 +300,7 @@ fn distance(name: String, setting: Setting<'_>, least_mm: f32) -> PairSide<'_> {
         value: setting.value,
         unit: tr!("unit-mm"),
         step: COARSE_STEP,
-        range: least_mm..=100.0,
+        range: least_mm..=*ranges::LIFT_MM.end(),
         decimals: 2,
         held: setting.held,
         idle: false,
@@ -318,7 +318,7 @@ fn speed(name: String, setting: Setting<'_>, idle: bool) -> PairSide<'_> {
         value: setting.value,
         unit: tr!("unit-mm-min"),
         step: 1.0,
-        range: 1.0..=1000.0,
+        range: ranges::SPEED_MM_MIN,
         decimals: 1,
         held: setting.held,
         idle,

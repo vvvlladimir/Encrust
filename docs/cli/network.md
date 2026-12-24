@@ -15,6 +15,9 @@ encrust printer status 192.168.1.42 --json
 encrust printer send model.goo 192.168.1.42 --start
 ```
 
+A file of a kind the printer does not print is refused before it is sent: an Elegoo board is
+asked which it takes, and one that does not say takes `.goo`, `.ctb` and `.cbddlp`.
+
 A Prusa machine answers no broadcast and takes only `.sl1` and `.sl1s`. It is named by host
 with `--prusalink`, and lets in a `--key`, or a `--password` under `--user` (`maker` unless set). Pass
 them as `ENCRUST_PRUSALINK_KEY` or `ENCRUST_PRUSALINK_PASSWORD` rather than as flags, so they
@@ -25,7 +28,8 @@ only before it starts (ADR 0152).
 ENCRUST_PRUSALINK_PASSWORD=… encrust printer send model.sl1 sl1.local --prusalink --start
 ```
 
-`pause`, `resume` and `stop` act on the print under way, as the printer card's buttons do;
+`pause`, `resume` and `stop` act on the print under way, as the printer card's buttons do, and
+fail where none is;
 a stopped print cannot be resumed, and this asks nothing first. `history` lists the last
 prints an Elegoo board remembers (`--count`, 10 by default); a Prusa machine keeps none.
 `camera on` prints the RTSP address an Elegoo board streams to, for a video player; `camera

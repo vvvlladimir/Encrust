@@ -2,6 +2,8 @@ use std::num::NonZeroU8;
 
 use core_geometry::Scalar;
 
+use crate::SliceError;
+
 /// Geometric parameters of a slicing run. Exposure and lift belong to the printer profile.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SliceSettings {
@@ -26,6 +28,27 @@ impl Default for SliceSettings {
     }
 }
 
+/// The most layers a stack holds: 1 m at 0.01 mm, past every printer's height and resolution.
+/// Beyond it only a slip in a unit asks, and the list of planes alone would not fit in memory.
+pub const MAX_LAYERS: u32 = 100_000;
+
+/// Refuses layers of `layer_height_mm`, not a number above zero, and a stack `height_mm` tall
+/// of more than [`MAX_LAYERS`] of them.
+pub fn check_stack(layer_height_mm: Scalar, height_mm: Scalar) -> Result<(), SliceError> {
+    if !layer_height_mm.is_finite() || layer_height_mm <= 0.0 {
+        return Err(SliceError::NonPositiveLayerHeight(layer_height_mm));
+    }
+    let layers = height_mm / layer_height_mm;
+    if layers.is_nan() || layers > MAX_LAYERS as Scalar {
+        return Err(SliceError::TooManyLayers {
+            height_mm,
+            layer_height_mm,
+            max: MAX_LAYERS,
+        });
+    }
+    Ok(())
+}
+
 impl SliceSettings {
     /// How many layers of `layer_height` it takes to cover `[z_min, z_max]`.
     pub fn layer_count(&self, z_min: Scalar, z_max: Scalar) -> usize {
@@ -41,7 +64,8 @@ impl SliceSettings {
         } else {
             quotient.ceil()
         };
-        count as usize
+        // A model a thousandth of a layer tall is still one layer.
+        (count as usize).max(1)
     }
 
     /// Middle sampling keeps faces on a layer boundary; the top band is clipped
@@ -72,6 +96,15 @@ mod tests {
         assert_eq!(heights.len(), 10);
         assert!((heights[0] - 0.5).abs() < 1e-6);
         assert!((heights[9] - 9.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_layer_thousands_of_times_the_height_is_still_one_layer() {
+        let settings = SliceSettings {
+            layer_height: 90_000.0,
+            ..SliceSettings::default()
+        };
+        assert_eq!(settings.layer_count(0.0, 20.0), 1);
     }
 
     #[test]

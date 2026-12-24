@@ -16,6 +16,10 @@ pub enum TextError {
     #[error("there is no text to write")]
     Blank,
 
+    /// More characters than a label is written with.
+    #[error("the text is {characters} characters long, past the {most} a label takes")]
+    TooLong { characters: usize, most: usize },
+
     /// A size the label is asked for is not a positive length; the name says which.
     #[error("the {what} must be a positive length, got {value_mm} mm")]
     BadSize {

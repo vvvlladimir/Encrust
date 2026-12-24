@@ -86,3 +86,14 @@ fn a_number_past_what_the_printer_takes_is_refused_and_nothing_kept() {
         "an exposure of zero is no exposure"
     );
 }
+
+#[test]
+fn a_resin_with_no_name_is_refused() {
+    let dir = profile_dir("nameless");
+    let flags = "profiles new-resin --printer limited --exposure 2 --bottom-exposure 30 \
+                 --bottom-layers 5 --name";
+    let args: Vec<&str> = flags.split_whitespace().chain(["  "]).collect();
+    let output = encrust_with_profiles(&dir, &args);
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+    assert!(stderr(&output).contains("needs a name"));
+}

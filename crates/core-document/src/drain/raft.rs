@@ -2,12 +2,13 @@
 //! `--drain-support-at` drills them.
 
 use core_edit::ObjectId;
-use core_geometry::{Bvh, Mesh, Transform, Vec3};
+use core_geometry::{Bvh, Mat4, Mesh, Transform, Vec3};
 use core_volume::{DrainHole, HoleKind, HoleSize, hole_at};
 
 use crate::document::Document;
 use crate::error::ApplyError;
 use crate::supports::raft_under;
+use crate::surface::all_near;
 
 /// The holes of `size` drilled into the raft under object `id` nearest each of `at_mm`, plate
 /// mm, in the object's own space as its other holes are kept.
@@ -31,6 +32,8 @@ pub fn holes_in_raft(
     id: ObjectId,
 ) -> Result<Vec<DrainHole>, ApplyError> {
     let bvh = Bvh::build(raft);
+    let here = (Transform::default(), Mat4::IDENTITY);
+    all_near(&bvh, here, at_mm.iter().map(|near| (*near, 0.0)), id)?;
     (at_mm.iter())
         .map(|near| {
             let hole = hole_at(raft, &bvh, *near, size).ok_or(ApplyError::NoSurface(id))?;

@@ -314,7 +314,7 @@ fn sliced_with_my_grey(dir: &std::path::Path, name: &str, printer: Option<&str>)
         "--resin".to_owned(),
         "my-grey".to_owned(),
         "--layer-height".to_owned(),
-        "2".to_owned(),
+        "0.1".to_owned(),
         "-o".to_owned(),
         out.to_str().unwrap().to_owned(),
     ];
@@ -336,6 +336,16 @@ fn a_sliced_files_resin_is_imported_onto_the_machine_it_was_cut_for() {
     let dir = resin_dir("import-sliced");
     let file = sliced_with_my_grey(&dir, "import-sliced", Some("elegoo-saturn-4-ultra"));
 
+    let named = [
+        "profiles",
+        "import",
+        "--kind",
+        "resin",
+        file.to_str().unwrap(),
+    ];
+    let named = encrust_with_profiles(&dir, &named);
+    assert!(named.status.success(), "{}", stderr(&named));
+
     let output = encrust_with_profiles(&dir, &["profiles", "import", file.to_str().unwrap()]);
     assert!(output.status.success(), "{}", stderr(&output));
     let said = stdout(&output);
@@ -351,7 +361,7 @@ fn a_sliced_files_resin_is_imported_onto_the_machine_it_was_cut_for() {
         &["profiles", "show", id, "--kind", "resin"],
     ));
     // The file's own layer, not the 0.05 mm the resin was measured at.
-    assert!(shown.contains("layer_height_mm = 2.0"), "{shown}");
+    assert!(shown.contains("layer_height_mm = 0.1"), "{shown}");
     assert!(
         shown.contains("[printers.elegoo-saturn-4-ultra]"),
         "{shown}"

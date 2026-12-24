@@ -315,11 +315,11 @@ fn a_typed_hollow_hollows_where_the_recipes_condition_would_not() {
 fn a_typed_flag_with_no_step_of_its_kind_is_refused_naming_it() {
     let name = "recipe-unstepped";
     let recipe = recipe_file(name, "name = \"Checks\"\n[[step]]\ndo = \"check\"\n");
-    let output = run("estimate", name, &recipe, &["--supports", "auto"]);
+    let output = run("estimate", name, &recipe, &["--hollow", "2"]);
     assert!(!output.status.success(), "{}", stdout(&output));
     let said = stderr(&output);
     assert!(
-        said.contains("--supports") && said.contains("no supports step"),
+        said.contains("--hollow") && said.contains("no hollow step"),
         "{said}"
     );
 }
@@ -533,4 +533,121 @@ fn a_check_asked_to_hold_weak_necks_stands_a_support_under_the_piece() {
         left, 0,
         "supports under the slab take the pull off the neck: {levers} before, {left} after"
     );
+}
+
+/// A block held 10 mm up on a post, wanting supports under its overhang.
+fn block_on_a_post(name: &str) -> PathBuf {
+    write_boxes_stl(
+        name,
+        &[
+            ([0.0, 0.0, 0.0], [4.0, 4.0, 10.0]),
+            ([0.0, 0.0, 10.0], [16.0, 12.0, 16.0]),
+        ],
+    )
+}
+
+/// `model` estimated on the tests' panel with `extra`, which must succeed.
+fn estimated(model: &Path, extra: &[&str]) -> Value {
+    let panel = test_panel();
+    let mut args = vec![
+        model.to_str().unwrap(),
+        "--profile",
+        panel.to_str().unwrap(),
+        "--layer-height",
+        "0.5",
+        "--json",
+    ];
+    args.extend_from_slice(extra);
+    let output = estimate(&args);
+    assert!(output.status.success(), "{}", stderr(&output));
+    json(&output)
+}
+
+const SUPPORTS_ALONE: &str = "name = \"Stand\"\n[[step]]\ndo = \"supports\"\n";
+
+#[test]
+fn support_points_stand_alike_with_a_recipe_and_without() {
+    let model = block_on_a_post("recipe-points");
+    let recipe = recipe_file("recipe-points", SUPPORTS_ALONE);
+    let asked = [
+        "--supports",
+        "medium",
+        "--support-at=12,6,10",
+        "--support-at=8,10,10",
+        "--support-only-at",
+    ];
+    let plain = estimated(&model, &asked);
+    let by_recipe = [&asked[..], &["--recipe", recipe.to_str().unwrap()]].concat();
+    let recipe = estimated(&model, &by_recipe);
+
+    let contacts = |report: &Value| report["models"][0]["supports"]["contacts_at_mm"].clone();
+    assert_eq!(
+        contacts(&plain).as_array().map(Vec::len),
+        Some(2),
+        "{plain}"
+    );
+    assert_eq!(contacts(&recipe), contacts(&plain));
+}
+
+#[test]
+fn a_merge_naming_no_support_is_refused_under_a_recipe_too() {
+    let model = block_on_a_post("recipe-merge");
+    let recipe = recipe_file("recipe-merge", SUPPORTS_ALONE);
+    let panel = test_panel();
+    let output = estimate(&[
+        model.to_str().unwrap(),
+        "--profile",
+        panel.to_str().unwrap(),
+        "--recipe",
+        recipe.to_str().unwrap(),
+        "--supports",
+        "medium",
+        "--merge-supports=70,70,70;71,71,70",
+    ]);
+    assert!(!output.status.success(), "{}", stdout(&output));
+    assert!(
+        stderr(&output).contains("no support has its contact"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn a_picked_way_stands_the_model_alike_with_a_recipe_and_without() {
+    let model = block_on_a_post("recipe-pick");
+    let text = "name = \"Turn\"\n[[step]]\ndo = \"orient\"\n";
+    let recipe = recipe_file("recipe-pick", text);
+    let stood = |pick: &str, extra: &[&str]| {
+        let asked = [&["--orient", "--orient-pick", pick], extra].concat();
+        estimated(&model, &asked)["models"][0]["frame"]["to_plate"].clone()
+    };
+    let by_recipe = ["--recipe", recipe.to_str().unwrap()];
+    assert_ne!(stood("1", &[]), stood("2", &[]), "two ways to stand it");
+    assert_eq!(stood("2", &by_recipe), stood("2", &[]));
+}
+
+#[test]
+fn automatic_supports_stand_where_check_s_answers_follow() {
+    let model = block_on_a_post("recipe-auto");
+    let report = estimated(&model, &["--supports", "auto", "--support-islands"]);
+    let contacts = report["models"][0]["supports"]["contacts"].as_u64();
+    assert!(contacts > Some(0), "{report}");
+}
+
+#[test]
+fn typed_supports_stand_before_the_check_of_a_recipe_with_none() {
+    let model = block_on_a_post("recipe-fix");
+    let asked = ["--recipe", "fix-issues", "--supports", "medium"];
+    let report = estimated(&model, &asked);
+    let kinds: Vec<&str> = (report["models"][0]["recipe"]["steps"].as_array())
+        .expect("the steps are reported")
+        .iter()
+        .filter_map(|step| step["kind"].as_str())
+        .collect();
+    let at = |kind| kinds.iter().position(|named| *named == kind);
+    assert!(
+        at("supports").is_some() && at("supports") < at("check"),
+        "{kinds:?}"
+    );
+    assert!(report["models"][0]["supports"]["contacts"].as_u64() > Some(0));
 }

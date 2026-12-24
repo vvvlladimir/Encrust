@@ -31,11 +31,6 @@ pub use plates::{NotHere, PlateHands, Queued};
 pub use print_settings::PrintSettings;
 use short::{Asked, HeldBack};
 
-/// Bounds on the layer height field: ten microns is the finest an MSLA panel is worth
-/// slicing in, and above a millimetre no resin cures through.
-pub const MIN_LAYER_HEIGHT_MM: Scalar = 0.01;
-pub const MAX_LAYER_HEIGHT_MM: Scalar = 1.0;
-
 /// The exposures a change of layer height carried along, as they stood before it, so
 /// that the panel can say so and put them back; see `docs/decisions/0128`.
 #[derive(Debug, Clone, PartialEq)]
@@ -205,10 +200,10 @@ impl Slicing {
     /// A new printer. The resin in hand stays only where it is set up on it, and gives way
     /// to the first that is, or to none: another light engine's exposure is no calibration.
     pub fn set_printer(&mut self, printer: PrinterProfile, id: Option<String>) {
-        let output = printer.output.into();
+        let format = SlicedFormat::stated_by(&printer);
         self.printer = Some(printer);
         self.printer_id = id;
-        self.set_format(output);
+        self.format = format;
         self.adopt_default_resin();
         self.retune();
     }
@@ -310,10 +305,17 @@ impl Slicing {
 
     /// The resin as the printer in hand starts from it.
     fn starting_material(&self) -> MaterialProfile {
-        match self.printer_id.as_deref() {
+        match self.tuning_id() {
             Some(id) => self.base_material.starting_point(id),
             None => self.base_material.clone(),
         }
+    }
+
+    /// The printer whose table the resin takes: the one in hand, or the one an edited printer
+    /// file still names.
+    fn tuning_id(&self) -> Option<&str> {
+        let named = || self.catalogue.id_of_printer(self.printer.as_ref()?);
+        self.printer_id.as_deref().or_else(named)
     }
 
     /// The layer height the stack is cut at, millimetres: the thickest layer, when the
@@ -447,6 +449,11 @@ impl Slicing {
         }
         if self.adaptive.is_some() && !self.printer_reads_variable_height() {
             return Some(tr!("slicing-steps-by-header"));
+        }
+        let varies = !self.exposure.is_empty() || self.adaptive.is_some();
+        if varies && self.format.is_one_for_the_stack() {
+            let format = self.format.extension();
+            return Some(tr!("slicing-one-for-the-stack", format = format));
         }
         None
     }

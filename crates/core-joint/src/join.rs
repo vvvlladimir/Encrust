@@ -93,13 +93,17 @@ pub fn join(halves: Halves<'_>, joints: &Joints) -> Result<Joined, JointError> {
 /// fits; `joints` checked and `face` read the side it asks.
 pub(crate) fn planned_on(face: Face<'_>, joints: &Joints) -> Result<(Planned, Fit), JointError> {
     let outside = face.solid.unwrap_or(face.printed);
-    let (mut planned, fit) = match Site::of(face, joints)? {
+    let (mut planned, mut fit) = match Site::of(face, joints)? {
         None => Default::default(),
         Some(site) => {
             let found = site.find(joints);
             (site.built(&found), site.fit(joints, &found))
         }
     };
+    if joints.kind.is_some() {
+        // A cut face that shows no piece still leaves out the joint asked of it.
+        fit.asked = fit.asked.max(1);
+    }
     if joints.is_flipped() {
         std::mem::swap(&mut planned.below, &mut planned.above);
     }

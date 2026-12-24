@@ -40,8 +40,8 @@ pub struct ImportArgs {
     /// file to take the resin of.
     pub file: PathBuf,
 
-    /// What a TOML profile holds. Left out, the file is another program's resin or a sliced
-    /// file.
+    /// What a TOML profile holds. Left out, or a resin, the file may be another program's resin
+    /// or a sliced file.
     #[arg(long, value_enum)]
     pub kind: Option<ProfileKind>,
 
@@ -111,7 +111,8 @@ impl ProfilesCommand {
 fn show(args: &ShowArgs, global: &GlobalArgs) -> Result<()> {
     let (kind, toml) = profiles::show(&args.id, args.kind.map(Kind::from))?;
     if let Some(path) = &args.output {
-        std::fs::write(path, &toml).with_context(|| format!("cannot write {}", path.display()))?;
+        core_pipeline::replace_with(path, &toml)
+            .with_context(|| format!("cannot write {}", path.display()))?;
     }
     if global.json {
         return json::print(&serde_json::json!({
@@ -132,8 +133,11 @@ fn show(args: &ShowArgs, global: &GlobalArgs) -> Result<()> {
 }
 
 fn import(args: &ImportArgs, global: &GlobalArgs) -> Result<()> {
-    let Some(kind) = args.kind.map(Kind::from) else {
-        return import_resin_of(args, global);
+    let is_toml = (args.file.extension()).is_some_and(|it| it.eq_ignore_ascii_case("toml"));
+    let kind = match args.kind.map(Kind::from) {
+        None => return import_resin_of(args, global),
+        Some(Kind::Resin) if !is_toml => return import_resin_of(args, global),
+        Some(kind) => kind,
     };
     let id = profiles::import(&args.file, kind, args.printer.as_deref())?;
     if global.json {

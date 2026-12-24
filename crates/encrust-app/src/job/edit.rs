@@ -105,6 +105,7 @@ fn mend_said(
             ApplyError::NoSuchShell { number, .. } => {
                 tr!("edit-no-such-shell", name = name, number = number)
             }
+            ApplyError::NoFaceLeft(_) => tr!("edit-nothing-left", name = name),
             ApplyError::Failed { reason, .. } => tr!("repair-failed", name = name, reason = reason),
             other => tr!("repair-failed", name = name, reason = other.to_string()),
         }

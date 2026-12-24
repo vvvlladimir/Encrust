@@ -15,6 +15,7 @@ use crate::pipeline::{Watch, raster_window, report_of};
 use crate::progress::{Watching, bar};
 use crate::raster_report::write_risks;
 use crate::slice_report::SliceReport;
+use crate::sliced_file::{cautions_of, warn_of};
 use crate::stage::Staged;
 
 /// The stack as cut, and with a printer to draw it for, the print it makes.
@@ -96,6 +97,7 @@ fn measured(
             let (slice, print) = crate::spent::timed("check", || {
                 measure_plate(plate, staged.drainage, bin, watch)
             })?;
+            warn_of(&slice.cautions);
             Estimate {
                 slice,
                 print: Some(print),
@@ -131,9 +133,11 @@ pub(crate) fn measure_plate(
     watch: &Watch,
 ) -> Result<(SliceReport, Print)> {
     let run = crate::spent::timed("check:build", || Run::measuring(&plate))?;
-    let material = plate.material.clone();
+    let (material, format) = (plate.material.clone(), plate.format);
+    format.check_by_layer(run.job())?;
     drop(plate);
     let mut slice = report_of(run.solid(), run.windows(), drainage, &material);
+    slice.cautions = cautions_of(run.job(), format);
     let mut watching = Watching {
         report: &mut slice,
         bar: watch.progress.then(|| bar("layers")),

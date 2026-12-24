@@ -1,11 +1,14 @@
 //! Where the window would stand what the command line lays: each import on free room, copies
 //! beside their model, and what a printer's plate no longer holds back on it (ADR 0489).
 
+use std::path::PathBuf;
+
 use anyhow::{Context, Result};
 use core_document::{area_of, landing_mm};
 use core_edit::{Edit, ObjectId, Room};
 use printer_profiles::{Catalogue, PrinterProfile, STANDARD_PRINTER};
 
+use super::Shaping;
 use super::document::{Staging, said};
 use super::finished::usable_area;
 use crate::pipeline::Watch;
@@ -27,17 +30,24 @@ pub(crate) fn room_of(printer: Option<&PrinterProfile>) -> Result<Room> {
 /// room nearest there among those landed before, as the window opens one model after another.
 pub(super) fn landed(
     staging: &mut Staging,
-    entries: usize,
+    entries: &[(PathBuf, Shaping)],
     printer: Option<&PrinterProfile>,
     watch: &Watch,
 ) -> Result<()> {
     let room = room_of(printer)?;
     let area = area_of(&room);
-    let mut unplaced: Vec<ObjectId> = (0..entries)
-        .flat_map(|entry| staging.targets(entry))
+    let mut unplaced: Vec<ObjectId> = (0..entries.len())
+        .flat_map(|entry| staging.models_of(entry))
         .collect();
-    for entry in 0..entries {
-        let objects = staging.targets(entry);
+    for (entry, (_, shaping)) in entries.iter().enumerate() {
+        let objects = staging.models_of(entry);
+        // A turn to fit would be read by the pose or the size the flags give after it.
+        let transform = &shaping.import.transform;
+        let posed = transform.rotate.is_some() || transform.scale.is_some() || transform.orient;
+        let room = Room {
+            stand_in: room.stand_in || posed,
+            ..room
+        };
         unplaced.retain(|id| !objects.contains(id));
         for &object in &objects {
             let bounds = (staging.mesh(object).and_then(|mesh| mesh.aabb()))
@@ -46,7 +56,13 @@ pub(super) fn landed(
             let edit = Edit::Move { object, by_mm };
             staging.apply(&edit, object, watch.stop).map_err(said)?;
         }
+        let stood: Vec<_> = (objects.iter())
+            .map(|&object| (object, staging.transform(object)))
+            .collect();
         make_room(staging, (objects, unplaced.clone()), room, watch)?;
+        for (object, before) in stood {
+            staging.note_turned(object, before);
+        }
     }
     Ok(())
 }

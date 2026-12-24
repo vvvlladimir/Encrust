@@ -3,7 +3,7 @@
 
 use core_plate::{OrientGoal, OrientPreset};
 
-use super::{MAX_LIFT_MM, POSITION_DRAG};
+use super::POSITION_DRAG;
 use crate::arrange::copies_of;
 use crate::i18n::tr;
 use crate::panels::Window;
@@ -14,9 +14,8 @@ use crate::ui::{
 };
 use core_edit::defaults::arrange_clearance_mm;
 
-/// The tilt a limit starts at, and the most it takes, degrees: 180 is any way at all.
+/// The tilt a limit starts at, degrees.
 const TILT_DEG: f32 = 30.0;
-const MAX_TILT_DEG: f32 = 180.0;
 
 /// Standing on the plate, centring over it, laying a face down, mirroring, and the lift off it.
 pub(super) fn place(ui: &mut egui::Ui, window: &mut Window, id: ObjectId) {
@@ -127,7 +126,7 @@ pub(in crate::panels::inspector) fn lift(ui: &mut egui::Ui, scene: &mut Scene, i
         &mut lift_mm,
         &tr!("unit-mm"),
         POSITION_DRAG,
-        0.0..=MAX_LIFT_MM,
+        core_edit::ranges::LIFT_MM,
         2,
     ) {
         lift_picked(scene, lift_mm);
@@ -199,7 +198,7 @@ fn tilt(ui: &mut egui::Ui, window: &mut Window) {
                 max_deg,
                 &tr!("unit-deg"),
                 1.0,
-                0.0..=MAX_TILT_DEG,
+                core_edit::ranges::TILT_DEG,
                 0,
             );
         });

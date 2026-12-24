@@ -442,3 +442,19 @@ fn a_panel_past_what_a_reader_holds_is_refused() {
         "{error:?}"
     );
 }
+
+#[test]
+fn the_settings_state_the_exposure_the_layers_take_at_another_height() {
+    let mut job = sample_job(20);
+    job.plan = core_format::LayerPlan::of_count(job.material.layer_height_mm * 2.0, 20);
+    let mut open = ZipArchive::new(Cursor::new(crate::fixtures::written_by(
+        &PwszWriter::new(PwszFlavour::Pwsz),
+        &job,
+    )))
+    .expect("the archive reads back");
+    let settings = json(&mut open, "anycubic_photon_resins.pwsp");
+    let layers = json(&mut open, "layers_controller.conf");
+    let stated = &settings["machine_extern"]["user_resins"][0]["slicepara"]["exposure_time"];
+    assert_eq!(stated, &layers["paras"][19]["exposure_time"]);
+    assert_ne!(stated.as_f64(), Some(f64::from(job.material.exposure_s)));
+}

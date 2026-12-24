@@ -42,15 +42,18 @@ pub struct Slicing {
 /// `--exposure` and the flags beside it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct PrintSettings {
-    /// Seconds each layer above the bottom ones is lit.
+    /// Seconds each layer above the bottom ones is lit, at the job's layer height.
     pub exposure_s: Option<f32>,
     pub bottom_exposure_s: Option<f32>,
     pub bottom_layers: Option<u32>,
     /// Layers the exposure steps down over from the bottom one to the normal one.
     pub transition_layers: Option<u16>,
+    /// Holds the light off between layers rather than resting, so not with the waits below.
     pub light_off_delay_s: Option<f32>,
+    /// The plate comes back down as far, unless `retract_distance_mm` says otherwise.
     pub lift_distance_mm: Option<f32>,
     pub lift_speed_mm_min: Option<f32>,
+    pub retract_distance_mm: Option<f32>,
     pub retract_speed_mm_min: Option<f32>,
     /// Rests before each lift, after it and after each retract, seconds; any makes the
     /// printer rest rather than hold the light off.
@@ -83,6 +86,7 @@ impl PrintSettings {
             ("--light-off-delay", self.light_off_delay_s),
             ("--lift-distance", self.lift_distance_mm),
             ("--lift-speed", self.lift_speed_mm_min),
+            ("--retract-distance", self.retract_distance_mm),
             ("--retract-speed", self.retract_speed_mm_min),
             ("--wait-before-lift", self.wait_before_lift_s),
             ("--wait-after-lift", self.wait_after_lift_s),

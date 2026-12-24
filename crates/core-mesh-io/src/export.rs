@@ -75,26 +75,6 @@ pub fn write_mesh<W: Write + Seek>(
     }
 }
 
-/// Writes `parts` to the file at `path` in the format its extension names, leaving no
-/// half-written file behind.
-pub fn write_mesh_file(path: &Path, parts: &[ExportPart<'_>]) -> Result<(), MeshIoError> {
-    let format = MeshFormat::for_path(path)?;
-    let file_failed = |source| MeshIoError::WriteFile {
-        path: path.to_owned(),
-        source,
-    };
-    let file = std::fs::File::create(path).map_err(file_failed)?;
-    let written = write_mesh(format, parts, file);
-    if written.is_err() {
-        // The write's own error is the one to report; a leftover that will not go is no worse.
-        let _ = std::fs::remove_file(path);
-    }
-    written.map_err(|error| match error {
-        MeshIoError::Write { source } => file_failed(source),
-        other => other,
-    })
-}
-
 /// The file `write_mesh` would write, in memory: what a browser downloads and a window hands
 /// itself as a dropped file.
 pub fn mesh_bytes(format: MeshFormat, parts: &[ExportPart<'_>]) -> Result<Vec<u8>, MeshIoError> {

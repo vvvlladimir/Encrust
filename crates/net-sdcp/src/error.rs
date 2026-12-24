@@ -34,13 +34,6 @@ pub enum SdcpError {
     #[error("the board sent {what}")]
     BadPacket { what: &'static str },
 
-    #[error("{printer} prints {supported} files, not .{extension}")]
-    UnsupportedFileType {
-        printer: String,
-        extension: String,
-        supported: String,
-    },
-
     #[error("the printer refused to {what}: {reason}")]
     CommandRefused {
         what: &'static str,

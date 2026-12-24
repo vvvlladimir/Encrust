@@ -23,13 +23,6 @@ pub enum MeshIoError {
     #[error("no loader registered for extension {0:?}")]
     UnsupportedExtension(String),
 
-    #[error("cannot write {path}")]
-    WriteFile {
-        path: PathBuf,
-        #[source]
-        source: std::io::Error,
-    },
-
     #[error("cannot write the model file")]
     Write {
         #[source]
