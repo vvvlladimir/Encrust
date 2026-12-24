@@ -1,35 +1,40 @@
 //! Which range each number of a resin is held to, in its file as in the window and the flags.
 
-use super::MaterialProfile;
+use super::{Buffer, MaterialProfile};
 use crate::ProfileError;
 use crate::ranges::{self, Held, count};
 
 impl MaterialProfile {
     /// Refuses the first number outside the range its field and its flag take.
     pub(super) fn hold_to_ranges(&self) -> Result<(), ProfileError> {
-        ranges::hold(self.light().into_iter().chain(self.motion()))?;
-        ranges::hold(
-            self.waits
-                .fields()
-                .map(|(field, rest)| (field, rest, ranges::REST_S)),
-        )?;
-        ranges::hold(self.second_stage.fields().map(|(field, value)| {
-            let most = if field.ends_with("speed_mm_min") {
-                *ranges::SPEED_MM_MIN.end()
-            } else {
-                *ranges::LIFT_MM.end()
-            };
-            (field, value, 0.0..=most)
-        }))?;
-        ranges::hold(self.fit())?;
-        let price = self.details.price;
-        if price >= 0.0 && price.is_finite() {
-            return Ok(());
+        ranges::hold(self.numbers())
+    }
+
+    /// Refuses a number no machine takes, as a printer's locks are held: a tilting vat locks its
+    /// lift and speeds under the least a resin's own may be.
+    pub(crate) fn hold_as_locked(&self) -> Result<(), ProfileError> {
+        let numbers = self.numbers();
+        let none = |(_, value, range): &&Held| *range.start() > 0.0 && *value <= 0.0;
+        if let Some(&(field, value, _)) = numbers.iter().find(none) {
+            return Err(ProfileError::NonPositive { field, value });
         }
-        Err(ProfileError::Negative {
-            field: "details.price",
-            value: price,
-        })
+        ranges::hold(numbers.into_iter().map(|(field, value, range)| {
+            let least = range.start().min(0.0);
+            (field, value, least..=*range.end())
+        }))
+    }
+
+    /// Every number of the resin by its key, with the range it is held to.
+    fn numbers(&self) -> Vec<Held> {
+        let waits = self.waits.fields();
+        let mut held = self.light();
+        held.extend(self.motion());
+        held.extend(waits.map(|(field, rest)| (field, rest, ranges::REST_S)));
+        held.extend(self.second_stage.fields());
+        held.extend(self.buffer.iter().flat_map(Buffer::fields));
+        held.extend(self.fit());
+        held.push(("details.price", self.details.price, ranges::PRICE));
+        held
     }
 
     /// The layer, its light and the resin itself.

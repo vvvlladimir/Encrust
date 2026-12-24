@@ -20,7 +20,7 @@ use crate::hollowing::{AutoReport, HollowReport};
 use crate::pipeline::{OrientSummary, read_again};
 use crate::profiles::plan_of;
 use crate::stage::{
-    self, Searched, Staging, merged, pick_and_keep_clear, placed_plan, said, shipped_printer,
+    self, Searched, Staging, lift, merged, pick_and_keep_clear, placed_plan, said, shipped_printer,
     summary_of, support_report, usable_area,
 };
 use core_recipe::resolved::text;
@@ -83,6 +83,11 @@ pub(super) fn run(
         };
         let asked = (&edit, faces, started);
         noted(piece, staging, (asked, applied.report), ctx, &mut did)?;
+    }
+    if let (StepKind::Orient, Some(lift_mm)) = (kind, piece.shaping.import.transform.lift) {
+        // A pose set on the plate stands there whatever lift it was asked.
+        lift(staging, piece.id, lift_mm, ctx.watch)?;
+        piece.seated &= lift_mm <= 0.0;
     }
     if first_supports {
         merge_named(piece, staging, ctx)?;

@@ -1,7 +1,7 @@
 //! The corrections between what was sliced and what comes off the plate, and the two
 //! calculators that work them out from a print. See `docs/design/compensation.md`.
 
-use printer_profiles::{Compensation, layer_time_between, shrink_pct_between};
+use printer_profiles::{Compensation, layer_time_between, ranges, shrink_pct_between};
 
 use crate::i18n::tr;
 use crate::settings::{Calculator, Calculators};
@@ -22,11 +22,6 @@ const PCT_STEP: f64 = 0.01;
 const SECOND_STEP: f64 = 0.05;
 const OFFSET_STEP: f64 = 0.001;
 
-/// Wide enough never to stand in the way of a calibration; only nonsense is kept out.
-const OFFSET_RANGE: std::ops::RangeInclusive<f32> = printer_profiles::ranges::OFFSET_MM;
-const PCT_RANGE: std::ops::RangeInclusive<f32> = printer_profiles::ranges::SHRINK_PCT;
-const LAYER_TIME_RANGE: std::ops::RangeInclusive<f32> = printer_profiles::ranges::LAYER_TIME_S;
-
 /// The rows of the Compensation card: each group under the switch that turns it on, and
 /// the clock, side by side where the form is wide. See `docs/design/compensation.md`.
 pub(super) fn rows(ui: &mut egui::Ui, values: &mut Compensation, calculators: &mut Calculators) {
@@ -45,7 +40,7 @@ fn shrinkage_group(ui: &mut egui::Ui, values: &mut Compensation, calculators: &m
             ("Y", &mut values.shrink_y_pct),
             ("Z", &mut values.shrink_z_pct),
         ] {
-            number_row(ui, label, percent, "%", PCT_STEP, PCT_RANGE, 3);
+            number_row(ui, label, percent, "%", PCT_STEP, ranges::SHRINK_PCT, 3);
         }
         if secondary_button(ui, "", &tr!("comp-from-measured")).clicked() {
             calculators.open = Some(Calculator::Shrinkage);
@@ -63,7 +58,7 @@ fn tolerance_group(ui: &mut egui::Ui, values: &mut Compensation) {
             &mut values.parity_offset_mm,
             &tr!("unit-mm"),
             OFFSET_STEP,
-            OFFSET_RANGE,
+            ranges::OFFSET_MM,
             3,
         );
     });
@@ -92,7 +87,7 @@ fn print_time_group(ui: &mut egui::Ui, values: &mut Compensation, calculators: &
         &mut values.layer_time_s,
         &tr!("unit-s"),
         SECOND_STEP,
-        LAYER_TIME_RANGE,
+        ranges::LAYER_TIME_S,
         2,
     );
     if secondary_button(ui, "", &tr!("comp-from-print")).clicked() {
@@ -117,8 +112,8 @@ fn offsets(ui: &mut egui::Ui, hole_mm: &mut f32, outer_mm: &mut f32) {
         ui.vertical(|ui| {
             ui.add_space(diagram::SIZE / 2.0 - theme::ROW_H);
             let mm = tr!("unit-mm");
-            number_row(ui, "a", hole_mm, &mm, OFFSET_STEP, OFFSET_RANGE, 3);
-            number_row(ui, "b", outer_mm, &mm, OFFSET_STEP, OFFSET_RANGE, 3);
+            number_row(ui, "a", hole_mm, &mm, OFFSET_STEP, ranges::OFFSET_MM, 3);
+            number_row(ui, "b", outer_mm, &mm, OFFSET_STEP, ranges::OFFSET_MM, 3);
         });
     });
 }
@@ -207,13 +202,13 @@ fn shrinkage(
     let note = found.and_then(|found| {
         found
             .iter()
-            .find_map(|percent| limit_note(*percent, &PCT_RANGE, "%"))
+            .find_map(|percent| limit_note(*percent, &ranges::SHRINK_PCT, "%"))
     });
     let take = take_button(ui, &tr!("comp-use-these"), found.is_some(), note.as_deref());
     if let (true, Some([x, y, z])) = (take, found) {
-        compensation.shrink_x_pct = held(x, &PCT_RANGE);
-        compensation.shrink_y_pct = held(y, &PCT_RANGE);
-        compensation.shrink_z_pct = held(z, &PCT_RANGE);
+        compensation.shrink_x_pct = held(x, &ranges::SHRINK_PCT);
+        compensation.shrink_y_pct = held(y, &ranges::SHRINK_PCT);
+        compensation.shrink_z_pct = held(z, &ranges::SHRINK_PCT);
         return true;
     }
     false
@@ -334,12 +329,12 @@ fn layer_time(
                 });
             });
         });
-    let note = found.and_then(|seconds| limit_note(seconds, &LAYER_TIME_RANGE, &tr!("unit-s")));
+    let note = found.and_then(|seconds| limit_note(seconds, &ranges::LAYER_TIME_S, &tr!("unit-s")));
     let take = take_button(ui, &tr!("comp-use-this"), found.is_some(), note.as_deref());
     if let (true, Some(seconds)) = (take, found) {
         // A print that beat its estimate gives a negative correction, and clamping it at
         // zero leaves the estimate wrong in the same direction for ever (BUG-47).
-        compensation.layer_time_s = held(seconds, &LAYER_TIME_RANGE);
+        compensation.layer_time_s = held(seconds, &ranges::LAYER_TIME_S);
         return true;
     }
     false

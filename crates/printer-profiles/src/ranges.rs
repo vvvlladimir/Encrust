@@ -22,6 +22,12 @@ pub const REST_S: RangeInclusive<f32> = 0.0..=60.0;
 pub const LIFT_MM: RangeInclusive<f32> = 0.0..=100.0;
 /// Millimetres a minute of one lift or retract.
 pub const SPEED_MM_MIN: RangeInclusive<f32> = 1.0..=1000.0;
+/// Millimetres of the slow stretch a buffer runs.
+pub const BUFFER_HEIGHT_MM: RangeInclusive<f32> = 0.0..=20.0;
+/// Millimetres a minute of a buffer's slow stretch.
+pub const BUFFER_SPEED_MM_MIN: RangeInclusive<f32> = 1.0..=1200.0;
+/// What a kilogram or a litre costs, in any currency.
+pub const PRICE: RangeInclusive<f32> = 0.0..=1_000_000.0;
 /// Grams a cubic centimetre: a resin is about water, and a filled one a few times it.
 pub const DENSITY_G_CM3: RangeInclusive<f32> = 0.1..=20.0;
 /// Millimetres light goes into the resin before it fades to a third, its working curve's `Dp`.

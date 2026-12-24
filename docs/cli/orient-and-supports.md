@@ -67,7 +67,8 @@ encrust slice model.stl \
 
 Supports grow under the model where it stands, as the window's do: a model on the plate gets
 none under its floor. `--lift MM` stands it that high first, last of the placing flags, as the
-window's **Lift off the plate** does; an `--orient` on supports stands its poses at it too. The
+window's **Lift off the plate** does; an `--orient` on supports stands its poses at it too, and
+so does the search of `--prepare` or a recipe. The
 report's `supports.lifted_mm` says how high it stands.
 
 `--merge-supports X,Y,Z;X,Y,Z` joins the supports whose contacts lie within half a millimetre

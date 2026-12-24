@@ -212,9 +212,8 @@ impl Staging {
             .unwrap_or_default()
     }
 
-    /// Puts what `plan` builds to on the plate for object `id`, as [`hold`] does for a run of
-    /// models, and answers the profile its `Supports` edit names, `None` for the group in hand;
-    /// a group linked to the catalogue id it was `named` by stays as saved.
+    /// Puts what `plan` builds to on the plate for `id` and answers the profile its edit names,
+    /// `None` for the group in hand; a group linked to the id it was `named` by stays as saved.
     pub(crate) fn take_up(
         &mut self,
         id: ObjectId,

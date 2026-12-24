@@ -91,7 +91,9 @@ impl ProfileArgs {
     ) -> Result<Chosen> {
         let material = self.set.over(&chosen.material, layer_height_mm);
         if let Some(printer) = &chosen.printer {
-            self.set.check_on(&material, printer)?;
+            if !self.shapes_only {
+                self.set.check_on(&material, printer)?;
+            }
             if self.set.exposure.is_none() {
                 warn_if_carried(&chosen.material, &material);
             }
@@ -229,11 +231,11 @@ pub struct ImportArgs {
     pub relief_smooth: Scalar,
 
     /// Leave faces within this many degrees of facing the plate as they are.
-    #[arg(long, value_name = "DEG", default_value_t = 0.0, requires = "relief", value_parser = within(0.0..=90.0))]
+    #[arg(long, value_name = "DEG", default_value_t = 0.0, requires = "relief", value_parser = within(ranges::RELIEF_HOLD_DEG))]
     pub relief_hold_bottom: Scalar,
 
     /// Leave faces within this many degrees of facing straight up as they are.
-    #[arg(long, value_name = "DEG", default_value_t = 0.0, requires = "relief", value_parser = within(0.0..=90.0))]
+    #[arg(long, value_name = "DEG", default_value_t = 0.0, requires = "relief", value_parser = within(ranges::RELIEF_HOLD_DEG))]
     pub relief_hold_top: Scalar,
 
     /// How fine the lattice --relief and --hollow are cut on, 0 to 1. Not the layer height:
@@ -276,7 +278,7 @@ pub struct TransformArgs {
     pub clean_surface: bool,
 
     /// How far --orient may turn the model from the way its file stands it, degrees.
-    #[arg(long, value_name = "DEG", requires = "orient", value_parser = within(0.0..=180.0))]
+    #[arg(long, value_name = "DEG", requires = "orient", value_parser = within(ranges::TILT_DEG))]
     pub max_tilt: Option<Scalar>,
 
     /// Report the search's best N ways to stand the model, each with what it prints.

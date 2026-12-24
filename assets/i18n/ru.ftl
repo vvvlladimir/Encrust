@@ -1182,6 +1182,16 @@ print-transition-type = Тип перехода
 print-linear = Линейный
 print-step = Ступенчато между слоями
 print-resting = Отдых
+print-no-light = Мощность света для обычных слоёв — 0, поэтому они не отвердеют.
+print-no-light-bottom = Мощность света для нижних слоёв — 0, поэтому они не отвердеют.
+print-no-lift = Между обычными слоями платформа не поднимается, поэтому они не оторвутся от плёнки.
+print-no-lift-bottom = Между нижними слоями платформа не поднимается, поэтому они не оторвутся от плёнки.
+# $lift and $retract carry their unit.
+print-uneven = Между обычными слоями платформа поднимается на { $lift }, а возвращается на { $retract }. Возврат должен быть равен подъёму.
+print-uneven-bottom = Между нижними слоями платформа поднимается на { $lift }, а возвращается на { $retract }. Возврат должен быть равен подъёму.
+# The file keeps exposures in coarse steps; $format is its extension.
+print-rounded = Файл .{ $format } округляет экспозицию: вместо { $asked } с в него запишется { $stated } с, и печать пойдёт с этим временем.
+print-rounded-bottom = Файл .{ $format } округляет экспозицию нижних слоёв: вместо { $asked } с в него запишется { $stated } с, и печать пойдёт с этим временем.
 
 ## panels/inspector/relief.rs
 
@@ -2123,6 +2133,7 @@ slicing-supports-growing = Поддержки ещё строятся.
 slicing-plate-cannot = Платформа { $number }: { $reason }
 slicing-plate-no-printer = У платформы { $number } нет принтера
 slicing-steps-by-header = Этот принтер двигает платформу на высоту слоя из заголовка.
+slicing-one-for-the-stack = В файле .{ $format } одна экспозиция и одна высота слоя на всю печать, поэтому удалите полосы экспозиции и выключите адаптивную высоту.
 slicing-no-printer = профиль принтера не загружен
 slicing-no-resin = смола не выбрана, а готовой экспозиции нет — её подбирают на своём принтере
 slicing-nothing-visible-error = на платформе нет видимых моделей для нарезки

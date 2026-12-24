@@ -146,7 +146,15 @@ fn holding(ui: &mut egui::Ui, window: &mut Window) {
         (tr!("relief-hold-bottom"), &mut state.bottom_deg),
         (tr!("relief-hold-top"), &mut state.top_deg),
     ] {
-        number_row(ui, &label, angle, &tr!("unit-deg"), 1.0, 0.0..=90.0, 0);
+        number_row(
+            ui,
+            &label,
+            angle,
+            &tr!("unit-deg"),
+            1.0,
+            core_edit::ranges::RELIEF_HOLD_DEG,
+            0,
+        );
     }
     describe(ui, &tr!("relief-hold-note"));
 }

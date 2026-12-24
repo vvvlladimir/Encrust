@@ -430,42 +430,6 @@ impl MaterialProfile {
         }
         Ok(())
     }
-
-    /// Refuses a number no machine takes, as a printer's locks are held: a tilting vat locks its
-    /// lift under what a resin's own is held to.
-    pub(crate) fn validate_values(&self) -> Result<(), ProfileError> {
-        let checks = [
-            ("layer_height_mm", self.layer_height_mm),
-            ("exposure_s", self.exposure_s),
-            ("bottom_exposure_s", self.bottom_exposure_s),
-            ("lift_speed_mm_min", self.lift_speed_mm_min),
-            ("retract_speed_mm_min", self.retract_speed_mm_min),
-            ("bottom_lift_speed_mm_min", self.bottom_lift_speed_mm_min),
-            (
-                "bottom_retract_speed_mm_min",
-                self.bottom_retract_speed_mm_min,
-            ),
-        ];
-        for (field, value) in checks {
-            if !(value > 0.0 && value.is_finite()) {
-                return Err(ProfileError::NonPositive { field, value });
-            }
-        }
-        let others = [(
-            "bottom_light_off_delay_s",
-            self.bottom_light_off_delay_s.unwrap_or(0.0),
-        )];
-        let others = others
-            .into_iter()
-            .chain(self.waits.fields())
-            .chain(self.second_stage.fields());
-        for (field, value) in others {
-            if !(value >= 0.0 && value.is_finite()) {
-                return Err(ProfileError::Negative { field, value });
-            }
-        }
-        Ok(())
-    }
 }
 
 impl Default for MaterialProfile {

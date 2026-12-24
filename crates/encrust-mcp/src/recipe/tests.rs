@@ -899,3 +899,43 @@ fn a_grid_of_no_columns_is_refused_where_it_is_read() {
     let read = serde_json::from_value::<Modelling>(serde_json::json!({"array": [0, 3]}));
     assert!(read.is_err(), "no columns is not a grid: {read:?}");
 }
+
+#[test]
+fn a_piece_moved_again_past_a_pose_leaves_the_cut_before_the_turn() {
+    let mut recipe = plain();
+    recipe.ask_modelling(Some(Modelling {
+        cut: Some(
+            serde_json::from_value(serde_json::json!({"axis": "z", "at_mm": 8.0}))
+                .expect("a cut reads"),
+        ),
+        ..Modelling::default()
+    }));
+    recipe.ask_modelling(Some(moved(2)));
+    recipe.ask_pose(Some(Pose::Rotate {
+        degrees: [40.0, 0.0, 0.0],
+    }));
+    recipe.ask_modelling(Some(moved(2)));
+
+    let runs = recipe.runs().expect("runs");
+    let at = |flag| run_with(&runs, flag).expect("the step is kept");
+    assert!(at("--cut=z:8") < at("--rotate"), "{runs:?}");
+    assert!(at("--rotate") < at("--move"), "{runs:?}");
+}
+
+#[test]
+fn the_first_piece_moved_again_past_a_pose_is_moved_once_and_after_it() {
+    let mut recipe = plain();
+    recipe.ask_modelling(Some(moved(1)));
+    recipe.ask_pose(Some(Pose::Rotate {
+        degrees: [40.0, 0.0, 0.0],
+    }));
+    recipe.ask_modelling(Some(moved(1)));
+
+    let runs = recipe.runs().expect("runs");
+    let moves = runs.iter().flatten().filter(|f| f.starts_with("--move"));
+    assert_eq!(moves.count(), 1, "{runs:?}");
+    assert!(
+        run_with(&runs, "--rotate") < run_with(&runs, "--move"),
+        "{runs:?}"
+    );
+}

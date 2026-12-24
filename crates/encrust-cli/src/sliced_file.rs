@@ -163,9 +163,7 @@ pub(crate) fn warn_if_carried(measured: &MaterialProfile, printed: &MaterialProf
     }
 }
 
-/// What is odd about the settings `job` prints at, which are printed as asked: one past what
-/// the machine takes or its maker advises (ADR 0368), a light off, a peel that does not close, an
-/// exposure the container rounds.
+/// What is odd about the settings `job` prints at in `format`, each printed as asked, in words.
 pub(crate) fn cautions_of(job: &PrintJob, format: SlicedFormat) -> Vec<String> {
     let name = &job.printer.name;
     let limits = job.limit_breaches().into_iter();
@@ -179,18 +177,19 @@ pub(crate) fn cautions_of(job: &PrintJob, format: SlicedFormat) -> Vec<String> {
 /// Each exposure of `job` a `format` too coarse for it states otherwise.
 fn rounded_exposures(job: &PrintJob, format: SlicedFormat) -> Vec<String> {
     let asked = (job.header_exposure_s(), job.material.bottom_exposure_s);
-    let stated = format.stated_exposures_s(asked);
-    let pairs = [
-        ("exposure", asked.0, stated.0),
-        ("bottom exposure", asked.1, stated.1),
-    ];
-    (pairs.iter())
-        .filter(|(_, asked, stated)| (asked - stated).abs() > 1e-3)
-        .map(|(what, asked, stated)| {
+    (format.rounded_exposures(asked).iter())
+        .map(|rounded| {
+            let what = if rounded.bottom {
+                "bottom exposure"
+            } else {
+                "exposure"
+            };
             format!(
-                "a .{} file keeps the {what} coarser than asked: {asked:.2} s is written, and \
-                 printed, as {stated} s",
-                format.extension()
+                "a .{} file keeps the {what} coarser than asked: {:.2} s is written, and \
+                 printed, as {} s",
+                format.extension(),
+                rounded.asked_s,
+                rounded.stated_s
             )
         })
         .collect()

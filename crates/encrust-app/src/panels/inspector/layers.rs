@@ -292,7 +292,7 @@ fn band_rows(
         &mut band.exposure_s,
         &tr!("unit-s"),
         EXPOSURE_STEP,
-        0.01..=200.0,
+        printer_profiles::ranges::EXPOSURE_S,
         2,
         was,
     ) {

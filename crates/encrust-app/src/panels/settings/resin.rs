@@ -268,7 +268,7 @@ fn price_row(ui: &mut egui::Ui, details: &mut ResinDetails) {
                 &tr!("summary-price"),
                 &mut details.price,
                 0.1,
-                0.0..=10_000.0,
+                printer_profiles::ranges::PRICE,
                 Some(2),
                 theme::FIELD_W,
             );

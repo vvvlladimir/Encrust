@@ -82,8 +82,11 @@ pub enum ProfileError {
     #[error("the limit on {field} runs out of order: min, warn_min, warn_max, max")]
     DisorderedLimit { field: &'static str },
 
-    #[error("the locked {field} must be greater than zero, got {value}")]
-    NonPositiveLocked { field: &'static str, value: f32 },
+    #[error("among the settings the printer locks")]
+    Locked {
+        #[source]
+        source: Box<ProfileError>,
+    },
 
     #[error("there is no {kind} called {id} in the catalogue")]
     Unknown { kind: &'static str, id: String },

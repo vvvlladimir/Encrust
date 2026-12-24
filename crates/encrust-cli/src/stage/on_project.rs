@@ -94,6 +94,7 @@ pub(crate) fn shaped(
         None,
         watch,
     )?;
+    super::refuse_past_any_stack(&staging, job, machine.resin.layer_height_mm)?;
     let cuts = std::mem::take(&mut staging.cuts);
     let finished = finished::finished(&mut staging, &entries, (printer, drift_mm), watch)?;
     let mut oriented = staging.take_oriented();

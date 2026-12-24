@@ -6,6 +6,16 @@ use anyhow::{Result, bail};
 
 use super::Recipe;
 
+/// One step as a run takes it.
+struct Step {
+    /// The objects it shapes; every one when empty.
+    objects: Vec<u64>,
+    flags: Vec<String>,
+    /// Whether it turns the plate as it stands: the command line turns a model before it models
+    /// it, so what was modelled before goes in a run of its own.
+    turns: bool,
+}
+
 /// Stands for the plate the run before wrote, which the server puts in its place.
 pub const PREVIOUS: &str = "{previous plate}";
 
@@ -42,10 +52,12 @@ impl Recipe {
             );
         }
         let mut groups: Vec<(Vec<u64>, Vec<String>)> = Vec::new();
-        for (objects, flags) in self.steps() {
+        for step in self.steps() {
             match groups.last_mut() {
-                Some((named, together)) if *named == objects => together.extend(flags),
-                _ => groups.push((objects, flags)),
+                Some((named, together)) if *named == step.objects && !step.turns => {
+                    together.extend(step.flags);
+                }
+                _ => groups.push((step.objects, step.flags)),
             }
         }
         let base = Recipe {
@@ -111,37 +123,41 @@ impl Recipe {
         }
     }
 
-    /// Each step's objects and flags, in the command line's order.
-    fn steps(&self) -> Vec<(Vec<u64>, Vec<String>)> {
+    /// Each step, in the command line's order.
+    fn steps(&self) -> Vec<Step> {
+        let step = |objects: &[u64], push: &dyn Fn(&mut Vec<String>)| {
+            let mut flags = Vec::new();
+            push(&mut flags);
+            Step {
+                objects: objects.to_vec(),
+                flags,
+                turns: false,
+            }
+        };
         let mut steps = Vec::new();
         let place = self.pose_place();
         let posed = self.pose.as_ref().filter(|_| place > 0);
         for (at, modelling) in self.modellings().enumerate() {
-            let mut flags = Vec::new();
-            modelling.push_flags(&mut flags);
-            steps.push((modelling.objects.clone(), flags));
+            steps.push(step(&modelling.objects, &|flags| {
+                modelling.push_flags(flags);
+            }));
             if let Some(pose) = posed.filter(|_| at + 1 == place) {
-                let mut flags = Vec::new();
-                pose.push_flags(&mut flags);
-                steps.push((Vec::new(), flags));
+                steps.push(Step {
+                    turns: true,
+                    ..step(&[], &|flags| pose.push_flags(flags))
+                });
             }
         }
         for hollow in self.hollow.iter().chain(&self.more_hollow) {
-            let mut flags = Vec::new();
-            hollow.push_flags(&mut flags);
-            steps.push((hollow.objects.clone(), flags));
+            steps.push(step(&hollow.objects, &|flags| hollow.push_flags(flags)));
         }
         for drains in self.drains.iter().chain(&self.more_drains) {
-            let mut flags = Vec::new();
-            drains.push_flags(&mut flags);
-            steps.push((drains.objects.clone(), flags));
+            steps.push(step(&drains.objects, &|flags| drains.push_flags(flags)));
         }
         for supports in self.supports.iter().chain(&self.more_supports) {
-            let mut flags = Vec::new();
-            supports.push_flags(&mut flags);
-            steps.push((supports.objects.clone(), flags));
+            steps.push(step(&supports.objects, &|flags| supports.push_flags(flags)));
         }
-        steps.retain(|(_, flags)| !flags.is_empty());
+        steps.retain(|step| !step.flags.is_empty());
         steps
     }
 }

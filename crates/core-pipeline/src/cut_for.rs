@@ -4,9 +4,8 @@ use printer_profiles::{Catalogue, PrinterProfile};
 use crate::format::SlicedFormat;
 use crate::panel::file_layout;
 
-/// The machine the masks of `file` were cut for as far as laying them out goes: `target` where
-/// the file names it, else the machines of the file's panel in `catalogue`, by the name it gives,
-/// where all of them take that container one way; `None` where they do not (ADR 0518).
+/// The machine whose layout the masks of `file` are in, `target` where the file names it; `None`
+/// where the printers it may be for lay that container out differently (ADR 0518).
 pub fn cut_for<'a>(
     file: &SlicedFile,
     catalogue: &'a Catalogue,

@@ -160,3 +160,26 @@ fn a_project_reports_the_pose_the_search_chose() {
     let report = succeeded(&run(&dir, "estimate", &[text(&project), "--orient"]));
     assert!(!report["models"][0]["oriented"].is_null(), "{report}");
 }
+
+#[test]
+fn a_supported_project_stands_anew_on_the_profile_asked() {
+    let dir = output_dir("on-project-anew");
+    let heavy = ["--supports", "heavy", "--lift", "5"];
+    let (cube, project) = cube_twice("on-project-anew", &dir, &heavy);
+    let stood = |given: &Path| {
+        let args = [text(given), "--supports", "light", "--lift", "5"];
+        contacts(&succeeded(&run(&dir, "estimate", &args)))
+    };
+    assert_eq!(stood(&project), stood(&cube));
+}
+
+#[test]
+fn a_project_no_stack_holds_is_refused_before_it_is_hollowed() {
+    let dir = output_dir("on-project-tall");
+    let (_, project) = cube_twice("on-project-tall", &dir, &[]);
+    let args = [text(&project), "--scale", "1000", "--hollow", "2"];
+    let output = run(&dir, "estimate", &args);
+    assert_eq!(output.status.code(), Some(1));
+    let said = stderr(&output);
+    assert!(said.contains("100000 layers"), "{said}");
+}

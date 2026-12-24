@@ -161,7 +161,12 @@ fn stand_at(staging: &mut Staging, object: ObjectId, position: Vec2, watch: &Wat
 }
 
 /// Stands the object `lift_mm` over its raft and keeps the lift, as the window's Lift row does.
-fn lift(staging: &mut Staging, object: ObjectId, lift_mm: f32, watch: &Watch) -> Result<()> {
+pub(crate) fn lift(
+    staging: &mut Staging,
+    object: ObjectId,
+    lift_mm: f32,
+    watch: &Watch,
+) -> Result<()> {
     let edit = Edit::Lift { object, lift_mm };
     staging.apply(&edit, object, watch.stop).map_err(said)?;
     Ok(())

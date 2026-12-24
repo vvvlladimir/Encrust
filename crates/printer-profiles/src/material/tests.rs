@@ -465,7 +465,7 @@ fn a_file_is_held_to_the_ranges_its_flags_take() {
     let error = MaterialProfile::from_toml_str(&text, path()).expect_err("rejected");
     assert!(matches!(
         error,
-        ProfileError::Negative {
+        ProfileError::OutOfRange {
             field: "details.price",
             ..
         }

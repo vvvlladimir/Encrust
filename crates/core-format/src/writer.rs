@@ -92,6 +92,19 @@ pub fn check_by_layer(job: &PrintJob) -> Result<(), FormatError> {
     Ok(())
 }
 
+/// Rejects a stack whose exposure or thickness changes with height, for a container named by its
+/// extension `format` that states one of each for the whole stack.
+pub fn check_whole_stack(job: &PrintJob, format: &'static str) -> Result<(), FormatError> {
+    let fixed = |field| Err(FormatError::FixedForWholeStack { format, field });
+    if !job.exposure.is_empty() {
+        return fixed("exposure");
+    }
+    if !job.is_uniform() {
+        return fixed("layer height");
+    }
+    Ok(())
+}
+
 /// The one of `flavours` whose `extension`, without the dot, is `extension` in any case:
 /// how a container written under several extensions picks its flavour from a file name.
 pub fn flavour_of<F: Copy>(

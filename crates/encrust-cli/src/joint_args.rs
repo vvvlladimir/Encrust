@@ -138,7 +138,7 @@ pub struct JointArgs {
     pub ball_size: Option<Scalar>,
 
     /// How much of a ball's height its cup holds, percent.
-    #[arg(long, value_name = "PCT", requires = "joint", value_parser = within(0.0..=100.0))]
+    #[arg(long, value_name = "PCT", requires = "joint", value_parser = within(core_joint::GRIP_PCT))]
     pub ball_grip: Option<Scalar>,
 
     /// Make every peg the same width, so the halves go together either way.

@@ -268,6 +268,22 @@ fn adaptive_layers_are_blocked_on_a_printer_that_steps_by_the_header() {
 }
 
 #[test]
+fn bands_and_adaptive_layers_are_blocked_in_a_file_with_one_exposure() {
+    let mut slicing = with_printer();
+    slicing.format = SlicedFormat::Cxline;
+    assert_eq!(slicing.blocker(&scene_with_a_model()), None);
+    slicing.exposure = vec![ExposureRange::new(0.0, 5.0, 4.0)];
+    assert!(slicing.blocker(&scene_with_a_model()).is_some());
+
+    slicing.exposure.clear();
+    slicing.adaptive = Some(AdaptiveSettings::default());
+    if let Some(printer) = slicing.printer.as_mut() {
+        printer.firmware.variable_layer_height = true;
+    }
+    assert!(slicing.blocker(&scene_with_a_model()).is_some());
+}
+
+#[test]
 fn anti_aliasing_decides_the_shading() {
     let mut slicing = Slicing::default();
     assert_eq!(slicing.overrides().shading, Shading::Coverage);
@@ -576,6 +592,26 @@ fn a_resin_that_is_gone_leaves_the_window_without_one() {
 
     assert!(slicing.resin_id.is_none());
     assert!(!slicing.has_resin(), "and there is nothing to slice with");
+}
+
+#[test]
+fn an_edited_printer_file_takes_the_resins_table_for_the_printer_it_names() {
+    const ID: &str = "elegoo-mars-4-ultra";
+    let mut slicing = Slicing::default();
+    let shipped = slicing.catalogue.printer(ID).expect("it ships");
+    let mut printer = shipped.profile.clone();
+    printer.build_volume.z -= 1.0;
+    let mut resin = MaterialProfile::default();
+    let tuned = PrinterTuning {
+        exposure_s: Some(7.5),
+        ..PrinterTuning::default()
+    };
+    resin.printers.insert(ID.to_owned(), tuned);
+    slicing.set_material(resin);
+
+    slicing.set_printer(printer, None);
+    let exposure_s = slicing.material.exposure_s;
+    assert!((exposure_s - 7.5).abs() < 1e-6, "7.5 s, got {exposure_s}");
 }
 
 #[test]

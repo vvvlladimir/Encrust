@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use core_format::{FormatError, PrintJob};
 use printer_profiles::{
     AnycubicExtension, OutputFormat, PhotonRevision, PrinterProfile, PwszExtension,
 };
@@ -13,6 +14,18 @@ pub use format_creality::CxdlpVersion;
 pub use format_sl1::Sl1Flavour;
 
 use crate::read::SLICED_EXTENSIONS;
+
+/// Two exposures nearer than this, s, are one: a float's rounding, not the container's.
+const SAME_EXPOSURE_S: f32 = 1e-3;
+
+/// An exposure a file keeps coarser than it was asked, seconds.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RoundedExposure {
+    /// Whether it is the bottom layers'.
+    pub bottom: bool,
+    pub asked_s: f32,
+    pub stated_s: f32,
+}
 
 /// A sliced-file format, and for `.ctb` the revision of it. What a front end offers and the writer
 /// is chosen by; the output name has the last word (ADR 0047).
@@ -176,9 +189,40 @@ impl SlicedFormat {
         }
     }
 
+    /// Whether this file states one exposure and one layer height for the whole stack.
+    pub fn is_one_for_the_stack(self) -> bool {
+        matches!(
+            self,
+            Self::Sl1(_) | Self::Cxdlp(CxdlpVersion::V3) | Self::Cxline | Self::Svgx
+        )
+    }
+
+    /// Refuses what the printer or this file cannot vary by height, as writing `job` would.
+    pub fn check_by_layer(self, job: &PrintJob) -> Result<(), FormatError> {
+        core_format::check_by_layer(job)?;
+        if self.is_one_for_the_stack() {
+            core_format::check_whole_stack(job, self.extension())?;
+        }
+        Ok(())
+    }
+
+    /// Each of the normal and the bottom exposure, seconds, this file is too coarse to state.
+    pub fn rounded_exposures(self, (normal_s, bottom_s): (f32, f32)) -> Vec<RoundedExposure> {
+        let stated = self.stated_exposures_s((normal_s, bottom_s));
+        let pairs = [(false, normal_s, stated.0), (true, bottom_s, stated.1)];
+        (pairs.into_iter())
+            .filter(|(_, asked_s, stated_s)| (asked_s - stated_s).abs() > SAME_EXPOSURE_S)
+            .map(|(bottom, asked_s, stated_s)| RoundedExposure {
+                bottom,
+                asked_s,
+                stated_s,
+            })
+            .collect()
+    }
+
     /// The normal and the bottom exposure, seconds, as this file states them: the ones asked,
     /// but where the container counts in tenths or whole seconds.
-    pub fn stated_exposures_s(self, (normal_s, bottom_s): (f32, f32)) -> (f32, f32) {
+    fn stated_exposures_s(self, (normal_s, bottom_s): (f32, f32)) -> (f32, f32) {
         match self {
             Self::Cxdlp(CxdlpVersion::V3) | Self::Cxline => {
                 format_creality::stated_exposures_s(normal_s, bottom_s)

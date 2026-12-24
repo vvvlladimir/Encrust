@@ -46,7 +46,9 @@ impl Document {
         if let Some(index) = self.index_of(id) {
             let object = &mut self.project.manifest.objects[index];
             object.own_supports.retain(|own| own.group != at);
-            if profile.raft.enabled && object.own_raft.or(plate_raft) != Some(profile.raft) {
+            let stands_on = object.own_raft.or(plate_raft);
+            let has_raft = stands_on.is_some_and(|raft| raft.enabled);
+            if (profile.raft.enabled || has_raft) && stands_on != Some(profile.raft) {
                 object.own_raft = Some(profile.raft);
             }
         }
@@ -143,5 +145,14 @@ mod tests {
         document.hold_group_for(ObjectId(2), group(1.5, true));
         assert_eq!(document.objects()[0].own_raft, None);
         assert!((document.objects()[1].own_raft).is_some_and(|raft| raft.enabled));
+    }
+
+    #[test]
+    fn a_profile_with_no_raft_takes_the_plates_off_the_object_alone() {
+        let mut document = both_standing();
+        document.project.manifest.supports.raft = Some(group(1.5, true).profile.raft);
+        document.hold_group_for(ObjectId(2), group(1.5, false));
+        assert_eq!(document.objects()[0].own_raft, None);
+        assert!((document.objects()[1].own_raft).is_some_and(|raft| !raft.enabled));
     }
 }

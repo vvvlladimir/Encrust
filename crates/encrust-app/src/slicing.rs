@@ -305,10 +305,17 @@ impl Slicing {
 
     /// The resin as the printer in hand starts from it.
     fn starting_material(&self) -> MaterialProfile {
-        match self.printer_id.as_deref() {
+        match self.tuning_id() {
             Some(id) => self.base_material.starting_point(id),
             None => self.base_material.clone(),
         }
+    }
+
+    /// The printer whose table the resin takes: the one in hand, or the one an edited printer
+    /// file still names.
+    fn tuning_id(&self) -> Option<&str> {
+        let named = || self.catalogue.id_of_printer(self.printer.as_ref()?);
+        self.printer_id.as_deref().or_else(named)
     }
 
     /// The layer height the stack is cut at, millimetres: the thickest layer, when the
@@ -442,6 +449,11 @@ impl Slicing {
         }
         if self.adaptive.is_some() && !self.printer_reads_variable_height() {
             return Some(tr!("slicing-steps-by-header"));
+        }
+        let varies = !self.exposure.is_empty() || self.adaptive.is_some();
+        if varies && self.format.is_one_for_the_stack() {
+            let format = self.format.extension();
+            return Some(tr!("slicing-one-for-the-stack", format = format));
         }
         None
     }

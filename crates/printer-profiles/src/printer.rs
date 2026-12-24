@@ -394,14 +394,12 @@ impl PrinterProfile {
             inset.validate(self.build_volume.x, self.build_volume.y)?;
         }
         self.limits.validate()?;
+        ranges::hold(self.buffer.iter().flat_map(Buffer::fields))?;
         MaterialProfile::default()
             .with_tuning(&self.locked)
-            .validate_values()
-            .map_err(|error| match error {
-                ProfileError::NonPositive { field, value } => {
-                    ProfileError::NonPositiveLocked { field, value }
-                }
-                other => other,
+            .hold_as_locked()
+            .map_err(|source| ProfileError::Locked {
+                source: Box::new(source),
             })
     }
 }

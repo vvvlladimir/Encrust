@@ -53,14 +53,17 @@ fn ask<T: ForObjects>(first: &mut Option<T>, more: &mut Vec<T>, asked: Option<T>
 
 impl Recipe {
     pub fn ask_modelling(&mut self, modelling: Option<Modelling>) {
-        let place = self.pose_place();
+        let mut place = self.pose_place();
         let named = modelling.as_ref().map_or(&[][..], |m| &m.objects);
-        // One of `more_modelling` asked again goes to the end, past a pose that stood after it.
-        let moved = (self.more_modelling.iter())
+        // One asked again goes to the end, past a pose that stood after it.
+        let before_pose = (self.modellings())
             .position(|kept| !named.is_empty() && kept.objects == named)
-            .is_some_and(|at| at + 1 < place);
+            .filter(|at| *at < place);
+        if let Some(at) = before_pose {
+            self.withdraw_modelling(at);
+            place -= 1;
+        }
         ask(&mut self.modelling, &mut self.more_modelling, modelling);
-        let place = place - usize::from(moved);
         self.pose_after = (self.pose.is_some()).then(|| {
             if self.models_some() {
                 place.min(self.modellings().count())
@@ -68,6 +71,17 @@ impl Recipe {
                 0
             }
         });
+    }
+
+    /// Takes the modelling at `at` of [`Self::modellings`] out, the next one first in its place.
+    fn withdraw_modelling(&mut self, at: usize) {
+        if at > 0 {
+            self.more_modelling.remove(at - 1);
+        } else if self.more_modelling.is_empty() {
+            self.modelling = None;
+        } else {
+            self.modelling = Some(self.more_modelling.remove(0));
+        }
     }
 
     /// Stands the model, or the pieces the modelling asked so far makes of it, at `pose`.

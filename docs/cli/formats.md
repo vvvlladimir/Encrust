@@ -39,9 +39,9 @@ written as typed, whatever the layer height, over the resin's table for the prin
 comes down as far as `--lift-distance` lifts it unless told otherwise, and a setting the printer
 holds itself is refused (ADR 0517).
 
-An `.sl1` states one exposure and one layer height for the whole stack, so `--exposure-at`
-and `--adaptive` are refused rather than flattened under an `.sl1` name (ADR 0148). A `.zip`
-is the other archive and carries both, because every number it states is per layer in its
+An `.sl1`, `.cxdlp`, `.cxline` or `.svgx` states one exposure and one layer height for the
+whole stack, so `--exposure-at` and `--adaptive` are refused, by `estimate` as by `slice`,
+rather than flattened under its name (ADR 0148). A `.cxdlpv4` carries both. A `.zip` is the other archive and carries both, because every number it states is per layer in its
 `run.gcode` (ADR 0167).
 
 `info` opens any of those containers, whoever wrote it, prints what the file states, and

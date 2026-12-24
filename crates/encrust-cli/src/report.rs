@@ -7,10 +7,10 @@ use core_geometry::{
     Aabb, Mended, MeshDiagnostics, Orientation, Scalar, Shell, Vec2, Vec3, Welded,
 };
 use core_plate::PlateFit;
-use printer_profiles::PrinterProfile;
+use printer_profiles::{PrinterProfile, ranges};
 
 use crate::edits::describe as describe_edits;
-use crate::numbers::finite;
+use crate::numbers::{finite, within};
 use crate::stats::MeshStats;
 
 /// Whether the model fits the machine it is meant for, and whether it stands inside it.
@@ -386,9 +386,7 @@ pub fn parse_exposure_band(text: &str) -> Result<ExposureRange, String> {
             range.from_mm, range.to_mm
         ));
     }
-    if range.exposure_s <= 0.0 {
-        return Err(format!("{} s is not an exposure", range.exposure_s));
-    }
+    within(ranges::EXPOSURE_S)(exposure)?;
     Ok(range)
 }
 

@@ -209,10 +209,58 @@ fn a_resins_table_for_the_machine_overrides_its_lock_and_another_machines_does_n
 #[test]
 fn a_locked_speed_of_zero_is_refused() {
     let locked = format!("{SAMPLE}\n[locked]\nlift_speed_mm_min = 0.0\n");
+    let error = PrinterProfile::from_toml_str(&locked, path()).expect_err("no speed is a lock");
+    let ProfileError::Locked { source } = error else {
+        panic!("a lock's own error, got {error:?}");
+    };
     assert!(matches!(
-        PrinterProfile::from_toml_str(&locked, path()),
-        Err(ProfileError::NonPositiveLocked {
+        *source,
+        ProfileError::NonPositive {
             field: "lift_speed_mm_min",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_locked_number_past_its_range_is_refused_by_its_key() {
+    for (key, value) in [
+        ("exposure_s", "1e30"),
+        ("lift_distance_mm", "inf"),
+        ("lift_distance_mm", "nan"),
+        ("light_off_delay_s", "1e30"),
+    ] {
+        let locked = format!(
+            "{SAMPLE}
+[locked]
+{key} = {value}
+"
+        );
+        let error = PrinterProfile::from_toml_str(&locked, path()).expect_err("past any machine");
+        let ProfileError::Locked { source } = error else {
+            panic!("a lock's own error, got {error:?}");
+        };
+        assert!(
+            matches!(*source, ProfileError::OutOfRange { field, .. } if field == key),
+            "{key} = {value}: {source:?}"
+        );
+    }
+}
+
+#[test]
+fn a_buffer_past_its_range_is_refused_by_its_key() {
+    let buffer = format!(
+        "{SAMPLE}
+[buffer]
+enabled = true
+height_mm = 1e30
+speed_mm_min = 60
+"
+    );
+    assert!(matches!(
+        PrinterProfile::from_toml_str(&buffer, path()),
+        Err(ProfileError::OutOfRange {
+            field: "buffer.height_mm",
             ..
         })
     ));

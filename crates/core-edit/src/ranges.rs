@@ -49,3 +49,8 @@ pub const RELIEF_MM: RangeInclusive<Scalar> = -2.0..=2.0;
 pub const RELIEF_TILE_MM: RangeInclusive<Scalar> = 1.0..=200.0;
 /// Pixels of blur: past twenty a picture read down to 1024 pixels has lost its pattern.
 pub const RELIEF_SMOOTH_PX: RangeInclusive<Scalar> = 0.0..=20.0;
+/// Degrees off the plate, or off straight up, a face is left as it is within.
+pub const RELIEF_HOLD_DEG: RangeInclusive<Scalar> = 0.0..=90.0;
+
+/// Degrees an orient may turn a model from the way it stands: half a turn is any way at all.
+pub const TILT_DEG: RangeInclusive<Scalar> = 0.0..=180.0;

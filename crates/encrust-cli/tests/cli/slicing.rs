@@ -276,3 +276,45 @@ fn an_exposure_the_container_rounds_is_said_as_it_is_written() {
     assert!(cautions("3.25").contains("3.3 s"), "{}", cautions("3.25"));
     assert!(!cautions("3.2").contains("coarser"), "{}", cautions("3.2"));
 }
+
+#[test]
+fn a_file_with_one_exposure_refuses_bands_whether_estimated_or_written() {
+    let (model, resin) = (write_box_stl("one-exposure", 5.0, 12, 0), test_resin());
+    let out = output_file("one-exposure.cxdlp");
+    let args = [
+        model.to_str().unwrap(),
+        "--printer",
+        "creality-halot-lite-cl-89l",
+        "--material",
+        resin.to_str().unwrap(),
+        "--exposure-at",
+        "2:4:5",
+    ];
+    let written = slice(&[&args[..], &["-o", out.to_str().unwrap()]].concat());
+    for output in [estimate(&args), written] {
+        assert_eq!(output.status.code(), Some(1));
+        let said = stderr(&output);
+        assert!(said.contains("one exposure for the whole stack"), "{said}");
+    }
+    assert!(!out.exists(), "nothing is left of a refused file");
+}
+
+#[test]
+fn a_lift_a_resin_states_over_the_vats_own_is_judged() {
+    let model = write_box_stl("uneven", 5.0, 12, 0);
+    let own = std::fs::read_to_string(test_resin()).expect("the fixture reads");
+    let uneven = own.replace("retract_distance_mm = 4.0", "retract_distance_mm = 9.0");
+    assert_ne!(uneven, own, "the fixture states a retract for the Saturn");
+    let resin = output_file("uneven.toml");
+    std::fs::write(&resin, uneven).expect("the temp dir is writable");
+    let output = estimate(&[
+        model.to_str().unwrap(),
+        "--printer",
+        "elegoo-saturn-4-ultra",
+        "--material",
+        resin.to_str().unwrap(),
+        "--json",
+    ]);
+    let cautions = json(&output)["slicing"]["cautions"].to_string();
+    assert!(cautions.contains("comes back 9 mm"), "{cautions}");
+}

@@ -23,11 +23,12 @@ pub enum PrintFault {
 }
 
 impl MaterialProfile {
-    /// The faults this resin prints with on `printer`; what the machine holds itself is its
-    /// firmware's to answer for.
+    /// The faults this resin prints with on `printer`; a lift the machine holds itself is its
+    /// firmware's to answer for, unless the resin's table for it states one.
     pub fn faults_on(&self, printer: &PrinterProfile) -> Vec<PrintFault> {
         let here = self.on(printer);
-        let holds_lift = printer.locked.lift_distance_mm.is_some();
+        let held = printer.locked.unstated_by(&self.printer_table);
+        let holds_lift = held.lift_distance_mm.is_some();
         let of_block = |bottom: bool| {
             let power = if bottom {
                 here.bottom_light_pwm
@@ -108,15 +109,33 @@ mod tests {
         assert_eq!(still, [PrintFault::NoLift { bottom: true }]);
     }
 
-    #[test]
-    fn a_vat_that_holds_its_own_lift_is_not_judged_by_it() {
-        let vat = PrinterProfile {
+    fn vat() -> PrinterProfile {
+        PrinterProfile {
             locked: PrinterTuning {
                 lift_distance_mm: Some(0.05),
                 ..PrinterTuning::default()
             },
             ..PrinterProfile::default()
+        }
+    }
+
+    #[test]
+    fn a_vat_that_holds_its_own_lift_is_not_judged_by_it() {
+        assert_eq!(MaterialProfile::default().faults_on(&vat()), []);
+    }
+
+    #[test]
+    fn a_lift_the_resins_table_states_over_the_vats_own_is_judged() {
+        let mut resin = MaterialProfile {
+            retract_distance_mm: 9.0,
+            ..MaterialProfile::default()
         };
-        assert_eq!(MaterialProfile::default().faults_on(&vat), []);
+        resin.printer_table.lift_distance_mm = Some(6.0);
+        let uneven = PrintFault::Uneven {
+            bottom: false,
+            lift_mm: 6.0,
+            retract_mm: 9.0,
+        };
+        assert_eq!(resin.faults_on(&vat()), [uneven]);
     }
 }

@@ -22,7 +22,7 @@ pub struct NewResinArgs {
     #[arg(long, value_name = "S", value_parser = within(ranges::BOTTOM_EXPOSURE_S))]
     pub bottom_exposure: f32,
     /// How many bottom layers.
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=200))]
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=i64::from(*ranges::BLOCK_LAYERS.end())))]
     pub bottom_layers: u32,
     /// Layer height the numbers are for, mm; 0.05 when absent.
     #[arg(long, value_name = "MM", value_parser = within(ranges::LAYER_HEIGHT_MM))]

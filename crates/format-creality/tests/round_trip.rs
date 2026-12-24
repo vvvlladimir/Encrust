@@ -10,8 +10,8 @@ use std::io::Cursor;
 use std::path::Path;
 
 use core_format::{
-    ExposurePlan, LayerPlan, LayerSink, OpenFile, PrintJob, SlicedFileReader, SlicedFileWriter,
-    Thumbnail,
+    ExposurePlan, ExposureRange, FormatError, LayerPlan, LayerSink, OpenFile, PrintJob,
+    SlicedFileReader, SlicedFileWriter, Thumbnail,
 };
 use core_raster::{Grey, LayerMask, LayerRuns, PixelPitch, RasterSettings, Shading};
 use format_creality::{
@@ -468,4 +468,22 @@ fn a_cl_103_layer_is_one_stream_of_runs_across_its_rows() {
     let runs = opened.layer(0).expect("the layer reads back");
     assert_eq!(runs.len(), 1);
     assert_eq!((runs[0].length, runs[0].value), (WIDTH_PX * HEIGHT_PX, 255));
+}
+
+#[test]
+fn a_stack_whose_exposure_varies_is_refused() {
+    let mut job = job(3);
+    job.exposure = ExposurePlan::new(vec![ExposureRange::new(0.0, 1.0, 3.0)]);
+    let mut file = Cursor::new(Vec::new());
+    let refused = CxdlpWriter.begin(&job, &mut file).err();
+    assert!(
+        matches!(
+            refused,
+            Some(FormatError::FixedForWholeStack {
+                field: "exposure",
+                ..
+            })
+        ),
+        "{refused:?}"
+    );
 }

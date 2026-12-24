@@ -10,6 +10,8 @@ use crate::ui::{
     limited_row, readings, secondary_button, section, subheading,
 };
 
+mod cautions;
+
 /// How this plate is cut and exposed: a form opened from the top bar. Its edits change the
 /// plate's copy, never the profiles, and last only while the plate is in hand (ADR 0380).
 pub fn ui(ui: &mut egui::Ui, machine: &mut Machine) {
@@ -30,31 +32,13 @@ pub fn ui(ui: &mut egui::Ui, machine: &mut Machine) {
         if locked.transition_layers.is_none() {
             transition(ui, &mut machine.slicing.material, &limits.transition_layers);
         }
+        cautions::of_exposure(ui, &machine.slicing);
     });
     layers::bands(ui, machine, &mut way);
     if !binary_only {
         layers::edges(ui, machine);
     }
-    let waits = !locked.locks_waiting();
-    let moves = [
-        locked.lift_distance_mm,
-        locked.lift_speed_mm_min,
-        locked.retract_speed_mm_min,
-    ]
-    .iter()
-    .any(Option::is_none);
-    if waits || moves {
-        section(ui, &tr!("print-motion-waits"), None, |ui| {
-            if moves {
-                describe(ui, &tr!("print-motion-help"));
-                motion(ui, &mut machine.slicing.material, &locked, &limits);
-            }
-            if waits {
-                describe(ui, &tr!("print-waiting-help"));
-                waiting(ui, &mut machine.slicing.material, &locked, &limits);
-            }
-        });
-    }
+    motion_and_waits(ui, &mut machine.slicing, &locked, &limits);
     if way.taken {
         let printer = machine.slicing.printer_id.clone();
         let resin = machine.slicing.resin_id.clone();
@@ -64,6 +48,39 @@ pub fn ui(ui: &mut egui::Ui, machine: &mut Machine) {
             resin.as_deref(),
         );
     }
+}
+
+/// The peel and the waits the printer leaves to the plate, and what is wrong with the peel.
+fn motion_and_waits(
+    ui: &mut egui::Ui,
+    slicing: &mut Slicing,
+    locked: &PrinterTuning,
+    limits: &PrinterLimits,
+) {
+    let waits = !locked.locks_waiting();
+    let moves = [
+        locked.lift_distance_mm,
+        locked.lift_speed_mm_min,
+        locked.retract_speed_mm_min,
+    ]
+    .iter()
+    .any(Option::is_none);
+    if !waits && !moves && cautions::of_motion(slicing).is_empty() {
+        return;
+    }
+    section(ui, &tr!("print-motion-waits"), None, |ui| {
+        if moves {
+            describe(ui, &tr!("print-motion-help"));
+            motion(ui, &mut slicing.material, locked, limits);
+        }
+        for line in cautions::of_motion(slicing) {
+            hint(ui, &line);
+        }
+        if waits {
+            describe(ui, &tr!("print-waiting-help"));
+            waiting(ui, &mut slicing.material, locked, limits);
+        }
+    });
 }
 
 /// The way back to the printer's and resin's settings, once the panel holds others.
@@ -180,7 +197,7 @@ fn transition(ui: &mut egui::Ui, material: &mut MaterialProfile, limit: &Limit) 
         &mut transition,
         "",
         0.2,
-        0..=100,
+        ranges::BLOCK_LAYERS,
         None,
         Held::unexplained(limit),
     ) {
@@ -356,6 +373,28 @@ mod tests {
         );
         let ways = form.query_all_by_label("Open printer settings").count();
         assert_eq!(ways, 1, "two refusals, one way to the printer's settings");
+    }
+
+    #[test]
+    fn a_plate_that_never_lifts_is_said_under_its_motion() {
+        let mut form = form_for("elegoo-mars-3");
+        let said = "never lifts between the layers";
+        assert!(form.query_by_label_contains(said).is_none());
+
+        form.state_mut().slicing.material.lift_distance_mm = 0.0;
+        form.run_steps(2);
+        assert!(form.query_by_label_contains(said).is_some());
+    }
+
+    #[test]
+    fn an_exposure_the_file_rounds_is_said_under_it() {
+        let mut form = form_for("elegoo-mars-3");
+        let slicing = &mut form.state_mut().slicing;
+        slicing.format = core_pipeline::SlicedFormat::Cxline;
+        slicing.material.exposure_s = 2.34;
+        slicing.material.bottom_exposure_s = 30.0;
+        form.run_steps(2);
+        assert!(form.query_by_label_contains("2.34 s").is_some());
     }
 
     #[test]

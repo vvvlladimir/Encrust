@@ -17,7 +17,7 @@ pub use error::PipelineError;
 pub use fold::{Folded, Tolerance, fold_group};
 pub use format::{
     AnycubicFlavour, AnycubicVersion, CbddlpFlavour, CtbVersion, CxdlpVersion, PwszFlavour,
-    Sl1Flavour, SlicedFormat,
+    RoundedExposure, Sl1Flavour, SlicedFormat,
 };
 pub use new_file::{NewFile, replace_file, replace_with};
 pub use panel::{FileLayout, PanelOverrides, file_layout, raster_settings};

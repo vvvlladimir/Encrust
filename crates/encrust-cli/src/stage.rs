@@ -37,7 +37,7 @@ pub(crate) use finished::{
 pub use joint::{JointReport, PartsCutReport};
 pub(crate) use landing::room_of;
 pub(crate) use laying::placed_by_edits;
-pub(crate) use placed::{pick_and_keep_clear, shipped_printer, summary_of};
+pub(crate) use placed::{lift, pick_and_keep_clear, shipped_printer, summary_of};
 mod finished;
 mod given;
 mod landing;
@@ -364,7 +364,7 @@ pub fn plate_of(
     }
     let (staging, found) = laying::shaped(entries, (job, chosen), watch, asked.is_some())?;
     check_pieces(&staging, entries, (&job.model, arrange), asked.is_some())?;
-    refuse_past_any_stack(&staging, (job, chosen))?;
+    refuse_past_any_stack(&staging, job, chosen.material.layer_height_mm)?;
     watch.stop.check()?;
 
     let drift_mm = chosen.material.compensation.fit_drift_mm();
@@ -392,7 +392,7 @@ pub fn plate_of(
 
 /// Refuses, before anything is hollowed, a model no stack holds whichever way it is stood; one
 /// `--edits` still shapes is left to the cut.
-fn refuse_past_any_stack(staging: &Staging, (job, chosen): (&JobArgs, &Chosen)) -> Result<()> {
+fn refuse_past_any_stack(staging: &Staging, job: &JobArgs, layer_height_mm: f32) -> Result<()> {
     if job.profile.shapes_only || job.edits.edits.is_some() {
         return Ok(());
     }
@@ -401,7 +401,7 @@ fn refuse_past_any_stack(staging: &Staging, (job, chosen): (&JobArgs, &Chosen)) 
             continue;
         };
         let least_mm = (bounds.maxs - bounds.mins).min_element();
-        core_slicer::check_stack(chosen.material.layer_height_mm, least_mm)
+        core_slicer::check_stack(layer_height_mm, least_mm)
             .context("cannot work out the layers")?;
     }
     Ok(())
