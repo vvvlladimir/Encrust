@@ -34,6 +34,9 @@ pub struct SlicerApp {
     fingers: crate::touch::FingerSteps,
     /// The keys held for a finger on the last frame.
     holding: egui::Modifiers,
+    /// Files dropped on the window and not opened yet: a file dialog holds them back.
+    #[cfg(not(target_arch = "wasm32"))]
+    dropped: Vec<Handed>,
     /// What `encrust-mcp` hands the open window, while it listens.
     #[cfg(not(target_arch = "wasm32"))]
     link: Option<crate::link::Link>,
@@ -54,6 +57,8 @@ impl Default for SlicerApp {
             keys: Vec::new(),
             fingers: crate::touch::FingerSteps::default(),
             holding: egui::Modifiers::NONE,
+            #[cfg(not(target_arch = "wasm32"))]
+            dropped: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
             link: None,
         }
@@ -145,15 +150,12 @@ impl SlicerApp {
         }
     }
 
-    /// A file dropped on the window opens the way the dialog would open it: a mesh goes on
-    /// to the plate, and a sliced file goes under the layer slider. A browser drops bytes,
-    /// several at once for a model and its textures.
-    fn take_dropped_files(&mut self, ctx: &egui::Context) {
+    /// Notes the files dropped on the window this frame, which egui forgets by the next. A
+    /// browser drops bytes, several at once for a model and its textures.
+    fn note_dropped_files(&mut self, ctx: &egui::Context) {
         let dropped = ctx.input_mut(|input| std::mem::take(&mut input.raw.dropped_files));
         #[cfg(not(target_arch = "wasm32"))]
-        for file in dropped {
-            self.open_dropped(Handed::Path(file.path().to_path_buf()));
-        }
+        (self.dropped).extend((dropped.iter()).map(|file| Handed::Path(file.path().to_path_buf())));
         // A browser reads a dropped file by a promise, so it arrives on a later frame.
         #[cfg(target_arch = "wasm32")]
         crate::web::files::read_dropped(dropped);
@@ -168,7 +170,7 @@ impl SlicerApp {
         }
     }
 
-    /// What a browser's dialogs handed over since the last frame, each where it was asked
+    /// What a browser's or macOS's dialogs handed over since the last frame, each where it was asked
     /// for.
     fn take_arrived_files(&mut self) {
         for arrived in crate::files::arrived() {
@@ -372,14 +374,54 @@ pub fn open_by_what_it_is(window: &mut Window, file: Handed) {
     }
 }
 
+/// Whether a file dialog is open over the window; a browser's holds nothing back.
+fn under_a_dialog() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    let open = crate::dialogs::is_open();
+    #[cfg(target_arch = "wasm32")]
+    let open = false;
+    open
+}
+
 impl SlicerApp {
     /// Takes the files dropped on the window or handed to it, and notes those opened.
-    fn take_files(&mut self, ctx: &egui::Context) {
-        self.take_dropped_files(ctx);
+    fn take_files(&mut self) {
+        #[cfg(not(target_arch = "wasm32"))]
+        for file in std::mem::take(&mut self.dropped) {
+            self.open_dropped(file);
+        }
         self.take_arrived_files();
         for (path, parts) in self.doc.imports.take_opened() {
             self.machine.recent.note(&path, crate::updates::now_s());
             crate::recent::picture::keep(&self.machine.recent, &path, parts);
+        }
+    }
+
+    /// Takes in what files, jobs and agents have brought, and answers whether a job still runs.
+    /// Not under a file dialog: its answer is for the plate it was opened over.
+    fn take_in(&mut self, ctx: &egui::Context) -> bool {
+        self.note_dropped_files(ctx);
+        if under_a_dialog() {
+            return false;
+        }
+        self.take_files();
+        let working = self.poll_jobs(ctx);
+        self.poll_writes(ctx);
+        self.machine.agents.poll();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(mut link) = self.link.take() {
+            let linked = link.poll(&mut self.window());
+            self.link = Some(link);
+            return working | linked;
+        }
+        working
+    }
+
+    /// Ends the export and the project write that are done; a project written may let its plate go.
+    fn poll_writes(&mut self, ctx: &egui::Context) {
+        let exporting = self.machine.exporting.poll(&mut self.machine.status);
+        if exporting | project::writing::poll(ctx, &mut self.window()) {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
     }
 
@@ -462,7 +504,9 @@ impl SlicerApp {
             typing: ctx.memory(|memory| memory.focused().is_some()),
         };
         self.record(frame, ctx);
-        if growing || self.tools.drain.laying_plugs() || self.doc.drilling.is_running() {
+        let landing = growing || self.tools.drain.laying_plugs() || self.doc.drilling.is_running();
+        // Nothing lands under a file dialog, whose answer asks for the next frame itself.
+        if landing && !under_a_dialog() {
             ctx.request_repaint();
         }
     }
@@ -500,14 +544,7 @@ impl eframe::App for SlicerApp {
         crate::app_menu::follow(ui.ctx(), &mut self.machine);
         #[cfg(not(target_os = "macos"))]
         let _ = frame;
-        self.take_files(ui.ctx());
-        let mut working = self.poll_jobs(ui.ctx());
-        self.machine.agents.poll();
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(mut link) = self.link.take() {
-            working |= link.poll(&mut self.window());
-            self.link = Some(link);
-        }
+        let working = self.take_in(ui.ctx());
         self.forget_what_an_old_check_found();
         self.let_go_of_other_tools();
         if working | self.run_the_cut_up(ui.ctx()) {
@@ -522,11 +559,6 @@ impl eframe::App for SlicerApp {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
         self.hand_written_file_to_the_network();
-        let exporting = self.machine.exporting.poll(&mut self.machine.status);
-        if exporting | project::writing::poll(ui.ctx(), &mut self.window()) {
-            ui.ctx()
-                .request_repaint_after(std::time::Duration::from_millis(100));
-        }
         self.refresh_preview();
         if let Some(wait) = self.check_in_background(web_time::Instant::now()) {
             ui.ctx().request_repaint_after(wait);
@@ -539,6 +571,8 @@ impl eframe::App for SlicerApp {
         project::guard_close(ui, &mut self.window());
         crate::profiles::follow_plate(&mut self.window());
         self.window().show(ui);
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::dialogs::take(&mut self.window(), ui.ctx());
         self.finish_frame(ui.ctx());
         self.view.ui_ms = started.elapsed().as_secs_f32() * 1000.0;
     }

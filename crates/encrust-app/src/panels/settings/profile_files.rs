@@ -8,11 +8,10 @@ use crate::i18n::tr;
 use crate::panels::Window;
 use crate::settings::{Node, Tab};
 use crate::state::Machine;
-use crate::status::Status;
 use crate::ui::window_frame::Pane;
 
-/// Asks for a profile's file and takes it in. A browser answers on a later frame, through
-/// [`import_profile`].
+/// Asks for a profile's file and takes it in. A browser and macOS answer on a later
+/// frame, through [`import_profile`].
 pub(in crate::panels) fn ask_for_profile(window: &mut Window, kind: Kind) {
     if let Some(file) = files::pick(Wanted::Profile(kind)) {
         import_profile(window, kind, &file);
@@ -92,14 +91,7 @@ pub(in crate::panels) fn export_profile(machine: &mut Machine, kind: Kind, id: &
 /// Writes `text`, the profile of `kind` under `id`, out to a file the user names.
 pub(in crate::panels) fn export_text(machine: &mut Machine, kind: Kind, id: &str, text: &str) {
     let name = crate::exchange::file_name(id);
-    match files::save_text(&name, Wanted::Profile(kind), text) {
-        Ok(Some(path)) => {
-            machine.status =
-                Status::Info(tr!("status-exported", path = path.display().to_string()));
-        }
-        Ok(None) => {}
-        Err(error) => machine.status = Status::failed(&error),
-    }
+    files::save_text(machine, &name, Wanted::Profile(kind), text);
 }
 
 /// Throws away a support profile or a tool's preset, and leaves nothing of it open.

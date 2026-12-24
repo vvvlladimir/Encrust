@@ -315,7 +315,7 @@ them (ADR 0182).
 main.rs      the one argument, the logger, and a call into the library
 lib.rs       the modules, `run` — window options and the model to open on startup — and
              `run_web`, the same on a canvas
-files.rs     Handed: a file the user gave, a path or its bytes; the dialogs that ask for one
+files.rs     Handed: a file the user gave, a path or its bytes; dialogs.rs asks for one
 app.rs       SlicerApp: mode, tool, and the four groups of state.rs
 state.rs     Doc, View, Tools, Machine: the window state in the groups it travels in
 tool_settings.rs
