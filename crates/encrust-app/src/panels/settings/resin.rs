@@ -355,9 +355,9 @@ mod tests {
     /// ellipsis under the tick.
     #[test]
     fn a_chosen_unit_and_currency_are_whole_in_their_lists() {
-        for name in ["kg", "€"] {
+        for (name, currency) in [("kg", "€"), ("€", "€"), ("Kč", "Kč")] {
             let details = ResinDetails {
-                currency: "€".to_owned(),
+                currency: currency.to_owned(),
                 ..ResinDetails::default()
             };
             let mut harness = Harness::builder().build_ui_state(
