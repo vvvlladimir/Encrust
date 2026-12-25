@@ -23,7 +23,10 @@ pub fn run(initial_model: Option<&std::path::Path>) -> anyhow::Result<()> {
         options,
         Box::new(move |cc| {
             #[cfg(target_os = "macos")]
-            crate::system_open::wake(&cc.egui_ctx);
+            {
+                crate::system_open::wake(&cc.egui_ctx);
+                crate::quit::listen();
+            }
             Ok(Box::new(SlicerApp::new(cc, initial_model)))
         }),
     )
