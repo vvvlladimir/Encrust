@@ -30,7 +30,7 @@ fn painted_at(step: PartsStep) -> Parts {
     let object = held.doc.scene.get(id).expect("the body is on the plate");
     cut.parts.start_painting(object, cut.state.precision);
     while cut.poll(&mut held.doc.scene, &mut Status::default()) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     held
 }
@@ -179,7 +179,7 @@ fn a_cut_its_joint_leaves_plain_is_drawn_as_any_and_gone_to_from_its_notice() {
     // A 2 mm neck takes no magnet.
     cut.state.joints.kind = Some(core_joint::JointKind::Magnets);
     while cut.poll(&mut held.doc.scene, &mut Status::default()) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let plain: Vec<usize> = (cut.parts.fits().enumerate())
         .filter_map(|(index, read)| read.is_plain().then_some(index))

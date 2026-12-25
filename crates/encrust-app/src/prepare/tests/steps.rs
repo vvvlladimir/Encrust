@@ -128,7 +128,7 @@ fn a_retry_supports_the_islands_again_at_most_max_times() {
     let mut most = 0;
     while bench.frame() || bench.doc.drilling.is_running() || bench.doc.surfaces.is_running() {
         most = most.max(bench.tools.prepare.attempt().unwrap_or(0));
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert_eq!(most, 2, "measured again after each of the two supportings");
     let said = Status::Info(tr!("prepare-done", count = 2));

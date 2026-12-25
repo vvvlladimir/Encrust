@@ -22,7 +22,7 @@ fn supported_cube() -> Scene {
 
 fn settle(growth: &mut SupportGrowth, scene: &mut Scene) {
     while growth.poll(scene, &mut Status::Idle) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 
@@ -152,7 +152,7 @@ fn a_failed_growth_is_reported_and_not_tried_again_until_the_supports_change() {
     });
     let mut status = Status::Idle;
     while growth.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(status.is_error(), "the failure is told: {status:?}");
 
@@ -188,7 +188,7 @@ fn a_model_failing_at_one_place_after_another_keeps_only_its_last_failure() {
             job: Worker::spawn(|_, _| Err(Some("out of memory".to_owned())), || Err(None)),
         });
         while growth.poll(&mut scene, &mut Status::Idle) {
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
     }
     assert_eq!(growth.failed.len(), 1, "a drag does not pile failures up");

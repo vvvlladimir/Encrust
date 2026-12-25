@@ -23,7 +23,7 @@ fn a_repaired_model_comes_back_closed() {
         if let Some(outcome) = job.poll() {
             break outcome;
         }
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     };
 
     let RepairOutcome::Done(repaired) = outcome else {
@@ -56,7 +56,7 @@ fn turn_faces_turns_a_face_wound_the_wrong_way_and_adds_none() {
         if let Some(outcome) = job.poll() {
             break outcome;
         }
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     };
 
     let RepairOutcome::Done(repaired) = outcome else {
