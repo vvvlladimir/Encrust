@@ -178,7 +178,7 @@ impl Measured {
     /// Says, before the first layer, that `gap_layers` more would fit under it. Past the bottom
     /// block nothing cures through to the plate, so the stack starts in mid-air.
     pub fn starts_over(&mut self, gap_layers: usize) {
-        self.raised = gap_layers >= self.held.max(1);
+        self.raised = starts_in_mid_air(self.held, gap_layers);
         self.held = self.held.saturating_sub(gap_layers);
     }
 
@@ -517,6 +517,12 @@ impl Measured {
             id: self.necks,
         }
     }
+}
+
+/// Whether a stack with room for `gap_layers` under it starts past a bottom block of
+/// `held_layers`, so that the plate holds none of it.
+pub fn starts_in_mid_air(held_layers: usize, gap_layers: usize) -> bool {
+    gap_layers >= held_layers.max(1)
 }
 
 /// How bad a risk is against others of its kind.
