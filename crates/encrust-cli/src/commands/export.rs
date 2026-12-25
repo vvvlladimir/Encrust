@@ -41,13 +41,14 @@ impl ExportCommand {
                 self.output.display()
             );
         };
-        self.plate.refuse_writing_over(&self.output)?;
+        self.plate.refuse_writing_over(&self.output, &self.job)?;
         let watch = global.watch(stop);
         let plate = &self.plate;
         warn_of_unexposed(&self.job, "export writes the models");
         let job = self.job.shaping_only();
         let staged = stage::stage(&plate.inputs, plate.arrange, plate.plate, &job, &watch)?;
         if self.job.strict && !staged.parts.iter().all(stage::Part::is_clean) {
+            watch.held.settle(true)?;
             Report::default().print(global)?;
             return Ok(Exit::Unclean);
         }
@@ -73,6 +74,7 @@ impl ExportCommand {
             stop.check()?;
         }
         written.with_context(|| format!("cannot write {}", self.output.display()))?;
+        watch.held.settle(false)?;
         let report = Report::of(&self.output, &names, &exported);
         report.print(global)?;
         Ok(Exit::Success)

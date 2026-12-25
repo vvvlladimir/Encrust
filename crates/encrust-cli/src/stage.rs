@@ -269,7 +269,7 @@ pub fn stage(
                 }
             }
             let opened = on_project::named_on_plate(opened, plate_index, job)?;
-            let (project, seed) = job.edits.applied(opened, &mut told.cuts, watch.stop)?;
+            let (project, seed) = job.edits.applied(opened, &mut told.cuts, watch)?;
             let mut staged = project::stage_checked(path, (&project, &seed), plate, job, watch)?;
             told.give(&mut staged.parts);
             say_dropped(
@@ -289,7 +289,7 @@ pub fn stage(
             let laid = project::laid_together(paths, arrange.then_some(job), watch.stop)?;
             let laid = project::updated((laid, None), job)?;
             let mut cuts = CutReports::default();
-            let (project, seed) = job.edits.applied(laid, &mut cuts, watch.stop)?;
+            let (project, seed) = job.edits.applied(laid, &mut cuts, watch)?;
             let mut staged =
                 project::stage_checked(&paths[0], (&project, &seed), None, job, watch)?;
             cuts.give(&mut staged.parts);

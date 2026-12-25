@@ -8,7 +8,7 @@ use crate::args::JobArgs;
 use crate::batch::{ModelReport, PlateReport};
 use crate::commands::GlobalArgs;
 use crate::exit::{Exit, Stop};
-use crate::outputs::FilesRead;
+use crate::outputs::{FilesRead, refuse_twice};
 use crate::pipeline::{Outcome, Watch, slice_staged};
 use crate::sliced_file::refuse_unknown_container;
 use crate::stage::Staged;
@@ -81,12 +81,17 @@ impl PlateArgs {
                 dir.display()
             );
         }
-        (job.model.parts_loops_out.iter()).try_for_each(|loops| self.refuse_writing_over(loops))
+        (job.model.parts_loops_out.iter()).try_for_each(|loops| self.refuse_read(loops))
     }
 
-    /// Refuses `output` where it is one of the files the plate is read from, or a project: what a
-    /// run makes of a model never takes the model's place.
-    pub fn refuse_writing_over(&self, output: &Path) -> Result<()> {
+    /// Refuses `output` where it is one of the files the plate is read from, a project, or the
+    /// file `job` writes its loops to: what a run makes of a model never takes the model's place.
+    pub fn refuse_writing_over(&self, output: &Path, job: &JobArgs) -> Result<()> {
+        refuse_twice(output, job.model.parts_loops_out.as_ref())?;
+        self.refuse_read(output)
+    }
+
+    fn refuse_read(&self, output: &Path) -> Result<()> {
         let mut read = self.inputs.clone();
         for file in &self.inputs {
             if stage::describes_a_plate(file) && !stage::describes_a_project(file) {
@@ -113,7 +118,7 @@ impl SliceCommand {
             return self.run_every_plate(global, stop);
         }
         if let Some(output) = &self.output {
-            self.plate.refuse_writing_over(output)?;
+            self.plate.refuse_writing_over(output, &self.job)?;
         }
         let (report, clean) = self.slice_inputs(global, stop)?;
         if let Some(report) = report {
@@ -125,8 +130,9 @@ impl SliceCommand {
     /// Each plate holding a model into its own file, one JSON document over them all.
     fn run_every_plate(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         let path = &self.plate.inputs[0];
+        let watch = global.watch(stop);
         let project =
-            project::every_plate(&self.plate.inputs, (&self.job, self.plate.arrange), stop)?;
+            project::every_plate(&self.plate.inputs, (&self.job, self.plate.arrange), &watch)?;
         let mut plates = project::printable_plates(&project.manifest);
         plates.retain(|(plate, _)| !self.skip_plates.contains(&(plate + 1)));
         if plates.is_empty() {
@@ -138,7 +144,7 @@ impl SliceCommand {
         let output = self.output.clone().unwrap_or_else(|| PathBuf::from(OUT));
         let outputs = core_engine::plate_outputs(&output, &files);
         for (_, output) in &outputs {
-            self.plate.refuse_writing_over(output)?;
+            self.plate.refuse_writing_over(output, &self.job)?;
         }
         let to = self.destinations(&project.manifest, &plates)?;
         let mut unsent = Vec::new();
@@ -157,6 +163,9 @@ impl SliceCommand {
                 }
             }
             reports.extend(report);
+        }
+        if unsent.is_empty() {
+            watch.held.settle(self.job.strict && !clean)?;
         }
         if global.json {
             json::print(&serde_json::json!({ "plates": reports }))?;
@@ -243,10 +252,12 @@ impl SliceCommand {
         let plate = &self.plate;
         let mut staged =
             stage::stage(&plate.inputs, plate.arrange, plate.plate, &self.job, &watch)?;
-        match output {
-            Some(output) => self.finish(&mut staged, &output, global, &watch, started),
-            None => self.saved(&mut staged, global, started),
-        }
+        let Some(output) = output else {
+            let (report, clean) = self.saved(&mut staged, global, started)?;
+            watch.held.settle(self.job.strict && !clean)?;
+            return Ok((report, clean));
+        };
+        self.finish(&mut staged, &output, global, &watch, started)
     }
 
     /// Where the final plate goes: `-o`, else `out`, or nowhere for a recipe that saves it.

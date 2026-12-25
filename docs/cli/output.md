@@ -72,7 +72,9 @@ A file is written beside the one it is for, as `encrust-*.part`, and takes its n
 whole: a run that fails, is stopped, or ends in code 3 under `--strict` leaves what stood
 there as it was. So is
 every other file a run writes, a model, a picture, a recipe or a profile put out by `-o`; a hard link of the old
-file keeps what it held. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files
+file keeps what it held. What `--project-out`, `--recipe-out` and `--parts-loops-out` write takes
+its place last, once the whole run has ended well, or in a `batch` once its model has; none of
+them shares a file with another output. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files
 are; anything else in it stays. No output takes the place of a model, a plate file or a
 sliced file its run reads, but for a `convert` into the file itself, nor of an `.encrust`, which
 only `--project-out` writes, and it writes nothing else. A link is judged by the file it leads to
