@@ -64,7 +64,7 @@ pub fn answer(ctx: &egui::Context, window: &mut Window) {
         return;
     };
     let app = NSApplication::sharedApplication(mtm);
-    let held = crate::project::hold_open(window);
+    let held = holds_a_quit(ctx, window);
     if held {
         // egui's own Focus does nothing for a window still hidden or minimised.
         app.unhide(None);
@@ -75,12 +75,28 @@ pub fn answer(ctx: &egui::Context, window: &mut Window) {
     app.replyToApplicationShouldTerminate(!held);
 }
 
+/// Whether unsaved work calls a quit off. A hidden window takes in no write that ended, so one
+/// is taken in here first; not under a file dialog, whose answer is for the plate as it stands.
+fn holds_a_quit(ctx: &egui::Context, window: &mut Window) -> bool {
+    if !crate::dialogs::is_open() {
+        crate::project::writing::poll(ctx, window);
+    }
+    crate::project::hold_open(window)
+}
+
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
+    use core_geometry::Vec3;
     use objc2::msg_send;
     use objc2_foundation::NSObject;
 
     use super::*;
+    use crate::panels::fixtures::Parts;
+    use crate::scene::fixtures::scene_of_boxes;
+    use crate::state::Doc;
+    use crate::workspace::Tool;
 
     #[test]
     fn a_delegate_without_an_answer_has_the_quit_wait_for_a_frame() {
@@ -100,5 +116,25 @@ mod tests {
         crate::system_open::wake(&egui::Context::default());
         assert_eq!(quit(), NSApplicationTerminateReply::TerminateLater);
         assert!(ASKED.take(), "the next frame answers");
+    }
+
+    /// BUG: a project saved just before its window was covered called off a log-out hours later.
+    #[test]
+    fn a_project_written_under_a_hidden_window_does_not_hold_a_quit() {
+        let path =
+            std::env::temp_dir().join(format!("encrust-quit-{}.encrust", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let mut parts = Parts::of(Doc::default(), Tool::Supports);
+        let mut window = parts.window();
+        window.doc.scene = scene_of_boxes(&[(Vec3::ZERO, Vec3::ONE)]);
+        window.doc.project.path = Some(path.clone());
+        crate::project::save_open(&mut window);
+        // Nothing but the quit itself looks at the write, as under a hidden window.
+        let let_go = (0..1000).any(|_| {
+            std::thread::sleep(Duration::from_millis(10));
+            !holds_a_quit(&egui::Context::default(), &mut window)
+        });
+        let _ = std::fs::remove_file(path);
+        assert!(let_go, "a one-box project is on disk well within 10 s");
     }
 }
