@@ -70,7 +70,7 @@ that bind it are in `.claude/rules/architecture.md`.
 | Crate | Owns |
 |---|---|
 | `core-geometry` | Geometry every crate shares: `Mesh`, `Aabb`, `Transform`, `Bvh` and its queries, `Region`, `Adjacency`, `FastMap`/`FastSet`; repair (`weld`, `diagnose`, `orient_outward`, `fill_holes`, `mend`), cuts and splits, `surface_path`, `convex_hull`, and the primitives tests build from (`cuboid`, `ball`, `cylinder`, …). Its `lib.rs` re-exports are the catalogue |
-| `core-mesh-io` | Model files read: `MeshLoader` over a path or a `ModelFile` into `Loaded`, by `StlLoader`, `ObjLoader` and `ThreeMfLoader`, with their textures, and `decode_picture`; and written: `write_mesh`, `mesh_bytes` of `ExportPart`s as a 3MF or an STL by `MeshFormat` (ADR 0484) |
+| `core-mesh-io` | Model files read: `MeshLoader` over a path or a `ModelFile` into `Loaded`, by `StlLoader`, `ObjLoader` and `ThreeMfLoader`, with their textures, and `decode_picture`; and written: `write_mesh`, `write_mesh_until`, `mesh_bytes` of `ExportPart`s as a 3MF or an STL by `MeshFormat` (ADR 0484) |
 | `core-slicer` | A mesh cut into layers: `SliceSettings`, `LayerPlan` and `adaptive_plan`, `SliceEngine`/`PlaneSliceEngine` into `Sliced` `Layer`s of `Contour`s, `Windows` sampling a layer, `offset_contours` |
 | `core-raster` | Contours into pixels: `Rasterizer`/`ScanlineRasterizer` into `LayerRuns` and `LayerMask`, `RasterSettings`, the anti-aliased `Grey`, `downsample`, and `rings_of`, a mask traced back into rings |
 | `core-analysis` | What a layer cures and what it risks: `cure` into `Cured` `Piece`s, `pull_n`, `Measured` with its `Risk`s — islands, levers, peels, suction cups, thin pieces — `holds_for_lever` and `TipLoads`, what each tip carries on the spring its tree makes (ADR 0163, 0281, 0455) |

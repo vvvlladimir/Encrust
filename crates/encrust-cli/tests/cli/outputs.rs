@@ -229,24 +229,19 @@ fn holds_a_part(folder: &Path) -> bool {
         .any(|entry| entry.path().extension().is_some_and(|it| it == "part"))
 }
 
+/// Runs `args` with SIGTERM sent once a file is being written in `folder`, which is left empty.
 #[cfg(unix)]
-#[test]
-fn a_run_told_to_terminate_takes_back_what_it_was_writing() {
+fn terminated_while_writing(args: &[&str], folder: &Path) {
     use std::process::{Command, Stdio};
 
-    let model = write_box_stl("outputs-terminated", 60.0, 12, 0);
-    let folder = output_dir("outputs-terminated");
-    fs::create_dir_all(&folder).expect("a writable temp");
-    let (out, resin) = (folder.join("a.goo"), test_resin());
+    fs::create_dir_all(folder).expect("a writable temp");
     let mut run = Command::new(env!("CARGO_BIN_EXE_encrust"))
-        .args(["slice", text(&model), "-o", text(&out), "--center"])
-        .args(["--printer", "elegoo-saturn-4-ultra", "-m", text(&resin)])
-        .args(["--layer-height", "0.02"])
+        .args(args)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .expect("the encrust binary runs");
-    while !holds_a_part(&folder) {
+    while !holds_a_part(folder) {
         let ended = run.try_wait().expect("the run is ours");
         assert_eq!(ended, None, "the run ended before it wrote a file");
         std::thread::sleep(std::time::Duration::from_millis(1));
@@ -257,6 +252,50 @@ fn a_run_told_to_terminate_takes_back_what_it_was_writing() {
 
     let ended = run.wait().expect("the run is ours");
     assert_eq!(ended.code(), Some(130), "as Ctrl-C ends it: {ended}");
-    let left = fs::read_dir(&folder).expect("the folder is there").count();
+    let left = fs::read_dir(folder).expect("the folder is there").count();
     assert_eq!(left, 0, "neither the file nor a part of it");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_run_told_to_terminate_takes_back_what_it_was_writing() {
+    let model = write_box_stl("outputs-terminated", 60.0, 12, 0);
+    let folder = output_dir("outputs-terminated");
+    let (out, resin) = (folder.join("a.goo"), test_resin());
+    let args = ["slice", text(&model), "-o", text(&out), "--center"];
+    let machine = ["--printer", "elegoo-saturn-4-ultra", "-m", text(&resin)];
+    let cut = ["--layer-height", "0.02"];
+    terminated_while_writing(&[&args[..], &machine, &cut].concat(), &folder);
+}
+
+/// A binary STL of a flat sheet, two triangles to each of `side` by `side` cells.
+#[cfg(unix)]
+fn write_sheet_stl(name: &str, side: u16) -> std::path::PathBuf {
+    let count = u32::from(side) * u32::from(side) * 2;
+    let mut bytes = vec![0; 80];
+    bytes.extend(count.to_le_bytes());
+    for (x, y) in (0..side).flat_map(|x| (0..side).map(move |y| (x, y))) {
+        for corners in [[(0, 0), (1, 0), (1, 1)], [(0, 0), (1, 1), (0, 1)]] {
+            bytes.extend([0; 12]);
+            for (right, up) in corners {
+                let at = [f32::from(x + right) * 0.1, f32::from(y + up) * 0.1, 1.0];
+                bytes.extend(at.into_iter().flat_map(f32::to_le_bytes));
+            }
+            bytes.extend([0; 2]);
+        }
+    }
+    let path = output_file(&format!("{name}.stl"));
+    fs::write(&path, bytes).expect("a writable temp");
+    path
+}
+
+#[cfg(unix)]
+#[test]
+fn an_export_told_to_terminate_writes_no_model() {
+    let model = write_sheet_stl("outputs-export-terminated-in", 600);
+    for name in ["a.3mf", "a.stl"] {
+        let folder = output_dir(&format!("outputs-export-terminated-{}", &name[2..]));
+        let out = folder.join(name);
+        terminated_while_writing(&["export", text(&model), "-o", text(&out)], &folder);
+    }
 }

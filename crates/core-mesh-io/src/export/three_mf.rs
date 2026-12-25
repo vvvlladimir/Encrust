@@ -6,7 +6,7 @@ use zip::CompressionMethod;
 use zip::result::ZipResult;
 use zip::write::{SimpleFileOptions, ZipWriter};
 
-use super::{ExportPart, write_failed};
+use super::{ExportPart, Stoppable, write_failed};
 use crate::MeshIoError;
 
 const CONTENT_TYPES: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -32,14 +32,22 @@ const MIN_TRIANGLES: usize = 4;
 /// an `f32` printed without exponent runs to 48 characters, three of them in a vertex.
 const MOST_BYTES_PER_ELEMENT: u64 = 170;
 
-pub(super) fn write(parts: &[ExportPart<'_>], sink: impl Write + Seek) -> Result<(), MeshIoError> {
-    package(parts, sink).map_err(|error| match error {
+pub(super) fn write(
+    parts: &[ExportPart<'_>],
+    sink: impl Write + Seek,
+    stopped: &dyn Fn() -> bool,
+) -> Result<(), MeshIoError> {
+    package(parts, sink, stopped).map_err(|error| match error {
         zip::result::ZipError::Io(source) => write_failed(source),
         other => write_failed(std::io::Error::other(other)),
     })
 }
 
-fn package(parts: &[ExportPart<'_>], sink: impl Write + Seek) -> ZipResult<()> {
+fn package(
+    parts: &[ExportPart<'_>],
+    sink: impl Write + Seek,
+    stopped: &dyn Fn() -> bool,
+) -> ZipResult<()> {
     let elements: usize = (parts.iter().flat_map(ExportPart::meshes))
         .map(|mesh| mesh.vertices.len() + mesh.faces.len())
         .sum();
@@ -51,7 +59,8 @@ fn package(parts: &[ExportPart<'_>], sink: impl Write + Seek) -> ZipResult<()> {
     zip.write_all(RELATIONSHIPS.as_bytes())?;
     let large = elements as u64 * MOST_BYTES_PER_ELEMENT >= u64::from(u32::MAX);
     zip.start_file("3D/3dmodel.model", deflated.large_file(large))?;
-    let mut out = BufWriter::new(&mut zip);
+    let sink = &mut zip;
+    let mut out = BufWriter::new(Stoppable { sink, stopped });
     model(parts, &mut out)?;
     out.flush()?;
     drop(out);
