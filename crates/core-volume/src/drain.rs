@@ -28,6 +28,10 @@ const RIM_SAMPLES: usize = 12;
 /// is enough to clear it and too little to show on the model.
 pub const MOUTH_LIFT_MM: Scalar = 0.05;
 
+/// How far past its sides a polygon hole still holds a point, as a share of their distance:
+/// a click on its wall lands on them only to within `f32` rounding.
+const WALL_SLACK: Scalar = 0.01;
+
 /// How many times a cut is laid over itself. Its winding has to outweigh every body that
 /// can stand where it lands — a shell, the lattice bonded into it, three struts meeting at
 /// a corner, a support's tip — or what they add up to is left in the hole; see ADR 0188.
@@ -184,13 +188,22 @@ impl DrainHole {
             .any(|old| old.holds(self.at) && old.holds(tip) && self.diameter_mm <= old.diameter_mm)
     }
 
-    /// Whether `point` is inside the tube it cuts, in the model's own space.
+    /// Whether `point` is inside the tube it cuts or on its wall, in the model's own space.
     pub(crate) fn holds(&self, point: Vec3) -> bool {
         let axis = self.axis.normalize_or_zero();
         let along = (point - self.at).dot(axis);
         let radius = self.diameter_mm / 2.0;
-        (-radius..=self.depth_mm).contains(&along)
-            && (point - self.at - axis * along).length() <= radius
+        let across = point - self.at - axis * along;
+        let inside = match self.corner() {
+            Some((corner, sides)) => {
+                let (sin, cos) = (std::f32::consts::PI / sides as Scalar).sin_cos();
+                let side = corner * cos + axis.cross(corner) * sin;
+                let reach = radius * cos * (1.0 + WALL_SLACK);
+                around(axis, side, sides).all(|side| across.dot(side) <= reach)
+            }
+            None => across.length() <= radius,
+        };
+        (-radius..=self.depth_mm).contains(&along) && inside
     }
 
     /// The unit offset from the axis to the outline's first corner, in the model's own
