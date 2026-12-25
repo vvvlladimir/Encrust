@@ -546,8 +546,6 @@ impl eframe::App for SlicerApp {
         if !ui.input(|input| input.viewport().fullscreen.unwrap_or(false)) {
             crate::traffic_lights::centre(frame, crate::ui::theme::TOP_BAR_H);
         }
-        #[cfg(target_os = "macos")]
-        crate::app_menu::follow(ui.ctx(), &mut self.machine);
         #[cfg(not(target_os = "macos"))]
         let _ = frame;
         let working = self.take_in(ui.ctx());
@@ -572,6 +570,8 @@ impl eframe::App for SlicerApp {
         self.carry_height();
         self.refresh_supports(ui.ctx().input(|input| input.pointer.any_down()));
         self.take_shortcuts();
+        #[cfg(target_os = "macos")]
+        crate::app_menu::answer(ui.ctx(), &mut self.window());
         crate::autosave::tick(&mut self.window(), ui.ctx());
 
         project::guard_close(ui, &mut self.window());
@@ -580,6 +580,8 @@ impl eframe::App for SlicerApp {
         #[cfg(not(target_arch = "wasm32"))]
         crate::dialogs::take(&mut self.window(), ui.ctx());
         self.finish_frame(ui.ctx());
+        #[cfg(target_os = "macos")]
+        crate::app_menu::follow(ui.ctx(), &self.window());
         self.view.ui_ms = started.elapsed().as_secs_f32() * 1000.0;
     }
 

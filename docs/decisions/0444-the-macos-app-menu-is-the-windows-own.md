@@ -1,6 +1,6 @@
 # 0444. Build the macOS application menu in the window, and date About by the binary
 
-- **Status:** Accepted
+- **Status:** Accepted; Settings without keys and AppKit's Quit are superseded by 0522
 - **Date:** 2026-11-12
 
 ## Context
