@@ -189,8 +189,16 @@ impl DrainHole {
         let axis = self.axis.normalize_or_zero();
         let along = (point - self.at).dot(axis);
         let radius = self.diameter_mm / 2.0;
-        (-radius..=self.depth_mm).contains(&along)
-            && (point - self.at - axis * along).length() <= radius
+        let across = point - self.at - axis * along;
+        let inside = match self.corner() {
+            Some((corner, sides)) => {
+                let (sin, cos) = (std::f32::consts::PI / sides as Scalar).sin_cos();
+                let side = corner * cos + axis.cross(corner) * sin;
+                around(axis, side, sides).all(|side| across.dot(side) <= radius * cos)
+            }
+            None => across.length() <= radius,
+        };
+        (-radius..=self.depth_mm).contains(&along) && inside
     }
 
     /// The unit offset from the axis to the outline's first corner, in the model's own

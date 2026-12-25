@@ -381,3 +381,18 @@ fn a_hole_drills_out_the_surface_inside_its_mouth_and_a_raft_hole_none() {
     };
     assert!(!drilled_out(&[raft], Vec3::ZERO));
 }
+
+#[test]
+fn a_square_hole_takes_away_nothing_beside_its_sides() {
+    let square = DrainHole {
+        shape: HoleShape::Polygon { sides: 4 },
+        turn_deg: 20.0,
+        ..hole()
+    };
+    let (corner, _) = square.corner().expect("a square has corners");
+    let side = (corner + square.axis.cross(corner)).normalize();
+    // Corners on a 1 mm radius put the sides 0.707 mm off the axis.
+    assert!(drilled_out(&[square], corner * 0.95));
+    assert!(drilled_out(&[square], side * 0.65));
+    assert!(!drilled_out(&[square], side * 0.75));
+}
