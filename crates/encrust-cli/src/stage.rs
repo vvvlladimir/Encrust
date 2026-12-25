@@ -269,7 +269,7 @@ pub fn stage(
                 }
             }
             let opened = on_project::named_on_plate(opened, plate_index, job)?;
-            let (project, seed) = job.edits.applied(opened, &mut told.cuts)?;
+            let (project, seed) = job.edits.applied(opened, &mut told.cuts, watch.stop)?;
             let mut staged = project::stage_checked(path, (&project, &seed), plate, job, watch)?;
             told.give(&mut staged.parts);
             say_dropped(
@@ -286,10 +286,10 @@ pub fn stage(
                      plate; lay the projects together and save it first"
                 );
             }
-            let laid = project::laid_together(paths, arrange.then_some(job))?;
+            let laid = project::laid_together(paths, arrange.then_some(job), watch.stop)?;
             let laid = project::updated((laid, None), job)?;
             let mut cuts = CutReports::default();
-            let (project, seed) = job.edits.applied(laid, &mut cuts)?;
+            let (project, seed) = job.edits.applied(laid, &mut cuts, watch.stop)?;
             let mut staged =
                 project::stage_checked(&paths[0], (&project, &seed), None, job, watch)?;
             cuts.give(&mut staged.parts);
@@ -467,7 +467,7 @@ fn laid_by_recipe(
     }
     let reported = (left.found, left.finished);
     let out = ctx.job.edits.project_out.as_deref();
-    let mut laid = staging.laid(reported, (entries, out), printer, ctx.watch.talk)?;
+    let mut laid = staging.laid(reported, (entries, out), printer, ctx.watch)?;
     let mut said = left.said;
     for (part, &entry) in laid.parts.iter_mut().zip(&laid.part_entries) {
         if let Some((prepared, run)) = said.get_mut(entry).and_then(Option::take) {

@@ -130,7 +130,8 @@ impl SliceCommand {
     /// Each plate holding a model into its own file, one JSON document over them all.
     fn run_every_plate(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         let path = &self.plate.inputs[0];
-        let project = project::every_plate(&self.plate.inputs, (&self.job, self.plate.arrange))?;
+        let project =
+            project::every_plate(&self.plate.inputs, (&self.job, self.plate.arrange), stop)?;
         let mut plates = project::printable_plates(&project.manifest);
         plates.retain(|(plate, _)| !self.skip_plates.contains(&(plate + 1)));
         if plates.is_empty() {

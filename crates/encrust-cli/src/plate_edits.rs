@@ -8,11 +8,12 @@ use anyhow::{Context, Result, bail};
 use clap::builder::{PathBufValueParser, TypedValueParser};
 use core_document::{Document, ImportedModel, apply};
 use core_edit::Edit;
-use core_engine::project::{EXTENSION, Project, Summary, save};
+use core_engine::project::{EXTENSION, Project, ProjectError, Summary, save_until};
 use core_geometry::{Mesh, Orientation, diagnose};
 use core_volume::Cancel;
 use serde_json::Value;
 
+use crate::exit::{Cancelled, Stop};
 use crate::numbers::check_finite;
 use crate::report::ImportReport;
 use crate::stage::{CutReports, Seed};
@@ -51,12 +52,14 @@ impl EditArgs {
     }
 
     /// `project` with `--edits` carried out on it, written to `--project-out` where asked; what
-    /// each cut came to is noted in `cuts`.
+    /// each cut came to is noted in `cuts`. Nothing is written once `stop` is asked.
     pub(crate) fn applied(
         &self,
         (project, mut seed): (Project, Seed),
         cuts: &mut CutReports,
+        stop: &Stop,
     ) -> Result<(Project, Seed)> {
+        let asked = || stop.requested();
         let mut document = Document::from_project(project);
         document.keep_poses_in(crate::kept_poses::folder());
         each_edit(&self.listed()?, |edit| {
@@ -69,8 +72,11 @@ impl EditArgs {
                 document = edited.document;
             } else {
                 let stage = crate::spent::edit_stage(edit);
-                let applied =
-                    crate::spent::timed(&stage, || apply(&mut document, edit, Cancel::never()))?;
+                let applied = crate::spent::timed(&stage, || {
+                    apply(&mut document, edit, Cancel::when(&asked))
+                });
+                stop.check()?;
+                let applied = applied?;
                 cuts.note(&applied);
                 if let Some((steps, key)) = &next {
                     let edited = Edited {
@@ -88,7 +94,7 @@ impl EditArgs {
         let kept = written.map(|_| document.clone());
         let project = document.into_project();
         if let Some(path) = &self.project_out {
-            write_project(path, &project)?;
+            write_project(path, &project, stop)?;
         }
         if let (Some((path, (steps, key))), Some(document)) = (written, kept) {
             steps.wrote(path, *key, document);
@@ -183,10 +189,17 @@ pub(crate) fn each_edit(
     Ok(())
 }
 
-/// Writes `project` to `path`, as `--project-out` asks.
-pub(crate) fn write_project(path: &Path, project: &Project) -> Result<()> {
-    crate::spent::timed("project:write", || save(path, project))
-        .with_context(|| format!("cannot write the project {}", path.display()))
+/// Writes `project` to `path`, as `--project-out` asks, unless `stop` is asked first.
+pub(crate) fn write_project(path: &Path, project: &Project, stop: &Stop) -> Result<()> {
+    stop.check()?;
+    let asked = || stop.requested();
+    let saved = crate::spent::timed("project:write", || {
+        save_until(path, project, Cancel::when(&asked))
+    });
+    match saved {
+        Err(ProjectError::Cancelled) => Err(Cancelled.into()),
+        saved => saved.with_context(|| format!("cannot write the project {}", path.display())),
+    }
 }
 
 /// An orient proved on the machine `--orient` proves on: a printer the shipped catalogue lists,

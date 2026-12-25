@@ -89,7 +89,8 @@ the model.
 
 On a terminal `slice` draws a bar over the layers on stderr, and `batch` one over the
 models; `--no-progress`, `--quiet` and `--json` turn it off. The first Ctrl-C stops the run
-between layers, inside the cavity a `--hollow` run is building, between the models of a
+between layers, inside the cavity a `--hollow` run is building, once a project is read, inside
+an edit of `--edits` and the writing of `--project-out`, between the models of a
 batch and between the pictures of a `render`, and removes what it was writing; a second
 one exits at once. SIGTERM, as `kill`, `timeout` or a service manager sends it, does the same
 (ADR 0522). `inspect`, `info`

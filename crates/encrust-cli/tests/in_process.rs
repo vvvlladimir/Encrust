@@ -245,6 +245,38 @@ fn a_render_stopped_by_ctrl_c_exits_130_and_writes_no_picture() {
 }
 
 #[test]
+fn a_project_a_stopped_run_would_write_is_left_as_it_was() {
+    let model = write_box_stl("project-cancelled", 10.0);
+    let project = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cube.encrust");
+    let out = temp("project-cancelled", "encrust");
+    let stop = Stop::default();
+    stop.request();
+
+    for input in [&project, &model] {
+        fs::write(&out, "the last good run").expect("the temporary directory is writable");
+        let argv = [
+            "encrust",
+            "estimate",
+            &as_str(input),
+            "--printer",
+            "elegoo-mars-4-ultra",
+            "--material",
+            &test_resin(),
+            "--stage-only",
+            "--project-out",
+            &as_str(&out),
+        ];
+        let result = run(&Cli::parse_from(argv), &stop);
+
+        assert_eq!(exit_code(&result), 130, "{}: {result:?}", input.display());
+        let left = fs::read(&out).expect("the file still stands");
+        assert_eq!(left, b"the last good run", "{}", input.display());
+    }
+    let _ = fs::remove_file(&model);
+    let _ = fs::remove_file(&out);
+}
+
+#[test]
 fn a_png_stack_that_stops_half_way_takes_back_the_layers_it_wrote() {
     let model = write_box_stl("half-stack", 10.0);
     let out = temp("half-stack", "d");
