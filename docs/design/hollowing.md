@@ -271,9 +271,9 @@ Holes and channels live in the model's own space beside the blockers, and are cu
 own rather than by the hollow run: `drill` meshes the bodies and whoever is about to slice
 or draw the model appends them (ADR 0075). A cut needs no cavity, so a click opens a hole
 the same frame, and the shell does not go stale behind it. A hole placed on the plate is
-measured there: both its diameter and its depth come back through the model's scale.
-`hole_at` puts one on the surface nearest a point, which is how the CLI places a hole
-without a cursor.
+measured there: its width comes back through the least scale, its depth along its axis, and
+the wall under its face. `hole_at` puts one on the surface nearest a point, which is how the
+CLI places a hole without a cursor.
 
 A hole's own volume is not taken off the resin saving: it is a cone through a wall, and the
 number it would move is smaller than the cavity's own rounding.

@@ -70,7 +70,12 @@ fn measured(object: &SceneObject, hollow: &HollowTool) -> Option<KeptResin> {
     }
     match object.hollow.built() {
         Some(built) => (built.cavity_mm3 > 0.0
-            && holds_resin(&built.settings, built.shape, object.hollow.drains()))
+            && holds_resin(
+                (&object.mesh, &object.bvh),
+                &built.settings,
+                built.shape,
+                object.hollow.drains(),
+            ))
         .then_some(KeptResin::Sealed(object.id)),
         // Read only off a sound mesh, as the CLI does: an open one encloses nothing.
         None if !object.summary.is_sound() => None,
@@ -98,7 +103,8 @@ fn key(object: &SceneObject, hollow: &HollowTool) -> u64 {
         .hash(&mut hasher);
     for hole in object.hollow.drains() {
         hole.at.to_array().map(f32::to_bits).hash(&mut hasher);
-        hole.depth_mm.to_bits().hash(&mut hasher);
+        let sizes = [hole.depth_mm, hole.lift_mm, hole.diameter_mm];
+        sizes.map(f32::to_bits).hash(&mut hasher);
         (hole.kind as u8).hash(&mut hasher);
     }
     hasher.finish()
@@ -142,22 +148,27 @@ mod tests {
     }
 
     #[test]
-    fn a_hole_of_another_depth_at_the_same_point_is_measured_again() {
+    fn a_hole_of_another_size_at_the_same_point_is_measured_again() {
         let mut scene = scene_of_boxes(&[(Vec3::ZERO, Vec3::splat(20.0))]);
         let id = scene.objects()[0].id;
         let hollow = HollowTool::default();
-        let mut key_with_hole_of = |depth_mm| {
+        let mut key_with_hole_of = |diameter_mm, depth_mm| {
             let object = scene.get_mut(id).expect("the cube is on the plate");
             object.hollow = ModelHollow::default();
-            let size = HoleSize::round(3.0, depth_mm, 1.0);
+            let size = HoleSize::round(diameter_mm, depth_mm, 1.0);
             let hole = DrainHole::sized(Vec3::ZERO, Vec3::Z, size, 0.0);
             object.hollow.add_hole(hole);
             key(object, &hollow)
         };
         assert_ne!(
-            key_with_hole_of(1.0),
-            key_with_hole_of(3.0),
+            key_with_hole_of(3.0, 1.0),
+            key_with_hole_of(3.0, 3.0),
             "whether a hole opens the cavity follows its depth"
+        );
+        assert_ne!(
+            key_with_hole_of(1.0, 3.0),
+            key_with_hole_of(3.0, 3.0),
+            "and, where it leans, its width"
         );
     }
 
