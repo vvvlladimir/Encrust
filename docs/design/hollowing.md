@@ -322,8 +322,8 @@ measures a point off the nearest side, and stops a leg at the mitre planes it sh
 A plug is what a hole took out of the wall as it is cut, after `pierce` (ADR 0321): the
 model cut down to the hole's body, a convex frustum whose outline is moved in by the gap —
 by `gap / cos(π/n)` at a corner, so every side clears by the gap — and as long as the wall
-where the model is hollow, as deep as the hole otherwise or where it is walled, and none for a
-hole in the supports. A taper the gap closes first ends
+where the model is hollow but no longer than the hole, as deep as the hole otherwise or where
+it is walled, and none for a hole in the supports. A taper the gap closes first ends
 the body where its radius is `THINNEST_MM`, and a mouth it closes leaves that hole an empty
 plug, counted in `Plugs::closed`, without failing the others. The model round the holes, its
 shells unioned, is intersected with each body through `core-csg`, so its inner end
