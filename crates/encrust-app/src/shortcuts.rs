@@ -37,8 +37,9 @@ pub fn take(ctx: &egui::Context, raw_input: &mut egui::RawInput) -> Vec<Action> 
         if focused && drives_the_focus(*key, *modifiers) {
             return true;
         }
-        // An armed `confirm_button` takes Esc before the window it stands in.
-        if *key == egui::Key::Escape && !modifiers.any() && crate::ui::any_armed(ctx) {
+        // An open menu or an armed `confirm_button` takes Esc before the window it stands in.
+        let over_the_window = || egui::Popup::is_any_open(ctx) || crate::ui::any_armed(ctx);
+        if *key == egui::Key::Escape && !modifiers.any() && over_the_window() {
             return true;
         }
         match action_of(*key, *modifiers) {

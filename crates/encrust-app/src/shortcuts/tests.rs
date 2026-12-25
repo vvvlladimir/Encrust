@@ -154,6 +154,24 @@ fn a_control_in_focus_keeps_the_keys_that_drive_it() {
     assert_eq!(input.events.len(), 3, "Space, Esc and the bare arrow stay");
 }
 
+/// Esc closes an open menu and leaves the selection; the next one deselects.
+#[test]
+fn esc_goes_to_an_open_menu_before_the_plate() {
+    let ctx = egui::Context::default();
+    let esc = || {
+        let mut input = egui::RawInput {
+            events: vec![key_event(Key::Escape, Modifiers::NONE)],
+            ..Default::default()
+        };
+        let fired = take(&ctx, &mut input);
+        (fired, input.events.len())
+    };
+    egui::Popup::open_id(&ctx, egui::Id::new("a menu"));
+    assert_eq!(esc(), (vec![], 1), "the menu reads the key");
+    egui::Popup::close_all(&ctx);
+    assert_eq!(esc(), (vec![Action::Deselect], 0));
+}
+
 /// A text box keeps its keys, but the interface still grows and shrinks over it.
 #[test]
 fn a_text_box_in_focus_keeps_every_key_but_the_interface_size() {
