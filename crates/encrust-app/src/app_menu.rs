@@ -16,7 +16,7 @@ use objc2::{
 use objc2_app_kit::{
     NSAboutPanelOptionApplicationVersion, NSAboutPanelOptionVersion, NSApplication,
     NSControlStateValueOn, NSEventModifierFlags, NSMenu, NSMenuDidBeginTrackingNotification,
-    NSMenuDidEndTrackingNotification, NSMenuItem, NSMenuItemBadge,
+    NSMenuDidEndTrackingNotification, NSMenuItem, NSMenuItemBadge, NSWindowOcclusionState,
 };
 use objc2_foundation::{
     NSDictionary, NSNotification, NSNotificationCenter, NSObject, NSString, ns_string,
@@ -124,13 +124,7 @@ impl Target {
     fn ask(&self, item: &NSMenuItem) {
         if let Some(run) = self.of(item, |pick| pick.run.clone()).flatten() {
             self.ivars().asked.borrow_mut().push(run);
-            // A window in the Dock draws no frames, and the frame is what does the work.
-            let app = NSApplication::sharedApplication(MainThreadMarker::from(self));
-            for window in app.windows() {
-                if window.isMiniaturized() {
-                    window.deminiaturize(None);
-                }
-            }
+            bring_forward(MainThreadMarker::from(self));
             self.ivars().ctx.request_repaint();
         }
     }
@@ -138,6 +132,21 @@ impl Target {
     fn of<T>(&self, item: &NSMenuItem, read: impl FnOnce(&Pick) -> T) -> Option<T> {
         let tag = usize::try_from(item.tag()).ok()?;
         self.ivars().picks.borrow().get(tag).map(read)
+    }
+}
+
+/// Shows a window nobody sees: in the Dock, covered or on another Space it draws no frames, and
+/// the frame is what does the work. One in sight stays where it is.
+fn bring_forward(mtm: MainThreadMarker) {
+    for window in NSApplication::sharedApplication(mtm).windows() {
+        if window.isMiniaturized() {
+            window.deminiaturize(None);
+        } else if window.canBecomeMainWindow()
+            && window.isVisible()
+            && !(window.occlusionState()).contains(NSWindowOcclusionState::Visible)
+        {
+            window.makeKeyAndOrderFront(None);
+        }
     }
 }
 
