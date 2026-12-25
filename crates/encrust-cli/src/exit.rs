@@ -1,4 +1,4 @@
-//! How a run ends: the exit codes `docs/cli.md` promises, and the Ctrl-C that stops one.
+//! How a run ends: the exit codes `docs/cli.md` promises, and the Ctrl-C or SIGTERM that stops one.
 
 use std::any::Any;
 use std::fmt;
@@ -29,12 +29,14 @@ impl Exit {
     }
 }
 
-/// The exit code a run's result maps to: an error is 1, and a run the user stopped is 130,
-/// as a shell reports a process Ctrl-C killed.
+/// What a shell reports of a process Ctrl-C killed.
+const CANCELLED: u8 = 130;
+
+/// The exit code a run's result maps to: an error is 1, and a run the user stopped 130.
 pub fn exit_code(result: &Result<Exit>) -> u8 {
     match result {
         Ok(exit) => exit.code(),
-        Err(error) if is_cancelled(error) => 130,
+        Err(error) if is_cancelled(error) => CANCELLED,
         Err(_) => 1,
     }
 }
@@ -97,6 +99,16 @@ impl Stop {
     /// Asks the run to stop, and says whether it had been asked already.
     pub fn request(&self) -> bool {
         self.0.swap(true, Ordering::Relaxed)
+    }
+
+    /// Takes SIGTERM as Ctrl-C is taken: the first asks the run to stop, a second exits at once.
+    #[cfg(unix)]
+    pub fn request_on_terminate(&self) -> io::Result<()> {
+        use signal_hook::{consts::SIGTERM, flag};
+        // In this order: the other way round the first signal would find itself asked already.
+        flag::register_conditional_shutdown(SIGTERM, CANCELLED.into(), Arc::clone(&self.0))?;
+        flag::register(SIGTERM, Arc::clone(&self.0))?;
+        Ok(())
     }
 
     pub fn requested(&self) -> bool {

@@ -220,3 +220,43 @@ fn a_number_that_is_none_is_a_wrong_argument() {
         assert!(!out.exists(), "{typed:?} wrote a file");
     }
 }
+
+/// Whether the folder holds a file being written.
+#[cfg(unix)]
+fn holds_a_part(folder: &Path) -> bool {
+    (fs::read_dir(folder).expect("the folder is there"))
+        .filter_map(Result::ok)
+        .any(|entry| entry.path().extension().is_some_and(|it| it == "part"))
+}
+
+#[cfg(unix)]
+#[test]
+fn a_run_told_to_terminate_takes_back_what_it_was_writing() {
+    use std::process::{Command, Stdio};
+
+    let model = write_box_stl("outputs-terminated", 60.0, 12, 0);
+    let folder = output_dir("outputs-terminated");
+    fs::create_dir_all(&folder).expect("a writable temp");
+    let (out, resin) = (folder.join("a.goo"), test_resin());
+    let mut run = Command::new(env!("CARGO_BIN_EXE_encrust"))
+        .args(["slice", text(&model), "-o", text(&out), "--center"])
+        .args(["--printer", "elegoo-saturn-4-ultra", "-m", text(&resin)])
+        .args(["--layer-height", "0.02"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the encrust binary runs");
+    while !holds_a_part(&folder) {
+        let ended = run.try_wait().expect("the run is ours");
+        assert_eq!(ended, None, "the run ended before it wrote a file");
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    let pid = run.id().to_string();
+    let sent = Command::new("kill").args(["-TERM", &pid]).status();
+    assert!(sent.expect("unix has kill").success());
+
+    let ended = run.wait().expect("the run is ours");
+    assert_eq!(ended.code(), Some(130), "as Ctrl-C ends it: {ended}");
+    let left = fs::read_dir(&folder).expect("the folder is there").count();
+    assert_eq!(left, 0, "neither the file nor a part of it");
+}

@@ -65,7 +65,7 @@ they can overlap.
 | 2 | The arguments were wrong |
 | 3 | `--strict`, and a model has defects, does not fit or was cut for a joint that fits nowhere; nothing is written |
 | 4 | A batch in which at least one model failed |
-| 130 | Stopped by Ctrl-C |
+| 130 | Stopped by Ctrl-C or SIGTERM |
 | 141 | What read the output went away, as `\| head` does; the run ends there |
 
 A file is written beside the one it is for, as `encrust-*.part`, and takes its name only once
@@ -91,5 +91,6 @@ On a terminal `slice` draws a bar over the layers on stderr, and `batch` one ove
 models; `--no-progress`, `--quiet` and `--json` turn it off. The first Ctrl-C stops the run
 between layers, inside the cavity a `--hollow` run is building, between the models of a
 batch and between the pictures of a `render`, and removes what it was writing; a second
-one exits at once. `inspect`, `info`
+one exits at once. SIGTERM, as `kill`, `timeout` or a service manager sends it, does the same
+(ADR 0522). `inspect`, `info`
 and `profiles` write at most one small file, so one Ctrl-C ends them.

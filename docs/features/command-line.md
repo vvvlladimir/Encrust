@@ -91,7 +91,7 @@ the job to another printer and resin.
 
 **For scripts:** `--json` output with a fixed schema, every finding located on the plate, clear exit codes, `--strict` (fail
 and write nothing if a model has defects), a config file for flags you always use,
-progress bars — the repair's and the orientation search's among them — that turn off when not on a terminal, and Ctrl-C that stops cleanly and
+progress bars — the repair's and the orientation search's among them — that turn off when not on a terminal, and Ctrl-C or SIGTERM that stops cleanly and
 removes the half-written file. A run that fails, is stopped or is refused by `--strict` leaves
 the file of the run before as it was. A model wholly off the plate, a name whose extension no
 format has and a number that is none are refused, with why.
