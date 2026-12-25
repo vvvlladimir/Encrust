@@ -3,6 +3,7 @@ use std::sync::{Arc, Weak};
 
 use core_geometry::{Bvh, Mat3, Mesh, Ray, Scalar, Transform, Vec3, cylinder};
 
+use crate::drain::leaning_mm;
 use crate::keep_solid::{first_crossed, rod_on, walled_by};
 use crate::{
     Blocker, Channel, DrainHole, Drilled, HoleKind, HoleSize, HollowSettings, channel_under, drill,
@@ -200,7 +201,8 @@ impl ModelHollow {
 
         // A diameter of the plate past the pocket's floor, so the tip is inside the pocket
         // rather than on its ceiling.
-        let past_mm = size.diameter_mm * hole.own_depth_per_mm(transform.linear());
+        let printed_per_mm = (transform.linear() * hole.axis.normalize_or_zero()).length();
+        let past_mm = size.diameter_mm / printed_per_mm.max(Scalar::EPSILON);
         let depth_mm = (target - hole.at).length() + past_mm;
         self.drains.push(DrainHole {
             depth_mm,
@@ -381,7 +383,10 @@ impl ModelHollow {
         transform: Transform,
     ) -> Option<DrainHole> {
         let (at, axis, size) = in_model(point, normal, size, transform)?;
-        let lift_mm = lift_for(mesh, bvh, at, axis, size.diameter_mm, size.depth_mm);
+        // A stretch leans the hole in its own face, whose rise over the rim is no fold.
+        let face = (transform.linear().transpose() * normal).try_normalize()?;
+        let rise_mm = size.depth_mm + leaning_mm(size.diameter_mm, face.dot(axis).abs());
+        let lift_mm = lift_for(mesh, bvh, at, axis, size.diameter_mm, rise_mm);
         Some(DrainHole {
             kind: HoleKind::AtDepth,
             ..DrainHole::sized(at, axis, size, lift_mm)

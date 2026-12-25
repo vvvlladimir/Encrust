@@ -189,8 +189,7 @@ impl DrainHole {
         let facing = normal.dot(axis).abs();
         let wall_mm = thickness_mm * (linear.inverse().transpose() * normal).length() / facing;
         // A flat face rises round the mouth of a hole a stretch leans, with no more wall under it.
-        let leaning_mm = self.diameter_mm / 2.0 * (1.0 - facing * facing).max(0.0).sqrt() / facing;
-        self.depth_mm - (self.lift_mm - leaning_mm).max(0.0) > wall_mm
+        self.depth_mm - (self.lift_mm - leaning_mm(self.diameter_mm, facing)).max(0.0) > wall_mm
     }
 
     /// How far along its axis, in the own space of a model `linear` stands on the plate, a
@@ -234,6 +233,12 @@ pub fn drilled_out(holes: &[DrainHole], point: Vec3) -> bool {
 
 /// The cosine between a hole and a face's normal under which the hole runs along the face.
 const ALONG_A_FACE: Scalar = 1e-3;
+
+/// How far a flat face rises over the rim of a mouth of `diameter_mm` whose axis meets the
+/// face's normal at a cosine of `facing`, mm.
+pub(crate) fn leaning_mm(diameter_mm: Scalar, facing: Scalar) -> Scalar {
+    diameter_mm / 2.0 * (1.0 - facing * facing).max(0.0).sqrt() / facing
+}
 
 /// The diameter of a drainage channel when none is asked for, mm.
 pub const CHANNEL_DIAMETER_MM: Scalar = 2.0;

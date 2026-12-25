@@ -23,7 +23,7 @@ pub fn holds_resin(
     let normal_at = |hole: &DrainHole| {
         let closest = bvh.closest(hole.at)?;
         // A mouth off the surface, as in another hole's floor, is under no face of the model.
-        let on_face = closest.point.distance(hole.at) <= MOUTH_LIFT_MM;
+        let on_face = (shape * (closest.point - hole.at)).length() <= MOUTH_LIFT_MM;
         let face = mesh.triangle(closest.face).filter(|_| on_face)?;
         face.normal_unnormalized().try_normalize()
     };

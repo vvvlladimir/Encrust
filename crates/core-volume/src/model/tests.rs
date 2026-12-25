@@ -1,6 +1,6 @@
 use super::*;
 use crate::fixtures::drained;
-use core_geometry::{Quat, Ray, signed_volume};
+use core_geometry::{Quat, Ray, signed_volume, transform_mesh};
 use std::f32::consts::FRAC_PI_2;
 
 fn drain_tool(diameter_mm: Scalar, depth_mm: Scalar) -> HoleSize {
@@ -494,6 +494,60 @@ fn a_hole_into_a_pocket_of_a_stretched_model_ends_a_diameter_past_it_on_the_plat
     assert!(
         (printed_mm - 10.5).abs() < 1e-3,
         "7.5 mm to the pocket and 3 mm past it, got {printed_mm}"
+    );
+}
+
+#[test]
+fn a_hole_through_a_slanted_face_of_a_stretched_model_ends_a_diameter_past_its_pocket() {
+    let stretched = Transform {
+        scale: Vec3::new(1.0, 1.0, 7.5),
+        ..Transform::default()
+    };
+    let slant = Quat::from_rotation_y(FRAC_PI_2 / 2.0);
+    let mesh = transform_mesh(
+        &lid(),
+        Transform {
+            rotation: slant,
+            ..Transform::default()
+        },
+    );
+    let mut hollow = ModelHollow::default();
+    let (pocket, size) = (slant * Vec3::NEG_Z, drain_tool(3.0, 0.0));
+    assert!(hollow.drill_into(&mesh, &Bvh::build(&mesh), pocket, size, stretched));
+    let hole = hollow.drains()[0];
+    let tip = hole.at + hole.axis.normalize() * hole.depth_mm;
+    let past_mm = (stretched.linear() * (tip - pocket)).length();
+    assert!(
+        (past_mm - 3.0).abs() < 1e-2,
+        "a 3 mm hole ends 3 mm past its pocket, got {past_mm}"
+    );
+}
+
+#[test]
+fn a_shallow_hole_a_stretch_leans_still_starts_clear_of_its_face() {
+    let stretched = Transform {
+        scale: Vec3::new(1.0, 1.0, 7.5),
+        ..Transform::default()
+    };
+    // Printed the face leans 0.1 from level, in the model 0.0134; the hole leans 0.75 there.
+    let out = Vec3::new(0.1, 0.0, 1.0).normalize();
+    let own = (stretched.linear().transpose() * out).normalize();
+    let mesh = transform_mesh(
+        &lid(),
+        Transform {
+            rotation: Quat::from_rotation_arc(Vec3::Z, own),
+            ..Transform::default()
+        },
+    );
+    let size = drain_tool(3.0, 3.0);
+    let hole = ModelHollow::drain_at(&mesh, &Bvh::build(&mesh), Vec3::ZERO, out, size, stretched)
+        .expect("the face is drilled");
+    let facing = own.dot(-hole.axis);
+    let rise_mm = 1.5 * (1.0 - facing * facing).sqrt() / facing;
+    assert!(
+        (hole.lift_mm - rise_mm).abs() < 1e-2,
+        "the face rises {rise_mm} over the rim, got a lift of {}",
+        hole.lift_mm
     );
 }
 

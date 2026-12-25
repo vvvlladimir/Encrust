@@ -91,26 +91,30 @@ fn a_hole_square_to_a_slanted_face_of_a_stretched_model_drains_past_the_wall() {
 
 #[test]
 fn a_hole_from_the_floor_of_another_is_not_measured_under_a_slanted_face_near_it() {
-    let hole = hole(HoleKind::AtDepth);
-    let slope = Mesh::new(
-        vec![
+    let wall = HollowSettings::for_wall(2.9);
+    // A model kept in metres stands scaled a thousand times: the slope is as far as printed.
+    for scale in [1.0, 1000.0] {
+        let hole = DrainHole {
+            diameter_mm: 3.0 / scale,
+            depth_mm: 3.0 / scale,
+            ..hole(HoleKind::AtDepth)
+        };
+        let corners = [
             Vec3::new(-9.0, -9.0, -10.0),
             Vec3::new(9.0, -9.0, 8.0),
             Vec3::new(9.0, 9.0, 8.0),
             Vec3::new(-9.0, 9.0, -10.0),
-        ],
-        vec![[0, 1, 2], [0, 2, 3]],
-    );
-    let wall = HollowSettings::for_wall(2.9);
-    assert!(
-        !holds_resin(
-            (&slope, &Bvh::build(&slope)),
-            &wall,
-            Mat3::IDENTITY,
-            &[hole]
-        ),
-        "3 mm along the hole is past 2.9 mm, though 45 degrees to the slope 0.7 mm away"
-    );
+        ];
+        let slope = Mesh::new(
+            corners.map(|corner| corner / scale).to_vec(),
+            vec![[0, 1, 2], [0, 2, 3]],
+        );
+        let shape = Mat3::from_diagonal(Vec3::splat(scale));
+        assert!(
+            !holds_resin((&slope, &Bvh::build(&slope)), &wall, shape, &[hole]),
+            "3 mm along the hole is past 2.9 mm at {scale}, though 45 degrees to the slope 0.7 mm away"
+        );
+    }
 }
 
 #[test]
