@@ -270,15 +270,22 @@ impl Standing {
         standing
     }
 
-    /// Puts the rows in place of those there were, ahead of what AppKit added.
+    /// Puts each row where the one before it stood: AppKit has rows of its own among them.
     fn fill(&mut self, mtm: MainThreadMarker, target: &Target, shown: Shown) {
-        for item in self.items.drain(..) {
-            self.menu.removeItem(&item);
-        }
-        for (index, row) in (0..).zip(&shown.rows) {
+        let mut before = std::mem::take(&mut self.items).into_iter();
+        let mut index = 0;
+        for row in &shown.rows {
+            if let Some(item) = before.next() {
+                index = self.menu.indexOfItem(&item);
+                self.menu.removeItemAtIndex(index);
+            }
             let item = item(mtm, target, row);
             self.menu.insertItem_atIndex(&item, index);
+            index += 1;
             self.items.push(item);
+        }
+        for item in before {
+            self.menu.removeItem(&item);
         }
         self.shown = shown;
     }

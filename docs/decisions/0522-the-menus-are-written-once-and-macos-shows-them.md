@@ -29,7 +29,8 @@ and the top bar draws none.
 - **Only on macOS.** Enter Full Screen in View, a Window menu, and a Help menu with the feature
   pages and the problem report.
 - **State.** At the end of each frame the items are compared with what stands in the bar, and
-  only a menu that changed is filled again, never while a menu is open.
+  only a menu that changed is filled again, never while a menu is open. Each row takes the
+  place of the one before it, as AppKit puts rows of its own between those of Window.
 - **Keys.** The keymap says what the window's keys do: the item shows its action's first
   chord, and a press AppKit catches is handed to the window as an ordinary key. Keys given in
   System Settings run the item and, while it is on, replace the chord with Command. AppKit's
