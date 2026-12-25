@@ -72,7 +72,7 @@ impl NewFile {
 }
 
 /// The file writing to `path` makes or writes over: past a link, one to nothing yet included.
-fn written_through(path: &Path) -> PathBuf {
+pub fn written_through(path: &Path) -> PathBuf {
     if let Ok(found) = path.canonicalize() {
         return found;
     }

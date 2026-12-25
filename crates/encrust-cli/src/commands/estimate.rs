@@ -49,7 +49,7 @@ pub struct EstimateCommand {
 
 impl EstimateCommand {
     pub fn run(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
-        self.plate.check()?;
+        self.plate.check(&self.job)?;
         if self.all_plates {
             return self.run_every_plate(global, stop);
         }

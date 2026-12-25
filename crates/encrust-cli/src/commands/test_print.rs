@@ -7,6 +7,7 @@ use core_samples::TestPrint;
 use crate::commands::GlobalArgs;
 use crate::exit::Exit;
 use crate::json;
+use crate::outputs::FilesRead;
 
 #[derive(clap::Args, Debug)]
 pub struct TestPrintCommand {
@@ -51,6 +52,7 @@ impl TestPrintCommand {
             Some(path) => path.clone(),
             None => PathBuf::from(print.file()),
         };
+        FilesRead::default().refuse_output(&path)?;
         let mesh = print.build();
         let part = ExportPart::bare(print.file(), &mesh);
         // The file is an STL whatever its name says.

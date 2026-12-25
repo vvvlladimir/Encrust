@@ -221,6 +221,210 @@ fn a_number_that_is_none_is_a_wrong_argument() {
     }
 }
 
+/// A saved project of the test's own, and the bytes that file holds.
+fn project_before(name: &str) -> (std::path::PathBuf, Vec<u8>) {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cube.encrust");
+    let project = output_file(&format!("{name}.encrust"));
+    fs::copy(fixture, &project).expect("a writable temp");
+    let bytes = fs::read(&project).expect("the project was copied");
+    (project, bytes)
+}
+
+/// Runs `args`, which must be refused with `why` and leave `file` holding `before`.
+fn refused(args: &[&str], why: &str, (file, before): (&Path, &[u8])) {
+    let output = encrust(args);
+    let said = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{args:?}: {said}");
+    assert!(said.contains(why), "{args:?}: {said}");
+    assert!(
+        fs::read(file).expect("the file stands") == before,
+        "{args:?} wrote over {}",
+        file.display()
+    );
+}
+
+#[test]
+fn only_a_project_takes_the_place_of_a_project() {
+    let (model, goo, _) = sliced_before("outputs-over-project");
+    let (project, before) = project_before("outputs-over-project");
+    let (model, goo, out) = (text(&model), text(&goo), text(&project));
+    let loops = ["--parts", "low", "--parts-loops-out", out];
+    for args in [
+        &["test-print", "detail", "-o", out][..],
+        &["profiles", "show", "elegoo-saturn-4-ultra", "-o", out],
+        &["info", goo, "--layer", "1", "--png", out],
+        &["info", goo, "--thumbnail", out],
+        &["printer", "picture", "127.0.0.1", "-o", out],
+        &["estimate", model, "--recipe-out", out],
+        &[&["estimate", model, "--standard-machine"][..], &loops].concat(),
+    ] {
+        refused(args, "--project-out", (&project, &before));
+    }
+}
+
+#[test]
+fn an_output_never_takes_the_place_of_a_file_its_run_reads() {
+    let (model, goo, sliced) = sliced_before("outputs-over-input");
+    let before = fs::read(&model).expect("the model was written");
+    let (stl, layer) = (text(&model), text(&goo));
+    let png = ["info", layer, "--layer", "1", "--png", layer];
+    refused(&png, "read from", (&goo, &sliced));
+    let thumbnail = ["info", layer, "--thumbnail", layer];
+    refused(&thumbnail, "read from", (&goo, &sliced));
+    let loops = ["--parts", "low", "--parts-loops-out", stl];
+    let args = [&["estimate", stl, "--standard-machine"][..], &loops].concat();
+    refused(&args, "read from", (&model, &before));
+}
+
+/// A link at `link` to `file`, in the place of one a run before left.
+#[cfg(unix)]
+fn link_to(file: &Path, link: std::path::PathBuf) -> std::path::PathBuf {
+    let _ = fs::remove_file(&link);
+    std::os::unix::fs::symlink(file, &link).expect("unix has links");
+    link
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_a_project_is_refused_as_the_project_is() {
+    let (model, goo, _) = sliced_before("outputs-link");
+    let (project, before) = project_before("outputs-link");
+    let panel = test_panel();
+    let (model, goo, read) = (text(&model), text(&goo), text(&project));
+    let on_panel = ["--profile", text(&panel)];
+    let [to_goo, to_stl, to_png] = ["link.goo", "link.stl", "link.png"]
+        .map(|extension| link_to(&project, project.with_extension(extension)));
+    let (to_goo, to_stl, to_png) = (text(&to_goo), text(&to_stl), text(&to_png));
+    for args in [
+        [&["slice", model, "-o", to_goo][..], &on_panel].concat(),
+        [&["convert", goo, "-o", to_goo][..], &on_panel].concat(),
+        vec!["export", model, "-o", to_stl],
+        vec!["render", model, "--view", "iso", "-o", to_png],
+    ] {
+        refused(&args, "--project-out", (&project, &before));
+    }
+    for args in [
+        [&["slice", read, "-o", to_goo][..], &on_panel].concat(),
+        vec!["render", read, "--view", "iso", "-o", to_png],
+    ] {
+        refused(&args, "read from", (&project, &before));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_the_run_names_itself_is_held_to_the_same() {
+    let model = write_box_stl("outputs-named", 10.0, 12, 0);
+    let (project, before) = project_before("outputs-named");
+    let (panel, resin) = (test_panel(), test_resin());
+    let machine = ["--profile", text(&panel), "-m", text(&resin)];
+
+    let typed = project.with_extension("goo");
+    link_to(
+        &project,
+        project.with_file_name("encrust-cli-out-outputs-named-plate-1.goo"),
+    );
+    let plates = ["slice", text(&project), "--all-plates", "-o", text(&typed)];
+    let args = [&plates[..], &machine].concat();
+    refused(&args, "read from", (&project, &before));
+
+    let folder = output_dir("outputs-named-saved");
+    fs::create_dir_all(&folder).expect("a writable temp");
+    link_to(&project, folder.join("saved.goo"));
+    let recipe = output_file("outputs-named.toml");
+    let step = format!(
+        "do = \"save\"\nset = {{ folder = {:?}, name = \"saved\" }}\n",
+        text(&folder)
+    );
+    fs::write(&recipe, format!("name = \"Saving\"\n[[step]]\n{step}")).expect("a writable temp");
+    let saving = ["slice", text(&model), "--recipe", text(&recipe)];
+    let args = [&saving[..], &machine].concat();
+    refused(&args, "--project-out", (&project, &before));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_batch_refuses_a_link_to_a_project_before_it_cuts_a_model() {
+    let folder = batch_input("outputs-batch-link");
+    let (project, before) = project_before("outputs-batch-link");
+    let out = output_dir("outputs-batch-link-out");
+    fs::create_dir_all(&out).expect("a writable temp");
+    link_to(&project, out.join("batch.json"));
+    let panel = test_panel();
+    let args = [
+        "batch",
+        text(&folder),
+        "--profile",
+        text(&panel),
+        "-o",
+        text(&out),
+    ];
+    refused(&args, "--project-out", (&project, &before));
+    let files = fs::read_dir(&out).expect("the folder is there").count();
+    assert_eq!(files, 1, "nothing but the link");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_batch_refuses_a_link_to_another_of_its_models() {
+    let folder = batch_input("outputs-batch-model");
+    let out = output_dir("outputs-batch-model-out");
+    fs::create_dir_all(&out).expect("a writable temp");
+    let other = folder.join("beta.stl");
+    let before = fs::read(&other).expect("the model was written");
+    link_to(&other, out.join("alpha.goo"));
+    let panel = test_panel();
+    let args = [
+        "batch",
+        text(&folder),
+        "--profile",
+        text(&panel),
+        "-o",
+        text(&out),
+    ];
+    refused(&args, "read from", (&other, &before));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_to_a_project_not_there_yet_makes_no_file() {
+    let project = output_file("outputs-dangling.encrust");
+    let link = link_to(&project, project.with_extension("link.stl"));
+    let output = encrust(&["test-print", "detail", "-o", text(&link)]);
+    assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+    assert!(!project.exists(), "an STL under a project's name");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_project_is_written_past_a_link_only_where_no_other_file_is_named() {
+    let model = write_box_stl("outputs-project-link", 10.0, 12, 0);
+    let before = fs::read(&model).expect("the model was written");
+    let write_to = |link: &Path| {
+        let out = [
+            "--standard-machine",
+            "--stage-only",
+            "--project-out",
+            text(link),
+        ];
+        estimate(&[&[text(&model)][..], &out].concat())
+    };
+    let output = write_to(&link_to(&model, model.with_extension("link.encrust")));
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+    assert!(fs::read(&model).expect("the model stands") == before);
+
+    let kept = output_file("outputs-project-kept");
+    let link = link_to(&kept, kept.with_extension("encrust"));
+    for _ in 0..2 {
+        let output = write_to(&link);
+        assert!(output.status.success(), "{}", stderr(&output));
+    }
+    assert!(kept.exists(), "a file with no extension may hold a project");
+    let before = fs::read(&kept).expect("the project was written");
+    let args = ["test-print", "detail", "-o", text(&link)];
+    refused(&args, "--project-out", (&kept, &before));
+}
+
 /// Whether the folder holds a file being written.
 #[cfg(unix)]
 fn holds_a_part(folder: &Path) -> bool {

@@ -61,8 +61,11 @@ const PART_TINTS: [Rgb; 8] = [
 
 impl RenderCommand {
     pub fn run(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
-        self.plate.check()?;
+        self.plate.check(&self.job)?;
         let targets = self.targets()?;
+        for (_, path) in &targets {
+            self.plate.refuse_writing_over(path)?;
+        }
         let watch = global.watch(stop);
         let plate = &self.plate;
         warn_of_unexposed(&self.job, "render draws the plate");

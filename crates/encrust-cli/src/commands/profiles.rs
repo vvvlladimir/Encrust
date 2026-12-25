@@ -7,6 +7,7 @@ use printer_profiles::{ForeignResin, Kind};
 
 use crate::commands::GlobalArgs;
 use crate::exit::Exit;
+use crate::outputs::FilesRead;
 use crate::{json, profiles};
 
 #[derive(clap::Subcommand, Debug)]
@@ -109,6 +110,9 @@ impl ProfilesCommand {
 }
 
 fn show(args: &ShowArgs, global: &GlobalArgs) -> Result<()> {
+    if let Some(path) = &args.output {
+        FilesRead::default().refuse_output(path)?;
+    }
     let (kind, toml) = profiles::show(&args.id, args.kind.map(Kind::from))?;
     if let Some(path) = &args.output {
         core_pipeline::replace_with(path, &toml)

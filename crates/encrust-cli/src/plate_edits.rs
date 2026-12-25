@@ -1,6 +1,7 @@
 //! `--edits` carried out through `core-document`'s apply, on a project or on models after their
 //! flags, and `--project-out` writing the plate they leave (ADR 0456, 0458).
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -10,6 +11,7 @@ use core_document::{Document, ImportedModel, apply};
 use core_edit::Edit;
 use core_engine::project::{EXTENSION, Project, ProjectError, Summary, save_until};
 use core_geometry::{Mesh, Orientation, diagnose};
+use core_pipeline::written_through;
 use core_volume::Cancel;
 use serde_json::Value;
 
@@ -139,16 +141,18 @@ pub(crate) fn imported_model(path: &Path, mesh: Mesh, import: &ImportReport) -> 
     }
 }
 
-/// `path` where it names a project, so that a model typed there is not written over.
+/// `path` where it names a project and leads to no other kind of file, so that a model typed or
+/// linked there is not written over.
 fn project_file(path: PathBuf) -> Result<PathBuf, String> {
-    let named = path
-        .extension()
-        .is_some_and(|typed| typed.eq_ignore_ascii_case(EXTENSION));
-    if named {
-        Ok(path)
-    } else {
-        Err(format!("a project is written to a .{EXTENSION} file"))
+    let is_project = |typed: &OsStr| typed.eq_ignore_ascii_case(EXTENSION);
+    if !path.extension().is_some_and(is_project) {
+        return Err(format!("a project is written to a .{EXTENSION} file"));
     }
+    let written = written_through(&path);
+    if !written.extension().is_none_or(is_project) {
+        return Err(format!("it links to {}, no project", written.display()));
+    }
+    Ok(path)
 }
 
 fn read(path: &Path) -> Result<Vec<Edit>> {

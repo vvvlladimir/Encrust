@@ -34,7 +34,7 @@ pub struct ExportCommand {
 
 impl ExportCommand {
     pub fn run(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
-        self.plate.check()?;
+        self.plate.check(&self.job)?;
         let Ok(format) = MeshFormat::for_path(&self.output) else {
             bail!(
                 "{}: export writes a .3mf or an .stl, named by the extension",

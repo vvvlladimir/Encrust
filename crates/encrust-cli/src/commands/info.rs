@@ -5,6 +5,7 @@ use anyhow::{Context, Result};
 
 use crate::commands::GlobalArgs;
 use crate::exit::Exit;
+use crate::outputs::FilesRead;
 use crate::{json, sliced_read};
 
 #[derive(clap::Args, Debug)]
@@ -46,6 +47,9 @@ struct WholeFile<'a, F: serde::Serialize> {
 
 impl InfoCommand {
     pub fn run(&self, global: &GlobalArgs) -> Result<Exit> {
+        for picture in self.png.iter().chain(&self.thumbnail) {
+            FilesRead::of([&self.file]).refuse_output(picture)?;
+        }
         if let Some(number) = self.layer {
             let layer = sliced_read::layer(&self.file, number.get())?;
             if let Some(png) = &self.png {
