@@ -19,4 +19,4 @@ pub use neck::{MOST_NECK_HOLDS, NECK_LIMIT_MPA, holds_for_lever, tip_holds_n};
 pub use pull::{
     PEEL_LIMIT_N, PULL_N_PER_MM2, PULL_N_PER_MM3, disc_pull_n, equivalent_disc_mm, pull_n,
 };
-pub use stack::{MIN_THIN_RUN_MM, Measured, Peak, Risk, RiskKind, THIN_MM};
+pub use stack::{MIN_THIN_RUN_MM, Measured, Peak, Risk, RiskKind, THIN_MM, starts_in_mid_air};

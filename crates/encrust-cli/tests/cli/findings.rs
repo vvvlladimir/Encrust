@@ -236,6 +236,38 @@ fn contacts_nothing_can_stand_under_are_located_under_what_they_hold() {
     }
 }
 
+/// BUG: the check took the first layer cut to stand on the plate, so a model lifted with
+/// nothing under it was reported as sound.
+#[test]
+fn a_model_alone_in_mid_air_is_an_island_until_a_support_stands_under_it() {
+    let model = write_boxes_stl("alone-in-mid-air", &[([6.0, 6.0, 0.0], [10.0, 10.0, 3.0])]);
+    let panel = test_panel();
+    let cured = |extra: &[&str]| {
+        let mut args = vec![
+            "estimate",
+            model.to_str().unwrap(),
+            "--profile",
+            panel.to_str().unwrap(),
+            "--layer-height",
+            "0.5",
+            "--json",
+        ];
+        args.extend_from_slice(extra);
+        json_of(&args)["print"]["cured"].clone()
+    };
+    assert_eq!(cured(&[])["islands"], 0, "it stands on the plate");
+    let low = cured(&["--lift", "2.5", "--bottom-layers", "6"]);
+    assert_eq!(
+        low["islands"], 0,
+        "six bottom layers cure through five: {low}"
+    );
+    let lifted = cured(&["--lift", "5"]);
+    assert_eq!(lifted["islands"], 1, "nothing holds it: {lifted}");
+    assert_eq!(lifted["risks"][0]["layer"], 1, "{lifted}");
+    let held = cured(&["--lift", "5", "--support-islands"]);
+    assert_eq!(held["islands"], 0, "a support stands under it: {held}");
+}
+
 #[test]
 fn support_islands_stands_a_support_under_the_island_the_check_finds() {
     let islands = |name: &str, extra: &[&str]| {

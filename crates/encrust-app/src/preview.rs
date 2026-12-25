@@ -120,6 +120,8 @@ struct TextureKey {
     settings: RasterSettings,
     /// Whether the islands a measurement took out are erased from the picture.
     cleaned: bool,
+    /// Whether this is the first layer of a stack the plate does not hold.
+    raised: bool,
 }
 
 /// Identifies the stack a scene would slice into.

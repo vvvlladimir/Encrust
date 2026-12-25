@@ -6,7 +6,8 @@ The **Check** tool reads the layers that will really be cured, after supports, h
 smoothing, not the original model.
 
 **It finds:**
-- **Islands:** parts that start in mid-air with nothing under them.
+- **Islands:** parts that start in mid-air with nothing under them, a model lifted off the
+  plate with no supports included.
 - **Suction cups:** closed hollows that pull on the film.
 - **Thin sections and weak necks:** places too thin to hold. A neck is weak past the stress
   printed support tips were measured to tear at; tips spread under a part bend as the
