@@ -17,7 +17,8 @@
     ],
     "ask": [
       "Bash(git push:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(*review-pr/push.sh *)"
     ],
     "additionalDirectories": []
   },

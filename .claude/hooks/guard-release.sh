@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Denies every command that changes a release or pushes: only the maintainer publishes, from
-# their own shell. The /release-notes skill writes a file and hands them the command.
+# Denies every command that changes a release, pushes, or speaks or merges on GitHub: only the
+# maintainer publishes, from their own shell. The skills write a file and hand them the command.
+# The one way through is review-pr/push.sh, to a pull request's own branch, asked for each time.
 set -euo pipefail
 
 command=$(jq -r '.tool_input.command // ""')
@@ -20,6 +21,12 @@ reason='Releases and pushes are the maintainer'"'"'s alone. Write the change to 
 
 if printf '%s' "$command" | grep -qE 'gh +release +(create|edit|upload|delete)'; then
   deny "$reason"
+fi
+
+# Closing and reopening are here because both can post a comment.
+if printf '%s' "$command" |
+  grep -qE 'gh +(issue|pr|discussion)( +(-R|--repo)[ =]*[^ ]+)* +(comment|review|merge|close|reopen)\b'; then
+  deny 'Comments, reviews, merges and closing are the maintainer'"'"'s alone. Write the text to a file and give the user the command to run it themselves.'
 fi
 
 # `gh api` turns into a POST on its own once it is given a field or an input.
