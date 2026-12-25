@@ -68,9 +68,9 @@ fn measured(object: &SceneObject, hollow: &HollowTool) -> Option<KeptResin> {
     if object.mesh.is_empty() {
         return None;
     }
-    match object.hollow.asked() {
-        Some(asked) => (object.hollow.cavity_mm3() > 0.0
-            && holds_resin(asked, object.hollow.drains()))
+    match object.hollow.built() {
+        Some(built) => (built.cavity_mm3 > 0.0
+            && holds_resin(&built.settings, built.shape, object.hollow.drains()))
         .then_some(KeptResin::Sealed(object.id)),
         // Read only off a sound mesh, as the CLI does: an open one encloses nothing.
         None if !object.summary.is_sound() => None,

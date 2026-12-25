@@ -165,8 +165,8 @@ impl DrainHole {
         }
     }
 
-    /// Whether it opens the cavity behind a wall of `thickness_mm`: a drain is carried through
-    /// by [`pierce`], a hole set at a depth only if that passes the wall (ADR 0414).
+    /// Whether it opens the cavity behind a wall `thickness_mm` thick in the model's own space:
+    /// a drain is carried through by [`pierce`], a hole set at a depth may stop short (ADR 0414).
     pub(crate) fn opens_wall(&self, thickness_mm: Scalar) -> bool {
         match self.kind {
             HoleKind::Drain => true,

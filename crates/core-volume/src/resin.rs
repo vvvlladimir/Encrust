@@ -12,14 +12,14 @@ pub const MIN_SAVED_MM3: Scalar = 10_000.0;
 /// Least share of the model's resin hollowing must save for Check to suggest it.
 pub const MIN_SAVED_SHARE: Scalar = 0.4;
 
-/// Whether a cavity built by `settings` keeps its resin: grown inward, its floor closed, and
-/// none of `holes` through the wall. A walled or support hole drains nothing.
-pub fn holds_resin(settings: &HollowSettings, holes: &[DrainHole]) -> bool {
+/// Whether a cavity built by `settings` under `shape` keeps its resin: grown inward, its floor
+/// closed, no hole through the wall as printed. A walled or support hole drains nothing.
+pub fn holds_resin(settings: &HollowSettings, shape: Mat3, holes: &[DrainHole]) -> bool {
     settings.mode == HollowMode::Internal
         && settings.open_toward.is_none()
         && !holes
             .iter()
-            .any(|hole| hole.opens_wall(settings.thickness_mm))
+            .any(|hole| hole.opens_wall(settings.thickness_mm * hole.own_depth_per_mm(shape)))
 }
 
 /// Resin a wall of `wall_mm` would save in the solid `mesh` placed by `linear`, mm³, when it
@@ -72,35 +72,42 @@ mod tests {
     fn a_closed_cavity_without_a_drain_hole_holds_resin_and_walled_or_support_holes_do_not_drain_it()
      {
         let closed = HollowSettings::default();
-        assert!(holds_resin(&closed, &[]));
+        assert!(holds_resin(&closed, Mat3::IDENTITY, &[]));
         let undrained = [hole(HoleKind::Walled), hole(HoleKind::Support)];
-        assert!(holds_resin(&closed, &undrained));
-        assert!(!holds_resin(&closed, &[hole(HoleKind::Drain)]));
+        assert!(holds_resin(&closed, Mat3::IDENTITY, &undrained));
+        assert!(!holds_resin(
+            &closed,
+            Mat3::IDENTITY,
+            &[hole(HoleKind::Drain)]
+        ));
     }
 
     #[test]
-    fn a_hole_set_at_a_depth_drains_the_cavity_only_past_the_wall() {
+    fn a_hole_set_at_a_depth_drains_the_cavity_only_past_the_wall_as_printed() {
         let two_mm_wall = HollowSettings {
             thickness_mm: 2.0,
             ..HollowSettings::default()
         };
-        let at_depth = |depth_mm, lift_mm| DrainHole {
-            depth_mm,
-            lift_mm,
-            ..hole(HoleKind::AtDepth)
-        };
-        assert!(
-            !holds_resin(&two_mm_wall, &[at_depth(3.0, 0.0)]),
-            "3 mm is past the 2 mm wall"
-        );
-        assert!(
-            holds_resin(&two_mm_wall, &[at_depth(1.0, 0.0)]),
-            "1 mm stops inside the 2 mm wall"
-        );
-        assert!(
-            holds_resin(&two_mm_wall, &[at_depth(3.0, 1.5)]),
-            "a mouth lifted 1.5 mm leaves 1.5 mm of reach, short of the 2 mm wall"
-        );
+        for scale in [0.5, 1.0, 7.5] {
+            let holds = |depth_mm: Scalar, lift_mm: Scalar| {
+                let own = DrainHole {
+                    depth_mm: depth_mm / scale,
+                    lift_mm: lift_mm / scale,
+                    ..hole(HoleKind::AtDepth)
+                };
+                holds_resin(
+                    &two_mm_wall,
+                    Mat3::from_diagonal(Vec3::splat(scale)),
+                    &[own],
+                )
+            };
+            assert!(!holds(3.0, 0.0), "3 mm is past the 2 mm wall at {scale}");
+            assert!(holds(1.5, 0.0), "1.5 mm stops inside the wall at {scale}");
+            assert!(
+                holds(3.0, 1.5),
+                "a mouth lifted 1.5 mm leaves 1.5 mm of reach at {scale}, short of the 2 mm wall"
+            );
+        }
     }
 
     #[test]
@@ -113,8 +120,8 @@ mod tests {
             mode: HollowMode::External,
             ..HollowSettings::default()
         };
-        assert!(!holds_resin(&open, &[]));
-        assert!(!holds_resin(&mould, &[]));
+        assert!(!holds_resin(&open, Mat3::IDENTITY, &[]));
+        assert!(!holds_resin(&mould, Mat3::IDENTITY, &[]));
     }
 
     #[test]
