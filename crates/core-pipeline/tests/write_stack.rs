@@ -13,11 +13,11 @@ use core_analysis::Measured;
 use core_format::{ExposurePlan, OpenFile, PrintJob, SlicedFileReader};
 use core_geometry::{Mesh, Vec3};
 use core_pipeline::{
-    Observer, PanelOverrides, SlicedFormat, Tolerance, Writing, raster_settings,
+    Observer, PanelOverrides, SlicedFormat, Tolerance, Writing, measure, raster_settings,
     write as write_stack,
 };
 use core_raster::{GreyRange, LayerSteps, RasterSettings, Shading};
-use core_slicer::{ONE_SAMPLE, SliceSettings, Windows};
+use core_slicer::{ONE_SAMPLE, SliceSettings, Sliced, Windows};
 use format_chitu::CtbVersion;
 use format_creality::{CxdlpV4Reader, CxdlpVersion};
 use printer_profiles::{MaterialProfile, PrinterProfile};
@@ -411,6 +411,63 @@ fn cancelled_into(path: &Path) {
         observer.layers, 1,
         "the cancel landed after the first layer"
     );
+}
+
+/// A run stopped from the start, counting the windows cut for it all the same.
+#[derive(Default)]
+struct Stopped {
+    windows: usize,
+}
+
+impl Observer for Stopped {
+    fn window(&mut self, _sliced: &Sliced) {
+        self.windows += 1;
+    }
+
+    fn cancelled(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn a_cancelled_run_cuts_no_further_window() {
+    let mesh = on_the_plate();
+    let raster = panel();
+    // A window a layer: four of them, of which a stopped run needs none after the first.
+    let windows = windows_of(&mesh, 1);
+    let job = job(windows.plan().clone(), raster);
+
+    let path = temp("no-further-window", "goo");
+    let mut writing = Stopped::default();
+    let request = Writing {
+        format: SlicedFormat::Goo,
+        name: "stopped",
+        job: &job,
+        source: &mesh,
+        windows: &windows,
+        settings: &raster,
+        window: 1,
+        fold: Measured::new(0),
+    };
+    let written = write_stack(&request, &path, &mut writing).expect("a stop is no failure");
+    assert!(written.is_none(), "a cancelled run reports nothing written");
+    assert_eq!(writing.windows, 1, "windows cut while writing");
+
+    let mut measuring = Stopped::default();
+    let tolerance = Tolerance::of(&job.material);
+    let fold = Measured::new(0);
+    let measured = measure(
+        &mesh,
+        &windows,
+        &raster,
+        &tolerance,
+        fold,
+        2,
+        &mut measuring,
+    )
+    .expect("a stop is no failure");
+    assert!(measured.is_none(), "a cancelled run measures nothing");
+    assert_eq!(measuring.windows, 1, "windows cut while measuring");
 }
 
 #[test]
