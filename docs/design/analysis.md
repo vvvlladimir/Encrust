@@ -58,7 +58,8 @@ the risks are read this way: ADR 0164.
 
 - A piece of at least `MIN_ISLAND_MM2` that touches nothing below is an **island**. One
   that touches only floating pieces floats too, and is not named again. A part starting on
-  a point smaller than that is named once it has grown to it, on the layer it starts on.
+  a point smaller than that is named once it has grown to it, on the layer it starts on,
+  and once alone where the point splits first.
   Every piece of the bottom block stands on the plate: its long exposure cures through to
   it, so a sliver a layer or two above the plate is held there, not named. The block is
   counted from the plate, not from the lowest point of the models, where the stack starts:
@@ -164,14 +165,14 @@ A fold that removes islands takes every piece touching nothing below out of its 
 whatever its size, and hands back the stretches it covered. The layer below is judged as
 cured, islands and all, so a piece standing on an island is floating rather than an island
 of its own: it stays in the file, a part floating over sixty layers loses its first layer
-alone, and the piece over the island is named once as **floating**, failing the verdict
-until it is supported (ADR 0228). Each further pass the user asks for takes one layer more:
-a piece standing only on what was taken out goes too while its depth over the island is
-within the passes, and the first one past them is named. The writer erases what was taken
-from the runs before encoding. A write therefore runs in four stages a window at a time:
-rasterise and cure in parallel, fold in order, erase and encode in parallel, push in
-order. `Measured` keeps the stretches per layer, which is what Preview erases from its
-picture.
+alone, and the piece over the island is named once as **floating**, when it has grown to
+`MIN_ISLAND_MM2` as an island is, failing the verdict until it is supported (ADR 0228).
+Each further pass the user asks for takes one layer more: a piece standing only on what was
+taken out goes too while its depth over the island is within the passes, and the first one
+past them is named. The writer erases what was taken from the runs before encoding. A write
+therefore runs in four stages a window at a time: rasterise and cure in parallel, fold in
+order, erase and encode in parallel, push in order. `Measured` keeps the stretches per
+layer, which is what Preview erases from its picture.
 
 ## Suction cups and thin sections
 

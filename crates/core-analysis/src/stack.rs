@@ -1,10 +1,14 @@
 use std::collections::BTreeMap;
 
-use crate::contact::{Contact, MIN_ISLAND_MM2, contacts};
+use crate::contact::{Contact, contacts};
 use crate::cups::Cups;
 use crate::layer::{Cured, LayerMeasure, Moments, Piece, Stretch};
 use crate::neck::{NECK_LIMIT_MPA, Neck, neck_stress_mpa};
 use crate::pull::PEEL_LIMIT_N;
+
+mod hanging;
+
+use hanging::Speck;
 
 /// A piece narrower than this across, millimetres, as a disc of its area: thinner than the
 /// finest support tip, so a tip is never named, and too thin to survive the peel.
@@ -94,6 +98,8 @@ pub struct Measured {
     removed_parts: usize,
     thins: Vec<Risk>,
     floating: Vec<Risk>,
+    /// Every part that started too small to name, in print order.
+    specks: Vec<Speck>,
     cups: Cups,
     /// How thick the layer being folded is, millimetres.
     layer_mm: f32,
@@ -111,8 +117,25 @@ struct Carried {
     /// Taken out of its layer: an island being removed at depth 0, or what hung over one
     /// at its depth above it.
     gone: Option<u32>,
-    /// Where it starts, for a piece over nothing that has been too small to name so far.
-    speck: Option<Risk>,
+    /// Index of the speck it grew from, for a piece over nothing not named so far.
+    speck: Option<usize>,
+}
+
+impl Carried {
+    /// A piece nothing holds.
+    const FLOATING: Self = Self {
+        anchored: false,
+        neck: Neck {
+            area_mm2: 0.0,
+            at_mm: [0.0; 2],
+            moments_mm4: [0.0; 3],
+            id: u32::MAX,
+        },
+        thin: None,
+        island: false,
+        gone: None,
+        speck: None,
+    };
 }
 
 /// Thin pieces standing on each other, followed up while they stay thin.
@@ -366,22 +389,6 @@ impl Measured {
         carried
     }
 
-    /// Names `piece` an island from where it `start`s, or hands `start` back while it is too
-    /// small to name. One being taken out is not named.
-    fn name_island(&mut self, start: Risk, piece: &Piece) -> Option<Risk> {
-        if self.removing {
-            return None;
-        }
-        if piece.area_mm2 < MIN_ISLAND_MM2 {
-            return Some(start);
-        }
-        self.islands.push(Risk {
-            at_mm: start.at_mm,
-            ..island(start.layer, piece)
-        });
-        None
-    }
-
     /// What one piece stands on: nothing, something floating, or a neck down to the plate.
     fn settle(
         &mut self,
@@ -390,64 +397,15 @@ impl Measured {
         touching: &[Contact],
         under: &[Carried],
     ) -> Carried {
-        let floating = Carried {
-            anchored: false,
-            neck: Neck {
-                area_mm2: 0.0,
-                at_mm: [0.0; 2],
-                moments_mm4: [0.0; 3],
-                id: u32::MAX,
-            },
-            thin: None,
-            island: false,
-            gone: None,
-            speck: None,
-        };
         if touching.is_empty() {
-            return Carried {
-                island: true,
-                gone: self.removing.then_some(0),
-                speck: self.name_island(island(index, piece), piece),
-                ..floating
-            };
+            return self.start_over_nothing(index, piece);
         }
         let held: Vec<&Contact> = touching
             .iter()
             .filter(|contact| under[contact.below as usize].anchored)
             .collect();
         if held.is_empty() {
-            let over = touching
-                .iter()
-                .filter_map(|contact| under[contact.below as usize].gone)
-                .min();
-            if let Some(depth) = over.filter(|depth| *depth < self.passes) {
-                return Carried {
-                    gone: Some(depth + 1),
-                    ..floating
-                };
-            }
-            // Only an island taken out leaves what stood on it to name: one kept is named
-            // itself, and what stands on it goes with it.
-            if over.is_some() && piece.area_mm2 >= MIN_ISLAND_MM2 {
-                self.floating.push(Risk {
-                    layer: index,
-                    at_mm: piece.centre_mm,
-                    kind: RiskKind::Floating {
-                        area_mm2: piece.area_mm2,
-                    },
-                });
-            }
-            // On specks alone, it is the island they were too small to be.
-            let specks = touching
-                .iter()
-                .map(|contact| under[contact.below as usize].speck);
-            let start = specks.min_by_key(|speck| speck.map(|start| start.layer));
-            return Carried {
-                speck: start
-                    .flatten()
-                    .and_then(|start| self.name_island(start, piece)),
-                ..floating
-            };
+            return self.hang(index, piece, touching, under);
         }
 
         let neck = self.narrowest(&held, under);
@@ -558,17 +516,6 @@ impl Measured {
             moments_mm4,
             id: self.necks,
         }
-    }
-}
-
-/// `piece` as an island on `layer`.
-fn island(layer: usize, piece: &Piece) -> Risk {
-    Risk {
-        layer,
-        at_mm: piece.centre_mm,
-        kind: RiskKind::Island {
-            area_mm2: piece.area_mm2,
-        },
     }
 }
 

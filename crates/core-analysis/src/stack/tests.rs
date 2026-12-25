@@ -218,9 +218,7 @@ fn the_bottom_block_is_counted_from_the_plate_not_from_the_stack() {
 
 /// A square `side` pixels across at 0.05 mm a pixel, where one pixel is too small to name.
 fn dot(side: u32) -> Cured {
-    let pitch = PixelPitch { x: 0.05, y: 0.05 };
-    let lit = |x, y| u8::from((20..20 + side).contains(&x) && (20..20 + side).contains(&y));
-    cure(&paint(60, 60, |x, y| lit(x, y) * 255), pitch)
+    fine_layer(|x, y| (20..20 + side).contains(&x) && (20..20 + side).contains(&y))
 }
 
 /// BUG: a part starting on a point too small to name was never named, however wide it grew.
@@ -240,6 +238,55 @@ fn a_part_starting_on_a_speck_is_an_island_once_it_is_large_enough() {
 #[test]
 fn a_speck_that_stays_one_is_not_named() {
     assert!(fold_raised(0, 1, &[dot(1), dot(1)]).risks().is_empty());
+}
+
+/// A layer at 0.05 mm a pixel, where three pixels are too small to name and nine are not.
+fn fine_layer(lit: impl Fn(u32, u32) -> bool) -> Cured {
+    let pitch = PixelPitch { x: 0.05, y: 0.05 };
+    cure(&paint(60, 60, |x, y| u8::from(lit(x, y)) * 255), pitch)
+}
+
+/// BUG: a speck that split before it was large enough to name was named once a prong.
+#[test]
+fn a_speck_that_splits_is_named_once() {
+    let speck = || fine_layer(|x, y| (22..25).contains(&x) && y == 21);
+    // Squares `left` and `right` pixels across, a pixel apart, over the ends of the speck.
+    let prongs = |left: u32, right: u32| {
+        fine_layer(move |x, y| {
+            ((23 - left..23).contains(&x) && (21..21 + left).contains(&y))
+                || ((24..24 + right).contains(&x) && (21..21 + right).contains(&y))
+        })
+    };
+    let stacks = [
+        vec![speck(), prongs(3, 3)],
+        vec![speck(), prongs(1, 1), prongs(3, 3)],
+        vec![speck(), prongs(3, 1), prongs(3, 3)],
+        vec![speck(), prongs(1, 3), prongs(3, 3)],
+    ];
+    for (at, layers) in stacks.iter().enumerate() {
+        let risks = fold_raised(0, 1, layers).risks();
+        assert_eq!(risks.len(), 1, "stack {at}: {risks:?}");
+        assert_eq!(risks[0].layer, 0, "named where it starts");
+    }
+}
+
+/// BUG: with islands taken out, what stood on a speck was never named if it was one itself.
+#[test]
+fn a_part_left_hanging_on_a_speck_is_named_once_it_is_large_enough() {
+    let mut measured = Measured::new(0).removing_islands();
+    measured.starts_over(1);
+    for layer in [dot(1), dot(1), dot(3), dot(9)] {
+        measured.push(layer, 0.05);
+    }
+    assert_eq!(measured.removed_islands(), 1);
+    let risks = measured.risks();
+    assert_eq!(risks.len(), 1, "{risks:?}");
+    assert_eq!(risks[0].layer, 1, "named where what is left starts");
+    let RiskKind::Floating { area_mm2 } = risks[0].kind else {
+        panic!("not left hanging: {:?}", risks[0]);
+    };
+    // 3 px at 0.05 mm is 0.15 mm a side.
+    assert!((area_mm2 - 0.0225).abs() < 1e-5, "{area_mm2} mm^2");
 }
 
 #[test]
