@@ -6,7 +6,8 @@ Part of [what Encrust can do](../features.md).
   those three headings.
 - **macOS menu bar:** File, Edit, View, Window and Help are the system's own menus: Help
   searches them, and System Settings → Keyboard → Keyboard Shortcuts → App Shortcuts gives an
-  item other keys, in place of Encrust's (its tooltips keep showing its own). A
+  item other keys, in place of Encrust's (its tooltips keep showing its own). While
+  a sheet or Settings turns the item off they do nothing, and only Encrust's own keys work. A
   picked item brings back a window that is minimised, covered or on another desktop.
 - **macOS menu Encrust:** About Encrust shows the version that runs, also after an update.
   Settings… and Check for Updates… open Settings, the second on Updates while it looks.
