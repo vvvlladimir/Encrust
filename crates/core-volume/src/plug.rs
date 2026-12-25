@@ -270,8 +270,8 @@ impl Body {
             return Ok(None);
         }
         let length_mm = match (hole.kind, wall_mm) {
-            (HoleKind::Drain, Some(wall_mm)) => wall_mm,
-            (HoleKind::AtDepth, Some(wall_mm)) => wall_mm.min(hole.depth_mm),
+            // A stretch can leave the wall along the hole thinner than `wall_mm`.
+            (HoleKind::Drain | HoleKind::AtDepth, Some(wall_mm)) => wall_mm.min(hole.depth_mm),
             _ => hole.depth_mm,
         };
         let body = Self::of(hole, axis, length_mm, gap_mm);

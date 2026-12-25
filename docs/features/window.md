@@ -11,8 +11,12 @@ Part of [what Encrust can do](../features.md).
   picked item brings back a window that is minimised, covered or on another desktop.
 - **macOS menu Encrust:** About Encrust shows the version that runs, also after an update.
   Settings… and Check for Updates… open Settings, the second on Updates while it looks.
-  Services, Hide, Show All and Quit work as in any Mac app, in the window's language; Quit asks
-  about unsaved work first.
+  Services, Hide, Show All and Quit work as in any Mac app, in the window's language.
+- **Quitting on macOS**, from that menu, the Dock or by logging out, asks about models that are
+  not saved as closing the window does. The question calls off a log-out or restart, which
+  is then asked for again; with nothing to save Encrust quits at once.
+  A project still being written calls it off too, without a question, and Encrust closes once
+  the file is on disk.
 - **Tool row:** sits centred at the top of the stage between the inspector and the models,
   no wider than its tools need, each tool's name under its icon while there is room, icons alone when there is not. Drag
   the inspector's edge to set its width; double-click it to go back to the default. The

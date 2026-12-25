@@ -40,7 +40,8 @@ and the top bar draws none.
 - **Typing.** A pick first takes the focus off a field, which keeps its value then, as a press
   on a menu in the window does.
 - **Quit.** Quit closes the window the way its button does, so unsaved work is asked about.
-  AppKit's own `terminate:` went past the question, and Quit in the Dock's menu still does.
+  A quit from the Dock or by logging out goes through AppKit's `terminate:`, which asks the
+  window too (`quit.rs`).
 
 ## Consequences
 

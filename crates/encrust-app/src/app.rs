@@ -530,6 +530,12 @@ impl eframe::App for SlicerApp {
             crate::touch::hands::hold(&mut raw_input.events, self.view.held, self.holding);
     }
 
+    /// Runs under a hidden or minimised window too, where no `ui` does.
+    #[cfg(target_os = "macos")]
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        crate::quit::answer(ctx, &mut self.window());
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let started = web_time::Instant::now();
         crate::i18n::choose(self.machine.general.language);

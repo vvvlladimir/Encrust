@@ -28,6 +28,10 @@ const RIM_SAMPLES: usize = 12;
 /// is enough to clear it and too little to show on the model.
 pub const MOUTH_LIFT_MM: Scalar = 0.05;
 
+/// How far past its sides a polygon hole still holds a point, as a share of their distance:
+/// a click on its wall lands on them only to within `f32` rounding.
+const WALL_SLACK: Scalar = 0.01;
+
 /// How many times a cut is laid over itself. Its winding has to outweigh every body that
 /// can stand where it lands — a shell, the lattice bonded into it, three struts meeting at
 /// a corner, a support's tip — or what they add up to is left in the hole; see ADR 0188.
@@ -165,14 +169,37 @@ impl DrainHole {
         }
     }
 
-    /// Whether it opens the cavity behind a wall of `thickness_mm`: a drain is carried through
-    /// by [`pierce`], a hole set at a depth only if that passes the wall (ADR 0414).
-    pub(crate) fn opens_wall(&self, thickness_mm: Scalar) -> bool {
+    /// Whether it opens the cavity behind a wall `thickness_mm` thick on the plate, where `linear`
+    /// stands the model, under a face of own unit `normal`: at a set depth it may not (ADR 0414).
+    pub(crate) fn opens_wall(
+        &self,
+        thickness_mm: Scalar,
+        linear: Mat3,
+        normal: Option<Vec3>,
+    ) -> bool {
         match self.kind {
             HoleKind::Drain => true,
-            HoleKind::AtDepth => self.depth_mm - self.lift_mm > thickness_mm,
+            HoleKind::AtDepth => self.passes_wall(thickness_mm, linear, normal),
             HoleKind::Walled | HoleKind::Support => false,
         }
+    }
+
+    fn passes_wall(&self, thickness_mm: Scalar, linear: Mat3, normal: Option<Vec3>) -> bool {
+        let axis = self.axis.normalize_or_zero();
+        // A mouth right on an edge may read the face beside it, which the hole runs along.
+        let normal = normal
+            .filter(|normal| normal.dot(axis).abs() > ALONG_A_FACE)
+            .unwrap_or(axis);
+        let facing = normal.dot(axis).abs();
+        let wall_mm = thickness_mm * (linear.inverse().transpose() * normal).length() / facing;
+        // A flat face rises round the mouth of a hole a stretch leans, with no more wall under it.
+        self.depth_mm - (self.lift_mm - leaning_mm(self.diameter_mm, facing)).max(0.0) > wall_mm
+    }
+
+    /// How far along its axis, in the own space of a model `linear` stands on the plate, a
+    /// millimetre of the wall printed there reaches, for a hole square to the model's surface.
+    pub(crate) fn own_depth_per_mm(&self, linear: Mat3) -> Scalar {
+        (linear.inverse().transpose() * self.axis.normalize_or_zero()).length()
     }
 
     /// Whether it lies wholly inside one of `drilled` at least as wide, all in one model's
@@ -184,13 +211,22 @@ impl DrainHole {
             .any(|old| old.holds(self.at) && old.holds(tip) && self.diameter_mm <= old.diameter_mm)
     }
 
-    /// Whether `point` is inside the tube it cuts, in the model's own space.
+    /// Whether `point` is inside the tube it cuts or on its wall, in the model's own space.
     pub(crate) fn holds(&self, point: Vec3) -> bool {
         let axis = self.axis.normalize_or_zero();
         let along = (point - self.at).dot(axis);
         let radius = self.diameter_mm / 2.0;
-        (-radius..=self.depth_mm).contains(&along)
-            && (point - self.at - axis * along).length() <= radius
+        let across = point - self.at - axis * along;
+        let inside = match self.corner() {
+            Some((corner, sides)) => {
+                let (sin, cos) = (std::f32::consts::PI / sides as Scalar).sin_cos();
+                let side = corner * cos + axis.cross(corner) * sin;
+                let reach = radius * cos * (1.0 + WALL_SLACK);
+                around(axis, side, sides).all(|side| across.dot(side) <= reach)
+            }
+            None => across.length() <= radius,
+        };
+        (-radius..=self.depth_mm).contains(&along) && inside
     }
 
     /// The unit offset from the axis to the outline's first corner, in the model's own
@@ -206,6 +242,15 @@ pub fn drilled_out(holes: &[DrainHole], point: Vec3) -> bool {
     (holes.iter())
         .filter(|hole| hole.kind != HoleKind::Support)
         .any(|hole| hole.holds(point))
+}
+
+/// The cosine between a hole and a face's normal under which the hole runs along the face.
+const ALONG_A_FACE: Scalar = 1e-3;
+
+/// How far a flat face rises over the rim of a mouth of `diameter_mm` whose axis meets the
+/// face's normal at a cosine of `facing`, mm.
+pub(crate) fn leaning_mm(diameter_mm: Scalar, facing: Scalar) -> Scalar {
+    diameter_mm / 2.0 * (1.0 - facing * facing).max(0.0).sqrt() / facing
 }
 
 /// The diameter of a drainage channel when none is asked for, mm.

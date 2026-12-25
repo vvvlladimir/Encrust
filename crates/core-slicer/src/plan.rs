@@ -59,6 +59,16 @@ impl LayerPlan {
         Some(self.bounds.get(index + 1)? - self.bounds.get(index)?)
     }
 
+    /// How many layers as thick as the first would fit between the plate and the stack.
+    pub fn layers_under(&self) -> usize {
+        match (self.bounds.first(), self.thickness_of(0)) {
+            (Some(bottom), Some(thickness)) if thickness > 0.0 => {
+                (bottom / thickness).round().max(0.0) as usize
+            }
+            _ => 0,
+        }
+    }
+
     /// The thickest layer in the plan, which is what a file header states.
     pub fn nominal_thickness(&self) -> Scalar {
         (0..self.layer_count())
@@ -165,6 +175,15 @@ mod tests {
         assert!((plan.top_of(19).expect("a last layer") - 1.0).abs() < 1e-6);
         assert!(plan.is_uniform());
         assert!(LayerPlan::of_count(0.05, 0).is_empty());
+    }
+
+    #[test]
+    fn the_layers_under_a_plan_are_counted_from_the_plate() {
+        assert_eq!(LayerPlan::of_count(0.05, 20).layers_under(), 0);
+        let raised = LayerPlan::from_bounds(vec![4.0, 4.05, 4.15], 4.15);
+        // 4 mm under a first layer of 0.05 mm is 80 of them.
+        assert_eq!(raised.layers_under(), 80);
+        assert_eq!(LayerPlan::from_bounds(Vec::new(), 0.0).layers_under(), 0);
     }
 
     #[test]

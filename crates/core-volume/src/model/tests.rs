@@ -1,6 +1,6 @@
 use super::*;
 use crate::fixtures::drained;
-use core_geometry::{Quat, Ray, signed_volume};
+use core_geometry::{Quat, Ray, signed_volume, transform_mesh};
 use std::f32::consts::FRAC_PI_2;
 
 fn drain_tool(diameter_mm: Scalar, depth_mm: Scalar) -> HoleSize {
@@ -460,6 +460,98 @@ fn a_hole_a_search_chose_is_carried_through_the_wall_of_the_shell() {
 }
 
 #[test]
+fn a_hole_goes_through_the_wall_as_thick_as_it_is_in_a_scaled_model() {
+    let stretched = Vec3::new(1.0, 1.0, 7.5);
+    for scale in [Vec3::splat(0.5), Vec3::splat(7.5), stretched] {
+        let mut hollow = ModelHollow::default();
+        hollow.take(shell(
+            Mat3::from_diagonal(scale),
+            hollow.asking(&HollowSettings::default()),
+        ));
+        let (mesh, shallow) = (lid(), drain_tool(0.2, 0.05));
+        let bvh = Bvh::build(&mesh);
+        hollow.add_hole(hole_at(&mesh, &bvh, Vec3::ZERO, shallow).expect("the lid has faces"));
+        // On the plate, 2 mm of wall and two voxels of 0.2 mm past it.
+        let printed_mm = hollow.cut().0[0].depth_mm * scale.z;
+        assert!(
+            (printed_mm - 2.4).abs() < 1e-3,
+            "2.4 mm deep on the plate at {scale}, got {printed_mm}"
+        );
+    }
+}
+
+#[test]
+fn a_hole_into_a_pocket_of_a_stretched_model_ends_a_diameter_past_it_on_the_plate() {
+    let stretched = Transform {
+        scale: Vec3::new(1.0, 1.0, 7.5),
+        ..Transform::default()
+    };
+    let (mesh, pocket) = (lid(), Vec3::new(0.0, 0.0, -1.0));
+    let mut hollow = ModelHollow::default();
+    let size = drain_tool(3.0, 0.0);
+    assert!(hollow.drill_into(&mesh, &Bvh::build(&mesh), pocket, size, stretched));
+    let printed_mm = hollow.drains()[0].depth_mm * 7.5;
+    assert!(
+        (printed_mm - 10.5).abs() < 1e-3,
+        "7.5 mm to the pocket and 3 mm past it, got {printed_mm}"
+    );
+}
+
+#[test]
+fn a_hole_through_a_slanted_face_of_a_stretched_model_ends_a_diameter_past_its_pocket() {
+    let stretched = Transform {
+        scale: Vec3::new(1.0, 1.0, 7.5),
+        ..Transform::default()
+    };
+    let slant = Quat::from_rotation_y(FRAC_PI_2 / 2.0);
+    let mesh = transform_mesh(
+        &lid(),
+        Transform {
+            rotation: slant,
+            ..Transform::default()
+        },
+    );
+    let mut hollow = ModelHollow::default();
+    let (pocket, size) = (slant * Vec3::NEG_Z, drain_tool(3.0, 0.0));
+    assert!(hollow.drill_into(&mesh, &Bvh::build(&mesh), pocket, size, stretched));
+    let hole = hollow.drains()[0];
+    let tip = hole.at + hole.axis.normalize() * hole.depth_mm;
+    let past_mm = (stretched.linear() * (tip - pocket)).length();
+    assert!(
+        (past_mm - 3.0).abs() < 1e-2,
+        "a 3 mm hole ends 3 mm past its pocket, got {past_mm}"
+    );
+}
+
+#[test]
+fn a_shallow_hole_a_stretch_leans_still_starts_clear_of_its_face() {
+    let stretched = Transform {
+        scale: Vec3::new(1.0, 1.0, 7.5),
+        ..Transform::default()
+    };
+    // Printed the face leans 0.1 from level, in the model 0.0134; the hole leans 0.75 there.
+    let out = Vec3::new(0.1, 0.0, 1.0).normalize();
+    let own = (stretched.linear().transpose() * out).normalize();
+    let mesh = transform_mesh(
+        &lid(),
+        Transform {
+            rotation: Quat::from_rotation_arc(Vec3::Z, own),
+            ..Transform::default()
+        },
+    );
+    let size = drain_tool(3.0, 3.0);
+    let hole = ModelHollow::drain_at(&mesh, &Bvh::build(&mesh), Vec3::ZERO, out, size, stretched)
+        .expect("the face is drilled");
+    let facing = own.dot(-hole.axis);
+    let rise_mm = 1.5 * (1.0 - facing * facing).sqrt() / facing;
+    assert!(
+        (hole.lift_mm - rise_mm).abs() < 1e-2,
+        "the face rises {rise_mm} over the rim, got a lift of {}",
+        hole.lift_mm
+    );
+}
+
+#[test]
 fn a_hole_drilled_into_a_solid_model_asks_for_a_wall_around_it() {
     let asked = HollowSettings::default();
     let mut hollow = ModelHollow::default();
@@ -698,6 +790,29 @@ fn cuts_carried_onto_a_pressed_surface_stand_where_they_printed_and_the_model_is
         "the cavity is cut again into the new surface"
     );
     assert!(carried.cut_bodies().is_some(), "the hole is cut at once");
+}
+
+#[test]
+fn a_hole_carried_off_a_stretched_model_is_as_deep_as_it_printed() {
+    let stretched = Transform {
+        scale: Vec3::new(1.0, 1.0, 7.5),
+        ..Transform::default()
+    };
+    let mut hollow = ModelHollow::default();
+    drained(
+        &mut hollow,
+        (&lid(), &Bvh::build(&lid()), stretched),
+        (Vec3::ZERO, Vec3::Z),
+        drain_tool(3.0, 6.0),
+    );
+    let carried = hollow
+        .carried_onto(&lid(), &Bvh::build(&lid()), stretched)
+        .drains()[0];
+    assert!(
+        (carried.depth_mm - 6.0).abs() < 1e-4,
+        "6 mm deep on the plate, got {}",
+        carried.depth_mm
+    );
 }
 
 #[test]

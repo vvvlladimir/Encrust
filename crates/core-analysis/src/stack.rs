@@ -1,10 +1,14 @@
 use std::collections::BTreeMap;
 
-use crate::contact::{Contact, MIN_ISLAND_MM2, contacts};
+use crate::contact::{Contact, contacts};
 use crate::cups::Cups;
 use crate::layer::{Cured, LayerMeasure, Moments, Piece, Stretch};
 use crate::neck::{NECK_LIMIT_MPA, Neck, neck_stress_mpa};
 use crate::pull::PEEL_LIMIT_N;
+
+mod hanging;
+
+use hanging::Speck;
 
 /// A piece narrower than this across, millimetres, as a disc of its area: thinner than the
 /// finest support tip, so a tip is never named, and too thin to survive the peel.
@@ -69,6 +73,8 @@ pub struct Measured {
     /// Layers glued to the plate, which the plate holds rather than the model, so they
     /// are never named.
     held: usize,
+    /// Whether the first layer is cured too far off the plate to be glued to it.
+    raised: bool,
     /// Whether an island is taken out of its layer rather than named.
     removing: bool,
     /// How many layers of what stood on an island taken out go too, each one the island
@@ -92,6 +98,8 @@ pub struct Measured {
     removed_parts: usize,
     thins: Vec<Risk>,
     floating: Vec<Risk>,
+    /// Every part that started too small to name, in print order.
+    specks: Vec<Speck>,
     cups: Cups,
     /// How thick the layer being folded is, millimetres.
     layer_mm: f32,
@@ -109,6 +117,25 @@ struct Carried {
     /// Taken out of its layer: an island being removed at depth 0, or what hung over one
     /// at its depth above it.
     gone: Option<u32>,
+    /// Index of the speck it grew from, for a piece over nothing not named so far.
+    speck: Option<usize>,
+}
+
+impl Carried {
+    /// A piece nothing holds.
+    const FLOATING: Self = Self {
+        anchored: false,
+        neck: Neck {
+            area_mm2: 0.0,
+            at_mm: [0.0; 2],
+            moments_mm4: [0.0; 3],
+            id: u32::MAX,
+        },
+        thin: None,
+        island: false,
+        gone: None,
+        speck: None,
+    };
 }
 
 /// Thin pieces standing on each other, followed up while they stay thin.
@@ -148,11 +175,21 @@ impl Measured {
         self
     }
 
+    /// Says, before the first layer, that `gap_layers` more would fit under it. Past the bottom
+    /// block nothing cures through to the plate, so the stack starts in mid-air.
+    pub fn starts_over(&mut self, gap_layers: usize) {
+        self.raised = starts_in_mid_air(self.held, gap_layers);
+        self.held = self.held.saturating_sub(gap_layers);
+    }
+
     /// Folds the next layer in, `thickness_mm` thick, and hands back what was taken out
     /// of it, which is nothing unless islands are being removed.
     pub fn push(&mut self, layer: Cured, thickness_mm: f32) -> Vec<Stretch> {
         let index = self.layers.len();
         self.layer_mm = thickness_mm;
+        if self.raised && index == 0 {
+            self.below = Some((layer.emptied(), Vec::new()));
+        }
         let below = self.below.as_ref().map(|(below, _)| below);
         self.cups.push(index, &layer, below, thickness_mm);
         // The bottom block's long exposure cures through to the plate: all of it is held there.
@@ -326,6 +363,7 @@ impl Measured {
                 thin: None,
                 island: false,
                 gone: None,
+                speck: None,
             })
             .collect()
     }
@@ -359,61 +397,15 @@ impl Measured {
         touching: &[Contact],
         under: &[Carried],
     ) -> Carried {
-        let floating = Carried {
-            anchored: false,
-            neck: Neck {
-                area_mm2: 0.0,
-                at_mm: [0.0; 2],
-                moments_mm4: [0.0; 3],
-                id: u32::MAX,
-            },
-            thin: None,
-            island: false,
-            gone: None,
-        };
         if touching.is_empty() {
-            if piece.area_mm2 >= MIN_ISLAND_MM2 && !self.removing {
-                self.islands.push(Risk {
-                    layer: index,
-                    at_mm: piece.centre_mm,
-                    kind: RiskKind::Island {
-                        area_mm2: piece.area_mm2,
-                    },
-                });
-            }
-            return Carried {
-                island: true,
-                gone: self.removing.then_some(0),
-                ..floating
-            };
+            return self.start_over_nothing(index, piece);
         }
         let held: Vec<&Contact> = touching
             .iter()
             .filter(|contact| under[contact.below as usize].anchored)
             .collect();
         if held.is_empty() {
-            let over = touching
-                .iter()
-                .filter_map(|contact| under[contact.below as usize].gone)
-                .min();
-            if let Some(depth) = over.filter(|depth| *depth < self.passes) {
-                return Carried {
-                    gone: Some(depth + 1),
-                    ..floating
-                };
-            }
-            // Only an island taken out leaves what stood on it to name: one kept is named
-            // itself, and what stands on it goes with it.
-            if over.is_some() && piece.area_mm2 >= MIN_ISLAND_MM2 {
-                self.floating.push(Risk {
-                    layer: index,
-                    at_mm: piece.centre_mm,
-                    kind: RiskKind::Floating {
-                        area_mm2: piece.area_mm2,
-                    },
-                });
-            }
-            return floating;
+            return self.hang(index, piece, touching, under);
         }
 
         let neck = self.narrowest(&held, under);
@@ -427,6 +419,7 @@ impl Measured {
             thin,
             island: false,
             gone: None,
+            speck: None,
         }
     }
 
@@ -524,6 +517,12 @@ impl Measured {
             id: self.necks,
         }
     }
+}
+
+/// Whether a stack with room for `gap_layers` under it starts past a bottom block of
+/// `held_layers`, so that the plate holds none of it.
+pub fn starts_in_mid_air(held_layers: usize, gap_layers: usize) -> bool {
+    gap_layers >= held_layers.max(1)
 }
 
 /// How bad a risk is against others of its kind.

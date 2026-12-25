@@ -26,6 +26,7 @@ pub fn run(initial_model: Option<&std::path::Path>) -> anyhow::Result<()> {
             {
                 crate::system_open::wake(&cc.egui_ctx);
                 crate::app_menu::claim(&cc.egui_ctx);
+                crate::quit::listen();
             }
             Ok(Box::new(SlicerApp::new(cc, initial_model)))
         }),

@@ -1,7 +1,7 @@
 ---
 name: inbox
-description: Collect the issues and discussions waiting for the maintainer and draft an answer to each.
-argument-hint: "[issue or discussion URL]"
+description: Collect the issues, discussions and pull requests waiting for the maintainer and draft an answer to each.
+argument-hint: "[issue, discussion or pull request URL]"
 disable-model-invocation: true
 ---
 
@@ -14,7 +14,8 @@ is the one thread to answer.
 1. `.claude/skills/inbox/inbox.sh local-docs/inbox/done.txt` lists the threads whose last word is
    not the maintainer's. An empty list: say so and stop.
 2. Read each with `gh api repos/vvvlladimir/Encrust/<issues|discussions>/<n>` and its `/comments`.
-   Only reads, no fields: `-f`, `-F` and GraphQL are the maintainer's.
+   Only reads, no fields: `-f`, `-F` and GraphQL are the maintainer's. A `pr` row is read with
+   `gh pr view <n> --comments` and `gh pr checks <n>`; its code is `/review-pr`'s.
 3. Check every claim against the code, the docs and `git tag --contains` of a fix. Never guess,
    above all not an exposure. What cannot be checked is said so to the user, not in the draft.
 
@@ -28,6 +29,8 @@ For each thread, most urgent first (ruined prints or files, crashes, the rest):
 - link, author, one line on what they want, and what the code says, `file:line`;
 - one action: answer, ask for data (`needs info`), open an issue, decline, or no answer needed;
 - the answer, ready to paste;
+- for a pull request: what it changes, its checks, what was said last, and `/review-pr <n>` as the
+  action when its code waits for a review; an answer only to a question asked there;
 - an issue's title and body when one is needed, after looking for an existing one.
 
 An answer is two to five sentences: thanks, the answer, the next step. Plain words, no crate or
@@ -40,5 +43,5 @@ detail: point to the private report in `SECURITY.md`.
 
 The file's path and a short list: link and action, then what was asked twice and
 which page or label would answer it. When the user says a thread needs no answer, append
-`<issue|discussion> <n> <time>` from the list to `local-docs/inbox/done.txt`; a new comment
-brings it back.
+`<issue|discussion|pr> <n> <time>` from the list to `local-docs/inbox/done.txt`; a new comment
+or push brings it back.

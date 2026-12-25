@@ -3,6 +3,7 @@ use std::sync::{Arc, Weak};
 
 use core_geometry::{Bvh, Mat3, Mesh, Ray, Scalar, Transform, Vec3, cylinder};
 
+use crate::drain::leaning_mm;
 use crate::keep_solid::{first_crossed, rod_on, walled_by};
 use crate::{
     Blocker, Channel, DrainHole, Drilled, HoleKind, HoleSize, HollowSettings, channel_under, drill,
@@ -198,9 +199,11 @@ impl ModelHollow {
         };
         let turn_deg = turn_in_model(hole.axis, size.turn_deg, transform.linear());
 
-        // A diameter past the pocket's floor, so the tip is inside the pocket rather than
-        // on its ceiling.
-        let depth_mm = (target - hole.at).length() + diameter_mm;
+        // A diameter of the plate past the pocket's floor, so the tip is inside the pocket
+        // rather than on its ceiling.
+        let printed_per_mm = (transform.linear() * hole.axis.normalize_or_zero()).length();
+        let past_mm = size.diameter_mm / printed_per_mm.max(Scalar::EPSILON);
+        let depth_mm = (target - hole.at).length() + past_mm;
         self.drains.push(DrainHole {
             depth_mm,
             turn_deg,
@@ -380,7 +383,10 @@ impl ModelHollow {
         transform: Transform,
     ) -> Option<DrainHole> {
         let (at, axis, size) = in_model(point, normal, size, transform)?;
-        let lift_mm = lift_for(mesh, bvh, at, axis, size.diameter_mm, size.depth_mm);
+        // A stretch leans the hole in its own face, whose rise over the rim is no fold.
+        let face = (transform.linear().transpose() * normal).try_normalize()?;
+        let rise_mm = size.depth_mm + leaning_mm(size.diameter_mm, face.dot(axis).abs());
+        let lift_mm = lift_for(mesh, bvh, at, axis, size.diameter_mm, rise_mm);
         Some(DrainHole {
             kind: HoleKind::AtDepth,
             ..DrainHole::sized(at, axis, size, lift_mm)
@@ -398,11 +404,10 @@ impl ModelHollow {
         transform: Transform,
     ) -> Option<DrainHole> {
         let lift_mm = lift_for(mesh, bvh, point, -normal, size.diameter_mm, size.depth_mm);
-        let (at, axis, size) = in_model(point, normal, size, transform)?;
-        let lift_mm = lift_mm / transform.least_scale();
+        let hole = DrainHole::sized(point, -normal, size, lift_mm).into_model(transform)?;
         Some(DrainHole {
             kind: HoleKind::Support,
-            ..DrainHole::sized(at, axis, size, lift_mm)
+            ..hole
         })
     }
 
@@ -541,7 +546,13 @@ impl ModelHollow {
 
     fn pierced(&self, holes: &[DrainHole]) -> Vec<DrainHole> {
         match self.built.as_ref() {
-            Some(built) => pierce(holes, built.settings.thickness_mm, built.voxel_mm),
+            Some(built) => (holes.iter())
+                .flat_map(|hole| {
+                    let own = hole.own_depth_per_mm(built.shape);
+                    let (wall_mm, voxel_mm) = (built.settings.thickness_mm, built.voxel_mm);
+                    pierce(std::slice::from_ref(hole), wall_mm * own, voxel_mm * own)
+                })
+                .collect(),
             None => holes.to_vec(),
         }
     }
