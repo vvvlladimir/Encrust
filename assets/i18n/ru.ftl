@@ -2857,6 +2857,25 @@ repair-turned-faces =
         [few] развёрнуто { $count } грани
        *[many] развёрнуто { $count } граней
     }
+repair-removed-supports =
+    { $count ->
+        [one] удалена { $count } поддержка
+        [few] удалено { $count } поддержки
+       *[many] удалено { $count } поддержек
+    }
+repair-several-removed-supports =
+    { $count ->
+        [one] Модели починены, удалена { $count } поддержка
+        [few] Модели починены, удалено { $count } поддержки
+       *[many] Модели починены, удалено { $count } поддержек
+    }
+repair-hand-removed-supports =
+    { $count ->
+        [one] { $said }; удалена { $count } поддержка
+        [few] { $said }; удалено { $count } поддержки
+       *[many] { $said }; удалено { $count } поддержек
+    }
+repair-removes-supports = Починка удалит и поддержки.
 repair-wrapped = обёрнуто одной поверхностью
 repair-not-wrapped = не обёрнуто: оболочки не объединяются точно
 

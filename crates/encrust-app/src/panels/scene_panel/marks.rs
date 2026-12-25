@@ -2,6 +2,7 @@
 
 use super::POPUP_W;
 use crate::i18n::tr;
+use crate::repair::removes_supports;
 use crate::scene::{ImportSummary, SceneObject};
 use crate::ui::{Inline, inline_button, row_mark};
 use crate::ui::{hint, icon, tag, theme};
@@ -44,6 +45,9 @@ pub(super) fn import_mark(
             hint(ui, line);
         }
         if mark == Mark::Broken {
+            if let Some(removes) = removes_supports([object]) {
+                hint(ui, &removes);
+            }
             ui.add_space(theme::NOTE_GAP);
             repair =
                 inline_button(ui, Inline::new(&tr!("notice-repair")).glyph(icon::REPAIR)).clicked();

@@ -99,6 +99,8 @@ pub struct Repairs {
     jobs: Vec<(RepairJob, Taken)>,
     /// The repairs started since none was going, finished ones included.
     started: usize,
+    /// The supports those took off their models, for the last to tell of them all.
+    removed: usize,
     kept: Vec<ObjectId>,
     /// Where the Repair tool's findings lie on the models.
     pub found: Found,
@@ -139,6 +141,7 @@ impl Repairs {
         };
         if self.jobs.is_empty() {
             self.started = 0;
+            self.removed = 0;
         }
         self.started += 1;
         self.jobs.push((job, taken));
@@ -192,7 +195,13 @@ impl Repairs {
 
         for (taken, outcome) in done {
             let id = taken.id;
+            let stood = support_count(scene, id);
             *status = land(scene, taken, outcome);
+            self.removed += stood.saturating_sub(support_count(scene, id));
+            if self.jobs.is_empty() && self.started > 1 && self.removed > 0 && !status.is_error() {
+                *status =
+                    Status::Info(tr!("repair-several-removed-supports", count = self.removed));
+            }
             // A repair that could not mend it is not offered again; the button still is.
             if scene
                 .get(id)
@@ -243,6 +252,7 @@ fn apply(scene: &mut Scene, repaired: &Repaired) -> Status {
     if repaired.mended.kept_as_found && !repaired.wrapped {
         return Status::Error(tr!("repair-kept", name = repaired.name.clone()));
     }
+    let supports = object.supports.point_count();
     object.reshape(repaired.shaped.clone());
     // What repair did is said in the stage notice; the summary keeps describing the file,
     // so a mended model carries no mark of its own.
@@ -252,20 +262,31 @@ fn apply(scene: &mut Scene, repaired: &Repaired) -> Status {
 
     let name = &repaired.name;
     let left = repaired.mended.filled.loops_left;
-    match (done(repaired), left) {
+    let mut what = what(repaired);
+    if supports > 0 {
+        what.push(tr!("repair-removed-supports", count = supports));
+    }
+    match (done(repaired) + supports, left) {
         (0, 0) => Status::Info(tr!("repair-nothing", name = name.clone())),
         (0, left) => Status::Error(tr!("repair-no-patch", name = name.clone(), count = left)),
         (_, 0) => Status::Info(tr!(
             "repair-done",
             name = name.clone(),
-            what = what(repaired).join(", ")
+            what = what.join(", ")
         )),
-        (_, left) => Status::Info(tr!(
-            "repair-done-open",
-            name = name.clone(),
-            what = what(repaired).join(", "),
-            count = left
-        )),
+        (_, left) => {
+            let said = tr!(
+                "repair-done-open",
+                name = name.clone(),
+                what = what.join(", "),
+                count = left
+            );
+            if done(repaired) == 0 {
+                Status::Error(said)
+            } else {
+                Status::Info(said)
+            }
+        }
     }
 }
 
@@ -327,6 +348,18 @@ fn what(repaired: &Repaired) -> Vec<String> {
         });
     }
     lines
+}
+
+/// How many supports model `id` stands on.
+fn support_count(scene: &Scene, id: ObjectId) -> usize {
+    (scene.get(id)).map_or(0, |object| object.supports.point_count())
+}
+
+/// What a Repair button says before it is pressed, where one of `models` stands on supports.
+pub fn removes_supports<'a>(models: impl IntoIterator<Item = &'a SceneObject>) -> Option<String> {
+    (models.into_iter())
+        .any(|object| !object.supports.is_empty())
+        .then(|| tr!("repair-removes-supports"))
 }
 
 /// How many models on the plate being edited will not slice as they stand, which is what

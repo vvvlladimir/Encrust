@@ -13,12 +13,14 @@ use crate::i18n::tr;
 use crate::meeting::Meeting;
 use crate::panels::{Window, plate_strip};
 use crate::project;
+use crate::repair::removes_supports;
 use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::shortcuts::{self, Action};
 use crate::ui::theme::layout::scene_panel::{HEADER_H, PLATES_MARGIN, POPUP_W};
 use crate::ui::{
-    Inline, MENU_W, MenuRow, body_and_foot, count_row, empty_state, hairline, heading, icon,
-    inline_button, menu_row, menu_sub, secondary_button, small_icon_button, theme, tone,
+    Inline, MENU_W, MenuRow, blocked_hover, body_and_foot, count_row, empty_state, hairline,
+    heading, icon, inline_button, menu_row, menu_sub, secondary_button, small_icon_button, theme,
+    tone,
 };
 use crate::ui::{ModelRow, model_row, name_line};
 
@@ -392,9 +394,12 @@ fn row_menu(
         ui.set_width(MENU_W);
         let repair = tr!("notice-repair");
         let row = MenuRow::new(Some(icon::REPAIR), &repair);
-        if !object.summary.is_sound() && menu_row(ui, &row).clicked() {
-            clicked = Some(Clicked::Repair);
-            ui.close();
+        if !object.summary.is_sound() {
+            let button = blocked_hover(menu_row(ui, &row), removes_supports([object]));
+            if button.clicked() {
+                clicked = Some(Clicked::Repair);
+                ui.close();
+            }
         }
         let move_to = tr!("menu-move-to-plate");
         let row = MenuRow::new(Some(icon::MOVE_TO_PLATE), &move_to).enabled(plates.len() > 1);

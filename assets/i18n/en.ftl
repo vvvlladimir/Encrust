@@ -2851,6 +2851,25 @@ repair-turned-faces =
         [one] turned { $count } face
        *[other] turned { $count } faces
     }
+repair-removed-supports =
+    { $count ->
+        [one] removed { $count } support
+       *[other] removed { $count } supports
+    }
+# After several models were repaired together, $count supports over all of them.
+repair-several-removed-supports =
+    { $count ->
+        [one] Repaired the models and removed { $count } support
+       *[other] Repaired the models and removed { $count } supports
+    }
+# $said is what a change by hand did, as "Dropped 1 shell of Bust".
+repair-hand-removed-supports =
+    { $count ->
+        [one] { $said }; { $count } support was removed
+       *[other] { $said }; { $count } supports were removed
+    }
+# Said beside a Repair button before it is pressed.
+repair-removes-supports = Repair also removes the supports.
 repair-wrapped = wrapped in one surface
 repair-not-wrapped = not wrapped, as the shells do not union exactly
 

@@ -244,6 +244,73 @@ fn a_repair_that_would_worsen_the_model_leaves_it_as_it_came() {
 }
 
 #[test]
+fn a_repair_says_beforehand_and_afterwards_that_the_supports_go() {
+    let mut scene = Scene::default();
+    let id = open_box(&mut scene);
+    assert_eq!(removes_supports(repaired_next(&scene)), None);
+    let object = scene.get_mut(id).expect("the box is there");
+    let transform = object.transform;
+    for x in [0.25, 0.75] {
+        (object.supports).add(Vec3::new(x, 0.5, 0.0), transform, 0);
+    }
+    assert_eq!(
+        removes_supports(repaired_next(&scene)),
+        Some(tr!("repair-removes-supports"))
+    );
+
+    let mut repairs = Repairs::default();
+    repairs.start(&scene, id, RepairState::default());
+    let status = settle(&mut repairs, &mut scene);
+
+    assert!(
+        scene.get(id).expect("the box is there").supports.is_empty(),
+        "the message below tells of supports that went"
+    );
+    assert!(
+        status.text().contains("closed 1 hole, removed 2 supports"),
+        "got {}",
+        status.text()
+    );
+}
+
+#[test]
+fn a_repair_that_closed_nothing_and_took_the_supports_is_still_an_error() {
+    let mut scene = Scene::default();
+    let id = open_box(&mut scene);
+    let object = scene.get_mut(id).expect("the box is there");
+    let transform = object.transform;
+    (object.supports).add(Vec3::new(0.5, 0.5, 0.0), transform, 0);
+    let mesh = Arc::clone(&object.mesh);
+
+    let status = apply(
+        &mut scene,
+        &Repaired {
+            id,
+            shaped: crate::scene::Shaped::of(mesh),
+            mended: Mended {
+                filled: core_geometry::Filled {
+                    loops_left: 1,
+                    ..core_geometry::Filled::default()
+                },
+                ..Mended::default()
+            },
+            ..mended_alone()
+        },
+    );
+
+    assert!(status.is_error(), "got {}", status.text());
+    assert!(
+        status.text().contains("removed 1 support;"),
+        "got {}",
+        status.text()
+    );
+}
+
+fn repaired_next(scene: &Scene) -> impl Iterator<Item = &SceneObject> {
+    scene.printable(scene.active_plate())
+}
+
+#[test]
 fn a_repair_that_only_stitched_seams_says_so() {
     let mut scene = Scene::default();
     let id = open_box(&mut scene);
@@ -376,6 +443,34 @@ fn a_cancelled_repair_leaves_the_model_as_it_was() {
     assert!(
         Arc::ptr_eq(&object.mesh, &before),
         "the mesh is the one it had"
+    );
+}
+
+#[test]
+fn the_last_of_several_repairs_tells_of_the_supports_all_of_them_removed() {
+    let mut scene = Scene::default();
+    let (supported, bare) = (open_box(&mut scene), open_box(&mut scene));
+    let object = scene.get_mut(supported).expect("the box is there");
+    let transform = object.transform;
+    (object.supports).add(Vec3::new(0.5, 0.5, 0.0), transform, 0);
+    let mut repairs = Repairs::default();
+    repairs.start(&scene, supported, RepairState::default());
+    repairs.start(&scene, bare, RepairState::default());
+
+    let status = settle(&mut repairs, &mut scene);
+    assert!(
+        status.text().contains("removed 1 support"),
+        "got {}",
+        status.text()
+    );
+
+    repairs.start(&scene, supported, RepairState::default());
+    repairs.start(&scene, bare, RepairState::default());
+    let status = settle(&mut repairs, &mut scene);
+    assert!(
+        !status.text().contains("removed"),
+        "a later run counts its own supports, got {}",
+        status.text()
     );
 }
 
