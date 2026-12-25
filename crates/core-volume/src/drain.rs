@@ -175,6 +175,12 @@ impl DrainHole {
         }
     }
 
+    /// How far along its axis, in the own space of a model `linear` stands on the plate, a
+    /// millimetre of the wall printed there reaches, for a hole square to the model's surface.
+    pub(crate) fn own_depth_per_mm(&self, linear: Mat3) -> Scalar {
+        (linear.inverse().transpose() * self.axis.normalize_or_zero()).length()
+    }
+
     /// Whether it lies wholly inside one of `drilled` at least as wide, all in one model's
     /// space: drilling it again adds nothing.
     pub fn lies_within(&self, drilled: &[DrainHole]) -> bool {

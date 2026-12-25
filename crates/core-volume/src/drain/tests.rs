@@ -172,6 +172,23 @@ fn a_hole_with_no_axis_is_not_a_hole() {
 }
 
 #[test]
+fn a_hole_into_a_slanted_face_of_a_stretched_model_reaches_the_wall_it_is_asked_through() {
+    let stretch = Mat3::from_diagonal(Vec3::new(2.0, 0.5, 7.5));
+    let (along, across) = (Vec3::new(1.0, 0.0, 1.0), Vec3::Y);
+    let slanted = DrainHole {
+        axis: along.cross(across),
+        ..hole()
+    };
+    let tip = slanted.axis.normalize() * slanted.own_depth_per_mm(stretch);
+    let face = (stretch * along).cross(stretch * across).normalize();
+    let under_mm = (stretch * tip).dot(face).abs();
+    assert!(
+        (under_mm - 1.0).abs() < 1e-5,
+        "1 mm under the face as printed, got {under_mm}"
+    );
+}
+
+#[test]
 fn a_channel_of_one_point_digs_nothing() {
     let stub = Channel {
         points: vec![Vec3::ZERO],

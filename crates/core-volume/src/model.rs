@@ -541,7 +541,13 @@ impl ModelHollow {
 
     fn pierced(&self, holes: &[DrainHole]) -> Vec<DrainHole> {
         match self.built.as_ref() {
-            Some(built) => pierce(holes, built.settings.thickness_mm, built.voxel_mm),
+            Some(built) => (holes.iter())
+                .flat_map(|hole| {
+                    let own = hole.own_depth_per_mm(built.shape);
+                    let (wall_mm, voxel_mm) = (built.settings.thickness_mm, built.voxel_mm);
+                    pierce(std::slice::from_ref(hole), wall_mm * own, voxel_mm * own)
+                })
+                .collect(),
             None => holes.to_vec(),
         }
     }
