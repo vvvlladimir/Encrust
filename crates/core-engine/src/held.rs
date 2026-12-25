@@ -46,8 +46,8 @@ fn first_along(
         .min_by(|(_, one), (_, other)| one.distance.total_cmp(&other.distance))
 }
 
-/// Where each island of `risks` stands a support: on the plate under it, at the top of the
-/// layer below, mm. The stack was measured on `panel` and cut by `plan`.
+/// Where each island of `risks` stands a support: on the plate under it, at the bottom of its
+/// own layer, mm. The stack was measured on `panel` and cut by `plan`.
 pub fn island_floors(risks: &[Risk], plan: &LayerPlan, panel: &RasterSettings) -> Vec<Vec3> {
     risks
         .iter()
@@ -58,7 +58,7 @@ pub fn island_floors(risks: &[Risk], plan: &LayerPlan, panel: &RasterSettings) -
             )
         })
         .filter_map(|risk| {
-            let floor_mm = plan.top_of(risk.layer.checked_sub(1)?)?;
+            let (floor_mm, _) = plan.band_of(risk.layer)?;
             Some(panel.plate_mm(risk.at_mm).extend(floor_mm))
         })
         .collect()

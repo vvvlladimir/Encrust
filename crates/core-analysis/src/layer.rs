@@ -155,6 +155,18 @@ impl Cured {
         &self.spans
     }
 
+    /// A layer of the same panel with nothing cured on it.
+    pub(crate) fn emptied(&self) -> Self {
+        Self {
+            width: self.width,
+            height: self.height,
+            pitch: self.pitch,
+            spans: Vec::new(),
+            pieces: Vec::new(),
+            holes: Holes::default(),
+        }
+    }
+
     pub(crate) fn holes(&self) -> &Holes {
         &self.holes
     }

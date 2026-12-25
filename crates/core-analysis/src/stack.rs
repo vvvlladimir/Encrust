@@ -69,6 +69,8 @@ pub struct Measured {
     /// Layers glued to the plate, which the plate holds rather than the model, so they
     /// are never named.
     held: usize,
+    /// Whether the first layer is cured too far off the plate to be glued to it.
+    raised: bool,
     /// Whether an island is taken out of its layer rather than named.
     removing: bool,
     /// How many layers of what stood on an island taken out go too, each one the island
@@ -109,6 +111,8 @@ struct Carried {
     /// Taken out of its layer: an island being removed at depth 0, or what hung over one
     /// at its depth above it.
     gone: Option<u32>,
+    /// Where it starts, for a piece over nothing that has been too small to name so far.
+    speck: Option<Risk>,
 }
 
 /// Thin pieces standing on each other, followed up while they stay thin.
@@ -148,11 +152,21 @@ impl Measured {
         self
     }
 
+    /// Says, before the first layer, that `gap_layers` more would fit under it. Past the bottom
+    /// block nothing cures through to the plate, so the stack starts in mid-air.
+    pub fn starts_over(&mut self, gap_layers: usize) {
+        self.raised = gap_layers >= self.held.max(1);
+        self.held = self.held.saturating_sub(gap_layers);
+    }
+
     /// Folds the next layer in, `thickness_mm` thick, and hands back what was taken out
     /// of it, which is nothing unless islands are being removed.
     pub fn push(&mut self, layer: Cured, thickness_mm: f32) -> Vec<Stretch> {
         let index = self.layers.len();
         self.layer_mm = thickness_mm;
+        if self.raised && index == 0 {
+            self.below = Some((layer.emptied(), Vec::new()));
+        }
         let below = self.below.as_ref().map(|(below, _)| below);
         self.cups.push(index, &layer, below, thickness_mm);
         // The bottom block's long exposure cures through to the plate: all of it is held there.
@@ -326,6 +340,7 @@ impl Measured {
                 thin: None,
                 island: false,
                 gone: None,
+                speck: None,
             })
             .collect()
     }
@@ -351,6 +366,22 @@ impl Measured {
         carried
     }
 
+    /// Names `piece` an island from where it `start`s, or hands `start` back while it is too
+    /// small to name. One being taken out is not named.
+    fn name_island(&mut self, start: Risk, piece: &Piece) -> Option<Risk> {
+        if self.removing {
+            return None;
+        }
+        if piece.area_mm2 < MIN_ISLAND_MM2 {
+            return Some(start);
+        }
+        self.islands.push(Risk {
+            at_mm: start.at_mm,
+            ..island(start.layer, piece)
+        });
+        None
+    }
+
     /// What one piece stands on: nothing, something floating, or a neck down to the plate.
     fn settle(
         &mut self,
@@ -370,20 +401,13 @@ impl Measured {
             thin: None,
             island: false,
             gone: None,
+            speck: None,
         };
         if touching.is_empty() {
-            if piece.area_mm2 >= MIN_ISLAND_MM2 && !self.removing {
-                self.islands.push(Risk {
-                    layer: index,
-                    at_mm: piece.centre_mm,
-                    kind: RiskKind::Island {
-                        area_mm2: piece.area_mm2,
-                    },
-                });
-            }
             return Carried {
                 island: true,
                 gone: self.removing.then_some(0),
+                speck: self.name_island(island(index, piece), piece),
                 ..floating
             };
         }
@@ -413,7 +437,17 @@ impl Measured {
                     },
                 });
             }
-            return floating;
+            // On specks alone, it is the island they were too small to be.
+            let specks = touching
+                .iter()
+                .map(|contact| under[contact.below as usize].speck);
+            let start = specks.min_by_key(|speck| speck.map(|start| start.layer));
+            return Carried {
+                speck: start
+                    .flatten()
+                    .and_then(|start| self.name_island(start, piece)),
+                ..floating
+            };
         }
 
         let neck = self.narrowest(&held, under);
@@ -427,6 +461,7 @@ impl Measured {
             thin,
             island: false,
             gone: None,
+            speck: None,
         }
     }
 
@@ -523,6 +558,17 @@ impl Measured {
             moments_mm4,
             id: self.necks,
         }
+    }
+}
+
+/// `piece` as an island on `layer`.
+fn island(layer: usize, piece: &Piece) -> Risk {
+    Risk {
+        layer,
+        at_mm: piece.centre_mm,
+        kind: RiskKind::Island {
+            area_mm2: piece.area_mm2,
+        },
     }
 }
 

@@ -57,9 +57,12 @@ one walk down both span lists finds every shared stretch, summed per pair of pie
 the risks are read this way: ADR 0164.
 
 - A piece of at least `MIN_ISLAND_MM2` that touches nothing below is an **island**. One
-  that touches only floating pieces floats too, and is not named again. Every piece of the
-  bottom block stands on the plate: its long exposure cures through to it, so a sliver a
-  layer or two above the plate is held there, not named.
+  that touches only floating pieces floats too, and is not named again. A part starting on
+  a point smaller than that is named once it has grown to it, on the layer it starts on.
+  Every piece of the bottom block stands on the plate: its long exposure cures through to
+  it, so a sliver a layer or two above the plate is held there, not named. The block is
+  counted from the plate, not from the lowest point of the models, where the stack starts:
+  one whose first layer stands past it starts on islands.
 - Each anchored piece carries its **neck**: the narrowest section between it and the
   plate. It is the piece's own contact where that is under 0.9 of the necks it stands on,
   its second moments read off its pixels, and otherwise those necks together, their areas
