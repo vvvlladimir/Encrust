@@ -55,7 +55,8 @@ define_class!(
             // The window answers its own keys, which a text box or a sheet may want first;
             // keys given to the item in System Settings are the menu's alone.
             // A panel of AppKit's hands the key back to the menus, which then answer it.
-            if let Some(event) = keys::pressed(mtm)
+            let press = keys::pressed(mtm);
+            if let Some(event) = &press
                 && !self.ivars().forwarding.get()
                 && item.userKeyEquivalent().is_empty()
                 && self.has_action(item)
@@ -63,12 +64,13 @@ define_class!(
                 let responder = event.window(mtm).and_then(|window| window.firstResponder());
                 if let Some(responder) = responder {
                     self.ivars().forwarding.set(true);
-                    responder.keyDown(&event);
+                    responder.keyDown(event);
                     self.ivars().forwarding.set(false);
                     return;
                 }
             }
-            if self.is_on(item) {
+            let is_astray = press.is_some_and(|event| keys::is_astray(mtm, &event));
+            if !is_astray && self.is_on(item) {
                 self.ask(item);
             }
         }

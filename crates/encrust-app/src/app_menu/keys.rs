@@ -72,12 +72,26 @@ pub fn pressed(mtm: MainThreadMarker) -> Option<Retained<NSEvent>> {
     (!picks).then_some(event)
 }
 
+/// Whether the press was in a window other than the application's, such as About, or in none
+/// while that one is in the Dock, and is not for the menus either.
+pub fn is_astray(mtm: MainThreadMarker, event: &NSEvent) -> bool {
+    let main = NSApplication::sharedApplication(mtm).mainWindow();
+    let in_main = main.is_some() && event.window(mtm) == main;
+    !in_main && !is_for_menus(event.modifierFlags())
+}
+
+/// Whether a press reaches the menus from any window: a key without Command is for the
+/// window it is pressed in, never for the model behind it.
+fn is_for_menus(held: NSEventModifierFlags) -> bool {
+    held.contains(NSEventModifierFlags::Command)
+}
+
 #[cfg(test)]
 mod tests {
     use egui::{Key, KeyboardShortcut, Modifiers};
     use objc2_app_kit::NSEventModifierFlags as Flags;
 
-    use super::equivalent;
+    use super::{equivalent, is_for_menus};
 
     #[test]
     fn a_chord_is_its_small_letter_and_its_modifiers() {
@@ -87,6 +101,13 @@ mod tests {
             Some(("s".to_owned(), Flags::Command | Flags::Shift)),
             "Cmd Shift S"
         );
+    }
+
+    #[test]
+    fn only_a_chord_with_command_reaches_the_menus_from_another_window() {
+        assert!(!is_for_menus(Flags::empty()), "Backspace over About");
+        assert!(!is_for_menus(Flags::Option | Flags::Shift), "no Command");
+        assert!(is_for_menus(Flags::Command | Flags::Shift), "Cmd Shift S");
     }
 
     #[test]

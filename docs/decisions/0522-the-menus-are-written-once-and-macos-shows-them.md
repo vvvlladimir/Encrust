@@ -34,11 +34,12 @@ and the top bar draws none.
   chord, and a press AppKit catches is handed to the window as an ordinary key. Keys given in
   System Settings run the item and, while it is on, replace the chord with Command. AppKit's
   own rows, such as Minimize, go without their keys while an action holds them or the key
-  sheet records.
+  sheet records. A key without Command is for the window it is pressed in: over the About
+  panel, or with the window in the Dock, Backspace removes nothing.
 - **Typing.** A pick first takes the focus off a field, which keeps its value then, as a press
   on a menu in the window does.
 - **Quit.** Quit closes the window the way its button does, so unsaved work is asked about.
-  AppKit's own `terminate:` went past the question.
+  AppKit's own `terminate:` went past the question, and Quit in the Dock's menu still does.
 
 ## Consequences
 
