@@ -481,6 +481,23 @@ fn a_hole_goes_through_the_wall_as_thick_as_it_is_in_a_scaled_model() {
 }
 
 #[test]
+fn a_hole_into_a_pocket_of_a_stretched_model_ends_a_diameter_past_it_on_the_plate() {
+    let stretched = Transform {
+        scale: Vec3::new(1.0, 1.0, 7.5),
+        ..Transform::default()
+    };
+    let (mesh, pocket) = (lid(), Vec3::new(0.0, 0.0, -1.0));
+    let mut hollow = ModelHollow::default();
+    let size = drain_tool(3.0, 0.0);
+    assert!(hollow.drill_into(&mesh, &Bvh::build(&mesh), pocket, size, stretched));
+    let printed_mm = hollow.drains()[0].depth_mm * 7.5;
+    assert!(
+        (printed_mm - 10.5).abs() < 1e-3,
+        "7.5 mm to the pocket and 3 mm past it, got {printed_mm}"
+    );
+}
+
+#[test]
 fn a_hole_drilled_into_a_solid_model_asks_for_a_wall_around_it() {
     let asked = HollowSettings::default();
     let mut hollow = ModelHollow::default();

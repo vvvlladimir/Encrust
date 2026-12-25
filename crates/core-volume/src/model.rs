@@ -198,9 +198,10 @@ impl ModelHollow {
         };
         let turn_deg = turn_in_model(hole.axis, size.turn_deg, transform.linear());
 
-        // A diameter past the pocket's floor, so the tip is inside the pocket rather than
-        // on its ceiling.
-        let depth_mm = (target - hole.at).length() + diameter_mm;
+        // A diameter of the plate past the pocket's floor, so the tip is inside the pocket
+        // rather than on its ceiling.
+        let past_mm = size.diameter_mm * hole.own_depth_per_mm(transform.linear());
+        let depth_mm = (target - hole.at).length() + past_mm;
         self.drains.push(DrainHole {
             depth_mm,
             turn_deg,
