@@ -276,7 +276,11 @@ pub const BINDINGS: &[Binding] = &[
     bind(Group::View, Action::View(1), &[plain(Key::M)]),
     bind(Group::View, Action::View(-1), &[shift(Key::M)]),
     bind(Group::View, Action::FrameView, &[plain(Key::F)]),
-    bind(Group::View, Action::HomeView, &[alt(Key::H)]),
+    bind(
+        Group::View,
+        Action::HomeView,
+        &[alt(Key::H), plain(Key::Home)],
+    ),
     bind(Group::View, Action::AllPlates, &[plain(Key::P)]),
     bind(Group::Window, Action::Settings, &[cmd(Key::Comma)]),
     bind(Group::Window, Action::Find, &[cmd(Key::K)]),

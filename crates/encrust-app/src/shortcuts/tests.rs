@@ -191,6 +191,23 @@ fn alt_turns_hiding_a_model_into_the_home_view() {
     assert_eq!(press(Key::H, Modifiers::SHIFT), vec![Action::ShowAll]);
 }
 
+/// Alt Shift H is as close to Shift H as to Alt H. It goes home, which hides and shows nothing,
+/// whatever character Option makes of the key.
+#[test]
+fn alt_shift_h_goes_home() {
+    let both = Modifiers::ALT.plus(Modifiers::SHIFT);
+    assert_eq!(press(Key::H, both), vec![Action::HomeView]);
+    assert_eq!(
+        action_of(Key::CloseCurlyBracket, Key::H, both),
+        Some(Action::HomeView)
+    );
+}
+
+#[test]
+fn the_home_key_goes_home_too() {
+    assert_eq!(press(Key::Home, Modifiers::NONE), vec![Action::HomeView]);
+}
+
 /// On a Mac Option makes H a } in Ukrainian, while other layouts have a question mark or a
 /// digit under Option alone.
 #[test]
@@ -256,6 +273,14 @@ fn a_page_keeps_the_chords_a_browser_would_also_act_on() {
         kept_from_browser(Key::H, Modifiers::ALT),
         "Alt H opens a browser's Help menu on Windows"
     );
+    assert!(kept_from_browser(
+        Key::H,
+        Modifiers::ALT.plus(Modifiers::SHIFT)
+    ));
+    assert!(
+        !kept_from_browser(Key::Home, Modifiers::NONE),
+        "Home must still move the caret in a field"
+    );
     assert!(
         !kept_from_browser(Key::M, Modifiers::ALT),
         "M is bound without Alt, so its menu stays the browser's"
@@ -264,6 +289,16 @@ fn a_page_keeps_the_chords_a_browser_would_also_act_on() {
         !kept_from_browser(Key::C, Modifiers::COMMAND),
         "Cmd C is the browser's copy, which the window reads"
     );
+}
+
+/// A Cyrillic H is no key egui knows either, and off a Mac Alt H is still the Help menu's.
+#[test]
+fn only_a_mac_types_with_option() {
+    use egui::os::OperatingSystem::{Mac, Nix, Windows};
+    assert!(typed_by_option("\u{2d9}", Modifiers::ALT, Mac));
+    assert!(!typed_by_option("h", Modifiers::ALT, Mac));
+    assert!(!typed_by_option("\u{440}", Modifiers::ALT, Windows));
+    assert!(!typed_by_option("\u{440}", Modifiers::ALT, Nix));
 }
 
 #[test]

@@ -119,6 +119,17 @@ pub fn kept_from_browser(key: Key, modifiers: Modifiers) -> bool {
     bound(key, key, modifiers).is_some_and(|(_, chord)| !typed || chord.modifiers.alt)
 }
 
+/// Whether Option made another character of the key, which a field has still to get. Only Apple's
+/// does: elsewhere a Cyrillic H is no key egui knows either, and Alt H opens Help all the same.
+#[cfg(any(target_arch = "wasm32", test))]
+pub fn typed_by_option(typed: &str, modifiers: Modifiers, os: egui::os::OperatingSystem) -> bool {
+    use egui::os::OperatingSystem::{IOS, Mac};
+    matches!(os, Mac | IOS)
+        && modifiers.alt
+        && !modifiers.command
+        && Key::from_name(typed).is_none()
+}
+
 /// How many modifiers a chord carries, which is what makes one busier than another.
 fn held(chord: &KeyboardShortcut) -> u32 {
     let modifiers = chord.modifiers;
