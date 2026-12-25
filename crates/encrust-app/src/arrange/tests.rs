@@ -24,6 +24,7 @@ fn heap(count: usize) -> Scene {
             ImportSummary {
                 vertices_merged: 0,
                 faces_removed: 0,
+                seams_stitched: 0,
                 orientation: Orientation {
                     flipped_faces: 0,
                     inverted_shells: 0,
@@ -146,6 +147,7 @@ fn a_model_too_big_for_the_plate_is_reported_and_set_aside_past_it() {
         ImportSummary {
             vertices_merged: 0,
             faces_removed: 0,
+            seams_stitched: 0,
             orientation: Orientation {
                 flipped_faces: 0,
                 inverted_shells: 0,

@@ -38,6 +38,7 @@ fn the_layer_strip_takes_a_press_while_a_model_is_picked() {
         crate::scene::ImportSummary {
             vertices_merged: 0,
             faces_removed: 0,
+            seams_stitched: 0,
             orientation: Orientation {
                 flipped_faces: 0,
                 inverted_shells: 0,

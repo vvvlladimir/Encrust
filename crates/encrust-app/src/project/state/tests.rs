@@ -22,6 +22,7 @@ fn summary() -> ImportSummary {
     ImportSummary {
         vertices_merged: 0,
         faces_removed: 0,
+        seams_stitched: 0,
         orientation: core_geometry::Orientation {
             flipped_faces: 0,
             inverted_shells: 0,
@@ -71,6 +72,7 @@ fn bench() -> Bench {
         ImportSummary {
             vertices_merged: 3,
             faces_removed: 1,
+            seams_stitched: 0,
             orientation: core_geometry::Orientation {
                 flipped_faces: 4,
                 inverted_shells: 1,

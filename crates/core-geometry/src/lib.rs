@@ -24,6 +24,7 @@ mod region;
 mod repair;
 mod ring;
 mod section;
+mod settle;
 mod sever;
 mod smooth;
 mod split;
@@ -71,6 +72,7 @@ pub use repair::{
     list_shells, remove_duplicate_faces, remove_faces, remove_shells, stitch_seams,
 };
 pub use ring::{ring_area, ring_contains};
+pub use settle::{Settled, settle};
 pub use sever::{SeverError, Severed, severed};
 pub use smooth::{SmoothNormals, smooth_normals};
 pub use split::{split, split_at_edges};

@@ -148,7 +148,7 @@ fn close_holes(mesh: &mut Mesh, mended: &mut Mended) {
 }
 
 /// Everything that keeps a mesh from being sound, counted together.
-fn wrong(diagnostics: &MeshDiagnostics) -> usize {
+pub(crate) fn wrong(diagnostics: &MeshDiagnostics) -> usize {
     diagnostics.boundary_edges + diagnostics.degenerate_faces + diagnostics.duplicate_faces
 }
 
