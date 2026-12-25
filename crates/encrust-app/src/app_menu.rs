@@ -52,9 +52,8 @@ define_class!(
         #[unsafe(method(pick:))]
         fn pick(&self, item: &NSMenuItem) {
             let mtm = MainThreadMarker::from(self);
-            // The window answers its own keys, which a text box or a sheet may want first;
-            // keys given to the item in System Settings are the menu's alone.
-            // A panel of AppKit's hands the key back to the menus, which then answer it.
+            // The window answers its own keys; those of System Settings are the menu's alone.
+            // A panel of AppKit's hands a key back to the menus, which then answer it.
             let press = keys::pressed(mtm);
             if let Some(event) = &press
                 && !self.ivars().forwarding.get()
