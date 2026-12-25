@@ -169,14 +169,37 @@ impl DrainHole {
         }
     }
 
-    /// Whether it opens the cavity behind a wall of `thickness_mm`: a drain is carried through
-    /// by [`pierce`], a hole set at a depth only if that passes the wall (ADR 0414).
-    pub(crate) fn opens_wall(&self, thickness_mm: Scalar) -> bool {
+    /// Whether it opens the cavity behind a wall `thickness_mm` thick on the plate, where `linear`
+    /// stands the model, under a face of own unit `normal`: at a set depth it may not (ADR 0414).
+    pub(crate) fn opens_wall(
+        &self,
+        thickness_mm: Scalar,
+        linear: Mat3,
+        normal: Option<Vec3>,
+    ) -> bool {
         match self.kind {
             HoleKind::Drain => true,
-            HoleKind::AtDepth => self.depth_mm - self.lift_mm > thickness_mm,
+            HoleKind::AtDepth => self.passes_wall(thickness_mm, linear, normal),
             HoleKind::Walled | HoleKind::Support => false,
         }
+    }
+
+    fn passes_wall(&self, thickness_mm: Scalar, linear: Mat3, normal: Option<Vec3>) -> bool {
+        let axis = self.axis.normalize_or_zero();
+        // A mouth right on an edge may read the face beside it, which the hole runs along.
+        let normal = normal
+            .filter(|normal| normal.dot(axis).abs() > ALONG_A_FACE)
+            .unwrap_or(axis);
+        let facing = normal.dot(axis).abs();
+        let wall_mm = thickness_mm * (linear.inverse().transpose() * normal).length() / facing;
+        // A flat face rises round the mouth of a hole a stretch leans, with no more wall under it.
+        self.depth_mm - (self.lift_mm - leaning_mm(self.diameter_mm, facing)).max(0.0) > wall_mm
+    }
+
+    /// How far along its axis, in the own space of a model `linear` stands on the plate, a
+    /// millimetre of the wall printed there reaches, for a hole square to the model's surface.
+    pub(crate) fn own_depth_per_mm(&self, linear: Mat3) -> Scalar {
+        (linear.inverse().transpose() * self.axis.normalize_or_zero()).length()
     }
 
     /// Whether it lies wholly inside one of `drilled` at least as wide, all in one model's
@@ -219,6 +242,15 @@ pub fn drilled_out(holes: &[DrainHole], point: Vec3) -> bool {
     (holes.iter())
         .filter(|hole| hole.kind != HoleKind::Support)
         .any(|hole| hole.holds(point))
+}
+
+/// The cosine between a hole and a face's normal under which the hole runs along the face.
+const ALONG_A_FACE: Scalar = 1e-3;
+
+/// How far a flat face rises over the rim of a mouth of `diameter_mm` whose axis meets the
+/// face's normal at a cosine of `facing`, mm.
+pub(crate) fn leaning_mm(diameter_mm: Scalar, facing: Scalar) -> Scalar {
+    diameter_mm / 2.0 * (1.0 - facing * facing).max(0.0).sqrt() / facing
 }
 
 /// The diameter of a drainage channel when none is asked for, mm.
