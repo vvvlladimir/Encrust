@@ -131,7 +131,7 @@ build() {
 # Whether the stack changes lines that only the platform compiles.
 touches() {
   git diff "$(awk '$1 == "base" { print $2 }' "$train")" refs/train/tip -- '*.rs' '*.toml' |
-    grep -E '^[+-]' | grep -qE "$1" && echo true || echo false
+    grep -E '^[+-]' | grep -E "$1" >/dev/null && echo true || echo false
 }
 
 check() {

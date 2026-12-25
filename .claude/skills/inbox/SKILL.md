@@ -14,7 +14,7 @@ is the one thread to answer.
 1. `.claude/skills/inbox/inbox.sh local-docs/inbox/done.txt` lists the threads whose last word is
    not the maintainer's. An empty list: say so and stop.
 2. Read each with `gh api repos/vvvlladimir/Encrust/<issues|discussions>/<n>` and its `/comments`.
-   Only reads, no fields: `-f`, `-F` and GraphQL are the maintainer's. A `pr` row is read with
+   Only reads: a GraphQL query is one, a mutation is the maintainer's. A `pr` row is read with
    `gh pr view <n> --comments` and `gh pr checks <n>`; its code is `/review-pr`'s.
 3. Check every claim against the code, the docs and `git tag --contains` of a fix. Never guess,
    above all not an exposure. What cannot be checked is said so to the user, not in the draft.
