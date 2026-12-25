@@ -10,6 +10,8 @@ Part of [what Encrust can do](../features.md).
 - **Quitting on macOS**, from that menu, the Dock or by logging out, asks about models that are
   not saved as closing the window does. The question calls off a log-out or restart, which
   is then asked for again; with nothing to save Encrust quits at once.
+  A project still being written calls it off too, without a question, and Encrust closes once
+  the file is on disk.
 - **Tool row:** sits centred at the top of the stage between the inspector and the models,
   no wider than its tools need, each tool's name under its icon while there is room, icons alone when there is not. Drag
   the inspector's edge to set its width; double-click it to go back to the default. The
