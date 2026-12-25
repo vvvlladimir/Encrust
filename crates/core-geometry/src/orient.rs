@@ -24,16 +24,6 @@ pub struct Orientation {
 }
 
 impl Orientation {
-    /// What this pass and `later`, run on the mesh it left, changed together.
-    #[must_use]
-    pub(crate) fn then(self, later: Self) -> Self {
-        Self {
-            flipped_faces: self.flipped_faces + later.flipped_faces,
-            inverted_shells: self.inverted_shells + later.inverted_shells,
-            orientable: later.orientable,
-        }
-    }
-
     pub fn unchanged(&self) -> bool {
         self.flipped_faces == 0
     }
@@ -43,46 +33,77 @@ impl Orientation {
 /// STL normals are ignored.
 /// Run [`crate::weld`] first; see `docs/design/mesh-repair.md`.
 pub fn orient_outward(mesh: &mut Mesh) -> Orientation {
-    if mesh.faces.is_empty() {
-        return Orientation {
-            flipped_faces: 0,
-            inverted_shells: 0,
-            orientable: true,
-        };
+    Winding::agreed(mesh).outward(mesh).0
+}
+
+/// A mesh whose neighbouring faces wind alike, before any shell is turned outward.
+pub(crate) struct Winding {
+    links: Vec<Link>,
+    touches_open_edge: Vec<bool>,
+    turned: Vec<bool>,
+}
+
+impl Winding {
+    /// Turns the fewest faces that make neighbours agree.
+    pub(crate) fn agreed(mesh: &mut Mesh) -> Self {
+        let (links, touches_open_edge) = links(mesh);
+        let turned = turns_to_agree(mesh.faces.len(), &links);
+        mesh.faces
+            .par_iter_mut()
+            .zip(&turned)
+            .for_each(|(face, wanted)| turn(face, *wanted));
+        Self {
+            links,
+            touches_open_edge,
+            turned,
+        }
     }
 
-    let (links, touches_open_edge) = links(mesh);
-    let mut flip = settle(mesh.faces.len(), &links);
-    let (shell, shells) =
-        Components::joined(mesh.faces.len(), links.par_iter().map(|link| link.faces)).labels();
-    let turned = |face: &mut [u32; 3], wanted: bool| {
-        if wanted {
-            face.swap(1, 2);
-        }
-    };
-    mesh.faces
-        .par_iter_mut()
-        .zip(&flip)
-        .for_each(|(face, wanted)| turned(face, *wanted));
-    let invert = shells_to_invert(mesh, &shell, shells, &touches_open_edge);
-    let inverted_shells = invert.iter().filter(|wanted| **wanted).count();
-    mesh.faces
-        .par_iter_mut()
-        .zip(&mut flip)
-        .zip(&shell)
-        .for_each(|((face, flipped), shell)| {
-            let wanted = invert[*shell as usize];
-            turned(face, wanted);
-            *flipped ^= wanted;
-        });
+    /// Whether some edge is used by any number of faces but two.
+    pub(crate) fn has_open_edge(&self) -> bool {
+        self.touches_open_edge.contains(&true)
+    }
 
-    Orientation {
-        flipped_faces: flip.par_iter().filter(|flipped| **flipped).count(),
-        inverted_shells,
-        orientable: links.par_iter().all(|link| {
-            let [a, b] = link.faces.map(|face| flip[face as usize]);
-            link.agreed == (a == b)
-        }),
+    /// Whether each face was turned to agree.
+    pub(crate) fn into_turned(self) -> Vec<bool> {
+        self.turned
+    }
+
+    /// Turns closed shells outwards, a cavity's inwards; with what changed, whether each
+    /// face was turned by either step.
+    pub(crate) fn outward(self, mesh: &mut Mesh) -> (Orientation, Vec<bool>) {
+        let Self {
+            links,
+            touches_open_edge,
+            turned: mut flip,
+        } = self;
+        let (shell, shells) =
+            Components::joined(mesh.faces.len(), links.par_iter().map(|link| link.faces)).labels();
+        let invert = shells_to_invert(mesh, &shell, shells, &touches_open_edge);
+        mesh.faces
+            .par_iter_mut()
+            .zip(&mut flip)
+            .zip(&shell)
+            .for_each(|((face, flipped), shell)| {
+                let wanted = invert[*shell as usize];
+                turn(face, wanted);
+                *flipped ^= wanted;
+            });
+        let orientation = Orientation {
+            flipped_faces: flip.par_iter().filter(|flipped| **flipped).count(),
+            inverted_shells: invert.iter().filter(|wanted| **wanted).count(),
+            orientable: links.par_iter().all(|link| {
+                let [a, b] = link.faces.map(|face| flip[face as usize]);
+                link.agreed == (a == b)
+            }),
+        };
+        (orientation, flip)
+    }
+}
+
+fn turn(face: &mut [u32; 3], wanted: bool) {
+    if wanted {
+        face.swap(1, 2);
     }
 }
 
@@ -116,7 +137,7 @@ struct Link {
 
 /// Agreeing faces form patches turned whole; bigger seams win; the file's winding stands unless
 /// beaten.
-fn settle(faces: usize, links: &[Link]) -> Vec<bool> {
+fn turns_to_agree(faces: usize, links: &[Link]) -> Vec<bool> {
     let agreed = links
         .par_iter()
         .filter(|link| link.agreed)

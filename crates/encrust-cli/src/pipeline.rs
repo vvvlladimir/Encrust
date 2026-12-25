@@ -7,7 +7,7 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use core_analysis::Measured;
 use core_engine::{Cutting, bake, cut};
-use core_geometry::{Mesh, Scalar, weld};
+use core_geometry::{DEFAULT_WELD_TOLERANCE, Mesh, Scalar, settle, weld};
 use core_mesh_io::{Loaded, loader_for_extension};
 use core_pipeline::{
     NewFile, PanelOverrides, PipelineError, Tolerance, raster_settings, refuse_blank,
@@ -390,6 +390,14 @@ pub fn load(path: &Path) -> Result<Loaded> {
     loader
         .load(path)
         .with_context(|| format!("cannot load {}", path.display()))
+}
+
+/// The mesh of the file at `path` as import leaves it, where no option of it was asked for.
+pub fn load_settled(path: &Path) -> Result<Mesh> {
+    let loaded = load(path)?;
+    let mut mesh = weld(&loaded.mesh, DEFAULT_WELD_TOLERANCE).mesh;
+    settle(&mut mesh, loaded.is_mapped());
+    Ok(mesh)
 }
 
 #[cfg(test)]

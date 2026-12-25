@@ -20,9 +20,10 @@ corners the file already has: no vertex is made or moved and no surface is added
 are still closed only when asked (ADR 0194).
 
 **`core_geometry::settle(mesh, mapped)` is the whole of what import does after the weld**, for
-every door: drop doubled faces, orient, stitch, and orient again if anything was stitched. A
-seam is known by its sides walking it opposite ways, so a stray inverted face has to be
-turned first; an open patch has no outside, so a body is turned outward only once closed.
+every door: drop doubled faces, make neighbours wind alike, stitch, then turn shells outward.
+A seam is known by its sides walking it opposite ways, so a stray inverted face has to be
+turned first; an open shell has no outside and holds no cavity, so shells are turned only once
+the seams are closed, or a cavity in a seamed body would come out solid.
 
 **A stitch that leaves more wrong than it found is undone**, by the measure `mend` uses.
 
@@ -37,7 +38,7 @@ The count is shown on the model's row, in the reports and in the project, where
 - Hollowing, supports and the checks get a closed mesh where only the slice was at stake.
 - Face numbers for `--flip-faces` and `--drop-faces` count the split faces, which stand at
   the end, on a model that had seams.
-- `settle` takes 105 ms on a closed sphere of 2M faces, where orientation alone takes 59 ms.
+- `settle` takes 80 ms on a closed sphere of 2M faces, where orientation alone takes 62 ms.
   With every edge of 200k faces open, the most the search can be asked, stitching takes
   0.17 s; it took 2.2 s before the walk looked only in the cells an edge passes.
 - A project saved with seams keeps them until Repair.
@@ -58,5 +59,5 @@ vertices, and two positions left a rounding step apart still do not merge.
 
 ### The option that won, and what it costs
 
-Import changes the face list of a seamed file without asking, and a pass over the edge table
-is paid by every model, seamed or not.
+Import changes the face list of a seamed file without asking, and the search for seams is
+paid by every model with an open edge, seamed or not.

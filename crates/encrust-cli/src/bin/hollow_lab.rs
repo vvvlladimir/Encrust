@@ -7,8 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use anyhow::{Context, Result};
-use core_geometry::{Bvh, Mesh, Scalar, settle, weld};
-use core_mesh_io::{MeshLoader, StlLoader};
+use core_geometry::{Bvh, Mesh, Scalar};
 use core_volume::{
     Cancel, FieldSettings, HollowMode, HollowSettings, InfillPattern, InfillSettings, SignMode,
     build, extract, hollow,
@@ -173,7 +172,7 @@ fn main() -> Result<()> {
     let only: Option<usize> = rest.first().and_then(|index| index.parse().ok());
     let asked = asked_case(&rest);
 
-    let mesh = load(&path)?;
+    let mesh = encrust_cli::pipeline::load_settled(&path)?;
     let bounds = mesh.aabb().context("the model has no vertices")?;
     let span = bounds.maxs - bounds.mins;
     println!(
@@ -323,14 +322,4 @@ fn row(label: &str, voxel_mm: Scalar, stage: &str, seconds: f64, size: &str) {
         "| {label} | {voxel_mm:.3} mm | {stage} | {seconds:.2} s | {:.0} | {size} |",
         take_peak_mb()
     );
-}
-
-/// The model as the window would have it: welded, oriented, ready to query.
-fn load(path: &std::path::Path) -> Result<Mesh> {
-    let loaded = StlLoader
-        .load(path)
-        .with_context(|| format!("cannot load {}", path.display()))?;
-    let mut mesh = weld(&loaded.mesh, core_geometry::DEFAULT_WELD_TOLERANCE).mesh;
-    settle(&mut mesh, loaded.is_mapped());
-    Ok(mesh)
 }

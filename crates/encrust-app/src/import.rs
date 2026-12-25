@@ -161,11 +161,7 @@ pub fn open_dialog(window: &mut crate::panels::Window) {
 }
 
 /// Loads a mesh, makes the repairs that change nothing it encloses, and stands it on the
-/// middle of the plate, which landing moves clear of what is there.
-///
-/// The repair order matches the CLI's: weld first, because on an unwelded mesh every edge
-/// looks like a boundary and neither the orientation fix nor the diagnostics mean
-/// anything; then `settle`. `stage` is called before each part of the work starts.
+/// middle of the plate. `stage` is called before each part starts; see `docs/design/mesh-repair.md`.
 pub fn prepare(
     file: &Handed,
     plate: &BuildPlate,

@@ -1,5 +1,5 @@
-//! What import does to a mesh before it is placed: `settle`, and
-//! what was found; the changes by hand and the repair are edits (`stage/repaired.rs`).
+//! What import does to a mesh before it is placed, by `settle`, and the report of what it
+//! found; the changes by hand and the repair are edits (`stage/repaired.rs`).
 
 use std::path::Path;
 

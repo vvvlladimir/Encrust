@@ -3,10 +3,7 @@ use std::ops::ControlFlow;
 use std::path::PathBuf;
 
 use anyhow::{Context, Result};
-use core_geometry::{
-    Adjacency, Bvh, DEFAULT_WELD_TOLERANCE, Mat4, Scalar, SurfacePath, SurfacePoint, Vec3, settle,
-    surface_path, weld,
-};
+use core_geometry::{Adjacency, Bvh, Mat4, Scalar, SurfacePath, SurfacePoint, Vec3, surface_path};
 use serde::Serialize;
 
 use crate::commands::GlobalArgs;
@@ -49,10 +46,8 @@ struct Measured {
 
 impl MeasureCommand {
     pub fn run(&self, global: &GlobalArgs) -> Result<Exit> {
-        let loaded = pipeline::load(&self.input)?;
         // Repaired as import repairs it, so the walk crosses the faces the window's does.
-        let mut mesh = weld(&loaded.mesh, DEFAULT_WELD_TOLERANCE).mesh;
-        settle(&mut mesh, loaded.is_mapped());
+        let mesh = pipeline::load_settled(&self.input)?;
         let bvh = Bvh::build(&mesh);
         let on = |near: Vec3| {
             let closest = bvh

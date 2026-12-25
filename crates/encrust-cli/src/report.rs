@@ -96,6 +96,11 @@ pub struct ImportReport {
 }
 
 impl ImportReport {
+    /// Every face import dropped: those the weld left without area and those laid over others.
+    pub fn faces_removed(&self) -> usize {
+        self.welded.faces_removed() + self.doubled
+    }
+
     /// The shells `--shells` listed and what the changes by hand did.
     fn fmt_by_hand(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (number, shell) in self.shells.iter().flatten().enumerate() {
