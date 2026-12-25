@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use anyhow::{Context, Result};
 use clap::Parser;
 use core_engine::{SupportPlan, Trial};
-use core_geometry::{Mesh, orient_outward, weld};
+use core_geometry::Mesh;
 use core_plate::OrientPreset;
 use encrust_cli::pipeline;
 use printer_profiles::{Catalogue, MaterialProfile, PrinterProfile, SupportProfile};
@@ -233,7 +233,7 @@ fn bench(subject: Subject, setup: &Setup, oracle: usize, known: &[poses::Known])
     let mesh = match &subject.mesh {
         MeshSource::Built(mesh) => mesh.clone(),
         MeshSource::Skipped(reason) => return skipped(name, reason.clone()),
-        MeshSource::File(path) => match load(path) {
+        MeshSource::File(path) => match pipeline::load_settled(path) {
             Ok(mesh) => mesh,
             Err(error) => return skipped(name, format!("{error:#}")),
         },
@@ -310,11 +310,4 @@ fn rejudged(kept: &Report, args: &Args) -> Result<Report> {
         report.models.push(judged(model.faces, &poses, subject));
     }
     Ok(report)
-}
-
-fn load(path: &Path) -> Result<Mesh> {
-    let loaded = pipeline::load(path)?;
-    let mut mesh = weld(&loaded.mesh, core_geometry::DEFAULT_WELD_TOLERANCE).mesh;
-    orient_outward(&mut mesh);
-    Ok(mesh)
 }

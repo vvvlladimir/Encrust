@@ -24,8 +24,9 @@ Part of [what Encrust can do](../features.md).
   model in the way; each click after goes to the next, and the click after the last puts
   the marks away. The place in view is bright, the rest darker. Marked edges are drawn
   3 points wide at any zoom, wide enough to aim a click at.
-- Stitch the seams where a finer patch of surface meets a coarser one, as part of the same
-  repair, without moving or adding a vertex.
+- Open a model whose finer patches of surface meet coarser ones and have the seams stitched
+  on the way in, without moving or adding a vertex; the model's row says how many. A model
+  with a texture keeps its seams until Repair, as does a project saved with them.
 - Drop specks: open shells under 1 mm² floating apart from the model. A closed shell is
   never dropped, however small.
 - Run only part of the repair: close holes, close only the holes a missing face leaves,

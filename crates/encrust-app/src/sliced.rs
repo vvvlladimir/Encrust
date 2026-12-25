@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use core_format::OpenFile;
-use core_geometry::{Mesh, Orientation, Transform, Vec3, diagnose};
+use core_geometry::{Mesh, Transform, Vec3, diagnose};
 use core_pipeline::file_layout;
 use core_volume::{Cancel, Panel, StackField, extract};
 use printer_profiles::{Catalogue, Mirror, PrinterProfile};
@@ -167,16 +167,7 @@ pub fn prepare(
         anyhow::bail!(tr!("sliced-no-pixel", name = name));
     }
     stage(ImportStage::Indexing);
-    let summary = ImportSummary {
-        vertices_merged: 0,
-        faces_removed: 0,
-        orientation: Orientation {
-            flipped_faces: 0,
-            inverted_shells: 0,
-            orientable: true,
-        },
-        diagnostics: diagnose(&mesh),
-    };
+    let summary = ImportSummary::made(diagnose(&mesh));
     Ok(Imported::new(
         name,
         Arc::new(mesh),

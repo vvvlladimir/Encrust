@@ -94,6 +94,7 @@ pub(super) fn object(index: usize) -> ObjectState {
         summary: Summary {
             vertices_merged: 7,
             faces_removed: 1,
+            seams_stitched: 0,
             orientation: Orientation {
                 flipped_faces: 2,
                 inverted_shells: 0,

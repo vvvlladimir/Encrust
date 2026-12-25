@@ -56,6 +56,7 @@ fn object(name: &str, mesh: &Mesh, transform: Transform) -> ObjectState {
         summary: Summary {
             vertices_merged: 0,
             faces_removed: 0,
+            seams_stitched: 0,
             orientation: Orientation {
                 flipped_faces: 0,
                 inverted_shells: 0,

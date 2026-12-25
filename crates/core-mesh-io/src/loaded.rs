@@ -33,6 +33,11 @@ impl Loaded {
         }
     }
 
+    /// Whether the file maps an image onto its faces, which ties the map to their order.
+    pub fn is_mapped(&self) -> bool {
+        self.uvs.is_some() && !self.textures.is_empty()
+    }
+
     /// Itself, refused as a malformed `format` file at `path` where a vertex is no point: `nan`,
     /// an infinity, or past any size a model has.
     pub(crate) fn of_points(self, path: &Path, format: &'static str) -> Result<Self, MeshIoError> {

@@ -488,6 +488,9 @@ pub struct OwnSupportState {
 pub struct Summary {
     pub vertices_merged: usize,
     pub faces_removed: usize,
+    /// Seams stitched on import; a file without it reads as none (ADR 0521).
+    #[serde(default)]
+    pub seams_stitched: usize,
     pub orientation: Orientation,
     pub diagnostics: MeshDiagnostics,
 }
