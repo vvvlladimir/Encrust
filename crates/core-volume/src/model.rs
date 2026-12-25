@@ -398,11 +398,10 @@ impl ModelHollow {
         transform: Transform,
     ) -> Option<DrainHole> {
         let lift_mm = lift_for(mesh, bvh, point, -normal, size.diameter_mm, size.depth_mm);
-        let (at, axis, size) = in_model(point, normal, size, transform)?;
-        let lift_mm = lift_mm / transform.least_scale();
+        let hole = DrainHole::sized(point, -normal, size, lift_mm).into_model(transform)?;
         Some(DrainHole {
             kind: HoleKind::Support,
-            ..DrainHole::sized(at, axis, size, lift_mm)
+            ..hole
         })
     }
 

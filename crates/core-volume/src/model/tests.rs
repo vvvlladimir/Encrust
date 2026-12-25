@@ -722,6 +722,29 @@ fn cuts_carried_onto_a_pressed_surface_stand_where_they_printed_and_the_model_is
 }
 
 #[test]
+fn a_hole_carried_off_a_stretched_model_is_as_deep_as_it_printed() {
+    let stretched = Transform {
+        scale: Vec3::new(1.0, 1.0, 7.5),
+        ..Transform::default()
+    };
+    let mut hollow = ModelHollow::default();
+    drained(
+        &mut hollow,
+        (&lid(), &Bvh::build(&lid()), stretched),
+        (Vec3::ZERO, Vec3::Z),
+        drain_tool(3.0, 6.0),
+    );
+    let carried = hollow
+        .carried_onto(&lid(), &Bvh::build(&lid()), stretched)
+        .drains()[0];
+    assert!(
+        (carried.depth_mm - 6.0).abs() < 1e-4,
+        "6 mm deep on the plate, got {}",
+        carried.depth_mm
+    );
+}
+
+#[test]
 fn a_support_hole_carried_onto_a_pressed_surface_keeps_the_lift_its_supports_gave_it() {
     let placed = Transform {
         scale: Vec3::splat(2.0),
