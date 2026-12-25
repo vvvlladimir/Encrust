@@ -565,8 +565,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0135](0135-the-macos-icon-is-squircled-at-source.md) | The macOS icon is squircled at source, not only in the bundle | Accepted |
 | [0157](0157-the-slice-row-carries-two-actions.md) | The Slice row carries two actions, not a destination | Accepted; amended by 0217, 0262, 0348 |
 | [0217](0217-the-window-is-a-top-bar-a-flat-rail-and-a-layer-strip.md) | The window is a top bar, a flat rail, a docked inspector and a layer strip | Accepted; amended by 0218, 0221, 0230, 0231, 0263 |
-| [0444](0444-the-macos-app-menu-is-the-windows-own.md) | Build the macOS application menu in the window, and date About by the binary | Accepted; amended by 0521 |
-| [0521](0521-the-menus-are-written-once-and-macos-shows-them.md) | Write the menus once, and let macOS show them in its menu bar | Accepted |
+| [0444](0444-the-macos-app-menu-is-the-windows-own.md) | Build the macOS application menu in the window, and date About by the binary | Accepted; amended by 0522 |
+| [0522](0522-the-menus-are-written-once-and-macos-shows-them.md) | Write the menus once, and let macOS show them in its menu bar | Accepted |
 | [0445](0445-a-project-opens-from-the-system.md) | Register `.encrust` with each system, and take the files macOS hands over | Accepted |
 | [0446](0446-a-crash-is-offered-at-the-next-start-and-the-report-fills-the-issue-form.md) | Offer the panic a run closed on at the next start, and carry the report into the issue form | Accepted |
 | [0452](0452-an-unsaved-plate-is-copied-aside-and-offered-back.md) | Copy an unsaved plate aside every two minutes, and offer it back after a run that did not close | Proposed |
@@ -607,6 +607,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0483](0483-a-piece-keeps-what-it-is-apart-from-its-name.md) | Keep what a piece is apart from its model's name | Proposed |
 | [0519](0519-a-setting-has-one-range-and-a-point-one-model.md) | A setting has one range, and a point names a place on its model | Accepted |
 | [0520](0520-a-profile-file-is-read-as-strictly-as-a-flag.md) | A profile file is read as strictly as a flag | Accepted |
+| [0521](0521-import-stitches-seams.md) | Import stitches seams | Accepted |
 
 ### Replaced outright
 

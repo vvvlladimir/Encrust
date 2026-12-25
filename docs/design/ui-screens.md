@@ -43,7 +43,7 @@ buttons; the chip in the middle of the window, staying there as rings come and g
 the Beta pill, Find (as wide as its word and `⌘K` at its right), the key sheet and the gear as 30
 squares.
 
-On macOS the menus stand in the system's menu bar (ADR 0521), the items below but for: *Encrust*, About Encrust · Settings…, Check for Updates… · Services ▸ · Hide Encrust, Hide Others, Show All · Quit Encrust;
+On macOS the menus stand in the system's menu bar (ADR 0522), the items below but for: *Encrust*, About Encrust · Settings…, Check for Updates… · Services ▸ · Hide Encrust, Hide Others, Show All · Quit Encrust;
 *View* ends with Enter Full Screen; *Window*, Minimize, Zoom · Bring All to Front, and what AppKit adds; *Help*, Encrust Help (the feature pages) · Keyboard shortcuts · Report a problem….
 Why an item is off is its tooltip, the text at the right of a file or a test print a badge (from macOS 14); under a sheet all but About, Check for Updates, Quit and the system's own rows are off.
 

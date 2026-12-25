@@ -2,7 +2,7 @@ use rayon::prelude::*;
 
 use crate::hash::{FastMap, FastSet};
 use crate::topology::{edge_groups, edge_uses};
-use crate::{Mesh, Scalar, Triangle, Vec3, cell_of_point, cells_around};
+use crate::{Mesh, Scalar, Triangle, Vec3, cell_of_point};
 
 /// How far a vertex may stand off an open edge and still be stitched into it, mm. An
 /// exporter rounding to a micron leaves seams far inside it; see `docs/design/mesh-repair.md`.
@@ -97,7 +97,7 @@ fn open_edges(mesh: &Mesh) -> Vec<(u32, u32, u32)> {
 }
 
 /// The corners of the open edges, hashed on a grid with cells no finer than two
-/// tolerances, so a point within one of a cell's centre is in it or a neighbour.
+/// tolerances, so the box round a cell's length of edge meets few of them.
 struct OpenCorners {
     cell_mm: Scalar,
     cells: FastMap<[i32; 3], Vec<u32>>,
@@ -131,7 +131,7 @@ impl OpenCorners {
     }
 
     /// The corners strictly inside the edge and within `tolerance_mm` of it, ordered along it.
-    /// The edge is walked in steps of half a cell, whose neighbourhoods cover the tolerance.
+    /// The edge is walked a cell's length at a time, in the cells the box round each piece meets.
     fn on_edge(
         &self,
         mesh: &Mesh,
@@ -145,14 +145,13 @@ impl OpenCorners {
         if length == 0.0 {
             return Vec::new();
         }
-        let steps = (length / (self.cell_mm / 2.0)).ceil() as usize;
-        let mut seen = FastSet::default();
+        let steps = (length / self.cell_mm).ceil() as usize;
+        let at = |step: usize| a.lerp(b, step as Scalar / steps as Scalar);
         let mut inside: Vec<(Scalar, u32)> = Vec::new();
-        for step in 0..=steps {
-            let centre = cell_of_point(a.lerp(b, step as Scalar / steps as Scalar), self.cell_mm);
-            for cell in cells_around(centre) {
+        for step in 0..steps {
+            for cell in self.cells_round(at(step), at(step + 1), tolerance_mm) {
                 for &corner in self.cells.get(&cell).into_iter().flatten() {
-                    if mesh.faces[face as usize].contains(&corner) || !seen.insert(corner) {
+                    if mesh.faces[face as usize].contains(&corner) {
                         continue;
                     }
                     let point = mesh.vertices[corner as usize];
@@ -168,8 +167,23 @@ impl OpenCorners {
                 }
             }
         }
-        inside.sort_by(|one, other| one.0.total_cmp(&other.0));
+        inside.sort_by(|one, other| one.0.total_cmp(&other.0).then(one.1.cmp(&other.1)));
+        inside.dedup_by_key(|&mut (_, corner)| corner);
         inside.into_iter().map(|(_, corner)| corner).collect()
+    }
+
+    /// The cells within `tolerance_mm` of the box `from` and `to` span.
+    fn cells_round(
+        &self,
+        from: Vec3,
+        to: Vec3,
+        tolerance_mm: Scalar,
+    ) -> impl Iterator<Item = [i32; 3]> + use<> {
+        let low = cell_of_point(from.min(to) - tolerance_mm, self.cell_mm);
+        let high = cell_of_point(from.max(to) + tolerance_mm, self.cell_mm);
+        (low[0]..=high[0]).flat_map(move |x| {
+            (low[1]..=high[1]).flat_map(move |y| (low[2]..=high[2]).map(move |z| [x, y, z]))
+        })
     }
 
     /// Whether `corner` ends an open edge walked against `a` to `b` and lying in its line,

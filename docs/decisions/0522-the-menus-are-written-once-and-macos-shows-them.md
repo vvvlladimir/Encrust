@@ -1,4 +1,4 @@
-# 0521. Write the menus once, and let macOS show them in its menu bar
+# 0522. Write the menus once, and let macOS show them in its menu bar
 
 - **Status:** Accepted
 - **Date:** 2026-12-22

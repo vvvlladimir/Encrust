@@ -9,9 +9,9 @@
 
 1. **Import.** `core-mesh-io` parses a file into a `core_geometry::Mesh` — vertices plus
    triangle indices, millimetres, model space — unwelded. `weld` gives it topology,
-   `diagnose` reports what is wrong, `orient_outward` fixes the winding, and `fill_holes`
-   with `remove_duplicate_faces` mend what is open or drawn twice when the user asks for
-   it (ADR 0194, 0195). A file that carries UVs and an image brings them along in
+   `settle` drops faces drawn twice, stitches seams and fixes the winding, for every door
+   alike (ADR 0521), and `diagnose` reports what is still wrong; `mend` closes what is open
+   when the user asks for it (ADR 0194, 0195). A file that carries UVs and an image brings them along in
    `Loaded`, for `core_volume::press` to turn into relief (ADR 0115, 0116).
    See `docs/design/mesh-repair.md`.
 2. **Placement.** A `Transform` puts the mesh on the plate. Slicing works on transformed

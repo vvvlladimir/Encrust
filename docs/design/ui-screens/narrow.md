@@ -28,7 +28,7 @@ Cards, rows and tokens are the wide window's; what stands elsewhere is here.
 
 ## A phone, under 500 wide (`PHONE_W`)
 
-- **Top bar:** Menu (not on macOS, ADR 0521), a popup of File, Edit and View under a switch 6 over their rows; one chip
+- **Top bar:** Menu (not on macOS, ADR 0522), a popup of File, Edit and View under a switch 6 over their rows; one chip
   of the machine and the resin, cut with an ellipsis, a press listing both and the way to Print
   settings, at most 320; Undo; the update's glyph while one waits; More, with Redo, Find, Settings and Report a problem. The printers'
   and the agents' rings stand left of the chip while it keeps 120. On a desktop the system's window

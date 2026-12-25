@@ -75,6 +75,8 @@ pub struct ImportReport {
     pub welded: Welded,
     /// Faces laid over others on the same corners that were dropped.
     pub doubled: usize,
+    /// Seams stitched on the way in, before any repair asked for.
+    pub seams_stitched: usize,
     pub diagnostics: Option<MeshDiagnostics>,
     pub orientation: Option<Orientation>,
     /// What `--repair` changed, when it was asked for.
@@ -94,6 +96,11 @@ pub struct ImportReport {
 }
 
 impl ImportReport {
+    /// Every face import dropped: those the weld left without area and those laid over others.
+    pub fn faces_removed(&self) -> usize {
+        self.welded.faces_removed() + self.doubled
+    }
+
     /// The shells `--shells` listed and what the changes by hand did.
     fn fmt_by_hand(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (number, shell) in self.shells.iter().flatten().enumerate() {
@@ -197,6 +204,9 @@ impl fmt::Display for ImportReport {
             }
         }
 
+        if self.seams_stitched > 0 {
+            writeln!(f, "  seams         {} stitched", self.seams_stitched)?;
+        }
         if let Some(orientation) = &self.orientation {
             writeln!(f, "  orientation   {}", describe_orientation(orientation))?;
         }

@@ -110,7 +110,8 @@ impl EditArgs {
 pub(crate) fn imported_model(path: &Path, mesh: Mesh, import: &ImportReport) -> ImportedModel {
     let summary = Summary {
         vertices_merged: import.welded.vertices_merged,
-        faces_removed: import.welded.faces_removed(),
+        faces_removed: import.faces_removed(),
+        seams_stitched: import.seams_stitched,
         orientation: import.orientation.unwrap_or(Orientation {
             flipped_faces: 0,
             inverted_shells: 0,

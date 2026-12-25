@@ -48,6 +48,34 @@ fn an_open_mesh_is_reported_but_still_succeeds() {
     );
 }
 
+/// #344: a 20 x 20 x 30 mm box whose two side walls have corners the other two lack.
+#[test]
+fn a_box_with_seams_slices_whole_without_a_repair() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/seamed-box.stl");
+    let output = slice(&[path, "--layer-height", "0.5"]);
+    let text = stdout(&output);
+
+    assert!(output.status.success());
+    assert_eq!(field(&text, "seams"), "4 stitched");
+    assert_eq!(field(&text, "closed"), "yes (1 shell, euler 2)");
+    let volume = field(&text, "volume");
+    assert!(
+        volume.starts_with("12000.00"),
+        "expected 12000 mm^3 to f32, got {volume}"
+    );
+    assert!(!text.contains("slice defect"), "{text}");
+
+    let report = json(&encrust(&["--json", "inspect", path]));
+    assert_eq!(report["repair"]["seams_stitched"], 4, "got {report}");
+}
+
+#[test]
+fn no_validate_leaves_a_seam_as_the_file_has_it() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/seamed-box.stl");
+    let text = stdout(&encrust(&["inspect", path, "--no-validate"]));
+    assert_eq!(field(&text, "triangles"), "20");
+}
+
 #[test]
 fn repair_closes_the_hole_an_open_box_has() {
     let path = write_box_stl("repaired", 10.0, 10, 0);

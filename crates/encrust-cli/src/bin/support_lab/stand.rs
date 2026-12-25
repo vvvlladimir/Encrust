@@ -1,7 +1,6 @@
 //! A model stood the way the corpus asks and supported as the window's Generate does,
 //! keeping every tree so the bench can read what each carries.
 
-use std::path::Path;
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
@@ -12,7 +11,7 @@ use core_engine::{
 };
 use core_geometry::{
     Bvh, Mat4, Mesh, Prominence, Quat, Region, Scalar, Transform, Vec3, center_over_plate,
-    drop_to_plate, lift_over_plate, orient_outward, transform_mesh, weld,
+    drop_to_plate, lift_over_plate, transform_mesh,
 };
 use core_slicer::{PlaneSliceEngine, SliceEngine, SliceSettings};
 use core_supports::{
@@ -20,7 +19,6 @@ use core_supports::{
     generate_supports, grow, low_points, mesh_trees,
 };
 use core_volume::{Cancel, HollowSettings, hollow};
-use encrust_cli::pipeline;
 use printer_profiles::{BuildVolume, SupportProfile};
 
 use crate::corpus::{Pose, Up};
@@ -88,14 +86,6 @@ impl Supported {
         let group = self.groups.get(contact).copied().unwrap_or(0);
         &self.profiles[usize::from(group).min(self.profiles.len() - 1)]
     }
-}
-
-/// Reads `path` as one closed, outward mesh.
-pub fn load(path: &Path) -> Result<Mesh> {
-    let loaded = pipeline::load(path)?;
-    let mut mesh = weld(&loaded.mesh, core_geometry::DEFAULT_WELD_TOLERANCE).mesh;
-    orient_outward(&mut mesh);
-    Ok(mesh)
 }
 
 /// `mesh` turned up, scaled, spun and leant as `pose` says, set down in the middle of the

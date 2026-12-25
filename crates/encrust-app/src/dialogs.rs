@@ -3,9 +3,14 @@
 
 use std::cell::RefCell;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::mpsc::{Receiver, channel};
 
 use crate::panels::Window;
+
+#[cfg(target_os = "macos")]
+mod between_events;
+#[cfg(all(test, target_os = "macos"))]
+pub use between_events::run_waiting;
 
 type Then = Box<dyn FnOnce(&mut Window<'_>, PathBuf)>;
 
@@ -27,7 +32,7 @@ pub fn is_open() -> bool {
 /// Shows the dialog `ask` runs, unless one is open, and has the path named in it handed to `then`
 /// by [`take`]: at the end of this frame, on macOS of a later one.
 pub fn show(
-    ask: impl FnOnce() -> Option<PathBuf> + Send + 'static,
+    ask: impl FnOnce() -> Option<PathBuf> + 'static,
     then: impl FnOnce(&mut Window<'_>, PathBuf) + 'static,
 ) {
     if is_open() {
@@ -46,21 +51,16 @@ pub fn show(
             context.request_repaint();
         }
     };
-    // Asked from a thread, `rfd` runs the dialog on the main one as soon as this frame is over.
     #[cfg(target_os = "macos")]
-    std::thread::spawn(run);
+    between_events::run(run);
     #[cfg(not(target_os = "macos"))]
     run();
 }
 
-/// Acts on the answer once it is given; a dialog backed out of, or lost, does nothing.
+/// Acts on the answer once it is given; a dialog backed out of does nothing.
 pub fn take(window: &mut Window, ctx: &egui::Context) {
     let answered = ASKED.with_borrow_mut(|asked| {
-        let path = match asked.as_ref()?.answer.try_recv() {
-            Ok(path) => path,
-            Err(TryRecvError::Disconnected) => None,
-            Err(TryRecvError::Empty) => return None,
-        };
+        let path = asked.as_ref()?.answer.try_recv().ok()?;
         Some((asked.take()?.then, path))
     });
     let Some((then, path)) = answered else {
@@ -98,6 +98,23 @@ mod tests {
         assert_eq!(first_answer(&answer), Some(PathBuf::from("bust.stl")));
     }
 
+    /// BUG: asked for from another thread, a save panel expanded by its arrow could not be resized.
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn a_dialog_runs_on_the_thread_that_asks() {
+        let (asked, thread) = mpsc::channel();
+        let (answered, answer) = mpsc::channel();
+        show(
+            move || {
+                let _ = asked.send(std::thread::current().id());
+                Some(PathBuf::from("bust.stl"))
+            },
+            move |_, path| answered.send(path).expect("the test still waits"),
+        );
+        assert_eq!(first_answer(&answer), Some(PathBuf::from("bust.stl")));
+        assert_eq!(thread.try_recv(), Ok(std::thread::current().id()));
+    }
+
     #[test]
     fn a_dialog_backed_out_of_does_nothing() {
         let (answered, answer) = mpsc::channel::<PathBuf>();
@@ -125,22 +142,12 @@ mod tests {
         assert_eq!(first_answer(&refused), None);
     }
 
-    #[test]
-    #[cfg(target_os = "macos")]
-    fn a_dialog_lost_with_its_thread_does_not_stay_open() {
-        let (answered, answer) = mpsc::channel::<PathBuf>();
-        show(
-            || panic!("the dialog is lost"),
-            move |_, path| answered.send(path).expect("the test still waits"),
-        );
-        assert_eq!(first_answer(&answer), None);
-        assert!(!is_open(), "the window goes on");
-    }
-
     /// Takes answers as the frames of a window do, until one comes or none can any more.
     fn first_answer(answer: &mpsc::Receiver<PathBuf>) -> Option<PathBuf> {
         let mut parts = Parts::of(Doc::default(), Tool::Supports);
         loop {
+            #[cfg(target_os = "macos")]
+            run_waiting();
             take(&mut parts.window(), &egui::Context::default());
             match answer.recv_timeout(Duration::from_millis(10)) {
                 Ok(path) => return Some(path),

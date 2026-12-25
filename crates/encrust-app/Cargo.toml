@@ -89,7 +89,7 @@ ureq = { workspace = true, features = ["rustls"] }
 rfd.workspace = true
 
 # The window buttons macOS draws, set on the top bar's centre line, and the system's menus;
-# see docs/decisions/0217, 0444 and 0521.
+# see docs/decisions/0217, 0444 and 0522.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
 objc2-app-kit.workspace = true
