@@ -2885,6 +2885,13 @@ repair-removed-supports =
         [few] удалено { $count } поддержки
        *[many] удалено { $count } поддержек
     }
+repair-regrew-supports =
+    { $count ->
+        [one] заново выращена { $count } поддержка, изменённая вручную
+        [few] заново выращено { $count } поддержки, изменённые вручную
+       *[many] заново выращено { $count } поддержек, изменённых вручную
+    }
+repair-several = Починено моделей: { $mended } из { $total }
 repair-several-removed-supports =
     { $count ->
         [one] Починено моделей: { $mended } из { $total }; удалена { $count } поддержка
@@ -2897,7 +2904,13 @@ repair-and-removed-supports =
         [few] { $said }; удалено { $count } поддержки
        *[many] { $said }; удалено { $count } поддержек
     }
-repair-removes-supports = Починка удалит и поддержки.
+repair-and-regrew-supports =
+    { $count ->
+        [one] { $said }; заново выращена { $count } поддержка, изменённая вручную
+        [few] { $said }; заново выращено { $count } поддержки, изменённые вручную
+       *[many] { $said }; заново выращено { $count } поддержек, изменённых вручную
+    }
+repair-may-remove-supports = Починка удалит поддержки, оставшиеся без поверхности.
 repair-wrapped = обёрнуто одной поверхностью
 repair-not-wrapped = не обёрнуто: оболочки не объединяются точно
 

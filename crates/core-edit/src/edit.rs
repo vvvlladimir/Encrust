@@ -119,7 +119,7 @@ pub enum Edit {
         font: Option<PathBuf>,
     },
     /// Repairs `object`'s mesh by `method`, to the lengths the window's Repair tool starts
-    /// with; what was built on its old surface goes.
+    /// with; the supports its surface still holds stay, the rest built on the old one goes.
     Repair {
         object: ObjectId,
         method: RepairMethod,

@@ -71,7 +71,7 @@ impl EditArgs {
             if let Some((steps, key)) = &next
                 && let Some(edited) = steps.plate(*key)
             {
-                cuts.note(&edited.applied);
+                cuts.note_edit((edit, edit.object()), &edited.applied);
                 document = edited.document;
             } else {
                 let stage = crate::spent::edit_stage(edit);
@@ -80,7 +80,7 @@ impl EditArgs {
                 });
                 stop.check()?;
                 let applied = applied?;
-                cuts.note(&applied);
+                cuts.note_edit((edit, edit.object()), &applied);
                 if let Some((steps, key)) = &next {
                     let edited = Edited {
                         document: document.clone(),

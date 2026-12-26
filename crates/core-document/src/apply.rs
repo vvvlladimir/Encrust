@@ -4,6 +4,7 @@ use core_edit::{Edit, ObjectId};
 use core_engine::project::hollow_of;
 use core_geometry::{Mesh, Scalar, Transform, Vec3};
 use core_joint::{Fit, JointError};
+use core_supports::Resurfaced;
 use core_volume::Cancel;
 
 use crate::combine::apply_combine;
@@ -103,9 +104,11 @@ pub enum Report {
         mended: core_geometry::Mended,
         /// Whether the mesh is the wrap's surface rather than the repair's alone.
         wrapped: bool,
+        /// What became of its supports.
+        supports: Resurfaced,
     },
-    /// An object's faces were turned, bridged or dropped by hand.
-    Mended(HandMended),
+    /// An object's faces were turned, bridged or dropped by hand, and what became of its supports.
+    Mended(HandMended, Resurfaced),
     /// A picture was pressed into an object's mesh.
     Relieved {
         /// The lattice it came out on, mm.

@@ -15,6 +15,7 @@ use core_engine::{Model, SupportPlan};
 use core_geometry::{
     Aabb, BoundingVolume, Mesh, Quat, Scalar, Transform, Vec3, signed_volume, transform_mesh,
 };
+use core_supports::Resurfaced;
 use core_volume::Cancel;
 use printer_profiles::{PrinterProfile, SupportProfile};
 
@@ -41,8 +42,8 @@ pub(crate) struct Staging {
     oriented: HashMap<ObjectId, OrientSummary>,
     /// The rotation each object was given to fit the plate as it landed, and the turn, degrees.
     turned: HashMap<ObjectId, (Quat, Scalar)>,
-    /// What each cut came to, with the objects it made.
-    pub(super) cuts: CutReports,
+    /// What each cut came to, with the objects it made, and what repairs did to the supports.
+    pub(crate) cuts: CutReports,
     /// What a server keeps and the key of the plate as it stands, where each edit is reused.
     kept: Option<(Arc<Steps>, Key)>,
 }
@@ -438,6 +439,7 @@ impl Staging {
             &mut self.oriented,
         );
         self.cuts.give(&mut parts);
+        recount_supports(&mut parts, (&on, &part_at), &models, &self.cuts);
         say_turned(&mut parts, &self.turned);
         let owners = stood(
             &mut parts,
@@ -503,11 +505,36 @@ fn parts_of(
             parts_cut: None,
             placed: Some(object.transform),
             turned_to_fit_deg: None,
+            resurfaced: Resurfaced::default(),
             supports_dropped: false,
         });
         part_entries.push(entry);
     }
     (parts, part_entries, part_at)
+}
+
+/// Counts again the supports of each of `parts` a repair or a mend took some from since they
+/// were grown; its report is of the ones standing then.
+fn recount_supports(
+    parts: &mut [Part],
+    (on, part_at): (&[&ObjectState], &HashMap<usize, usize>),
+    models: &[Model],
+    cuts: &CutReports,
+) {
+    for (&index, &at) in part_at {
+        let (object, model) = (on[index], &models[index]);
+        let part = &mut parts[at];
+        if !cuts.is_resurfaced(object.id) {
+            continue;
+        }
+        let (contacts, standing) = crate::project::saved_contacts(object);
+        if contacts.is_empty() {
+            part.supports = None;
+        } else if let Some(report) = &mut part.supports {
+            (report.contacts, report.standing, report.trees) = (contacts, standing, standing);
+            report.faces = model.supports.iter().map(|mesh| mesh.faces.len()).sum();
+        }
+    }
 }
 
 /// Tells each of `parts` the turn it was given to fit the plate, where nothing stood it

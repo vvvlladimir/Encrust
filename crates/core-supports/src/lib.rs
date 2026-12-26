@@ -57,7 +57,7 @@ pub use mesher::{
     FOOT_TAPER, GroupMeshes, TipMeshes, crowded, foot_bevel_mm, mesh_alone, mesh_groups, mesh_tips,
     mesh_trees,
 };
-pub use model::{Grown, Growth, ModelSupports, touching};
+pub use model::{Grown, Growth, ModelSupports, Resurfaced, touching};
 pub use need::{Need, Reason};
 pub use pad::{PAD_SECTORS, PadCut};
 pub use pick::{

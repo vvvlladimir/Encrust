@@ -15,6 +15,7 @@ use core_engine::project::PlugsLaid;
 pub mod fixtures;
 mod import_summary;
 mod made_on;
+mod mended;
 mod model_name;
 mod object;
 mod plates;

@@ -223,7 +223,12 @@ fn noted(
 ) -> Result<()> {
     let talk = ctx.watch.talk;
     match report {
-        Report::Repaired { mended, wrapped } => {
+        Report::Repaired {
+            mended,
+            wrapped,
+            supports,
+        } => {
+            staging.cuts.note_supports(piece.id, supports);
             let wraps = matches!(edit, Edit::Repair { method, .. } if method.wraps());
             repaired(piece, staging, (mended, wraps.then_some(wrapped)), ctx)?;
         }
@@ -245,6 +250,9 @@ fn noted(
             searched,
         } => drained(piece, staging, (holes, trapped, searched), (ctx, did))?,
         report @ Report::Supported { .. } => {
+            if matches!(edit, Edit::Supports { anew: true, .. }) {
+                staging.cuts.supports_replaced(piece.id);
+            }
             if let Some(grown) = SupportsGrown::of(report) {
                 supported(piece, staging, edit, grown, talk);
             }

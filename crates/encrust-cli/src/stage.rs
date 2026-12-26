@@ -10,6 +10,7 @@ use core_engine::{Cutting, Drained, Model, Plate, SupportPlan};
 use core_format::ExposurePlan;
 use core_geometry::{Aabb, BoundingVolume, Mesh, Scalar, Transform, Vec2, placed_aabb};
 use core_pipeline::{PanelOverrides, SlicedFormat};
+use core_supports::Resurfaced;
 use printer_profiles::{MaterialProfile, PrinterProfile};
 
 use crate::args::{ImportArgs, JobArgs, untyped};
@@ -143,6 +144,8 @@ pub struct Part {
     pub parts_cut: Option<PartsCutReport>,
     /// The degrees about Z it was turned by to fit the plate, asked by nobody.
     pub turned_to_fit_deg: Option<Scalar>,
+    /// What the repairs and mends of this run did to its supports.
+    pub resurfaced: Resurfaced,
     /// Whether an edit of this run took off the supports it stood on, and none stand since.
     pub supports_dropped: bool,
     /// Where it stands on the plate: what carries its own frame onto the plate's.

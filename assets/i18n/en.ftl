@@ -2879,8 +2879,16 @@ repair-removed-supports =
         [one] removed { $count } support
        *[other] removed { $count } supports
     }
-# After several models were repaired together: $mended of the $total came out sound, and $count
-# supports were removed from them in all.
+# Supports shaped by hand that the mended surface stood in the way of, or took the footing of.
+repair-regrew-supports =
+    { $count ->
+        [one] regrew { $count } support edited by hand
+       *[other] regrew { $count } supports edited by hand
+    }
+# After several models were repaired together, none losing a support but some regrowing one:
+# $mended of the $total came out sound.
+repair-several = Repaired { $mended } of { $total } models
+# The same where $count supports were removed from the models in all.
 repair-several-removed-supports =
     { $count ->
         [one] Repaired { $mended } of { $total } models, removed { $count } support
@@ -2892,8 +2900,14 @@ repair-and-removed-supports =
         [one] { $said }; { $count } support was removed
        *[other] { $said }; { $count } supports were removed
     }
+# $said as in the message before; the supports are those shaped by hand.
+repair-and-regrew-supports =
+    { $count ->
+        [one] { $said }; { $count } support edited by hand was regrown
+       *[other] { $said }; { $count } supports edited by hand were regrown
+    }
 # Said beside a Repair button before it is pressed.
-repair-removes-supports = Repair also removes the supports.
+repair-may-remove-supports = Repair removes supports left without a surface.
 repair-wrapped = wrapped in one surface
 repair-not-wrapped = not wrapped, as the shells do not union exactly
 

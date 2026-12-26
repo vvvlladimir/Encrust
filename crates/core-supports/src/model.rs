@@ -12,10 +12,12 @@ mod growth;
 mod lifted;
 mod paint;
 mod points;
+mod resurfaced;
 use build::Built;
 use growth::Forest;
 pub use growth::{Grown, Growth};
 use paint::Patches;
+pub use resurfaced::Resurfaced;
 
 /// The next revision any model's supports take, shared by all of them so that no two
 /// states, even one put back by an undo, are ever stamped alike.

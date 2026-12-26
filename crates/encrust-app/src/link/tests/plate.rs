@@ -137,6 +137,40 @@ fn a_mend_drops_the_faces_it_names_off_the_object_which_keeps_its_id() {
 }
 
 #[test]
+fn an_edit_after_a_mend_that_took_every_support_finds_the_cube_where_it_came_down() {
+    let file = scratch("mend-off-supports");
+    let mut bench = Bench::new(file.clone());
+    let cube = with_cube(&mut bench, &file);
+    bench.tools.supports.raft.enabled = true;
+    let version = bench.doc.history.plate_version();
+    let stood = json!({"base_version": version,
+        "apply": [{"edit": "move", "object": cube.0, "by_mm": [0.0, 0.0, 5.0]},
+                  {"edit": "supports", "object": cube.0, "profile": "medium"}]});
+    bench.hand_over_running(&file, asking(&file, stood));
+    bench.run_to_end();
+    let object = bench.doc.scene.get(cube).expect("the cube");
+    assert!(object.supports.raft_lift_mm() > 0.0, "it stands on a raft");
+    let floor: Vec<usize> = (object.mesh.faces.iter().enumerate())
+        .filter(|(_, face)| {
+            face.iter()
+                .all(|at| object.mesh.vertices[*at as usize].z == 0.0)
+        })
+        .map(|(face, _)| face)
+        .collect();
+
+    let version = bench.doc.history.plate_version();
+    let asked = json!({"base_version": version,
+        "apply": [{"edit": "mend", "object": cube.0, "drop_faces": floor},
+                  {"edit": "move", "object": cube.0, "by_mm": [1.0, 0.0, 0.0]}]});
+    let reply = bench.hand_over_running(&file, asking(&file, asked));
+    bench.run_to_end();
+
+    assert_eq!(reply["applied"], true, "{reply}");
+    let object = bench.doc.scene.get(cube).expect("the cube");
+    assert!(object.supports.is_empty());
+}
+
+#[test]
 fn a_mend_naming_a_face_the_object_lacks_is_answered_with_why_and_leaves_the_cube() {
     let file = scratch("mend-refused");
     let mut bench = Bench::new(file.clone());

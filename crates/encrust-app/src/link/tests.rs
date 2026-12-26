@@ -224,7 +224,7 @@ impl Bench {
         let landing = crate::drain::land_ended(doc, &mut tools.drain, &mut machine.status);
         let (scene, status) = (&mut doc.scene, &mut machine.status);
         let mut working = doc.imports.poll(scene, &doc.plate, &mut view, status);
-        working |= doc.repairs.poll(scene, status);
+        working |= doc.repairs.poll(scene, &mut tools.supports, status);
         working |= landing;
         working |= doc.drilling.poll(scene, status);
         working |= doc.surfaces.poll(scene, status);
@@ -239,6 +239,7 @@ impl Bench {
         working |= crate::prepare::poll(doc, tools, machine, true);
         working |= self.poll_link();
         let (doc, tools, machine) = (&mut self.doc, &mut self.tools, &mut self.machine);
+        tools.supports.settle_on_raft(&mut doc.scene);
         doc.drilling.start(&doc.scene, true);
         let settings = ToolSettings::of(tools, &machine.slicing);
         let chosen = machine.slicing.chosen();

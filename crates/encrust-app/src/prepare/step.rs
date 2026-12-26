@@ -15,7 +15,7 @@ use crate::job::{
     SupportOutcome, TrapJob, TrapOutcome,
 };
 use crate::orient::Turning;
-use crate::repair::RepairState;
+use crate::repair::{RepairState, Tally};
 use crate::scene::{ObjectId, Scene, Taken};
 use crate::state::{Doc, Machine, Tools};
 use crate::status::Status;
@@ -24,8 +24,8 @@ use crate::supports::{BuiltTo, Side, SupportTool};
 /// A step's job, running.
 pub(super) enum Going {
     Orient(Turning),
-    /// One repair a model, each with the model it took, and how many there were.
-    Repair(Vec<(RepairJob, Taken)>, usize),
+    /// One repair a model, each with the model it took, and what they came to.
+    Repair(Vec<(RepairJob, Taken)>, Tally),
     Hollow(HollowJob),
     Drain(DrainsJob),
     Supports(SupportJob, Side, Box<BuiltTo>),
@@ -161,8 +161,8 @@ impl Going {
             .iter()
             .filter_map(|id| crate::repair::spawn(&doc.scene, *id, state))
             .collect();
-        let count = jobs.len();
-        Self::Repair(jobs, count)
+        let tally = Tally::of(jobs.len());
+        Self::Repair(jobs, tally)
     }
 
     /// What a supports job builds to.
@@ -178,14 +178,14 @@ impl Going {
         match self {
             Self::Orient(Turning::Search(job)) => job.counted().map(|(_, share)| share),
             Self::Orient(Turning::Step) => None,
-            Self::Repair(jobs, count) => {
+            Self::Repair(jobs, tally) => {
                 let going: f32 = jobs
                     .iter()
                     .filter_map(|(job, _)| job.counted())
                     .map(|counted| counted.share)
                     .sum();
-                let done = count.saturating_sub(jobs.len()) as f32;
-                Some((done + going) / (*count).max(1) as f32)
+                let done = tally.started.saturating_sub(jobs.len()) as f32;
+                Some((done + going) / tally.started.max(1) as f32)
             }
             Self::Hollow(job) => job.fraction(),
             Self::Drain(job) => Some(job.fraction()),
@@ -221,7 +221,9 @@ impl Going {
                     Ended::Stopped(Status::Error(message))
                 }
             }),
-            Self::Repair(jobs, _) => Self::poll_repairs(jobs, scene),
+            Self::Repair(jobs, tally) => {
+                Self::poll_repairs((jobs, tally), scene, &mut tools.supports)
+            }
             Self::Hollow(job) => Some(match job.poll()? {
                 outcome @ HollowOutcome::Hollowed(_) => {
                     Ended::Landed(tools.hollow.land(scene, outcome))
@@ -261,18 +263,20 @@ impl Going {
     /// Lands each repair that ended; a repair that could not mend is said and the run goes
     /// on, as the command line's does.
     fn poll_repairs(
-        jobs: &mut Vec<(RepairJob, Taken)>,
-        scene: &mut crate::scene::Scene,
+        (jobs, tally): (&mut Vec<(RepairJob, Taken)>, &mut Tally),
+        scene: &mut Scene,
+        supports: &mut SupportTool,
     ) -> Option<Ended> {
-        let mut said = None;
+        let mut last = Status::default();
         jobs.retain_mut(|(job, taken)| match job.poll() {
             None => true,
             Some(outcome) => {
-                said = Some(crate::repair::land(scene, taken.clone(), outcome));
+                let (said, became) = crate::repair::land(scene, supports, taken.clone(), outcome);
+                tally.count(scene, taken.id, (&said, became));
+                last = said;
                 false
             }
         });
-        jobs.is_empty()
-            .then(|| Ended::Landed(said.unwrap_or_default()))
+        jobs.is_empty().then(|| Ended::Landed(tally.told(last)))
     }
 }

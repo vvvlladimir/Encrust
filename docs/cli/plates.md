@@ -122,8 +122,11 @@ profile it was built to as your catalogue saves it now, the numbers changed on i
 as the window's **Update to the saved profile** does (ADR 0468). `--supports` and
 `--support-profile` stand the objects they shape anew on the profile named, in place of the
 supports saved, as on a model; an object
-left out keeps the supports it had. An edit that takes supports off — a cut, a label, a repair —
-is said in a warning and as `supports_dropped` on the model it left bare:
+left out keeps the supports it had. A repair or a mend keeps the supports whose surface is still
+there and says in a warning, and as `supports_removed` on the model, how many it removed, and as
+`supports_regrown` how many shaped by hand it grew again (ADR 0529); supports stood anew after it
+leave nothing to say. An edit that leaves a model bare — a cut, a label — is said in a warning and
+as `supports_dropped` on it:
 
 ```sh
 encrust slice plate.encrust --update-profiles -o plate.goo
@@ -170,8 +173,9 @@ is named; `repair` (`method`: `"wrap"`, `"deep"` or `{"mend": "repair"}`, also `
 `close-small-holes` and `turn`) repairs the object's mesh as the window's Repair tool does, and `mend`
 (`flip_faces`, `drop_faces` from 0, `drop_shells` from 1, `bridge`, pairs of open edges as
 `[[a, b], [c, d]]`, all optional) does what `--flip-faces`, `--drop-faces`, `--drop-shells` and
-`--bridge` do, the object left where it stands and what is left of it numbered anew for the edits
-after; both drop the object's supports and cavity, and keep its plugs; `relief` (`object`,
+`--bridge` do, what is left of the object numbered anew for the edits after, and the object left
+where it stands unless it loses its every support, when it comes down by its raft; both drop the
+object's cavity and the supports that lose their surface, and keep its plugs; `relief` (`object`,
 `depth_mm`, `image`, a picture file, and optional `tile_mm` (12), `angle_deg`, `invert`, `symmetric`,
 `smoothing_px`, `hold_bottom_deg`, `hold_top_deg` and `precision` (0.5)) presses the picture tiled
 into the object as `--relief-image` does, only into its painted faces where any are, and drops

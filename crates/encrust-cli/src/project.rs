@@ -11,7 +11,7 @@ use core_engine::project::{
     Manifest, ModelMeshes, ObjectState, Project, english_title, follow_profiles, insert,
     link_groups, load,
 };
-use core_geometry::placed_aabb;
+use core_geometry::{Vec3, placed_aabb};
 use core_supports::touching;
 use std::time::Duration;
 
@@ -19,6 +19,7 @@ use crate::hollowing::HollowReport;
 use crate::supports::SupportReport;
 use core_engine::{Machine, Model, Opening, object_model, open_plate_of, plate_models};
 use core_format::ExposurePlan;
+use core_supports::Resurfaced;
 use core_volume::Cancel;
 use printer_profiles::{MaterialProfile, PrinterProfile, STANDARD_PRINTER};
 
@@ -267,6 +268,7 @@ pub(crate) fn stage(
                 joint: None,
                 parts_cut: None,
                 turned_to_fit_deg: None,
+                resurfaced: Resurfaced::default(),
                 supports_dropped: false,
                 placed: Some(object.transform),
             })
@@ -303,29 +305,33 @@ fn saved_hollow(
     ))
 }
 
-/// What the supports `object` stands on as saved say of them, as `--supports` would have:
-/// trees a move dropped grow again from their points on opening, so those count.
+/// Where the supports `object` holds touch it, plate mm, and how many stand: points whose trees
+/// a move or a mend dropped grow again on opening, so each counts as one.
+pub(crate) fn saved_contacts(object: &ObjectState) -> (Vec<Vec3>, usize) {
+    let held = &object.supports;
+    let to_plate = object.transform.to_matrix();
+    let contacts = touching(&held.points, &held.grown)
+        .into_iter()
+        .chain(held.frozen.iter().flat_map(|tree| tree.contacts()))
+        .map(|contact| to_plate.transform_point3(contact))
+        .collect();
+    let growing = match held.grown.len() {
+        0 => held.points.len(),
+        grown => grown,
+    };
+    (contacts, held.frozen.len() + growing)
+}
+
+/// What the supports `object` stands on as saved say of them, as `--supports` would have.
 fn saved_supports(
     manifest: &Manifest,
     object: &ObjectState,
     model: &core_engine::Model,
 ) -> Option<SupportReport> {
-    let held = &object.supports;
-    let trees: Vec<_> = held.frozen.iter().chain(&held.grown).collect();
-    let to_plate = object.transform.to_matrix();
-    let contacts: Vec<_> = touching(&held.points, &held.grown)
-        .into_iter()
-        .chain(held.frozen.iter().flat_map(|tree| tree.contacts()))
-        .map(|contact| to_plate.transform_point3(contact))
-        .collect();
+    let (contacts, standing) = saved_contacts(object);
     if contacts.is_empty() && model.supports.is_empty() {
         return None;
     }
-    let standing = if trees.is_empty() {
-        contacts.len()
-    } else {
-        trees.len()
-    };
     let lowest = placed_aabb(&model.mesh, model.transform).map_or(0.0, |bounds| bounds.mins.z);
     Some(SupportReport {
         lifted_mm: lowest.max(0.0),

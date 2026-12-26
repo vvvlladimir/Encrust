@@ -407,6 +407,7 @@ fn supported(
         .context("standing the supports")?;
     let grown = SupportsGrown::of(applied.report)
         .ok_or_else(|| anyhow!("the supports run answered no supports"))?;
+    staging.cuts.supports_replaced(id);
     let report = support_report(staging, id, grown);
     if watch.talk {
         print!("{report}");
