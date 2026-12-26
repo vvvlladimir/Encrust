@@ -1,4 +1,4 @@
-# 0522. SIGTERM stops a run as Ctrl-C does
+# 0524. SIGTERM stops a run as Ctrl-C does
 
 - **Status:** Accepted
 - **Date:** 2026-12-25
@@ -13,16 +13,23 @@ of a large stack, under a name no later run takes again or removes.
 
 ## Decision
 
-**On Unix the commands that watch Ctrl-C take SIGTERM the same way:** the first sets the flag the
-run reads, a second exits at once, and either way the code is 130. `signal-hook` sets the flag,
-beside `ctrlc`, which keeps Ctrl-C on every system.
+**On Unix the commands that watch Ctrl-C take SIGTERM as its first press:** it sets the flag the
+run reads, and the code is 130. `signal-hook` sets the flag, beside `ctrlc`, which keeps Ctrl-C on
+every system.
+
+A second SIGTERM forces nothing, where a second Ctrl-C does: `timeout` signals the run and then its
+process group, so two come at once and the second would cut the cleaning up short.
+
+`printer send` is left to the system's own SIGTERM. It writes nothing to take back, and a file going
+up to `PrusaLink` has no point at which to read the flag.
 
 SIGHUP is left alone.
 
 ## Consequences
 
 - A run stopped by a script or a supervisor cleans up after itself, but only as soon as it reads
-  the flag: a supervisor that follows with SIGKILL first still leaves the `.part`.
+  the flag: a supervisor that follows with SIGKILL first still leaves the `.part`. To force a run
+  that is slow to read it takes SIGKILL, or Ctrl-C after the SIGTERM.
 - A closed terminal still leaves one too, and SIGKILL always will.
 - `encrust-cli` takes one more dependency, on Unix alone. Its registry was in the lockfile
   already, under `tokio`.
