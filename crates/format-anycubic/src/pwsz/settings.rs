@@ -193,7 +193,7 @@ fn user_resin(job: &PrintJob, flavour: PwszFlavour) -> Value {
                 "normal_0": normal_0,
                 "normal_1": normal_1,
             },
-            "multi_state_used": 1,
+            "multi_state_used": u32::from(used),
             "separate_support_exposure_delayed": 0,
             "transition_layercount": material.transition_layers,
             "transition_type": 0,

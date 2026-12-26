@@ -70,10 +70,12 @@ exposure constants unchanged from the known files, and one user resin, which is 
 active one: named `user_resin` whatever the resin is called, but for the P1 Max, code
 `"10"` (standard resin), and the job's exposure, bottom layers, light-off (the bottom's
 apart), lift, retract and transition layers in `slicepara` and `slice_extpara`. Speeds are
-millimetres a second. `multi_state_used` is always 1.
-With a second stage, stage 0 is the first lift with the second retract and stage 1 the second
-lift with the first retract, as the `EXTRA` block of `anycubic.md`; without one, stage 1
-climbs nothing at stage 0's speeds, since a firmware estimating time divides by them.
+millimetres a second. `multi_state_used` is 1 with a second stage and 0 without, as known
+files have it: an M7 Pro is reported to stop on its last layer with it set over a second
+stage of no height. With a second stage, stage 0 is the first lift with the second retract and
+stage 1 the second lift with the first retract, as the `EXTRA` block of `anycubic.md`; without
+one, stage 1 climbs nothing at stage 0's speeds, since a firmware estimating time divides by
+them.
 `use_indivi_layerpara` asks the firmware to print by the rows of `layers_controller.conf`
 instead of these settings. Known files leave it 0 under a transition ramp, which
 `transition_layercount` states, and a Mono 4 Ultra is reported to stop on the last layer of

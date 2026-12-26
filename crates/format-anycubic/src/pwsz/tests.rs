@@ -256,9 +256,14 @@ fn the_picture_is_the_one_known_files_name() {
 
 /// The active resin's `slicepara` as `job` states it.
 fn slicepara(job: &PrintJob) -> Value {
+    user_resin(job)["slicepara"].clone()
+}
+
+/// The active resin as `job` states it.
+fn user_resin(job: &PrintJob) -> Value {
     let bytes = settings::machine(job, PwszFlavour::Pm4u).expect("the settings encode");
     let machine: Value = serde_json::from_slice(&bytes).expect("the settings are JSON");
-    machine["machine_extern"]["user_resins"][0]["slicepara"].clone()
+    machine["machine_extern"]["user_resins"][0].clone()
 }
 
 #[test]
@@ -384,13 +389,15 @@ fn every_shipped_machine_that_reads_this_archive_can_be_written() {
     assert_eq!(found, 5, "the M7, M7 Pro, M7 Max, Mono 4 Ultra and P1 Max");
 }
 
+/// BUG: a one-stage lift was stated as two with the second of no height, and an M7 Pro is
+/// reported to stop on its last layer under it.
 #[test]
-fn the_lift_is_stated_as_two_stages_with_the_second_climbing_nothing() {
+fn a_one_stage_lift_leaves_the_two_stage_flag_clear() {
     let mut archive = written(PwszFlavour::Pwsz, &[layer(centre_block)]);
     let machine = json(&mut archive, "anycubic_photon_resins.pwsp");
     let resin = &machine["machine_extern"]["user_resins"][0];
     let (extra, single) = (&resin["slice_extpara"], &resin["slicepara"]);
-    assert_eq!(extra["multi_state_used"], 1, "as the format states it");
+    assert_eq!(extra["multi_state_used"], 0, "there is no second stage");
     let stages = &extra["multi_state_paras"];
     assert_eq!(stages["normal_0"]["height"], single["zup_height"]);
     assert_eq!(stages["normal_1"]["height"], 0.0);
@@ -399,6 +406,18 @@ fn the_lift_is_stated_as_two_stages_with_the_second_climbing_nothing() {
         assert_eq!(stages[stage]["up_speed"], single["zup_speed"]);
     }
     assert_eq!(single["gray_level"], single["blur_level"]);
+}
+
+#[test]
+fn a_second_stage_sets_the_two_stage_flag_and_states_its_own_lift() {
+    let mut job = sample_job(1);
+    job.material.second_stage.lift_distance_mm = 5.0;
+    job.material.second_stage.lift_speed_mm_min = 180.0;
+    let extra = &user_resin(&job)["slice_extpara"];
+    assert_eq!(extra["multi_state_used"], 1);
+    let second = &extra["multi_state_paras"]["normal_1"];
+    assert_eq!(second["height"], 5.0, "mm");
+    assert_eq!(second["up_speed"], 3.0, "180 mm/min in mm/s");
 }
 
 #[test]
