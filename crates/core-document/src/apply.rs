@@ -23,7 +23,7 @@ use crate::relief::{ReliefAsked, apply_relief};
 use crate::repair::{HandMended, MendAsked, apply_mend, apply_repair};
 use crate::room::apply_placing;
 use crate::split::{apply_part_off, apply_split};
-use crate::supports::{SupportsAsked, apply_merge, apply_supports, stand_at};
+use crate::supports::{SupportsAsked, apply_merge, apply_supports, settled_on_raft, stand_at};
 
 /// What an edit did, for a front end to name, select and report it.
 #[derive(Debug, Clone, PartialEq)]
@@ -236,7 +236,8 @@ fn apply_to_the_surface(
         }
         Edit::Supports { object, anew, .. } => {
             let asked = SupportsAsked::of(edit).ok_or(ApplyError::NoObject(object))?;
-            apply_supports(document, (object, anew), &asked, cancel)
+            let applied = apply_supports(document, (object, anew), &asked, cancel)?;
+            settled_on_raft(document, object, applied, cancel)
         }
         Edit::MergeSupports {
             object,

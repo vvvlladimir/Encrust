@@ -29,7 +29,7 @@ impl Document {
     }
 
     /// Takes `group` up in hand for object `id` alone: every other object standing in the group
-    /// keeps the profile it was built to as its own, and `id` stands on the profile's raft.
+    /// keeps the profile it was built to as its own; the raft is left alone (ADR 0253).
     pub fn hold_group_for(&mut self, id: ObjectId, group: Group) -> u16 {
         let held = (self.project.manifest.supports.groups.iter())
             .find(|held| held.profile.name == group.profile.name)
@@ -41,17 +41,26 @@ impl Document {
                 keep_as_own(object, at, &held);
             }
         }
+        if let Some(index) = self.index_of(id) {
+            self.project.manifest.objects[index]
+                .own_supports
+                .retain(|own| own.group != at);
+        }
+        at
+    }
+
+    /// Stands object `id` alone on the raft of `profile`, as a profile named for it brings one;
+    /// a profile with no raft takes the plate's off it.
+    pub fn stand_on_raft_of(&mut self, id: ObjectId, profile: &SupportProfile) {
         let plate_raft = self.project.manifest.supports.raft;
         if let Some(index) = self.index_of(id) {
             let object = &mut self.project.manifest.objects[index];
-            object.own_supports.retain(|own| own.group != at);
             let stands_on = object.own_raft.or(plate_raft);
             let has_raft = stands_on.is_some_and(|raft| raft.enabled);
             if (profile.raft.enabled || has_raft) && stands_on != Some(profile.raft) {
                 object.own_raft = Some(profile.raft);
             }
         }
-        at
     }
 
     /// Sizes the plate's automatic supports by `auto`, unless the plate keeps a sizing of its own.
@@ -139,9 +148,21 @@ mod tests {
     }
 
     #[test]
+    fn taking_a_group_up_leaves_the_raft_alone() {
+        let mut document = both_standing();
+        document.project.manifest.supports.raft = Some(group(1.5, true).profile.raft);
+        document.hold_group_for(ObjectId(2), group(1.5, false));
+        assert_eq!(
+            document.objects()[1].own_raft,
+            None,
+            "it stands on the plate's"
+        );
+    }
+
+    #[test]
     fn a_profile_with_a_raft_brings_it_to_the_object_alone() {
         let mut document = both_standing();
-        document.hold_group_for(ObjectId(2), group(1.5, true));
+        document.stand_on_raft_of(ObjectId(2), &group(1.5, true).profile);
         assert_eq!(document.objects()[0].own_raft, None);
         assert!((document.objects()[1].own_raft).is_some_and(|raft| raft.enabled));
     }
@@ -150,7 +171,7 @@ mod tests {
     fn a_profile_with_no_raft_takes_the_plates_off_the_object_alone() {
         let mut document = both_standing();
         document.project.manifest.supports.raft = Some(group(1.5, true).profile.raft);
-        document.hold_group_for(ObjectId(2), group(1.5, false));
+        document.stand_on_raft_of(ObjectId(2), &group(1.5, false).profile);
         assert_eq!(document.objects()[0].own_raft, None);
         assert!((document.objects()[1].own_raft).is_some_and(|raft| !raft.enabled));
     }

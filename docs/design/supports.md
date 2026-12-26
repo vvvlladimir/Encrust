@@ -219,19 +219,19 @@ other body, which is why `mesh_trees` is handed the model. The raft slab is the 
 that is not beam-checked — it is a slab, not a body, and clipping it is a plate-level
 operation.
 
-**Lift.** `z_lift_mm` is how far the lowest point of a part stands off the plate, applied
-by `core_geometry::lift_over_plate`; lifting twice is a no-op. A raft stands the part up
-by its own thickness on top of that, so the slab is never printed into it (ADR 0238): the
-command line adds the two, and the window does it without being asked — every supported
-model rises by the raft's thickness when the raft is switched on and comes back down when
-it or the supports go, and what it rose by is kept beside its supports and in the project. The window applies it
-per model from **Lift off the plate**, in Position and in Supports alike, or as auto-orient
-stands a pose on supports, and the command line applies it inside `stand_under`, before it
-cuts the model, leaving a part that already stands that high where it is. Whether the
-lowest contact of a lifted part can stand at all is arithmetic: the pad, the top segment
-and `MIN_PILLAR_HEIGHT_MM` have to fit under that contact, the segment being shortened
-rather than allowed to eat the body's room. Every shipped preset lifts 2 mm, enough
-for its pad, flare and shortest pillar; a contact lower than its top segment gets a shortened
+**Lift.** `z_lift_mm` is how far the lowest point of a part stands off the plate, applied by
+`core_geometry::lift_over_plate`; lifting twice is a no-op. A raft stands the part up by its own
+thickness on top of that, so the slab is never printed into it (ADR 0238): the command line adds the
+two, and the window does it without being asked — every supported model rises by the raft's
+thickness when the raft is switched on and comes back down when it or the supports go, and what it
+rose by is kept beside its supports and in the project. A supports edit does the same
+(`core_document`'s `settled_on_raft`). The window applies the lift per model from **Lift off the
+plate**, in Position and in Supports alike, or as auto-orient stands a pose on supports, and the
+command line applies it inside `stand_under`, before it cuts the model, leaving a part that already
+stands that high where it is. Whether the lowest contact of a lifted part can stand at all is
+arithmetic: the pad, the top segment and `MIN_PILLAR_HEIGHT_MM` have to fit under that contact, the
+segment being shortened rather than allowed to eat the body's room. Every shipped preset lifts 2 mm,
+enough for its pad, flare and shortest pillar; a contact lower than its top segment gets a shortened
 neck (ADR 0432).
 
 ## Keeping the mesh closed

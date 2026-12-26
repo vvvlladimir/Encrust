@@ -336,6 +336,13 @@ impl Document {
         }
     }
 
+    /// Keeps `raft_mm` as how much of object `id`'s height is its raft's lift (ADR 0238).
+    pub(crate) fn set_raft_lift(&mut self, id: ObjectId, raft_mm: Scalar) {
+        if let Some(index) = self.index_of(id) {
+            self.project.manifest.objects[index].supports.raft_lift_mm = raft_mm;
+        }
+    }
+
     /// Stands object `id` at `transform`; nothing changes when it is not on the plate.
     pub(crate) fn set_transform(&mut self, id: ObjectId, transform: Transform) {
         if let Some(index) = self.index_of(id) {

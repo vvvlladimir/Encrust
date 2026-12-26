@@ -461,3 +461,44 @@ fn support_islands_on_a_project_answers_the_objects_only_names_alone() {
     );
     assert_eq!(islands(&["--support-islands"]), 0, "every island is held");
 }
+
+#[test]
+fn support_islands_leaves_the_model_on_the_plates_raft() {
+    let model = island_beside_a_block("island-on-raft");
+    let (saved, held) = (
+        output_file("raft.encrust"),
+        output_file("raft-held.encrust"),
+    );
+    let (panel, resin) = (test_panel(), test_resin());
+    let run = |input: &Path, out: &Path, extra: &[&str]| {
+        let mut args = vec!["estimate", input.to_str().unwrap(), "--profile"];
+        args.extend([
+            panel.to_str().unwrap(),
+            "--material",
+            resin.to_str().unwrap(),
+        ]);
+        args.extend(["--project-out", out.to_str().unwrap(), "--json"]);
+        json_of(&[&args, extra].concat());
+    };
+    run(&model, &saved, &[]);
+    let mut project = core_engine::project::load(&saved).expect("the run saved it");
+    let raft = project
+        .manifest
+        .supports
+        .raft
+        .as_mut()
+        .expect("a plate's raft");
+    raft.enabled = true;
+    core_engine::project::save(&saved, &project).expect("the temp dir is writable");
+    run(&saved, &held, &["--support-islands"]);
+    let held = core_engine::project::load(&held).expect("the run saved it");
+    let object = &held.manifest.objects[0];
+    assert_eq!(object.own_raft, None, "it stands on the plate's");
+    let raft_mm = held.manifest.supports.raft.expect("kept").thickness_mm;
+    let was_mm = project.manifest.objects[0].transform.translation.z;
+    let stood_mm = object.transform.translation.z - was_mm;
+    assert!(
+        (stood_mm - raft_mm).abs() < 1e-4,
+        "stood up by its {raft_mm} mm raft, not {stood_mm} mm"
+    );
+}
