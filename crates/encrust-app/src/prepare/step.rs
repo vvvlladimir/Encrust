@@ -221,7 +221,7 @@ impl Going {
                     Ended::Stopped(Status::Error(message))
                 }
             }),
-            Self::Repair(jobs, _) => Self::poll_repairs(jobs, scene),
+            Self::Repair(jobs, _) => Self::poll_repairs(jobs, scene, &mut tools.supports),
             Self::Hollow(job) => Some(match job.poll()? {
                 outcome @ HollowOutcome::Hollowed(_) => {
                     Ended::Landed(tools.hollow.land(scene, outcome))
@@ -263,12 +263,13 @@ impl Going {
     fn poll_repairs(
         jobs: &mut Vec<(RepairJob, Taken)>,
         scene: &mut crate::scene::Scene,
+        supports: &mut crate::supports::SupportTool,
     ) -> Option<Ended> {
         let mut said = None;
         jobs.retain_mut(|(job, taken)| match job.poll() {
             None => true,
             Some(outcome) => {
-                said = Some(crate::repair::land(scene, taken.clone(), outcome));
+                said = Some(crate::repair::land(scene, supports, taken.clone(), outcome).0);
                 false
             }
         });

@@ -18,8 +18,8 @@ Part of [what Encrust can do](../features.md).
   smallest speck, and repair, the step and Cancel at the foot of the view — mending,
   finding crossings, joining the shells. The tool row's
   Repair button carries a dot while a model on the plate is broken.
-- Read before you press Repair that it also removes the supports, where a model stands on
-  some, and afterwards how many it removed. Undo brings them back.
+- Keep the supports through a repair, a bridge or a dropped shell: those whose surface is still
+  there stay, those that lose it go, and the message says how many. Undo brings them back.
 - Click a finding to mark it on the models while the Repair tool is open: the rims of the
   holes as lines, faces without area, drawn twice or crossing others as patches. The
   camera flies to the first place and frames it face on from outside the model, round any

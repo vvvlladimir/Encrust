@@ -187,6 +187,8 @@ fn placed(window: &Window, edit: Option<&Edit>) -> Vec<(ObjectId, Transform)> {
         Some(placing) if placing.room().is_some() => return Vec::new(),
         Some(
             Edit::Orient { object, .. }
+            | Edit::Repair { object, .. }
+            | Edit::Mend { object, .. }
             | Edit::Relief { object, .. }
             | Edit::Supports { object, .. },
         ) => Some(*object),

@@ -18,7 +18,7 @@ fn mended_alone() -> Repaired {
 
 fn settle(repairs: &mut Repairs, scene: &mut Scene) -> Status {
     let mut status = Status::default();
-    while repairs.poll(scene, &mut status) {
+    while repairs.poll(scene, &mut SupportTool::default(), &mut status) {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     status
@@ -78,9 +78,7 @@ fn a_repair_that_could_not_mend_a_model_is_not_offered_again() {
     let id = object(&mut scene, 3);
     let mut repairs = Repairs::default();
     repairs.start(&scene, id, RepairState::default());
-    while repairs.poll(&mut scene, &mut Status::default()) {
-        std::thread::sleep(std::time::Duration::from_millis(1));
-    }
+    settle(&mut repairs, &mut scene);
 
     assert!(!scene.get(id).expect("still there").summary.is_sound());
     assert_eq!(repairs.offered(&scene).count(), 0);
@@ -159,8 +157,9 @@ fn a_model_that_came_back_closed_is_no_longer_called_broken() {
     let mut mesh = (*scene.get(id).expect("the box is there").mesh).clone();
     let filled = core_geometry::fill_holes(&mut mesh);
     let orientation = core_geometry::orient_outward(&mut mesh);
-    let status = apply(
+    let (status, _) = apply(
         &mut scene,
+        &mut SupportTool::default(),
         &Repaired {
             id,
             name: "open.stl".to_owned(),
@@ -191,8 +190,9 @@ fn a_repair_of_a_model_that_has_been_deleted_is_reported_rather_than_applied() {
     let mesh = Arc::clone(&scene.get(id).expect("inserted").mesh);
     scene.remove(id);
 
-    let status = apply(
+    let (status, _) = apply(
         &mut scene,
+        &mut SupportTool::default(),
         &Repaired {
             id,
             name: "model.stl".to_owned(),
@@ -217,8 +217,9 @@ fn a_repair_that_would_worsen_the_model_leaves_it_as_it_came() {
     let id = open_box(&mut scene);
     let before = Arc::clone(&scene.get(id).expect("the box is there").mesh);
 
-    let status = apply(
+    let (status, _) = apply(
         &mut scene,
+        &mut SupportTool::default(),
         &Repaired {
             id,
             name: "open.stl".to_owned(),
@@ -243,31 +244,42 @@ fn a_repair_that_would_worsen_the_model_leaves_it_as_it_came() {
     );
 }
 
-#[test]
-fn a_repair_says_beforehand_and_afterwards_that_the_supports_go() {
-    let mut scene = Scene::default();
-    let id = open_box(&mut scene);
-    assert_eq!(removes_supports(repaired_next(&scene)), None);
+/// An open box with a speck 5 mm under it, which a repair drops, and a support under each.
+fn supported_box_with_speck(scene: &mut Scene) -> ObjectId {
+    let id = open_box(scene);
     let object = scene.get_mut(id).expect("the box is there");
+    let mut mesh = (*object.mesh).clone();
+    let first = mesh.vertices.len() as u32;
+    let corner = Vec3::new(0.0, 0.0, -5.0);
+    (mesh.vertices).extend([corner, corner + Vec3::Y * 0.2, corner + Vec3::X * 0.2]);
+    mesh.faces.push([first, first + 1, first + 2]);
+    object.reshape(crate::scene::Shaped::of(Arc::new(mesh)));
     let transform = object.transform;
-    for x in [0.25, 0.75] {
-        (object.supports).add(Vec3::new(x, 0.5, 0.0), transform, 0);
+    for contact in [Vec3::new(0.5, 0.5, 0.0), corner] {
+        object.supports.add(contact, transform, 0);
     }
+    id
+}
+
+#[test]
+fn a_repair_keeps_the_support_whose_surface_stays_and_tells_of_the_one_it_removed() {
+    let mut scene = Scene::default();
+    open_box(&mut scene);
+    assert_eq!(removes_supports(repaired_next(&scene)), None);
+    let id = supported_box_with_speck(&mut scene);
     assert_eq!(
         removes_supports(repaired_next(&scene)),
-        Some(tr!("repair-removes-supports"))
+        Some(tr!("repair-may-remove-supports"))
     );
 
     let mut repairs = Repairs::default();
     repairs.start(&scene, id, RepairState::default());
     let status = settle(&mut repairs, &mut scene);
 
+    let object = scene.get(id).expect("the box is there");
+    assert_eq!(object.supports.point_count(), 1, "the one under the box");
     assert!(
-        scene.get(id).expect("the box is there").supports.is_empty(),
-        "the message below tells of supports that went"
-    );
-    assert!(
-        status.text().contains("closed 1 hole, removed 2 supports"),
+        status.text().ends_with("removed 1 support"),
         "got {}",
         status.text()
     );
@@ -280,13 +292,14 @@ fn a_repair_that_closed_nothing_and_took_the_supports_is_still_an_error() {
     let object = scene.get_mut(id).expect("the box is there");
     let transform = object.transform;
     (object.supports).add(Vec3::new(0.5, 0.5, 0.0), transform, 0);
-    let mesh = Arc::clone(&object.mesh);
+    let elsewhere = Arc::new(cuboid(Vec3::splat(5.0), Vec3::splat(6.0)));
 
-    let status = apply(
+    let (status, _) = apply(
         &mut scene,
+        &mut SupportTool::default(),
         &Repaired {
             id,
-            shaped: crate::scene::Shaped::of(mesh),
+            shaped: crate::scene::Shaped::of(elsewhere),
             mended: Mended {
                 filled: core_geometry::Filled {
                     loops_left: 1,
@@ -316,8 +329,9 @@ fn a_repair_that_only_stitched_seams_says_so() {
     let id = open_box(&mut scene);
     let mesh = Arc::clone(&scene.get(id).expect("the box is there").mesh);
 
-    let status = apply(
+    let (status, _) = apply(
         &mut scene,
+        &mut SupportTool::default(),
         &Repaired {
             id,
             name: "seamed.stl".to_owned(),
@@ -351,8 +365,9 @@ fn a_wrap_stands_even_where_the_repair_under_it_was_kept_as_found() {
     let id = open_box(&mut scene);
     let wrapped = Arc::new(cuboid(Vec3::ZERO, Vec3::ONE));
 
-    let status = apply(
+    let (status, _) = apply(
         &mut scene,
+        &mut SupportTool::default(),
         &Repaired {
             id,
             name: "open.stl".to_owned(),
@@ -385,8 +400,9 @@ fn a_wrap_left_out_says_so() {
     let id = open_box(&mut scene);
     let mesh = Arc::clone(&scene.get(id).expect("the box is there").mesh);
 
-    let status = apply(
+    let (status, _) = apply(
         &mut scene,
+        &mut SupportTool::default(),
         &Repaired {
             id,
             name: "open.stl".to_owned(),
@@ -473,13 +489,9 @@ fn the_last_of_several_repairs_tells_of_the_supports_all_of_them_removed() {
     );
 }
 
-/// Two open boxes, the first on a support.
+/// Two open boxes, the first on two supports of which a repair takes one.
 fn supported_and_bare(scene: &mut Scene) -> (ObjectId, ObjectId) {
-    let (supported, bare) = (open_box(scene), open_box(scene));
-    let object = scene.get_mut(supported).expect("the box is there");
-    let transform = object.transform;
-    (object.supports).add(Vec3::new(0.5, 0.5, 0.0), transform, 0);
-    (supported, bare)
+    (supported_box_with_speck(scene), open_box(scene))
 }
 
 #[test]
@@ -518,9 +530,9 @@ fn a_run_cancelled_halfway_tells_of_the_supports_already_removed() {
     repairs.start(&scene, supported, RepairState::default());
     settle(&mut repairs, &mut scene);
     // As the run stands with its first repair landed and its second still going.
-    let removed = repairs.removed;
+    let removed = repairs.supports;
     repairs.start(&scene, bare, RepairState::default());
-    repairs.removed = removed;
+    repairs.supports = removed;
 
     let mut status = Status::default();
     repairs.cancel(&mut status);
@@ -531,19 +543,46 @@ fn a_run_cancelled_halfway_tells_of_the_supports_already_removed() {
 fn a_sound_model_that_lost_its_supports_is_not_called_repaired() {
     let mut scene = Scene::default();
     let (id, _) = supported_and_bare(&mut scene);
-    let mesh = Arc::clone(&scene.get(id).expect("the box is there").mesh);
-    let status = apply(
+    let elsewhere = Arc::new(cuboid(Vec3::splat(5.0), Vec3::splat(6.0)));
+    let (status, _) = apply(
         &mut scene,
+        &mut SupportTool::default(),
         &Repaired {
             id,
             name: "Bust".to_owned(),
-            shaped: crate::scene::Shaped::of(mesh),
+            shaped: crate::scene::Shaped::of(elsewhere),
             ..mended_alone()
         },
     );
     assert_eq!(
         status,
-        Status::Info("Bust had nothing left to repair; 1 support was removed".to_owned())
+        Status::Info("Bust had nothing left to repair; 2 supports were removed".to_owned())
+    );
+}
+
+#[test]
+fn a_support_shaped_by_hand_that_was_regrown_is_told_of() {
+    let supports = Resurfaced {
+        removed: 1,
+        regrown: 2,
+    };
+    assert_eq!(
+        and_supports("Dropped 1 shell of Bust".to_owned(), supports),
+        "Dropped 1 shell of Bust; 1 support was removed; 2 supports edited by hand were regrown"
+    );
+
+    let run = Repairs {
+        started: 2,
+        mended: 2,
+        supports: Resurfaced {
+            removed: 0,
+            regrown: 1,
+        },
+        ..Repairs::default()
+    };
+    assert_eq!(
+        run.summed_up().text(),
+        "Repaired 2 of 2 models; 1 support edited by hand was regrown"
     );
 }
 

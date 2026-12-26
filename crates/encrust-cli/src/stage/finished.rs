@@ -415,6 +415,7 @@ fn supported(
     else {
         return Err(anyhow!("the supports run answered no supports"));
     };
+    staging.cuts.supports_replaced(id);
     let report = support_report(staging, id, (trees, contacts_mm, standing, unheld));
     if watch.talk {
         print!("{report}");

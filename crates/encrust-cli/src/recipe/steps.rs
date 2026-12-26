@@ -223,7 +223,12 @@ fn noted(
 ) -> Result<()> {
     let talk = ctx.watch.talk;
     match report {
-        Report::Repaired { mended, wrapped } => {
+        Report::Repaired {
+            mended,
+            wrapped,
+            supports,
+        } => {
+            staging.cuts.note_supports(piece.id, supports);
             let wraps = matches!(edit, Edit::Repair { method, .. } if method.wraps());
             repaired(piece, staging, (mended, wraps.then_some(wrapped)), ctx)?;
         }

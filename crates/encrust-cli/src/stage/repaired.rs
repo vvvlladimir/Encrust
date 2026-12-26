@@ -95,8 +95,9 @@ fn mend(
             refused(&other, counts, args)
         }
     })?;
-    if let Report::Mended(edited) = applied.report {
+    if let Report::Mended(edited, supports) = applied.report {
         import.edited = Some(edited);
+        staging.cuts.note_supports(object, supports);
     }
     Ok(())
 }
@@ -122,8 +123,14 @@ fn repair(
         staging.apply_with(&edit, object, cancel)
     })
     .map_err(repair_refused)?;
-    if let Report::Repaired { mended, wrapped } = applied.report {
+    if let Report::Repaired {
+        mended,
+        wrapped,
+        supports,
+    } = applied.report
+    {
         import.mended = Some(mended);
+        staging.cuts.note_supports(object, supports);
         import.wrapped = method.wraps().then_some(match wrapped {
             true => Wrapped::Exactly,
             false => Wrapped::LeftOut,

@@ -24,6 +24,16 @@ impl MadeOn {
         }
     }
 
+    /// Whether the mark was taken for `supports` as they are now.
+    pub(super) fn is_of(&self, supports: &ModelSupports) -> bool {
+        self.revision == supports.revision()
+    }
+
+    /// Keeps the resin for `supports` carried to a mended surface, made no other way.
+    pub(super) fn stays_with(&mut self, supports: &ModelSupports) {
+        self.revision = supports.revision();
+    }
+
     /// Unmarked supports, as a model just made has.
     pub fn none_for(supports: &ModelSupports) -> Self {
         Self {

@@ -25,8 +25,8 @@ pub(crate) struct Told {
 }
 
 impl Told {
-    /// Gives each of `parts` its cut, the way the search stood it, the drains found and the
-    /// contacts no column could stand under.
+    /// Gives each of `parts` its cut, the way the search stood it, the drains found, the
+    /// supports a repair removed and the contacts no column could stand under.
     pub(crate) fn give(mut self, parts: &mut [Part]) {
         self.cuts.give(parts);
         for part in parts {
@@ -95,12 +95,11 @@ pub(crate) fn shaped(
         watch,
     )?;
     super::refuse_past_any_stack(&staging, job, machine.resin.layer_height_mm)?;
-    let cuts = std::mem::take(&mut staging.cuts);
     let finished = finished::finished(&mut staging, &entries, (printer, drift_mm), watch)?;
     let mut oriented = staging.take_oriented();
     oriented.extend(first.zip(found.pop().and_then(|(_, oriented)| oriented)));
     let told = Told {
-        cuts,
+        cuts: std::mem::take(&mut staging.cuts),
         oriented,
         finished: finished.into_iter().collect(),
     };

@@ -67,6 +67,18 @@ fn by_hand(profile: &SupportProfile) -> SupportProfile {
     }
 }
 
+/// Whether `tree` (plate), clear of the model `was` as a hand or as growth is held to, runs into
+/// the model `now`; one that already ran into `was` is left as its maker drew it.
+pub(crate) fn newly_blocked(
+    tree: &SupportTree,
+    (was, now): (&Placed, &Placed),
+    profile: &SupportProfile,
+) -> bool {
+    let profile = by_hand(profile);
+    let clear = |placed| sound(tree, Profiles::single(&profile), placed);
+    !fits(tree, now, &profile) && (fits(tree, was, &profile) || !clear(now) && clear(was))
+}
+
 /// Whether `after`, carried from `before` (model space), may stand: it [`fits`], or `before` did
 /// not and nothing moved leans too far or, `after` not being sound, hits the model (ADR 0435, 0437).
 pub fn allowed(

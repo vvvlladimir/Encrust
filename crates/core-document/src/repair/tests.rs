@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use core_edit::Edit;
+use core_engine::project::{ObjectSupportState, SupportsMadeOn, supports_key};
 use core_geometry::MendMethod;
-use core_geometry::{Scalar, diagnose, signed_volume};
+use core_geometry::{Scalar, Vec3, cuboid, diagnose, signed_volume};
+use core_supports::SupportPoint;
 use core_volume::Cancel;
 
 use super::*;
@@ -61,11 +63,80 @@ fn a_cube_with_one_face_turned_is_closed_and_whole_again_once_that_face_is_flipp
     assert!(applied.added.is_empty() && applied.removed.is_empty());
     assert_eq!(
         applied.report,
-        Report::Mended(HandMended {
-            faces_flipped: 1,
-            ..HandMended::default()
-        })
+        Report::Mended(
+            HandMended {
+                faces_flipped: 1,
+                ..HandMended::default()
+            },
+            Resurfaced::default()
+        )
     );
+}
+
+/// The cube with a small one 40 mm beside it as its second shell, a support under each of
+/// `under`, made on a grey resin over a 2 mm raft.
+fn two_shells(under: &[Vec3]) -> Document {
+    let mut document = Document::from_project(cube());
+    let mut mesh = source_of(&document, CUBE);
+    let small = cuboid(Vec3::new(40.0, 0.0, 0.0), Vec3::new(42.0, 2.0, 2.0));
+    let first = mesh.vertices.len() as u32;
+    mesh.vertices.extend(&small.vertices);
+    (mesh.faces).extend(small.faces.iter().map(|face| face.map(|at| at + first)));
+    document.reshape(CUBE, mesh);
+    let points: Vec<SupportPoint> = under.iter().copied().map(SupportPoint::new).collect();
+    let made_on = supports_key(&points, &[]).map(|supports| SupportsMadeOn {
+        resin: "grey".to_owned(),
+        supports,
+    });
+    let state = ObjectSupportState {
+        points,
+        raft_lift_mm: 2.0,
+        made_on,
+        ..ObjectSupportState::default()
+    };
+    document.stand_supports(CUBE, state);
+    document
+}
+
+fn small_dropped(document: &mut Document) -> Report {
+    let asked = MendAsked {
+        drop_shells: vec![2],
+        ..MendAsked::default()
+    };
+    apply(document, &mend_of(CUBE, asked), Cancel::never())
+        .expect("shell 2 is there")
+        .report
+}
+
+#[test]
+fn a_mend_keeps_the_supports_whose_surface_stays_with_their_raft_and_resin() {
+    let mut document = two_shells(&[Vec3::new(1.0, 1.0, 0.0), Vec3::new(41.0, 1.0, 0.0)]);
+    let Report::Mended(_, supports) = small_dropped(&mut document) else {
+        panic!("a mend reports a mend");
+    };
+    assert_eq!((supports.removed, supports.regrown), (1, 0));
+    let (state, _) = document.object(CUBE).expect("the cube");
+    let kept = &state.supports;
+    assert_eq!(kept.points.len(), 1);
+    assert_eq!(kept.raft_lift_mm, 2.0);
+    let key = supports_key(&kept.points, &kept.frozen);
+    let resin = SupportsMadeOn::resin_of(kept.made_on.as_ref(), key);
+    assert_eq!(resin, Some("grey"));
+}
+
+#[test]
+fn an_object_whose_every_support_a_mend_removed_comes_down_by_its_raft() {
+    let mut document = two_shells(&[Vec3::new(41.0, 1.0, 0.0)]);
+    let height = |document: &Document| {
+        let (state, _) = document.object(CUBE).expect("the cube");
+        state.transform.translation.z
+    };
+    let before = height(&document);
+    small_dropped(&mut document);
+    let (state, _) = document.object(CUBE).expect("the cube");
+    assert!(state.supports.points.is_empty());
+    assert_eq!(state.supports.raft_lift_mm, 0.0);
+    assert_eq!(height(&document), before - 2.0);
 }
 
 #[test]
