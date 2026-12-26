@@ -4,7 +4,8 @@ Each tool's description holds its own rules; these hold across them.
 
 1. Ask which printer the user prints on and which resin is in the vat; never choose either.
    Until both are named, a job runs on the standard printer, `elegoo-saturn-4-ultra`, with
-   stock resin numbers: say so, and ask again before `write_file`. `list_profiles` finds ids.
+   stock resin numbers, a project on those it names: say so, and ask again before
+   `write_file`. `list_profiles` finds ids.
    Never invent an exposure. For a resin not listed, `import_resin` a file that printed well
    with it or its export from another slicer; with neither, `create_resin` with exactly the
    numbers its maker states, and offer `write_test_print` with `exposure` to prove them.

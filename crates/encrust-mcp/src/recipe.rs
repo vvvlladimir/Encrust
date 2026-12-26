@@ -240,13 +240,10 @@ impl Recipe {
     }
 
     /// The printer and resin flags; where the user named neither, the standard machine, so a
-    /// plate point means one place before and after they do (ADR 0457); a project keeps its own.
+    /// plate point means one place before and after they do (ADR 0457).
     fn machine_named(&self) -> Vec<String> {
         if !self.names_a_machine() {
-            return (!self.is_project())
-                .then(|| "--standard-machine".to_owned())
-                .into_iter()
-                .collect();
+            return vec!["--standard-machine".to_owned()];
         }
         vec![
             profile_flag(&self.printer, "--printer", "--profile"),

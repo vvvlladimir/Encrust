@@ -533,6 +533,18 @@ fn projects_on_several_printers_are_checked_a_plate_to_each() {
 }
 
 #[test]
+fn the_standard_machine_stands_in_only_for_a_printer_the_plate_does_not_name() {
+    let printer_of = |project: &Path| {
+        let output = estimate(&[project.to_str().unwrap(), "--standard-machine", "--json"]);
+        assert!(output.status.success(), "{}", stderr(&output));
+        json(&output)["models"][0]["fit"]["printer"].clone()
+    };
+    let mars = project_on("standard-machine-mars", "elegoo-mars-3-pro");
+    assert_eq!(printer_of(&mars), "Mars 3 Pro", "the plate keeps its own");
+    assert_eq!(printer_of(&project_fixture()), "Saturn 4 Ultra");
+}
+
+#[test]
 fn several_projects_refuse_one_printer_for_the_run() {
     let saturn = project_on("by-machine-refused", "elegoo-saturn-4-ultra");
     let out = output_file("by-machine-refused.goo");

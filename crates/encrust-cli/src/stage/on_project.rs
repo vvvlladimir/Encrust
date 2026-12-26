@@ -147,7 +147,7 @@ pub(crate) fn named_on_plate(
     let manifest = &mut project.manifest;
     let flags = &job.profile;
     let (was_printer, was_resin) = manifest.machine_of(plate);
-    let named_printer = match (&flags.profile, flags.printer_id()) {
+    let named_printer = match (&flags.profile, flags.printer.as_deref()) {
         (None, Some(id)) => Some(id),
         _ => None,
     };

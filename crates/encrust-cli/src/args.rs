@@ -65,8 +65,8 @@ pub struct ProfileArgs {
     #[arg(long, value_name = "ADDRESS")]
     pub send_to: Option<String>,
 
-    /// Checks on the standard printer with the stock resin numbers, as a chat client's job does
-    /// until the user names theirs (ADR 0457); no file is written on it.
+    /// Checks on the standard printer with the stock resin numbers where no plate names its own, as
+    /// a chat client's job does until the user names theirs (ADR 0457); no file is written on it.
     #[arg(long, conflicts_with_all = ["profile", "printer", "material", "resin"])]
     pub standard_machine: bool,
 
