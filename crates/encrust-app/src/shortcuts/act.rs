@@ -136,7 +136,9 @@ pub fn act(window: &mut Window, action: Action) {
             general.interface_scale_percent =
                 crate::interface_scale::step(general.interface_scale_percent, by);
         }
-        Action::FrameView => frame(window),
+        Action::FrameView => {
+            frame_view(&window.doc.scene, &window.doc.plate, window.view);
+        }
         Action::HomeView => ask_home(window),
         Action::AllPlates => crate::panels::toggle_all_plates(window),
         Action::Settings => toggle_settings(window.machine),
@@ -192,16 +194,6 @@ fn draws_a_line(window: &Window) -> bool {
     *window.tool == Tool::Cut
         && window.tools.cut.draws_line()
         && !window.tools.cut.line_in_hand().is_empty()
-}
-
-/// Frames the plate's contents, ending a swing that would take the camera on.
-fn frame(window: &mut Window) {
-    window.view.turn = None;
-    frame_view(
-        &window.doc.scene,
-        &window.doc.plate,
-        &mut window.view.camera,
-    );
 }
 
 fn remove(window: &mut Window) {

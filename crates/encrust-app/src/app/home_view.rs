@@ -56,6 +56,33 @@ fn a_view_framed_while_the_camera_swings_home_is_kept() {
 }
 
 #[test]
+fn a_view_framed_in_the_frame_home_was_asked_for_is_kept() {
+    for framing in [Action::FrameView, Action::AllPlates] {
+        let mut harness = looked_at_from_behind(app(true));
+        act(&mut harness.state_mut().window(), Action::HomeView);
+        act(&mut harness.state_mut().window(), framing);
+        let framed = harness.state().view.camera;
+        harness.run_steps(SETTLE_FRAMES);
+        assert_eq!(harness.state().view.camera, framed, "{framing:?}");
+    }
+}
+
+#[test]
+fn the_frame_button_pressed_while_the_camera_swings_home_is_obeyed() {
+    let mut harness = looked_at_from_behind(app(true));
+    act(&mut harness.state_mut().window(), Action::FrameView);
+    let framed = harness.state().view.camera;
+    act(&mut harness.state_mut().window(), Action::HomeView);
+    harness.run_steps(1);
+    harness.get_by_label(&tooltip(Action::FrameView)).click();
+    harness.run_steps(SETTLE_FRAMES);
+    let camera = harness.state().view.camera;
+    assert!(harness.state().view.turn.is_none(), "the swing is over");
+    assert_eq!(camera.target, framed.target);
+    assert_ne!(camera, opening_view(harness.state()));
+}
+
+#[test]
 fn the_button_under_the_cube_names_the_key_and_goes_the_same_way() {
     let mut harness = looked_at_from_behind(app(true));
     harness.hover_at(area(&harness, "view-cube").center());

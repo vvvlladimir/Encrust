@@ -91,7 +91,7 @@ fn action_of(key: Key, alone: Key, modifiers: Modifiers) -> Option<Action> {
 }
 
 /// The action this chord fires and the chord it is bound to. One bound with Alt goes by
-/// `alone` too, the key as it types without it.
+/// `alone` too, the key as it types without it, after one bound to `key` itself.
 fn bound(key: Key, alone: Key, modifiers: Modifiers) -> Option<(Action, KeyboardShortcut)> {
     keymap::read(|keymap| {
         BINDINGS
@@ -105,7 +105,7 @@ fn bound(key: Key, alone: Key, modifiers: Modifiers) -> Option<(Action, Keyboard
                     chord.logical_key == key || chord.modifiers.alt && chord.logical_key == alone;
                 named && modifiers.matches_logically(chord.modifiers)
             })
-            .max_by_key(|(_, chord)| held(chord))
+            .max_by_key(|(_, chord)| (held(chord), chord.logical_key == key))
     })
 }
 
@@ -140,7 +140,15 @@ pub fn typed_by_option(typed: &str, modifiers: Modifiers, os: egui::os::Operatin
     matches!(os, Mac | IOS)
         && modifiers.alt
         && !modifiers.command
-        && Key::from_name(typed).is_none()
+        && (Key::from_name(typed).is_none() || is_a_sign(typed))
+}
+
+/// Whether `typed` is one character, and neither a letter nor a digit: '{' is a key to egui too.
+#[cfg(any(target_arch = "wasm32", test))]
+fn is_a_sign(typed: &str) -> bool {
+    let mut characters = typed.chars();
+    let first = characters.next();
+    characters.next().is_none() && first.is_some_and(|it| !it.is_alphanumeric())
 }
 
 /// How many modifiers a chord carries, which is what makes one busier than another.

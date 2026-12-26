@@ -232,6 +232,18 @@ fn a_chord_kept_by_the_character_option_made_still_fires() {
     );
 }
 
+/// Option H of a Ukrainian layout, kept as }, is the user's before it is the table's Alt H.
+#[test]
+fn a_chord_kept_by_its_character_fires_before_the_tables_on_the_same_key() {
+    let _restore = TableKeys;
+    let kept = KeyboardShortcut::new(Modifiers::ALT, Key::CloseCurlyBracket);
+    keymap::change(|keymap| keymap.assign(Action::Undo, 0, kept));
+    assert_eq!(
+        action_of(Key::CloseCurlyBracket, Key::H, Modifiers::ALT),
+        Some(Action::Undo)
+    );
+}
+
 /// With nothing in focus the arrows are the layers', not egui's.
 #[test]
 fn a_key_the_table_binds_is_taken_out_of_the_input() {
@@ -296,7 +308,13 @@ fn a_page_keeps_the_chords_a_browser_would_also_act_on() {
 fn only_a_mac_types_with_option() {
     use egui::os::OperatingSystem::{Mac, Nix, Windows};
     assert!(typed_by_option("\u{2d9}", Modifiers::ALT, Mac));
+    assert!(
+        typed_by_option("{", Modifiers::ALT, Mac),
+        "Option 8 in German, a key egui knows"
+    );
     assert!(!typed_by_option("h", Modifiers::ALT, Mac));
+    assert!(!typed_by_option("Home", Modifiers::ALT, Mac));
+    assert!(!typed_by_option("{", Modifiers::ALT, Windows));
     assert!(!typed_by_option("\u{440}", Modifiers::ALT, Windows));
     assert!(!typed_by_option("\u{440}", Modifiers::ALT, Nix));
 }

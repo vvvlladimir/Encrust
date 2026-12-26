@@ -430,9 +430,7 @@ impl SlicerApp {
     fn poll_jobs(&mut self, ctx: &egui::Context) -> bool {
         let (doc, machine, tools) = (&mut self.doc, &mut self.machine, &mut self.tools);
         let (scene, status) = (&mut doc.scene, &mut machine.status);
-        let mut working = doc
-            .imports
-            .poll(scene, &doc.plate, &mut self.view.camera, status);
+        let mut working = doc.imports.poll(scene, &doc.plate, &mut self.view, status);
         working |= doc.repairs.poll(scene, status);
         working |= doc.drilling.poll(scene, status);
         working |= doc.surfaces.poll(scene, status);

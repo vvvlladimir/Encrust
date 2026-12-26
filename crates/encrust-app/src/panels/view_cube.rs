@@ -150,7 +150,7 @@ pub fn ask_home(window: &mut Window) {
         window.view.homing = true;
         return;
     }
-    window.view.turn = None;
+    window.view.hold();
     window.view.camera = home(window);
 }
 

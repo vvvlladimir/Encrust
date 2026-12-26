@@ -91,6 +91,12 @@ impl View {
         }
     }
 
+    /// Leaves the camera where it stands: ends a swing under way, or asked for by a key.
+    pub fn hold(&mut self) {
+        self.turn = None;
+        self.homing = false;
+    }
+
     /// A view framing `plate` from the default angle.
     pub fn framing(plate: &BuildPlate) -> Self {
         Self {

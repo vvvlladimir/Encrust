@@ -9,7 +9,6 @@ use core_geometry::{
 use core_mesh_io::{Loaded, ModelFile, loader_for_extension};
 
 use crate::arrange::make_room_for;
-use crate::camera::OrbitCamera;
 use crate::files::{self, Handed, Wanted};
 use crate::i18n::tr;
 use crate::job::{ImportJob, ImportOutcome, ImportStage};
@@ -17,6 +16,7 @@ use crate::panels::frame_view;
 use crate::plate::BuildPlate;
 use crate::recent::picture::Parts;
 use crate::scene::{ImportSummary, Imported, Mapped, PlateKey, Scene};
+use crate::state::View;
 use crate::status::Status;
 
 /// The imports currently being read, one thread each.
@@ -109,7 +109,7 @@ impl Imports {
         &mut self,
         scene: &mut Scene,
         plate: &BuildPlate,
-        camera: &mut OrbitCamera,
+        view: &mut View,
         status: &mut Status,
     ) -> bool {
         let mut opened = Vec::new();
@@ -142,7 +142,7 @@ impl Imports {
                         Err(refused) => refused,
                     };
                     if number == scene.active_plate() {
-                        frame_view(scene, plate, camera);
+                        frame_view(scene, plate, view);
                     }
                 }
                 ImportOutcome::Failed(message) => *status = Status::Error(message),

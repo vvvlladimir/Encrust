@@ -159,7 +159,7 @@ fn steer_camera(
 ) {
     let zoomed = zoom_factor(pointer, drag, invert);
     if zoomed.is_some() || (drag != Drag::None && !painting) {
-        view.turn = None;
+        view.hold();
     }
     match drag {
         Drag::Orbit | Drag::Pan if painting => {}
@@ -250,12 +250,18 @@ fn draw_tool_overlays(ui: &egui::Ui, window: &mut Window, rect: egui::Rect, poin
 
 /// Draws the view with or without perspective, ending any swing that would put it back.
 pub fn set_orthographic(view: &mut View, orthographic: bool) {
-    view.turn = None;
+    view.hold();
     view.camera.orthographic = orthographic;
 }
 
-/// Points the camera at everything on the plate, or at the plate itself when it is empty.
-pub fn frame_view(scene: &Scene, plate: &BuildPlate, camera: &mut OrbitCamera) {
+/// Points the camera at everything on the plate, or at the plate itself when it is empty,
+/// ending any swing that would take it on.
+pub fn frame_view(scene: &Scene, plate: &BuildPlate, view: &mut View) {
+    view.hold();
+    frame_camera(scene, plate, &mut view.camera);
+}
+
+fn frame_camera(scene: &Scene, plate: &BuildPlate, camera: &mut OrbitCamera) {
     match scene.world_bounds() {
         Some(bounds) => camera.frame(&bounds),
         None => {
