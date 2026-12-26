@@ -68,7 +68,7 @@ impl SlicedFileReader for PwszReader {
                 print_time_s: print_info["print_time"].as_f64().map(|s| s as u32),
                 volume_mm3: number(&print_info["volume"]).map(|ml| ml * 1000.0),
                 grey_steps: GREY_STEPS,
-                stated: stated(slice),
+                stated: stated(resin),
                 layers,
                 preview,
             },
@@ -105,10 +105,17 @@ fn layer_entries(controller: &Value) -> Vec<LayerEntry> {
         .collect()
 }
 
-/// The motion and waits the resin's single-stage settings state; speeds are mm/s there.
-fn stated(slice: &Value) -> PrinterTuning {
+/// The motion and waits the resin's settings state, a two-stage lift as its whole climb at the
+/// first stage's speeds; speeds are mm/s there.
+fn stated(resin: &Value) -> PrinterTuning {
+    let (slice, extra) = (&resin["slicepara"], &resin["slice_extpara"]);
     let speed = |key: &str| number(&slice[key]).and_then(|mm_s| stated_speed_mm_min(mm_s * 60.0));
-    let lift_mm = number(&slice["zup_height"]).and_then(stated_distance_mm);
+    let second_mm = (extra["multi_state_used"] == 1)
+        .then(|| number(&extra["multi_state_paras"]["normal_1"]["height"]))
+        .flatten()
+        .unwrap_or_default();
+    let lift_mm =
+        number(&slice["zup_height"]).and_then(|first_mm| stated_distance_mm(first_mm + second_mm));
     PrinterTuning {
         lift_distance_mm: lift_mm,
         retract_distance_mm: lift_mm,

@@ -1,7 +1,9 @@
 use std::collections::BTreeSet;
 use std::io::{Cursor, Read};
 
-use core_format::{FormatError, LayerSink, SlicedFileWriter};
+use core_format::{
+    ExposurePlan, ExposureRange, FormatError, LayerPlan, LayerSink, PrintJob, SlicedFileWriter,
+};
 use core_raster::LayerRuns;
 use serde_json::Value;
 use zip::ZipArchive;
@@ -236,6 +238,68 @@ fn the_machine_settings_name_the_suffix_the_machine_reads() {
     );
 }
 
+/// BUG: the picture was built from the machine's name, which names no picture known files do.
+#[test]
+fn the_picture_is_the_one_known_files_name() {
+    for (flavour, picture) in [
+        (PwszFlavour::Pwsz, "Anycubic_Photon_Mono_M7Pro.png"),
+        (PwszFlavour::Pm7, "Anycubic_Photon_Mono_M7Pro.png"),
+        (PwszFlavour::Pm7m, "Anycubic_Photon_Mono_M7Pro.png"),
+        (PwszFlavour::Pm4u, "Anycubic_Photon_Mono_M7Pro.png"),
+        (PwszFlavour::Pp1m, "Anycubic_Photon_P1_Max.png"),
+    ] {
+        let mut archive = written(flavour, &[layer(centre_block)]);
+        let machine = json(&mut archive, "anycubic_photon_resins.pwsp");
+        assert_eq!(machine["machine_extern"]["picture"], picture, "{flavour:?}");
+    }
+}
+
+/// The active resin's `slicepara` as `job` states it.
+fn slicepara(job: &PrintJob) -> Value {
+    user_resin(job)["slicepara"].clone()
+}
+
+/// The active resin as `job` states it.
+fn user_resin(job: &PrintJob) -> Value {
+    let bytes = settings::machine(job, PwszFlavour::Pm4u).expect("the settings encode");
+    let machine: Value = serde_json::from_slice(&bytes).expect("the settings are JSON");
+    machine["machine_extern"]["user_resins"][0].clone()
+}
+
+#[test]
+fn a_ramp_alone_leaves_the_per_layer_flag_clear() {
+    let mut job = sample_job(10);
+    job.material.transition_layers = 4;
+    assert_eq!(slicepara(&job)["use_indivi_layerpara"], 0);
+}
+
+#[test]
+fn a_stack_the_settings_cannot_state_sets_the_per_layer_flag() {
+    let mut banded = sample_job(10);
+    banded.exposure = ExposurePlan::new(vec![ExposureRange::new(0.2, 0.4, 3.0)]);
+    assert_eq!(slicepara(&banded)["use_indivi_layerpara"], 1);
+
+    let mut adaptive = sample_job(2);
+    adaptive.plan = LayerPlan::from_bounds(vec![0.0, 0.05, 0.15], 0.15);
+    assert_eq!(slicepara(&adaptive)["use_indivi_layerpara"], 1);
+}
+
+#[test]
+fn the_settings_state_the_exposure_at_the_height_sliced() {
+    let mut job = sample_job(4);
+    job.plan = LayerPlan::of_count(2.0 * job.material.layer_height_mm, 4);
+    let stated = slicepara(&job)["exposure_time"].as_f64().expect("a number");
+    let expected = f64::from(job.header_exposure_s());
+    assert!(
+        (stated - expected).abs() < 1e-4,
+        "{stated} s stated, {expected} s printed"
+    );
+    assert!(
+        expected > f64::from(job.material.exposure_s),
+        "a thicker layer takes longer"
+    );
+}
+
 #[test]
 fn a_job_without_layers_is_rejected_before_anything_is_written() {
     let mut buffer = Cursor::new(Vec::new());
@@ -325,13 +389,15 @@ fn every_shipped_machine_that_reads_this_archive_can_be_written() {
     assert_eq!(found, 5, "the M7, M7 Pro, M7 Max, Mono 4 Ultra and P1 Max");
 }
 
+/// BUG: a one-stage lift was stated as two with the second of no height, and an M7 Pro is
+/// reported to stop on its last layer under it.
 #[test]
-fn the_lift_is_stated_as_two_stages_with_the_second_climbing_nothing() {
+fn a_one_stage_lift_leaves_the_two_stage_flag_clear() {
     let mut archive = written(PwszFlavour::Pwsz, &[layer(centre_block)]);
     let machine = json(&mut archive, "anycubic_photon_resins.pwsp");
     let resin = &machine["machine_extern"]["user_resins"][0];
     let (extra, single) = (&resin["slice_extpara"], &resin["slicepara"]);
-    assert_eq!(extra["multi_state_used"], 1, "as the format states it");
+    assert_eq!(extra["multi_state_used"], 0, "there is no second stage");
     let stages = &extra["multi_state_paras"];
     assert_eq!(stages["normal_0"]["height"], single["zup_height"]);
     assert_eq!(stages["normal_1"]["height"], 0.0);
@@ -340,6 +406,70 @@ fn the_lift_is_stated_as_two_stages_with_the_second_climbing_nothing() {
         assert_eq!(stages[stage]["up_speed"], single["zup_speed"]);
     }
     assert_eq!(single["gray_level"], single["blur_level"]);
+}
+
+#[test]
+fn a_second_stage_sets_the_two_stage_flag_and_states_its_own_lift() {
+    let mut job = sample_job(1);
+    job.material.second_stage.lift_distance_mm = 5.0;
+    job.material.second_stage.lift_speed_mm_min = 180.0;
+    let extra = &user_resin(&job)["slice_extpara"];
+    assert_eq!(extra["multi_state_used"], 1);
+    let second = &extra["multi_state_paras"]["normal_1"];
+    assert_eq!(second["height"], 5.0, "mm");
+    assert_eq!(second["up_speed"], 3.0, "180 mm/min in mm/s");
+}
+
+/// BUG: under a second stage of the bottom layers alone the rest stated one of no height.
+#[test]
+fn a_lift_halved_under_the_two_stage_flag_reads_back_whole() {
+    let mut job = sample_job(2);
+    job.material.bottom_layers = 1;
+    job.material.second_stage.bottom_lift_distance_mm = 3.0;
+    job.material.second_stage.bottom_lift_speed_mm_min = 180.0;
+    let lift_mm = job.material.lift_distance_mm;
+    let mut buffer = Cursor::new(Vec::new());
+    let mut sink = PwszWriter::default()
+        .begin(&job, &mut buffer)
+        .expect("the job is sound");
+    for _ in 0..2 {
+        sink.push(PwszSink::encode(&layer(centre_block)))
+            .expect("a planned layer fits");
+    }
+    sink.finish(0.0).expect("every layer is in");
+
+    let mut archive = ZipArchive::new(buffer.clone()).expect("the archive reads back");
+    let rows = json(&mut archive, "layers_controller.conf");
+    let stated = json(&mut archive, "anycubic_photon_resins.pwsp");
+    let stages = &stated["machine_extern"]["user_resins"][0]["slice_extpara"]["multi_state_paras"];
+    assert_eq!(rows["paras"][0]["zup_height"], stages["bott_0"]["height"]);
+    assert_eq!(rows["paras"][1]["zup_height"], stages["normal_0"]["height"]);
+    assert_eq!(stages["normal_0"]["height"], stages["normal_1"]["height"]);
+
+    let open = core_format::SlicedFileReader::open(&PwszReader, buffer).expect("the archive opens");
+    let read = &core_format::OpenFile::facts(&open).stated;
+    assert_eq!(read.lift_distance_mm, Some(lift_mm), "both halves, mm");
+}
+
+/// BUG: the M7 Max's settings carried the M7 Pro's accelerations and segment count.
+#[test]
+fn the_m7_max_states_its_own_motion() {
+    for (flavour, plate, resin, segments) in [
+        (PwszFlavour::Pwsz, 160, 2, 100_000),
+        (PwszFlavour::Pm7, 160, 2, 100_000),
+        (PwszFlavour::Pm7m, 20, 20, 0),
+        (PwszFlavour::Pm4u, 160, 2, 100_000),
+        (PwszFlavour::Pp1m, 160, 2, 100_000),
+    ] {
+        let mut archive = written(flavour, &[layer(centre_block)]);
+        let machine = json(&mut archive, "anycubic_photon_resins.pwsp");
+        let (kind, outer) = (&machine["machine_type"], &machine["machine_extern"]);
+        let motion = &outer["firmware_calc_print_time_paras"];
+        let extra = &outer["user_resins"][0]["slice_extpara"];
+        assert_eq!(motion["MACHINE_MAX_ACCELERATION"][2], plate, "{flavour:?}");
+        assert_eq!(extra["max_acceleration"], resin, "{flavour:?}");
+        assert_eq!(kind["raster_segments_capacity"], segments, "{flavour:?}");
+    }
 }
 
 #[test]
@@ -389,6 +519,56 @@ fn an_archive_without_its_settings_is_refused_by_name() {
         .err()
         .expect("nothing to read");
     assert!(matches!(error, FormatError::Missing { .. }));
+}
+
+#[test]
+fn each_preview_is_the_size_the_settings_state() {
+    for flavour in PwszFlavour::ALL {
+        let expected = match flavour {
+            PwszFlavour::Pm7 => [(168, 126), (168, 126)],
+            _ => [(224, 168), (336, 252)],
+        };
+        let mut archive = written(flavour, &[layer(centre_block)]);
+        let machine = &json(&mut archive, "anycubic_photon_resins.pwsp")["machine_type"];
+        for (index, (key, (width, height))) in ["prev_image_size", "prev2_image_size"]
+            .into_iter()
+            .zip(expected)
+            .enumerate()
+        {
+            let png = entry(&mut archive, &format!("preview_images/preview_{index}.png"));
+            let preview = core_format::decode_colour(&png).expect("a preview of our own decodes");
+            let size = (preview.width_px(), preview.height_px());
+            assert_eq!(size, (width, height), "{flavour:?} preview {index}");
+            assert_eq!(machine[key], serde_json::json!([width, height]), "{key}");
+        }
+    }
+}
+
+#[test]
+fn the_p1_max_alone_names_its_resin_in_parts_on_a_light_cloud_preview() {
+    for flavour in PwszFlavour::ALL {
+        let mut archive = written(flavour, &[layer(centre_block)]);
+        let settings = json(&mut archive, "anycubic_photon_resins.pwsp");
+        let machine = &settings["machine_extern"];
+        let property = &machine["user_resins"][0]["property"];
+        let scene_version = u32_at(&entry(&mut archive, "scene.slice"), 0x54);
+        let cloud = &settings["machine_type"]["cloudprev_back_color"];
+        assert_eq!(machine["active_resins"][0], property["name"], "{flavour:?}");
+        if flavour == PwszFlavour::Pp1m {
+            let parts = ["brand_name", "resin_name", "film_name", "setting_name"]
+                .map(|key| property[key].as_str().expect("a name").to_owned());
+            assert_eq!(property["name"], parts.join("@"));
+            assert_eq!(property["type"], "standard resin normal");
+            assert_eq!(*cloud, serde_json::json!([0.933_333, 0.941_176, 0.964_706]));
+            assert_eq!(scene_version, 3);
+        } else {
+            assert_eq!(property["name"], "user_resin");
+            assert_eq!(property["type"], "nor_resin_type");
+            assert!(property.get("brand_name").is_none(), "{flavour:?}");
+            assert_eq!(*cloud, settings["machine_type"]["prev_back_color"]);
+            assert_eq!(scene_version, 1);
+        }
+    }
 }
 
 /// The archive `written` makes of one blank layer, with `name` holding `bytes` instead.

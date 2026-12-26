@@ -1,4 +1,4 @@
-use super::PLAY_LAYERS_PER_S;
+use super::{PLAY_LAYERS_PER_S, stepped};
 use crate::panels::Window;
 use crate::preview::Preview;
 use crate::state::Doc;
@@ -14,12 +14,12 @@ pub(crate) fn step(window: &mut Window, layers: i64) {
             window.machine.preview.set_playing(false);
         }
         Mode::Prepare => {
-            let Some((bottom, top)) = height_range(window.doc) else {
+            let Some(range) = height_range(window.doc) else {
                 return;
             };
-            let height = window.view.section.height_mm.unwrap_or(top);
-            let moved = height + layers as Scalar * window.machine.slicing.layer_height_mm();
-            window.view.section.height_mm = Some(moved.clamp(bottom, top)).filter(|z| *z < top);
+            let height = window.view.section.height_mm.unwrap_or(range.1);
+            let layer_height_mm = window.machine.slicing.layer_height_mm();
+            window.view.section.height_mm = stepped(height, range, layer_height_mm, layers);
             window.view.section.playing = false;
         }
     }
