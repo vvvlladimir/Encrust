@@ -39,7 +39,7 @@ fn scene_with(mesh: Mesh) -> Scene {
 /// Runs a job to its end, the way the window's frame loop would.
 fn settle(tool: &mut OrientTool, scene: &mut Scene, status: &mut Status) {
     while tool.poll(scene, &BuildPlate::default(), status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 
@@ -388,7 +388,7 @@ fn a_start_on_named_models_leaves_the_others_standing_and_asked_again_steps() {
         match job.poll() {
             Some(crate::job::OrientOutcome::Turned(turns)) => break turns,
             Some(other) => panic!("the search ended {other:?}"),
-            None => std::thread::yield_now(),
+            None => std::thread::sleep(std::time::Duration::from_millis(1)),
         }
     };
     tool.land(&mut scene, &plate, turns);

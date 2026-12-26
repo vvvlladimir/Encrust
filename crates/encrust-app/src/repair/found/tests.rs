@@ -32,7 +32,7 @@ fn two_open_boxes() -> Mesh {
 
 fn settle_all(found: &mut Found, scene: &Scene) {
     while found.poll(scene) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 

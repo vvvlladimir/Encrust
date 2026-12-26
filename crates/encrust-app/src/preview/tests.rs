@@ -229,7 +229,7 @@ fn a_shorter_stack_pulls_the_slider_back() {
         .expect("the plate has a model on it");
     let mut status = Status::default();
     while preview.poll(&mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     // One millimetre of tetrahedron at half a millimetre a layer: two layers.

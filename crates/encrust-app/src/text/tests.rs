@@ -30,7 +30,7 @@ fn stamped(raised: bool) -> (Status, f32) {
         .expect("the text stands on the cube");
     let mut status = Status::default();
     while tool.poll(&mut scene, &mut status) && tool.is_busy() {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let [object] = scene.objects() else {
         panic!("the cube is replaced by one model");
@@ -94,7 +94,7 @@ fn text_on_a_model_no_patch_can_close_is_refused_and_leaves_it_be() {
         .expect("the text stands on what is left");
     let mut status = Status::default();
     while tool.poll(&mut scene, &mut status) && tool.is_busy() {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert_eq!(status, Status::Error(tr!("boolean-not-solid")));
     assert_eq!(
@@ -120,7 +120,7 @@ fn text_on_a_hollow_model_keeps_its_cavity_and_its_own_wall() {
     let mut hollow = crate::hollow::HollowTool::default();
     hollow.start(&scene).expect("a model is on the plate");
     while hollow.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let own = core_engine::project::HollowState::default();
     let object = scene.get_mut(id).expect("the cube");
@@ -131,7 +131,7 @@ fn text_on_a_hollow_model_keeps_its_cavity_and_its_own_wall() {
     tool.stamp(&scene, id, &hit)
         .expect("the text stands on the cube");
     while tool.poll(&mut scene, &mut status) && tool.is_busy() {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     let [object] = scene.objects() else {

@@ -223,7 +223,7 @@ fn a_file_that_cannot_be_read_leaves_the_scene_alone() {
         &mut app.view.camera,
         &mut app.machine.status,
     ) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     assert!(app.doc.scene.is_empty());
@@ -243,7 +243,7 @@ fn a_sliced_file_opens_as_a_model_where_its_pixels_stood() {
         &mut app.view.camera,
         &mut app.machine.status,
     ) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     assert!(!app.machine.status.is_error(), "{:?}", app.machine.status);
@@ -288,7 +288,7 @@ fn cube_opened_on_a_second_plate(meanwhile: impl FnOnce(&mut SlicerApp)) -> Slic
         &mut app.view.camera,
         &mut app.machine.status,
     ) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     app
 }
@@ -341,7 +341,7 @@ fn a_model_opened_from_the_command_line_reaches_the_plate() {
         &mut app.view.camera,
         &mut app.machine.status,
     ) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     assert_eq!(app.doc.scene.objects().len(), 1);
@@ -926,7 +926,7 @@ fn opening_check_cuts_the_stack_in_the_model_view() {
         &mut app.view.camera,
         &mut app.machine.status,
     ) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     app.refresh_preview();

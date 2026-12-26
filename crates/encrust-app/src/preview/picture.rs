@@ -386,7 +386,7 @@ mod tests {
             match job.poll() {
                 Some(MeasureOutcome::Measured(measured)) => break measured,
                 Some(other) => panic!("two boxes measure: {other:?}"),
-                None => std::thread::yield_now(),
+                None => std::thread::sleep(std::time::Duration::from_millis(1)),
             }
         };
         let island = measured

@@ -151,7 +151,7 @@ mod tests {
             if let Some(outcome) = job.poll() {
                 break outcome;
             }
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         };
         let MeasureOutcome::Measured(measured) = outcome else {
             panic!("a cube on the panel measures: {outcome:?}");

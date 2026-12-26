@@ -19,7 +19,7 @@ fn mended_alone() -> Repaired {
 fn settle(repairs: &mut Repairs, scene: &mut Scene) -> Status {
     let mut status = Status::default();
     while repairs.poll(scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     status
 }
@@ -79,7 +79,7 @@ fn a_repair_that_could_not_mend_a_model_is_not_offered_again() {
     let mut repairs = Repairs::default();
     repairs.start(&scene, id, RepairState::default());
     while repairs.poll(&mut scene, &mut Status::default()) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     assert!(!scene.get(id).expect("still there").summary.is_sound());

@@ -98,13 +98,13 @@ impl Bench {
                 "the run ended before {step:?}"
             );
             self.frame();
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
     }
 
     fn run_to_end(&mut self) {
         while self.frame() || self.doc.drilling.is_running() || self.doc.surfaces.is_running() {
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
     }
 
@@ -223,7 +223,7 @@ fn cancelled_mid_way_the_plate_is_as_it_was() {
         .is_some_and(|(step, _)| step != Step::Drain)
     {
         bench.frame();
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(
         bench.object(id).hollow.is_hollow(),
@@ -342,7 +342,7 @@ fn a_button_held_down_keeps_the_next_step_off_an_undrilled_model() {
     bench.settled = false;
     while bench.tools.prepare.going() == Some(Step::Drain) {
         bench.frame();
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     for _ in 0..20 {
         bench.frame();

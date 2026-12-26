@@ -32,7 +32,7 @@ fn copied(autosave: &mut Autosave, digest: u64, belonged: Option<&str>) -> Optio
         .as_ref()
         .is_some_and(|writing| !writing.is_finished())
     {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     autosave.poll()
 }

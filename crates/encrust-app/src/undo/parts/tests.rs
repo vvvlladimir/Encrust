@@ -59,7 +59,7 @@ impl Bench {
     /// Frames until nothing is going.
     fn settle(&mut self) {
         while self.frame(true) {
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
     }
 
