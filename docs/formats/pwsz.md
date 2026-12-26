@@ -56,7 +56,9 @@ Two objects: `machine_type` and `machine_extern`, both at version `"3"` and `"2"
 `child_screen` covering it — and `name`, the profile's machine name. `key_suffix` is the
 M7 Pro's, `key_image_format` is `pwszImg`, `max_file_version` 518. Known files carry the M7
 Pro's machine settings for every machine but the P1 family, and so do we: its suffix stays `pwsz`
-under `.pm7`, `.pm7m` and `.pm4u` alike. The P1 Max's own settings have `pp1m`, adds
+under `.pm7`, `.pm7m` and `.pm4u` alike. The M7 Max alone moves by its own numbers:
+`raster_segments_capacity` 0 for 100000, the plate's `MACHINE_MAX_ACCELERATION` 20 for 160 and
+the resin's `max_acceleration` 20 for 2. The P1 Max's own settings have `pp1m`, adds
 `rotate_z` 180 and `print_platform_zheights` `[0, 35]`, and gives the resin a second bottom
 exposure and the rests around a lift. Its `cloudprev_back_color` is a light grey, and its resin is
 named by four parts, `User@normal@NFEP@Standard Resin_Normal`, each stated apart too as
@@ -70,12 +72,15 @@ exposure constants unchanged from the known files, and one user resin, which is 
 active one: named `user_resin` whatever the resin is called, but for the P1 Max, code
 `"10"` (standard resin), and the job's exposure, bottom layers, light-off (the bottom's
 apart), lift, retract and transition layers in `slicepara` and `slice_extpara`. Speeds are
-millimetres a second. `multi_state_used` is 1 with a second stage and 0 without, as known
-files have it: an M7 Pro is reported to stop on its last layer with it set over a second
-stage of no height. With a second stage, stage 0 is the first lift with the second retract and
-stage 1 the second lift with the first retract, as the `EXTRA` block of `anycubic.md`; without
-one, stage 1 climbs nothing at stage 0's speeds, since a firmware estimating time divides by
-them.
+millimetres a second. `multi_state_used` is 1 where a lift has a second stage and 0 where none
+does, as known files have it: an M7 Pro is reported to stop on its last layer with it set over
+a second stage of no height. With it, stage 0 is the first lift with the second retract and
+stage 1 the second lift with the first retract, as the `EXTRA` block of `anycubic.md`. The flag
+covers the bottom layers and the rest at once, so where only one of them has a second stage the
+other's lift is written as two halves at its own speeds. Without it, stage 1 climbs nothing at
+stage 0's speeds, since a firmware estimating time divides by them, and a second retract alone
+sets the speed of the whole way down. `zup_height` and `zup_speed` are stage 0's, here and in
+`layers_controller.conf`; a reader adds stage 1's height under the flag.
 `use_indivi_layerpara` asks the firmware to print by the rows of `layers_controller.conf`
 instead of these settings. Known files leave it 0 under a transition ramp, which
 `transition_layercount` states, and a Mono 4 Ultra is reported to stop on the last layer of

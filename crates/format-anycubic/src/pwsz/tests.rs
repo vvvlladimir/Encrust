@@ -420,6 +420,58 @@ fn a_second_stage_sets_the_two_stage_flag_and_states_its_own_lift() {
     assert_eq!(second["up_speed"], 3.0, "180 mm/min in mm/s");
 }
 
+/// BUG: under a second stage of the bottom layers alone the rest stated one of no height.
+#[test]
+fn a_lift_halved_under_the_two_stage_flag_reads_back_whole() {
+    let mut job = sample_job(2);
+    job.material.bottom_layers = 1;
+    job.material.second_stage.bottom_lift_distance_mm = 3.0;
+    job.material.second_stage.bottom_lift_speed_mm_min = 180.0;
+    let lift_mm = job.material.lift_distance_mm;
+    let mut buffer = Cursor::new(Vec::new());
+    let mut sink = PwszWriter::default()
+        .begin(&job, &mut buffer)
+        .expect("the job is sound");
+    for _ in 0..2 {
+        sink.push(PwszSink::encode(&layer(centre_block)))
+            .expect("a planned layer fits");
+    }
+    sink.finish(0.0).expect("every layer is in");
+
+    let mut archive = ZipArchive::new(buffer.clone()).expect("the archive reads back");
+    let rows = json(&mut archive, "layers_controller.conf");
+    let stated = json(&mut archive, "anycubic_photon_resins.pwsp");
+    let stages = &stated["machine_extern"]["user_resins"][0]["slice_extpara"]["multi_state_paras"];
+    assert_eq!(rows["paras"][0]["zup_height"], stages["bott_0"]["height"]);
+    assert_eq!(rows["paras"][1]["zup_height"], stages["normal_0"]["height"]);
+    assert_eq!(stages["normal_0"]["height"], stages["normal_1"]["height"]);
+
+    let open = core_format::SlicedFileReader::open(&PwszReader, buffer).expect("the archive opens");
+    let read = &core_format::OpenFile::facts(&open).stated;
+    assert_eq!(read.lift_distance_mm, Some(lift_mm), "both halves, mm");
+}
+
+/// BUG: the M7 Max's settings carried the M7 Pro's accelerations and segment count.
+#[test]
+fn the_m7_max_states_its_own_motion() {
+    for (flavour, plate, resin, segments) in [
+        (PwszFlavour::Pwsz, 160, 2, 100_000),
+        (PwszFlavour::Pm7, 160, 2, 100_000),
+        (PwszFlavour::Pm7m, 20, 20, 0),
+        (PwszFlavour::Pm4u, 160, 2, 100_000),
+        (PwszFlavour::Pp1m, 160, 2, 100_000),
+    ] {
+        let mut archive = written(flavour, &[layer(centre_block)]);
+        let machine = json(&mut archive, "anycubic_photon_resins.pwsp");
+        let (kind, outer) = (&machine["machine_type"], &machine["machine_extern"]);
+        let motion = &outer["firmware_calc_print_time_paras"];
+        let extra = &outer["user_resins"][0]["slice_extpara"];
+        assert_eq!(motion["MACHINE_MAX_ACCELERATION"][2], plate, "{flavour:?}");
+        assert_eq!(extra["max_acceleration"], resin, "{flavour:?}");
+        assert_eq!(kind["raster_segments_capacity"], segments, "{flavour:?}");
+    }
+}
+
 #[test]
 fn an_archive_reads_back_what_it_was_told() {
     let archive = written(

@@ -1,11 +1,11 @@
 //! The archive's JSON entries and its two previews. Which keys, and the constants among
 //! them, are in `docs/formats/pwsz.md`.
 
-use core_format::{FormatError, LayerPeel, PrintJob, Rgb, Thumbnail, encode_colour_alpha};
+use core_format::{FormatError, PrintJob, Rgb, Thumbnail, encode_colour_alpha};
 use serde_json::{Value, json};
 
 use super::PwszFlavour;
-use crate::peel::{paired_mm_s, single_mm_s};
+use super::lift::Lifts;
 use crate::rle::GREY_STEPS;
 
 /// The colour behind the model in a preview: the near black of known files, so the picture
@@ -63,10 +63,10 @@ pub(crate) fn software_info() -> Result<Vec<u8>, FormatError> {
 /// Every layer's exposure, height and lift, which the firmware prints by.
 pub(crate) fn layers_controller(job: &PrintJob) -> Result<Vec<u8>, FormatError> {
     let material = &job.material;
+    let lifts = Lifts::of(job);
     let paras: Vec<Value> = (0..job.layer_count())
         .map(|index| {
-            let peel = material.peel_of_layer(index);
-            let (lift_mm, lift_mm_min) = (peel.lift_mm, peel.lift_speed_mm_min);
+            let [lift_mm, lift_mm_s, _] = lifts.first(material.is_bottom_layer(index));
             let thickness_mm = job.layer_height_mm(index);
             json!({
                 "exposure_time": job.exposure_of_layer_s(index),
@@ -74,7 +74,7 @@ pub(crate) fn layers_controller(job: &PrintJob) -> Result<Vec<u8>, FormatError> 
                 "layer_minheight": job.layer_z_mm(index) - thickness_mm,
                 "layer_thickness": thickness_mm,
                 "zup_height": lift_mm,
-                "zup_speed": lift_mm_min / 60.0,
+                "zup_speed": lift_mm_s,
             })
         })
         .collect();
@@ -105,7 +105,7 @@ pub(crate) fn machine(job: &PrintJob, flavour: PwszFlavour) -> Result<Vec<u8>, F
             "factory_resins": [],
             "firmware_calc_exp_time_paras": firmware_exposure_constants(),
             "firmware_calc_print_time": 1,
-            "firmware_calc_print_time_paras": firmware_motion_constants(),
+            "firmware_calc_print_time_paras": firmware_motion_constants(flavour),
             "picture": picture(flavour),
             "user_resins": [resin],
             "version": "2",
@@ -139,7 +139,7 @@ fn machine_type(job: &PrintJob, flavour: PwszFlavour) -> Value {
         "print_zsize": printer.build_volume.z,
         "property": 119,
         "raster_antialiasing": 4,
-        "raster_segments_capacity": 100_000,
+        "raster_segments_capacity": segments_capacity(flavour),
         "res_x": raster.width_px,
         "res_y": raster.height_px,
         "version": "3",
@@ -176,30 +176,30 @@ fn key_suffix(flavour: PwszFlavour) -> &'static str {
 /// The job's resin, named the way the format names the one a file prints with.
 fn user_resin(job: &PrintJob, flavour: PwszFlavour) -> Value {
     let material = &job.material;
-    let used = material.second_stage.is_used();
-    let [normal_0, normal_1] = stages(&material.peel(false), used);
-    let [bott_0, bott_1] = stages(&material.peel(true), used);
-    let zdown_speed = normal_0["down_speed"].clone();
+    let lifts = Lifts::of(job);
+    let stage = |[height, up, down]: [f32; 3]| json!({ "height": height, "up_speed": up, "down_speed": down });
+    let [normal_0, normal_1] = lifts.normal.map(stage);
+    let [bott_0, bott_1] = lifts.bottom.map(stage);
     json!({
         "depth_penetration_curve": penetration_constants(),
         "property": resin_property(job, flavour),
         "slice_extpara": {
             "exposure_compensate": 0,
             "intelli_mode": 1,
-            "max_acceleration": 2,
+            "max_acceleration": resin_acceleration(flavour),
             "multi_state_paras": {
                 "bott_0": bott_0,
                 "bott_1": bott_1,
                 "normal_0": normal_0,
                 "normal_1": normal_1,
             },
-            "multi_state_used": u32::from(used),
+            "multi_state_used": u32::from(lifts.two_stage),
             "separate_support_exposure_delayed": 0,
             "transition_layercount": material.transition_layers,
             "transition_type": 0,
             "version": "3",
         },
-        "slicepara": slice_parameters(job, flavour, &zdown_speed),
+        "slicepara": slice_parameters(job, flavour, lifts.first(false)),
         "version": "2",
     })
 }
@@ -230,22 +230,10 @@ fn resin_property(job: &PrintJob, flavour: PwszFlavour) -> Value {
     property
 }
 
-/// One lift as the two stages the format always states, in mm and mm/s. Without a
-/// second stage it climbs nothing at the first's speeds, which a firmware estimating time
-/// divides by.
-fn stages(peel: &LayerPeel, used: bool) -> [Value; 2] {
-    let stage = |[height, up, down]: [f32; 3]| json!({ "height": height, "up_speed": up, "down_speed": down });
-    if used {
-        paired_mm_s(peel).map(stage)
-    } else {
-        let [height, up, down] = single_mm_s(peel);
-        [stage([height, up, down]), stage([0.0, up, down])]
-    }
-}
-
 /// The resin's single-stage settings, which the firmware prints by where a layer does
-/// not state its own.
-fn slice_parameters(job: &PrintJob, flavour: PwszFlavour, zdown_speed: &Value) -> Value {
+/// not state its own; `first_stage` is a normal layer's.
+fn slice_parameters(job: &PrintJob, flavour: PwszFlavour, first_stage: [f32; 3]) -> Value {
+    let [zup_height, zup_speed, zdown_speed] = first_stage;
     let material = &job.material;
     let mut parameters = json!({
         "anti_count": job.raster.anti_alias_level(GREY_STEPS),
@@ -259,11 +247,10 @@ fn slice_parameters(job: &PrintJob, flavour: PwszFlavour, zdown_speed: &Value) -
         "off_time": material.light_off_s(),
         "use_indivi_layerpara": u32::from(needs_layer_rows(job)),
         "use_random_erode": 0,
-        // The speed of the first stage's way down.
-        "zdown_speed": zdown_speed.clone(),
+        "zdown_speed": zdown_speed,
         "zthick": job.nominal_height_mm(),
-        "zup_height": material.lift_distance_mm,
-        "zup_speed": material.lift_speed_mm_min / 60.0,
+        "zup_height": zup_height,
+        "zup_speed": zup_speed,
     });
     // The P1 Max's settings carry a second bottom exposure and the rests around a lift.
     if flavour == PwszFlavour::Pp1m {
@@ -317,8 +304,28 @@ fn firmware_exposure_constants() -> Value {
     })
 }
 
-/// What the firmware estimates print time with; the same for every machine.
-fn firmware_motion_constants() -> Value {
+/// The acceleration a resin's lift is stated with, mm/s².
+fn resin_acceleration(flavour: PwszFlavour) -> u32 {
+    match flavour {
+        PwszFlavour::Pm7m => 20,
+        _ => 2,
+    }
+}
+
+/// How many line segments a layer may hold; 0 is what the M7 Max states.
+fn segments_capacity(flavour: PwszFlavour) -> u32 {
+    match flavour {
+        PwszFlavour::Pm7m => 0,
+        _ => 100_000,
+    }
+}
+
+/// What the firmware estimates print time with; the M7 Max's plate alone speeds up slower.
+fn firmware_motion_constants(flavour: PwszFlavour) -> Value {
+    let plate_acceleration = match flavour {
+        PwszFlavour::Pm7m => 20,
+        _ => 160,
+    };
     json!({
         "FUNCTION": 1,
         "HEIGHT_COMPENSATE": [0, 0, 0, 0],
@@ -330,7 +337,7 @@ fn firmware_motion_constants() -> Value {
         "MACHINE_DEFAULT_XYJERK": 20,
         "MACHINE_DEFAULT_ZJERK": 0.2,
         "MACHINE_GENERATE_FRAME_TIME": 450,
-        "MACHINE_MAX_ACCELERATION": [1000, 1000, 160, 1000],
+        "MACHINE_MAX_ACCELERATION": [1000, 1000, plate_acceleration, 1000],
         "MACHINE_MAX_FEEDRATE": [200, 200, 20, 45],
         "MACHINE_MAX_STEP_FREQUENCY": 256_000,
         "MACHINE_MINIMUM_PLANNER_SPEED": 0.05,

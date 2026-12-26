@@ -2,6 +2,7 @@
 //! and each layer's in two binary entries, and every layer in the PW0 codec of the table
 //! container. Layout is in `docs/formats/pwsz.md`.
 
+mod lift;
 mod reader;
 mod scene;
 mod settings;
