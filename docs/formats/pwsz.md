@@ -67,13 +67,16 @@ active one: named `user_resin` whatever the resin is called, code
 apart), lift, retract and transition layers in `slicepara` and `slice_extpara`. Speeds are
 millimetres a second. `multi_state_used` is always 1.
 With a second stage, stage 0 is the first lift with the second retract and stage 1 the second
-lift with the first retract, as the `EXTRA` block of `anycubic.md`; without one, stage 1
-climbs nothing at stage 0's speeds, since a firmware estimating time divides by them.
+lift with the first retract, as the `EXTRA` block of `anycubic.md`. A lift of one stage is
+split in two at the same speeds, 3 mm and the rest, or half and half under 6 mm: a M7 Pro is
+reported to hang on the last layer of a file whose stage 1 has no height, and files split
+this way to finish on it. `zup_height` stays the whole lift.
 `use_indivi_layerpara` asks the firmware to print by the rows of `layers_controller.conf`
 instead of these settings. Known files leave it 0 under a transition ramp, which
 `transition_layercount` states, and a Mono 4 Ultra is reported to stop on the last layer of
 a long print with it set. We set it only for an exposure band or a varying layer height,
-which nothing else here can state. `exposure_time` is the resin's at the sliced layer height.
+which nothing else here can state. With it 0 the rows state the bottom exposure and then the
+normal one, and the machine runs the ramp itself. `exposure_time` is the resin's at the sliced layer height.
 `zdown_speed` is stage 0's speed down. `gray_level` states the edge blur again, as known
 files do. `anti_count` and `blur_level` are the panel's anti-alias level and edge
 blur, 2 with none, as in the table container's header. Known files also list the machine's
@@ -118,6 +121,7 @@ bytes, and the area it cures in mm², `f32`, the quantity `.cxline` states per l
 ## Reading
 
 `PwszReader` takes the panel and machine from `machine_type`, the active resin's single-stage
-settings from `slicepara`, each layer's top and exposure from `layers_controller.conf`, the
+settings from `slicepara`, each layer's top and exposure from `layers_controller.conf`, with the ramp of
+`transition_layercount` over them where `use_indivi_layerpara` is 0, the
 time and volume from `print_info.json`, and each layer from its `layer_N.pw0Img`. A renamed
 archive is told from the other zips by its `anycubic_photon_resins.pwsp`.

@@ -10,7 +10,7 @@ use zip::ZipArchive;
 
 use super::*;
 use crate::decode;
-use crate::fixtures::sample_job;
+use crate::fixtures::{sample_job, written_by};
 
 /// An 8 x 4 layer lit where `lit` says, at full brightness.
 fn layer(lit: impl Fn(u32, u32) -> bool) -> LayerRuns {
@@ -238,18 +238,66 @@ fn the_machine_settings_name_the_suffix_the_machine_reads() {
     );
 }
 
-/// The active resin's `slicepara` as `job` states it.
-fn slicepara(job: &PrintJob) -> Value {
+/// The active resin as `job` states it.
+fn user_resin(job: &PrintJob) -> Value {
     let bytes = settings::machine(job, PwszFlavour::Pm4u).expect("the settings encode");
     let machine: Value = serde_json::from_slice(&bytes).expect("the settings are JSON");
-    machine["machine_extern"]["user_resins"][0]["slicepara"].clone()
+    machine["machine_extern"]["user_resins"][0].clone()
+}
+
+fn slicepara(job: &PrintJob) -> Value {
+    user_resin(job)["slicepara"].clone()
+}
+
+/// The exposure `job` states on each row of the layer controller, seconds.
+fn row_exposures(job: &PrintJob) -> Vec<f32> {
+    let bytes = settings::layers_controller(job).expect("the rows encode");
+    let rows: Value = serde_json::from_slice(&bytes).expect("the rows are JSON");
+    let rows = rows["paras"].as_array().expect("a list of rows");
+    rows.iter()
+        .map(|row| row["exposure_time"].as_f64().expect("a number") as f32)
+        .collect()
+}
+
+/// A job of two bottom layers and a ramp of three down to the normal exposure.
+fn ramped_job() -> PrintJob {
+    let mut job = sample_job(7);
+    job.material.bottom_layers = 2;
+    job.material.bottom_exposure_s = 30.0;
+    job.material.exposure_s = 2.0;
+    job.material.transition_layers = 3;
+    job
 }
 
 #[test]
 fn a_ramp_alone_leaves_the_per_layer_flag_clear() {
-    let mut job = sample_job(10);
-    job.material.transition_layers = 4;
-    assert_eq!(slicepara(&job)["use_indivi_layerpara"], 0);
+    assert_eq!(slicepara(&ramped_job())["use_indivi_layerpara"], 0);
+}
+
+#[test]
+fn a_ramp_is_left_to_the_machine_unless_it_prints_by_the_rows() {
+    let mut job = ramped_job();
+    assert_eq!(
+        user_resin(&job)["slice_extpara"]["transition_layercount"],
+        3
+    );
+    assert_eq!(row_exposures(&job), [30.0, 30.0, 2.0, 2.0, 2.0, 2.0, 2.0]);
+
+    // The last layer's top is at 0.35 mm.
+    job.exposure = ExposurePlan::new(vec![ExposureRange::new(0.33, 0.4, 4.0)]);
+    assert_eq!(slicepara(&job)["use_indivi_layerpara"], 1);
+    assert_eq!(row_exposures(&job), [30.0, 30.0, 23.0, 16.0, 9.0, 2.0, 4.0]);
+}
+
+#[test]
+fn a_ramp_the_rows_leave_out_reads_back() {
+    let file = written_by(&PwszWriter::default(), &ramped_job());
+    let open = core_format::SlicedFileReader::open(&PwszReader, Cursor::new(file))
+        .expect("the archive opens");
+    let facts = core_format::OpenFile::facts(&open);
+    assert_eq!(facts.stated.transition_layers, Some(3));
+    let read: Vec<f32> = facts.layers.iter().map(|row| row.exposure_s).collect();
+    assert_eq!(read, [30.0, 30.0, 23.0, 16.0, 9.0, 2.0, 2.0]);
 }
 
 #[test]
@@ -368,21 +416,50 @@ fn every_shipped_machine_that_reads_this_archive_can_be_written() {
     assert_eq!(found, 5, "the M7, M7 Pro, M7 Max, Mono 4 Ultra and P1 Max");
 }
 
+/// BUG: a second stage of no height hung a M7 Pro on its last layer.
 #[test]
-fn the_lift_is_stated_as_two_stages_with_the_second_climbing_nothing() {
-    let mut archive = written(PwszFlavour::Pwsz, &[layer(centre_block)]);
-    let machine = json(&mut archive, "anycubic_photon_resins.pwsp");
-    let resin = &machine["machine_extern"]["user_resins"][0];
+fn a_lift_of_one_stage_is_split_into_two_that_both_climb() {
+    let mut job = sample_job(1);
+    job.material.lift_distance_mm = 8.0;
+    job.material.bottom_lift_distance_mm = 4.0;
+    let resin = user_resin(&job);
     let (extra, single) = (&resin["slice_extpara"], &resin["slicepara"]);
     assert_eq!(extra["multi_state_used"], 1, "as the format states it");
+    assert_eq!(single["zup_height"], 8.0, "the whole lift");
     let stages = &extra["multi_state_paras"];
-    assert_eq!(stages["normal_0"]["height"], single["zup_height"]);
-    assert_eq!(stages["normal_1"]["height"], 0.0);
+    for (stage, height_mm) in [
+        ("normal_0", 3.0),
+        ("normal_1", 5.0),
+        ("bott_0", 2.0),
+        ("bott_1", 2.0),
+    ] {
+        assert_eq!(stages[stage]["height"], height_mm, "{stage}");
+    }
     for stage in ["normal_0", "normal_1"] {
         assert_eq!(stages[stage]["down_speed"], single["zdown_speed"]);
         assert_eq!(stages[stage]["up_speed"], single["zup_speed"]);
     }
     assert_eq!(single["gray_level"], single["blur_level"]);
+}
+
+#[test]
+fn a_lift_of_two_stages_keeps_its_own_and_splits_a_bottom_without_a_second() {
+    let mut job = sample_job(1);
+    job.material.lift_distance_mm = 1.5;
+    job.material.bottom_lift_distance_mm = 8.0;
+    job.material.second_stage.lift_distance_mm = 2.5;
+    job.material.second_stage.lift_speed_mm_min = 360.0;
+    let stages = user_resin(&job)["slice_extpara"]["multi_state_paras"].clone();
+    for (stage, height_mm) in [
+        ("normal_0", 1.5),
+        ("normal_1", 2.5),
+        ("bott_0", 3.0),
+        ("bott_1", 5.0),
+    ] {
+        assert_eq!(stages[stage]["height"], height_mm, "{stage}");
+    }
+    assert_eq!(stages["normal_1"]["up_speed"], 6.0);
+    assert_eq!(stages["bott_1"]["up_speed"], stages["bott_0"]["up_speed"]);
 }
 
 #[test]

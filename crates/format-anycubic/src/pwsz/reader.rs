@@ -48,31 +48,36 @@ impl SlicedFileReader for PwszReader {
         let software = optional_json(&mut zip, SOFTWARE)?;
         let preview = read_png_preview(&mut zip, PREVIEW).ok();
 
-        Ok(OpenPwsz {
-            zip,
-            facts: SlicedFile {
-                format: "pwsz",
-                version: machine["max_file_version"]
-                    .as_u64()
-                    .map(|version| version as u32),
-                machine: text(&machine["name"]),
-                slicer: text(&software["mark"]),
-                resin: text(&resin["property"]["name"]),
-                width_px,
-                height_px,
-                display_mm: number(&machine["print_xsize"]).zip(number(&machine["print_ysize"])),
-                layer_height_mm: number(&slice["zthick"]).unwrap_or_default(),
-                exposure_s: number(&slice["exposure_time"]).unwrap_or_default(),
-                bottom_exposure_s: number(&slice["bott_time"]).unwrap_or_default(),
-                bottom_layers: whole(&slice["bott_layers"]).unwrap_or_default(),
-                print_time_s: print_info["print_time"].as_f64().map(|s| s as u32),
-                volume_mm3: number(&print_info["volume"]).map(|ml| ml * 1000.0),
-                grey_steps: GREY_STEPS,
-                stated: stated(slice),
-                layers,
-                preview,
+        let mut facts = SlicedFile {
+            format: "pwsz",
+            version: machine["max_file_version"]
+                .as_u64()
+                .map(|version| version as u32),
+            machine: text(&machine["name"]),
+            slicer: text(&software["mark"]),
+            resin: text(&resin["property"]["name"]),
+            width_px,
+            height_px,
+            display_mm: number(&machine["print_xsize"]).zip(number(&machine["print_ysize"])),
+            layer_height_mm: number(&slice["zthick"]).unwrap_or_default(),
+            exposure_s: number(&slice["exposure_time"]).unwrap_or_default(),
+            bottom_exposure_s: number(&slice["bott_time"]).unwrap_or_default(),
+            bottom_layers: whole(&slice["bott_layers"]).unwrap_or_default(),
+            print_time_s: print_info["print_time"].as_f64().map(|s| s as u32),
+            volume_mm3: number(&print_info["volume"]).map(|ml| ml * 1000.0),
+            grey_steps: GREY_STEPS,
+            stated: PrinterTuning {
+                transition_layers: whole(&resin["slice_extpara"]["transition_layercount"])
+                    .and_then(|layers| u16::try_from(layers).ok()),
+                ..stated(slice)
             },
-        })
+            layers,
+            preview,
+        };
+        if number(&slice["use_indivi_layerpara"]).unwrap_or_default() == 0.0 {
+            run_ramp(&mut facts);
+        }
+        Ok(OpenPwsz { zip, facts })
     }
 }
 
@@ -103,6 +108,16 @@ fn layer_entries(controller: &Value) -> Vec<LayerEntry> {
             size: 0,
         })
         .collect()
+}
+
+/// Puts the ramp the machine runs from the resin's settings over rows that may leave it out.
+fn run_ramp(facts: &mut SlicedFile) {
+    let resin = facts.resin("");
+    let ramp = usize::from(resin.transition_layers);
+    let rows = facts.layers.iter_mut().zip(0..);
+    for (row, index) in rows.skip(resin.bottom_layers as usize).take(ramp) {
+        row.exposure_s = resin.exposure_of_layer_s(index);
+    }
 }
 
 /// The motion and waits the resin's single-stage settings state; speeds are mm/s there.
