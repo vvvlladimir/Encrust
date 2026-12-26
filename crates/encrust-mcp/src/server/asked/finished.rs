@@ -235,8 +235,8 @@ fn by_hand(asked: &Supports) -> bool {
         || asked.only_at
 }
 
-/// A `Supports` edit by `now`'s profile at `at_mm`; a `whole_run` holds up the cavity and paints
-/// what shows as well.
+/// A `Supports` edit by `now`'s profile at `at_mm`; a `whole_run` holds up the cavity, paints
+/// what shows and stands in place of what stood, as `--supports` does.
 fn supports(
     now: &Supports,
     (at_mm, only_at): (&[[f32; 3]], bool),
@@ -252,6 +252,6 @@ fn supports(
     edit_of(json!({
         "edit": "supports", "object": object, "profile": now.profile,
         "at_mm": at_mm, "only_at": only_at, "cavity": now.cavity && whole_run,
-        "shown_at": shown_at,
+        "shown_at": shown_at, "anew": whole_run,
     }))
 }

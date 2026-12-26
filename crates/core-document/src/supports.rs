@@ -95,7 +95,8 @@ pub(crate) fn apply_supports(
     let table = table_of(on.state, &groups, plate.raft);
     let grown = grown_trees(&mut supports, &on, (&bvh, &table));
     let report = supported(&supports, (placed, grown.len()), transform);
-    document.set_supports(id, (groups, group), (supports.points().to_vec(), grown));
+    let (points, frozen) = (supports.points().to_vec(), supports.frozen().to_vec());
+    document.set_supports(id, (groups, group), (points, frozen, grown));
     Ok(Applied {
         removed: Vec::new(),
         added: Vec::new(),
