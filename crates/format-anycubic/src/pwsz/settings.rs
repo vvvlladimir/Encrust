@@ -18,10 +18,6 @@ const STANDARD_RESIN_CODE: &str = "10";
 /// The name the format gives the one resin a file prints with, whatever it is called.
 const USER_RESIN: &str = "user_resin";
 
-/// The most a lift of one stage climbs in the first of the two the format states, mm: how
-/// a file that finishes on a M7 Pro splits it, see `docs/formats/pwsz.md`.
-const FIRST_STAGE_MM: f32 = 3.0;
-
 /// The previews, smallest first, cut from the job's thumbnail.
 pub(crate) fn previews(job: &PrintJob) -> Result<Vec<Vec<u8>>, FormatError> {
     PREVIEWS
@@ -44,25 +40,16 @@ pub(crate) fn software_info() -> Result<Vec<u8>, FormatError> {
     }))
 }
 
-/// Every layer's exposure, height and lift. A ramp is left out where the machine is to run
-/// it from the resin's settings.
+/// Every layer's exposure, height and lift, which the firmware prints by.
 pub(crate) fn layers_controller(job: &PrintJob) -> Result<Vec<u8>, FormatError> {
     let material = &job.material;
-    let by_rows = needs_layer_rows(job);
     let paras: Vec<Value> = (0..job.layer_count())
         .map(|index| {
             let peel = material.peel_of_layer(index);
             let (lift_mm, lift_mm_min) = (peel.lift_mm, peel.lift_speed_mm_min);
             let thickness_mm = job.layer_height_mm(index);
-            let exposure_s = if by_rows {
-                job.exposure_of_layer_s(index)
-            } else if material.is_bottom_layer(index) {
-                material.bottom_exposure_s
-            } else {
-                job.header_exposure_s()
-            };
             json!({
-                "exposure_time": exposure_s,
+                "exposure_time": job.exposure_of_layer_s(index),
                 "layer_index": index,
                 "layer_minheight": job.layer_z_mm(index) - thickness_mm,
                 "layer_thickness": thickness_mm,
@@ -99,7 +86,7 @@ pub(crate) fn machine(job: &PrintJob, flavour: PwszFlavour) -> Result<Vec<u8>, F
             "firmware_calc_exp_time_paras": firmware_exposure_constants(),
             "firmware_calc_print_time": 1,
             "firmware_calc_print_time_paras": firmware_motion_constants(),
-            "picture": format!("{}.png", printer.machine_name().replace(' ', "_")),
+            "picture": picture(flavour),
             "user_resins": [resin],
             "version": "2",
         },
@@ -146,6 +133,15 @@ fn machine_type(job: &PrintJob, flavour: PwszFlavour) -> Value {
         machine["print_platform_zheights"] = json!([0.0, 35.0]);
     }
     machine
+}
+
+/// The machine's picture, a file the firmware holds: the M7 Pro's for every machine but the
+/// P1 Max, as known files name it.
+fn picture(flavour: PwszFlavour) -> &'static str {
+    match flavour {
+        PwszFlavour::Pp1m => "Anycubic_Photon_P1_Max.png",
+        _ => "Anycubic_Photon_Mono_M7Pro.png",
+    }
 }
 
 /// The suffix the settings name: the M7 Pro's for every machine but the P1 Max.
@@ -198,21 +194,17 @@ fn user_resin(job: &PrintJob, flavour: PwszFlavour) -> Value {
     })
 }
 
-/// One lift as the two stages the format always states, in mm and mm/s. A second that would
-/// climb nothing takes part of the first: a M7 Pro is reported to hang on one of no height.
+/// One lift as the two stages the format always states, in mm and mm/s. Without a
+/// second stage it climbs nothing at the first's speeds, which a firmware estimating time
+/// divides by.
 fn stages(peel: &LayerPeel, used: bool) -> [Value; 2] {
     let stage = |[height, up, down]: [f32; 3]| json!({ "height": height, "up_speed": up, "down_speed": down });
-    let [mut first, mut second] = if used {
-        paired_mm_s(peel)
+    if used {
+        paired_mm_s(peel).map(stage)
     } else {
-        [single_mm_s(peel); 2]
-    };
-    if !used || second[0] <= 0.0 {
-        let [lift_mm, up, _] = first;
-        first[0] = FIRST_STAGE_MM.min(lift_mm / 2.0);
-        second = [lift_mm - first[0], up, second[2]];
+        let [height, up, down] = single_mm_s(peel);
+        [stage([height, up, down]), stage([0.0, up, down])]
     }
-    [first, second].map(stage)
 }
 
 /// The resin's single-stage settings, which the firmware prints by where a layer does
