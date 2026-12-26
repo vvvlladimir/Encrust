@@ -82,7 +82,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0288](0288-the-windows-binaries-carry-their-c-runtime-and-the-window-no-console.md) | The Windows binaries carry their C runtime, and the window opens no console | Accepted |
 | [0466](0466-documents-are-held-to-a-size-their-links-resolve-and-a-replaced-record-is-archived.md) | Hold documents to a size, check their links, and archive a record replaced whole | Proposed |
 | [0467](0467-ci-checks-a-tree-once-on-three-linux-jobs-that-keep-their-caches.md) | CI checks a tree once, on three Linux jobs that keep their caches | Proposed; amended by 0508 |
-| [0508](0508-ci-builds-the-tests-once-and-runs-them-in-shards.md) | CI builds the tests once and runs them in shards, and keeps main's caches under a week old | Accepted |
+| [0508](0508-ci-builds-the-tests-once-and-runs-them-in-shards.md) | CI builds the tests once and runs them in shards, and keeps main's caches under a week old | Accepted; amended by 0523 |
+| [0523](0523-ci-builds-the-shells-unoptimised-and-keeps-one-cache-of-a-kind.md) | CI builds the shells unoptimised and keeps one cache of a kind | Accepted |
 | [0509](0509-the-windows-widgets-and-languages-are-a-crate.md) | The window's widgets and languages are a crate, `encrust-ui` | Accepted |
 | [0468](0468-a-group-follows-the-saved-profile-it-is-linked-to.md) | A group follows the saved profile it is linked to, keeping what the plate edited | Proposed |
 
@@ -565,7 +566,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0135](0135-the-macos-icon-is-squircled-at-source.md) | The macOS icon is squircled at source, not only in the bundle | Accepted |
 | [0157](0157-the-slice-row-carries-two-actions.md) | The Slice row carries two actions, not a destination | Accepted; amended by 0217, 0262, 0348 |
 | [0217](0217-the-window-is-a-top-bar-a-flat-rail-and-a-layer-strip.md) | The window is a top bar, a flat rail, a docked inspector and a layer strip | Accepted; amended by 0218, 0221, 0230, 0231, 0263 |
-| [0444](0444-the-macos-app-menu-is-the-windows-own.md) | Build the macOS application menu in the window, and date About by the binary | Accepted |
+| [0444](0444-the-macos-app-menu-is-the-windows-own.md) | Build the macOS application menu in the window, and date About by the binary | Accepted; amended by 0522 |
+| [0522](0522-the-menus-are-written-once-and-macos-shows-them.md) | Write the menus once, and let macOS show them in its menu bar | Accepted |
 | [0445](0445-a-project-opens-from-the-system.md) | Register `.encrust` with each system, and take the files macOS hands over | Accepted |
 | [0446](0446-a-crash-is-offered-at-the-next-start-and-the-report-fills-the-issue-form.md) | Offer the panic a run closed on at the next start, and carry the report into the issue form | Accepted |
 | [0452](0452-an-unsaved-plate-is-copied-aside-and-offered-back.md) | Copy an unsaved plate aside every two minutes, and offer it back after a run that did not close | Proposed |

@@ -216,7 +216,7 @@ mod tests {
             if let Some(outcome) = job.poll() {
                 break outcome;
             }
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         };
 
         let ImportOutcome::Failed(message) = outcome else {

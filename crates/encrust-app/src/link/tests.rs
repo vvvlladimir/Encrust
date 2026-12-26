@@ -189,7 +189,7 @@ impl Bench {
         let server = std::thread::spawn(move || send(&file, &line));
         while !server.is_finished() {
             self.poll_link();
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
         server.join().expect("the server's thread ends")
     }
@@ -200,7 +200,7 @@ impl Bench {
         let server = std::thread::spawn(move || send(&file, &line));
         while !server.is_finished() {
             self.frame();
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
         server.join().expect("the server's thread ends")
     }
@@ -214,7 +214,7 @@ impl Bench {
     /// Frames until nothing runs.
     fn run_to_end(&mut self) {
         while self.frame() || self.doc.surfaces.is_running() || self.doc.drilling.is_running() {
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
     }
 

@@ -9,12 +9,20 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 fn main() {
-    let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/profiles");
+    // Read as it runs: `env!` keeps the path of the checkout that compiled a cached script.
+    let root = std::env::var_os("CARGO_MANIFEST_DIR").expect("cargo sets CARGO_MANIFEST_DIR");
+    let assets = Path::new(&root).join("../../assets/profiles");
+    let printers = assets.join("printers");
+    assert!(
+        printers.is_dir(),
+        "no printers at {}\nto fix it, run in the repository root: git restore assets/profiles",
+        printers.display()
+    );
     // Watching the root, not a kind that may be absent: cargo reruns a script every time one
     // of its watched paths does not exist, which rebuilds half the workspace on every call.
     println!("cargo:rerun-if-changed={}", assets.display());
     let mut source = String::new();
-    emit(&mut source, "BUNDLED_PRINTERS", &assets.join("printers"));
+    emit(&mut source, "BUNDLED_PRINTERS", &printers);
     emit(&mut source, "BUNDLED_RESINS", &assets.join("resins"));
     emit(&mut source, "BUNDLED_SUPPORTS", &assets.join("supports"));
     emit(&mut source, "BUNDLED_AUTOS", &assets.join("auto"));

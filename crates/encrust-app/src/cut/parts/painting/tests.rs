@@ -8,7 +8,7 @@ use crate::job::level_of;
 /// Reads what `painting` is drawn as here and now.
 fn refresh(painting: &mut Painting) {
     while painting.poll_drawn(false) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 

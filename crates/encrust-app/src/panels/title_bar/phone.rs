@@ -3,15 +3,16 @@
 
 use egui::{Align, Layout, PopupCloseBehavior, Rect, UiBuilder};
 
-use super::menus::{action_row, clicked, edit_menu, file_menu, menus, view_menu};
+use super::menus::show;
 use crate::i18n::tr;
+use crate::panels::menu_bar::{self, Item, menus};
 use crate::panels::{Window, layers_and_exposure, printer_card};
 use crate::profiles;
 use crate::shortcuts::{self, Action, act};
 use crate::ui::theme::layout::title_bar::{ENDS_GAP, GRAB_W, PHONE_CHIP_LEAST_W, PHONE_CHIP_W};
 use crate::ui::{
-    DropdownFace, MENU_W, MenuRow, Segment, Segmented, chooser_foot, chooser_frame, dropdown,
-    hairline, icon, icon_button, kept, menu_style, popup_menu, theme,
+    DropdownFace, MENU_W, Segment, Segmented, chooser_foot, chooser_frame, dropdown, hairline,
+    icon, icon_button, kept, menu_style, popup_menu, theme,
 };
 use crate::workspace::Tool;
 
@@ -36,7 +37,9 @@ pub(super) fn ui(ui: &mut egui::Ui, window: &mut Window, bar: Rect) {
     let left = ui.scope_builder(end(Layout::left_to_right(Align::Center)), |ui| {
         #[cfg(target_os = "macos")]
         ui.add_space(crate::traffic_lights::ROOM);
-        every_menu(ui, window);
+        if menu_bar::is_drawn() {
+            every_menu(ui, window);
+        }
     });
     let (from, to) = (left.response.rect.right(), right.response.rect.left());
     let grab = if cfg!(target_arch = "wasm32") {
@@ -70,20 +73,19 @@ fn every_menu(ui: &mut egui::Ui, window: &mut Window) {
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
             ui.set_width(MENU_W);
-            let mut menu = kept::get::<usize>(ui.ctx(), shown).unwrap_or(0);
-            let names = menus();
-            let segments: Vec<Segment<usize>> = (names.iter().enumerate())
-                .map(|(index, name)| Segment::new(index, name.as_str()))
+            let mut open = kept::get::<usize>(ui.ctx(), shown).unwrap_or(0);
+            let menus = menus();
+            let segments: Vec<Segment<usize>> = (menus.iter().enumerate())
+                .map(|(index, menu)| Segment::new(index, menu.title.as_str()))
                 .collect();
             let switch = Segmented::new(&segments).width(MENU_W);
-            if switch.show(ui, &mut menu) {
-                kept::set(ui.ctx(), shown, &menu);
+            if switch.show(ui, &mut open) {
+                kept::set(ui.ctx(), shown, &open);
             }
             ui.add_space(theme::TOOLBAR_PAD);
-            match menu {
-                0 => file_menu(ui, window),
-                1 => edit_menu(ui, window),
-                _ => view_menu(ui, window),
+            if let Some(menu) = menus.get(open) {
+                let entries = (menu.entries)(window);
+                show(ui, window, entries);
             }
         });
 }
@@ -93,23 +95,17 @@ fn more(ui: &mut egui::Ui, window: &mut Window) {
     let button = icon_button(ui, icon::MORE, &tr!("bar-more"));
     popup_menu(&button).style(menu_style).show(|ui| {
         ui.set_width(MENU_W);
-        let redo = tr!("action-redo");
-        let redo = action_row(Some(icon::REDO), &redo, Action::Redo);
-        if clicked(ui, &redo.enabled(window.doc.history.can_redo())) {
-            act(window, Action::Redo);
-        }
-        let find = tr!("action-find");
-        if clicked(ui, &action_row(Some(icon::FIND), &find, Action::Find)) {
-            act(window, Action::Find);
-        }
-        let settings = tr!("menu-settings");
-        let row = action_row(Some(icon::SETTINGS), &settings, Action::Settings);
-        if clicked(ui, &row) {
-            act(window, Action::Settings);
-        }
-        if clicked(ui, &MenuRow::new(Some(icon::BUG), &tr!("report-title"))) {
-            window.machine.report.open = true;
-        }
+        let redo = Item::action(Some(icon::REDO), tr!("action-redo"), Action::Redo);
+        let entries = vec![
+            redo.enabled(window.doc.history.can_redo()).into(),
+            Item::action(Some(icon::FIND), tr!("action-find"), Action::Find).into(),
+            Item::action(Some(icon::SETTINGS), tr!("menu-settings"), Action::Settings).into(),
+            Item::new(Some(icon::BUG), tr!("report-title"), |_, window| {
+                window.machine.report.open = true;
+            })
+            .into(),
+        ];
+        show(ui, window, entries);
     });
 }
 

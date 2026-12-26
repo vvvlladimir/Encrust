@@ -82,7 +82,7 @@ pub fn in_parts() -> CutTool {
 pub fn settle(tool: &mut CutTool, scene: &mut Scene) -> Status {
     let mut status = Status::default();
     while tool.poll(scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     status
 }

@@ -31,7 +31,7 @@ fn run(tool: &mut BooleanTool, scene: &mut Scene) -> Status {
     tool.start(scene).expect("two models are picked");
     let mut status = Status::default();
     while tool.poll(scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     status
 }
@@ -65,7 +65,7 @@ fn hollow_models_combined_keep_their_cavities_and_their_own_wall() {
     let mut hollow = crate::hollow::HollowTool::default();
     hollow.start(&scene).expect("two models are picked");
     while hollow.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let own = core_engine::project::HollowState::default();
     for id in [first, second] {
@@ -130,7 +130,7 @@ fn a_model_moved_while_it_was_combined_keeps_its_place_and_the_result_is_dropped
         .translation = Vec3::splat(100.0);
     let mut status = Status::default();
     while tool.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert_eq!(
         status,
@@ -148,7 +148,7 @@ fn a_combination_lands_on_the_plate_it_was_taken_from_while_another_is_open() {
     let other = scene.add_plate();
     let mut status = Status::default();
     while tool.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(matches!(status, Status::Info(_)), "{status:?}");
     assert_eq!(

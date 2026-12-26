@@ -1,32 +1,44 @@
-//! The application menu macOS shows under the app's name, in place of the one winit builds from
-//! the binary's name; see `docs/decisions/0444`.
+//! The menus in the system's menu bar on macOS: those the window draws elsewhere, and the
+//! ones macOS has besides; see `docs/decisions/0444` and `0522`.
+
+mod keys;
+mod rows;
 
 use std::cell::{Cell, RefCell};
 
+use egui::{Context, KeyboardShortcut, LayerId};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Sel};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
+use objc2::{
+    AnyThread, DefinedClass, MainThreadMarker, MainThreadOnly, available, define_class, msg_send,
+    sel,
+};
 use objc2_app_kit::{
     NSAboutPanelOptionApplicationVersion, NSAboutPanelOptionVersion, NSApplication,
-    NSEventModifierFlags, NSMenu, NSMenuItem,
+    NSControlStateValueOn, NSEventModifierFlags, NSMenu, NSMenuDidBeginTrackingNotification,
+    NSMenuDidEndTrackingNotification, NSMenuItem, NSMenuItemBadge, NSWindowOcclusionState,
 };
-use objc2_foundation::{NSDictionary, NSObject, NSString, ns_string};
+use objc2_foundation::{
+    NSDictionary, NSNotification, NSNotificationCenter, NSObject, NSString, ns_string,
+};
 
-use crate::i18n::{Language, tr};
-use crate::settings::Section;
-use crate::state::Machine;
+use crate::i18n::Language;
+use crate::panels::Window;
+use crate::panels::menu_bar::Run;
+use crate::shortcuts::Action;
+use rows::{Face, HELP, Pick, Row, Shown, WINDOW};
 
-/// What a row of the menu asks of the window, which only the window's own frame may do.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Command {
-    Settings,
-    CheckForUpdates,
-}
-
-/// What the rows that reach the window call, and what they asked since the last frame.
+/// What the items call, and what they asked since the last frame.
 struct Ivars {
-    ctx: egui::Context,
-    asked: RefCell<Vec<Command>>,
+    ctx: Context,
+    picks: RefCell<Vec<Pick>>,
+    asked: RefCell<Vec<Run>>,
+    /// Whether a menu is open, when its items must not change under the pointer.
+    open: Cell<bool>,
+    /// Whether the window has the key an item was pressed by.
+    forwarding: Cell<bool>,
+    /// Whether what was asked waited a frame for a field to keep what was typed in it.
+    waited: Cell<bool>,
 }
 
 define_class!(
@@ -37,85 +49,373 @@ define_class!(
     struct Target;
 
     impl Target {
-        #[unsafe(method(showAbout:))]
-        fn show_about(&self, _sender: Option<&AnyObject>) {
-            show_about(MainThreadMarker::from(self));
+        #[unsafe(method(pick:))]
+        fn pick(&self, item: &NSMenuItem) {
+            let mtm = MainThreadMarker::from(self);
+            // The window answers its own keys; those of System Settings are the menu's alone.
+            // A panel of AppKit's hands a key back to the menus, which then answer it.
+            let press = keys::pressed(mtm);
+            if let Some(event) = &press
+                && !self.ivars().forwarding.get()
+                && item.userKeyEquivalent().is_empty()
+                && self.has_action(item)
+            {
+                let responder = event.window(mtm).and_then(|window| window.firstResponder());
+                if let Some(responder) = responder {
+                    self.ivars().forwarding.set(true);
+                    responder.keyDown(event);
+                    self.ivars().forwarding.set(false);
+                    return;
+                }
+            }
+            let is_astray = press.is_some_and(|event| keys::is_astray(mtm, &event));
+            if !is_astray && self.is_on(item) {
+                self.ask(item);
+            }
         }
 
-        #[unsafe(method(openSettings:))]
-        fn open_settings(&self, _sender: Option<&AnyObject>) {
-            self.ask(Command::Settings);
+        #[unsafe(method(validateMenuItem:))]
+        fn validate(&self, item: &NSMenuItem) -> bool {
+            // AppKit drops the keys of an item that is off, so they would never reach the window.
+            let by_key = !self.ivars().open.get()
+                && self.has_action(item)
+                && keys::pressed(MainThreadMarker::from(self)).is_some();
+            by_key || self.is_on(item)
         }
 
-        #[unsafe(method(checkForUpdates:))]
-        fn check_for_updates(&self, _sender: Option<&AnyObject>) {
-            self.ask(Command::CheckForUpdates);
+        #[unsafe(method(menuOpened:))]
+        fn menu_opened(&self, _notification: &NSNotification) {
+            self.ivars().open.set(true);
+        }
+
+        #[unsafe(method(menuClosed:))]
+        fn menu_closed(&self, _notification: &NSNotification) {
+            self.ivars().open.set(false);
+            self.ivars().ctx.request_repaint();
         }
     }
 );
 
 impl Target {
-    fn new(mtm: MainThreadMarker, ctx: egui::Context) -> Retained<Self> {
+    fn new(mtm: MainThreadMarker, ctx: Context) -> Retained<Self> {
         let this = Self::alloc(mtm).set_ivars(Ivars {
             ctx,
+            picks: RefCell::default(),
             asked: RefCell::default(),
+            open: Cell::new(false),
+            forwarding: Cell::new(false),
+            waited: Cell::new(false),
         });
         // SAFETY: `init` is NSObject's designated initialiser, called once on a fresh object.
         unsafe { msg_send![super(this), init] }
     }
 
-    fn ask(&self, command: Command) {
-        self.ivars().asked.borrow_mut().push(command);
-        self.ivars().ctx.request_repaint();
+    /// Whether the item can run; a file dialog holds the whole app until its answer is acted on.
+    fn is_on(&self, item: &NSMenuItem) -> bool {
+        !crate::dialogs::is_open() && self.of(item, |pick| pick.enabled).unwrap_or(false)
     }
+
+    /// Whether the item's keys are the window's own, read by `shortcuts::take`.
+    fn has_action(&self, item: &NSMenuItem) -> bool {
+        self.of(item, |pick| pick.action.is_some()).unwrap_or(false)
+    }
+
+    fn ask(&self, item: &NSMenuItem) {
+        if let Some(run) = self.of(item, |pick| pick.run.clone()).flatten() {
+            self.ivars().asked.borrow_mut().push(run);
+            bring_forward(MainThreadMarker::from(self));
+            self.ivars().ctx.request_repaint();
+        }
+    }
+
+    fn of<T>(&self, item: &NSMenuItem, read: impl FnOnce(&Pick) -> T) -> Option<T> {
+        let tag = usize::try_from(item.tag()).ok()?;
+        self.ivars().picks.borrow().get(tag).map(read)
+    }
+}
+
+/// Shows a window nobody sees: in the Dock, covered or on another Space it draws no frames, and
+/// the frame is what does the work. One in sight stays where it is.
+fn bring_forward(mtm: MainThreadMarker) {
+    for window in NSApplication::sharedApplication(mtm).windows() {
+        if window.isMiniaturized() {
+            window.deminiaturize(None);
+        } else if window.canBecomeMainWindow()
+            && window.isVisible()
+            && !(window.occlusionState()).contains(NSWindowOcclusionState::Visible)
+        {
+            window.makeKeyAndOrderFront(None);
+        }
+    }
+}
+
+/// One menu of the bar and the items put into it, beside which AppKit puts its own.
+struct Standing {
+    menu: Retained<NSMenu>,
+    items: Vec<Retained<NSMenuItem>>,
+    shown: Shown,
+}
+
+struct Bar {
+    // A menu item holds its target weakly, so the target lives here for the whole run.
+    target: Retained<Target>,
+    language: Option<Language>,
+    menus: Vec<Standing>,
 }
 
 thread_local! {
-    // A menu item holds its target weakly, so the target lives here for the whole run.
-    static TARGET: RefCell<Option<Retained<Target>>> = const { RefCell::new(None) };
-    static BUILT_IN: Cell<Option<Language>> = const { Cell::new(None) };
+    static BAR: RefCell<Option<Bar>> = const { RefCell::new(None) };
 }
 
-/// Puts the menu up in the window's language, again when that changes, and does what its
-/// rows asked since the last frame. Called every frame on the main thread.
-pub fn follow(ctx: &egui::Context, machine: &mut Machine) {
+/// Takes the system's menu bar for the window, which then draws no menus of its own. Called
+/// once, by the launch: a window in a test keeps its menus.
+pub fn claim(ctx: &Context) {
     let Some(mtm) = MainThreadMarker::new() else {
         return;
     };
-    let language = crate::i18n::current();
-    if BUILT_IN.get() != Some(language) {
-        let target = TARGET.with_borrow_mut(|target| {
-            target
-                .get_or_insert_with(|| Target::new(mtm, ctx.clone()))
-                .clone()
-        });
-        install(mtm, &target);
-        BUILT_IN.set(Some(language));
+    let target = Target::new(mtm, ctx.clone());
+    // SAFETY: both methods take the notification alone, and the target lives for the run.
+    unsafe {
+        let centre = NSNotificationCenter::defaultCenter();
+        for (method, name) in [
+            (sel!(menuOpened:), NSMenuDidBeginTrackingNotification),
+            (sel!(menuClosed:), NSMenuDidEndTrackingNotification),
+        ] {
+            centre.addObserver_selector_name_object(&target, method, Some(name), None);
+        }
     }
-    let asked = TARGET.with_borrow(|target| {
-        target
-            .as_ref()
-            .map(|target| target.ivars().asked.take())
-            .unwrap_or_default()
+    BAR.set(Some(Bar {
+        target,
+        language: None,
+        menus: Vec::new(),
+    }));
+}
+
+/// Whether the menus stand in the system's menu bar.
+pub fn is_up() -> bool {
+    BAR.with_borrow(Option::is_some)
+}
+
+/// Whether System Settings gives the action's item other keys than the window does.
+pub fn is_rekeyed(action: Action) -> bool {
+    BAR.with_borrow(|bar| {
+        let Some(bar) = bar else {
+            return false;
+        };
+        // An item that is off, as under a sheet, leaves the window its keys.
+        let runs = |pick: &Pick| pick.enabled && pick.action == Some(action);
+        let mut items = bar.menus.iter().flat_map(|menu| &menu.items);
+        items.any(|item| {
+            bar.target.of(item, runs).unwrap_or(false) && !item.userKeyEquivalent().is_empty()
+        })
+    })
+}
+
+/// Does what the items asked since the last frame.
+pub fn answer(ctx: &Context, window: &mut Window) {
+    let asked = BAR.with_borrow(|bar| {
+        let ivars = bar.as_ref()?.target.ivars();
+        let is_idle = ivars.asked.borrow().is_empty();
+        (!is_idle && !ends_typing(ctx, &ivars.waited)).then(|| ivars.asked.take())
     });
-    for command in asked {
-        answer(command, machine);
+    for run in asked.unwrap_or_default() {
+        run(ctx, window);
     }
 }
 
-fn answer(command: Command, machine: &mut Machine) {
-    if !machine.settings.open {
-        crate::panels::toggle_settings(machine);
+/// Takes the focus off a field, as a press on a drawn menu does, and answers whether to wait
+/// the frame it keeps its value in. Never twice: a field may ask for the focus back.
+fn ends_typing(ctx: &Context, waited: &Cell<bool>) -> bool {
+    let field = ctx.memory(egui::Memory::focused).filter(|_| !waited.get());
+    waited.set(field.is_some());
+    if let Some(field) = field {
+        ctx.memory_mut(|memory| memory.surrender_focus(field));
+        ctx.request_repaint();
     }
-    if command == Command::CheckForUpdates {
-        machine.settings.turn_to(Section::Updates);
-        machine.updates.check_now();
+    field.is_some()
+}
+
+/// Shows the menus as the window stands at the end of a frame.
+pub fn follow(ctx: &Context, window: &Window) {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    BAR.with_borrow_mut(|bar| {
+        let Some(bar) = bar else {
+            return;
+        };
+        if bar.target.ivars().open.get() {
+            return;
+        }
+        let held = !ctx.memory(|memory| memory.is_above_modal_layer(LayerId::background()));
+        let (shown, picks) = rows::bar(window, held);
+        bar.target.ivars().picks.replace(picks);
+        let language = Some(crate::i18n::current());
+        if bar.language == language {
+            for (standing, shown) in bar.menus.iter_mut().zip(shown) {
+                if standing.shown != shown {
+                    standing.fill(mtm, &bar.target, shown);
+                }
+            }
+        } else {
+            bar.menus = install(mtm, &bar.target, shown);
+            bar.language = language;
+        }
+    });
+}
+
+impl Standing {
+    fn new(mtm: MainThreadMarker, target: &Target, shown: Shown) -> Self {
+        let mut standing = Self {
+            menu: menu(mtm, &shown.title),
+            items: Vec::new(),
+            shown: Shown {
+                title: shown.title.clone(),
+                rows: Vec::new(),
+            },
+        };
+        standing.fill(mtm, target, shown);
+        standing
     }
+
+    /// Puts each row where the one before it stood: AppKit has rows of its own among them.
+    fn fill(&mut self, mtm: MainThreadMarker, target: &Target, shown: Shown) {
+        let mut before = std::mem::take(&mut self.items).into_iter();
+        let mut index = 0;
+        for row in &shown.rows {
+            if let Some(item) = before.next() {
+                index = self.menu.indexOfItem(&item);
+                self.menu.removeItemAtIndex(index);
+            }
+            let item = item(mtm, target, row);
+            self.menu.insertItem_atIndex(&item, index);
+            index += 1;
+            self.items.push(item);
+        }
+        for item in before {
+            self.menu.removeItem(&item);
+        }
+        self.shown = shown;
+    }
+}
+
+fn install(mtm: MainThreadMarker, target: &Target, shown: [Shown; rows::MENUS]) -> Vec<Standing> {
+    let app = NSApplication::sharedApplication(mtm);
+    let bar = NSMenu::new(mtm);
+    let menus: Vec<Standing> = shown
+        .into_iter()
+        .map(|shown| Standing::new(mtm, target, shown))
+        .collect();
+    for standing in &menus {
+        let title = plain(mtm, &standing.shown.title, None, None);
+        title.setSubmenu(Some(&standing.menu));
+        bar.addItem(&title);
+    }
+    app.setMainMenu(Some(&bar));
+    app.setWindowsMenu(menus.get(WINDOW).map(|standing| &*standing.menu));
+    app.setHelpMenu(menus.get(HELP).map(|standing| &*standing.menu));
+    menus
+}
+
+fn menu(mtm: MainThreadMarker, title: &str) -> Retained<NSMenu> {
+    let menu = NSMenu::new(mtm);
+    menu.setTitle(&NSString::from_str(title));
+    menu
+}
+
+fn item(mtm: MainThreadMarker, target: &Target, row: &Row) -> Retained<NSMenuItem> {
+    match row {
+        Row::Rule => NSMenuItem::separatorItem(mtm),
+        Row::Group(name) if available!(macos = 14.0) => {
+            NSMenuItem::sectionHeaderWithTitle(&NSString::from_str(name), mtm)
+        }
+        Row::Group(name) => plain(mtm, name, None, None),
+        Row::Services(title) => {
+            let services = menu(mtm, title);
+            NSApplication::sharedApplication(mtm).setServicesMenu(Some(&services));
+            let item = plain(mtm, title, None, None);
+            item.setSubmenu(Some(&services));
+            item
+        }
+        Row::System {
+            title,
+            action,
+            keys,
+        } => plain(mtm, title, Some(*action), keys.as_ref()),
+        Row::Pick(face) => picked(mtm, target, face),
+    }
+}
+
+fn picked(mtm: MainThreadMarker, target: &Target, face: &Face) -> Retained<NSMenuItem> {
+    let item = plain(mtm, &face.title, Some(sel!(pick:)), face.keys.as_ref());
+    // AppKit would show the key of another character on a layout that types this one with
+    // Shift, while the window goes by the character.
+    if available!(macos = 12.0) {
+        item.setAllowsAutomaticKeyEquivalentLocalization(false);
+    }
+    item.setTag(isize::try_from(face.tag).unwrap_or(-1));
+    // AppKit asks again before it shows the menu; until then assistive tools read this.
+    item.setEnabled(face.enabled);
+    item.setToolTip(face.hint.as_deref().map(NSString::from_str).as_deref());
+    if face.ticked {
+        item.setState(NSControlStateValueOn);
+    }
+    if let Some(aside) = &face.aside
+        && available!(macos = 14.0)
+    {
+        let aside = NSString::from_str(aside);
+        let badge = NSMenuItemBadge::initWithString(NSMenuItemBadge::alloc(), &aside);
+        item.setBadge(Some(&badge));
+    }
+    // SAFETY: the target outlives the item, kept in `BAR` for the whole run.
+    unsafe { item.setTarget(Some(target)) };
+    // An item with a submenu is never asked whether it is on, so one that is off has none.
+    if let Some(rows) = face.opens.as_ref().filter(|_| face.enabled) {
+        let submenu = menu(mtm, &face.title);
+        for row in rows {
+            submenu.addItem(&self::item(mtm, target, row));
+        }
+        item.setSubmenu(Some(&submenu));
+    }
+    item
+}
+
+fn plain(
+    mtm: MainThreadMarker,
+    title: &str,
+    action: Option<Sel>,
+    keys: Option<&KeyboardShortcut>,
+) -> Retained<NSMenuItem> {
+    let (key, held) = keys
+        .and_then(keys::equivalent)
+        .unwrap_or((String::new(), NSEventModifierFlags::empty()));
+    let is_keyless = key.is_empty();
+    let made_with = if is_keyless { " " } else { &key };
+    // SAFETY: the action is one of AppKit's or `Target`'s, each taking the sender alone.
+    let item = unsafe {
+        NSMenuItem::initWithTitle_action_keyEquivalent(
+            NSMenuItem::alloc(mtm),
+            &NSString::from_str(title),
+            action,
+            &NSString::from_str(made_with),
+        )
+    };
+    // Made without a key, Minimize gets AppKit's own; one that is taken off stays off.
+    if is_keyless {
+        item.setKeyEquivalent(ns_string!(""));
+    }
+    item.setKeyEquivalentModifierMask(held);
+    // The tag of no pick; AppKit's zero is the first one's.
+    item.setTag(-1);
+    item
 }
 
 /// The standard About panel, its version this binary's: the window replaces its binaries
 /// when it updates itself and leaves the bundle's Info.plist as it was installed.
-fn show_about(mtm: MainThreadMarker) {
+fn show_about() {
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
     let version = NSString::from_str(env!("CARGO_PKG_VERSION"));
     // SAFETY: AppKit's own keys, read once the binary is loaded.
     let keys = unsafe {
@@ -133,103 +433,5 @@ fn show_about(mtm: MainThreadMarker) {
     };
 }
 
-fn install(mtm: MainThreadMarker, target: &Target) {
-    let app = NSApplication::sharedApplication(mtm);
-    let services = NSMenu::new(mtm);
-    let menu = NSMenu::new(mtm);
-    for item in &rows(mtm, target, &services) {
-        menu.addItem(item);
-    }
-    let bar = NSMenu::new(mtm);
-    // macOS titles the first menu with the app's name whatever the item says.
-    bar.addItem(&submenu(mtm, "Encrust", &menu));
-    app.setServicesMenu(Some(&services));
-    app.setMainMenu(Some(&bar));
-}
-
-/// The rows in the order Apple's guidelines give them, in the window's language.
-fn rows(mtm: MainThreadMarker, target: &Target, services: &NSMenu) -> [Retained<NSMenuItem>; 12] {
-    let own = |title: String, action: Sel| {
-        let item = row(mtm, &title, Some(action), "", None);
-        // SAFETY: the target outlives the item, kept in `TARGET` for the whole run.
-        unsafe { item.setTarget(Some(target)) };
-        item
-    };
-    [
-        own(tr!("app-menu-about"), sel!(showAbout:)),
-        NSMenuItem::separatorItem(mtm),
-        own(tr!("app-menu-settings"), sel!(openSettings:)),
-        own(tr!("app-menu-check-for-updates"), sel!(checkForUpdates:)),
-        NSMenuItem::separatorItem(mtm),
-        submenu(mtm, &tr!("app-menu-services"), services),
-        NSMenuItem::separatorItem(mtm),
-        row(mtm, &tr!("app-menu-hide"), Some(sel!(hide:)), "h", None),
-        row(
-            mtm,
-            &tr!("app-menu-hide-others"),
-            Some(sel!(hideOtherApplications:)),
-            "h",
-            Some(NSEventModifierFlags::Command | NSEventModifierFlags::Option),
-        ),
-        row(
-            mtm,
-            &tr!("app-menu-show-all"),
-            Some(sel!(unhideAllApplications:)),
-            "",
-            None,
-        ),
-        NSMenuItem::separatorItem(mtm),
-        row(
-            mtm,
-            &tr!("app-menu-quit"),
-            Some(sel!(terminate:)),
-            "q",
-            None,
-        ),
-    ]
-}
-
-/// A row with a key and modifiers, Command alone when none are given.
-fn row(
-    mtm: MainThreadMarker,
-    title: &str,
-    action: Option<Sel>,
-    key: &str,
-    modifiers: Option<NSEventModifierFlags>,
-) -> Retained<NSMenuItem> {
-    // SAFETY: the action is one of AppKit's or `Target`'s, each taking the sender alone.
-    let item = unsafe {
-        NSMenuItem::initWithTitle_action_keyEquivalent(
-            NSMenuItem::alloc(mtm),
-            &NSString::from_str(title),
-            action,
-            &NSString::from_str(key),
-        )
-    };
-    if let Some(modifiers) = modifiers {
-        item.setKeyEquivalentModifierMask(modifiers);
-    }
-    item
-}
-
-fn submenu(mtm: MainThreadMarker, title: &str, menu: &NSMenu) -> Retained<NSMenuItem> {
-    let item = row(mtm, title, None, "", None);
-    menu.setTitle(&NSString::from_str(title));
-    item.setSubmenu(Some(menu));
-    item
-}
-
 #[cfg(test)]
-mod tests {
-    use super::{Command, answer};
-    use crate::state::Machine;
-
-    #[test]
-    fn settings_row_opens_settings_and_never_closes_them() {
-        let mut machine = Machine::default();
-        answer(Command::Settings, &mut machine);
-        assert!(machine.settings.open, "the first press opens Settings");
-        answer(Command::Settings, &mut machine);
-        assert!(machine.settings.open, "a second press leaves Settings open");
-    }
-}
+mod tests;

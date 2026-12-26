@@ -350,21 +350,12 @@ pub fn guard_close(ui: &egui::Ui, window: &mut Window) {
     if window.doc.project.closing {
         return;
     }
-    // The question holds the window open for as long as it stands: every close asked for
-    // under it is cancelled again, not only the first.
-    let waiting = window.doc.project.asking.is_some() || window.doc.project.saving.is_some();
     if ui.ctx().input(|input| input.viewport().close_requested()) {
-        let writing = window.doc.project.writing.is_some();
-        if !writing && !waiting && !is_dirty(window) {
+        if !hold_open(window) {
             return;
         }
         ui.ctx()
             .send_viewport_cmd(egui::ViewportCommand::CancelClose);
-        // A file half written is no file: the window closes once it is on disk.
-        match window.doc.project.writing.as_mut() {
-            Some(writing) => writing.then = Some(Asking::Close),
-            None => _ = window.doc.project.asking.get_or_insert(Asking::Close),
-        }
     }
     if let Some(asking) = window.doc.project.saving.take() {
         save_open_then(window, Some(asking));
@@ -404,6 +395,26 @@ pub fn guard_close(ui: &egui::Ui, window: &mut Window) {
     if let Some(asking) = answered {
         go_on(ui.ctx(), window, asking);
     }
+}
+
+/// Whether work nobody has written down holds the window open, which then asks what to do
+/// about it, or closes by itself once the file being written is on disk.
+pub fn hold_open(window: &mut Window) -> bool {
+    if window.doc.project.closing {
+        return false;
+    }
+    // The question holds the window open for as long as it stands: every close asked for
+    // under it is cancelled again, not only the first.
+    let waiting = window.doc.project.asking.is_some() || window.doc.project.saving.is_some();
+    if window.doc.project.writing.is_none() && !waiting && !is_dirty(window) {
+        return false;
+    }
+    // A file half written is no file: the window closes once it is on disk.
+    match window.doc.project.writing.as_mut() {
+        Some(writing) => writing.then = Some(Asking::Close),
+        None => _ = window.doc.project.asking.get_or_insert(Asking::Close),
+    }
+    true
 }
 
 /// Does what the plate was held back from: closes the window, empties it, or opens a

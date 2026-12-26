@@ -2,7 +2,7 @@
 //! panel the view is zoomed into (ADR 0023).
 
 use anyhow::{Result, bail};
-use core_analysis::{Measured, erase, island_runs};
+use core_analysis::{Measured, erase, island_runs, starts_in_mid_air};
 use core_raster::{
     LayerMask, LayerRuns, RasterSettings, Rasterizer, ScanlineRasterizer, crop, downsample,
 };
@@ -172,13 +172,14 @@ impl Preview {
             let (taken_here, taken_under) = (taken(self, layer), under.map(|at| taken(self, at)));
 
             let runs = erase(&self.rasterised(layer, &seen)?, &taken_here);
-            let islands = match (under, taken_under) {
+            let unlit = || LayerRuns::builder(runs.width(), runs.height()).finish();
+            let below = match (under, taken_under) {
                 (Some(under), Some(taken_under)) => {
-                    let below = erase(&self.rasterised(under, &seen)?, &taken_under);
-                    island_runs(&runs, &below, seen.pitch)
+                    Some(erase(&self.rasterised(under, &seen)?, &taken_under))
                 }
-                _ => LayerRuns::builder(runs.width(), runs.height()).finish(),
+                _ => key.raised.then(unlit),
             };
+            let islands = below.map_or_else(unlit, |below| island_runs(&runs, &below, seen.pitch));
             self.full = Some((key, Shown { runs, islands }));
         }
         match &self.full {
@@ -217,11 +218,13 @@ impl Preview {
     }
 
     pub(super) fn key(&self, settings: &RasterSettings) -> Option<TextureKey> {
+        let gap_layers = self.plan()?.layers_under();
         Some(TextureKey {
             fingerprint: self.source.as_ref()?.fingerprint,
             layer: self.layer,
             settings: *settings,
             cleaned: self.cleaned(settings).is_some(),
+            raised: self.layer == 0 && starts_in_mid_air(self.fold.held_layers, gap_layers),
         })
     }
 
@@ -383,7 +386,7 @@ mod tests {
             match job.poll() {
                 Some(MeasureOutcome::Measured(measured)) => break measured,
                 Some(other) => panic!("two boxes measure: {other:?}"),
-                None => std::thread::yield_now(),
+                None => std::thread::sleep(std::time::Duration::from_millis(1)),
             }
         };
         let island = measured

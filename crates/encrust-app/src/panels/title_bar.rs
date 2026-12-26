@@ -80,7 +80,9 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
                 ui.spacing_mut().item_spacing.x = 0.0;
                 #[cfg(target_os = "macos")]
                 ui.add_space(crate::traffic_lights::ROOM);
-                menu(ui, window);
+                if crate::panels::menu_bar::is_drawn() {
+                    menu(ui, window);
+                }
             },
         )
         .response
@@ -121,7 +123,7 @@ fn window_buttons(_ui: &mut egui::Ui) {}
 /// The source this page runs, at the tag it was built from, as the AGPL asks of a program
 /// served over a network.
 #[cfg(target_arch = "wasm32")]
-const SOURCE: &str = concat!(
+pub(super) const SOURCE: &str = concat!(
     env!("CARGO_PKG_REPOSITORY"),
     "/tree/v",
     env!("CARGO_PKG_VERSION")

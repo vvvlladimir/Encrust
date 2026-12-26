@@ -100,7 +100,7 @@ pub(super) fn cut(mut app: SlicerApp) -> SlicerApp {
     for _ in 0..2 {
         app.refresh_preview();
         while app.machine.preview.poll(&mut app.machine.status) {
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
     }
     app

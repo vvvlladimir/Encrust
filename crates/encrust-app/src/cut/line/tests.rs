@@ -21,7 +21,7 @@ fn knife_across(line: &mut DrawnLine, object: &SceneObject) {
 fn finish(tool: &mut CutTool, scene: &mut Scene) -> Status {
     let mut status = Status::default();
     while tool.poll(scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     status
 }
