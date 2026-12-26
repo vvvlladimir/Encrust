@@ -232,7 +232,12 @@ impl Staging {
             (groups.iter().filter_map(|group| group.link.as_ref())).any(|link| link.id == **named)
         });
         if linked.is_none() {
-            self.hold_profile(id, plan.placing());
+            let profile = plan.placing();
+            if let Some((_, key)) = &mut self.kept {
+                *key = key.then(format!("raft {}", id.0).as_bytes());
+            }
+            self.document.stand_on_raft_of(id, &profile);
+            self.hold_profile(id, profile);
         }
         linked.map(str::to_owned)
     }
