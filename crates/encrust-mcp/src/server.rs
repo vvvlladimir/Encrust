@@ -225,7 +225,7 @@ impl Server {
             }
             Ok(poses::turned(recipe, pose))
         });
-        Ok(answer(edited.await))
+        Ok(answer(Box::pin(edited).await))
     }
 
     /// The search's best ways to stand each object, each drawn with what it prints, `top_contacts`
@@ -254,7 +254,7 @@ impl Server {
             let report = self.jobs.report(latest).ok();
             points::ask_by_object(recipe, set.hollow, report.as_ref(), Recipe::ask_hollow)
         });
-        Ok(answer(edited.await))
+        Ok(answer(Box::pin(edited).await))
     }
 
     /// Sets the holes that let resin out of the cavity, and checks what stays trapped; `render`
@@ -269,7 +269,7 @@ impl Server {
             let report = self.jobs.report(latest).ok();
             points::ask_by_object(recipe, set.drains, report.as_ref(), Recipe::ask_drains)
         });
-        Ok(answer(edited.await))
+        Ok(answer(Box::pin(edited).await))
     }
 
     /// Sets the supports the model stands on, `cavity` for a hollow one, and checks what is left
@@ -284,7 +284,7 @@ impl Server {
             let report = self.jobs.report(latest).ok();
             points::ask_by_object(recipe, set.supports, report.as_ref(), Recipe::ask_supports)
         });
-        Ok(answer(edited.await))
+        Ok(answer(Box::pin(edited).await))
     }
 
     /// Moves the job to the printer and resin the user names, and checks it there; ask the

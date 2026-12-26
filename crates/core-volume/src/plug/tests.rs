@@ -548,6 +548,21 @@ fn a_tapered_plug_narrows_with_the_hole_as_it_is_cut_through_the_wall() {
 }
 
 #[test]
+fn a_plug_is_no_longer_than_its_drain_where_a_stretch_leaves_the_wall_thinner_along_it() {
+    // A 2 mm wall under a 7.5 times stretch: the drain is 0.67 deep in the model's own space.
+    let drain = DrainHole {
+        depth_mm: 0.67,
+        ..hole_in_the_top()
+    };
+    let plug = the_plug(drain, Some(2.0), 0.1);
+    let end = plug.aabb().expect("the plug has a body").mins.z;
+    assert!(
+        (end - 9.33).abs() < 1e-4,
+        "the plug ends with its hole, 0.67 under the top at 10, got {end}"
+    );
+}
+
+#[test]
 fn plugs_are_laid_in_a_row_on_the_plate_past_their_model() {
     let plug = the_plug(hole_in_the_top(), Some(2.0), 0.1);
     let beside = Aabb::new(Vec3::ZERO, Vec3::new(20.0, 20.0, 10.0));

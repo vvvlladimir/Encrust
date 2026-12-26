@@ -41,7 +41,7 @@ fn in_repair(mesh: Mesh, camera: OrbitCamera, then: impl FnOnce(&mut Window)) {
     doc.scene.select(Some(id));
     doc.repairs.found.place(&doc.scene, &[id]);
     while doc.repairs.found.poll(&doc.scene) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let (mut mode, mut tool) = (Mode::default(), Tool::Repair);
     let (mut view, mut tools, mut machine) = (

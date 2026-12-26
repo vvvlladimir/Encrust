@@ -1319,6 +1319,16 @@ app-menu-hide = Hide Encrust
 app-menu-hide-others = Hide Others
 app-menu-show-all = Show All
 app-menu-quit = Quit Encrust
+app-menu-full-screen = Enter Full Screen
+app-menu-window = Window
+app-menu-minimise = Minimize
+app-menu-zoom = Zoom
+app-menu-bring-all-to-front = Bring All to Front
+app-menu-help = Help
+# Opens the list of what Encrust can do, a page in the browser.
+app-menu-encrust-help = Encrust Help
+# Opens the sheet named by report-title.
+app-menu-report = Report a problem…
 
 ## panels/title_bar.rs
 

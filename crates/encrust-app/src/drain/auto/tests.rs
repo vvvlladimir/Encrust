@@ -143,7 +143,7 @@ fn a_search_run_through_drains_the_cube_and_says_the_plate_is_checked() {
 
     tool.start_auto(&scene, 0.5).expect("a model to search");
     while tool.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert_eq!(
         scene.objects()[0].hollow.drains().len(),
@@ -176,7 +176,7 @@ fn a_search_on_named_models_ignores_what_is_picked() {
         match job.poll() {
             Some(DrainsOutcome::Found(found)) => break found,
             Some(other) => panic!("the search ended {other:?}"),
-            None => std::thread::yield_now(),
+            None => std::thread::sleep(std::time::Duration::from_millis(1)),
         }
     };
     tool.land_found(&mut scene, found, true);
@@ -200,7 +200,7 @@ fn a_mirrored_cube_is_drained_through_its_own_walls() {
     let mut status = Status::default();
     tool.start_auto(&scene, 0.5).expect("a model to search");
     while tool.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     let object = &scene.objects()[0];

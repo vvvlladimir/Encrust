@@ -381,7 +381,7 @@ fn edits_left_when_the_user_moves_the_model_under_a_running_hollow_are_refused()
             object.transform.translation.x += 5.0;
             moved = true;
         }
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let reply = server.join().expect("the server's thread ends");
     bench.run_to_end();
@@ -423,7 +423,7 @@ fn a_model_the_user_hides_under_a_running_hollow_stays_hidden_when_a_later_edit_
             object.visible = false;
             hidden = true;
         }
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let reply = server.join().expect("the server's thread ends");
     bench.run_to_end();

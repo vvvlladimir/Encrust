@@ -1,13 +1,12 @@
-//! The File menu's export rows: the models as a 3MF or STL for another program (ADR 0484).
+//! The File menu's export items: the models as a 3MF or STL for another program (ADR 0484).
 
-use super::clicked;
+use super::{Entry, Item};
 use crate::i18n::tr;
 use crate::panels::Window;
-use crate::ui::MenuRow;
 
-/// Export models, and Export without supports where a model has any. Off, the first row says
+/// Export models, and Export without supports where a model has any. Off, the first item says
 /// what stands in the way.
-pub(super) fn export_items(ui: &mut egui::Ui, window: &mut Window) {
+pub(super) fn export_items(window: &Window) -> Vec<Entry> {
     let blocker = blocker(window);
     let supported = window.doc.scene.targets().any(|object| {
         object
@@ -15,14 +14,18 @@ pub(super) fn export_items(ui: &mut egui::Ui, window: &mut Window) {
             .meshes()
             .is_some_and(|trees| !trees.is_empty())
     });
-    let label = tr!("menu-export-models");
-    if clicked(ui, &MenuRow::new(None, &label).unless(blocker.as_deref())) {
+    let free = blocker.is_none();
+    let models = Item::new(None, tr!("menu-export-models"), |_, window| {
         crate::export::export(window, true);
+    });
+    let mut entries = vec![models.unless(blocker).into()];
+    if supported {
+        let bare = Item::new(None, tr!("menu-export-without-supports"), |_, window| {
+            crate::export::export(window, false);
+        });
+        entries.push(bare.enabled(free).into());
     }
-    let bare = tr!("menu-export-without-supports");
-    if supported && clicked(ui, &MenuRow::new(None, &bare).enabled(blocker.is_none())) {
-        crate::export::export(window, false);
-    }
+    entries
 }
 
 /// Why the models cannot be exported now, if they cannot.

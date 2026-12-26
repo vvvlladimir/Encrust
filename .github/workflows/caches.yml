@@ -1,26 +1,45 @@
 name: Caches
 
-# A pull request's caches are read by its own runs alone, so once it is closed they only crowd
-# main's out of the repository's 10 GB. See ADR-0508.
+# A repository holds 10 GB of caches, and what nobody will read again crowds main's out: those of a
+# closed pull request, which its own runs alone could read, and those of main under a lockfile
+# or a toolchain it has moved on from. See ADR-0508 and ADR-0523.
 
 on:
-  pull_request:
+  # Not `pull_request`: a fork's token there may not delete. Nothing of the branch is checked out.
+  pull_request_target:
     types: [closed]
+  # Before the nightly CI, which saves its caches anew.
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
 
 permissions: {}
 
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
 jobs:
-  drop:
-    # A fork's token may not delete, and what it saved is evicted in a week.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+  closed:
+    if: github.event_name == 'pull_request_target'
     runs-on: ubuntu-latest
     permissions:
       actions: write
     steps:
       - env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           REF: refs/pull/${{ github.event.pull_request.number }}/merge
         run: |
           gh cache list --ref "$REF" --limit 100 --json id --jq '.[].id' |
           while read -r id; do gh cache delete "$id"; done
+
+  # A key ends in two hashes, of the toolchain and of the lockfile; the newest pair is the one in use.
+  superseded:
+    if: github.event_name != 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: |
+          gh cache list --ref refs/heads/main --key v0-rust- --limit 100 --json id,key,createdAt --jq '
+            group_by(.key | sub("(-[0-9a-f]{8}){2}$"; ""))[] | sort_by(.createdAt) | .[:-1][] | "\(.id) \(.key)"' |
+          while read -r id key; do echo "$key"; gh cache delete "$id"; done

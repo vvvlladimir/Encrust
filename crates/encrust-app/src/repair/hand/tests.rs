@@ -23,7 +23,7 @@ fn open_box() -> Mesh {
 fn settle(hand: &mut Hand, scene: &mut Scene) -> Status {
     let mut status = Status::default();
     while hand.poll(scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     status
 }

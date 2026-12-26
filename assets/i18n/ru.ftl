@@ -1339,6 +1339,16 @@ app-menu-hide = Скрыть Encrust
 app-menu-hide-others = Скрыть остальные
 app-menu-show-all = Показать все
 app-menu-quit = Выйти из Encrust
+app-menu-full-screen = Перейти в полноэкранный режим
+app-menu-window = Окно
+app-menu-minimise = Убрать в Dock
+app-menu-zoom = Изменить масштаб
+app-menu-bring-all-to-front = Все окна — на передний план
+app-menu-help = Справка
+# Opens the list of what Encrust can do, a page in the browser.
+app-menu-encrust-help = Справка Encrust
+# Opens the sheet named by report-title.
+app-menu-report = Сообщить о проблеме…
 
 ## panels/title_bar.rs
 

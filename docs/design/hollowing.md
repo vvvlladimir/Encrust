@@ -271,9 +271,9 @@ Holes and channels live in the model's own space beside the blockers, and are cu
 own rather than by the hollow run: `drill` meshes the bodies and whoever is about to slice
 or draw the model appends them (ADR 0075). A cut needs no cavity, so a click opens a hole
 the same frame, and the shell does not go stale behind it. A hole placed on the plate is
-measured there: both its diameter and its depth come back through the model's scale.
-`hole_at` puts one on the surface nearest a point, which is how the CLI places a hole
-without a cursor.
+measured there: its width comes back through the least scale, its depth along its axis, and
+the wall under its face. `hole_at` puts one on the surface nearest a point, which is how the
+CLI places a hole without a cursor.
 
 A hole's own volume is not taken off the resin saving: it is a cone through a wall, and the
 number it would move is smaller than the cavity's own rounding.
@@ -322,8 +322,8 @@ measures a point off the nearest side, and stops a leg at the mitre planes it sh
 A plug is what a hole took out of the wall as it is cut, after `pierce` (ADR 0321): the
 model cut down to the hole's body, a convex frustum whose outline is moved in by the gap —
 by `gap / cos(π/n)` at a corner, so every side clears by the gap — and as long as the wall
-where the model is hollow, as deep as the hole otherwise or where it is walled, and none for a
-hole in the supports. A taper the gap closes first ends
+where the model is hollow but no longer than the hole, as deep as the hole otherwise or where
+it is walled, and none for a hole in the supports. A taper the gap closes first ends
 the body where its radius is `THINNEST_MM`, and a mouth it closes leaves that hole an empty
 plug, counted in `Plugs::closed`, without failing the others. The model round the holes, its
 shells unioned, is intersected with each body through `core-csg`, so its inner end

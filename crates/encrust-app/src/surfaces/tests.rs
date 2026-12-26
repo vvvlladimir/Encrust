@@ -33,7 +33,7 @@ fn hollow_block() -> (Scene, ObjectId) {
 fn settle(surfaces: &mut SupportSurfaces, scene: &mut Scene) {
     surfaces.start(scene);
     while surfaces.poll(scene, &mut Status::Idle) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 
@@ -140,7 +140,7 @@ fn a_surface_that_failed_to_build_is_reported_and_not_built_again() {
     });
     let mut status = Status::Idle;
     while surfaces.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(status.is_error(), "the failure is told: {status:?}");
 

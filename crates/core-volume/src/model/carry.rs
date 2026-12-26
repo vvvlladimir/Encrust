@@ -11,7 +11,7 @@ struct Carry {
     linear: Mat3,
     /// The inverse of `linear`, `None` for a carry scaled flat.
     back: Option<Mat3>,
-    /// Sizes were divided by the least scale on the way in (`blocker_at`, `drain_at`).
+    /// Widths were divided by the least scale on the way in (`blocker_at`, `drain_at`).
     least: Scalar,
 }
 
@@ -34,14 +34,13 @@ impl Carry {
     /// `hole` carried onto `mesh`, lifted off it again unless its lift is its supports'.
     fn drain(&self, hole: &DrainHole, (mesh, bvh): (&Mesh, &Bvh)) -> DrainHole {
         let at = self.matrix.transform_point3(hole.at);
-        let axis = (self.linear * hole.axis)
-            .try_normalize()
-            .unwrap_or(hole.axis);
+        let along = self.linear * hole.axis.normalize_or_zero();
+        let axis = along.try_normalize().unwrap_or(hole.axis);
         let diameter_mm = hole.diameter_mm * self.least;
-        let depth_mm = hole.depth_mm * self.least;
+        let depth_mm = hole.depth_mm * along.length();
         // A support hole's lift was measured on the supports, which `mesh` is not.
         let lift_mm = match hole.kind {
-            HoleKind::Support => hole.lift_mm * self.least,
+            HoleKind::Support => hole.lift_mm * along.length(),
             _ => lift_for(mesh, bvh, at, axis, diameter_mm, depth_mm),
         };
         DrainHole {
