@@ -34,12 +34,12 @@ whoever translates.
 
 ## Pontuação e tipografia
 
-- Aspas «“ ”»: nomes de botões e campos no texto («Gerar suportes») e nomes substituídos
-  quando sem aspas a concordância quebra («Excluir “{ $name }”?»).
+- Aspas curvas “ ”: nomes de botões e campos no texto (Ative “Remover”), escritos como no
+  rótulo, e nomes substituídos quando sem aspas a concordância quebra (Excluir “{ $name }”?).
 - Reticências: um caractere «…», sem espaço antes.
 - Travessão «—» com espaços; intervalo «0,3–1» com meia-risca sem espaços.
-- Número e unidade separados por espaço: `{ $value } mm`. Grau e `{ $value }%` colados,
-  como no inglês.
+- Número e unidade separados por espaço inseparável (U+00A0): `{ $value } mm`.
+  Grau e `{ $value }%` colados, como no inglês.
 - Vírgula decimal só na prosa; números do programa chegam com ponto (`../i18n.md`).
 
 ## Substituições e números

@@ -31,7 +31,7 @@ impl Language {
     pub fn native_name(self) -> &'static str {
         match self {
             Self::English => "English",
-            Self::Portuguese => "Português",
+            Self::Portuguese => "Português (Brasil)",
             Self::Russian => "Русский",
         }
     }
