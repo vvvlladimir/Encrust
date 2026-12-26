@@ -366,7 +366,7 @@ fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
     let flags = &job.profile;
     let (printer_named, resin_named) = manifest.machine_of(plate);
     let number = plate + 1;
-    let (printer, printer_id) = match (&flags.profile, flags.printer_id()) {
+    let (printer, printer_id) = match (&flags.profile, flags.printer.as_deref()) {
         (Some(path), _) => {
             let printer = PrinterProfile::load(path)
                 .with_context(|| format!("cannot load {}", path.display()))?;
@@ -376,10 +376,15 @@ fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
             let why = format!("--printer {id} is not among your printers");
             (printer_of(id, &why)?, Some(id.to_owned()))
         }
-        (None, None) if flags.shapes_only => match had(printer_named, number, printer_of) {
-            Some(printer) => (printer, printer_named.map(str::to_owned)),
-            None => (printer_of(STANDARD_PRINTER, "the standard printer")?, None),
-        },
+        (None, None) if flags.shapes_only || flags.standard_machine => {
+            match had(printer_named, number, printer_of) {
+                Some(printer) => (printer, printer_named.map(str::to_owned)),
+                None => {
+                    let id = flags.standard_machine.then(|| STANDARD_PRINTER.to_owned());
+                    (printer_of(STANDARD_PRINTER, "the standard printer")?, id)
+                }
+            }
+        }
         (None, None) => {
             let id = printer_named.with_context(|| {
                 format!("plate {number} of the project names no printer: pick one with --printer")
@@ -394,8 +399,9 @@ fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
         (Some(path), _) => MaterialProfile::load(path)
             .with_context(|| format!("cannot load {}", path.display()))?,
         (None, Some(id)) => resin_of(id, &format!("--resin {id} is not among your resins"))?,
-        (None, None) if flags.standard_machine => MaterialProfile::default(),
-        (None, None) if flags.shapes_only => had(resin_named, number, resin_of).unwrap_or_default(),
+        (None, None) if flags.shapes_only || flags.standard_machine => {
+            had(resin_named, number, resin_of).unwrap_or_default()
+        }
         (None, None) => {
             let id = resin_named.with_context(|| {
                 format!("plate {number} of the project names no resin: pick one with --resin")
@@ -419,7 +425,7 @@ fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
 }
 
 /// What `read` makes of the profile plate `number` names, `None` where it names none or, said
-/// aloud, one the user has not: a run that shapes the plate alone goes on without it.
+/// aloud, one the user has not: a run that shapes or checks the plate goes on without it.
 fn had<T>(
     named: Option<&str>,
     number: u32,
