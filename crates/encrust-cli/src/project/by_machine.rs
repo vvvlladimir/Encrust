@@ -9,6 +9,7 @@ use core_engine::project::{PlateEntry, Project, insert};
 use super::{laid_of, open_until};
 use crate::args::JobArgs;
 use crate::exit::Stop;
+use crate::pipeline::Watch;
 use crate::stage::CutReports;
 
 /// A cut of `--edits` left plain, said before any plate is written.
@@ -19,7 +20,7 @@ const UNJOINED: &str = "the joint of a cut in --edits does not fit: the halves a
 pub fn every_plate(
     inputs: &[PathBuf],
     (job, arrange): (&JobArgs, bool),
-    stop: &Stop,
+    watch: &Watch,
 ) -> Result<Project> {
     if inputs.is_empty()
         || !inputs
@@ -34,12 +35,12 @@ pub fn every_plate(
         bail!("--all-plates takes the plates as saved; shape one with --plate N first");
     }
     let project = match several {
-        true => laid_by_machine(inputs, (job, arrange), stop)?,
-        false => open_until(&inputs[0], stop)?,
+        true => laid_by_machine(inputs, (job, arrange), watch.stop)?,
+        false => open_until(&inputs[0], watch.stop)?,
     };
     let opened = super::updated((project, None), job)?;
     let mut cuts = CutReports::default();
-    let (project, _) = job.edits.applied(opened, &mut cuts, stop)?;
+    let (project, _) = job.edits.applied(opened, &mut cuts, watch)?;
     if cuts.any_missing() {
         if job.strict {
             bail!("{UNJOINED}");

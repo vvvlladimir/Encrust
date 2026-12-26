@@ -8,6 +8,7 @@ use crate::args::JobArgs;
 use crate::batch::{ModelReport, PlateReport};
 use crate::commands::GlobalArgs;
 use crate::exit::{Exit, Stop};
+use crate::outputs::{FilesRead, refuse_twice};
 use crate::pipeline::{Outcome, Watch, slice_staged};
 use crate::sliced_file::refuse_unknown_container;
 use crate::stage::Staged;
@@ -71,37 +72,33 @@ pub struct PlateArgs {
 }
 
 impl PlateArgs {
-    /// Refuses a directory, which is a batch's input and not a model.
-    pub fn check(&self) -> Result<()> {
+    /// Refuses a directory, which is a batch's input and not a model, and loops written over
+    /// what the plate is read from.
+    pub fn check(&self, job: &JobArgs) -> Result<()> {
         if let Some(dir) = self.inputs.iter().find(|path| path.is_dir()) {
             bail!(
                 "{} is a directory; `encrust batch` slices a folder of models",
                 dir.display()
             );
         }
-        Ok(())
+        (job.model.parts_loops_out.iter()).try_for_each(|loops| self.refuse_read(loops))
     }
 
-    /// Refuses `output` where it is one of the files the plate is read from: what a run makes
-    /// of a model never takes the model's place.
-    pub fn refuse_writing_over(&self, output: &Path) -> Result<()> {
-        let Ok(output_file) = output.canonicalize() else {
-            return Ok(());
-        };
+    /// Refuses `output` where it is one of the files the plate is read from, a project, or the
+    /// file `job` writes its loops to: what a run makes of a model never takes the model's place.
+    pub fn refuse_writing_over(&self, output: &Path, job: &JobArgs) -> Result<()> {
+        refuse_twice(output, job.model.parts_loops_out.as_ref())?;
+        self.refuse_read(output)
+    }
+
+    fn refuse_read(&self, output: &Path) -> Result<()> {
         let mut read = self.inputs.clone();
         for file in &self.inputs {
             if stage::describes_a_plate(file) && !stage::describes_a_project(file) {
                 read.extend(plate_file::model_paths(file)?);
             }
         }
-        let is_output = |path: &PathBuf| path.canonicalize().is_ok_and(|path| path == output_file);
-        if read.iter().any(is_output) {
-            bail!(
-                "{} is a file the plate is read from; write under another name",
-                output.display()
-            );
-        }
-        Ok(())
+        FilesRead::of(&read).refuse_output(output)
     }
 
     /// Whether this is one model alone, whose report keeps the shape a batch gives each.
@@ -113,12 +110,15 @@ impl PlateArgs {
 impl SliceCommand {
     pub fn run(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         self.job.profile.refuse_standard_machine()?;
-        self.plate.check()?;
+        self.plate.check(&self.job)?;
         if let Some(output) = &self.output {
             refuse_unknown_container(output)?;
         }
         if self.all_plates {
             return self.run_every_plate(global, stop);
+        }
+        if let Some(output) = &self.output {
+            self.plate.refuse_writing_over(output, &self.job)?;
         }
         let (report, clean) = self.slice_inputs(global, stop)?;
         if let Some(report) = report {
@@ -130,8 +130,9 @@ impl SliceCommand {
     /// Each plate holding a model into its own file, one JSON document over them all.
     fn run_every_plate(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         let path = &self.plate.inputs[0];
+        let watch = global.watch(stop);
         let project =
-            project::every_plate(&self.plate.inputs, (&self.job, self.plate.arrange), stop)?;
+            project::every_plate(&self.plate.inputs, (&self.job, self.plate.arrange), &watch)?;
         let mut plates = project::printable_plates(&project.manifest);
         plates.retain(|(plate, _)| !self.skip_plates.contains(&(plate + 1)));
         if plates.is_empty() {
@@ -141,9 +142,13 @@ impl SliceCommand {
         let mut clean = true;
         let files = self.plate_files(&project.manifest, &plates)?;
         let output = self.output.clone().unwrap_or_else(|| PathBuf::from(OUT));
+        let outputs = core_engine::plate_outputs(&output, &files);
+        for (_, output) in &outputs {
+            self.plate.refuse_writing_over(output, &self.job)?;
+        }
         let to = self.destinations(&project.manifest, &plates)?;
         let mut unsent = Vec::new();
-        for (plate, output) in core_engine::plate_outputs(&output, &files) {
+        for (plate, output) in outputs {
             stop.check()?;
             if global.talks() {
                 println!("Plate {} into {}", plate + 1, output.display());
@@ -158,6 +163,9 @@ impl SliceCommand {
                 }
             }
             reports.extend(report);
+        }
+        if unsent.is_empty() {
+            watch.held.settle(self.job.strict && !clean)?;
         }
         if global.json {
             json::print(&serde_json::json!({ "plates": reports }))?;
@@ -244,10 +252,12 @@ impl SliceCommand {
         let plate = &self.plate;
         let mut staged =
             stage::stage(&plate.inputs, plate.arrange, plate.plate, &self.job, &watch)?;
-        match output {
-            Some(output) => self.finish(&mut staged, &output, global, &watch, started),
-            None => self.saved(&mut staged, global, started),
-        }
+        let Some(output) = output else {
+            let (report, clean) = self.saved(&mut staged, global, started)?;
+            watch.held.settle(self.job.strict && !clean)?;
+            return Ok((report, clean));
+        };
+        self.finish(&mut staged, &output, global, &watch, started)
     }
 
     /// Where the final plate goes: `-o`, else `out`, or nowhere for a recipe that saves it.

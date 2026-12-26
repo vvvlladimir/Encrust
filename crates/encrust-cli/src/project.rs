@@ -204,8 +204,8 @@ pub(crate) fn stage_checked(
     }
     let owners: Vec<usize> = (0..staged.models.len()).collect();
     crate::spent::timed("stage:meeting", || {
-        meeting::mark(&mut staged.parts, &staged.models, &owners, watch.talk);
-    });
+        meeting::mark(&mut staged.parts, &staged.models, &owners, watch)
+    })?;
     Ok(staged)
 }
 

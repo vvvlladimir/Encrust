@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use std::collections::BTreeMap;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -49,20 +49,20 @@ pub struct EstimateCommand {
 
 impl EstimateCommand {
     pub fn run(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
-        self.plate.check()?;
+        self.plate.check(&self.job)?;
         if self.all_plates {
             return self.run_every_plate(global, stop);
         }
-        if let Some(path) = &self.recipe_out {
-            self.plate.refuse_writing_over(path)?;
-            write_recipe(&self.job, path)?;
-        }
-        let started = Instant::now();
-        crate::spent::take();
         let watch = Watch {
             writes: false,
             ..global.watch(stop)
         };
+        if let Some(path) = &self.recipe_out {
+            self.plate.refuse_writing_over(path, &self.job)?;
+            hold_recipe(&self.job, path, &watch)?;
+        }
+        let started = Instant::now();
+        crate::spent::take();
         let mut staged = stage::stage(
             &self.plate.inputs,
             self.plate.arrange,
@@ -71,13 +71,13 @@ impl EstimateCommand {
             &watch,
         )?;
         if self.stage_only {
-            // With the project written the run is done: a stop would say it was left alone.
-            if self.job.edits.project_out.is_none() {
-                stop.check()?;
-            }
-            return Self::staged_only(&staged, (started, self.job.strict), global);
+            return Self::staged_only(&staged, (started, self.job.strict), global, &watch);
         }
         let estimate = estimate::estimate(&mut staged, &self.job.raster, self.quick_check, &watch)?;
+        let clean = staged.parts.iter().all(crate::stage::Part::is_clean) && estimate.is_clean();
+        let refused = self.job.strict && !clean;
+        watch.stop.check()?;
+        watch.held.settle(refused)?;
         let mut report = EstimateReport::of(
             &self.plate.inputs,
             &staged.parts,
@@ -103,8 +103,7 @@ impl EstimateCommand {
                 println!("Against {name}: {judged}");
             }
         }
-        let clean = staged.parts.iter().all(crate::stage::Part::is_clean) && estimate.is_clean();
-        Ok(if self.job.strict && !clean {
+        Ok(if refused {
             Exit::Unclean
         } else {
             Exit::Success
@@ -118,8 +117,12 @@ impl EstimateCommand {
         staged: &stage::Staged,
         (started, strict): (Instant, bool),
         global: &GlobalArgs,
+        watch: &Watch,
     ) -> Result<Exit> {
         let clean = staged.parts.iter().all(crate::stage::Part::is_clean);
+        let refused = strict && !clean;
+        watch.stop.check()?;
+        watch.held.settle(refused)?;
         let report = StagedReport {
             status: crate::batch::status_of(clean),
             seconds: started.elapsed().as_secs_f64(),
@@ -133,7 +136,7 @@ impl EstimateCommand {
         if global.json {
             json::print(&report)?;
         }
-        Ok(if strict && !clean {
+        Ok(if refused {
             Exit::Unclean
         } else {
             Exit::Success
@@ -159,8 +162,8 @@ struct Compared<'a> {
     compared: BTreeMap<String, Value>,
 }
 
-/// The recipe `job` takes a model through, its flags folded in, written to `path`.
-fn write_recipe(job: &JobArgs, path: &Path) -> Result<()> {
+/// The recipe `job` takes a model through, its flags folded in, held for `path`.
+fn hold_recipe(job: &JobArgs, path: &Path, watch: &Watch) -> Result<()> {
     let asked = crate::recipe::Asked::of(job)?;
     let shaping = stage::Shaping::of(job)?;
     if shaping.supports.is_some() && shaping.supports_id.is_none() {
@@ -170,6 +173,5 @@ fn write_recipe(job: &JobArgs, path: &Path) -> Result<()> {
         );
     }
     let recipe = crate::recipe::folded(asked.as_ref().map(|asked| &asked.plan), &shaping);
-    core_pipeline::replace_with(path, recipe.to_toml())
-        .with_context(|| format!("cannot write the recipe to {}", path.display()))
+    watch.held.hold_text(path, &recipe.to_toml())
 }

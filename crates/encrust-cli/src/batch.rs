@@ -10,6 +10,7 @@ use rayon::prelude::*;
 
 use crate::args::JobArgs;
 use crate::exit::{Stop, is_cancelled};
+use crate::outputs::{FilesRead, refuse_twice};
 use crate::pipeline::{self, Watch};
 use crate::profiles::Chosen;
 use crate::progress::bar;
@@ -41,6 +42,17 @@ pub fn run(batch: &Batch, chosen: &Chosen, watch: &Watch) -> Result<Summary> {
     }
     let outputs = outputs_for(&models, batch, chosen)?;
     let out_dir = batch.output;
+    let path = out_dir.join("batch.json");
+    let read = FilesRead::of(&models);
+    let loops = batch.job.model.parts_loops_out.as_ref();
+    for output in (outputs.iter())
+        .flat_map(|named| [&named.file, &named.report])
+        .chain([&path])
+    {
+        refuse_twice(output, loops)?;
+        read.refuse_output(output)?;
+    }
+    loops.map_or(Ok(()), |loops| read.refuse_output(loops))?;
     std::fs::create_dir_all(out_dir)
         .with_context(|| format!("cannot make the output directory {}", out_dir.display()))?;
 
@@ -87,7 +99,6 @@ pub fn run(batch: &Batch, chosen: &Chosen, watch: &Watch) -> Result<Summary> {
     }
 
     let summary = Summary::of(batch.input, out_dir, reports);
-    let path = out_dir.join("batch.json");
     report::write(&path, &summary)
         .with_context(|| format!("cannot write the batch report {}", path.display()))?;
     if watch.talk {

@@ -1,6 +1,7 @@
 //! `--edits` carried out through `core-document`'s apply, on a project or on models after their
 //! flags, and `--project-out` writing the plate they leave (ADR 0456, 0458).
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -8,16 +9,18 @@ use anyhow::{Context, Result, bail};
 use clap::builder::{PathBufValueParser, TypedValueParser};
 use core_document::{Document, ImportedModel, apply};
 use core_edit::Edit;
-use core_engine::project::{EXTENSION, Project, ProjectError, Summary, save_until};
+use core_engine::project::{EXTENSION, Project, ProjectError, Summary, save_aside};
 use core_geometry::{Mesh, Orientation, diagnose};
+use core_pipeline::written_through;
 use core_volume::Cancel;
 use serde_json::Value;
 
-use crate::exit::{Cancelled, Stop};
+use crate::exit::Cancelled;
 use crate::numbers::check_finite;
+use crate::pipeline::Watch;
 use crate::report::ImportReport;
 use crate::stage::{CutReports, Seed};
-use crate::steps::{Edited, edit_bytes};
+use crate::steps::{Edited, Key, Steps, edit_bytes};
 
 /// The edits a run makes to a project's plate, and where the plate they leave is written.
 #[derive(Debug, Clone, Default, clap::Args)]
@@ -51,14 +54,15 @@ impl EditArgs {
         }
     }
 
-    /// `project` with `--edits` carried out on it, written to `--project-out` where asked; what
-    /// each cut came to is noted in `cuts`. Nothing is written once `stop` is asked.
+    /// `project` with `--edits` carried out on it, held for `--project-out` where asked; what
+    /// each cut came to is noted in `cuts`.
     pub(crate) fn applied(
         &self,
         (project, mut seed): (Project, Seed),
         cuts: &mut CutReports,
-        stop: &Stop,
+        watch: &Watch,
     ) -> Result<(Project, Seed)> {
+        let stop = watch.stop;
         let asked = || stop.requested();
         let mut document = Document::from_project(project);
         document.keep_poses_in(crate::kept_poses::folder());
@@ -90,14 +94,11 @@ impl EditArgs {
             seed = next;
             Ok(())
         })?;
-        let written = self.project_out.as_ref().zip(seed.as_ref());
-        let kept = written.map(|_| document.clone());
+        let kept = (self.project_out.as_ref().and(seed.as_ref()))
+            .map(|(steps, key)| (Arc::clone(steps), *key, document.clone()));
         let project = document.into_project();
         if let Some(path) = &self.project_out {
-            write_project(path, &project, stop)?;
-        }
-        if let (Some((path, (steps, key))), Some(document)) = (written, kept) {
-            steps.wrote(path, *key, document);
+            hold_project(path, &project, kept, watch)?;
         }
         Ok((project, seed))
     }
@@ -139,16 +140,18 @@ pub(crate) fn imported_model(path: &Path, mesh: Mesh, import: &ImportReport) -> 
     }
 }
 
-/// `path` where it names a project, so that a model typed there is not written over.
+/// `path` where it names a project and leads to no other kind of file, so that a model typed or
+/// linked there is not written over.
 fn project_file(path: PathBuf) -> Result<PathBuf, String> {
-    let named = path
-        .extension()
-        .is_some_and(|typed| typed.eq_ignore_ascii_case(EXTENSION));
-    if named {
-        Ok(path)
-    } else {
-        Err(format!("a project is written to a .{EXTENSION} file"))
+    let is_project = |typed: &OsStr| typed.eq_ignore_ascii_case(EXTENSION);
+    if !path.extension().is_some_and(is_project) {
+        return Err(format!("a project is written to a .{EXTENSION} file"));
     }
+    let written = written_through(&path);
+    if !written.extension().is_none_or(is_project) {
+        return Err(format!("it links to {}, no project", written.display()));
+    }
+    Ok(path)
 }
 
 fn read(path: &Path) -> Result<Vec<Edit>> {
@@ -189,17 +192,30 @@ pub(crate) fn each_edit(
     Ok(())
 }
 
-/// Writes `project` to `path`, as `--project-out` asks, unless `stop` is asked first.
-pub(crate) fn write_project(path: &Path, project: &Project, stop: &Stop) -> Result<()> {
-    stop.check()?;
+/// Writes `project` aside for `path`, as `--project-out` asks, unless the run is stopped first;
+/// a server's steps note the plate `kept` once the file stands there.
+pub(crate) fn hold_project(
+    path: &Path,
+    project: &Project,
+    kept: Option<(Arc<Steps>, Key, Document)>,
+    watch: &Watch,
+) -> Result<()> {
+    watch.stop.check()?;
+    let stop = watch.stop;
     let asked = || stop.requested();
     let saved = crate::spent::timed("project:write", || {
-        save_until(path, project, Cancel::when(&asked))
+        save_aside(path, project, Cancel::when(&asked))
     });
-    match saved {
-        Err(ProjectError::Cancelled) => Err(Cancelled.into()),
-        saved => saved.with_context(|| format!("cannot write the project {}", path.display())),
-    }
+    let file = match saved {
+        Err(ProjectError::Cancelled) => return Err(Cancelled.into()),
+        saved => saved.with_context(|| format!("cannot write the project {}", path.display()))?,
+    };
+    watch.held.hold(file, path, |path| {
+        if let Some((steps, key, document)) = kept {
+            steps.wrote(path, key, document);
+        }
+    });
+    Ok(())
 }
 
 /// An orient proved on the machine `--orient` proves on: a printer the shipped catalogue lists,

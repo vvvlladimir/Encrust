@@ -23,7 +23,7 @@ use super::joint::CutReports;
 use super::{Found, Laid, Part, Shaping, bounds, standing_of};
 use crate::exit::{Cancelled, Stop};
 use crate::pipeline::{OrientSummary, Watch};
-use crate::plate_edits::{imported_model, write_project};
+use crate::plate_edits::{hold_project, imported_model};
 use crate::steps::{Edited, Fingerprint, Key, Steps, edit_bytes, plate_key};
 
 /// The printer and resin a project names by catalogue id.
@@ -414,18 +414,11 @@ impl Staging {
         let entry_of: HashMap<ObjectId, usize> = self.owners.iter().copied().collect();
         let models = self.models();
         let fingerprint = self.fingerprint();
-        let written = out.zip(
-            self.kept
-                .as_ref()
-                .map(|(steps, key)| (Arc::clone(steps), *key)),
-        );
-        let document = written.as_ref().map(|_| self.document.clone());
+        let kept = (out.and(self.kept.as_ref()))
+            .map(|(steps, key)| (Arc::clone(steps), *key, self.document.clone()));
         let project = self.document.into_project();
         if let Some(path) = out {
-            write_project(path, &project, watch.stop)?;
-        }
-        if let (Some((path, (steps, key))), Some(document)) = (written, document) {
-            steps.wrote(path, key, document);
+            hold_project(path, &project, kept, watch)?;
         }
         let plate = project.manifest.active_plate;
         let on: Vec<&ObjectState> = (project.manifest.objects.iter())

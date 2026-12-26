@@ -11,6 +11,7 @@ use super::{Machine, MachineArgs};
 use crate::commands::GlobalArgs;
 use crate::estimate::hours_minutes;
 use crate::json;
+use crate::outputs::FilesRead;
 use crate::sliced_file::now_unix_s;
 
 #[derive(clap::Args, Debug)]
@@ -216,6 +217,7 @@ struct PictureReport {
 
 /// Writes the picture of the plate the printer keeps for the print under way.
 pub fn picture(args: &PictureArgs, global: &GlobalArgs) -> Result<()> {
+    FilesRead::default().refuse_output(&args.output)?;
     let wire = args.machine.wire()?;
     let state = printer_link::state(&wire)
         .with_context(|| format!("cannot ask {} what it is doing", wire.name()))?;

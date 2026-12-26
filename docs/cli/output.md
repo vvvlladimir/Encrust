@@ -72,9 +72,14 @@ A file is written beside the one it is for, as `encrust-*.part`, and takes its n
 whole: a run that fails, is stopped, or ends in code 3 under `--strict` leaves what stood
 there as it was. So is
 every other file a run writes, a model, a picture, a recipe or a profile put out by `-o`; a hard link of the old
-file keeps what it held. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files
-are; anything else in it stays. `export` and `--recipe-out` refuse a file the plate is read
-from, and `--project-out` any name but an `.encrust`. The report still names every defect
+file keeps what it held. What `--project-out`, `--recipe-out` and `--parts-loops-out` write takes
+its place last, once the whole run has ended well, or in a `batch` once its model has; none of
+them shares a file with another output. A PNG directory is replaced the same way, and only its `layer_NNNN.png` files
+are; anything else in it stays. No output takes the place of a model, a plate file or a
+sliced file its run reads, but for a `convert` into the file itself, nor of an `.encrust`, which
+only `--project-out` writes, and it writes nothing else. A link is judged by the file it leads to
+as well.
+The report still names every defect
 `--strict` found. A stack that would cure nothing, its model wholly off the plate, is refused
 with code 1 rather than written, as is one of more than 100 000 layers.
 
@@ -90,7 +95,8 @@ the model.
 On a terminal `slice` draws a bar over the layers on stderr, and `batch` one over the
 models; `--no-progress`, `--quiet` and `--json` turn it off. The first Ctrl-C stops the run
 between layers, inside the cavity a `--hollow` run is building, once a project is read, inside
-an edit of `--edits` and the writing of `--project-out` or of an `export`, between the models of a
+an edit of `--edits` and the writing of `--project-out` or of an `export`, in the
+search for models that meet, between the models of a
 batch and between the pictures of a `render`, and removes what it was writing; a second
 one exits at once. SIGTERM, as `kill`, `timeout` or a service manager sends it, does what the
 first Ctrl-C does however often it comes, and ends `printer send` at once (ADR 0524). `inspect`, `info`

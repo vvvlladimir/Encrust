@@ -269,7 +269,7 @@ pub fn stage(
                 }
             }
             let opened = on_project::named_on_plate(opened, plate_index, job)?;
-            let (project, seed) = job.edits.applied(opened, &mut told.cuts, watch.stop)?;
+            let (project, seed) = job.edits.applied(opened, &mut told.cuts, watch)?;
             let mut staged = project::stage_checked(path, (&project, &seed), plate, job, watch)?;
             told.give(&mut staged.parts);
             say_dropped(
@@ -289,7 +289,7 @@ pub fn stage(
             let laid = project::laid_together(paths, arrange.then_some(job), watch.stop)?;
             let laid = project::updated((laid, None), job)?;
             let mut cuts = CutReports::default();
-            let (project, seed) = job.edits.applied(laid, &mut cuts, watch.stop)?;
+            let (project, seed) = job.edits.applied(laid, &mut cuts, watch)?;
             let mut staged =
                 project::stage_checked(&paths[0], (&project, &seed), None, job, watch)?;
             cuts.give(&mut staged.parts);
@@ -388,9 +388,8 @@ pub fn plate_of(
         }
     };
     let machine = (job, chosen);
-    let mut staged = crate::spent::timed("stage:machine", || {
-        staged_of(laid, entries, machine, watch.talk)
-    });
+    let mut staged =
+        crate::spent::timed("stage:machine", || staged_of(laid, entries, machine, watch))?;
     staged.saved = saved;
     Ok(staged)
 }
@@ -418,8 +417,8 @@ fn staged_of(
     laid: Laid,
     entries: &[(PathBuf, Shaping)],
     machine: (&JobArgs, &Chosen),
-    talk: bool,
-) -> Staged {
+    watch: &Watch,
+) -> Result<Staged> {
     let Laid {
         mut parts,
         models,
@@ -427,12 +426,12 @@ fn staged_of(
         fingerprint,
         ..
     } = laid;
-    meeting::mark(&mut parts, &models, &owners, talk);
+    meeting::mark(&mut parts, &models, &owners, watch)?;
     let model_ids = (owners.iter())
         .filter_map(|&part| parts.get(part).and_then(|part| part.id))
         .collect();
     let (job, chosen) = machine;
-    if talk {
+    if watch.talk {
         warn_if_grey_ignored(&job.raster, chosen.printer.as_ref());
     }
     let drainage = job.slicing.check_drainage
@@ -440,11 +439,11 @@ fn staged_of(
         || entries
             .iter()
             .any(|(_, shaping)| shaping.hollow.wanted() || shaping.hollow.cutting());
-    Staged {
+    Ok(Staged {
         model_ids,
         fingerprint,
-        ..staged((parts, models), drainage, machine, talk)
-    }
+        ..staged((parts, models), drainage, machine, watch.talk)
+    })
 }
 
 /// Every entry's object taken through the recipe `asked`, the plate arranged where asked, and

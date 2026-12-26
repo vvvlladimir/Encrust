@@ -19,6 +19,7 @@ use super::{Ctx, Did, Run, Saved};
 use crate::batch::sliced_name;
 use crate::commands::printer::{machine_of, send_to};
 use crate::estimate::{Print, measure_plate};
+use crate::outputs::FilesRead;
 use crate::pipeline::{Watch, raster_window, slice_staged};
 use crate::profiles::{AUTO, plan_of};
 use crate::slice_report::SliceReport;
@@ -292,6 +293,7 @@ impl Run<'_> {
         std::fs::create_dir_all(&folder)
             .with_context(|| format!("cannot make the folder {}", folder.display()))?;
         let output = folder.join(file);
+        FilesRead::of(self.pieces.iter().map(|piece| &piece.input)).refuse_output(&output)?;
         let mut staged = self.staged();
         let (slice, raster) = slice_staged(&mut staged, &output, ctx.job, &quiet(ctx))?;
         if ctx.watch.talk {
