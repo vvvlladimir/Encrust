@@ -61,14 +61,18 @@ const PART_TINTS: [Rgb; 8] = [
 
 impl RenderCommand {
     pub fn run(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
-        self.plate.check()?;
+        self.plate.check(&self.job)?;
         let targets = self.targets()?;
+        for (_, path) in &targets {
+            self.plate.refuse_writing_over(path, &self.job)?;
+        }
         let watch = global.watch(stop);
         let plate = &self.plate;
         warn_of_unexposed(&self.job, "render draws the plate");
         let job = self.job.shaping_only();
         let staged = stage::stage(&plate.inputs, plate.arrange, plate.plate, &job, &watch)?;
         if self.job.strict && !staged.parts.iter().all(stage::Part::is_clean) {
+            watch.held.settle(true)?;
             report(global, &[])?;
             return Ok(Exit::Unclean);
         }
@@ -102,6 +106,7 @@ impl RenderCommand {
             write_png(&rendered, &path)?;
             pictures.push(Picture::of(view, path, &rendered, &markers));
         }
+        watch.held.settle(false)?;
         report(global, &pictures)?;
         Ok(Exit::Success)
     }

@@ -18,7 +18,8 @@ flag to its edit.
 3. **Apply.** Each edit through `apply` with the run's `Cancel` (Ctrl-C). An error names the
    flag it came from, as `--edits` names its index.
 4. **Slice.** `into_project`, then `project::stage` and `slice_staged` as a project input is
-   sliced; `--project-out` writes the project first. A run with no shaping flag folds no
+   sliced; `--project-out` writes the project aside first, and puts it in its
+   place once the run has ended well. A run with no shaping flag folds no
    edit, so its bytes equal a plain slice's.
 
 A recipe (`--recipe`, `--prepare`) is the same run with the fold replaced by the recipe's

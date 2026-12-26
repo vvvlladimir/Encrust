@@ -668,6 +668,19 @@ impl JobArgs {
         }
     }
 
+    /// The files the job itself is read from, which no output of its run may replace.
+    pub fn files_read(&self) -> impl Iterator<Item = &PathBuf> {
+        [
+            &self.profile.profile,
+            &self.profile.material,
+            &self.import.relief_image,
+            &self.supports.support_profile,
+            &self.edits.edits,
+        ]
+        .into_iter()
+        .flatten()
+    }
+
     /// The recipe each model is prepared by, by id or path: `--recipe`, or `prepare` for
     /// `--prepare`.
     pub fn recipe_asked(&self) -> Option<&str> {

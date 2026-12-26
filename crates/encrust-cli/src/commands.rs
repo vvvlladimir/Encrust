@@ -25,6 +25,7 @@ use anyhow::Result;
 use clap::{ArgAction, Parser, Subcommand};
 
 use crate::exit::{Exit, Stop};
+use crate::outputs::Held;
 use crate::pipeline::Watch;
 use crate::steps::Steps;
 
@@ -103,6 +104,7 @@ impl GlobalArgs {
             stop,
             writes: true,
             steps: self.steps.clone(),
+            held: Held::default(),
         }
     }
 

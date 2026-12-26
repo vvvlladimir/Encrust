@@ -11,6 +11,7 @@ mod drains;
 mod editing;
 mod export;
 mod findings;
+mod held;
 mod hollowing;
 mod import;
 mod keep_solid;

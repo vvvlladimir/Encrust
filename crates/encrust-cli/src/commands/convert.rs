@@ -10,6 +10,7 @@ use crate::args::ProfileArgs;
 use crate::commands::GlobalArgs;
 use crate::exit::{Cancelled, Exit, Stop};
 use crate::json;
+use crate::outputs::FilesRead;
 use crate::profiles::catalogue;
 use crate::progress::bar;
 use crate::sliced_file::{
@@ -54,6 +55,7 @@ impl ConvertCommand {
         let Some(format) = format_of(&self.output) else {
             bail!("{} names no sliced-file format", self.output.display());
         };
+        FilesRead::default().refuse_output(&self.output)?;
         let mut source = open_file(&self.input)?;
         let name = self
             .output

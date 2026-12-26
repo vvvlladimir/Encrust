@@ -17,6 +17,7 @@ use printer_profiles::{EdgeSmoothing, MaterialProfile, PrinterProfile};
 
 use crate::args::{ImportArgs, JobArgs, RasterArgs};
 use crate::exit::Stop;
+use crate::outputs::Held;
 use crate::png_stack::{NewStack, write_stack};
 use crate::profiles::Chosen;
 use crate::raster_report::RasterReport;
@@ -50,6 +51,8 @@ pub struct Watch<'a> {
     pub writes: bool,
     /// What a server keeps between runs, for this run to reuse and add to; none for one run.
     pub steps: Option<Arc<Steps>>,
+    /// What the run writes beside its main output, for its command to settle at the end.
+    pub held: Held,
 }
 
 impl<'a> Watch<'a> {
@@ -61,6 +64,7 @@ impl<'a> Watch<'a> {
             stop,
             writes: true,
             steps: None,
+            held: Held::default(),
         }
     }
 }
@@ -195,6 +199,7 @@ pub fn slice_staged(
             .keep()
             .with_context(|| format!("cannot write {}", output.display()))?;
     }
+    watch.held.settle(refused)?;
     if watch.talk {
         print!("{slice}");
         if let Some(raster) = &raster {
