@@ -2856,14 +2856,15 @@ repair-removed-supports =
         [one] removed { $count } support
        *[other] removed { $count } supports
     }
-# After several models were repaired together, $count supports over all of them.
+# After several models were repaired together: $mended of the $total came out sound, and $count
+# supports were removed from them in all.
 repair-several-removed-supports =
     { $count ->
-        [one] Repaired the models and removed { $count } support
-       *[other] Repaired the models and removed { $count } supports
+        [one] Repaired { $mended } of { $total } models, removed { $count } support
+       *[other] Repaired { $mended } of { $total } models, removed { $count } supports
     }
-# $said is what a change by hand did, as "Dropped 1 shell of Bust".
-repair-hand-removed-supports =
+# $said is what was done or why it was not, as "Dropped 1 shell of Bust" or "Repair cancelled".
+repair-and-removed-supports =
     { $count ->
         [one] { $said }; { $count } support was removed
        *[other] { $said }; { $count } supports were removed

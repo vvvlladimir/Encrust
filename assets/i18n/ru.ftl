@@ -2865,11 +2865,11 @@ repair-removed-supports =
     }
 repair-several-removed-supports =
     { $count ->
-        [one] Модели починены, удалена { $count } поддержка
-        [few] Модели починены, удалено { $count } поддержки
-       *[many] Модели починены, удалено { $count } поддержек
+        [one] Починено моделей: { $mended } из { $total }; удалена { $count } поддержка
+        [few] Починено моделей: { $mended } из { $total }; удалено { $count } поддержки
+       *[many] Починено моделей: { $mended } из { $total }; удалено { $count } поддержек
     }
-repair-hand-removed-supports =
+repair-and-removed-supports =
     { $count ->
         [one] { $said }; удалена { $count } поддержка
         [few] { $said }; удалено { $count } поддержки

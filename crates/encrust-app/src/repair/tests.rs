@@ -300,7 +300,7 @@ fn a_repair_that_closed_nothing_and_took_the_supports_is_still_an_error() {
 
     assert!(status.is_error(), "got {}", status.text());
     assert!(
-        status.text().contains("removed 1 support;"),
+        status.text().ends_with("; 1 support was removed") && !status.text().contains("Repaired"),
         "got {}",
         status.text()
     );
@@ -449,17 +449,16 @@ fn a_cancelled_repair_leaves_the_model_as_it_was() {
 #[test]
 fn the_last_of_several_repairs_tells_of_the_supports_all_of_them_removed() {
     let mut scene = Scene::default();
-    let (supported, bare) = (open_box(&mut scene), open_box(&mut scene));
-    let object = scene.get_mut(supported).expect("the box is there");
-    let transform = object.transform;
-    (object.supports).add(Vec3::new(0.5, 0.5, 0.0), transform, 0);
+    let (supported, bare) = supported_and_bare(&mut scene);
     let mut repairs = Repairs::default();
     repairs.start(&scene, supported, RepairState::default());
     repairs.start(&scene, bare, RepairState::default());
 
     let status = settle(&mut repairs, &mut scene);
     assert!(
-        status.text().contains("removed 1 support"),
+        status
+            .text()
+            .contains("Repaired 2 of 2 models, removed 1 support"),
         "got {}",
         status.text()
     );
@@ -471,6 +470,80 @@ fn the_last_of_several_repairs_tells_of_the_supports_all_of_them_removed() {
         !status.text().contains("removed"),
         "a later run counts its own supports, got {}",
         status.text()
+    );
+}
+
+/// Two open boxes, the first on a support.
+fn supported_and_bare(scene: &mut Scene) -> (ObjectId, ObjectId) {
+    let (supported, bare) = (open_box(scene), open_box(scene));
+    let object = scene.get_mut(supported).expect("the box is there");
+    let transform = object.transform;
+    (object.supports).add(Vec3::new(0.5, 0.5, 0.0), transform, 0);
+    (supported, bare)
+}
+
+#[test]
+fn a_run_that_left_a_model_broken_counts_it_out_whichever_came_last() {
+    let small_holes = RepairState {
+        method: RepairMethod::Mend(MendMethod::CloseSmallHoles),
+        ..RepairState::default()
+    };
+    for last_is_broken in [false, true] {
+        let mut scene = Scene::default();
+        let (supported, bare) = supported_and_bare(&mut scene);
+        let mut repairs = Repairs::default();
+        if last_is_broken {
+            repairs.start(&scene, supported, RepairState::default());
+            repairs.start(&scene, bare, small_holes);
+        } else {
+            repairs.start(&scene, bare, small_holes);
+            repairs.start(&scene, supported, RepairState::default());
+        }
+
+        let status = settle(&mut repairs, &mut scene);
+        assert!(status.is_error(), "got {}", status.text());
+        assert_eq!(
+            status.text(),
+            "Repaired 1 of 2 models, removed 1 support",
+            "last is broken: {last_is_broken}"
+        );
+    }
+}
+
+#[test]
+fn a_run_cancelled_halfway_tells_of_the_supports_already_removed() {
+    let mut scene = Scene::default();
+    let (supported, bare) = supported_and_bare(&mut scene);
+    let mut repairs = Repairs::default();
+    repairs.start(&scene, supported, RepairState::default());
+    settle(&mut repairs, &mut scene);
+    // As the run stands with its first repair landed and its second still going.
+    let removed = repairs.removed;
+    repairs.start(&scene, bare, RepairState::default());
+    repairs.removed = removed;
+
+    let mut status = Status::default();
+    repairs.cancel(&mut status);
+    assert_eq!(status.text(), "Repair cancelled; 1 support was removed");
+}
+
+#[test]
+fn a_sound_model_that_lost_its_supports_is_not_called_repaired() {
+    let mut scene = Scene::default();
+    let (id, _) = supported_and_bare(&mut scene);
+    let mesh = Arc::clone(&scene.get(id).expect("the box is there").mesh);
+    let status = apply(
+        &mut scene,
+        &Repaired {
+            id,
+            name: "Bust".to_owned(),
+            shaped: crate::scene::Shaped::of(mesh),
+            ..mended_alone()
+        },
+    );
+    assert_eq!(
+        status,
+        Status::Info("Bust had nothing left to repair; 1 support was removed".to_owned())
     );
 }
 

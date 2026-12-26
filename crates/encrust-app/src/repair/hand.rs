@@ -191,15 +191,7 @@ impl Hand {
                 (EditOutcome::Done(shaped, said), Some(object)) if taken.is_model(object) => {
                     let supports = object.supports.point_count();
                     object.reshape(*shaped);
-                    Status::Info(if supports > 0 {
-                        tr!(
-                            "repair-hand-removed-supports",
-                            said = said,
-                            count = supports
-                        )
-                    } else {
-                        said
-                    })
+                    Status::Info(super::and_removed(said, supports))
                 }
                 (EditOutcome::Done(..), _) => {
                     Status::Error(tr!("job-model-changed", name = taken.name.title()))
