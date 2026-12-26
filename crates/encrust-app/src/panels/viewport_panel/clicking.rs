@@ -15,11 +15,7 @@ pub(super) fn answer_clicks(
     if pointer.over_viewport
         && ui.input(|i| i.pointer.button_double_clicked(PointerButton::Primary))
     {
-        frame_view(
-            &window.doc.scene,
-            &window.doc.plate,
-            &mut window.view.camera,
-        );
+        frame_view(&window.doc.scene, &window.doc.plate, window.view);
     }
 }
 

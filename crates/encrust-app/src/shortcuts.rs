@@ -6,6 +6,7 @@
 mod act;
 mod faces;
 pub mod keymap;
+mod layout;
 mod table;
 
 use egui::{Key, KeyboardShortcut, Modifiers};
@@ -27,6 +28,7 @@ pub fn take(ctx: &egui::Context, raw_input: &mut egui::RawInput) -> Vec<Action> 
     raw_input.events.retain(|event| {
         let egui::Event::Key {
             key,
+            physical_key,
             pressed: true,
             modifiers,
             ..
@@ -42,7 +44,8 @@ pub fn take(ctx: &egui::Context, raw_input: &mut egui::RawInput) -> Vec<Action> 
         if *key == egui::Key::Escape && !modifiers.any() && over_the_window() {
             return true;
         }
-        match action_of(*key, *modifiers) {
+        let (key, alone) = layout::names(*key, *physical_key, *modifiers);
+        match action_of(key, alone, *modifiers) {
             Some(action) if keys_are_the_systems(action, *modifiers) => true,
             Some(action) if !typing || matches!(action, Action::Scale(_)) => {
                 fired.push(action);
@@ -92,7 +95,13 @@ fn drives_the_focus(key: Key, modifiers: Modifiers) -> bool {
 
 /// What this chord asks for, or `None` when unbound. An extra Shift or Alt still matches, as a
 /// layout may need one to reach the key ('?'), so the busiest match wins: Cmd Shift S is Save as.
-fn action_of(key: Key, modifiers: Modifiers) -> Option<Action> {
+fn action_of(key: Key, alone: Key, modifiers: Modifiers) -> Option<Action> {
+    bound(key, alone, modifiers).map(|(action, _)| action)
+}
+
+/// The action this chord fires and the chord it is bound to. One bound with Alt goes by
+/// `alone` too, the key as it types without it, after one bound to `key` itself.
+fn bound(key: Key, alone: Key, modifiers: Modifiers) -> Option<(Action, KeyboardShortcut)> {
     keymap::read(|keymap| {
         BINDINGS
             .iter()
@@ -101,15 +110,16 @@ fn action_of(key: Key, modifiers: Modifiers) -> Option<Action> {
                 chords.map(|chord| (binding.action, chord))
             })
             .filter(|(_, chord)| {
-                chord.logical_key == key && modifiers.matches_logically(chord.modifiers)
+                let named =
+                    chord.logical_key == key || chord.modifiers.alt && chord.logical_key == alone;
+                named && modifiers.matches_logically(chord.modifiers)
             })
-            .max_by_key(|(_, chord)| held(chord))
-            .map(|(action, _)| action)
+            .max_by_key(|(_, chord)| (held(chord), chord.logical_key == key))
     })
 }
 
-/// Whether a browser must not act on this chord as well as the window: Safari reopens a
-/// closed tab on Cmd Z, F1 opens help. A plain key stays the browser's, so typing still works.
+/// Whether a browser must not act on this chord as well: Safari reopens a closed tab on
+/// Cmd Z, F1 and Alt H open help. A plain key stays the browser's, so typing still works.
 #[cfg(any(target_arch = "wasm32", test))]
 pub fn kept_from_browser(key: Key, modifiers: Modifiers) -> bool {
     let typed = !modifiers.command
@@ -128,7 +138,26 @@ pub fn kept_from_browser(key: Key, modifiers: Modifiers) -> bool {
                 | Key::F11
                 | Key::F12
         );
-    !typed && action_of(key, modifiers).is_some()
+    bound(key, key, modifiers).is_some_and(|(_, chord)| !typed || chord.modifiers.alt)
+}
+
+/// Whether Option made another character of the key, which a field has still to get. Only Apple's
+/// does: elsewhere a Cyrillic H is no key egui knows either, and Alt H opens Help all the same.
+#[cfg(any(target_arch = "wasm32", test))]
+pub fn typed_by_option(typed: &str, modifiers: Modifiers, os: egui::os::OperatingSystem) -> bool {
+    use egui::os::OperatingSystem::{IOS, Mac};
+    matches!(os, Mac | IOS)
+        && modifiers.alt
+        && !modifiers.command
+        && (Key::from_name(typed).is_none() || is_a_sign(typed))
+}
+
+/// Whether `typed` is one character, and neither a letter nor a digit: '{' is a key to egui too.
+#[cfg(any(target_arch = "wasm32", test))]
+fn is_a_sign(typed: &str) -> bool {
+    let mut characters = typed.chars();
+    let first = characters.next();
+    characters.next().is_none() && first.is_some_and(|it| !it.is_alphanumeric())
 }
 
 /// How many modifiers a chord carries, which is what makes one busier than another.

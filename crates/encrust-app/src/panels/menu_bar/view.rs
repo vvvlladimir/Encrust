@@ -11,7 +11,9 @@ use crate::workspace::{SupportsView, ViewOptions};
 pub(super) fn entries(window: &Window) -> Vec<Entry> {
     let options = &window.view.options;
     let frame = Item::action(Some(icon::FRAME), tr!("menu-frame-view"), Action::FrameView);
-    let mut entries = vec![frame.into(), Entry::Rule];
+    let label = Action::HomeView.label();
+    let home = Item::action(Some(icon::HOME), label, Action::HomeView);
+    let mut entries = vec![frame.into(), home.into(), Entry::Rule];
     entries.extend(camera(window.view.camera.orthographic));
     entries.extend([
         Entry::Rule,

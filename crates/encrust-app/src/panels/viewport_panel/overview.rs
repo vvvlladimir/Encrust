@@ -40,10 +40,11 @@ fn builds(window: &Window) -> Vec<BuildPlate> {
 pub fn toggle_all_plates(window: &mut Window) {
     let options = &mut window.view.options;
     options.all_plates = !options.all_plates;
+    window.view.hold();
     let laid = beside(window);
     let plate = &window.doc.plate;
     if laid.is_empty() {
-        frame_view(&window.doc.scene, plate, &mut window.view.camera);
+        frame_view(&window.doc.scene, plate, window.view);
         return;
     }
     let front = Aabb::new(Vec3::ZERO, Vec3::new(plate.x_mm, plate.y_mm, plate.z_mm));

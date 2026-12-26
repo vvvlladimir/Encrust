@@ -194,11 +194,7 @@ fn read_in(window: &mut Window, file: &Handed) -> Option<Option<Vec<u8>>> {
     follow_profiles(window);
     crate::prepare::forget(window.tools);
     window.doc.history = History::default();
-    frame_view(
-        &window.doc.scene,
-        &window.doc.plate,
-        &mut window.view.camera,
-    );
+    frame_view(&window.doc.scene, &window.doc.plate, window.view);
     Some(preview)
 }
 

@@ -60,7 +60,7 @@ downloads this version's extension for the system, checks its signature and open
 line saying so, ADR 0455), Settings · Quit (not in a browser).
 Edit: Undo, Redo · Select all, Deselect, Duplicate (why when off), Remove, Move to plate ▸
 (the plate in hand ticked) · Arrange plate (why when off), Auto-orient plate, Prepare for print (why when off) · Find. View:
-Frame view · CAMERA Perspective or Orthographic, the one in force ticked · SHOW All plates side
+Frame view, Home view · CAMERA Perspective or Orthographic, the one in force ticked · SHOW All plates side
 by side, Plate grid, See through models, Show as printed, Depth of field when shown as printed, ticked when on ·
 Keyboard shortcuts.
 

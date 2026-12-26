@@ -7,7 +7,6 @@ use core_geometry::{Vec3, transform_mesh};
 use serde_json::{Value, json};
 
 use super::*;
-use crate::camera::OrbitCamera;
 use crate::project::state::{Captured, capture};
 use crate::scene::fixtures::scene_of_boxes;
 use crate::slicing::Slicing;
@@ -220,11 +219,11 @@ impl Bench {
 
     /// The jobs polled in the window's order, then the link, then the frame recorded.
     fn frame(&mut self) -> bool {
-        let mut camera = OrbitCamera::default();
+        let mut view = View::framing(&self.doc.plate);
         let (doc, tools, machine) = (&mut self.doc, &mut self.tools, &mut self.machine);
         let landing = crate::drain::land_ended(doc, &mut tools.drain, &mut machine.status);
         let (scene, status) = (&mut doc.scene, &mut machine.status);
-        let mut working = doc.imports.poll(scene, &doc.plate, &mut camera, status);
+        let mut working = doc.imports.poll(scene, &doc.plate, &mut view, status);
         working |= doc.repairs.poll(scene, status);
         working |= landing;
         working |= doc.drilling.poll(scene, status);

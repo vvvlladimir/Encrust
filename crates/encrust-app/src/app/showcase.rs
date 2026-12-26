@@ -121,7 +121,7 @@ fn with_crustling(name: &str) -> SlicerApp {
         crate::import::prepare(&file, &app.doc.plate, &mut |_| {}).expect("the Crustling imports");
     let id = app.doc.scene.insert(imported);
     app.doc.scene.select(Some(id));
-    crate::panels::frame_view(&app.doc.scene, &app.doc.plate, &mut app.view.camera);
+    crate::panels::frame_view(&app.doc.scene, &app.doc.plate, &mut app.view);
     let (turn_rad, pitch_rad) = angle_of(name);
     let camera = &mut app.view.camera;
     camera.yaw_rad += turn_rad;
@@ -242,7 +242,7 @@ fn showcase_render() {
         slicing.set_material(grey);
         app.view.options.render = true;
         app.view.options.inspector = false;
-        crate::panels::frame_view(&app.doc.scene, &app.doc.plate, &mut app.view.camera);
+        crate::panels::frame_view(&app.doc.scene, &app.doc.plate, &mut app.view);
         let camera = &mut app.view.camera;
         camera.yaw_rad += RENDER_TURN_RAD;
         camera.pitch_rad = RENDER_PITCH_RAD;

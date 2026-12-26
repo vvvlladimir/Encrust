@@ -37,11 +37,7 @@ fn view_tools(ui: &mut egui::Ui, window: &mut Window) {
     ui.spacing_mut().item_spacing = vec2(theme::ICON_GAP, theme::ICON_GAP);
     ui.vertical(|ui| {
         if icon_button(ui, icon::FRAME, &shortcuts::tooltip(Action::FrameView)).clicked() {
-            frame_view(
-                &window.doc.scene,
-                &window.doc.plate,
-                &mut window.view.camera,
-            );
+            frame_view(&window.doc.scene, &window.doc.plate, window.view);
         }
         let grid = &mut window.view.options.grid;
         if icon_toggle(ui, icon::GRID, &tr!("menu-plate-grid"), *grid).clicked() {

@@ -3,6 +3,8 @@
 Part of [what Encrust can do](../features.md).
 
 - Lit, shadowed 3D view with a view cube, orthographic or perspective, and a plate grid.
+- **Home view:** the house under the view cube, Alt+H (`⌥H` on a Mac), Home or the View menu swings
+  the camera back to the view the window opens with, over the plate being edited.
 - **Plate inset:** on a machine whose maker keeps models off a band along the plate's edges
   (Mars Pro, Mars 2, Mars 2 Pro), the band is dashed and darker on the plate, a model standing in
   it is marked, and `inspect` says so; it still slices whole. Any printer can turn it on, edge

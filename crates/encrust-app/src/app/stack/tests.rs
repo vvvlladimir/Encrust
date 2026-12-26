@@ -15,7 +15,7 @@ fn app_with_a_cube() -> SlicerApp {
     while app.doc.imports.poll(
         &mut app.doc.scene,
         &app.doc.plate,
-        &mut app.view.camera,
+        &mut app.view,
         &mut app.machine.status,
     ) {
         std::thread::sleep(std::time::Duration::from_millis(1));
