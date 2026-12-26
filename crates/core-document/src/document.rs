@@ -257,13 +257,13 @@ impl Document {
         &self.project.manifest.supports
     }
 
-    /// Gives object `id` the support `points` and `grown` trees (its own space), and the plate
-    /// the `groups` they are built to, `active` in hand. Nothing changes off the plate.
+    /// Gives object `id` the support `points`, `frozen` and `grown` trees (its own space), and the
+    /// plate the `groups` they are built to, `active` in hand. Nothing changes off the plate.
     pub(crate) fn set_supports(
         &mut self,
         id: ObjectId,
         (groups, active): (Vec<Group>, u16),
-        (points, grown): (Vec<SupportPoint>, Vec<SupportTree>),
+        (points, frozen, grown): (Vec<SupportPoint>, Vec<SupportTree>, Vec<SupportTree>),
     ) {
         let Some(index) = self.index_of(id) else {
             return;
@@ -273,6 +273,7 @@ impl Document {
         plate.active = active;
         let state = &mut self.project.manifest.objects[index].supports;
         state.points = points;
+        state.frozen = frozen;
         state.grown = grown;
     }
 

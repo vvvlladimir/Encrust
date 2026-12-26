@@ -538,20 +538,21 @@ fn a_supported_cube_scaled_keeps_its_points_and_grows_its_trees_again() {
     );
 }
 
-#[test]
-fn frozen_trees_on_a_cube_tipped_over_thaw_to_grow_again() {
+fn frozen_cube() -> (Document, usize) {
     let mut document = lifted_cube(5.0);
-    apply(
-        &mut document,
-        &supports(Some("medium"), Vec::new(), false),
-        Cancel::never(),
-    )
-    .expect("a lifted cube is supported");
+    let medium = supports(Some("medium"), Vec::new(), false);
+    apply(&mut document, &medium, Cancel::never()).expect("a lifted cube is supported");
     let mut project = document.into_project();
     let held = &mut project.manifest.objects[0].supports;
     held.frozen = std::mem::take(&mut held.grown);
     held.points.clear();
-    let mut document = Document::from_project(project);
+    let frozen = held.frozen.len();
+    (Document::from_project(project), frozen)
+}
+
+#[test]
+fn frozen_trees_on_a_cube_tipped_over_thaw_to_grow_again() {
+    let (mut document, _) = frozen_cube();
 
     let tip = Edit::Rotate {
         object: CUBE,
@@ -620,4 +621,36 @@ fn a_catalogue_that_cannot_be_read_is_its_own_error_not_a_missing_automatic_prof
         .expect_err("no catalogue, no sizes");
 
     assert!(matches!(error, ApplyError::BadCatalogue(_)), "{error:?}");
+}
+
+#[test]
+fn supports_asked_anew_replace_the_frozen_trees() {
+    let (mut document, _) = frozen_cube();
+    let mut again = supports(Some("medium"), Vec::new(), false);
+    if let Edit::Supports { anew, .. } = &mut again {
+        *anew = true;
+    }
+    apply(&mut document, &again, Cancel::never()).expect("the cube is supported anew");
+
+    let (state, _) = document.object(CUBE).expect("the cube stays");
+    let frozen = state.supports.frozen.len();
+    assert_eq!(
+        frozen, 0,
+        "no frozen tree outlives a stand anew, {frozen} left"
+    );
+    assert!(
+        !state.supports.grown.is_empty(),
+        "the cube stands on new trees"
+    );
+}
+
+#[test]
+fn supports_added_beside_keep_the_frozen_trees() {
+    let (mut document, frozen) = frozen_cube();
+    let side = supports(None, vec![Vec3::new(5.0, 5.0, 4.0)], true);
+    apply(&mut document, &side, Cancel::never()).expect("a point is added");
+
+    let (state, _) = document.object(CUBE).expect("the cube stays");
+    assert_eq!(state.supports.frozen.len(), frozen, "the frozen trees stay");
+    assert_eq!(state.supports.points.len(), 1, "the point asked stands");
 }
