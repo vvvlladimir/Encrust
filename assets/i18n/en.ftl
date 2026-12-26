@@ -2861,6 +2861,26 @@ repair-turned-faces =
         [one] turned { $count } face
        *[other] turned { $count } faces
     }
+repair-removed-supports =
+    { $count ->
+        [one] removed { $count } support
+       *[other] removed { $count } supports
+    }
+# After several models were repaired together: $mended of the $total came out sound, and $count
+# supports were removed from them in all.
+repair-several-removed-supports =
+    { $count ->
+        [one] Repaired { $mended } of { $total } models, removed { $count } support
+       *[other] Repaired { $mended } of { $total } models, removed { $count } supports
+    }
+# $said is what was done or why it was not, as "Dropped 1 shell of Bust" or "Repair cancelled".
+repair-and-removed-supports =
+    { $count ->
+        [one] { $said }; { $count } support was removed
+       *[other] { $said }; { $count } supports were removed
+    }
+# Said beside a Repair button before it is pressed.
+repair-removes-supports = Repair also removes the supports.
 repair-wrapped = wrapped in one surface
 repair-not-wrapped = not wrapped, as the shells do not union exactly
 

@@ -4,7 +4,7 @@ use core_volume::RepairMethod;
 
 use crate::i18n::tr;
 use crate::panels::Window;
-use crate::repair::{Finding, Found, RepairMode, RepairState};
+use crate::repair::{Finding, Found, RepairMode, RepairState, removes_supports};
 use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::ui::{
     DropdownFace, DropdownRow, blocked_hover, describe, dropdown, dropdown_menu, dropdown_row,
@@ -261,7 +261,8 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
         .or_else(|| ids.is_empty().then(|| tr!("repair-nothing-on-plate")))
         .or_else(|| crate::prepare::holding(window.tools));
     let button = primary_button(ui, &tr!("repair-repair"), blocked.is_none());
-    if blocked_hover(button, blocked).clicked() {
+    let said = blocked.or_else(|| removes_supports(window.doc.scene.targets()));
+    if blocked_hover(button, said).clicked() {
         let state = window.tools.repair.state;
         for id in ids {
             repairs.start(&window.doc.scene, id, state);

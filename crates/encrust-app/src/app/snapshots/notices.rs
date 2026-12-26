@@ -120,7 +120,7 @@ fn notices(column: &mut Column) {
             icon::WARNING,
             colors.warn,
             &tr!("notice-broken-one", name = "Dragon bust"),
-            None,
+            Some(&tr!("repair-removes-supports")),
             Some(&tr!("notice-repair")),
             Some(&tr!("notice-keep-as-is")),
         )
