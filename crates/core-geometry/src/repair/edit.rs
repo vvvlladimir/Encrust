@@ -3,6 +3,7 @@
 
 use thiserror::Error;
 
+use super::drop_unused_vertices;
 use crate::topology::{edge_groups, edge_uses};
 use crate::{Mesh, Region, Triangle};
 
@@ -31,8 +32,8 @@ pub fn flip_faces(mesh: &mut Mesh, faces: &Region) -> usize {
     turned
 }
 
-/// Drops every face `faces` marks, and returns how many went. The vertices stay, so the
-/// remaining faces keep their corners.
+/// Drops every face `faces` marks, and returns how many went. A vertex no face uses goes too,
+/// so the model's box shrinks with it; the vertices after one are renumbered.
 pub fn remove_faces(mesh: &mut Mesh, faces: &Region) -> usize {
     let before = mesh.faces.len();
     let mut at = 0;
@@ -41,6 +42,7 @@ pub fn remove_faces(mesh: &mut Mesh, faces: &Region) -> usize {
         at += 1;
         keep
     });
+    drop_unused_vertices(mesh);
     before - mesh.faces.len()
 }
 

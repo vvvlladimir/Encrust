@@ -185,6 +185,9 @@ it has an edge an odd number of faces use and its faces add up to under `smalles
 (1 mm² by default). A closed shell stays however small: a thin pin is part of the model,
 and only the user can say it is not.
 
+A vertex no face uses any more goes with the faces that go, here, in a doubled pair or by hand:
+the model's box counts every vertex, and with it its height, its fit and the layers cut.
+
 ## Stitching seams
 
 Two patches of one surface meshed at different densities meet in a seam: the coarse side's

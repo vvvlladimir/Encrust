@@ -45,7 +45,8 @@ Part of [what Encrust can do](../features.md).
   with Cmd and Shift, then flip or delete them; or pick two open edges, marked magenta
   over the rest, and bridge them with faces wound as the ones beside them. On the command
   line, `--flip-faces`, `--drop-faces`, `--drop-shells` and `--bridge` do the same by
-  number, and `inspect --shells` lists the shells.
+  number, and `inspect --shells` lists the shells. The model's size and height follow what
+  is left of it, after a repair too.
 
 **Guarantees:** a repair never makes a model worse than it was. An open model is never
 capped silently.
