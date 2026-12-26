@@ -40,7 +40,7 @@ impl StoodOnSupports {
     }
 }
 
-fn supported(object: &ObjectState) -> bool {
+pub(super) fn supported(object: &ObjectState) -> bool {
     !object.supports.points.is_empty() || !object.supports.frozen.is_empty()
 }
 

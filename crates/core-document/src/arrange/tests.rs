@@ -139,6 +139,16 @@ fn a_cube_longer_than_the_plate_across_is_turned_onto_it() {
 
 #[test]
 fn lifted_cubes_keep_clear_of_each_other_and_of_the_others_supports() {
+    lifted_cubes_keep_clear(false);
+}
+
+#[test]
+fn lifted_cubes_on_frozen_trees_keep_clear_of_the_others_supports() {
+    lifted_cubes_keep_clear(true);
+}
+
+/// Arranges two supported cubes, their trees `frozen` as a merge leaves them, and checks the gaps.
+fn lifted_cubes_keep_clear(frozen: bool) {
     let mut document = heap(2, 10.0);
     for id in 1..=2 {
         let lifted = document
@@ -158,6 +168,15 @@ fn lifted_cubes_keep_clear_of_each_other_and_of_the_others_supports() {
             anew: false,
         };
         apply(&mut document, &supports, Cancel::never()).expect("a lifted cube is supported");
+    }
+    if frozen {
+        let mut project = document.into_project();
+        for object in &mut project.manifest.objects {
+            let held = &mut object.supports;
+            held.frozen = std::mem::take(&mut held.grown);
+            held.points.clear();
+        }
+        document = Document::from_project(project);
     }
 
     arrange_on(&mut document, 100.0);

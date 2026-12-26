@@ -9,6 +9,7 @@ use core_geometry::{Bvh, Mesh};
 use core_supports::ModelSupports;
 use printer_profiles::{Catalogue, SupportProfile};
 
+use super::dropped::supported;
 use super::groups::{sized_plan, table_of};
 use crate::document::Document;
 use crate::error::ApplyError;
@@ -47,7 +48,7 @@ pub fn standing_meshes(document: &Document, id: ObjectId) -> Vec<Arc<Mesh>> {
     let Some((state, meshes)) = document.object(id) else {
         return Vec::new();
     };
-    if state.supports.points.is_empty() {
+    if !supported(state) {
         return Vec::new();
     }
     let plate = document.support_state();
