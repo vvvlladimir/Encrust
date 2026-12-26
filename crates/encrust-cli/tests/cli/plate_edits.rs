@@ -379,6 +379,26 @@ fn two_projects_are_laid_on_one_plate_and_spread_apart() {
 }
 
 #[test]
+fn two_projects_written_together_keep_the_printer_the_flag_names() {
+    let resin = test_resin();
+    let out = output_file("two-projects-printer.encrust");
+    let output = estimate(&[
+        project_fixture().to_str().expect("a UTF-8 path"),
+        project_fixture().to_str().expect("a UTF-8 path"),
+        "--printer",
+        "elegoo-mars-3-pro",
+        "--material",
+        resin.to_str().expect("a UTF-8 path"),
+        "--project-out",
+        out.to_str().expect("a UTF-8 path"),
+    ]);
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    let project = load(&out).expect("the plate written reads back");
+    assert_eq!(project.manifest.machine_of(0).0, Some("elegoo-mars-3-pro"));
+}
+
+#[test]
 fn an_orient_naming_the_users_own_printer_and_resin_is_proved_as_the_flag_proves() {
     let edits = edits_file(
         "orient-own-resin-edits.json",

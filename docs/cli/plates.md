@@ -28,8 +28,9 @@ encrust slice a.stl b.stl c.stl \
 ```
 
 Several projects (`.encrust`), each the plate it was left on, are laid on one plate, the first's
-printer, resin and settings kept, and `--arrange` spreads them over the plate of `--printer` or
-else the first's printer; `--project-out` writes the plate they make (ADR 0459):
+printer, resin and settings kept where no flag names others, and `--arrange` spreads them over
+the plate of `--printer` or else the first's printer; `--project-out` writes the plate they
+make, on the printer and resin the run is on (ADR 0459):
 
 ```sh
 encrust slice bust.encrust base.encrust --printer elegoo-mars-4-ultra --resin my-grey \
