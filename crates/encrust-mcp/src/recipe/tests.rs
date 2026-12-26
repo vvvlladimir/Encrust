@@ -27,7 +27,7 @@ fn a_plain_recipe_stages_the_model_centred_and_checks_drainage() {
 }
 
 #[test]
-fn a_job_with_no_machine_is_checked_on_the_standard_one_but_a_project_on_its_own() {
+fn a_job_with_no_machine_is_checked_on_the_standard_one_a_project_too() {
     let unnamed = Recipe::bare(
         PathBuf::from("/models/bust.stl"),
         String::new(),
@@ -44,12 +44,14 @@ fn a_job_with_no_machine_is_checked_on_the_standard_one_but_a_project_on_its_own
         ["--standard-machine", "--center"],
         "a model with no printer named is placed on the standard printer's plate"
     );
-    assert!(
-        !project
-            .flags()
-            .iter()
-            .any(|flag| flag == "--standard-machine"),
-        "a saved project keeps the machine it names"
+    assert_eq!(
+        project.flags()[1..],
+        [
+            "--standard-machine",
+            "--check-drainage",
+            "--points-in-object"
+        ],
+        "a saved project is not centred, and the command line keeps the machine its plates name"
     );
 }
 

@@ -139,17 +139,18 @@ impl Server {
                 outcome.report
             );
         }
-        let mut content = vec![ContentBlock::text(
-            json!({
-                "job": latest.job,
-                "seen_on_revision": latest.number,
-                "pose": pose,
-                "objects": objects,
-                "take_one": TAKE_ONE,
-                "pictures": "for each number in turn, every object stood its way of that number, or its last",
-            })
-            .to_string(),
-        )];
+        let mut body = json!({
+            "job": latest.job,
+            "seen_on_revision": latest.number,
+            "pose": pose,
+            "objects": objects,
+            "take_one": TAKE_ONE,
+            "pictures": "for each number in turn, every object stood its way of that number, or its last",
+        });
+        if let Some(cautions) = outcome.report.get("cautions") {
+            body["cautions"] = cautions.clone();
+        }
+        let mut content = vec![ContentBlock::text(body.to_string())];
         if compare.pictures.unwrap_or(true) {
             let views = compare.views.clone().unwrap_or_else(|| vec![View::Iso]);
             for pick in 1..=most as u64 {

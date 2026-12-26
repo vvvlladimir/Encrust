@@ -54,7 +54,7 @@ a crate of its own when the window's panel or the connector needs it too.
 |---|---|---|---|
 | `list_profiles` | printers, the user's resins, support profiles | `profiles list` | read |
 | `inspect_model` | a file's size, shells, defects, what a repair would do | `inspect` | read |
-| `start_job` | a job for a model, on the printer and resin named or the standard ones (ADR 0457), checked as it stands | `estimate`, `--standard-machine` with none named (ADR 0457) | creates a job |
+| `start_job` | a job for a model, on the printer and resin named, else those a project names, else the standard ones (ADR 0457), checked as it stands | `estimate`, `--standard-machine` with none named (ADR 0457) | creates a job |
 | `set_pose` | the orientation search, one of its ways or a turn; places kept clear; clears the drains | `--orient`, `--orient-pick`, `--orient-keep-clear`, `--rotate` | edits |
 | `compare_poses` | the search's best ways, each with what it prints and drawn | `estimate --orient-choices`, `render --orient-pick` | read |
 | `set_hollow` | the wall, infill, open floor | `--hollow` and its flags | edits |

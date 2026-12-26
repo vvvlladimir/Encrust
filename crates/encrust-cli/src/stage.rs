@@ -194,6 +194,8 @@ pub struct Staged {
     pub drainage: bool,
     /// The plate as a recipe's last save step wrote it.
     pub saved: Option<Saved>,
+    /// Where the standard machine stood in for what the plate names or leaves out.
+    pub cautions: Vec<String>,
     /// The key of the plate's models where a server keeps steps, which its check is kept by.
     pub(crate) fingerprint: Option<Fingerprint>,
 }
@@ -504,6 +506,7 @@ pub(crate) fn staged(
         hanging_passes: job.raster.hanging_passes,
         drainage,
         saved: None,
+        cautions: Vec::new(),
         fingerprint: None,
     }
 }

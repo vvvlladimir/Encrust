@@ -1405,6 +1405,24 @@ async fn a_jobs_steps_are_kept_as_a_recipe_of_the_users_and_one_that_would_not_r
 }
 
 #[tokio::test]
+async fn a_project_naming_no_printer_starts_on_the_standard_machine() {
+    let dir = scratch("project-unnamed");
+    let client = serve(&encrust(), &dir.join("jobs")).await;
+    let started = call(
+        &client,
+        "start_job",
+        json!({"model": profile("cube.encrust"), "prepare": false}),
+    )
+    .await;
+    assert!(!failed(&started), "start_job failed: {}", answer(&started));
+    assert_eq!(
+        answer(&started)["report"]["models"][0]["fit"]["printer"],
+        "Saturn 4 Ultra"
+    );
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
 async fn a_project_the_window_saved_is_checked_drawn_written_and_shaped() {
     let dir = scratch("project");
     let client = serve(&encrust(), &dir.join("jobs")).await;

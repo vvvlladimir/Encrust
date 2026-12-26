@@ -30,9 +30,10 @@ ready requests prepare a model or a miniature, test a resin's exposure or read a
 `encrust-mcp` gives a desktop chat app, a coding agent or any other MCP client the
 command line as tools, so a language model prepares a model step by step on your
 computer, checks it and writes the file. It asks you for the printer and resin; until you
-say, it works on the standard printer's plate with stock resin numbers, so a cut it made
-there stays where it was once you name yours, and it writes no file before you have named
-both. Each check says where every model stands on the plate. After a cut, each piece is
+say, it works on the standard printer's plate with stock resin numbers, a saved project on the
+printer and resin it names, so a cut it made there stays where it was once you name yours, and
+it writes no file before you have named both. Each check says where every model stands on the
+plate. After a cut, each piece is
 turned and lifted on its own, and supports asked for one piece keep the others'; a point
 given on a plate of pieces goes to the piece it lies at and stays on it, however a later step
 moves or spreads the pieces. Encrust runs as one process for the whole conversation and keeps

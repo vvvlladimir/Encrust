@@ -129,6 +129,7 @@ impl EstimateCommand {
                 .iter()
                 .map(crate::batch::PartReport::of)
                 .collect(),
+            cautions: &staged.cautions,
         };
         if global.json {
             json::print(&report)?;
@@ -143,11 +144,14 @@ impl EstimateCommand {
 
 /// What `--stage-only` answers: the models laid, and what laying them took.
 #[derive(Serialize)]
-struct StagedReport {
+struct StagedReport<'a> {
     status: crate::batch::Status,
     seconds: f64,
     stages_s: BTreeMap<String, f64>,
     models: Vec<crate::batch::PartReport>,
+    /// Where the standard machine stood in, as `slicing.cautions` says it.
+    #[serde(skip_serializing_if = "<[String]>::is_empty")]
+    cautions: &'a [String],
 }
 
 /// The report, and how it stands against each kept one `--against` named.
