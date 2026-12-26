@@ -23,7 +23,7 @@ use core_supports::Resurfaced;
 use core_volume::Cancel;
 use printer_profiles::{MaterialProfile, PrinterProfile, STANDARD_PRINTER};
 
-use crate::args::JobArgs;
+use crate::args::{JobArgs, ProfileArgs};
 use crate::exit::Stop;
 use crate::meeting;
 use crate::pipeline::{Watch, cutting_of, overrides_of, raster_window, warn_if_grey_ignored};
@@ -93,21 +93,17 @@ fn open_until(path: &Path, stop: &Stop) -> Result<Project> {
 }
 
 /// The plate each of `paths` was left on, laid on one in the order given, the first's settings
-/// kept; spread, where `arranged`, over the printer its flags or the first project name.
-pub fn laid_together(
-    paths: &[PathBuf],
-    arranged: Option<&JobArgs>,
-    stop: &Stop,
-) -> Result<Project> {
+/// kept.
+pub fn laid_together(paths: &[PathBuf], stop: &Stop) -> Result<Project> {
     let opened = paths
         .iter()
         .map(|path| open_until(path, stop))
         .collect::<Result<Vec<_>>>()?;
-    laid_of(opened, arranged)
+    laid_of(opened)
 }
 
 /// `projects` laid as [`laid_together`] lays the files they were read from.
-fn laid_of(projects: Vec<Project>, arranged: Option<&JobArgs>) -> Result<Project> {
+fn laid_of(projects: Vec<Project>) -> Result<Project> {
     let mut opened = projects.into_iter();
     let first = opened.next().context("no project to lay on the plate")?;
     let mut laid = Project {
@@ -124,9 +120,11 @@ fn laid_of(projects: Vec<Project>, arranged: Option<&JobArgs>) -> Result<Project
     for project in opened {
         insert(&mut laid, project, 0);
     }
-    let Some(job) = arranged else {
-        return Ok(laid);
-    };
+    Ok(laid)
+}
+
+/// `laid`, one plate, spread over the printer `job` or the plate names.
+pub(crate) fn spread(laid: Project, job: &JobArgs) -> Result<Project> {
     let printer = machine(&laid.manifest, 0, job)?.printer;
     let (low_mm, plate_mm) = crate::stage::usable_area(&printer);
     let spread = Edit::Arrange {
@@ -206,8 +204,8 @@ pub(crate) fn stage_checked(
     }
     let owners: Vec<usize> = (0..staged.models.len()).collect();
     crate::spent::timed("stage:meeting", || {
-        meeting::mark(&mut staged.parts, &staged.models, &owners, watch.talk);
-    });
+        meeting::mark(&mut staged.parts, &staged.models, &owners, watch)
+    })?;
     Ok(staged)
 }
 
@@ -285,6 +283,7 @@ pub(crate) fn stage(
         hanging_passes: built.hanging_passes,
         drainage,
         saved: None,
+        cautions: stand_in_cautions(manifest, plate, &job.profile)?,
     })
 }
 
@@ -375,7 +374,7 @@ fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
     let flags = &job.profile;
     let (printer_named, resin_named) = manifest.machine_of(plate);
     let number = plate + 1;
-    let (printer, printer_id) = match (&flags.profile, flags.printer_id()) {
+    let (printer, printer_id) = match (&flags.profile, flags.printer.as_deref()) {
         (Some(path), _) => {
             let printer = PrinterProfile::load(path)
                 .with_context(|| format!("cannot load {}", path.display()))?;
@@ -385,10 +384,15 @@ fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
             let why = format!("--printer {id} is not among your printers");
             (printer_of(id, &why)?, Some(id.to_owned()))
         }
-        (None, None) if flags.shapes_only => match had(printer_named, number, printer_of) {
-            Some(printer) => (printer, printer_named.map(str::to_owned)),
-            None => (printer_of(STANDARD_PRINTER, "the standard printer")?, None),
-        },
+        (None, None) if flags.shapes_only || flags.standard_machine => {
+            match had(printer_named, number, printer_of) {
+                Some(printer) => (printer, printer_named.map(str::to_owned)),
+                None => {
+                    let id = flags.standard_machine.then(|| STANDARD_PRINTER.to_owned());
+                    (printer_of(STANDARD_PRINTER, "the standard printer")?, id)
+                }
+            }
+        }
         (None, None) => {
             let id = printer_named.with_context(|| {
                 format!("plate {number} of the project names no printer: pick one with --printer")
@@ -403,8 +407,9 @@ fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
         (Some(path), _) => MaterialProfile::load(path)
             .with_context(|| format!("cannot load {}", path.display()))?,
         (None, Some(id)) => resin_of(id, &format!("--resin {id} is not among your resins"))?,
-        (None, None) if flags.standard_machine => MaterialProfile::default(),
-        (None, None) if flags.shapes_only => had(resin_named, number, resin_of).unwrap_or_default(),
+        (None, None) if flags.shapes_only || flags.standard_machine => {
+            had(resin_named, number, resin_of).unwrap_or_default()
+        }
         (None, None) => {
             let id = resin_named.with_context(|| {
                 format!("plate {number} of the project names no resin: pick one with --resin")
@@ -428,18 +433,44 @@ fn tuned(manifest: &Manifest, plate: u32, job: &JobArgs) -> Result<Machine> {
 }
 
 /// What `read` makes of the profile plate `number` names, `None` where it names none or, said
-/// aloud, one the user has not: a run that shapes the plate alone goes on without it.
+/// aloud, one the user has not: a run that shapes or checks the plate goes on without it.
 fn had<T>(
     named: Option<&str>,
     number: u32,
     read: impl FnOnce(&str, &str) -> Result<T>,
 ) -> Option<T> {
     let id = named?;
-    let why =
-        format!("{id} of plate {number} is not among yours, so the plate is shaped without it");
+    let why = format!("{id} of plate {number} is not among yours, so the run goes on without it");
     read(id, &why)
         .map_err(|error| tracing::warn!("{error}"))
         .ok()
+}
+
+/// Where `--standard-machine` checked `plate` on less than it names: a printer or a resin the
+/// user has not, or no resin beside a printer.
+fn stand_in_cautions(manifest: &Manifest, plate: u32, flags: &ProfileArgs) -> Result<Vec<String>> {
+    if !flags.standard_machine {
+        return Ok(Vec::new());
+    }
+    let catalogue = catalogue()?;
+    let number = plate + 1;
+    let (printer, resin) = manifest.machine_of(plate);
+    let mut cautions = Vec::new();
+    if let Some(id) = printer.filter(|id| catalogue.printer(id).is_err()) {
+        cautions.push(format!(
+            "the printer {id} of plate {number} is not among yours: checked on the standard printer"
+        ));
+    }
+    match resin {
+        Some(id) if catalogue.resin(id).is_err() => cautions.push(format!(
+            "the resin {id} of plate {number} is not among yours: checked on stock resin numbers"
+        )),
+        None if printer.is_some() => cautions.push(format!(
+            "plate {number} names no resin: checked on stock resin numbers"
+        )),
+        _ => {}
+    }
+    Ok(cautions)
 }
 
 /// Whether `machine` stands in for a printer nobody named, which holds nothing back.

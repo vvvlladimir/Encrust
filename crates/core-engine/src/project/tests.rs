@@ -588,9 +588,9 @@ fn a_save_given_up_on_half_way_leaves_the_file_that_stood_there() {
 
     let looks = std::sync::atomic::AtomicUsize::new(0);
     let second = || looks.fetch_add(1, std::sync::atomic::Ordering::Relaxed) > 0;
-    let error = save_until(&path, &project(2), Cancel::when(&second)).expect_err("given up on");
+    let saved = save_aside(&path, &project(2), Cancel::when(&second));
 
-    assert!(matches!(error, ProjectError::Cancelled), "{error}");
+    assert!(matches!(saved, Err(ProjectError::Cancelled)));
     let left = std::fs::read(&path).expect("the file still stands");
     let files = std::fs::read_dir(&folder)
         .expect("the folder lists")

@@ -6,9 +6,10 @@ use std::path::PathBuf;
 use anyhow::{Result, bail};
 use core_engine::project::{PlateEntry, Project, insert};
 
-use super::{laid_of, open_until};
+use super::{laid_of, open_until, resin_of, spread};
 use crate::args::JobArgs;
 use crate::exit::Stop;
+use crate::pipeline::Watch;
 use crate::stage::CutReports;
 
 /// A cut of `--edits` left plain, said before any plate is written.
@@ -19,7 +20,7 @@ const UNJOINED: &str = "the joint of a cut in --edits does not fit: the halves a
 pub fn every_plate(
     inputs: &[PathBuf],
     (job, arrange): (&JobArgs, bool),
-    stop: &Stop,
+    watch: &Watch,
 ) -> Result<Project> {
     if inputs.is_empty()
         || !inputs
@@ -34,12 +35,12 @@ pub fn every_plate(
         bail!("--all-plates takes the plates as saved; shape one with --plate N first");
     }
     let project = match several {
-        true => laid_by_machine(inputs, (job, arrange), stop)?,
-        false => open_until(&inputs[0], stop)?,
+        true => laid_by_machine(inputs, (job, arrange), watch.stop)?,
+        false => open_until(&inputs[0], watch.stop)?,
     };
     let opened = super::updated((project, None), job)?;
     let mut cuts = CutReports::default();
-    let (project, _) = job.edits.applied(opened, &mut cuts, stop)?;
+    let (project, _) = job.edits.applied(opened, &mut cuts, watch)?;
     if cuts.any_missing() {
         if job.strict {
             bail!("{UNJOINED}");
@@ -50,14 +51,17 @@ pub fn every_plate(
 }
 
 /// `paths`, each project's plate laid on the plate of its printer and resin, the plates in
-/// the order their machines are first named; each spread over its printer where `arranged`.
+/// the order their machines are first named; each spread over its printer where `arrange`d, and
+/// on the resin the run names.
 fn laid_by_machine(
     paths: &[PathBuf],
     (job, arrange): (&JobArgs, bool),
     stop: &Stop,
 ) -> Result<Project> {
     refuse_one_machine(job)?;
-    let arranged = arrange.then_some(job);
+    if let Some(id) = &job.profile.resin {
+        resin_of(id, &format!("--resin {id} is not among your resins"))?;
+    }
     let mut groups: Vec<(PlateEntry, Vec<Project>)> = Vec::new();
     for path in paths {
         let project = open_until(path, stop)?;
@@ -74,7 +78,11 @@ fn laid_by_machine(
     let mut laid: Option<Project> = None;
     for (plate, (mut entry, projects)) in (0u32..).zip(groups) {
         entry.name = format!("Plate {}", plate + 1);
-        let mut one = laid_of(projects, arranged)?;
+        let mut one = laid_of(projects)?;
+        if arrange {
+            one = spread(one, job)?;
+        }
+        entry.resin = job.profile.resin.clone().or(entry.resin);
         one.manifest.plates = vec![entry.clone()];
         match laid.as_mut() {
             None => laid = Some(one),

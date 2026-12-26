@@ -233,7 +233,8 @@ Part of [what Encrust can do](../features.md).
 - **Base:** the pad's shape (round, cube, prism or tapered), its size, flare and wall slope.
 - **Raft:** **Skates** (a saucer-shaped slab), **Grid** (rim and bars) or **Connected** (a
   pad under each foot, joined by strips), drawn to the model's outline (hull) or a
-  rectangle, with margin and thickness. The raft is the plate's, whichever model is picked,
+  rectangle, with margin and thickness. A supported model stands up by that thickness, on the
+  command line and for a chat client too. The raft is the plate's, whichever model is picked,
   and is kept when the window reopens. A model a project gave a raft of its own keeps it
   until **Use the plate's raft**.
 - **Bracing:** braces between tall trunks, from one of four presets (Standard, Strong,

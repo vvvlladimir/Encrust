@@ -511,6 +511,53 @@ fn a_name_neither_on_the_plate_nor_shipped_is_refused_with_groups_present() {
     assert_eq!(error, ApplyError::NoProfile("yours".to_owned()));
 }
 
+/// The lifted cube on a plate whose raft is `raft_mm` thick.
+fn cube_over_a_raft(raft_mm: f32) -> Document {
+    let mut project = lifted_cube(5.0).into_project();
+    project.manifest.supports.raft = Some(printer_profiles::Raft {
+        enabled: true,
+        thickness_mm: raft_mm,
+        ..Default::default()
+    });
+    Document::from_project(project)
+}
+
+fn stands_at_mm(document: &Document) -> (f32, f32) {
+    let (state, _) = document.object(CUBE).expect("the cube stays");
+    (state.transform.translation.z, state.supports.raft_lift_mm)
+}
+
+#[test]
+fn supports_over_a_raft_stand_the_model_up_by_it_once() {
+    let mut document = cube_over_a_raft(1.5);
+    let medium = supports(Some("medium"), Vec::new(), false);
+    let applied = apply(&mut document, &medium, Cancel::never()).expect("a cube is supported");
+    let (z, raft_mm) = stands_at_mm(&document);
+    assert!((z - 6.5).abs() < 1e-4, "5 mm and the 1.5 mm raft, not {z}");
+    assert!((raft_mm - 1.5).abs() < 1e-6);
+
+    let Report::Supported { contacts_mm, .. } = applied.report else {
+        panic!("a supports run answers its supports");
+    };
+    assert!(!tip_contacts(&document).is_empty(), "the trees grew again");
+    let lowest_mm = contacts_mm
+        .iter()
+        .map(|at| at.z)
+        .fold(f32::INFINITY, f32::min);
+    // An automatic contact is found at the middle of its analysis layer, half of one away.
+    assert!(
+        (lowest_mm - 6.5).abs() < core_engine::ANALYSIS_LAYER_MM,
+        "the report counts them where the cube stands now, not at {lowest_mm}"
+    );
+
+    let side = supports(None, vec![Vec3::new(5.0, 5.0, z)], true);
+    apply(&mut document, &side, Cancel::never()).expect("a point is added");
+    assert!(
+        (stands_at_mm(&document).0 - 6.5).abs() < 1e-4,
+        "lifted once"
+    );
+}
+
 #[test]
 fn a_supported_cube_scaled_keeps_its_points_and_grows_its_trees_again() {
     let mut document = lifted_cube(5.0);
@@ -538,20 +585,30 @@ fn a_supported_cube_scaled_keeps_its_points_and_grows_its_trees_again() {
     );
 }
 
-#[test]
-fn frozen_trees_on_a_cube_tipped_over_thaw_to_grow_again() {
+/// `asked`, a supports edit, standing its supports in place of the ones there.
+fn stood_anew(mut asked: Edit) -> Edit {
+    if let Edit::Supports { anew, .. } = &mut asked {
+        *anew = true;
+    }
+    asked
+}
+
+/// The lifted cube on frozen trees alone, and how many.
+fn frozen_cube() -> (Document, usize) {
     let mut document = lifted_cube(5.0);
-    apply(
-        &mut document,
-        &supports(Some("medium"), Vec::new(), false),
-        Cancel::never(),
-    )
-    .expect("a lifted cube is supported");
+    let medium = supports(Some("medium"), Vec::new(), false);
+    apply(&mut document, &medium, Cancel::never()).expect("a lifted cube is supported");
     let mut project = document.into_project();
     let held = &mut project.manifest.objects[0].supports;
     held.frozen = std::mem::take(&mut held.grown);
     held.points.clear();
-    let mut document = Document::from_project(project);
+    let frozen = held.frozen.len();
+    (Document::from_project(project), frozen)
+}
+
+#[test]
+fn frozen_trees_on_a_cube_tipped_over_thaw_to_grow_again() {
+    let (mut document, _) = frozen_cube();
 
     let tip = Edit::Rotate {
         object: CUBE,
@@ -595,10 +652,7 @@ fn supports_asked_anew_after_a_turn_keep_no_contact_from_the_old_pose() {
     for edit in [&turn, &lift] {
         apply(&mut document, edit, Cancel::never()).expect("the cube turns and lifts");
     }
-    let mut again = medium;
-    if let Edit::Supports { anew, .. } = &mut again {
-        *anew = true;
-    }
+    let again = stood_anew(medium);
     apply(&mut document, &again, Cancel::never()).expect("the turned cube is supported");
 
     let points = plate_points(&document);
@@ -620,4 +674,33 @@ fn a_catalogue_that_cannot_be_read_is_its_own_error_not_a_missing_automatic_prof
         .expect_err("no catalogue, no sizes");
 
     assert!(matches!(error, ApplyError::BadCatalogue(_)), "{error:?}");
+}
+
+#[test]
+fn supports_asked_anew_replace_the_frozen_trees() {
+    let (mut document, _) = frozen_cube();
+    let again = stood_anew(supports(Some("medium"), Vec::new(), false));
+    apply(&mut document, &again, Cancel::never()).expect("the cube is supported anew");
+
+    let (state, _) = document.object(CUBE).expect("the cube stays");
+    let frozen = state.supports.frozen.len();
+    assert_eq!(
+        frozen, 0,
+        "no frozen tree outlives a stand anew, {frozen} left"
+    );
+    assert!(
+        !state.supports.grown.is_empty(),
+        "the cube stands on new trees"
+    );
+}
+
+#[test]
+fn supports_added_beside_keep_the_frozen_trees() {
+    let (mut document, frozen) = frozen_cube();
+    let side = supports(None, vec![Vec3::new(5.0, 5.0, 4.0)], true);
+    apply(&mut document, &side, Cancel::never()).expect("a point is added");
+
+    let (state, _) = document.object(CUBE).expect("the cube stays");
+    assert_eq!(state.supports.frozen.len(), frozen, "the frozen trees stay");
+    assert_eq!(state.supports.points.len(), 1, "the point asked stands");
 }

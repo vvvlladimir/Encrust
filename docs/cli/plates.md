@@ -29,8 +29,9 @@ encrust slice a.stl b.stl c.stl \
 ```
 
 Several projects (`.encrust`), each the plate it was left on, are laid on one plate, the first's
-printer, resin and settings kept, and `--arrange` spreads them over the plate of `--printer` or
-else the first's printer; `--project-out` writes the plate they make (ADR 0459):
+printer, resin and settings kept where no flag names others, and `--arrange` spreads them over
+the plate of `--printer` or else the first's printer; `--project-out` writes the plate they
+make, on the printer and resin named by id as for one project below, a file's not kept (ADR 0459):
 
 ```sh
 encrust slice bust.encrust base.encrust --printer elegoo-mars-4-ultra --resin my-grey \
@@ -172,8 +173,9 @@ is named; `repair` (`method`: `"wrap"`, `"deep"` or `{"mend": "repair"}`, also `
 `close-small-holes` and `turn`) repairs the object's mesh as the window's Repair tool does, and `mend`
 (`flip_faces`, `drop_faces` from 0, `drop_shells` from 1, `bridge`, pairs of open edges as
 `[[a, b], [c, d]]`, all optional) does what `--flip-faces`, `--drop-faces`, `--drop-shells` and
-`--bridge` do; both drop the object's cavity and the supports that lose their surface, and keep its
-plugs; `relief` (`object`,
+`--bridge` do, what is left of the object numbered anew for the edits after, and the object left
+where it stands unless it loses its every support, when it comes down by its raft; both drop the
+object's cavity and the supports that lose their surface, and keep its plugs; `relief` (`object`,
 `depth_mm`, `image`, a picture file, and optional `tile_mm` (12), `angle_deg`, `invert`, `symmetric`,
 `smoothing_px`, `hold_bottom_deg`, `hold_top_deg` and `precision` (0.5)) presses the picture tiled
 into the object as `--relief-image` does, only into its painted faces where any are, and drops

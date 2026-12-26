@@ -65,7 +65,7 @@ pub(super) fn modelled(
             );
         }
         for id in targets {
-            let cuts = written_out(staging, id, cuts.clone(), args, stop)?;
+            let cuts = written_out(staging, id, cuts.clone(), args, watch)?;
             into_parts(staging, id, (&cuts, &joints, &own_joints), (talk, stop))?;
         }
     }
@@ -247,15 +247,15 @@ fn written_out(
     object: ObjectId,
     cuts: PartCuts,
     args: &ModelArgs,
-    stop: &Stop,
+    watch: &Watch,
 ) -> Result<PartCuts> {
     let (Some(path), PartCuts::Found { precision }) = (&args.parts_loops_out, &cuts) else {
         return Ok(cuts);
     };
-    let loops = (staging.loops_of(object, *precision, stop))
+    let loops = (staging.loops_of(object, *precision, watch.stop))
         .map_err(said)
         .context("painting the model into parts")?;
-    parts_loops::write(path, &loops)?;
+    (watch.held).hold_text(path, &parts_loops::text_of(&loops)?)?;
     Ok(PartCuts::Drawn { loops })
 }
 

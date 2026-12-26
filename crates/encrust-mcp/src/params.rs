@@ -151,8 +151,8 @@ pub struct Start {
     /// the window saved, which is checked and written as it was saved.
     pub model: PathBuf,
     /// The printer the user named: an id `list_profiles` lists, or a printer TOML's path.
-    /// Absent, with the resin, the job runs on the standard printer and stock resin, and
-    /// `write_file` asks for both.
+    /// Absent, with the resin, the job runs on the standard printer and stock resin, a project
+    /// on those its plates name, and `write_file` asks for both.
     pub printer: Option<String>,
     /// The resin the user named: an id `list_profiles` lists, or a resin TOML's path.
     pub resin: Option<String>,

@@ -1,3 +1,4 @@
+use crate::repair::drop_unused_vertices;
 use crate::{
     DEFAULT_SEAM_TOLERANCE, DEFAULT_SMALLEST_SHELL_MM2, Filled, Mesh, MeshDiagnostics, Orientation,
     Scalar, Stitched, collapse_flat_faces, diagnose, drop_small_shells, fill_holes,
@@ -124,6 +125,8 @@ pub fn mend(mesh: &mut Mesh, method: MendMethod, settings: MendSettings) -> Mend
     mended.kept_as_found = mesh.faces.is_empty() || wrong(&diagnose(mesh)) > before;
     if mended.kept_as_found {
         *mesh = found;
+    } else {
+        drop_unused_vertices(mesh);
     }
     mended
 }

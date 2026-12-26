@@ -37,6 +37,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use core_geometry::{Mesh, MeshDiagnostics, Orientation, Region, Scalar, Transform, Vec3};
+use core_pipeline::NewFile;
 use core_supports::{ProjectSettings, SupportPoint, SupportTree};
 use core_volume::{
     Blocker, Cancel, Channel, DrainHole, HoleShape, HollowMode, InfillSettings, PLUG_GAP_MM,
@@ -589,26 +590,30 @@ fn write_until<W: Write + Seek>(
 /// Writes the project to `path`, replacing whatever was there once it is whole on disk, but
 /// never a project of a newer format, whose contents this build would lose.
 pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
-    save_until(path, project, Cancel::never())
+    save_aside(path, project, Cancel::never())?
+        .keep()
+        .map_err(ProjectError::Write)
 }
 
-/// The same, given up on once `cancel` is asked, which leaves what stood at `path`.
-pub fn save_until(path: &Path, project: &Project, cancel: Cancel<'_>) -> Result<(), ProjectError> {
+/// The same left aside, for a caller that judges its run before the file takes the place of
+/// what stands at `path`; given up on once `cancel` is asked.
+pub fn save_aside(
+    path: &Path,
+    project: &Project,
+    cancel: Cancel<'_>,
+) -> Result<NewFile, ProjectError> {
     if let Some(written_by) = newer_at(path) {
         return Err(ProjectError::NewerOnDisk {
             path: path.to_owned(),
             written_by,
         });
     }
-    let mut file = core_pipeline::NewFile::beside(path).map_err(ProjectError::Write)?;
+    let mut file = NewFile::beside(path).map_err(ProjectError::Write)?;
     write_until(file.sink(), project, cancel).map_err(|error| match error {
         ProjectError::Io(source) => ProjectError::Write(source),
         other => other,
     })?;
-    if cancel.asked() {
-        return Err(ProjectError::Cancelled);
-    }
-    file.keep().map_err(ProjectError::Write)
+    Ok(file)
 }
 
 /// Reads a project back from `source`. A file of a format this build cannot read is refused

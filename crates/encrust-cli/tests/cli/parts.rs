@@ -8,7 +8,7 @@ use crate::support::*;
 
 /// Two balls of radius 10 mm, 40 mm apart along X, on a rod of radius 3 mm in rings a
 /// millimetre apart, united so the rod meets each ball in a fold.
-fn write_dumbbell_stl(name: &str) -> PathBuf {
+pub fn write_dumbbell_stl(name: &str) -> PathBuf {
     use core_geometry::{Vec2, Vec3, ball, revolve, roughened, turns};
     let rings: Vec<(f32, f32)> = (0..=30).map(|mm| (mm as f32, 3.0)).collect();
     // Faces about half a millimetre across and up to 0.05 mm astray, as a sculpt's are: the

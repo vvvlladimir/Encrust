@@ -55,7 +55,9 @@ pub(crate) fn shaped(
     let machine = crate::project::machine(&project.manifest, plate, job)?;
     let stand_in = crate::project::stands_in(&machine, job);
     let named = project.manifest.machine_of(plate).0;
-    let printer_changed = !stand_in && machine.printer_id.as_deref() != named;
+    // The standard machine only checks: a plate it stands in for keeps the layout of its own.
+    let printer_changed =
+        !stand_in && !job.profile.standard_machine && machine.printer_id.as_deref() != named;
     let printer = (!stand_in).then_some(&machine.printer);
     let drift_mm = machine.resin.compensation.fit_drift_mm();
     project.manifest.active_plate = plate;
@@ -146,7 +148,7 @@ pub(crate) fn named_on_plate(
     let manifest = &mut project.manifest;
     let flags = &job.profile;
     let (was_printer, was_resin) = manifest.machine_of(plate);
-    let named_printer = match (&flags.profile, flags.printer_id()) {
+    let named_printer = match (&flags.profile, flags.printer.as_deref()) {
         (None, Some(id)) => Some(id),
         _ => None,
     };
@@ -168,6 +170,8 @@ pub(crate) fn named_on_plate(
             manifest.slicing.format = SlicingState::on(&catalogue.printer(id)?.profile).format;
         }
         manifest.set_machine(plate, printer, resin);
+        // Refused here, before `--project-out` keeps a plate that names what cannot be printed on.
+        crate::project::machine(manifest, plate, job)?;
     }
     if job.edits.machine_on_every_plate {
         changed |= manifest.share_machine(plate);

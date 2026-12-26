@@ -204,3 +204,29 @@ fn turn_flips_what_is_wound_wrong_and_adds_nothing() {
     assert_eq!(mended.filled, Filled::default());
     assert_eq!(mesh.faces.len(), faces);
 }
+
+/// The unit cube and, 40 mm up, an open right triangle of 12.5 mm²: too large for a speck.
+fn cube_and_a_flap() -> Mesh {
+    let mut mesh = unit_cube();
+    let first = mesh.vertices.len() as u32;
+    let corners = [
+        Vec3::new(0.0, 0.0, 40.0),
+        Vec3::new(5.0, 0.0, 40.0),
+        Vec3::new(0.0, 5.0, 40.0),
+    ];
+    mesh.vertices.extend(corners);
+    mesh.faces.push([first, first + 1, first + 2]);
+    mesh
+}
+
+#[test]
+fn a_flap_cancelled_by_its_patch_leaves_the_model_its_own_height() {
+    for method in [MendMethod::Repair, MendMethod::CloseHoles] {
+        let mut mesh = cube_and_a_flap();
+        let mended = mend(&mut mesh, method, MendSettings::default());
+        assert!(!mended.kept_as_found, "{method:?}");
+        let top = mesh.aabb().expect("the cube is left").maxs.z;
+        assert!((top - 1.0).abs() < 1e-6, "{method:?}: 1 mm tall, not {top}");
+        assert!((signed_volume(&mesh) - 1.0).abs() < 1e-6);
+    }
+}

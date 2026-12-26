@@ -1,8 +1,6 @@
 //! The loops `--parts-loops` cuts a model into parts along, each with its own joint where one
 //! is given, and `--parts-loops-out` writing those `--parts` finds in the same form.
 
-use std::path::Path;
-
 use anyhow::{Context, Result};
 use core_edit::{CutLine, LineShape, PartCuts};
 use core_geometry::Vec3;
@@ -57,13 +55,12 @@ fn drawn(looped: Vec<Looped>, drift: Drift) -> Drawn {
     (PartCuts::Drawn { loops }, own_joints)
 }
 
-/// `loops` written to `path` as `--parts-loops` takes them.
-pub fn write(path: &Path, loops: &[Vec<CutLine>]) -> Result<()> {
+/// `loops` as `--parts-loops` takes them, the text of a file.
+pub fn text_of(loops: &[Vec<CutLine>]) -> Result<String> {
     let looped: Vec<Looped> = (loops.iter())
         .map(|rings| Looped::Rings(rings.iter().map(|ring| ring.points.clone()).collect()))
         .collect();
-    core_pipeline::replace_with(path, serde_json::to_string(&looped)?)
-        .with_context(|| format!("writing the loops to {}", path.display()))
+    Ok(serde_json::to_string(&looped)?)
 }
 
 #[cfg(test)]
@@ -112,7 +109,8 @@ mod tests {
         };
         let loops = vec![vec![ring(0.0)], vec![ring(5.0)]];
         let path = std::env::temp_dir().join(format!("parts-loops-{}.json", std::process::id()));
-        write(&path, &loops).expect("the temporary folder takes a file");
+        let text = text_of(&loops).expect("loops are JSON");
+        std::fs::write(&path, text).expect("the temporary folder takes a file");
         let (cuts, own) = read(&path.display().to_string(), DRIFT).expect("written, it reads");
         let _ = std::fs::remove_file(&path);
         assert_eq!(cuts, PartCuts::Drawn { loops });
