@@ -114,6 +114,6 @@ Part of [what Encrust can do](../features.md).
   dialog.
 - **Language:** the window follows the system's or the browser's first language, or the one
   you pick in Settings → Appearance. A system language with no translation shows the window in
-  English, and Settings says so. English and Russian are complete; a message a translation
+  English, and Settings says so. English, Portuguese and Russian are complete; a message a translation
   lacks shows in English. The test prints keep English file names in every
   language. The command line stays English.
