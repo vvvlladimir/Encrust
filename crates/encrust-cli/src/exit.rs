@@ -101,13 +101,10 @@ impl Stop {
         self.0.swap(true, Ordering::Relaxed)
     }
 
-    /// Takes SIGTERM as Ctrl-C is taken: the first asks the run to stop, a second exits at once.
+    /// Takes SIGTERM as the first Ctrl-C. A second forces nothing: `timeout` sends two at once.
     #[cfg(unix)]
     pub fn request_on_terminate(&self) -> io::Result<()> {
-        use signal_hook::{consts::SIGTERM, flag};
-        // In this order: the other way round the first signal would find itself asked already.
-        flag::register_conditional_shutdown(SIGTERM, CANCELLED.into(), Arc::clone(&self.0))?;
-        flag::register(SIGTERM, Arc::clone(&self.0))?;
+        signal_hook::flag::register(signal_hook::consts::SIGTERM, Arc::clone(&self.0))?;
         Ok(())
     }
 

@@ -315,3 +315,12 @@ fn only_a_run_that_reads_stop_takes_over_ctrl_c() {
     assert!(!watches(&["encrust", "inspect", "model.stl"]));
     assert!(!watches(&["encrust", "profiles", "list"]));
 }
+
+#[test]
+fn sending_to_a_printer_is_ended_by_the_first_sigterm() {
+    let command = |argv: &[&str]| Cli::parse_from(argv).command;
+    let send = command(&["encrust", "printer", "send", "plate.sl1", "sl1.local"]);
+    assert!(send.watches_stop() && !send.watches_terminate());
+    assert!(command(&["encrust", "slice", "model.stl"]).watches_terminate());
+    assert!(!command(&["encrust", "info", "plate.ctb"]).watches_terminate());
+}

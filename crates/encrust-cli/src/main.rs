@@ -38,7 +38,7 @@ fn encrust() -> u8 {
         tracing::warn!("Ctrl-C will not stop the run cleanly: {error}");
     }
     #[cfg(unix)]
-    if cli.command.watches_stop()
+    if cli.command.watches_terminate()
         && let Err(error) = stop.request_on_terminate()
     {
         tracing::warn!("SIGTERM will not stop the run cleanly: {error}");

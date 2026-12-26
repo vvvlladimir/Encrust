@@ -229,7 +229,8 @@ fn holds_a_part(folder: &Path) -> bool {
         .any(|entry| entry.path().extension().is_some_and(|it| it == "part"))
 }
 
-/// Runs `args` with SIGTERM sent once a file is being written in `folder`, which is left empty.
+/// Runs `args` with SIGTERM sent twice at once, as `timeout` does, when a file is being written in
+/// `folder`, which is left empty.
 #[cfg(unix)]
 fn terminated_while_writing(args: &[&str], folder: &Path) {
     use std::process::{Command, Stdio};
@@ -247,7 +248,7 @@ fn terminated_while_writing(args: &[&str], folder: &Path) {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let pid = run.id().to_string();
-    let sent = Command::new("kill").args(["-TERM", &pid]).status();
+    let sent = Command::new("kill").args(["-TERM", &pid, &pid]).status();
     assert!(sent.expect("unix has kill").success());
 
     let ended = run.wait().expect("the run is ours");
