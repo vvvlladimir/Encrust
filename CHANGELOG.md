@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.12.0](https://github.com/vvvlladimir/Encrust/compare/v0.11.0...v0.12.0) (2026-12-26)
+
+
+### ✨ New
+
+* **app:** go back to the home view with Alt H ([#361](https://github.com/vvvlladimir/Encrust/issues/361)) ([3cae4f0](https://github.com/vvvlladimir/Encrust/commit/3cae4f06da6657edd11b0730525542df29dbaffb))
+* **app:** offer the Czech koruna among a resin's currencies ([#343](https://github.com/vvvlladimir/Encrust/issues/343)) ([31ed065](https://github.com/vvvlladimir/Encrust/commit/31ed065667826ca0fcb576fbbf8a887d81382bea))
+* **app:** show the menus in the macOS menu bar ([#352](https://github.com/vvvlladimir/Encrust/issues/352)) ([418f15e](https://github.com/vvvlladimir/Encrust/commit/418f15e46cba3a5ec1b5b0ec25d70b048aac1eae))
+* **mobile:** Enhance app and web features for mobile and tablet usability ([#335](https://github.com/vvvlladimir/Encrust/issues/335)) ([47b062e](https://github.com/vvvlladimir/Encrust/commit/47b062e85194ca59650fcbbeedf2f1d7c7034636))
+
+
+### 🐛 Fixed
+
+* **analysis:** name a model left in mid-air as an island ([#356](https://github.com/vvvlladimir/Encrust/issues/356)) ([8c0102d](https://github.com/vvvlladimir/Encrust/commit/8c0102daabc5eb038e24277035c31bce6dccf1cb))
+* **anycubic:** leave the per-layer flag clear for a ramp in .pwsz files ([#339](https://github.com/vvvlladimir/Encrust/issues/339)) ([0a74c96](https://github.com/vvvlladimir/Encrust/commit/0a74c96a755a08878c46b6771a8eba5ae78b26ee))
+* **app:** ask about unsaved work when macOS quits Encrust ([#355](https://github.com/vvvlladimir/Encrust/issues/355)) ([093bda4](https://github.com/vvvlladimir/Encrust/commit/093bda476437d1b760ed4681873f72f78d244449))
+* **app:** keep Encrust running when a file dialog is resized on macOS ([#341](https://github.com/vvvlladimir/Encrust/issues/341)) ([8c8acea](https://github.com/vvvlladimir/Encrust/commit/8c8acea8b1f018c3442dbfabb33ad29c6a0a5a41))
+* **app:** let an expanded save dialog be resized on macOS ([#345](https://github.com/vvvlladimir/Encrust/issues/345)) ([e03b837](https://github.com/vvvlladimir/Encrust/commit/e03b8377db52cfc0fe622a0abdb21a0f26d6b618))
+* **app:** let Esc close an open menu before it deselects ([#363](https://github.com/vvvlladimir/Encrust/issues/363)) ([d853990](https://github.com/vvvlladimir/Encrust/commit/d853990bf1c542e778033b566b5e32cf57c6217b))
+* **app:** say that Repair removes the supports ([#362](https://github.com/vvvlladimir/Encrust/issues/362)) ([0c70ec8](https://github.com/vvvlladimir/Encrust/commit/0c70ec85006e765041031d4056da812649305df7))
+* **app:** show kg whole in the list of a resin's price units ([#336](https://github.com/vvvlladimir/Encrust/issues/336)) ([d50c72f](https://github.com/vvvlladimir/Encrust/commit/d50c72f43e86a0a10bd573ddc94021037817dbc3))
+* **cli:** stop promptly on Ctrl-C and SIGTERM, and clean up ([#358](https://github.com/vvvlladimir/Encrust/issues/358)) ([8a5f57b](https://github.com/vvvlladimir/Encrust/commit/8a5f57bf52dd6fa8771b25901d6dbefb0e69072f))
+* **import:** stitch seams as a model opens, in every door alike ([#350](https://github.com/vvvlladimir/Encrust/issues/350)) ([d867acf](https://github.com/vvvlladimir/Encrust/commit/d867acfb55ba395beb3a814c62e05a3dc48300aa))
+* keep what a run was asked for, in projects, recipes and MCP jobs ([#340](https://github.com/vvvlladimir/Encrust/issues/340)) ([e3ea2cb](https://github.com/vvvlladimir/Encrust/commit/e3ea2cb3e92abbeb93f0dd76afbe80ab4eab8799))
+* **profiles:** keep the printers when a cached build outlives its ([9b39eb7](https://github.com/vvvlladimir/Encrust/commit/9b39eb72bf17761b5b8c0238118d7e54c32a74be))
+* **volume:** drill a scaled model as deep as its wall as printed ([#354](https://github.com/vvvlladimir/Encrust/issues/354)) ([6b52474](https://github.com/vvvlladimir/Encrust/commit/6b524748f3304dc996a08e735d2b28e9abd3d3ae))
+* **volume:** keep the supports beside a polygon drain hole ([#353](https://github.com/vvvlladimir/Encrust/issues/353)) ([da459a2](https://github.com/vvvlladimir/Encrust/commit/da459a2a9b2e98e543d10c17f2332ea219ac88ac))
+* **web:** ship the browser module in parts under the host's file limit ([d2cdb6c](https://github.com/vvvlladimir/Encrust/commit/d2cdb6c31aa587ebf36ec2b01126a70d226ee341))
+
 ## [0.11.0](https://github.com/vvvlladimir/Encrust/compare/v0.10.0...v0.11.0) (2026-12-18)
 
 
