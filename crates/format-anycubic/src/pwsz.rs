@@ -92,7 +92,7 @@ impl SlicedFileWriter for PwszWriter {
         validate(job)?;
 
         let mut zip = ZipWriter::new(sink);
-        for (index, png) in settings::previews(job)?.iter().enumerate() {
+        for (index, png) in settings::previews(job, self.flavour)?.iter().enumerate() {
             entry(
                 &mut zip,
                 &format!("preview_images/preview_{index}.png"),
@@ -115,6 +115,7 @@ impl SlicedFileWriter for PwszWriter {
 
         Ok(PwszSink {
             zip,
+            flavour: self.flavour,
             job: job.clone(),
             rows: Vec::with_capacity(job.layer_count() as usize),
         })
@@ -125,6 +126,7 @@ impl SlicedFileWriter for PwszWriter {
 /// layers add up to is written once they are all in.
 pub struct PwszSink<'w> {
     zip: ZipWriter<&'w mut dyn ReadWriteSeek>,
+    flavour: PwszFlavour,
     job: PrintJob,
     rows: Vec<SceneRow>,
 }
@@ -167,7 +169,10 @@ impl LayerSink for PwszSink<'_> {
         let job = &self.job;
         let entries = [
             ("print_info.json", settings::print_info(job)?),
-            ("scene.slice", scene::scene_slice(job, &self.rows)?),
+            (
+                "scene.slice",
+                scene::scene_slice(job, self.flavour, &self.rows)?,
+            ),
             (
                 "calc_layer_volumes.data",
                 scene::layer_volumes(job, &self.rows)?,

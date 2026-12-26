@@ -450,6 +450,56 @@ fn an_archive_without_its_settings_is_refused_by_name() {
     assert!(matches!(error, FormatError::Missing { .. }));
 }
 
+#[test]
+fn each_preview_is_the_size_the_settings_state() {
+    for flavour in PwszFlavour::ALL {
+        let expected = match flavour {
+            PwszFlavour::Pm7 => [(168, 126), (168, 126)],
+            _ => [(224, 168), (336, 252)],
+        };
+        let mut archive = written(flavour, &[layer(centre_block)]);
+        let machine = &json(&mut archive, "anycubic_photon_resins.pwsp")["machine_type"];
+        for (index, (key, (width, height))) in ["prev_image_size", "prev2_image_size"]
+            .into_iter()
+            .zip(expected)
+            .enumerate()
+        {
+            let png = entry(&mut archive, &format!("preview_images/preview_{index}.png"));
+            let preview = core_format::decode_colour(&png).expect("a preview of our own decodes");
+            let size = (preview.width_px(), preview.height_px());
+            assert_eq!(size, (width, height), "{flavour:?} preview {index}");
+            assert_eq!(machine[key], serde_json::json!([width, height]), "{key}");
+        }
+    }
+}
+
+#[test]
+fn the_p1_max_alone_names_its_resin_in_parts_on_a_light_cloud_preview() {
+    for flavour in PwszFlavour::ALL {
+        let mut archive = written(flavour, &[layer(centre_block)]);
+        let settings = json(&mut archive, "anycubic_photon_resins.pwsp");
+        let machine = &settings["machine_extern"];
+        let property = &machine["user_resins"][0]["property"];
+        let scene_version = u32_at(&entry(&mut archive, "scene.slice"), 0x54);
+        let cloud = &settings["machine_type"]["cloudprev_back_color"];
+        assert_eq!(machine["active_resins"][0], property["name"], "{flavour:?}");
+        if flavour == PwszFlavour::Pp1m {
+            let parts = ["brand_name", "resin_name", "film_name", "setting_name"]
+                .map(|key| property[key].as_str().expect("a name").to_owned());
+            assert_eq!(property["name"], parts.join("@"));
+            assert_eq!(property["type"], "standard resin normal");
+            assert_eq!(*cloud, serde_json::json!([0.933_333, 0.941_176, 0.964_706]));
+            assert_eq!(scene_version, 3);
+        } else {
+            assert_eq!(property["name"], "user_resin");
+            assert_eq!(property["type"], "nor_resin_type");
+            assert!(property.get("brand_name").is_none(), "{flavour:?}");
+            assert_eq!(*cloud, settings["machine_type"]["prev_back_color"]);
+            assert_eq!(scene_version, 1);
+        }
+    }
+}
+
 /// The archive `written` makes of one blank layer, with `name` holding `bytes` instead.
 fn with_entry(name: &str, bytes: &[u8]) -> Cursor<Vec<u8>> {
     let mut source = written(PwszFlavour::Pwsz, &[layer(|_, _| false)]);

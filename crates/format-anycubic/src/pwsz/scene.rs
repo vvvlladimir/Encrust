@@ -3,7 +3,7 @@
 
 use core_format::{Fields, FormatError, PrintJob};
 
-use super::built;
+use super::{PwszFlavour, built};
 
 /// What a firmware checks the archive is.
 const SCENE_MARK: &str = "ANYCUBIC-PWSZ";
@@ -37,12 +37,16 @@ impl SceneRow {
 
 /// The scene entry: the model's extent, then a row per layer between two marks. Every
 /// extent is zero and a layer is one piece as large as itself, as the format has it.
-pub(crate) fn scene_slice(job: &PrintJob, rows: &[SceneRow]) -> Result<Vec<u8>, FormatError> {
+pub(crate) fn scene_slice(
+    job: &PrintJob,
+    flavour: PwszFlavour,
+    rows: &[SceneRow],
+) -> Result<Vec<u8>, FormatError> {
     built(|fields| {
         fields.text(SCENE_MARK, 16)?;
         fields.text(&format!("Encrust {}", env!("CARGO_PKG_VERSION")), 64)?;
-        // Binary type, version, slice type and model unit, as both writers read here state them.
-        for word in [3, 1, 0, 0] {
+        // Binary type, version, slice type and model unit, as known files state them.
+        for word in [3, scene_version(flavour), 0, 0] {
             fields.u32_le(word)?;
         }
         fields.f32_le(1.0)?;
@@ -56,6 +60,14 @@ pub(crate) fn scene_slice(job: &PrintJob, rows: &[SceneRow]) -> Result<Vec<u8>, 
         }
         fields.bytes(b"--->")
     })
+}
+
+/// The scene entry's version, which known files raise for the P1 Max with no other change.
+fn scene_version(flavour: PwszFlavour) -> u32 {
+    match flavour {
+        PwszFlavour::Pp1m => 3,
+        _ => 1,
+    }
 }
 
 fn write_scene_row(fields: &mut Fields<'_>, row: SceneRow) -> std::io::Result<()> {

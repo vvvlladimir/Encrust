@@ -8,9 +8,9 @@ use super::PwszFlavour;
 use crate::peel::{paired_mm_s, single_mm_s};
 use crate::rle::GREY_STEPS;
 
-/// The two previews, in pixels, and the colour behind the model in each: the near black of
-/// known files, so the picture stands out from the printer's own screen.
-const PREVIEWS: [(u32, u32, Rgb); 2] = [(224, 168, [10, 10, 11]), (336, 252, [10, 10, 11])];
+/// The colour behind the model in a preview: the near black of known files, so the picture
+/// stands out from the printer's own screen.
+const PREVIEW_BACKGROUND: Rgb = [10, 10, 11];
 
 /// Which resin the settings name: the format's code for a standard resin.
 const STANDARD_RESIN_CODE: &str = "10";
@@ -18,13 +18,33 @@ const STANDARD_RESIN_CODE: &str = "10";
 /// The name the format gives the one resin a file prints with, whatever it is called.
 const USER_RESIN: &str = "user_resin";
 
-/// The previews, smallest first, cut from the job's thumbnail.
-pub(crate) fn previews(job: &PrintJob) -> Result<Vec<Vec<u8>>, FormatError> {
-    PREVIEWS
+/// The parts the P1 Max names that resin by, in the order its name joins them.
+const P1_RESIN_PARTS: [(&str, &str); 4] = [
+    ("brand_name", "User"),
+    ("resin_name", "normal"),
+    ("film_name", "NFEP"),
+    ("setting_name", "Standard Resin_Normal"),
+];
+
+/// The two previews' sizes in pixels, in the order the archive numbers them.
+fn preview_sizes_px(flavour: PwszFlavour) -> [(u32, u32); 2] {
+    match flavour {
+        PwszFlavour::Pm7 => [(168, 126), (168, 126)],
+        _ => [(224, 168), (336, 252)],
+    }
+}
+
+/// The previews, cut from the job's thumbnail.
+pub(crate) fn previews(job: &PrintJob, flavour: PwszFlavour) -> Result<Vec<Vec<u8>>, FormatError> {
+    preview_sizes_px(flavour)
         .iter()
-        .map(|&(width, height, background)| {
-            let image =
-                Thumbnail::fitted_or_filled(job.thumbnail.as_ref(), width, height, background);
+        .map(|&(width, height)| {
+            let image = Thumbnail::fitted_or_filled(
+                job.thumbnail.as_ref(),
+                width,
+                height,
+                PREVIEW_BACKGROUND,
+            );
             encode_colour_alpha(&image)
         })
         .collect()
@@ -98,7 +118,7 @@ pub(crate) fn machine(job: &PrintJob, flavour: PwszFlavour) -> Result<Vec<u8>, F
 fn machine_type(job: &PrintJob, flavour: PwszFlavour) -> Value {
     let (printer, raster) = (&job.printer, &job.raster);
     let (pitch_x_mm, pitch_y_mm) = printer.display.pixel_pitch_mm();
-    let [(preview_w, preview_h, _), (preview2_w, preview2_h, _)] = PREVIEWS;
+    let [(preview_w, preview_h), (preview2_w, preview2_h)] = preview_sizes_px(flavour);
     let mut machine = json!({
         "child_screen": [{ "x": 0, "y": 0, "width": raster.width_px, "height": raster.height_px }],
         "cloudprev_back_color": [0.007_812_5, 0.281_25, 0.390_625],
@@ -126,9 +146,10 @@ fn machine_type(job: &PrintJob, flavour: PwszFlavour) -> Value {
         "xy_pixel": pitch_x_mm * 1000.0,
         "xy_pixel_y": pitch_y_mm * 1000.0,
     });
-    // The P1 Max's settings alone carry these: its plate turned half round, and the two
-    // heights its plate is homed at.
+    // The P1 Max's settings alone carry these: its plate turned half round, the two heights
+    // its plate is homed at, and a light cloud preview.
     if flavour == PwszFlavour::Pp1m {
+        machine["cloudprev_back_color"] = json!([0.933_333, 0.941_176, 0.964_706]);
         machine["rotate_z"] = json!(180.0);
         machine["print_platform_zheights"] = json!([0.0, 35.0]);
     }
@@ -161,18 +182,7 @@ fn user_resin(job: &PrintJob, flavour: PwszFlavour) -> Value {
     let zdown_speed = normal_0["down_speed"].clone();
     json!({
         "depth_penetration_curve": penetration_constants(),
-        "property": {
-            "code": STANDARD_RESIN_CODE,
-            "currency": material.details.currency,
-            "density": material.density_g_cm3,
-            "name": USER_RESIN,
-            "price": material.details.price,
-            "subfunc_code": 0,
-            "target_temperature": 25,
-            "type": "nor_resin_type",
-            "version": "3",
-            "volume": 1000,
-        },
+        "property": resin_property(job, flavour),
         "slice_extpara": {
             "exposure_compensate": 0,
             "intelli_mode": 1,
@@ -192,6 +202,32 @@ fn user_resin(job: &PrintJob, flavour: PwszFlavour) -> Value {
         "slicepara": slice_parameters(job, flavour, &zdown_speed),
         "version": "2",
     })
+}
+
+/// What the resin is, under the name the format gives it.
+fn resin_property(job: &PrintJob, flavour: PwszFlavour) -> Value {
+    let details = &job.material.details;
+    let mut property = json!({
+        "code": STANDARD_RESIN_CODE,
+        "currency": details.currency,
+        "density": job.material.density_g_cm3,
+        "name": USER_RESIN,
+        "price": details.price,
+        "subfunc_code": 0,
+        "target_temperature": 25,
+        "type": "nor_resin_type",
+        "version": "3",
+        "volume": 1000,
+    });
+    // The P1 Max's settings name a resin by its four parts, stated apart as well.
+    if flavour == PwszFlavour::Pp1m {
+        for (key, part) in P1_RESIN_PARTS {
+            property[key] = json!(part);
+        }
+        property["name"] = json!(P1_RESIN_PARTS.map(|(_, part)| part).join("@"));
+        property["type"] = json!("standard resin normal");
+    }
+    property
 }
 
 /// One lift as the two stages the format always states, in mm and mm/s. Without a

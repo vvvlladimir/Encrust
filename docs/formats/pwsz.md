@@ -37,8 +37,8 @@ and a reader finds an entry by name.
 
 | Entry | What it holds |
 |---|---|
-| `preview_images/preview_0.png` | 224 × 168, an RGBA PNG; behind the model `#0A0A0B`, opaque |
-| `preview_images/preview_1.png` | 336 × 252, the same |
+| `preview_images/preview_0.png` | 224 × 168, 168 × 126 in `.pm7`, an RGBA PNG; behind the model `#0A0A0B`, opaque |
+| `preview_images/preview_1.png` | 336 × 252, 168 × 126 in `.pm7`, the same |
 | `software_info.conf` | `mark`, `os` and `version`: which program wrote it; `opengl` is `3.3-CoreProfile`, as known files state |
 | `layer_images/layer_N.pw0Img` | layer `N`, from 0, in the PW0 codec, nothing in front |
 | `layers_controller.conf` | `count`, then per layer `exposure_time` s, `layer_index`, `layer_minheight` mm (its floor), `layer_thickness` mm, `zup_height` mm, `zup_speed` mm/s |
@@ -58,13 +58,16 @@ M7 Pro's, `key_image_format` is `pwszImg`, `max_file_version` 518. Known files c
 Pro's machine settings for every machine but the P1 family, and so do we: its suffix stays `pwsz`
 under `.pm7`, `.pm7m` and `.pm4u` alike. The P1 Max's own settings have `pp1m`, adds
 `rotate_z` 180 and `print_platform_zheights` `[0, 35]`, and gives the resin a second bottom
-exposure and the rests around a lift, all of which we write for it alone.
+exposure and the rests around a lift. Its `cloudprev_back_color` is a light grey, and its resin is
+named by four parts, `User@normal@NFEP@Standard Resin_Normal`, each stated apart too as
+`brand_name`, `resin_name`, `film_name` and `setting_name`, with the type `standard resin normal`.
+We write all of these for it alone.
 
 `machine_extern` names the machine again as `alias`, and as `picture` a file of the firmware's:
 `Anycubic_Photon_Mono_M7Pro.png` for every machine but the P1 Max, whose is
 `Anycubic_Photon_P1_Max.png`. It carries the firmware's motion and
 exposure constants unchanged from the known files, and one user resin, which is also the
-active one: named `user_resin` whatever the resin is called, code
+active one: named `user_resin` whatever the resin is called, but for the P1 Max, code
 `"10"` (standard resin), and the job's exposure, bottom layers, light-off (the bottom's
 apart), lift, retract and transition layers in `slicepara` and `slice_extpara`. Speeds are
 millimetres a second. `multi_state_used` is always 1.
@@ -91,7 +94,7 @@ All little-endian.
 |---|---|---|
 | 0x000 | mark, 16 bytes | `ANYCUBIC-PWSZ`, nul-padded |
 | 0x010 | software, 64 bytes | `Encrust` and its version |
-| 0x050 | binary type, version, slice type, model unit, `u32` | 3, 1, 0, 0 |
+| 0x050 | binary type, version, slice type, model unit, `u32` | 3, 1 (3 for the P1 Max), 0, 0 |
 | 0x060 | point ratio, `f32` | 1 |
 | 0x064 | layer count, `u32` | |
 | 0x068 | the model's near and far corner, six `f32` | zero, as known files carry them |
