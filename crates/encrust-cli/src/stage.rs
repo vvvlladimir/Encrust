@@ -286,8 +286,13 @@ pub fn stage(
                      plate; lay the projects together and save it first"
                 );
             }
-            let laid = project::laid_together(paths, arrange.then_some(job), watch.stop)?;
-            let laid = project::updated((laid, None), job)?;
+            let laid = project::laid_together(paths, watch.stop)?;
+            // Named first: a printer given alone brings the resin the plate is spread and cut on.
+            let (mut laid, seed) = on_project::named_on_plate((laid, None), 0, job)?;
+            if arrange {
+                laid = project::spread(laid, job)?;
+            }
+            let laid = project::updated((laid, seed), job)?;
             let mut cuts = CutReports::default();
             let (project, seed) = job.edits.applied(laid, &mut cuts, watch.stop)?;
             let mut staged =

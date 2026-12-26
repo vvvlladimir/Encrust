@@ -169,6 +169,8 @@ pub(crate) fn named_on_plate(
             manifest.slicing.format = SlicingState::on(&catalogue.printer(id)?.profile).format;
         }
         manifest.set_machine(plate, printer, resin);
+        // Refused here, before `--project-out` keeps a plate that names what cannot be printed on.
+        crate::project::machine(manifest, plate, job)?;
     }
     if job.edits.machine_on_every_plate {
         changed |= manifest.share_machine(plate);

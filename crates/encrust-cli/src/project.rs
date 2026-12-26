@@ -92,21 +92,17 @@ fn open_until(path: &Path, stop: &Stop) -> Result<Project> {
 }
 
 /// The plate each of `paths` was left on, laid on one in the order given, the first's settings
-/// kept; spread, where `arranged`, over the printer its flags or the first project name.
-pub fn laid_together(
-    paths: &[PathBuf],
-    arranged: Option<&JobArgs>,
-    stop: &Stop,
-) -> Result<Project> {
+/// kept.
+pub fn laid_together(paths: &[PathBuf], stop: &Stop) -> Result<Project> {
     let opened = paths
         .iter()
         .map(|path| open_until(path, stop))
         .collect::<Result<Vec<_>>>()?;
-    laid_of(opened, arranged)
+    laid_of(opened)
 }
 
 /// `projects` laid as [`laid_together`] lays the files they were read from.
-fn laid_of(projects: Vec<Project>, arranged: Option<&JobArgs>) -> Result<Project> {
+fn laid_of(projects: Vec<Project>) -> Result<Project> {
     let mut opened = projects.into_iter();
     let first = opened.next().context("no project to lay on the plate")?;
     let mut laid = Project {
@@ -123,9 +119,11 @@ fn laid_of(projects: Vec<Project>, arranged: Option<&JobArgs>) -> Result<Project
     for project in opened {
         insert(&mut laid, project, 0);
     }
-    let Some(job) = arranged else {
-        return Ok(laid);
-    };
+    Ok(laid)
+}
+
+/// `laid`, one plate, spread over the printer `job` or the plate names.
+pub(crate) fn spread(laid: Project, job: &JobArgs) -> Result<Project> {
     let printer = machine(&laid.manifest, 0, job)?.printer;
     let (low_mm, plate_mm) = crate::stage::usable_area(&printer);
     let spread = Edit::Arrange {
