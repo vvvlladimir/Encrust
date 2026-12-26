@@ -289,6 +289,7 @@ mod carried;
 mod dropped;
 mod groups;
 mod merge;
+mod resurfaced;
 mod standing;
 
 pub(crate) use carried::stand_at;
@@ -296,6 +297,7 @@ pub use dropped::StoodOnSupports;
 use groups::{group_for, plan_for, stand_needs, table_of};
 pub(crate) use merge::apply_merge;
 pub use merge::support_near;
+pub(crate) use resurfaced::mend_surface;
 pub use standing::standing_meshes;
 pub(crate) use standing::{kept_supports, orient_plan_of, raft_under};
 

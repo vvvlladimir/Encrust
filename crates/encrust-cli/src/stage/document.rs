@@ -15,6 +15,7 @@ use core_engine::{Model, SupportPlan};
 use core_geometry::{
     Aabb, BoundingVolume, Mesh, Quat, Scalar, Transform, Vec3, signed_volume, transform_mesh,
 };
+use core_supports::Resurfaced;
 use core_volume::Cancel;
 use printer_profiles::{PrinterProfile, SupportProfile};
 
@@ -41,8 +42,8 @@ pub(crate) struct Staging {
     oriented: HashMap<ObjectId, OrientSummary>,
     /// The rotation each object was given to fit the plate as it landed, and the turn, degrees.
     turned: HashMap<ObjectId, (Quat, Scalar)>,
-    /// What each cut came to, with the objects it made.
-    pub(super) cuts: CutReports,
+    /// What each cut came to, with the objects it made, and what repairs did to the supports.
+    pub(crate) cuts: CutReports,
     /// What a server keeps and the key of the plate as it stands, where each edit is reused.
     kept: Option<(Arc<Steps>, Key)>,
 }
@@ -505,6 +506,7 @@ fn parts_of(
             parts_cut: None,
             placed: Some(object.transform),
             turned_to_fit_deg: None,
+            resurfaced: Resurfaced::default(),
             supports_dropped: false,
         });
         part_entries.push(entry);

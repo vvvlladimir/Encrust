@@ -18,6 +18,7 @@ use crate::hollowing::HollowReport;
 use crate::supports::SupportReport;
 use core_engine::{Machine, Model, Opening, object_model, open_plate_of, plate_models};
 use core_format::ExposurePlan;
+use core_supports::Resurfaced;
 use core_volume::Cancel;
 use printer_profiles::{MaterialProfile, PrinterProfile, STANDARD_PRINTER};
 
@@ -268,6 +269,7 @@ pub(crate) fn stage(
                 joint: None,
                 parts_cut: None,
                 turned_to_fit_deg: None,
+                resurfaced: Resurfaced::default(),
                 supports_dropped: false,
                 placed: Some(object.transform),
             })

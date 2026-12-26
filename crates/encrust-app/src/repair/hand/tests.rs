@@ -22,7 +22,7 @@ fn open_box() -> Mesh {
 
 fn settle(hand: &mut Hand, scene: &mut Scene) -> Status {
     let mut status = Status::default();
-    while hand.poll(scene, &mut status) {
+    while hand.poll(scene, &mut SupportTool::default(), &mut status) {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
     status
@@ -93,15 +93,43 @@ fn two_picked_edges_across_a_hole_are_bridged_shut() {
 
     assert!(hand.start(&scene, HandEdit::Bridge));
     let status = settle(&mut hand, &mut scene);
+    assert!(!status.text().contains("removed"), "got {}", status.text());
+    let object = scene.get(id).expect("there");
+    assert!(object.summary.is_sound(), "the hole is shut");
+    assert_eq!(object.supports.point_count(), 1, "the one under the bottom");
+}
+
+#[test]
+fn a_shell_dropped_takes_its_supports_and_leaves_the_others() {
+    let mut scene = Scene::default();
+    let mut mesh = cuboid(Vec3::ZERO, Vec3::splat(10.0));
+    let small = cuboid(Vec3::new(20.0, 0.0, 0.0), Vec3::new(22.0, 2.0, 2.0));
+    let first = mesh.vertices.len() as u32;
+    mesh.vertices.extend(&small.vertices);
+    (mesh.faces).extend(small.faces.iter().map(|face| face.map(|at| at + first)));
+    let id = insert(&mut scene, mesh);
+    let object = scene.get_mut(id).expect("there");
+    for x in [5.0, 21.0] {
+        let contact = Vec3::new(x, 1.0, 0.0);
+        object.supports.add(contact, Transform::default(), 0);
+    }
+
+    let mut hand = Hand::default();
+    let asked = MendAsked {
+        drop_shells: vec![2],
+        ..MendAsked::default()
+    };
+    assert!(hand.mend(&scene, id, asked));
+    let status = settle(&mut hand, &mut scene);
+
     assert!(
         status.text().ends_with("; 1 support was removed"),
         "got {}",
         status.text()
     );
-    assert!(
-        scene.get(id).expect("there").summary.is_sound(),
-        "the hole is shut"
-    );
+    let kept = scene.get(id).expect("there").supports.points();
+    assert_eq!(kept.len(), 1);
+    assert!(kept[0].contact.x < 10.0, "the cube's own support stays");
 }
 
 #[test]

@@ -117,9 +117,9 @@ stamp's own `NothingLeft`, `NotSolid` and `Failed`.
 `Repair { object, method, seam_tolerance_mm, smallest_shell_mm2 }` runs `core_document::repaired`
 (`core_volume::repair` at `repair_settings`, the window's lengths where unset) on the object's source mesh and `Mend { object, flip_faces, drop_faces,
 drop_shells, bridge }` runs `mended`, which `--flip-faces` and its kin call too: turns and bridges
-first, drops last. Both end in `Document::reshape`, which replaces the source and takes off what
-was built on the old surface (supports, cavity, painted regions; plugs stay, as the window keeps
-them), but a repair that would leave the model worse and wraps nothing keeps it as it came, as
+first, drops last. Both replace the source and take off what was
+built on the old surface (cavity, painted regions; plugs stay, as the window keeps them) but the
+supports whose surface is still there (`ModelSupports::resurfaced`, ADR 0525); a repair that would leave the model worse and wraps nothing keeps it as it came, as
 the window's does; the object keeps its id (`Report::Repaired`, `Report::Mended`). Errors: a face past the
 last `NoSuchFace` (from 0), a shell `NoSuchShell` (from 1), a bridge the mesh refuses `Failed`,
 `Cancelled`. The window runs a repair as its Repair tool's job and a mend as one job of the Faces mode.

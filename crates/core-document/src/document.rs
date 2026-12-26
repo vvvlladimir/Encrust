@@ -290,6 +290,20 @@ impl Document {
         }
     }
 
+    /// Gives object `id` the supports `state` keeps.
+    pub(crate) fn stand_supports(&mut self, id: ObjectId, state: ObjectSupportState) {
+        if let Some(index) = self.index_of(id) {
+            self.project.manifest.objects[index].supports = state;
+        }
+    }
+
+    /// Gives object `id`, reshaped with its supports kept, the `holes` their raft had.
+    pub(crate) fn drill_raft(&mut self, id: ObjectId, holes: Vec<DrainHole>) {
+        if let Some(index) = self.index_of(id) {
+            self.project.manifest.objects[index].hollow.drains = holes;
+        }
+    }
+
     /// Gives object `id` the support `points` and `frozen` trees left after a hole drilled
     /// some out; its grown trees go, to grow again without them (ADR 0443).
     pub(crate) fn set_drilled_supports(

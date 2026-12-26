@@ -167,6 +167,12 @@ pub struct PartReport {
     /// The degrees about Z it was turned by to fit the plate it is too long for, asked by nobody.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub turned_to_fit_deg: Option<Scalar>,
+    /// How many of its supports went with the surface a repair or a mend took away.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub supports_removed: Option<usize>,
+    /// How many shaped by hand grew again, the new surface being in their way.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub supports_regrown: Option<usize>,
     /// An edit of this run took off the supports it stood on, and none stand since.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub supports_dropped: bool,
@@ -353,6 +359,8 @@ impl PartReport {
             parts_cut: part.parts_cut.clone(),
             left_unjoined: part.left_unjoined(),
             turned_to_fit_deg: part.turned_to_fit_deg,
+            supports_removed: Some(part.resurfaced.removed).filter(|count| *count > 0),
+            supports_regrown: Some(part.resurfaced.regrown).filter(|count| *count > 0),
             supports_dropped: part.supports_dropped,
             frame: part.placed.and_then(Placed::of),
         }
@@ -376,6 +384,8 @@ impl PartReport {
             parts_cut: None,
             left_unjoined: false,
             turned_to_fit_deg: None,
+            supports_removed: None,
+            supports_regrown: None,
             supports_dropped: false,
             frame: None,
         }

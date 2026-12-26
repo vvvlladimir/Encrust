@@ -45,7 +45,7 @@ impl Bench {
     fn frame(&mut self) -> bool {
         let (doc, tools, machine) = (&mut self.doc, &mut self.tools, &mut self.machine);
         let (scene, status) = (&mut doc.scene, &mut machine.status);
-        let mut working = doc.repairs.poll(scene, status);
+        let mut working = doc.repairs.poll(scene, &mut tools.supports, status);
         working |= doc.drilling.poll(scene, status);
         working |= doc.surfaces.poll(scene, status);
         working |= doc.growth.poll(scene, status);

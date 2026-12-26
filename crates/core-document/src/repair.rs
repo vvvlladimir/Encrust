@@ -4,11 +4,13 @@ use core_edit::{Edit, ObjectId};
 use core_geometry::{
     MendSettings, Mesh, Region, Scalar, bridge, flip_faces, list_shells, remove_faces,
 };
+use core_supports::Resurfaced;
 use core_volume::{Cancel, RepairMethod, RepairSettings, Repaired, repair};
 
 use crate::apply::{Applied, Report};
 use crate::document::Document;
 use crate::error::ApplyError;
+use crate::supports::mend_surface;
 
 /// What is turned, bridged and dropped on a mesh by hand.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -131,8 +133,9 @@ pub(crate) fn apply_repair(
     let settings = repair_settings(seam_mm, shell_mm2);
     let done = repaired(&meshes.source, (method, settings), cancel, id)?;
     // A wrap's surface stands whatever the repair under it did, as in the window's Repair.
+    let mut supports = Resurfaced::default();
     if done.wrapped || !done.mended.kept_as_found {
-        document.reshape(id, done.mesh);
+        supports = mend_surface(document, id, done.mesh);
         if let Some(orientation) = done.mended.orientation {
             document.set_orientation(id, orientation);
         }
@@ -143,6 +146,7 @@ pub(crate) fn apply_repair(
         report: Report::Repaired {
             mended: done.mended,
             wrapped: done.wrapped,
+            supports,
         },
     })
 }
@@ -167,11 +171,11 @@ pub(crate) fn apply_mend(
     let (_, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
     let mut mesh = (*meshes.source).clone();
     let done = mended(&mut mesh, asked, id)?;
-    document.reshape(id, mesh);
+    let supports = mend_surface(document, id, mesh);
     Ok(Applied {
         removed: Vec::new(),
         added: Vec::new(),
-        report: Report::Mended(done),
+        report: Report::Mended(done, supports),
     })
 }
 

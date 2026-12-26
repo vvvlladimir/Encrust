@@ -1,9 +1,13 @@
-//! What a cut and its joint came to, as the run says it and as its report holds it.
+//! What a cut and its joint came to, and what repairs did to the supports, as the run says it and
+//! as its report holds it.
+
+use std::collections::HashMap;
 
 use core_document::{Applied, Report};
 use core_edit::ObjectId;
 use core_geometry::Vec3;
 use core_joint::{Fit, Refusal};
+use core_supports::Resurfaced;
 use serde::Serialize;
 
 use super::Part;
@@ -93,11 +97,13 @@ impl From<&core_document::PartJoint> for PartJointReport {
     }
 }
 
-/// What each cut of a run came to, with the objects it made, in the order they were cut.
+/// What each cut of a run came to, with the objects it made, in the order they were cut, and
+/// what its repairs did to the supports of each object.
 #[derive(Debug, Default)]
 pub(crate) struct CutReports {
     joints: Vec<(Vec<ObjectId>, JointReport)>,
     parts: Vec<(Vec<ObjectId>, PartsCutReport)>,
+    resurfaced: HashMap<ObjectId, Resurfaced>,
 }
 
 impl CutReports {
@@ -146,13 +152,34 @@ impl CutReports {
         }
     }
 
+    /// [`Self::note`] of an edit of `object`, with what a repair or a mend did to its supports.
+    pub(crate) fn note_edit(&mut self, object: Option<ObjectId>, applied: &Applied) {
+        self.note(applied);
+        if let (Some(object), Report::Repaired { supports, .. } | Report::Mended(_, supports)) =
+            (object, &applied.report)
+        {
+            self.note_supports(object, *supports);
+        }
+    }
+
+    /// Notes what a repair or a mend did to the supports of `object`.
+    pub(crate) fn note_supports(&mut self, object: ObjectId, supports: Resurfaced) {
+        *self.resurfaced.entry(object).or_default() += supports;
+    }
+
+    /// Forgets what was noted on the supports of `object`, as others stand in their place.
+    pub(crate) fn supports_replaced(&mut self, object: ObjectId) {
+        self.resurfaced.remove(&object);
+    }
+
     /// Whether a cut left every place plain where a joint was asked.
     pub(crate) fn any_missing(&self) -> bool {
         self.joints.iter().any(|(_, joint)| joint.is_missing())
             || self.parts.iter().any(|(_, parts)| parts.is_missing())
     }
 
-    /// Gives each of `parts` what became of the last cut of each kind it came from.
+    /// Gives each of `parts` what became of the last cut of each kind it came from, and of its
+    /// supports, which it says.
     pub(crate) fn give(&self, parts: &mut [Part]) {
         for part in parts {
             part.joint = last_of(&self.joints, part.id);
@@ -162,7 +189,28 @@ impl CutReports {
                 }
                 report
             });
+            let resurfaced = part.id.and_then(|id| self.resurfaced.get(&id));
+            part.resurfaced = resurfaced.copied().unwrap_or_default();
+            say_resurfaced(part);
         }
+    }
+}
+
+/// Says how many supports of `part` a repair removed, and how many shaped by hand it regrew.
+fn say_resurfaced(part: &Part) {
+    let Resurfaced { removed, regrown } = part.resurfaced;
+    if removed > 0 {
+        tracing::warn!(
+            "{} lost {removed} of its supports: the surface they touched is gone",
+            part.name
+        );
+    }
+    if regrown > 0 {
+        tracing::warn!(
+            "{} had {regrown} of its supports edited by hand regrown: the new surface was in \
+             their way or took their footing",
+            part.name
+        );
     }
 }
 

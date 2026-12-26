@@ -209,9 +209,17 @@ impl SupportTool {
         self.let_go(scene);
     }
 
+    /// [`Self::let_go`] where a part of `id` is picked or carried.
+    pub fn let_go_of(&mut self, scene: &mut Scene, id: ObjectId) {
+        let carried = (self.carry.iter()).any(|carry| carry.before.iter().any(|(of, _)| *of == id));
+        if carried || self.picked.iter().any(|picked| picked.id == id) {
+            self.let_go(scene);
+        }
+    }
+
     /// Lets go of every part picked and of the carry under way: a frozen tree taken away
     /// renumbers the ones after it, which they name.
-    fn let_go(&mut self, scene: &mut Scene) {
+    pub fn let_go(&mut self, scene: &mut Scene) {
         self.picked.clear();
         let carried = self.carry.take().map(|carry| carry.before);
         for (id, _) in carried.unwrap_or_default() {
