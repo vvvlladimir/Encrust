@@ -50,7 +50,15 @@ pub fn take(ctx: &egui::Context, raw_input: &mut egui::RawInput) -> Vec<Action> 
             _ => true,
         }
     });
+    if fired.iter().any(|action| opens_a_modal(*action)) {
+        egui::Popup::close_all(ctx);
+    }
     fired
+}
+
+/// Whether the action opens a modal over an open menu, which would take the modal's first Esc.
+fn opens_a_modal(action: Action) -> bool {
+    matches!(action, Action::Settings | Action::Sheet | Action::Find)
 }
 
 /// Whether egui answers this key on the control in focus: Enter and Space press it, Esc
