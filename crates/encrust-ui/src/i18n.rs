@@ -18,17 +18,20 @@ pub enum Language {
     English,
     #[serde(rename = "ru")]
     Russian,
+    #[serde(rename = "pt")]
+    Portuguese,
 }
 
 impl Language {
     /// Every language the window is written in, in the order the picker lists them.
-    pub const ALL: [Self; 2] = [Self::English, Self::Russian];
+    pub const ALL: [Self; 3] = [Self::English, Self::Portuguese, Self::Russian];
 
     /// The language's own name for itself, which is never translated: a user lost in a
     /// language they cannot read finds theirs by it.
     pub fn native_name(self) -> &'static str {
         match self {
             Self::English => "English",
+            Self::Portuguese => "Português",
             Self::Russian => "Русский",
         }
     }
@@ -37,6 +40,7 @@ impl Language {
     pub fn code(self) -> &'static str {
         match self {
             Self::English => "en",
+            Self::Portuguese => "pt",
             Self::Russian => "ru",
         }
     }
@@ -44,6 +48,7 @@ impl Language {
     fn id(self) -> LanguageIdentifier {
         match self {
             Self::English => langid!("en"),
+            Self::Portuguese => langid!("pt"),
             Self::Russian => langid!("ru"),
         }
     }
@@ -51,6 +56,7 @@ impl Language {
     fn source(self) -> &'static str {
         match self {
             Self::English => EN,
+            Self::Portuguese => PT,
             Self::Russian => RU,
         }
     }
@@ -58,7 +64,8 @@ impl Language {
     fn index(self) -> usize {
         match self {
             Self::English => 0,
-            Self::Russian => 1,
+            Self::Portuguese => 1,
+            Self::Russian => 2,
         }
     }
 }
@@ -66,6 +73,10 @@ impl Language {
 const EN: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../assets/i18n/en.ftl"
+));
+const PT: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../assets/i18n/pt.ftl"
 ));
 const RU: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
