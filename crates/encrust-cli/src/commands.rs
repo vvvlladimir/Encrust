@@ -185,6 +185,12 @@ impl Command {
             | Self::Serve(_) => false,
         }
     }
+
+    /// Whether SIGTERM waits for the run to read [`Stop`]. Sending to a printer writes nothing
+    /// to take back, and may not read it until the whole file is up.
+    pub fn watches_terminate(&self) -> bool {
+        self.watches_stop() && !matches!(self, Self::Printer(_))
+    }
 }
 
 /// Sends logs to stderr at the level the global flags ask for, unless `RUST_LOG` says

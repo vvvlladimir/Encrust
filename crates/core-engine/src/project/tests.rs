@@ -580,6 +580,27 @@ fn a_project_written_to_disk_reads_back() {
 }
 
 #[test]
+fn a_save_given_up_on_half_way_leaves_the_file_that_stood_there() {
+    let folder = std::env::temp_dir().join(format!("encrust-given-up-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("the temporary directory is writable");
+    let path = folder.join("plate.encrust");
+    std::fs::write(&path, "the last good save").expect("the folder takes a file");
+
+    let looks = std::sync::atomic::AtomicUsize::new(0);
+    let second = || looks.fetch_add(1, std::sync::atomic::Ordering::Relaxed) > 0;
+    let error = save_until(&path, &project(2), Cancel::when(&second)).expect_err("given up on");
+
+    assert!(matches!(error, ProjectError::Cancelled), "{error}");
+    let left = std::fs::read(&path).expect("the file still stands");
+    let files = std::fs::read_dir(&folder)
+        .expect("the folder lists")
+        .count();
+    std::fs::remove_dir_all(&folder).expect("the folder was just made");
+    assert_eq!(left, b"the last good save");
+    assert_eq!(files, 1, "nothing half written stays beside it");
+}
+
+#[test]
 fn a_project_into_a_folder_that_is_not_there_cannot_be_written() {
     let path = std::env::temp_dir().join("encrust-no-such-folder/plate.encrust");
     let error = save(&path, &project(1)).expect_err("there is no such folder");

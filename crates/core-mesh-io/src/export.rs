@@ -5,7 +5,7 @@ mod stl;
 mod tests;
 mod three_mf;
 
-use std::io::{Seek, Write};
+use std::io::{self, Seek, Write};
 use std::path::Path;
 
 use core_geometry::Mesh;
@@ -69,9 +69,39 @@ pub fn write_mesh<W: Write + Seek>(
     parts: &[ExportPart<'_>],
     sink: W,
 ) -> Result<(), MeshIoError> {
+    write_mesh_until(format, parts, sink, &|| false)
+}
+
+/// The same, failing as a write that broke off once `stopped` says so.
+pub fn write_mesh_until<W: Write + Seek>(
+    format: MeshFormat,
+    parts: &[ExportPart<'_>],
+    sink: W,
+    stopped: &dyn Fn() -> bool,
+) -> Result<(), MeshIoError> {
     match format {
-        MeshFormat::Stl => stl::write(parts, sink),
-        MeshFormat::ThreeMf => three_mf::write(parts, sink),
+        MeshFormat::Stl => stl::write(parts, Stoppable { sink, stopped }),
+        MeshFormat::ThreeMf => three_mf::write(parts, sink, stopped),
+    }
+}
+
+/// Where the triangles go until `stopped`. Over a `ZipWriter` and never under it: one that fails
+/// as it goes back to an entry's header cannot end its archive when dropped.
+struct Stoppable<'a, W> {
+    sink: W,
+    stopped: &'a dyn Fn() -> bool,
+}
+
+impl<W: Write> Write for Stoppable<'_, W> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if (self.stopped)() {
+            return Err(io::Error::other("stopped"));
+        }
+        self.sink.write(bytes)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.sink.flush()
     }
 }
 

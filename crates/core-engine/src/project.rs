@@ -39,7 +39,7 @@ use std::sync::Arc;
 use core_geometry::{Mesh, MeshDiagnostics, Orientation, Region, Scalar, Transform, Vec3};
 use core_supports::{ProjectSettings, SupportPoint, SupportTree};
 use core_volume::{
-    Blocker, Channel, DrainHole, HoleShape, HollowMode, InfillSettings, PLUG_GAP_MM,
+    Blocker, Cancel, Channel, DrainHole, HoleShape, HollowMode, InfillSettings, PLUG_GAP_MM,
 };
 use printer_profiles::{AutoProfile, OutputFormat, Raft, SupportProfile};
 use serde::{Deserialize, Serialize};
@@ -163,6 +163,8 @@ pub enum ProjectError {
     BadManifest(#[from] serde_json::Error),
     #[error("the model {name} in the project is missing or damaged")]
     BadMesh { name: String },
+    #[error("stopped before the project was written")]
+    Cancelled,
 }
 
 /// What the plate reduces to, for telling a saved one from an edited one.
@@ -531,8 +533,20 @@ pub struct ObjectHollowState {
     pub drilled: Option<SavedDrilled>,
 }
 
+/// Bytes of a mesh written between two looks at whether the run is given up on.
+const WRITTEN_AT_ONCE: usize = 1 << 20;
+
 /// Writes the project into `sink`, which is the only thing a browser can offer.
 pub fn write_to<W: Write + Seek>(sink: W, project: &Project) -> Result<(), ProjectError> {
+    write_until(sink, project, Cancel::never())
+}
+
+/// The same, given up on with [`ProjectError::Cancelled`] once `cancel` is asked.
+fn write_until<W: Write + Seek>(
+    sink: W,
+    project: &Project,
+    cancel: Cancel<'_>,
+) -> Result<(), ProjectError> {
     let mut zip = zip::ZipWriter::new(sink);
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
@@ -549,16 +563,23 @@ pub fn write_to<W: Write + Seek>(sink: W, project: &Project) -> Result<(), Proje
         zip.start_file(PREVIEW, stored)?;
         zip.write_all(png)?;
     }
+    let mut write_mesh = |name: String, mesh: &Mesh| {
+        zip.start_file(name, options)?;
+        for bytes in blob::write(mesh).chunks(WRITTEN_AT_ONCE) {
+            if cancel.asked() {
+                return Err(ProjectError::Cancelled);
+            }
+            zip.write_all(bytes)?;
+        }
+        Ok(())
+    };
     for (index, model) in project.models.iter().enumerate() {
-        zip.start_file(source_name(index), options)?;
-        zip.write_all(&blob::write(&model.source))?;
+        write_mesh(source_name(index), &model.source)?;
         if let Some(shell) = &model.shell {
-            zip.start_file(shell_name(index), options)?;
-            zip.write_all(&blob::write(shell))?;
+            write_mesh(shell_name(index), shell)?;
         }
         if let Some(drilled) = &model.drilled {
-            zip.start_file(drilled_name(index), options)?;
-            zip.write_all(&blob::write(drilled))?;
+            write_mesh(drilled_name(index), drilled)?;
         }
     }
     zip.finish()?;
@@ -568,6 +589,11 @@ pub fn write_to<W: Write + Seek>(sink: W, project: &Project) -> Result<(), Proje
 /// Writes the project to `path`, replacing whatever was there once it is whole on disk, but
 /// never a project of a newer format, whose contents this build would lose.
 pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
+    save_until(path, project, Cancel::never())
+}
+
+/// The same, given up on once `cancel` is asked, which leaves what stood at `path`.
+pub fn save_until(path: &Path, project: &Project, cancel: Cancel<'_>) -> Result<(), ProjectError> {
     if let Some(written_by) = newer_at(path) {
         return Err(ProjectError::NewerOnDisk {
             path: path.to_owned(),
@@ -575,10 +601,13 @@ pub fn save(path: &Path, project: &Project) -> Result<(), ProjectError> {
         });
     }
     let mut file = core_pipeline::NewFile::beside(path).map_err(ProjectError::Write)?;
-    write_to(file.sink(), project).map_err(|error| match error {
+    write_until(file.sink(), project, cancel).map_err(|error| match error {
         ProjectError::Io(source) => ProjectError::Write(source),
         other => other,
     })?;
+    if cancel.asked() {
+        return Err(ProjectError::Cancelled);
+    }
     file.keep().map_err(ProjectError::Write)
 }
 

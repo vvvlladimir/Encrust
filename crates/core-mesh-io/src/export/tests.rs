@@ -207,6 +207,33 @@ fn a_sink_that_refuses_bytes_fails_the_write() {
 }
 
 #[test]
+fn a_write_stopped_at_any_point_fails() {
+    let ball = ball(Vec3::ZERO, 5.0, 16, 32);
+    let parts = [ExportPart::bare("ball", &ball)];
+    for format in [MeshFormat::Stl, MeshFormat::ThreeMf] {
+        let whole = written(format, &parts).len();
+        let mut stopped_at = 0;
+        loop {
+            let asked = std::cell::Cell::new(0);
+            let stopped = || asked.replace(asked.get() + 1) >= stopped_at;
+            let mut bytes = Cursor::new(Vec::new());
+            let error = write_mesh_until(format, &parts, &mut bytes, &stopped);
+            if asked.get() <= stopped_at {
+                assert!(error.is_ok(), "{format:?} never stopped");
+                assert_eq!(bytes.into_inner().len(), whole, "{format:?}");
+                break;
+            }
+            assert!(
+                matches!(error, Err(MeshIoError::Write { .. })),
+                "{format:?} stopped at {stopped_at}"
+            );
+            stopped_at += 1;
+        }
+        assert!(stopped_at > 1, "{format:?} asks as it goes, not once");
+    }
+}
+
+#[test]
 fn supports_are_an_object_of_their_own_named_after_their_model() {
     let cube = ten_mm_cube();
     let post = cuboid(Vec3::new(4.0, 4.0, -5.0), Vec3::new(6.0, 6.0, 0.0));

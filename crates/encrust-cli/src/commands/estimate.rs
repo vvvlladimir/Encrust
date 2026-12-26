@@ -71,6 +71,10 @@ impl EstimateCommand {
             &watch,
         )?;
         if self.stage_only {
+            // With the project written the run is done: a stop would say it was left alone.
+            if self.job.edits.project_out.is_none() {
+                stop.check()?;
+            }
             return Self::staged_only(&staged, (started, self.job.strict), global);
         }
         let estimate = estimate::estimate(&mut staged, &self.job.raster, self.quick_check, &watch)?;

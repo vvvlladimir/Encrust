@@ -204,7 +204,7 @@ pub(super) fn laid(
     let dropped = staging.dropped_since(&stood);
     let out = edits.project_out.as_deref();
     let mut laid = crate::spent::timed("stage:laid", || {
-        staging.laid((found, finished), (entries, out), held.0, watch.talk)
+        staging.laid((found, finished), (entries, out), held.0, watch)
     })?;
     super::say_dropped(&mut laid.parts, &dropped);
     Ok(laid)

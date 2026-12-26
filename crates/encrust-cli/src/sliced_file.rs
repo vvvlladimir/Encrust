@@ -82,6 +82,7 @@ pub fn write_plate(
     if let Some(cost) = panel_too_big_for(plate.format, &plate.printer) {
         tracing::warn!("{cost}");
     }
+    watch.stop.check()?;
     let format = plate.format;
     let run = Run::of(&plate)?;
     // The run holds the baked plate; the models it was baked from are not needed again.

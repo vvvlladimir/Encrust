@@ -22,7 +22,7 @@ use super::finished::Finished;
 use super::joint::CutReports;
 use super::{Found, Laid, Part, Shaping, bounds, standing_of};
 use crate::exit::{Cancelled, Stop};
-use crate::pipeline::OrientSummary;
+use crate::pipeline::{OrientSummary, Watch};
 use crate::plate_edits::{imported_model, write_project};
 use crate::steps::{Edited, Fingerprint, Key, Steps, edit_bytes, plate_key};
 
@@ -409,7 +409,7 @@ impl Staging {
         (found, finished): (Vec<Found>, Vec<(ObjectId, Finished)>),
         (entries, out): (&[(PathBuf, Shaping)], Option<&Path>),
         printer: Option<&PrinterProfile>,
-        talk: bool,
+        watch: &Watch,
     ) -> Result<Laid> {
         let entry_of: HashMap<ObjectId, usize> = self.owners.iter().copied().collect();
         let models = self.models();
@@ -422,7 +422,7 @@ impl Staging {
         let document = written.as_ref().map(|_| self.document.clone());
         let project = self.document.into_project();
         if let Some(path) = out {
-            write_project(path, &project)?;
+            write_project(path, &project, watch.stop)?;
         }
         if let (Some((path, (steps, key))), Some(document)) = (written, document) {
             steps.wrote(path, key, document);
@@ -441,7 +441,12 @@ impl Staging {
         );
         self.cuts.give(&mut parts);
         say_turned(&mut parts, &self.turned);
-        let owners = stood(&mut parts, &models, (&holders, &part_at), (printer, talk));
+        let owners = stood(
+            &mut parts,
+            &models,
+            (&holders, &part_at),
+            (printer, watch.talk),
+        );
         Ok(Laid {
             parts,
             models,

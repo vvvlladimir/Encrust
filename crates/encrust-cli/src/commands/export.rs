@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
 use core_engine::{ExportedModel, export_models};
-use core_mesh_io::{ExportPart, MeshFormat, write_mesh};
+use core_mesh_io::{ExportPart, MeshFormat, write_mesh_until};
 use serde::Serialize;
 
 use crate::args::{JobArgs, warn_of_unexposed};
@@ -66,9 +66,13 @@ impl ExportCommand {
                 supports: Some(&model.supports),
             })
             .collect();
-        let write = |sink: &mut _| write_mesh(format, &parts, sink).map_err(io::Error::other);
-        core_pipeline::replace_file(&self.output, write)
-            .with_context(|| format!("cannot write {}", self.output.display()))?;
+        let written = core_pipeline::replace_file(&self.output, |sink| {
+            write_mesh_until(format, &parts, sink, &|| stop.requested()).map_err(io::Error::other)
+        });
+        if written.is_err() {
+            stop.check()?;
+        }
+        written.with_context(|| format!("cannot write {}", self.output.display()))?;
         let report = Report::of(&self.output, &names, &exported);
         report.print(global)?;
         Ok(Exit::Success)

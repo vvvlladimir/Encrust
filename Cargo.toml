@@ -91,6 +91,8 @@ clap_mangen = "0.3"
 # The command line's progress bar and its Ctrl-C; see docs/decisions/0176.
 indicatif = { version = "0.18", default-features = false }
 ctrlc = "3.5"
+# SIGTERM, which stops a run as Ctrl-C does; see docs/decisions/0524.
+signal-hook = { version = "0.4", default-features = false }
 directories = "6.0"
 # The server a language model drives the command line through, over stdio; see
 # docs/decisions/0455.
