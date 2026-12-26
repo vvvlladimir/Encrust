@@ -183,7 +183,7 @@ fn the_repair_tool_listing_two_shells_one_picked() {
     let shells = &mut app.doc.repairs.shells;
     shells.list(object);
     while shells.poll(&app.doc.scene) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     shells.toggle(object, 1);
     let mut results = SnapshotResults::new();
@@ -256,7 +256,7 @@ fn fits_read(app: &mut crate::app::SlicerApp) {
     cut.in_hand = true;
     let mut status = crate::status::Status::default();
     while cut.poll(&mut app.doc.scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 
@@ -334,7 +334,7 @@ fn the_cut_tool_drawing_a_loop_and_splitting_into_parts() {
     app.tools.cut.line.close();
     let mut status = crate::status::Status::default();
     while app.tools.cut.poll(&mut app.doc.scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     results.extend(picture("tool_cut_line_loop", app));
     for (name, step) in [
@@ -364,7 +364,7 @@ fn the_cut_tool_drawing_a_loop_and_splitting_into_parts() {
         }
         cut.parts.line.close();
         while cut.poll(&mut app.doc.scene, &mut status) {
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
         results.extend(picture(name, app));
     }

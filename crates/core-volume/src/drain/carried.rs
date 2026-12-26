@@ -4,17 +4,19 @@ use super::{DrainHole, turn_in_model};
 
 impl DrainHole {
     /// This hole, placed on the plate, in the own space of a model `transform` stands; a hole
-    /// is measured on the plate, so its sizes come back through the model's least scale.
+    /// is measured on the plate, so its depth comes back along its axis and its width through
+    /// the model's least scale.
     pub fn into_model(self, transform: Transform) -> Option<Self> {
         let inverse = transform.inverse_matrix()?;
-        let axis = inverse.transform_vector3(self.axis).try_normalize()?;
-        let smallest = transform.least_scale();
+        let along = inverse.transform_vector3(self.axis.try_normalize()?);
+        let own = along.length();
+        let axis = along.try_normalize()?;
         Some(Self {
             at: inverse.transform_point3(self.at),
             axis,
-            diameter_mm: self.diameter_mm / smallest,
-            depth_mm: self.depth_mm / smallest,
-            lift_mm: self.lift_mm / smallest,
+            diameter_mm: self.diameter_mm / transform.least_scale(),
+            depth_mm: self.depth_mm * own,
+            lift_mm: self.lift_mm * own,
             turn_deg: turn_in_model(axis, self.turn_deg, transform.linear()),
             ..self
         })
@@ -67,6 +69,26 @@ mod tests {
         assert!(
             (hole.lift_mm - 0.25).abs() < 1e-5,
             "a 0.5 mm lift is 0.25 mm, got {}",
+            hole.lift_mm
+        );
+    }
+
+    #[test]
+    fn a_hole_along_the_stretch_of_a_model_is_as_deep_on_the_plate_as_asked() {
+        let stretch = Vec3::new(1.0, 1.0, 7.5);
+        let transform = Transform {
+            rotation: Quat::from_rotation_x(0.4),
+            scale: stretch,
+            ..Transform::default()
+        };
+        let down = transform.rotation * Vec3::NEG_Z;
+        let found = DrainHole::sized(Vec3::ZERO, down, HoleSize::round(3.0, 6.0, 1.0), 1.5);
+
+        let hole = found.into_model(transform).expect("the placement inverts");
+        assert!(
+            (hole.depth_mm - 0.8).abs() < 1e-5 && (hole.lift_mm - 0.2).abs() < 1e-5,
+            "6 mm deep and 1.5 mm lifted is 0.8 and 0.2 under 7.5, got {} and {}",
+            hole.depth_mm,
             hole.lift_mm
         );
     }

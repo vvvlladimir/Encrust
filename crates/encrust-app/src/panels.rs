@@ -8,6 +8,7 @@ mod inspector;
 
 pub(crate) use inspector::merge_supports;
 mod mask_pane;
+pub mod menu_bar;
 mod narrow;
 mod phone;
 mod plate_strip;

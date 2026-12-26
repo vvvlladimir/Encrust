@@ -1,0 +1,9 @@
+# How CI builds the tests, given to cargo by `--config` (ADR 0523). These crates hand the work to
+# the cores, and optimising them is a quarter of the build; the cores keep the workspace's level.
+[profile.dev.package]
+encrust-app.opt-level = 0
+encrust-cli.opt-level = 0
+encrust-mcp.opt-level = 0
+encrust-ui.opt-level = 0
+encrust-web.opt-level = 0
+xtask.opt-level = 0

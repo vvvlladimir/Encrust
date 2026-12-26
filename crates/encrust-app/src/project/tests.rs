@@ -173,6 +173,23 @@ fn a_plate_that_matches_its_file_or_holds_nothing_has_nothing_to_copy() {
     assert!(unsaved(&window).is_none(), "a box as it was saved");
 }
 
+#[test]
+fn only_work_not_saved_holds_the_window_open() {
+    let mut parts = plate_of_one_box();
+    let mut window = parts.window();
+    mark_saved(&mut window);
+    assert!(!hold_open(&mut window), "a box as it was saved");
+    assert!(window.doc.project.asking.is_none(), "nothing asked");
+
+    window.doc.scene = scene_of_boxes(&[(Vec3::ZERO, Vec3::ONE), (Vec3::ONE, Vec3::ONE)]);
+    assert!(hold_open(&mut window), "a box more than the file has");
+    assert!(matches!(window.doc.project.asking, Some(Asking::Close)));
+
+    window.doc.project.asking = None;
+    window.doc.project.closing = true;
+    assert!(!hold_open(&mut window), "closing without saving was chosen");
+}
+
 /// A file of its own in the temporary folder for the test `name`.
 fn temporary_project(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("encrust-{name}-{}.encrust", std::process::id()))

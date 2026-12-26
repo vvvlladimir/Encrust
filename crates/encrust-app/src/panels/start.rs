@@ -285,7 +285,7 @@ fn test_prints(ui: &mut Ui, window: &mut Window, size: egui::Vec2, columns: usiz
     if let Some(index) = picked {
         match index.checked_sub(REMOTES.len()) {
             Some(bundled) => SAMPLES[bundled].open(window),
-            None => remote::picked(ui, window, index),
+            None => remote::picked(ui.ctx(), window, index),
         }
     }
 }

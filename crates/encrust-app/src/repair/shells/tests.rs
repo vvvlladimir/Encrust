@@ -18,7 +18,7 @@ fn listed(scene: &Scene, id: ObjectId) -> Shells {
     let mut shells = Shells::default();
     shells.list(scene.get(id).expect("inserted"));
     while shells.poll(scene) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     shells
 }
@@ -82,7 +82,7 @@ fn a_hidden_shell_is_left_out_of_what_the_model_is_drawn_as_until_shown_again() 
     let object = scene.get(id).expect("there");
     shells.toggle_hidden(object, 0);
     while shells.poll(&scene) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     assert_eq!(shells.hidden(object), &[0]);
@@ -135,7 +135,7 @@ fn a_model_is_drawn_without_its_hidden_shells_only_while_its_list_is_open() {
     let mut shells = listed(&scene, id);
     shells.toggle_hidden(scene.get(id).expect("there"), 0);
     while shells.poll(&scene) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(shells.stand_in(&scene).is_some());
 

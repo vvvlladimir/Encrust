@@ -18,7 +18,7 @@ fn app_with_a_cube() -> SlicerApp {
         &mut app.view.camera,
         &mut app.machine.status,
     ) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     app
 }
@@ -35,10 +35,10 @@ fn a_plate_left_still_is_cut_and_checked_quickly_without_a_word() {
     assert!(app.machine.preview.is_building(), "then cuts the stack");
     assert!(!app.machine.preview.is_cutting_in_view(), "with no notice");
     while app.machine.preview.poll(&mut app.machine.status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     while app.check_in_background(settled).is_some() {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let settings = app.machine.slicing.raster_settings().expect("a printer");
     let fold = app.machine.slicing.fold();

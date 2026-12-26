@@ -43,6 +43,14 @@ pub fn repaint() {
     });
 }
 
+/// Whether the page has no room for the wide top bar.
+pub fn is_narrow() -> bool {
+    CONTEXT.with_borrow(|ctx| {
+        ctx.as_ref()
+            .is_some_and(|ctx| ctx.content_rect().width() < crate::ui::theme::WIDE_W)
+    })
+}
+
 /// What the page remembers under `key`, which outlives the tab.
 pub fn remembered(key: &str) -> Option<String> {
     local_storage()?.get_item(key).ok().flatten()

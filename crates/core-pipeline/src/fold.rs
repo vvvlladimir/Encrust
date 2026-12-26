@@ -123,6 +123,9 @@ pub(crate) fn fold_rasterised(
     rasterised
         .into_iter()
         .map(|Rasterised { rastered, cured }| {
+            if measured.layer_count() == 0 {
+                measured.starts_over(plan.layers_under());
+            }
             let thickness_mm = plan.thickness_of(measured.layer_count()).unwrap_or(0.0);
             let taken = measured.push(cured, thickness_mm);
             Folded {
