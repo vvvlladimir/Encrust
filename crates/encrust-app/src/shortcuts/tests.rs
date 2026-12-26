@@ -154,6 +154,48 @@ fn a_control_in_focus_keeps_the_keys_that_drive_it() {
     assert_eq!(input.events.len(), 3, "Space, Esc and the bare arrow stay");
 }
 
+/// Esc closes an open menu and leaves the selection; the next one deselects.
+#[test]
+fn esc_goes_to_an_open_menu_before_the_plate() {
+    let ctx = egui::Context::default();
+    let esc = || {
+        let mut input = egui::RawInput {
+            events: vec![key_event(Key::Escape, Modifiers::NONE)],
+            ..Default::default()
+        };
+        let fired = take(&ctx, &mut input);
+        (fired, input.events.len())
+    };
+    egui::Popup::open_id(&ctx, egui::Id::new("a menu"));
+    assert_eq!(esc(), (vec![], 1), "the menu reads the key");
+    egui::Popup::close_all(&ctx);
+    assert_eq!(esc(), (vec![Action::Deselect], 0));
+}
+
+/// Settings opened by its key over a menu closes at the first Esc, not at the second.
+#[test]
+fn a_modal_opened_by_its_key_leaves_no_menu_open_under_it() {
+    let ctx = egui::Context::default();
+    let pressed = |key, modifiers| {
+        let mut input = egui::RawInput {
+            events: vec![key_event(key, modifiers)],
+            ..Default::default()
+        };
+        take(&ctx, &mut input)
+    };
+    egui::Popup::open_id(&ctx, egui::Id::new("a menu"));
+    assert_eq!(pressed(Key::F, Modifiers::NONE), vec![Action::FrameView]);
+    assert!(egui::Popup::is_any_open(&ctx), "nothing stands over it");
+    assert_eq!(
+        pressed(Key::Comma, Modifiers::COMMAND),
+        vec![Action::Settings]
+    );
+    assert_eq!(
+        pressed(Key::Escape, Modifiers::NONE),
+        vec![Action::Deselect]
+    );
+}
+
 /// A text box keeps its keys, but the interface still grows and shrinks over it.
 #[test]
 fn a_text_box_in_focus_keeps_every_key_but_the_interface_size() {
