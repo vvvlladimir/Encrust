@@ -117,6 +117,7 @@ pub fn cavity_faces_outside(document: &crate::Document, id: ObjectId) -> usize {
         return 0;
     };
     let bvh = core_geometry::Bvh::build(&meshes.source);
+    let winding = core_geometry::Winding::build(&meshes.source);
     shell.faces[built.cavity_faces.clone()]
         .iter()
         .filter(|face| {
@@ -125,8 +126,7 @@ pub fn cavity_faces_outside(document: &crate::Document, id: ObjectId) -> usize {
                 .map(|at| shell.vertices[*at as usize])
                 .sum::<Vec3>()
                 / 3.0;
-            bvh.closest_within(middle, OFF_MM).is_none()
-                && core_geometry::winding_number(&meshes.source, middle) < 0.5
+            bvh.closest_within(middle, OFF_MM).is_none() && winding.at(&meshes.source, middle) < 0.5
         })
         .count()
 }

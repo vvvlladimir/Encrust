@@ -5,14 +5,22 @@ use std::path::PathBuf;
 
 use crate::{Kind, ProfileError};
 
+/// One profile a store keeps: its id, where it is kept, and its TOML or why it cannot be read.
+#[derive(Debug)]
+pub struct KeptProfile {
+    pub id: String,
+    pub path: PathBuf,
+    pub toml: Result<String, ProfileError>,
+}
+
 /// The user's half of the catalogue, read whole and written one profile at a time.
 pub trait ProfileStore: std::fmt::Debug + Send + Sync {
     /// Where the profile of `kind` and `id` is, or would be, kept: what an error names and
     /// what the catalogue entry points at.
     fn path_of(&self, kind: Kind, id: &str) -> PathBuf;
 
-    /// Every profile of `kind` kept, as its id, where it is kept and its TOML.
-    fn read_all(&self, kind: Kind) -> Result<Vec<(String, PathBuf, String)>, ProfileError>;
+    /// Every profile of `kind` kept, one that cannot be read among them.
+    fn read_all(&self, kind: Kind) -> Result<Vec<KeptProfile>, ProfileError>;
 
     fn write(&self, kind: Kind, id: &str, toml: &str) -> Result<(), ProfileError>;
 
@@ -40,7 +48,7 @@ impl ProfileStore for DirStore {
         self.root.join(kind.dir()).join(format!("{id}.toml"))
     }
 
-    fn read_all(&self, kind: Kind) -> Result<Vec<(String, PathBuf, String)>, ProfileError> {
+    fn read_all(&self, kind: Kind) -> Result<Vec<KeptProfile>, ProfileError> {
         let dir = self.root.join(kind.dir());
         // A missing directory is not an error: most users have never made one.
         let entries = match std::fs::read_dir(&dir) {
@@ -62,11 +70,14 @@ impl ProfileStore for DirStore {
             let Some(id) = path.file_stem().and_then(|stem| stem.to_str()) else {
                 continue;
             };
-            let toml = std::fs::read_to_string(&path).map_err(|source| ProfileError::Io {
-                path: path.clone(),
-                source,
-            })?;
-            read.push((id.to_owned(), path, toml));
+            read.push(KeptProfile {
+                id: id.to_owned(),
+                toml: std::fs::read_to_string(&path).map_err(|source| ProfileError::Io {
+                    path: path.clone(),
+                    source,
+                }),
+                path,
+            });
         }
         Ok(read)
     }

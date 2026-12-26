@@ -154,6 +154,48 @@ fn a_control_in_focus_keeps_the_keys_that_drive_it() {
     assert_eq!(input.events.len(), 3, "Space, Esc and the bare arrow stay");
 }
 
+/// Esc closes an open menu and leaves the selection; the next one deselects.
+#[test]
+fn esc_goes_to_an_open_menu_before_the_plate() {
+    let ctx = egui::Context::default();
+    let esc = || {
+        let mut input = egui::RawInput {
+            events: vec![key_event(Key::Escape, Modifiers::NONE)],
+            ..Default::default()
+        };
+        let fired = take(&ctx, &mut input);
+        (fired, input.events.len())
+    };
+    egui::Popup::open_id(&ctx, egui::Id::new("a menu"));
+    assert_eq!(esc(), (vec![], 1), "the menu reads the key");
+    egui::Popup::close_all(&ctx);
+    assert_eq!(esc(), (vec![Action::Deselect], 0));
+}
+
+/// Settings opened by its key over a menu closes at the first Esc, not at the second.
+#[test]
+fn a_modal_opened_by_its_key_leaves_no_menu_open_under_it() {
+    let ctx = egui::Context::default();
+    let pressed = |key, modifiers| {
+        let mut input = egui::RawInput {
+            events: vec![key_event(key, modifiers)],
+            ..Default::default()
+        };
+        take(&ctx, &mut input)
+    };
+    egui::Popup::open_id(&ctx, egui::Id::new("a menu"));
+    assert_eq!(pressed(Key::F, Modifiers::NONE), vec![Action::FrameView]);
+    assert!(egui::Popup::is_any_open(&ctx), "nothing stands over it");
+    assert_eq!(
+        pressed(Key::Comma, Modifiers::COMMAND),
+        vec![Action::Settings]
+    );
+    assert_eq!(
+        pressed(Key::Escape, Modifiers::NONE),
+        vec![Action::Deselect]
+    );
+}
+
 /// A text box keeps its keys, but the interface still grows and shrinks over it.
 #[test]
 fn a_text_box_in_focus_keeps_every_key_but_the_interface_size() {
@@ -181,6 +223,67 @@ fn shift_turns_a_save_into_a_save_as() {
         vec![Action::SaveProjectAs]
     );
     assert_eq!(press(Key::S, Modifiers::COMMAND), vec![Action::SaveProject]);
+}
+
+/// H answers with an extra Alt held as well, so Home has to be the busier match.
+#[test]
+fn alt_turns_hiding_a_model_into_the_home_view() {
+    assert_eq!(press(Key::H, Modifiers::ALT), vec![Action::HomeView]);
+    assert_eq!(press(Key::H, Modifiers::NONE), vec![Action::ToggleShown]);
+    assert_eq!(press(Key::H, Modifiers::SHIFT), vec![Action::ShowAll]);
+}
+
+/// Alt Shift H is as close to Shift H as to Alt H. It goes home, which hides and shows nothing,
+/// whatever character Option makes of the key.
+#[test]
+fn alt_shift_h_goes_home() {
+    let both = Modifiers::ALT.plus(Modifiers::SHIFT);
+    assert_eq!(press(Key::H, both), vec![Action::HomeView]);
+    assert_eq!(
+        action_of(Key::CloseCurlyBracket, Key::H, both),
+        Some(Action::HomeView)
+    );
+}
+
+#[test]
+fn the_home_key_goes_home_too() {
+    assert_eq!(press(Key::Home, Modifiers::NONE), vec![Action::HomeView]);
+}
+
+/// On a Mac Option makes H a } in Ukrainian, while other layouts have a question mark or a
+/// digit under Option alone.
+#[test]
+fn a_chord_with_alt_goes_by_what_the_key_types_without_it() {
+    let with_alt = |key, alone| action_of(key, alone, Modifiers::ALT);
+    assert_eq!(
+        with_alt(Key::CloseCurlyBracket, Key::H),
+        Some(Action::HomeView)
+    );
+    assert_eq!(with_alt(Key::Questionmark, Key::Comma), Some(Action::Sheet));
+}
+
+/// Chords were kept by the character Option made before they were by the key without it.
+#[test]
+fn a_chord_kept_by_the_character_option_made_still_fires() {
+    let _restore = TableKeys;
+    let kept = KeyboardShortcut::new(Modifiers::ALT, Key::OpenBracket);
+    keymap::change(|keymap| keymap.assign(Action::Undo, 0, kept));
+    assert_eq!(
+        action_of(Key::OpenBracket, Key::F, Modifiers::ALT),
+        Some(Action::Undo)
+    );
+}
+
+/// Option H of a Ukrainian layout, kept as }, is the user's before it is the table's Alt H.
+#[test]
+fn a_chord_kept_by_its_character_fires_before_the_tables_on_the_same_key() {
+    let _restore = TableKeys;
+    let kept = KeyboardShortcut::new(Modifiers::ALT, Key::CloseCurlyBracket);
+    keymap::change(|keymap| keymap.assign(Action::Undo, 0, kept));
+    assert_eq!(
+        action_of(Key::CloseCurlyBracket, Key::H, Modifiers::ALT),
+        Some(Action::Undo)
+    );
 }
 
 /// With nothing in focus the arrows are the layers', not egui's.
@@ -221,9 +324,41 @@ fn a_page_keeps_the_chords_a_browser_would_also_act_on() {
         "a plain key must still type into a field"
     );
     assert!(
+        kept_from_browser(Key::H, Modifiers::ALT),
+        "Alt H opens a browser's Help menu on Windows"
+    );
+    assert!(kept_from_browser(
+        Key::H,
+        Modifiers::ALT.plus(Modifiers::SHIFT)
+    ));
+    assert!(
+        !kept_from_browser(Key::Home, Modifiers::NONE),
+        "Home must still move the caret in a field"
+    );
+    assert!(
+        !kept_from_browser(Key::M, Modifiers::ALT),
+        "M is bound without Alt, so its menu stays the browser's"
+    );
+    assert!(
         !kept_from_browser(Key::C, Modifiers::COMMAND),
         "Cmd C is the browser's copy, which the window reads"
     );
+}
+
+/// A Cyrillic H is no key egui knows either, and off a Mac Alt H is still the Help menu's.
+#[test]
+fn only_a_mac_types_with_option() {
+    use egui::os::OperatingSystem::{Mac, Nix, Windows};
+    assert!(typed_by_option("\u{2d9}", Modifiers::ALT, Mac));
+    assert!(
+        typed_by_option("{", Modifiers::ALT, Mac),
+        "Option 8 in German, a key egui knows"
+    );
+    assert!(!typed_by_option("h", Modifiers::ALT, Mac));
+    assert!(!typed_by_option("Home", Modifiers::ALT, Mac));
+    assert!(!typed_by_option("{", Modifiers::ALT, Windows));
+    assert!(!typed_by_option("\u{440}", Modifiers::ALT, Windows));
+    assert!(!typed_by_option("\u{440}", Modifiers::ALT, Nix));
 }
 
 #[test]

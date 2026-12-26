@@ -1,5 +1,6 @@
 use super::*;
 
+mod file_dialog;
 mod printer_edits;
 
 #[test]
@@ -37,6 +38,7 @@ fn the_layer_strip_takes_a_press_while_a_model_is_picked() {
         crate::scene::ImportSummary {
             vertices_merged: 0,
             faces_removed: 0,
+            seams_stitched: 0,
             orientation: Orientation {
                 flipped_faces: 0,
                 inverted_shells: 0,
@@ -218,10 +220,10 @@ fn a_file_that_cannot_be_read_leaves_the_scene_alone() {
     while app.doc.imports.poll(
         &mut app.doc.scene,
         &app.doc.plate,
-        &mut app.view.camera,
+        &mut app.view,
         &mut app.machine.status,
     ) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     assert!(app.doc.scene.is_empty());
@@ -238,10 +240,10 @@ fn a_sliced_file_opens_as_a_model_where_its_pixels_stood() {
     while app.doc.imports.poll(
         &mut app.doc.scene,
         &app.doc.plate,
-        &mut app.view.camera,
+        &mut app.view,
         &mut app.machine.status,
     ) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     assert!(!app.machine.status.is_error(), "{:?}", app.machine.status);
@@ -264,7 +266,7 @@ fn a_cancelled_sliced_file_never_reaches_the_plate() {
     let busy = app.doc.imports.poll(
         &mut app.doc.scene,
         &app.doc.plate,
-        &mut app.view.camera,
+        &mut app.view,
         &mut app.machine.status,
     );
     assert!(!busy, "nothing is left to open");
@@ -283,10 +285,10 @@ fn cube_opened_on_a_second_plate(meanwhile: impl FnOnce(&mut SlicerApp)) -> Slic
     while app.doc.imports.poll(
         &mut app.doc.scene,
         &app.doc.plate,
-        &mut app.view.camera,
+        &mut app.view,
         &mut app.machine.status,
     ) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     app
 }
@@ -336,10 +338,10 @@ fn a_model_opened_from_the_command_line_reaches_the_plate() {
     while app.doc.imports.poll(
         &mut app.doc.scene,
         &app.doc.plate,
-        &mut app.view.camera,
+        &mut app.view,
         &mut app.machine.status,
     ) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     assert_eq!(app.doc.scene.objects().len(), 1);
@@ -921,10 +923,10 @@ fn opening_check_cuts_the_stack_in_the_model_view() {
     while app.doc.imports.poll(
         &mut app.doc.scene,
         &app.doc.plate,
-        &mut app.view.camera,
+        &mut app.view,
         &mut app.machine.status,
     ) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     app.refresh_preview();

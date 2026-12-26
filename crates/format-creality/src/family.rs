@@ -3,7 +3,10 @@
 
 use std::io::{self, Cursor};
 
-use core_format::{Fields, FormatError};
+use core_format::{
+    Fields, FormatError, PrinterTuning, stated_distance_mm, stated_pwm, stated_speed_mm_min,
+    stated_wait_s,
+};
 
 /// What every file of this family is headed by, nul included.
 pub(crate) const MAGIC: &[u8] = b"CXSW3DV2\0";
@@ -98,6 +101,35 @@ pub(crate) fn block_at<T>(
     };
     let mut bytes = buffer.into_inner();
     Ok((bytes.split_off(at as usize), value))
+}
+
+/// The motion and light a settings block of eleven numbers states; its speeds are millimetres a second.
+pub(crate) fn stated(settings: [u16; 11], light_off_s: f32) -> PrinterTuning {
+    let [
+        _,
+        _,
+        _,
+        _,
+        bottom_lift,
+        bottom_lift_speed,
+        lift,
+        lift_speed,
+        retract_speed,
+        bottom_pwm,
+        pwm,
+    ] = settings.map(f32::from);
+    PrinterTuning {
+        bottom_lift_distance_mm: stated_distance_mm(bottom_lift),
+        bottom_lift_speed_mm_min: stated_speed_mm_min(bottom_lift_speed * 60.0),
+        lift_distance_mm: stated_distance_mm(lift),
+        retract_distance_mm: stated_distance_mm(lift),
+        lift_speed_mm_min: stated_speed_mm_min(lift_speed * 60.0),
+        retract_speed_mm_min: stated_speed_mm_min(retract_speed * 60.0),
+        light_off_delay_s: stated_wait_s(light_off_s),
+        light_pwm: stated_pwm(pwm as u16),
+        bottom_light_pwm: stated_pwm(bottom_pwm as u16),
+        ..PrinterTuning::default()
+    }
 }
 
 #[cfg(test)]

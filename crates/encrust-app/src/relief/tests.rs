@@ -19,6 +19,7 @@ fn scene_with_a_tetrahedron() -> Scene {
         crate::scene::ImportSummary {
             vertices_merged: 0,
             faces_removed: 0,
+            seams_stitched: 0,
             orientation: Orientation {
                 flipped_faces: 0,
                 inverted_shells: 0,
@@ -273,7 +274,7 @@ fn hollow_tetrahedron() -> Scene {
     let mut hollow = crate::hollow::HollowTool::default();
     hollow.start(&scene).expect("a model is on the plate");
     while hollow.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let object = &mut scene.objects_mut()[0];
     assert!(object.hollow.is_hollow(), "{status:?}");
@@ -307,7 +308,7 @@ fn a_hollow_model_keeps_its_cavity_and_blockers_through_a_press() {
     tool.start(&scene)
         .expect("the picture presses into the tetrahedron");
     while tool.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     let object = &scene.objects()[0];
@@ -335,7 +336,7 @@ fn a_press_onto_a_model_hollowed_meanwhile_is_dropped() {
     scene.objects_mut()[0].hollow = hollowed;
 
     while tool.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     assert!(matches!(status, Status::Error(_)), "{status:?}");
@@ -364,7 +365,7 @@ fn a_relief_pressed_into_a_model_resized_meanwhile_is_dropped() {
     object.transform.scale = Vec3::splat(2.0);
     let mut status = Status::default();
     while tool.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert_eq!(
         status,

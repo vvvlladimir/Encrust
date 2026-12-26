@@ -186,21 +186,23 @@ fn counted(scene: &Scene) -> Plate {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn save(text: &str, status: &mut Status) {
+fn save(text: &str, _status: &mut Status) {
     use anyhow::Context as _;
 
-    let Some(path) = rfd::FileDialog::new()
+    let dialog = rfd::FileDialog::new()
         .add_filter("Markdown", &["md"])
-        .set_file_name(FILE_NAME)
-        .save_file()
-    else {
-        return;
-    };
-    let written = std::fs::write(&path, text)
-        .with_context(|| tr!("report-cannot-write", path = path.display().to_string()));
-    let _ = status.report(
-        &tr!("status-saved", name = path.display().to_string()),
-        written,
+        .set_file_name(FILE_NAME);
+    let text = text.to_owned();
+    crate::dialogs::show(
+        move || dialog.save_file(),
+        move |window, path| {
+            let written = core_pipeline::replace_with(&path, &text)
+                .with_context(|| tr!("report-cannot-write", path = path.display().to_string()));
+            let _ = window.machine.status.report(
+                &tr!("status-saved", name = path.display().to_string()),
+                written,
+            );
+        },
     );
 }
 

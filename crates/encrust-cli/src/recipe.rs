@@ -5,7 +5,6 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
 use core_edit::ObjectId;
-use core_geometry::Scalar;
 use core_recipe::{
     Decision, Metrics, OnFail, Plan, Setting, StepKind, decide, decide_forced, validate,
 };
@@ -53,6 +52,7 @@ impl Asked {
         let (mut recipe, named) = match (job.recipe_asked(), &fixes) {
             (Some(asked), _) => {
                 let (source, recipe) = library::find(asked)?;
+                let recipe = folded::with_supports(recipe, &Shaping::of(job)?);
                 (recipe, format!("the {} recipe {asked}", source.label()))
             }
             (None, Some(_)) => (
@@ -77,11 +77,10 @@ impl Asked {
     }
 }
 
-/// What a recipe runs with: the flags, the machine, the layer height and how the run talks.
+/// What a recipe runs with: the flags, the machine and how the run talks.
 pub struct Ctx<'a> {
     pub job: &'a JobArgs,
     pub chosen: &'a Chosen,
-    pub layer_height_mm: Scalar,
     pub watch: &'a Watch<'a>,
 }
 

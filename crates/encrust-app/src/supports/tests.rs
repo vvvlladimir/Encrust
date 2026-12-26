@@ -20,6 +20,7 @@ fn one_cube() -> Scene {
     let summary = ImportSummary {
         vertices_merged: 0,
         faces_removed: 0,
+        seams_stitched: 0,
         orientation: Orientation {
             flipped_faces: 0,
             inverted_shells: 0,
@@ -75,7 +76,7 @@ fn grown_by_auto(scene: &mut Scene) -> (SupportTool, Status) {
         .expect("a model to place under");
     let mut status = Status::default();
     while tool.poll(scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     (tool, status)
 }
@@ -124,7 +125,7 @@ fn an_automatic_start_on_named_models_sizes_them_whatever_the_panel_holds() {
         match job.poll() {
             Some(crate::job::SupportOutcome::Placed(placements)) => break placements,
             Some(_) => panic!("the run did not place"),
-            None => std::thread::yield_now(),
+            None => std::thread::sleep(std::time::Duration::from_millis(1)),
         }
     };
     tool.land_built(&mut scene, placements, Side::Outside, built);
@@ -154,7 +155,7 @@ fn grown_again(tool: &mut SupportTool, scene: &mut Scene) {
         .expect("a model to place under");
     let mut status = Status::default();
     while tool.poll(scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 
@@ -1332,7 +1333,7 @@ fn grown(scene: &mut Scene, sides: &[Side]) {
             .expect("a model to hold up");
         let mut status = Status::default();
         while tool.poll(scene, &mut status) {
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
     }
 }
@@ -1425,7 +1426,7 @@ fn a_cavity_run_cancelled_leaves_what_stood_inside_it() {
     tool.job.as_ref().expect("the run is going").cancel();
     let mut status = Status::default();
     while tool.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert_eq!(scene.objects()[0].supports.point_count(), 1, "{status:?}");
 }
@@ -1457,7 +1458,7 @@ fn holding_the_cavity_up_stands_supports_under_its_ceiling_and_nowhere_else() {
         .expect("a hollow model to hold up");
     let mut status = Status::default();
     while tool.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     let object = &scene.objects()[0];
@@ -1516,7 +1517,7 @@ fn a_drilled_hole_is_held_up_inside_like_any_underside() {
         .expect("a model to place under");
     let mut status = Status::default();
     while tool.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     let in_the_hole = scene.objects()[0]

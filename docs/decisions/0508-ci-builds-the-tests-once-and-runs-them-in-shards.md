@@ -1,6 +1,6 @@
 # 0508. CI builds the tests once and runs them in shards
 
-- **Status:** Accepted
+- **Status:** Accepted; its caches and the tests' build amended by 0523
 - **Date:** 2026-12-18
 
 ## Context

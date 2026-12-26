@@ -13,9 +13,10 @@ under the plate with X to the right and the front edge at the top; `iso,bottom` 
 and height. `--mark X,Y,Z` marks a point in plate mm on every picture, and may repeat: a
 disc where the point is seen, a hollow ring where the model stands in front of it. The
 picture frames the models alone, so a far mark does not shrink them; one off the picture is
-drawn at its edge nearest the point. A
-printer is named with a resin, as for `slice`; `--strict` exits 3 and draws nothing when
-the plate has a defect.
+drawn at its edge nearest the point. Neither
+a printer nor a resin has to be named, for models or in a project (`export` alike); `--strict` exits 3 and draws nothing when
+the plate has a defect. A setting of the exposure, the motion, the layers or the masks has no
+effect on a picture, nor on an `export`, and one typed is warned of.
 
 ```sh
 encrust render model.stl --printer elegoo-mars-4-ultra --resin my-grey \

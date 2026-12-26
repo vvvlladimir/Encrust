@@ -5,15 +5,15 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anyhow::Result;
-use core_document::{Applied, ApplyError, Document, apply, standing_meshes};
-use core_edit::{CutLine, Edit, ObjectId, PartsPrecision};
+use anyhow::{Result, anyhow};
+use core_document::{Applied, ApplyError, Document, StoodOnSupports, apply, standing_meshes};
+use core_edit::{AUTO, CutLine, Edit, ObjectId, PartsPrecision};
 use core_engine::project::{
-    AutoSizing, Group, Manifest, ObjectState, Project, SupportState, english_title,
+    AutoSizing, Group, Manifest, ObjectState, Project, SlicingState, SupportState, english_title,
 };
 use core_engine::{Model, SupportPlan};
 use core_geometry::{
-    Aabb, BoundingVolume, Mesh, Scalar, Transform, Vec3, signed_volume, transform_mesh,
+    Aabb, BoundingVolume, Mesh, Quat, Scalar, Transform, Vec3, signed_volume, transform_mesh,
 };
 use core_volume::Cancel;
 use printer_profiles::{PrinterProfile, SupportProfile};
@@ -22,7 +22,7 @@ use super::finished::Finished;
 use super::joint::CutReports;
 use super::{Found, Laid, Part, Shaping, bounds, standing_of};
 use crate::exit::{Cancelled, Stop};
-use crate::pipeline::OrientSummary;
+use crate::pipeline::{OrientSummary, Watch};
 use crate::plate_edits::{imported_model, write_project};
 use crate::steps::{Edited, Fingerprint, Key, Steps, edit_bytes, plate_key};
 
@@ -39,6 +39,8 @@ pub(crate) struct Staging {
     plate: u32,
     /// What the search chose for each piece it stood, where an entry was cut into several.
     oriented: HashMap<ObjectId, OrientSummary>,
+    /// The rotation each object was given to fit the plate as it landed, and the turn, degrees.
+    turned: HashMap<ObjectId, (Quat, Scalar)>,
     /// What each cut came to, with the objects it made.
     pub(super) cuts: CutReports,
     /// What a server keeps and the key of the plate as it stands, where each edit is reused.
@@ -54,7 +56,7 @@ impl Staging {
     pub(super) fn of(
         pieces: Vec<Vec<Mesh>>,
         found: &[Found],
-        (entries, named): (&[(PathBuf, Shaping)], Named),
+        (entries, named, slicing): (&[(PathBuf, Shaping)], Named, SlicingState),
         kept: Seed,
     ) -> Self {
         // The first entry's profile ends in hand, every other's a group of the plate.
@@ -70,6 +72,7 @@ impl Staging {
             }
         }
         let mut manifest = Manifest::new(named.0, named.1);
+        manifest.slicing = slicing;
         for plan in held {
             hold(&mut manifest.supports, plan);
         }
@@ -82,6 +85,7 @@ impl Staging {
             only,
             plate: 0,
             oriented: HashMap::new(),
+            turned: HashMap::new(),
             cuts: CutReports::default(),
             kept,
         }
@@ -105,6 +109,7 @@ impl Staging {
             only,
             plate,
             oriented: HashMap::new(),
+            turned: HashMap::new(),
             cuts: CutReports::default(),
             kept: kept.map(|(steps, key)| (steps, key.then(asked.as_bytes()))),
         }
@@ -115,18 +120,39 @@ impl Staging {
         self.oriented.insert(object, summary);
     }
 
+    /// What the search chose for each object it stood, taken to report.
+    pub(super) fn take_oriented(&mut self) -> HashMap<ObjectId, OrientSummary> {
+        std::mem::take(&mut self.oriented)
+    }
+
     /// The plate as a project, as the edits left it, with the key a server keeps it under.
     pub(crate) fn into_project(self) -> (Project, Seed) {
         (self.document.into_project(), self.kept)
     }
 
-    /// The objects of entry `entry` the flags shape: on the plate worked on, named by `--only`
-    /// where it names any, never a plug.
+    /// The objects of entry `entry` the flags shape: those of [`Self::models_of`] named by
+    /// `--only` where it names any.
     pub(crate) fn targets(&self, entry: usize) -> Vec<ObjectId> {
-        (self.ids_of(entry).into_iter())
+        (self.models_of(entry).into_iter())
             .filter(|id| self.only.is_empty() || self.only.contains(id))
+            .collect()
+    }
+
+    /// The objects of entry `entry` on the plate worked on but a plug, whatever `--only` names.
+    pub(super) fn models_of(&self, entry: usize) -> Vec<ObjectId> {
+        (self.ids_of(entry).into_iter())
             .filter(|&id| self.shapeable(id))
             .collect()
+    }
+
+    /// Notes that `object` was turned from `before` to stand on the plate, if it was.
+    pub(super) fn note_turned(&mut self, object: ObjectId, before: Transform) {
+        let now = self.transform(object).rotation;
+        if now != before.rotation {
+            let by = now * before.rotation.inverse();
+            let degrees = (2.0 * by.z.atan2(by.w)).to_degrees();
+            self.turned.insert(object, (now, degrees));
+        }
     }
 
     /// Every object of the plate worked on but a plug, whatever `--only` names.
@@ -186,18 +212,43 @@ impl Staging {
             .unwrap_or_default()
     }
 
-    /// Takes `profile` up as the plate's group in hand, as a front end puts a profile of its
-    /// own on the plate before an edit names it.
-    pub(crate) fn hold_profile(&mut self, profile: SupportProfile) {
+    /// Puts what `plan` builds to on the plate for `id` and answers the profile its edit names,
+    /// `None` for the group in hand; a group linked to the id it was `named` by stays as saved.
+    pub(crate) fn take_up(
+        &mut self,
+        id: ObjectId,
+        plan: &SupportPlan,
+        named: Option<&str>,
+    ) -> Option<String> {
+        if let Some(auto) = plan.sizing() {
+            if let Some((_, key)) = &mut self.kept {
+                *key = key.then(format!("size {auto:?}").as_bytes());
+            }
+            self.document.hold_sizing(auto);
+            return Some(AUTO.to_owned());
+        }
+        let linked = named.filter(|named| {
+            let groups = &self.document.support_state().groups;
+            (groups.iter().filter_map(|group| group.link.as_ref())).any(|link| link.id == **named)
+        });
+        if linked.is_none() {
+            self.hold_profile(id, plan.placing());
+        }
+        linked.map(str::to_owned)
+    }
+
+    /// Takes `profile` up as the plate's group in hand for object `id`, as a front end puts a
+    /// profile of its own on the plate before an edit builds to it.
+    pub(crate) fn hold_profile(&mut self, id: ObjectId, profile: SupportProfile) {
         if let Some((_, key)) = &mut self.kept {
-            *key = key.then(format!("hold {profile:?}").as_bytes());
+            *key = key.then(format!("hold {} {profile:?}", id.0).as_bytes());
         }
         let group = Group {
             name: profile.name.clone(),
             profile,
             link: None,
         };
-        self.document.hold_group(group);
+        self.document.hold_group_for(id, group);
     }
 
     /// Whether object `id` carries a cavity.
@@ -266,6 +317,16 @@ impl Staging {
         (self.owners.iter())
             .find(|(object, _)| *object == id)
             .map(|(_, entry)| *entry)
+    }
+
+    /// Which objects stand on supports now, to say later whose an edit took off.
+    pub(super) fn stood(&self) -> StoodOnSupports {
+        StoodOnSupports::of(self.document.objects())
+    }
+
+    /// The objects `stood` had on supports that stand on none now.
+    pub(super) fn dropped_since(&self, stood: &StoodOnSupports) -> Vec<ObjectId> {
+        stood.dropped_in(self.document.objects())
     }
 
     /// Every object, in plate order.
@@ -348,7 +409,7 @@ impl Staging {
         (found, finished): (Vec<Found>, Vec<(ObjectId, Finished)>),
         (entries, out): (&[(PathBuf, Shaping)], Option<&Path>),
         printer: Option<&PrinterProfile>,
-        talk: bool,
+        watch: &Watch,
     ) -> Result<Laid> {
         let entry_of: HashMap<ObjectId, usize> = self.owners.iter().copied().collect();
         let models = self.models();
@@ -361,7 +422,7 @@ impl Staging {
         let document = written.as_ref().map(|_| self.document.clone());
         let project = self.document.into_project();
         if let Some(path) = out {
-            write_project(path, &project)?;
+            write_project(path, &project, watch.stop)?;
         }
         if let (Some((path, (steps, key))), Some(document)) = (written, document) {
             steps.wrote(path, key, document);
@@ -379,7 +440,13 @@ impl Staging {
             &mut self.oriented,
         );
         self.cuts.give(&mut parts);
-        let owners = stood(&mut parts, &models, (&holders, &part_at), (printer, talk));
+        say_turned(&mut parts, &self.turned);
+        let owners = stood(
+            &mut parts,
+            &models,
+            (&holders, &part_at),
+            (printer, watch.talk),
+        );
         Ok(Laid {
             parts,
             models,
@@ -437,10 +504,31 @@ fn parts_of(
             joint: None,
             parts_cut: None,
             placed: Some(object.transform),
+            turned_to_fit_deg: None,
+            supports_dropped: false,
         });
         part_entries.push(entry);
     }
     (parts, part_entries, part_at)
+}
+
+/// Tells each of `parts` the turn it was given to fit the plate, where nothing stood it
+/// another way since: nobody asked for it.
+fn say_turned(parts: &mut [Part], turned: &HashMap<ObjectId, (Quat, Scalar)>) {
+    for part in parts {
+        let given = part.id.and_then(|id| turned.get(&id));
+        let stands = part.placed.map(|placed| placed.rotation);
+        part.turned_to_fit_deg = given
+            .filter(|(rotation, _)| Some(*rotation) == stands)
+            .map(|(_, degrees)| *degrees);
+        if let Some(degrees) = part.turned_to_fit_deg {
+            tracing::warn!(
+                "{} is longer than the plate is across and was turned {degrees:.0} degrees about \
+                 Z to fit it; --rotate stands it another way",
+                part.input.display()
+            );
+        }
+    }
 }
 
 /// Checks where each of `parts` stands, its models and their supports as one box; answers the
@@ -481,6 +569,10 @@ fn holders_of(all: &[ObjectState], on: &[&ObjectState]) -> Vec<usize> {
 pub(crate) fn said(error: ApplyError) -> anyhow::Error {
     match error {
         ApplyError::Cancelled => Cancelled.into(),
+        ApplyError::OffModel { at_mm, off_mm, .. } => {
+            anyhow!("the point {at_mm} is {off_mm:.0} mm away from the model")
+        }
+        ApplyError::ChannelMissed(_) => anyhow!("the channel does not reach the model"),
         other => other.into(),
     }
 }

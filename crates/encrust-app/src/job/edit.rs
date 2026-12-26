@@ -105,6 +105,7 @@ fn mend_said(
             ApplyError::NoSuchShell { number, .. } => {
                 tr!("edit-no-such-shell", name = name, number = number)
             }
+            ApplyError::NoFaceLeft(_) => tr!("edit-nothing-left", name = name),
             ApplyError::Failed { reason, .. } => tr!("repair-failed", name = name, reason = reason),
             other => tr!("repair-failed", name = name, reason = other.to_string()),
         }
@@ -134,7 +135,7 @@ mod tests {
             if let Some(outcome) = job.poll() {
                 return outcome;
             }
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
     }
 

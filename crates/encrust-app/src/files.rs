@@ -1,13 +1,15 @@
 //! Files the user hands the window, and how it asks for them.
 //!
-//! At the desk a file is a path and a dialog answers at once. In a browser nothing has a
-//! path: a file is its bytes, and a dialog answers on a later frame, through [`picked`].
+//! At the desk a file is a path; in a browser nothing has one, and a file is its bytes. There and
+//! on macOS a dialog answers on a later frame, through [`arrived`].
 
 use std::io::{self, Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::i18n::tr;
+use crate::state::Machine;
+use crate::status::Status;
 use core_format::ReadSeek;
 
 /// Hands `path` to the program the system opens it with: a folder to the file manager, a
@@ -318,15 +320,26 @@ fn in_folder_of(mesh: &str, siblings: &[(String, Arc<[u8]>)]) -> Arc<[(String, A
         .collect()
 }
 
-/// Asks for a file. At the desk the answer is returned; in a browser it is `None`, and the
-/// file arrives through [`picked`] once the user has chosen it.
+/// Asks for a file. On Windows and Linux the answer is returned; on macOS and in a browser it is
+/// `None`, and the file is in [`arrived`] once the user has chosen it.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn pick(wanted: Wanted) -> Option<Handed> {
     let mut dialog = rfd::FileDialog::new();
     for (name, extensions) in wanted.filters() {
         dialog = dialog.add_filter(name, extensions);
     }
-    dialog.pick_file().map(Handed::Path)
+    #[cfg(target_os = "macos")]
+    {
+        crate::dialogs::show(
+            move || dialog.pick_file(),
+            move |_, path| crate::system_open::hand(wanted, path),
+        );
+        None
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        dialog.pick_file().map(Handed::Path)
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -335,33 +348,43 @@ pub fn pick(wanted: Wanted) -> Option<Handed> {
     None
 }
 
-/// Asks where `text` goes, offering `name`, and writes it there. Answers where it went, or
-/// `None` when the dialog was backed out of.
+/// Asks where `text` goes, offering `name`, writes it there and says so.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn save_text(name: &str, wanted: Wanted, text: &str) -> anyhow::Result<Option<PathBuf>> {
+pub fn save_text(_machine: &mut Machine, name: &str, wanted: Wanted, text: &str) {
     use anyhow::Context as _;
 
     let mut dialog = rfd::FileDialog::new().set_file_name(name);
     for (filter, extensions) in wanted.filters() {
         dialog = dialog.add_filter(filter, extensions);
     }
-    let Some(path) = dialog.save_file() else {
-        return Ok(None);
-    };
-    std::fs::write(&path, text)
-        .with_context(|| tr!("error-cannot-write", path = path.display().to_string()))?;
-    Ok(Some(path))
+    let text = text.to_owned();
+    crate::dialogs::show(
+        move || dialog.save_file(),
+        move |window, path| {
+            let path_shown = path.display().to_string();
+            let written = core_pipeline::replace_with(&path, &text)
+                .with_context(|| tr!("error-cannot-write", path = path_shown.clone()));
+            window.machine.status = exported(path_shown, written);
+        },
+    );
 }
 
 /// A browser asks where a download goes itself, so the file is only named.
 #[cfg(target_arch = "wasm32")]
-pub fn save_text(name: &str, _wanted: Wanted, text: &str) -> anyhow::Result<Option<PathBuf>> {
+pub fn save_text(machine: &mut Machine, name: &str, _wanted: Wanted, text: &str) {
     use anyhow::Context as _;
 
-    crate::web::files::download(name, text.as_bytes())
+    let handed = crate::web::files::download(name, text.as_bytes())
         .map_err(|error| anyhow::Error::new(crate::web::opfs::failed(error)))
-        .with_context(|| tr!("error-cannot-hand-over", name = name.to_owned()))?;
-    Ok(Some(PathBuf::from(name)))
+        .with_context(|| tr!("error-cannot-hand-over", name = name.to_owned()));
+    machine.status = exported(name.to_owned(), handed);
+}
+
+fn exported(path: String, written: anyhow::Result<()>) -> Status {
+    match written {
+        Ok(()) => Status::Info(tr!("status-exported", path = path)),
+        Err(error) => Status::failed(&error),
+    }
 }
 
 /// The files made and waiting for a press to be shared: a browser's on a touch screen alone.
@@ -394,8 +417,8 @@ pub fn put_ready_away() {
     crate::web::ready::put_away();
 }
 
-/// What a browser's dialogs and downloads came back with since the last frame, or the files
-/// macOS asked the window to open. Otherwise empty: a dialog at the desk answers at once.
+/// What a browser's dialogs and downloads came back with since the last frame, or on macOS its
+/// dialogs and the files the system asked the window to open. Elsewhere a dialog answers at once.
 pub fn arrived() -> Vec<Arrived> {
     #[cfg(target_arch = "wasm32")]
     {

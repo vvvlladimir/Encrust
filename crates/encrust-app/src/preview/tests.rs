@@ -27,7 +27,11 @@ pub(crate) fn settings() -> RasterSettings {
 /// A preview of a 4 x 4 mm box `count` half-millimetre layers tall, with its first
 /// window already cut.
 pub(crate) fn preview_with_stack(count: usize) -> Preview {
-    let mesh = Arc::new(box_mesh(count as Scalar * 0.5));
+    preview_of(box_mesh(count as Scalar * 0.5))
+}
+
+/// A preview of `mesh` in half-millimetre layers, with its first window already cut.
+fn preview_of(mesh: Mesh) -> Preview {
     let windows = Windows::new(
         &mesh,
         core_slicer::SliceSettings {
@@ -39,7 +43,7 @@ pub(crate) fn preview_with_stack(count: usize) -> Preview {
     .expect("a box slices");
     let mut preview = Preview {
         source: Some(Stack {
-            solid: Arc::new(Solid::from(mesh.as_ref().clone())),
+            solid: Arc::new(Solid::from(mesh)),
             windows,
             fingerprint: 7,
             cut: None,
@@ -114,6 +118,22 @@ fn a_box_starting_in_mid_air_is_an_island_on_its_first_layer_only() {
     assert_eq!(island_pixels(3), 0, "it then stands on itself");
 }
 
+/// BUG: Check named the island a lifted model starts on, and its layer showed no pixel of it.
+#[test]
+fn a_box_alone_in_mid_air_is_an_island_past_the_bottom_block_only() {
+    // From 1 mm up, two layers of half a millimetre fit under it.
+    let mesh = core_geometry::cuboid(Vec3::new(0.0, 0.0, 1.0), Vec3::new(4.0, 4.0, 2.0));
+    let mut preview = preview_of(mesh);
+    // 4 x 4 mm at 0.2 mm a pixel; the picture follows the bottom layers once they change.
+    for (held_layers, lit) in [(3, 0), (2, 400), (3, 0)] {
+        preview.fold.held_layers = held_layers;
+        let shown = preview.full(&settings()).expect("the stack has layers");
+        let islands = shown.islands.to_mask();
+        let found = islands.pixels().iter().filter(|p| **p > 0).count();
+        assert_eq!(found, lit, "{held_layers} bottom layers");
+    }
+}
+
 fn tetrahedron() -> Mesh {
     Mesh::new(
         vec![
@@ -136,6 +156,7 @@ pub(crate) fn scene_with_a_model() -> Scene {
         ImportSummary {
             vertices_merged: 0,
             faces_removed: 0,
+            seams_stitched: 0,
             orientation: Orientation {
                 flipped_faces: 0,
                 inverted_shells: 0,
@@ -208,7 +229,7 @@ fn a_shorter_stack_pulls_the_slider_back() {
         .expect("the plate has a model on it");
     let mut status = Status::default();
     while preview.poll(&mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     // One millimetre of tetrahedron at half a millimetre a layer: two layers.

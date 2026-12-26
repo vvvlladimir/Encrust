@@ -1,5 +1,6 @@
 use super::*;
-use core_geometry::signed_volume;
+use crate::ModelHollow;
+use core_geometry::{Quat, Transform, signed_volume};
 
 fn hole() -> DrainHole {
     DrainHole {
@@ -168,6 +169,23 @@ fn a_hole_with_no_axis_is_not_a_hole() {
     assert_eq!(
         drill(&[nowhere], &[]),
         Err(VolumeError::BadDrain { index: 0 })
+    );
+}
+
+#[test]
+fn a_hole_into_a_slanted_face_of_a_stretched_model_reaches_the_wall_it_is_asked_through() {
+    let stretch = Mat3::from_diagonal(Vec3::new(2.0, 0.5, 7.5));
+    let (along, across) = (Vec3::new(1.0, 0.0, 1.0), Vec3::Y);
+    let slanted = DrainHole {
+        axis: along.cross(across),
+        ..hole()
+    };
+    let tip = slanted.axis.normalize() * slanted.own_depth_per_mm(stretch);
+    let face = (stretch * along).cross(stretch * across).normalize();
+    let under_mm = (stretch * tip).dot(face).abs();
+    assert!(
+        (under_mm - 1.0).abs() < 1e-5,
+        "1 mm under the face as printed, got {under_mm}"
     );
 }
 
@@ -380,4 +398,76 @@ fn a_hole_drills_out_the_surface_inside_its_mouth_and_a_raft_hole_none() {
         ..hole()
     };
     assert!(!drilled_out(&[raft], Vec3::ZERO));
+}
+
+#[test]
+fn a_square_hole_takes_away_nothing_beside_its_sides() {
+    let square = DrainHole {
+        shape: HoleShape::Polygon { sides: 4 },
+        turn_deg: 20.0,
+        ..hole()
+    };
+    let (corner, _) = square.corner().expect("a square has corners");
+    let side = (corner + square.axis.cross(corner)).normalize();
+    // Corners on a 1 mm radius put the sides 0.707 mm off the axis.
+    assert!(drilled_out(&[square], corner * 0.95));
+    assert!(drilled_out(&[square], side * 0.65));
+    assert!(!drilled_out(&[square], side * 0.75));
+}
+
+#[test]
+fn a_click_anywhere_on_the_wall_of_a_polygon_hole_takes_it_away() {
+    let turned = Transform {
+        translation: Vec3::new(110.0, 60.0, 20.0),
+        rotation: Quat::from_rotation_x(0.3)
+            * Quat::from_rotation_y(0.5)
+            * Quat::from_rotation_z(0.7),
+        scale: Vec3::splat(2.5),
+        ..Transform::default()
+    };
+    let stretched = Transform {
+        scale: Vec3::new(1.0, 2.0, 0.5),
+        ..turned
+    };
+    let axes = [Vec3::NEG_Z, Vec3::X, Vec3::new(0.4, -0.7, 0.6)];
+    let spots = [Vec3::ZERO, Vec3::new(60.0, -50.0, 62.0)];
+    for transform in [Transform::default(), turned, stretched] {
+        for (axis, at) in axes.iter().flat_map(|axis| spots.map(|at| (*axis, at))) {
+            for (sides, turn_deg) in [3, 4, 5, 12].into_iter().flat_map(turns_of) {
+                let size = HoleSize {
+                    shape: HoleShape::Polygon { sides },
+                    turn_deg,
+                    ..HoleSize::round(3.0, 4.0, 1.0)
+                };
+                let hole = DrainHole::sized(at, axis, size, 0.0);
+                let missed = wall_clicks_missing(hole, transform);
+                assert_eq!(
+                    missed, 0,
+                    "{sides} sides turned {turn_deg} at {at} along {axis}"
+                );
+            }
+        }
+    }
+}
+
+fn turns_of(sides: u8) -> [(u8, Scalar); 3] {
+    [0.0, 20.0, 45.0].map(|turn_deg| (sides, turn_deg))
+}
+
+/// How many clicks on the wall of `hole`, one on each of its faces, leave it in the model.
+fn wall_clicks_missing(hole: DrainHole, transform: Transform) -> usize {
+    let mut drilled = ModelHollow::default();
+    assert!(drilled.add_hole(hole), "the first hole is drilled");
+    let body = body_of(&hole).expect("the hole has a body");
+    let axis = hole.axis.normalize();
+    (0..body.faces.len())
+        .filter_map(|face| body.triangle(face))
+        .filter(|face| face.normal_unnormalized().normalize().dot(axis).abs() < 0.5)
+        .map(|face| {
+            transform
+                .to_matrix()
+                .transform_point3((face.a + face.b + face.c) / 3.0)
+        })
+        .filter(|click| !drilled.clone().remove_drain(*click, transform))
+        .count()
 }

@@ -8,6 +8,7 @@ use crate::report::ImportReport;
 use crate::stage::{Shaping, placed_by_edits};
 use anyhow::{Context, Result};
 use core_edit::ObjectId;
+use core_engine::project::SlicingState;
 use core_geometry::{Bvh, self_intersections};
 use core_mesh_io::Loaded;
 use std::path::Path;
@@ -51,8 +52,8 @@ pub fn inspect(
     let never = Stop::default();
     let quiet = Watch::quiet(&never);
     let entry = (input.to_path_buf(), Shaping::of_import(args.clone())?);
-    let (staging, found) =
-        placed_by_edits(&[entry], (profile, chosen), (asked.shells, true), &quiet)?;
+    let on = (profile, chosen, SlicingState::default());
+    let (staging, found) = placed_by_edits(&[entry], on, (asked.shells, true), &quiet)?;
     let (mut report, _) = found.into_iter().next().context("one model was read")?;
     if asked.intersections {
         let mesh = staging.mesh(ObjectId(1)).unwrap_or_default();

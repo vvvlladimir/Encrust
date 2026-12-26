@@ -29,7 +29,7 @@ pub struct Repair {
     /// Holes `--repair` patched, and those it could not.
     pub holes_closed: usize,
     pub holes_left: usize,
-    /// Open edges `--repair` split where the other side of a seam stood on them.
+    /// Open edges import or `--repair` split where the other side of a seam stood on them.
     pub seams_stitched: usize,
     /// Shells enclosing nothing `--repair` dropped as too small to keep.
     pub shells_dropped: usize,
@@ -93,8 +93,7 @@ pub(super) fn repair_of(import: &ImportReport) -> Repair {
     let mended = import.mended.filter(|mended| !mended.kept_as_found);
     Repair {
         vertices_merged: import.welded.vertices_merged,
-        faces_removed: import.welded.faces_removed()
-            + import.doubled
+        faces_removed: import.faces_removed()
             + mended.map_or(0, |mended| mended.duplicates_removed),
         faces_flipped: import
             .orientation
@@ -113,7 +112,8 @@ pub(super) fn repair_of(import: &ImportReport) -> Repair {
         crossing_pairs: import.crossing_pairs,
         holes_closed: mended.map_or(0, |mended| mended.filled.loops_filled),
         holes_left: mended.map_or(0, |mended| mended.filled.loops_left),
-        seams_stitched: mended.map_or(0, |mended| mended.stitched.edges_split),
+        seams_stitched: import.seams_stitched
+            + mended.map_or(0, |mended| mended.stitched.edges_split),
         shells_dropped: mended.map_or(0, |mended| mended.shells_dropped),
         wrapped: import
             .wrapped

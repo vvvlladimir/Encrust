@@ -7,13 +7,14 @@ use std::sync::Arc;
 use anyhow::{Context, Result};
 use core_document::Report;
 use core_edit::{Edit, ObjectId};
+use core_engine::project::SlicingState;
 use core_geometry::{Scalar, list_shells};
 use printer_profiles::PrinterProfile;
 
 use super::document::{Named, Seed, Staging, said};
 use super::finished;
 use super::{Found, Laid, Shaping, asked_of, imported, landing, modelled, placed, repaired};
-use crate::args::{JobArgs, ProfileArgs};
+use crate::args::{JobArgs, ProfileArgs, RasterArgs};
 use crate::pipeline::{Watch, read_again};
 use crate::plate_edits::{EditArgs, each_edit};
 use crate::profiles::Chosen;
@@ -56,7 +57,8 @@ pub(super) fn shaped(
     };
     // Models combined are joined where their files put them, so they do not land apart first.
     let land = (false, !combining);
-    let (mut staging, mut found) = placed_by_edits(&edited, (&job.profile, chosen), land, watch)?;
+    let on = (&job.profile, chosen, slicing_of(&job.raster, printer));
+    let (mut staging, mut found) = placed_by_edits(&edited, on, land, watch)?;
     if watch.talk {
         for (import, _) in &found {
             print!("{import}");
@@ -86,7 +88,7 @@ pub(super) fn shaped(
 /// and pressed by its flags' edits; `with_shells` lists its shells as import leaves it.
 pub(crate) fn placed_by_edits(
     entries: &[(PathBuf, Shaping)],
-    (profile, chosen): (&ProfileArgs, &Chosen),
+    (profile, chosen, slicing): (&ProfileArgs, &Chosen, SlicingState),
     (with_shells, land): (bool, bool),
     watch: &Watch,
 ) -> Result<(Staging, Vec<Found>)> {
@@ -97,13 +99,13 @@ pub(crate) fn placed_by_edits(
     let pieces = meshes.into_iter().map(|mesh| vec![mesh]).collect();
     let named = catalogue_ids(profile);
     let trial = named.0.clone();
-    let seed = seed_of(entries, (&named, chosen), watch);
-    let mut staging = Staging::of(pieces, &found, (entries, named), seed);
+    let seed = seed_of(entries, (&named, chosen, &slicing), watch);
+    let mut staging = Staging::of(pieces, &found, (entries, named, slicing), seed);
     let printer = chosen.printer.as_ref();
     repaired::repaired(&mut staging, &mut found, entries, watch)?;
     let placing = (trial.as_deref(), printer);
     if land {
-        landing::landed(&mut staging, entries.len(), printer, watch)?;
+        landing::landed(&mut staging, entries, printer, watch)?;
     }
     placed::placed(&mut staging, &mut found, entries, placing, watch)?;
     repaired::pressed(&mut staging, entries, watch)?;
@@ -111,15 +113,24 @@ pub(crate) fn placed_by_edits(
     Ok((staging, found))
 }
 
+/// What the plate's slices do as `raster`'s flags ask, in the format `printer` reads.
+fn slicing_of(raster: &RasterArgs, printer: Option<&PrinterProfile>) -> SlicingState {
+    SlicingState {
+        remove_islands: raster.remove_islands,
+        hanging_passes: raster.hanging_passes,
+        ..printer.map(SlicingState::on).unwrap_or_default()
+    }
+}
+
 /// The key of the plate `entries` stage, from each file's bytes, what its import asks and the
 /// shapes its supports hold; `None` without a server's steps or a file that cannot be read.
 fn seed_of(
     entries: &[(PathBuf, Shaping)],
-    (named, chosen): (&Named, &Chosen),
+    (named, chosen, slicing): (&Named, &Chosen, &SlicingState),
     watch: &Watch,
 ) -> Seed {
     let steps = watch.steps.as_ref()?;
-    let machine = format!("{named:?} {:?}", chosen.printer);
+    let machine = format!("{named:?} {:?} {slicing:?}", chosen.printer);
     let mut key = Key::of(&[b"models", machine.as_bytes()]);
     for (path, shaping) in entries {
         let asked = format!(
@@ -156,7 +167,7 @@ fn read_again_where_moved(
     printer: Option<&PrinterProfile>,
 ) -> Result<()> {
     for (entry, ((import, _), (_, shaping))) in found.iter_mut().zip(entries).enumerate() {
-        let first = staging.targets(entry).first().copied();
+        let first = staging.models_of(entry).first().copied();
         let mesh = first.and_then(|id| staging.mesh(id));
         if let Some(mesh) = mesh.filter(|_| landed || repaired::reshaped(&shaping.import)) {
             read_again(import, &mesh, printer)?;
@@ -182,16 +193,21 @@ pub(super) fn laid(
     if arrange {
         arranged(&mut staging, entries, held.0, watch)?;
     }
+    let stood = staging.stood();
     each_edit(&edits.listed()?, |edit| {
         let first = staging.ids().first().copied().unwrap_or(ObjectId::UNSET);
         let object = edit.object().unwrap_or(first);
-        staging.apply(edit, object, watch.stop).map_err(said)?;
+        let applied = staging.apply(edit, object, watch.stop).map_err(said)?;
+        staging.cuts.note(&applied);
         Ok(())
     })?;
+    let dropped = staging.dropped_since(&stood);
     let out = edits.project_out.as_deref();
-    crate::spent::timed("stage:laid", || {
-        staging.laid((found, finished), (entries, out), held.0, watch.talk)
-    })
+    let mut laid = crate::spent::timed("stage:laid", || {
+        staging.laid((found, finished), (entries, out), held.0, watch)
+    })?;
+    super::say_dropped(&mut laid.parts, &dropped);
+    Ok(laid)
 }
 
 /// `--arrange`: every object spread over the usable plate with its supports, as the window's

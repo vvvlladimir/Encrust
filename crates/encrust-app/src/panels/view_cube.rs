@@ -6,7 +6,8 @@ use egui::{Align2, Id, Pos2, Rect, Sense, Shape, Stroke, Vec2, vec2};
 
 use crate::camera::{CameraTurn, OrbitCamera};
 use crate::i18n::tr;
-use crate::panels::Window;
+use crate::panels::{Window, row_shown, still_starting};
+use crate::shortcuts::{Action, tooltip};
 use crate::ui::{icon, icon_button, theme};
 
 /// The square the cube is drawn in, points.
@@ -117,18 +118,40 @@ pub fn ui(ui: &egui::Ui, window: &mut Window, corner: Pos2, viewport: Rect) -> R
                     let to = window.view.camera.seen_from(towards);
                     turn(ui, window, to);
                 }
-                let home = |ui: &mut egui::Ui| icon_button(ui, icon::HOME, &tr!("cube-home"));
+                let home =
+                    |ui: &mut egui::Ui| icon_button(ui, icon::HOME, &tooltip(Action::HomeView));
                 if ui.add_visible(hovered, home).clicked() {
-                    let to = OrbitCamera {
-                        orthographic: window.view.camera.orthographic,
-                        ..OrbitCamera::framing_plate(&window.doc.plate)
-                    };
-                    turn(ui, window, to);
+                    go_home(ui, window);
                 }
             });
         })
         .response
         .rect
+}
+
+/// The view an empty window opens with, the projection kept.
+fn home(window: &Window) -> OrbitCamera {
+    OrbitCamera {
+        orthographic: window.view.camera.orthographic,
+        ..OrbitCamera::framing_plate(&window.doc.plate)
+    }
+}
+
+/// Swings the camera home.
+pub(super) fn go_home(ui: &egui::Ui, window: &mut Window) {
+    let to = home(window);
+    turn(ui, window, to);
+}
+
+/// Sends the camera home from where there is no clock: the viewport starts the swing, and
+/// where none is drawn, on the start page and beside the mask alone, it is there at once.
+pub fn ask_home(window: &mut Window) {
+    if row_shown(&window.view.options, *window.mode) && !still_starting(window) {
+        window.view.homing = true;
+        return;
+    }
+    window.view.hold();
+    window.view.camera = home(window);
 }
 
 /// Starts the camera swinging to `to` from wherever it stands now.

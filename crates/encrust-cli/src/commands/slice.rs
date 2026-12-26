@@ -9,8 +9,9 @@ use crate::batch::{ModelReport, PlateReport};
 use crate::commands::GlobalArgs;
 use crate::exit::{Exit, Stop};
 use crate::pipeline::{Outcome, Watch, slice_staged};
+use crate::sliced_file::refuse_unknown_container;
 use crate::stage::Staged;
-use crate::{json, project, recipe, stage};
+use crate::{json, plate_file, project, recipe, stage};
 
 mod sending;
 
@@ -81,6 +82,28 @@ impl PlateArgs {
         Ok(())
     }
 
+    /// Refuses `output` where it is one of the files the plate is read from: what a run makes
+    /// of a model never takes the model's place.
+    pub fn refuse_writing_over(&self, output: &Path) -> Result<()> {
+        let Ok(output_file) = output.canonicalize() else {
+            return Ok(());
+        };
+        let mut read = self.inputs.clone();
+        for file in &self.inputs {
+            if stage::describes_a_plate(file) && !stage::describes_a_project(file) {
+                read.extend(plate_file::model_paths(file)?);
+            }
+        }
+        let is_output = |path: &PathBuf| path.canonicalize().is_ok_and(|path| path == output_file);
+        if read.iter().any(is_output) {
+            bail!(
+                "{} is a file the plate is read from; write under another name",
+                output.display()
+            );
+        }
+        Ok(())
+    }
+
     /// Whether this is one model alone, whose report keeps the shape a batch gives each.
     pub fn is_one_model(&self) -> bool {
         matches!(self.inputs.as_slice(), [only] if !stage::describes_a_plate(only))
@@ -91,6 +114,9 @@ impl SliceCommand {
     pub fn run(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         self.job.profile.refuse_standard_machine()?;
         self.plate.check()?;
+        if let Some(output) = &self.output {
+            refuse_unknown_container(output)?;
+        }
         if self.all_plates {
             return self.run_every_plate(global, stop);
         }
@@ -104,7 +130,8 @@ impl SliceCommand {
     /// Each plate holding a model into its own file, one JSON document over them all.
     fn run_every_plate(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         let path = &self.plate.inputs[0];
-        let project = project::every_plate(&self.plate.inputs, (&self.job, self.plate.arrange))?;
+        let project =
+            project::every_plate(&self.plate.inputs, (&self.job, self.plate.arrange), stop)?;
         let mut plates = project::printable_plates(&project.manifest);
         plates.retain(|(plate, _)| !self.skip_plates.contains(&(plate + 1)));
         if plates.is_empty() {

@@ -34,16 +34,16 @@ impl Occupied {
     }
 
     /// Lays `footprint` grown by `gap` cells, the corner of the grown masks at cell `(x, y)`;
-    /// a corner before the first cell lays nothing.
+    /// what falls outside the cells is left off.
     pub(crate) fn paint(&mut self, footprint: &Footprint, gap: usize, x: isize, y: isize) {
-        let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y)) else {
-            return;
-        };
-        let model = footprint.mask.grown(gap);
+        let before = (x.min(0).unsigned_abs(), y.min(0).unsigned_abs());
+        let (x, y) = (x.max(0).unsigned_abs(), y.max(0).unsigned_abs());
+        let laid = |mask: &Mask| mask.grown(gap).without_corner(before);
+        let model = laid(&footprint.mask);
         model.paint(&mut self.models, x, y);
         model.paint(&mut self.anything, x, y);
         if let Some(supports) = &footprint.supports {
-            supports.grown(gap).paint(&mut self.anything, x, y);
+            laid(supports).paint(&mut self.anything, x, y);
         }
     }
 }

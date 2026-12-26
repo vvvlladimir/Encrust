@@ -13,11 +13,11 @@ use core_analysis::Measured;
 use core_format::{ExposurePlan, OpenFile, PrintJob, SlicedFileReader};
 use core_geometry::{Mesh, Vec3};
 use core_pipeline::{
-    Observer, PanelOverrides, SlicedFormat, Tolerance, Writing, raster_settings,
+    Observer, PanelOverrides, SlicedFormat, Tolerance, Writing, measure, raster_settings,
     write as write_stack,
 };
 use core_raster::{GreyRange, LayerSteps, RasterSettings, Shading};
-use core_slicer::{ONE_SAMPLE, SliceSettings, Windows};
+use core_slicer::{ONE_SAMPLE, SliceSettings, Sliced, Windows};
 use format_chitu::CtbVersion;
 use format_creality::{CxdlpV4Reader, CxdlpVersion};
 use printer_profiles::{MaterialProfile, PrinterProfile};
@@ -373,13 +373,33 @@ impl Observer for StopAfterOne {
 #[test]
 fn a_cancelled_run_leaves_no_half_written_file_behind() {
     let path = temp("cancelled", "goo");
+    let _ = std::fs::remove_file(&path);
+    cancelled_into(&path);
+    assert!(
+        !path.exists(),
+        "a file stopped part way would still look printable"
+    );
+}
+
+#[test]
+fn a_cancelled_run_leaves_the_file_that_stood_there() {
+    let path = temp("cancelled-over", "goo");
+    std::fs::write(&path, "the last good run").expect("the temporary directory is writable");
+    cancelled_into(&path);
+    let left = std::fs::read(&path).expect("the file still stands");
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(left, b"the last good run");
+}
+
+/// Writes the box into `path`, stopped once its first layer is in.
+fn cancelled_into(path: &Path) {
     let mut observer = StopAfterOne {
         seen: AtomicBool::new(false),
         layers: 0,
     };
     let written = run(
         &on_the_plate(),
-        &path,
+        path,
         SlicedFormat::Goo,
         1,
         Measured::new(0),
@@ -391,10 +411,63 @@ fn a_cancelled_run_leaves_no_half_written_file_behind() {
         observer.layers, 1,
         "the cancel landed after the first layer"
     );
-    assert!(
-        !path.exists(),
-        "a file stopped part way would still look printable"
-    );
+}
+
+/// A run stopped from the start, counting the windows cut for it all the same.
+#[derive(Default)]
+struct Stopped {
+    windows: usize,
+}
+
+impl Observer for Stopped {
+    fn window(&mut self, _sliced: &Sliced) {
+        self.windows += 1;
+    }
+
+    fn cancelled(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn a_cancelled_run_cuts_no_further_window() {
+    let mesh = on_the_plate();
+    let raster = panel();
+    // A window a layer: four of them, of which a stopped run needs none after the first.
+    let windows = windows_of(&mesh, 1);
+    let job = job(windows.plan().clone(), raster);
+
+    let path = temp("no-further-window", "goo");
+    let mut writing = Stopped::default();
+    let request = Writing {
+        format: SlicedFormat::Goo,
+        name: "stopped",
+        job: &job,
+        source: &mesh,
+        windows: &windows,
+        settings: &raster,
+        window: 1,
+        fold: Measured::new(0),
+    };
+    let written = write_stack(&request, &path, &mut writing).expect("a stop is no failure");
+    assert!(written.is_none(), "a cancelled run reports nothing written");
+    assert_eq!(writing.windows, 1, "windows cut while writing");
+
+    let mut measuring = Stopped::default();
+    let tolerance = Tolerance::of(&job.material);
+    let fold = Measured::new(0);
+    let measured = measure(
+        &mesh,
+        &windows,
+        &raster,
+        &tolerance,
+        fold,
+        2,
+        &mut measuring,
+    )
+    .expect("a stop is no failure");
+    assert!(measured.is_none(), "a cancelled run measures nothing");
+    assert_eq!(measuring.windows, 1, "windows cut while measuring");
 }
 
 #[test]
@@ -623,4 +696,34 @@ fn a_measurement_held_to_a_few_layers_finds_what_a_whole_one_does() {
     for held in [core_pipeline::MEASURE_LEAST_HELD, 3] {
         assert_eq!(measured(held), whole, "{held} layers held");
     }
+}
+
+#[test]
+fn a_stack_that_cures_nothing_is_refused_and_leaves_the_file_that_stood_there() {
+    let path = temp("blank", "goo");
+    std::fs::write(&path, b"the last good file").expect("a temp file writes");
+    let mesh = box_mesh(Vec3::new(50.0, 50.0, 0.0), Vec3::new(54.0, 54.0, 2.0));
+    let raster = panel();
+    let windows = windows_of(&mesh, 1024);
+    let job = job(windows.plan().clone(), raster);
+    let request = Writing {
+        format: SlicedFormat::Goo,
+        name: "blank",
+        job: &job,
+        source: &mesh,
+        windows: &windows,
+        settings: &raster,
+        window: 2,
+        fold: Measured::new(0),
+    };
+
+    let error = write_stack(&request, &path, &mut ()).expect_err("nothing would print");
+    assert!(matches!(error, core_pipeline::PipelineError::Blank));
+    let kept = std::fs::read(&path).expect("the file still stands");
+    std::fs::remove_file(&path).expect("the test wrote the file");
+    assert_eq!(kept, b"the last good file");
+
+    let mut held = Cursor::new(Vec::new());
+    let error = core_pipeline::write_to(&request, &mut held, &mut ()).expect_err("nor in memory");
+    assert!(matches!(error, core_pipeline::PipelineError::Blank));
 }

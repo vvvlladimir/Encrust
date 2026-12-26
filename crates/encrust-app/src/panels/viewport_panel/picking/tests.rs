@@ -194,6 +194,7 @@ fn a_click_outside_the_selection_only_aims_the_tool() {
     let summary = crate::scene::ImportSummary {
         vertices_merged: 0,
         faces_removed: 0,
+        seams_stitched: 0,
         orientation: core_geometry::Orientation {
             flipped_faces: 0,
             inverted_shells: 0,

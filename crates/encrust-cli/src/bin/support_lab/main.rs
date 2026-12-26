@@ -22,6 +22,7 @@ use core_geometry::{Mesh, Quat, Vec2};
 use printer_profiles::{Catalogue, MaterialProfile, PrinterProfile, SupportProfile};
 
 use core_engine::{SupportPlan, SupportShapes};
+use encrust_cli::pipeline;
 
 use crate::corpus::{Entry, Expect, Pose};
 use crate::report::{CureRow, Report, Row, SweepRow};
@@ -291,7 +292,7 @@ fn measure(
     setup: &Setup,
     args: &Args,
 ) -> Result<()> {
-    let loaded = stand::load(&entry.path)?;
+    let loaded = pipeline::load_settled(&entry.path)?;
     let (posed, leant) = stand::posed(&loaded, entry.pose, &setup.printer.build_volume)?;
     row.faces = posed.faces.len();
     if let Some(bounds) = posed.aabb() {

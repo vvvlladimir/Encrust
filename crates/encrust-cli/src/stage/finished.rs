@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, anyhow, bail};
 use core_document::{ApplyError, Report};
-use core_edit::{AUTO, Edit, ObjectId};
+use core_edit::{Edit, ObjectId};
 use core_engine::SupportPlan;
 use core_engine::project::HollowState;
 use core_geometry::{Scalar, Vec3};
@@ -75,7 +75,12 @@ fn finish(
     done.drains = searched(staging, id, hollow, watch)?;
     plugged(staging, id, (path, hollow), (printer, drift_mm), watch)?;
     if let Some(plan) = &placed_plan(staging, id, shaping) {
-        done.supports = Some(supported(staging, id, plan, watch)?);
+        done.supports = Some(supported(
+            staging,
+            id,
+            (plan, shaping.supports_id.as_deref()),
+            watch,
+        )?);
         merged(staging, id, plan, watch)?;
     }
     rafted(staging, id, hollow, watch)?;
@@ -101,7 +106,11 @@ fn placed_hollow(staging: &Staging, id: ObjectId, shaping: &Shaping) -> HollowAr
 }
 
 /// `shaping`'s supports, their points on the plate as object `id` stands when they are stood.
-fn placed_plan(staging: &Staging, id: ObjectId, shaping: &Shaping) -> Option<SupportPlan> {
+pub(crate) fn placed_plan(
+    staging: &Staging,
+    id: ObjectId,
+    shaping: &Shaping,
+) -> Option<SupportPlan> {
     let mut plan = shaping.supports.clone()?;
     if shaping.points_in_object {
         plan.by_hand.at_mm = staging.carried(id, &plan.by_hand.at_mm);
@@ -172,7 +181,14 @@ fn hollowed(
             _ => return Ok(None),
         },
         // A wall that leaves no cavity is the report's defect, the model left solid.
-        Err(ApplyError::NoRoom(_)) => (0.0, 0.0, false),
+        Err(ApplyError::NoRoom(_)) => {
+            tracing::warn!(
+                "a {} mm wall leaves the model no cavity, so it prints solid: name a thinner wall, or \
+                 keep less of it solid",
+                state.thickness_mm
+            );
+            (0.0, 0.0, false)
+        }
         Err(ApplyError::NoSurface(_)) => {
             return Err(anyhow!(
                 "no surface near a --keep-solid point to keep solid"
@@ -372,22 +388,18 @@ pub(crate) fn usable_area(printer: &PrinterProfile) -> ([Scalar; 2], [Scalar; 2]
 fn supported(
     staging: &mut Staging,
     id: ObjectId,
-    plan: &SupportPlan,
+    (plan, named): (&SupportPlan, Option<&str>),
     watch: &Watch,
 ) -> Result<SupportReport> {
-    let profile = match plan.sizing() {
-        Some(_) => AUTO.to_owned(),
-        None => plan.placing().name,
-    };
     let edit = Edit::Supports {
         object: id,
-        profile: Some(profile),
+        profile: staging.take_up(id, plan, named),
         at_mm: plan.by_hand.at_mm.clone(),
         only_at: plan.by_hand.only,
         cavity: plan.cavity,
         shown_at: plan.shown_at.clone(),
         clean_surface: false,
-        anew: false,
+        anew: true,
     };
     let applied = staging
         .apply(&edit, id, watch.stop)
@@ -436,7 +448,12 @@ fn rafted(staging: &mut Staging, id: ObjectId, args: &HollowArgs, watch: &Watch)
 }
 
 /// Each `--merge-supports`, as Merge into one joins the supports it names.
-fn merged(staging: &mut Staging, id: ObjectId, plan: &SupportPlan, watch: &Watch) -> Result<()> {
+pub(crate) fn merged(
+    staging: &mut Staging,
+    id: ObjectId,
+    plan: &SupportPlan,
+    watch: &Watch,
+) -> Result<()> {
     for near_mm in &plan.merges {
         let edit = Edit::MergeSupports {
             object: id,

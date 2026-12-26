@@ -70,7 +70,7 @@ fn a_quick_check_reads_every_layer_on_the_coarser_panel() {
     let fold = Fold::default();
     preview.measure_quick(&settings(), fold);
     while preview.poll_quick() {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let quick = preview
         .quick_measured(&settings(), fold)
@@ -100,7 +100,7 @@ fn a_check_that_failed_is_not_started_again_for_the_same_plate() {
     preview.measure_quick(&unreadable, fold);
     preview.measure(&unreadable, fold);
     while preview.poll_quick() || preview.poll(&mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     assert!(status.is_error(), "the full one says why: {status:?}");
 

@@ -7,7 +7,7 @@ use anyhow::{Result, bail};
 use rmcp::model::ProgressNotificationParam;
 
 use super::reply::{Reply, not_applied, reported, revised};
-use super::{Context, Server, plate_edits};
+use super::{Context, Server, joints, plate_edits};
 use crate::jobs::{Jobs, Revision};
 use crate::params::{Model, Start, absolute, plain};
 use crate::recipe::{Recipe, Repair};
@@ -19,7 +19,7 @@ const PROJECT: &str = "a project the window saved: its models stand as saved, an
     the autopilot and recipes prepare models from their files only.";
 
 /// `run`'s flags with the plate the run before wrote in the place left for it.
-fn after(run: Vec<String>, previous: Option<&std::path::Path>) -> Vec<String> {
+pub(super) fn after(run: Vec<String>, previous: Option<&std::path::Path>) -> Vec<String> {
     let previous = previous.map(|path| path.display().to_string());
     (run.into_iter())
         .map(|flag| match (&previous, flag == crate::recipe::PREVIOUS) {
@@ -126,7 +126,7 @@ impl Server {
             (Some(asked), Some(undone)) => Some(format!("{asked}; {undone}")),
             (asked, undone) => asked.or(undone).map(str::to_owned),
         };
-        recipe.check_paths()?;
+        recipe.check()?;
         let against = self.jobs.against(job, Some(latest.number));
         let asked = (&latest, recipe, note.as_deref());
         let recipe = match self.edit_on_plate(asked, &against, ctx).await {
@@ -152,24 +152,10 @@ impl Server {
     ) -> Result<(Outcome, Option<String>, Option<PathBuf>)> {
         let mut runs = recipe.runs()?;
         let last = runs.pop().unwrap_or_default();
-        let mut previous: Option<PathBuf> = None;
-        for run in runs {
-            let plate = self.jobs.scratch_plate()?;
-            let mut args = vec!["estimate".to_owned(), "--stage-only".to_owned()];
-            args.extend(after(run, previous.as_deref()));
-            args.push(format!("--project-out={}", plate.display()));
-            let outcome = self.watched(&args, ctx).await;
-            if let Some(before) = previous.replace(plate) {
-                let _ = std::fs::remove_file(before);
-            }
-            match outcome {
-                Ok(outcome) if outcome.exit_code == 0 => {}
-                failed => {
-                    let _ = previous.map(std::fs::remove_file);
-                    return failed.map(|outcome| (outcome, None, None));
-                }
-            }
-        }
+        let (previous, unjoined) = match self.staged_through(runs, ctx).await? {
+            Ok(staged) => staged,
+            Err(refused) => return Ok((refused, None, None)),
+        };
         let out = self.jobs.scratch_steps()?;
         let mut args = vec!["estimate".to_owned()];
         args.extend(after(last, previous.as_deref()));
@@ -183,12 +169,47 @@ impl Server {
         }
         let steps = std::fs::read_to_string(&out).ok();
         let _ = std::fs::remove_file(&out);
-        let outcome = outcome.inspect_err(|_| drop(std::fs::remove_file(&plate)))?;
+        let mut outcome = outcome.inspect_err(|_| drop(std::fs::remove_file(&plate)))?;
+        if unjoined {
+            joints::mark(&mut outcome.report);
+        }
         if !outcome.reported() {
             let _ = std::fs::remove_file(&plate);
             return Ok((outcome, steps, None));
         }
         Ok((outcome, steps, Some(plate).filter(|plate| plate.is_file())))
+    }
+
+    /// The scratch plate `runs` leave, each on the plate of the one before, for the caller to
+    /// remove, none for no runs, and whether a cut on the way was left unjoined; the outcome of
+    /// one the command line refused.
+    pub(super) async fn staged_through(
+        &self,
+        runs: Vec<Vec<String>>,
+        ctx: &Context,
+    ) -> Result<Result<(Option<PathBuf>, bool), Outcome>> {
+        let mut previous: Option<PathBuf> = None;
+        let mut unjoined = false;
+        for run in runs {
+            let plate = self.jobs.scratch_plate()?;
+            let mut args = vec!["estimate".to_owned(), "--stage-only".to_owned()];
+            args.extend(after(run, previous.as_deref()));
+            args.push(format!("--project-out={}", plate.display()));
+            let outcome = self.watched(&args, ctx).await;
+            if let Some(before) = previous.replace(plate) {
+                let _ = std::fs::remove_file(before);
+            }
+            match outcome {
+                Ok(outcome) if outcome.exit_code == 0 => {
+                    unjoined |= joints::left_unjoined(&outcome.report);
+                }
+                failed => {
+                    let _ = previous.map(std::fs::remove_file);
+                    return failed.map(Err);
+                }
+            }
+        }
+        Ok(Ok((previous, unjoined)))
     }
 
     /// Keeps the plate a check wrote as the revision's, which the window is shown.
@@ -220,16 +241,22 @@ impl Server {
         reply
     }
 
+    /// A check of `revision` as it is written and drawn.
     pub(super) async fn estimate(
         &self,
-        recipe: &Recipe,
+        revision: &Revision,
         against: &[String],
         ctx: &Context,
     ) -> Result<Outcome> {
         let mut args = vec!["estimate".to_owned()];
-        args.extend(recipe.flags());
+        args.extend(self.staged(revision)?);
         args.extend(against.iter().cloned());
-        self.watched(&args, ctx).await
+        let mut outcome = self.watched(&args, ctx).await?;
+        // The plate a cut left holds no word of its joint; the check that cut it does.
+        if outcome.reported() && self.keeps_unjoined(revision) {
+            joints::mark(&mut outcome.report);
+        }
+        Ok(outcome)
     }
 
     /// Runs the command line, telling the client every `BEAT` that it still runs, and stopping

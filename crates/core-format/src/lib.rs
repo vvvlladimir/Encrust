@@ -48,8 +48,8 @@ pub use rgb15::{
 pub use rle7::{Rle7Layer, decode_rle7};
 pub use ser::{BufferedSink, Fields, ReadWriteSeek};
 pub use writer::{
-    LayerSink, SlicedFileWriter, WRITE_BUFFER_BYTES, check_layer_pushed, check_layers_finished,
-    flavour_of, validate,
+    LayerSink, SlicedFileWriter, WRITE_BUFFER_BYTES, check_by_layer, check_layer_pushed,
+    check_layers_finished, check_whole_stack, flavour_of, validate,
 };
 
 // How an exposure follows the layer height is a property of the resin, so it lives with

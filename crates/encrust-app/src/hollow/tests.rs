@@ -23,6 +23,7 @@ fn scene_with_a_tetrahedron() -> Scene {
         ImportSummary {
             vertices_merged: 0,
             faces_removed: 0,
+            seams_stitched: 0,
             orientation: Orientation {
                 flipped_faces: 0,
                 inverted_shells: 0,
@@ -119,7 +120,7 @@ fn a_finished_run_asks_once_for_the_drainage_check_that_follows_it() {
     let mut status = Status::default();
     tool.start(&scene).expect("a model is on the plate");
     while tool.poll(&mut scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
     assert!(
@@ -186,7 +187,7 @@ fn a_start_on_walls_hollows_only_the_models_named_at_their_wall() {
     let outcome = loop {
         match job.poll() {
             Some(outcome) => break outcome,
-            None => std::thread::yield_now(),
+            None => std::thread::sleep(std::time::Duration::from_millis(1)),
         }
     };
     tool.land(&mut scene, outcome);

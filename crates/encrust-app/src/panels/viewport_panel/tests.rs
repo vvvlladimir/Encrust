@@ -41,7 +41,7 @@ fn a_pinch_zooms_by_its_own_ratio_and_only_a_view_it_has_hold_of() {
 fn framing_an_empty_scene_falls_back_to_the_plate() {
     let plate = BuildPlate::default();
     let mut camera = OrbitCamera::default();
-    frame_view(&Scene::default(), &plate, &mut camera);
+    frame_camera(&Scene::default(), &plate, &mut camera);
     assert_eq!(camera.target, plate.center());
 }
 

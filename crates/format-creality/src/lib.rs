@@ -10,7 +10,9 @@ mod v4;
 
 pub use cxline::{CxlineReader, CxlineSink, CxlineWriter, OpenCxline, cxline_model_code};
 pub use family::{CxdlpVersion, model_code};
-pub use v3::{CxdlpReader, CxdlpSink, CxdlpWriter, EncodedLayer, OpenCxdlp, decode};
+pub use v3::{
+    CxdlpReader, CxdlpSink, CxdlpWriter, EncodedLayer, OpenCxdlp, decode, stated_exposures_s,
+};
 pub use v4::{
     CxdlpV4Reader, CxdlpV4Sink, CxdlpV4Writer, LayerCodec, LayerCodecKind, OpenCxdlpV4,
     PairedRowRuns, SevenBitRowRuns, SixBitRowRuns, WholeImageRuns,

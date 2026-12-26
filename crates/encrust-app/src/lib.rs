@@ -14,6 +14,8 @@ mod camera;
 mod chat_extension;
 mod check;
 mod cut;
+#[cfg(not(target_arch = "wasm32"))]
+mod dialogs;
 mod drain;
 mod drilling;
 mod exchange;
@@ -44,6 +46,8 @@ mod prepare;
 mod preview;
 mod profiles;
 mod project;
+#[cfg(target_os = "macos")]
+mod quit;
 #[cfg(any(target_arch = "wasm32", test))]
 mod ready;
 mod recent;

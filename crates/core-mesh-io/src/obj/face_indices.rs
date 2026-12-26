@@ -8,6 +8,8 @@ pub(super) struct FaceIndexGuard<R> {
     inner: R,
     line: Vec<u8>,
     at: usize,
+    /// Lines read so far.
+    lines: usize,
     /// `v`, `vt` and `vn` lines read so far, which is what a relative index counts back from.
     counts: [u64; 3],
     rejected: Option<String>,
@@ -19,9 +21,14 @@ impl<R: BufRead> FaceIndexGuard<R> {
             inner,
             line: Vec::new(),
             at: 0,
+            lines: 0,
             counts: [0; 3],
             rejected: None,
         }
+    }
+
+    pub(super) fn lines(&self) -> usize {
+        self.lines
     }
 
     /// Why the guard stopped the read, if it did.
@@ -74,7 +81,8 @@ impl<R: BufRead> BufRead for FaceIndexGuard<R> {
         if self.at == self.line.len() {
             self.line.clear();
             self.at = 0;
-            self.inner.read_until(b'\n', &mut self.line)?;
+            let read = self.inner.read_until(b'\n', &mut self.line)?;
+            self.lines += usize::from(read > 0);
             if let Err(reason) = self.check_line() {
                 self.line.clear();
                 self.rejected = Some(reason.clone());

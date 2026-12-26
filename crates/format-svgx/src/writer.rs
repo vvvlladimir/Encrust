@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 
 use core_format::{
     Fields, FormatError, LayerSink, PrintJob, ReadWriteSeek, SlicedFileWriter, check_layer_pushed,
-    check_layers_finished, validate,
+    check_layers_finished, check_whole_stack, validate,
 };
 use core_raster::{LayerRuns, Ring};
 
@@ -26,6 +26,7 @@ impl SlicedFileWriter for SvgxWriter {
         sink: &'w mut dyn ReadWriteSeek,
     ) -> Result<Self::Sink<'w>, FormatError> {
         validate(job)?;
+        check_whole_stack(job, self.extension())?;
 
         // The container states the panel in millimetres and nothing else says how big a
         // pixel is, so a profile that does not carry the panel cannot be written.

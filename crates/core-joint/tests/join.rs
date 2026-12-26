@@ -329,6 +329,28 @@ fn a_face_too_thin_for_a_peg_is_left_as_it_was() {
 }
 
 #[test]
+fn a_cut_face_that_shows_no_piece_says_the_joint_was_left_out() {
+    // Two boxes run through each other, and the plane passes 1.44 mm from the end of the first.
+    let mut mesh = cuboid(Vec3::ZERO, Vec3::splat(20.0));
+    let other = cuboid(Vec3::new(8.0, 0.0, 0.0), Vec3::new(30.0, 20.0, 20.0));
+    let offset = mesh.vertices.len() as u32;
+    mesh.vertices.extend(&other.vertices);
+    (mesh.faces).extend(other.faces.iter().map(|face| face.map(|at| at + offset)));
+    let plane = Plane::at(Vec3::X, 18.56).expect("+X is a direction");
+    let done = cut_and_join(
+        &mesh,
+        None,
+        plane,
+        Some(&joints(JointKind::Pins, fixed_pegs())),
+    )
+    .expect("the plane crosses both boxes");
+    assert_eq!(done.unjoined, None);
+    let fit = done.joined.fit;
+    assert_eq!(fit.placed, 0);
+    assert!(fit.asked > 0, "a joint was asked: {fit:?}");
+}
+
+#[test]
 fn a_half_that_is_not_a_solid_cannot_be_joined() {
     let (mut mesh, plane) = block();
     // A stray triangle above the block, clear of every ray from the cut, opens the upper half.

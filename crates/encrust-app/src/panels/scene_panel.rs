@@ -4,6 +4,7 @@ use marks::{import_mark, meeting_mark, trouble};
 
 use egui::{Sense, vec2};
 
+use core_edit::ranges;
 use core_engine::project::PieceRole;
 
 use crate::arrange::{copies_of, lay_out_array};
@@ -12,17 +13,16 @@ use crate::i18n::tr;
 use crate::meeting::Meeting;
 use crate::panels::{Window, plate_strip};
 use crate::project;
+use crate::repair::removes_supports;
 use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::shortcuts::{self, Action};
 use crate::ui::theme::layout::scene_panel::{HEADER_H, PLATES_MARGIN, POPUP_W};
 use crate::ui::{
-    Inline, MENU_W, MenuRow, body_and_foot, count_row, empty_state, hairline, heading, icon,
-    inline_button, menu_row, menu_sub, secondary_button, small_icon_button, theme, tone,
+    Inline, MENU_W, MenuRow, blocked_hover, body_and_foot, count_row, empty_state, hairline,
+    heading, icon, inline_button, menu_row, menu_sub, secondary_button, small_icon_button, theme,
+    tone,
 };
 use crate::ui::{ModelRow, model_row, name_line};
-
-/// More copies than this in one go is a slip of the mouse, not an intention.
-const ARRAY_MAX: u32 = 20;
 
 /// The models card at the right of the stage: which plate, what stands on it, what can be
 /// done to it. Scrolls past `max_h` points; see `docs/decisions/0221`.
@@ -176,8 +176,15 @@ fn array(ui: &mut egui::Ui, window: &mut Window, picked: &[ObjectId]) {
             ui.set_width(POPUP_W);
             let array = &mut window.tools.array;
             let (columns, rows) = (tr!("models-columns"), tr!("models-rows"));
-            count_row(ui, &columns, &mut array.columns, "", 0.05, 1..=ARRAY_MAX);
-            count_row(ui, &rows, &mut array.rows, "", 0.05, 1..=ARRAY_MAX);
+            count_row(
+                ui,
+                &columns,
+                &mut array.columns,
+                "",
+                0.05,
+                ranges::ARRAY_SIDE,
+            );
+            count_row(ui, &rows, &mut array.rows, "", 0.05, ranges::ARRAY_SIDE);
             ui.add_space(theme::NOTE_GAP);
             if secondary_button(ui, icon::ARRAY, &tr!("models-lay-out")).clicked()
                 && let Some(id) = picked.first()
@@ -387,9 +394,12 @@ fn row_menu(
         ui.set_width(MENU_W);
         let repair = tr!("notice-repair");
         let row = MenuRow::new(Some(icon::REPAIR), &repair);
-        if !object.summary.is_sound() && menu_row(ui, &row).clicked() {
-            clicked = Some(Clicked::Repair);
-            ui.close();
+        if !object.summary.is_sound() {
+            let button = blocked_hover(menu_row(ui, &row), removes_supports([object]));
+            if button.clicked() {
+                clicked = Some(Clicked::Repair);
+                ui.close();
+            }
         }
         let move_to = tr!("menu-move-to-plate");
         let row = MenuRow::new(Some(icon::MOVE_TO_PLATE), &move_to).enabled(plates.len() > 1);

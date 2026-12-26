@@ -4,9 +4,19 @@ Part of [what Encrust can do](../features.md).
 
 - **Find (⌘K):** search every tool, action and model on the plate by name, found under
   those three headings.
+- **macOS menu bar:** File, Edit, View, Window and Help are the system's own menus: Help
+  searches them, and System Settings → Keyboard → Keyboard Shortcuts → App Shortcuts gives an
+  item other keys, in place of Encrust's (its tooltips keep showing its own). While
+  a sheet or Settings turns the item off they do nothing, and only Encrust's own keys work. A
+  picked item brings back a window that is minimised, covered or on another desktop.
 - **macOS menu Encrust:** About Encrust shows the version that runs, also after an update.
   Settings… and Check for Updates… open Settings, the second on Updates while it looks.
   Services, Hide, Show All and Quit work as in any Mac app, in the window's language.
+- **Quitting on macOS**, from that menu, the Dock or by logging out, asks about models that are
+  not saved as closing the window does. The question calls off a log-out or restart, which
+  is then asked for again; with nothing to save Encrust quits at once.
+  A project still being written calls it off too, without a question, and Encrust closes once
+  the file is on disk.
 - **Tool row:** sits centred at the top of the stage between the inspector and the models,
   no wider than its tools need, each tool's name under its icon while there is room, icons alone when there is not. Drag
   the inspector's edge to set its width; double-click it to go back to the default. The
@@ -27,8 +37,9 @@ Part of [what Encrust can do](../features.md).
   and Machine and resin fill the screen, the list first or the page, with an arrow back.
 - **Keyboard:** digits 1 to 9 pick the tools of the row in order, each shown on its tool while
   the pointer is on the row, H hides the picked models, or shows them again once every one
-  of them is hidden, Shift+H shows every model on the plate being edited, there is a
-  shortcut sheet, Tab walks every control, and every control has a name for screen readers.
+  of them is hidden, Shift+H shows every model on the plate being edited, Alt+H (`⌥H` on a Mac)
+  or Home goes back to the home view, there is a shortcut sheet, Tab walks every control, and every
+  control has a name for screen readers.
 - **Your own keys:** in Keyboard shortcuts click a key, press the combination (press again
   to correct it) and Done, or `+` to give an action a second; Esc leaves it as it was. A key another action holds asks before it moves; the arrow puts an
   action's keys back, Reset every key all of them. Menus, tooltips and Find follow at once,

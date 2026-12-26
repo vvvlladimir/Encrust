@@ -80,28 +80,6 @@ impl Document {
         Self::from_project(project)
     }
 
-    /// Takes `group` up as the group in hand, in place of the plate's group of its name, as
-    /// the Supports panel takes up a profile chosen; answers its number. A `group` naming no
-    /// link keeps the one it replaces, so what it differs by reads as the plate's edit.
-    pub fn hold_group(&mut self, mut group: Group) -> u16 {
-        let supports = &mut self.project.manifest.supports;
-        let named =
-            (supports.groups.iter()).position(|held| held.profile.name == group.profile.name);
-        let at = if let Some(at) = named {
-            let replaced = &mut supports.groups[at];
-            if group.link.is_none() {
-                group.link = replaced.link.take();
-            }
-            *replaced = group;
-            at
-        } else {
-            supports.groups.push(group);
-            supports.groups.len() - 1
-        };
-        supports.active = at as u16;
-        supports.active
-    }
-
     /// The plate as a project file holds it, ids and all, and the id the next object takes.
     pub fn into_project(mut self) -> Project {
         self.project.manifest.next_id = Some(ObjectId(self.next_id));
@@ -125,6 +103,11 @@ impl Document {
             &self.project.manifest.objects[index],
             &self.project.models[index],
         ))
+    }
+
+    /// Every object of every plate, in plate order.
+    pub fn objects(&self) -> &[ObjectState] {
+        &self.project.manifest.objects
     }
 
     /// Every object's id, in plate order.
@@ -401,6 +384,7 @@ fn new_object(id: ObjectId, old: &ObjectState, piece: &Piece) -> ObjectState {
     let summary = Summary {
         vertices_merged: 0,
         faces_removed: 0,
+        seams_stitched: 0,
         orientation: Orientation {
             flipped_faces: 0,
             inverted_shells: 0,
@@ -443,6 +427,7 @@ fn bare_object(
     }
 }
 
+mod held;
 mod plugs;
 
 #[cfg(test)]

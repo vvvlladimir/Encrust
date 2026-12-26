@@ -4,6 +4,7 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::engine::on_the_plate;
+use crate::settings::check_stack;
 use crate::{LayerPlan, SliceError};
 
 /// What an adaptive stack is allowed to do: how much stair-stepping to accept, and the
@@ -41,8 +42,9 @@ impl AdaptiveSettings {
     }
 
     fn validate(&self) -> Result<(), SliceError> {
-        if self.min_height_mm <= 0.0 {
-            return Err(SliceError::NonPositiveLayerHeight(self.min_height_mm));
+        check_stack(self.min_height_mm, 0.0)?;
+        if !self.max_height_mm.is_finite() {
+            return Err(SliceError::NonPositiveLayerHeight(self.max_height_mm));
         }
         if self.max_height_mm < self.min_height_mm {
             return Err(SliceError::UpsideDownRange {
@@ -50,7 +52,7 @@ impl AdaptiveSettings {
                 max_mm: self.max_height_mm,
             });
         }
-        if self.cusp_mm <= 0.0 {
+        if self.cusp_mm.is_nan() || self.cusp_mm <= 0.0 {
             return Err(SliceError::NonPositiveCusp(self.cusp_mm));
         }
         Ok(())
@@ -83,6 +85,8 @@ pub fn plan_under(
     }
 
     let step = settings.min_height_mm;
+    // Each thread holds a slot a step while it reads the faces, so the steps are what is bound.
+    check_stack(step, z_max - z_min)?;
     let lean = steepest_lean(mesh, z_min, z_max, step);
     let flats = flat_heights(mesh, z_min, z_max);
 

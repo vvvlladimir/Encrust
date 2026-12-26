@@ -5,14 +5,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
+use clap::builder::{PathBufValueParser, TypedValueParser};
 use core_document::{Document, ImportedModel, apply};
 use core_edit::Edit;
-use core_engine::project::{Project, Summary, save};
+use core_engine::project::{EXTENSION, Project, ProjectError, Summary, save_until};
 use core_geometry::{Mesh, Orientation, diagnose};
 use core_volume::Cancel;
+use serde_json::Value;
 
+use crate::exit::{Cancelled, Stop};
+use crate::numbers::check_finite;
 use crate::report::ImportReport;
-use crate::stage::Seed;
+use crate::stage::{CutReports, Seed};
 use crate::steps::{Edited, edit_bytes};
 
 /// The edits a run makes to a project's plate, and where the plate they leave is written.
@@ -24,7 +28,7 @@ pub struct EditArgs {
     pub edits: Option<PathBuf>,
 
     /// Write the plate as the run's edits leave it to FILE, an `.encrust` project.
-    #[arg(long, value_name = "FILE")]
+    #[arg(long, value_name = "FILE", value_parser = PathBufValueParser::new().try_map(project_file))]
     pub project_out: Option<PathBuf>,
 
     /// Put every plate of the project on the printer and resin of the plate the run is on,
@@ -47,8 +51,15 @@ impl EditArgs {
         }
     }
 
-    /// `project` with `--edits` carried out on it, written to `--project-out` where asked.
-    pub(crate) fn applied(&self, (project, mut seed): (Project, Seed)) -> Result<(Project, Seed)> {
+    /// `project` with `--edits` carried out on it, written to `--project-out` where asked; what
+    /// each cut came to is noted in `cuts`. Nothing is written once `stop` is asked.
+    pub(crate) fn applied(
+        &self,
+        (project, mut seed): (Project, Seed),
+        cuts: &mut CutReports,
+        stop: &Stop,
+    ) -> Result<(Project, Seed)> {
+        let asked = || stop.requested();
         let mut document = Document::from_project(project);
         document.keep_poses_in(crate::kept_poses::folder());
         each_edit(&self.listed()?, |edit| {
@@ -57,11 +68,16 @@ impl EditArgs {
             if let Some((steps, key)) = &next
                 && let Some(edited) = steps.plate(*key)
             {
+                cuts.note(&edited.applied);
                 document = edited.document;
             } else {
                 let stage = crate::spent::edit_stage(edit);
-                let applied =
-                    crate::spent::timed(&stage, || apply(&mut document, edit, Cancel::never()))?;
+                let applied = crate::spent::timed(&stage, || {
+                    apply(&mut document, edit, Cancel::when(&asked))
+                });
+                stop.check()?;
+                let applied = applied?;
+                cuts.note(&applied);
                 if let Some((steps, key)) = &next {
                     let edited = Edited {
                         document: document.clone(),
@@ -78,7 +94,7 @@ impl EditArgs {
         let kept = written.map(|_| document.clone());
         let project = document.into_project();
         if let Some(path) = &self.project_out {
-            write_project(path, &project)?;
+            write_project(path, &project, stop)?;
         }
         if let (Some((path, (steps, key))), Some(document)) = (written, kept) {
             steps.wrote(path, *key, document);
@@ -100,7 +116,8 @@ impl EditArgs {
 pub(crate) fn imported_model(path: &Path, mesh: Mesh, import: &ImportReport) -> ImportedModel {
     let summary = Summary {
         vertices_merged: import.welded.vertices_merged,
-        faces_removed: import.welded.faces_removed(),
+        faces_removed: import.faces_removed(),
+        seams_stitched: import.seams_stitched,
         orientation: import.orientation.unwrap_or(Orientation {
             flipped_faces: 0,
             inverted_shells: 0,
@@ -122,11 +139,43 @@ pub(crate) fn imported_model(path: &Path, mesh: Mesh, import: &ImportReport) -> 
     }
 }
 
+/// `path` where it names a project, so that a model typed there is not written over.
+fn project_file(path: PathBuf) -> Result<PathBuf, String> {
+    let named = path
+        .extension()
+        .is_some_and(|typed| typed.eq_ignore_ascii_case(EXTENSION));
+    if named {
+        Ok(path)
+    } else {
+        Err(format!("a project is written to a .{EXTENSION} file"))
+    }
+}
+
 fn read(path: &Path) -> Result<Vec<Edit>> {
     let text = std::fs::read_to_string(path)
         .with_context(|| format!("cannot read the edits {}", path.display()))?;
-    serde_json::from_str(&text)
-        .with_context(|| format!("{} is not a JSON list of edits", path.display()))
+    let not_edits = || format!("{} is not a JSON list of edits", path.display());
+    check_numbers(&serde_json::from_str(&text).with_context(not_edits)?)?;
+    let edits: Vec<Edit> = serde_json::from_str(&text).with_context(not_edits)?;
+    // Read as edits, a size typed as a whole number is a float, and a face's index is not.
+    check_numbers(&serde_json::to_value(&edits).with_context(not_edits)?)?;
+    Ok(edits)
+}
+
+/// Refuses a number anywhere in `value` past what one on the command line may be.
+fn check_numbers(value: &Value) -> Result<()> {
+    match value {
+        Value::Number(number) if number.is_f64() => {
+            let value = number.as_f64().unwrap_or(f64::NAN);
+            check_finite(value as f32).map_err(anyhow::Error::msg)?;
+            Ok(())
+        }
+        Value::Array(items) => items.iter().try_for_each(check_numbers),
+        Value::Object(fields) => (fields.iter()).try_for_each(|(name, value)| {
+            check_numbers(value).with_context(|| format!("`{name}` in --edits"))
+        }),
+        _ => Ok(()),
+    }
 }
 
 /// Carries out each of `edits` in order by `apply_one`, an error naming its place in `--edits`.
@@ -140,10 +189,17 @@ pub(crate) fn each_edit(
     Ok(())
 }
 
-/// Writes `project` to `path`, as `--project-out` asks.
-pub(crate) fn write_project(path: &Path, project: &Project) -> Result<()> {
-    crate::spent::timed("project:write", || save(path, project))
-        .with_context(|| format!("cannot write the project {}", path.display()))
+/// Writes `project` to `path`, as `--project-out` asks, unless `stop` is asked first.
+pub(crate) fn write_project(path: &Path, project: &Project, stop: &Stop) -> Result<()> {
+    stop.check()?;
+    let asked = || stop.requested();
+    let saved = crate::spent::timed("project:write", || {
+        save_until(path, project, Cancel::when(&asked))
+    });
+    match saved {
+        Err(ProjectError::Cancelled) => Err(Cancelled.into()),
+        saved => saved.with_context(|| format!("cannot write the project {}", path.display())),
+    }
 }
 
 /// An orient proved on the machine `--orient` proves on: a printer the shipped catalogue lists,

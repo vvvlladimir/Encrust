@@ -65,6 +65,25 @@ fn making_room_moves_only_the_objects_named() {
 }
 
 #[test]
+fn a_model_larger_than_a_stand_in_plate_stays_as_it_stands() {
+    let mut document = heap(1, 100.0);
+    let before = bounds_of(&document, ObjectId(1));
+    let edit = Edit::MakeRoom {
+        objects: vec![ObjectId(1)],
+        unplaced: Vec::new(),
+        room: Room::stand_in([0.0, 0.0], [120.0, 60.0]),
+    };
+
+    applied(&mut document, &edit);
+
+    assert_eq!(
+        bounds_of(&document, ObjectId(1)),
+        before,
+        "a plate nobody named neither turns a 100 mm cube nor sets it aside"
+    );
+}
+
+#[test]
 fn clearing_the_way_parts_two_cubes_that_meet() {
     let mut document = heap(2, 10.0);
 
@@ -198,6 +217,25 @@ fn a_grid_beside_another_model_stands_its_cells_the_clearance_apart() {
             (x - expected).abs() < TOL_MM,
             "copy {at} at {expected} mm, got {x}"
         );
+    }
+}
+
+#[test]
+fn a_grid_past_the_most_columns_or_rows_is_refused_before_a_copy_is_made() {
+    for (columns, rows) in [(21, 1), (1, 100_000)] {
+        let mut document = heap(1, 10.0);
+        let edit = Edit::Array {
+            object: ObjectId(1),
+            columns,
+            rows,
+            room: room(),
+        };
+        let refused = crate::apply(&mut document, &edit, Cancel::never());
+        assert_eq!(
+            refused.err(),
+            Some(ApplyError::GridTooLarge { columns, rows })
+        );
+        assert_eq!(document.ids(), [ObjectId(1)]);
     }
 }
 

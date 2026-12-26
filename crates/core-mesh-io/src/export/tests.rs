@@ -207,14 +207,30 @@ fn a_sink_that_refuses_bytes_fails_the_write() {
 }
 
 #[test]
-fn a_file_that_cannot_be_made_names_its_path() {
-    let cube = ten_mm_cube();
-    let path = std::env::temp_dir().join("encrust-no-such-folder/cube.stl");
-    let error = write_mesh_file(&path, &[ExportPart::bare("cube", &cube)]);
-    assert!(
-        matches!(&error, Err(MeshIoError::WriteFile { path: named, .. }) if *named == path),
-        "{error:?}"
-    );
+fn a_write_stopped_at_any_point_fails() {
+    let ball = ball(Vec3::ZERO, 5.0, 16, 32);
+    let parts = [ExportPart::bare("ball", &ball)];
+    for format in [MeshFormat::Stl, MeshFormat::ThreeMf] {
+        let whole = written(format, &parts).len();
+        let mut stopped_at = 0;
+        loop {
+            let asked = std::cell::Cell::new(0);
+            let stopped = || asked.replace(asked.get() + 1) >= stopped_at;
+            let mut bytes = Cursor::new(Vec::new());
+            let error = write_mesh_until(format, &parts, &mut bytes, &stopped);
+            if asked.get() <= stopped_at {
+                assert!(error.is_ok(), "{format:?} never stopped");
+                assert_eq!(bytes.into_inner().len(), whole, "{format:?}");
+                break;
+            }
+            assert!(
+                matches!(error, Err(MeshIoError::Write { .. })),
+                "{format:?} stopped at {stopped_at}"
+            );
+            stopped_at += 1;
+        }
+        assert!(stopped_at > 1, "{format:?} asks as it goes, not once");
+    }
 }
 
 #[test]

@@ -30,7 +30,7 @@ pub(super) fn cut_now(mut tool: CutTool, scene: &mut Scene, id: ObjectId) -> Sta
     }
     let mut status = Status::default();
     while tool.poll(scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     status
 }
@@ -43,7 +43,7 @@ fn split_now(scene: &mut Scene, id: ObjectId) -> Status {
     }
     let mut status = Status::default();
     while tool.poll(scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     status
 }

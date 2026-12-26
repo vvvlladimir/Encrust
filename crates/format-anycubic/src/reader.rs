@@ -23,6 +23,9 @@ const MACHINE_ADDRESS: u64 = 0x2C;
 /// Where the file mark states how many tables follow.
 const TABLE_COUNT_ADDRESS: u64 = 0x10;
 
+/// Where the machine block states the pixel along X, then along Y.
+const MACHINE_PIXEL_OFFSET: u64 = 0x9C;
+
 /// The fewest tables a file carrying the machine block states.
 const MACHINE_TABLE_COUNT: u32 = 8;
 
@@ -154,12 +157,14 @@ fn open_as<S: ReadSeek>(source: S, codec: Codec) -> Result<OpenAnycubic<S>, Form
     reads.seek_to(table + LAYER_TABLE_HEAD_BYTES - 4)?;
     let layer_count = reads.u32_le()?;
     let layers = read_table(&mut reads, table, layer_count)?;
-    let machine = read_machine_name(&mut reads)?;
+    let block = machine_block(&mut reads)?;
+    let machine = read_machine_name(&mut reads, block)?;
+    let (pixel_x_um, pixel_y_um) = read_pixel_um(&mut reads, block, pitch_um);
     let preview = read_preview(&mut reads).ok();
 
     let display_mm = (
-        width_px as f32 * pitch_um / 1000.0,
-        height_px as f32 * pitch_um / 1000.0,
+        width_px as f32 * pixel_x_um / 1000.0,
+        height_px as f32 * pixel_y_um / 1000.0,
     );
     Ok(OpenAnycubic {
         reads,
@@ -215,7 +220,20 @@ fn read_version<S: ReadSeek>(reads: &mut Reads<S>, codec: Codec) -> Result<u32, 
 ///
 /// The header states no machine at all, and Photon Workshop's files below 516 carry no
 /// such block, so such a file names none.
-fn read_machine_name<S: ReadSeek>(reads: &mut Reads<S>) -> Result<Option<String>, FormatError> {
+fn read_machine_name<S: ReadSeek>(
+    reads: &mut Reads<S>,
+    block: Option<u64>,
+) -> Result<Option<String>, FormatError> {
+    let Some(block) = block else {
+        return Ok(None);
+    };
+    reads.seek_to(block + u64::from(TABLE_BASE_BYTES))?;
+    let name = reads.text(MACHINE_NAME_BYTES)?;
+    Ok((!name.is_empty()).then_some(name))
+}
+
+/// Where the machine block starts, in a file that carries one.
+fn machine_block<S: ReadSeek>(reads: &mut Reads<S>) -> Result<Option<u64>, FormatError> {
     // Photon Workshop's own files carry the machine block from eight tables on, and ours
     // carry it at every revision; the table count says which, the revision does not.
     reads.seek_to(TABLE_COUNT_ADDRESS)?;
@@ -224,12 +242,24 @@ fn read_machine_name<S: ReadSeek>(reads: &mut Reads<S>) -> Result<Option<String>
     }
     reads.seek_to(MACHINE_ADDRESS)?;
     let block = u64::from(reads.u32_le()?);
-    if block == 0 {
-        return Ok(None);
-    }
-    reads.seek_to(block + u64::from(TABLE_BASE_BYTES))?;
-    let name = reads.text(MACHINE_NAME_BYTES)?;
-    Ok((!name.is_empty()).then_some(name))
+    Ok((block != 0).then_some(block))
+}
+
+/// The pixel along X and Y, micrometres. The header's `coarser_um` is one number for both, so the
+/// machine block's pair is taken where the block holds one that agrees with it.
+fn read_pixel_um<S: ReadSeek>(
+    reads: &mut Reads<S>,
+    block: Option<u64>,
+    coarser_um: f32,
+) -> (f32, f32) {
+    let mut pair = || {
+        reads.seek_to(block? + MACHINE_PIXEL_OFFSET).ok()?;
+        Some((reads.f32_le().ok()?, reads.f32_le().ok()?))
+    };
+    // The header rounds to a whole micron.
+    pair()
+        .filter(|&(x_um, y_um)| x_um.min(y_um) > 0.0 && (x_um.max(y_um) - coarser_um).abs() <= 1.0)
+        .unwrap_or((coarser_um, coarser_um))
 }
 
 /// The preview table: its width, a constant word and its height behind the table's head,

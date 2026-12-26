@@ -38,14 +38,14 @@ stripe or a border of its own.
 
 ## Top bar
 
-Left to right: on macOS 72 for the system's buttons, File, Edit, View as quiet text
+Left to right: on macOS 72 for the system's buttons, elsewhere File, Edit, View as quiet text
 buttons; the chip in the middle of the window, staying there as rings come and go, moved only where the ends leave no room; left of it the printer ring (while a printer prints; idle ones are reached from the plate card) and the agents' ring (while an agent has a model in hand); at the right
 the Beta pill, Find (as wide as its word and `⌘K` at its right), the key sheet and the gear as 30
 squares.
 
-On macOS the system's menu under the app's name is AppKit's own, not drawn here (ADR 0444):
-About Encrust · Settings…, Check for Updates… · Services ▸ · Hide Encrust, Hide Others, Show
-All · Quit Encrust.
+On macOS the menus stand in the system's menu bar (ADR 0522), the items below but for: *Encrust*, About Encrust · Settings…, Check for Updates… · Services ▸ · Hide Encrust, Hide Others, Show All · Quit Encrust;
+*View* ends with Enter Full Screen; *Window*, Minimize, Zoom · Bring All to Front, and what AppKit adds; *Help*, Encrust Help (the feature pages) · Keyboard shortcuts · Report a problem….
+Why an item is off is its tooltip, the text at the right of a file or a test print a badge (from macOS 14); under a sheet all but About, Check for Updates, Quit and the system's own rows are off.
 
 A menu of the bar is a `menu_row` list 264 wide on `raised` ringed in `line`, the open title
 on `hover`. Rows 28, glyph column 18, keys right in `text_low`; a hairline between groups; a
@@ -60,7 +60,7 @@ downloads this version's extension for the system, checks its signature and open
 line saying so, ADR 0455), Settings · Quit (not in a browser).
 Edit: Undo, Redo · Select all, Deselect, Duplicate (why when off), Remove, Move to plate ▸
 (the plate in hand ticked) · Arrange plate (why when off), Auto-orient plate, Prepare for print (why when off) · Find. View:
-Frame view · CAMERA Perspective or Orthographic, the one in force ticked · SHOW All plates side
+Frame view, Home view · CAMERA Perspective or Orthographic, the one in force ticked · SHOW All plates side
 by side, Plate grid, See through models, Show as printed, Depth of field when shown as printed, ticked when on ·
 Keyboard shortcuts.
 
@@ -147,7 +147,7 @@ The body scrolls; the heading, preset and foot do not. What each tool holds:
 | Relief | modes Texture, Text, Combine | — | per mode: Where, Image, Depth, Leave flat — or Text, Lettering | Press it in, or the reason |
 | Supports | modes Pick, Place, Paint where, Shape | the group picker | Picked (To the group, Grow again, bin; under them Merge into one while two or more supports of one model are picked); Where, Clean surface last as in Select, the same switch — or in Shape, Part with its diagram | Grow the supports, companion bin (every support of the picked models), greyed out with nothing picked; nothing printed over it — once the trees have grown, its tooltip adds a warning line with its count for each reason supports were left out: no room for a tip, on a face that looks up, nothing to stand on |
 | Check | the number of issues, the plate's with the layers', `fixing` while a run holds the plate | — | On the plate, before any layer is read: Placement (`issue_line`s: the model, and at its right outside the build volume in `danger`, in the plate inset in `warn`, or meets and the other model in `danger`; a press flies the camera there, on a meeting to its next place) with Move to free space and, each only with something to answer, Scale to fit, Combine; Hollow and drain (hollow with no drain hole, worth hollowing; a press picks the model and opens Drain or Hollow) with Drill drain holes, which stays in Check; Supports for another resin (supports made for and the resin, in `warn`; a press picks the model and opens Supports; no fix). In the layers, previous / next as arrows in its heading, stepping through every issue of the panel, the plate's first, and going round; a card a kind: Islands (Support them · Remove them; once removed a quiet `verdict_card`, then Support them · Remove next · Put the islands back), Suction cups (Drill them · Auto-orient), Weak necks (Support them · Auto-orient), Hard peel (its readings; Reduce peel, Lift settings on a printer that leaves the lift to the file), Thin sections (no fix, why in a `hint`); each row the layer and its reading in N, mm and MPa, mm², the kind's name on hover. Every kind is an `issue_card`, the one open chosen and remembered, the next opening when it is answered; its rows are `issue_lines`, five shown and the rest scrolling; its buttons `flow_buttons`, the first the suggested one. A kind with a fix made and nothing left is an `answered_row`, Undo on the latest edit alone; with something left, the card with what the fix said over all its buttons, the fix that had its turn among them (ADR 0420). While the stack is not read, *Reading every layer* or how to have it cut; while only the quick check from the background is in, its issues on their cards, their buttons off, under them *Found by a quick check. Reading every pixel* (ADR 0419); nothing found by the full check, the all-clear verdict. Peel, its readings as a section of their own where no layer pulls too hard | Fix all, held while its run goes, the run's card at the foot. No foot with nothing it can answer |
-| Print settings | `layer height · exposure` | — | Layers; Exposure; By height; Edge smoothing with its state at the right, its look or numbers, then Smooth layer steps, with or without anti-aliasing; Motion and waits, a resting resin's rests then the bottom layers' own under Bottom layers | Use the profiles' settings |
+| Print settings | `layer height · exposure` | — | Layers; Exposure, under it no light power or a time the file rounds; By height; Edge smoothing with its state at the right, its look or numbers, then Smooth layer steps, with or without anti-aliasing; Motion and waits, a resting resin's rests then the bottom layers' own under Bottom layers, and a lift that is none or uneven | Use the profiles' settings |
 
 Print settings is opened from the chip, not the row; the row lights no tool meanwhile.
 
@@ -278,7 +278,7 @@ track. With no stack it reads *No layers*.
   Waiting, it is a notice instead: the pause glyph in `accent_soft` or the warning glyph in
   `danger`, *Step 3:* and why, *Continue*, or *Retry* after a failed step, as its action and
   End as its close.
-  No printer or no resin is a `danger` notice with the reason on a small line under it; a file waiting to be shared is one in `ok` with *Share* and, a glyph beside it, *Download* ([web-build.md](web-build.md), Sharing).
+  Where a broken model stands on supports, its notice says on the small line that *Repair* also removes them, as do the row's popup and, in their tooltips, its menu and the Repair tool's button. No printer or no resin is a `danger` notice with the reason on a small line under it; a file waiting to be shared is one in `ok` with *Share* and, a glyph beside it, *Download* ([web-build.md](web-build.md), Sharing).
   A plate a run left unsaved, while the plate is empty, is a `warn` notice with the recent
   glyph: *The last run ended without saving*, its project and *copied 10 min ago*
   on the small line, *Restore* as its action; the close discards it at a second press, the

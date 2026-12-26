@@ -55,7 +55,7 @@ pub fn printer_menu(ui: &mut egui::Ui, window: &mut Window) {
 }
 
 fn machine_detail(profile: &PrinterProfile) -> String {
-    let format = SlicedFormat::from(profile.output).or_default_for(profile);
+    let format = SlicedFormat::stated_by(profile);
     tr!(
         "picker-machine-detail",
         maker = profile.manufacturer.clone(),
@@ -300,11 +300,7 @@ fn stand_on(window: &mut Window, plate: BuildPlate) {
         }
         Err(refused) => window.machine.status = refused,
     }
-    crate::panels::frame_view(
-        &window.doc.scene,
-        &window.doc.plate,
-        &mut window.view.camera,
-    );
+    crate::panels::frame_view(&window.doc.scene, &window.doc.plate, window.view);
 }
 
 /// Asks for a resin's file, keeps it on the machine in hand and prints with it.

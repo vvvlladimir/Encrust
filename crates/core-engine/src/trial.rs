@@ -12,7 +12,7 @@ use std::sync::Arc;
 use core_analysis::{Measured, RiskKind};
 use core_format::ExposurePlan;
 use core_geometry::{
-    Mesh, Quat, Scalar, Transform, Vec2, Vec3, center_over_plate, drop_to_plate, fitting_turn,
+    Mesh, Quat, Scalar, Transform, Vec2, Vec3, center_over_area, drop_to_plate, fitting_turn,
     signed_volume, transform_mesh,
 };
 use core_pipeline::{PanelOverrides, SlicedFormat};
@@ -373,14 +373,14 @@ fn drilled_once(printed: &Printed) -> Option<Mesh> {
 
 /// `mesh` turned by `rotation`, and how far it then moves to stand centred on a plate `plate_mm`
 /// across, on z = 0; `None` for a mesh with no faces.
-fn turned_mid_plate(mesh: &Mesh, rotation: Quat, plate_mm: Vec2) -> Option<(Mesh, Vec3)> {
+fn turned_mid_plate(mesh: &Mesh, rotation: Quat, middle_mm: Vec2) -> Option<(Mesh, Vec3)> {
     let turn = Transform {
         rotation,
         ..Transform::default()
     };
     let turned = transform_mesh(mesh, turn);
     let bounds = turned.aabb()?;
-    let offset = drop_to_plate(&bounds) + center_over_plate(&bounds, plate_mm.x, plate_mm.y);
+    let offset = drop_to_plate(&bounds) + center_over_area(&bounds, middle_mm, middle_mm);
     Some((turned, offset))
 }
 
@@ -397,8 +397,9 @@ fn print_held(
     let told = || steps.map_or(Ok(()), Pieces::finish);
     let volume = &trial.printer.build_volume;
     let printed_mesh = printed.shell.unwrap_or(printed.outer);
-    let (turned, offset) = turned_mid_plate(printed_mesh, rotation, Vec2::new(volume.x, volume.y))
-        .ok_or(EngineError::EmptyPlate)?;
+    let (turned, offset) =
+        turned_mid_plate(printed_mesh, rotation, Vec2::new(volume.x, volume.y) / 2.0)
+            .ok_or(EngineError::EmptyPlate)?;
     let moved = Transform {
         translation: offset,
         rotation,

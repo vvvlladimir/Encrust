@@ -163,18 +163,21 @@ fn broken(stack: &mut Stack, window: &mut Window) {
         .offered(&window.doc.scene)
         .map(|object| (object.id, object.name.title(), object.summary.defects()))
         .collect();
+    let detail = crate::repair::removes_supports(window.doc.repairs.offered(&window.doc.scene));
     let words = match offered.as_slice() {
         [] => None,
         [(_, name, _)] => Some((
             tr!("notice-broken-one", name = name.clone()),
+            detail,
             tr!("notice-repair"),
         )),
         several => Some((
             tr!("notice-broken-several", count = several.len()),
+            detail,
             tr!("notice-repair-all"),
         )),
     };
-    let Some(((label, wording), left)) = remembered(&stack.ctx, "broken", words) else {
+    let Some(((label, detail, wording), left)) = remembered(&stack.ctx, "broken", words) else {
         return;
     };
     let lines: Vec<&str> = offered
@@ -188,7 +191,7 @@ fn broken(stack: &mut Stack, window: &mut Window) {
             icon::WARNING,
             colors.warn,
             &label,
-            None,
+            detail.as_deref(),
             Some(&wording),
             Some(&tr!("notice-keep-as-is")),
         )

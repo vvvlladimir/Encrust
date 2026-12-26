@@ -1,12 +1,9 @@
-use std::fs::{File, OpenOptions};
 use std::path::Path;
 
 use core_analysis::Measured;
-use core_format::{
-    BufferedSink, LayerSink, PrintJob, ReadWriteSeek, SlicedFileWriter, WRITE_BUFFER_BYTES,
-};
+use core_format::{LayerSink, PrintJob, ReadWriteSeek, SlicedFileWriter};
 use core_raster::RasterSettings;
-use core_slicer::{Sliced, Source, Windows};
+use core_slicer::{SliceError, Sliced, Source, Windows};
 use format_anycubic::{AnycubicWriter, PhotonsWriter, PwszWriter};
 use format_chitu::{CbddlpWriter, CtbWriter, FdgWriter, PhzWriter};
 use format_creality::{
@@ -24,6 +21,7 @@ use rayon::prelude::*;
 use crate::error::PipelineError;
 use crate::fold::{Tolerance, fold_group, fold_rasterised, rasterise_group};
 use crate::format::SlicedFormat;
+use crate::new_file::NewFile;
 use crate::panel::file_panel;
 
 /// Layers a thread a measured group holds: enough that one slow layer does not idle the rest.
@@ -83,6 +81,27 @@ pub struct Written {
 /// Cuts, rasterises and writes the whole stack into `sink`, a window at a time. `None` means the
 /// observer cancelled and `sink` holds a half file; [`write()`] discards it on disk.
 pub fn write_to(
+    request: &Writing<'_>,
+    sink: &mut dyn ReadWriteSeek,
+    observer: &mut dyn Observer,
+) -> Result<Option<Written>, PipelineError> {
+    let written = write_unjudged(request, sink, observer)?;
+    if let Some(written) = &written {
+        refuse_blank(&written.measured)?;
+    }
+    Ok(written)
+}
+
+/// Refuses a stack that cures nothing: a file of blank layers looks printable and is not.
+pub fn refuse_blank(measured: &Measured) -> Result<(), PipelineError> {
+    if measured.volume_mm3() > 0.0 {
+        Ok(())
+    } else {
+        Err(PipelineError::Blank)
+    }
+}
+
+fn write_unjudged(
     request: &Writing<'_>,
     sink: &mut dyn ReadWriteSeek,
     observer: &mut dyn Observer,
@@ -237,37 +256,74 @@ impl Feed for Cut<'_, '_> {
     }
 }
 
-/// The same into a file at `path`, which is removed again when the run fails or is
-/// cancelled: a file stopped half way through the stack would still look printable.
+/// The same into a file at `path`. A run that fails or is cancelled leaves whatever stood
+/// there: a file stopped half way through the stack would still look printable.
 pub fn write(
     request: &Writing<'_>,
     path: &Path,
     observer: &mut dyn Observer,
 ) -> Result<Option<Written>, PipelineError> {
-    let mut buffered = create_sink(path)?;
-
-    let written = write_to(request, &mut buffered, observer);
-    if !matches!(written, Ok(Some(_))) {
-        drop(buffered);
-        let _ = std::fs::remove_file(path);
-    }
-    written
+    write_aside(request, path, observer)?
+        .map(|(written, file)| {
+            refuse_blank(&written.measured)?;
+            keep(file, path).map(|()| written)
+        })
+        .transpose()
 }
 
-/// A new, empty file at `path` to write a sliced file into, readable too: a format may hash
-/// what it wrote (ADR 0375).
-pub(crate) fn create_sink(path: &Path) -> Result<BufferedSink<File>, PipelineError> {
-    let file = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .open(path)
-        .map_err(|source| PipelineError::Create {
-            path: path.to_owned(),
-            source,
-        })?;
-    Ok(BufferedSink::with_capacity(WRITE_BUFFER_BYTES, file))
+/// The same with the file left aside, for a caller that judges what was written before it
+/// takes the place of what stands at `path`; [`refuse_blank`] is that caller's to ask.
+pub fn write_aside(
+    request: &Writing<'_>,
+    path: &Path,
+    observer: &mut dyn Observer,
+) -> Result<Option<(Written, NewFile)>, PipelineError> {
+    let mut file = new_file(path)?;
+    let written = write_unjudged(request, file.sink(), observer)?;
+    Ok(written.map(|written| (written, file)))
+}
+
+/// A file for `path`, written aside until it is [kept](keep).
+pub(crate) fn new_file(path: &Path) -> Result<NewFile, PipelineError> {
+    NewFile::beside(path).map_err(|source| cannot_create(path, source))
+}
+
+pub(crate) fn keep(file: NewFile, path: &Path) -> Result<(), PipelineError> {
+    file.keep().map_err(|source| cannot_create(path, source))
+}
+
+fn cannot_create(path: &Path, source: std::io::Error) -> PipelineError {
+    PipelineError::Create {
+        path: path.to_owned(),
+        source,
+    }
+}
+
+/// Why a stack is cut no further: an error, so that no window above is cut for nothing.
+enum Halt {
+    Cancelled,
+    Failed(PipelineError),
+}
+
+impl From<PipelineError> for Halt {
+    fn from(error: PipelineError) -> Self {
+        Self::Failed(error)
+    }
+}
+
+impl From<SliceError> for Halt {
+    fn from(error: SliceError) -> Self {
+        Self::Failed(error.into())
+    }
+}
+
+/// Whether the whole stack was `cut`, or the observer cancelled it on the way.
+fn reached_the_top(cut: Result<(), Halt>) -> Result<bool, PipelineError> {
+    match cut {
+        Ok(()) => Ok(true),
+        Err(Halt::Cancelled) => Ok(false),
+        Err(Halt::Failed(error)) => Err(error),
+    }
 }
 
 /// Measures what the stack cures without writing it anywhere, so a preview can say what
@@ -286,16 +342,14 @@ pub fn measure(
         .min(held / MEASURE_LEAST_HELD)
         .max(1);
     let plan = windows.plan();
-    let mut cancelled = false;
     let mut waiting = Vec::new();
     let mut next = fold.layer_count();
 
-    windows.stream(source, |sliced: &Sliced| -> Result<(), PipelineError> {
+    let cut = windows.stream(source, |sliced: &Sliced| -> Result<(), Halt> {
         observer.window(sliced);
         for layers in sliced.layers.chunks(group) {
-            if cancelled || observer.cancelled() {
-                cancelled = true;
-                return Ok(());
+            if observer.cancelled() {
+                return Err(Halt::Cancelled);
             }
             // The serial fold of one group runs while the next is rasterised.
             let folding = std::mem::take(&mut waiting);
@@ -307,8 +361,8 @@ pub fn measure(
             next += layers.len();
         }
         Ok(())
-    })?;
-    if cancelled {
+    });
+    if !reached_the_top(cut)? {
         return Ok(None);
     }
     fold_rasterised(waiting, plan, &mut fold);
@@ -331,42 +385,37 @@ fn stream_layers<S: LayerSink>(
         max_overflow_px: 0.0,
         measured: request.fold.clone(),
     };
-    let mut cancelled = false;
 
-    windows.stream(
-        request.source,
-        |sliced: &Sliced| -> Result<(), PipelineError> {
-            observer.window(sliced);
-            for layers in sliced.layers.chunks(request.window.max(1)) {
-                if cancelled || observer.cancelled() {
-                    cancelled = true;
-                    return Ok(());
-                }
-                let folded = fold_group(
-                    layers,
-                    &settings,
-                    windows.plan(),
-                    &tolerance,
-                    &mut written.measured,
-                )?;
-                let encoded: Vec<_> = folded
-                    .par_iter()
-                    .map(|layer| (S::encode(&layer.written()), layer.overflow_px))
-                    .collect();
-
-                for (layer, overflow_px) in encoded {
-                    sink.push(layer).map_err(PipelineError::from)?;
-                    written.layers += 1;
-                    if overflow_px > 0.0 {
-                        written.clipped_layers += 1;
-                        written.max_overflow_px = written.max_overflow_px.max(overflow_px);
-                    }
-                }
-                observer.layers(written.measured.layer_count(), total);
+    let cut = windows.stream(request.source, |sliced: &Sliced| -> Result<(), Halt> {
+        observer.window(sliced);
+        for layers in sliced.layers.chunks(request.window.max(1)) {
+            if observer.cancelled() {
+                return Err(Halt::Cancelled);
             }
-            Ok(())
-        },
-    )?;
+            let folded = fold_group(
+                layers,
+                &settings,
+                windows.plan(),
+                &tolerance,
+                &mut written.measured,
+            )?;
+            let encoded: Vec<_> = folded
+                .par_iter()
+                .map(|layer| (S::encode(&layer.written()), layer.overflow_px))
+                .collect();
 
-    Ok((!cancelled).then_some(written))
+            for (layer, overflow_px) in encoded {
+                sink.push(layer).map_err(PipelineError::from)?;
+                written.layers += 1;
+                if overflow_px > 0.0 {
+                    written.clipped_layers += 1;
+                    written.max_overflow_px = written.max_overflow_px.max(overflow_px);
+                }
+            }
+            observer.layers(written.measured.layer_count(), total);
+        }
+        Ok(())
+    });
+
+    Ok(reached_the_top(cut)?.then_some(written))
 }

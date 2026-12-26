@@ -189,8 +189,9 @@ impl Hand {
             *status = match (outcome, scene.get_mut(taken.id)) {
                 (EditOutcome::Failed(message), _) => Status::Error(message),
                 (EditOutcome::Done(shaped, said), Some(object)) if taken.is_model(object) => {
+                    let supports = object.supports.point_count();
                     object.reshape(*shaped);
-                    Status::Info(said)
+                    Status::Info(super::and_removed(said, supports))
                 }
                 (EditOutcome::Done(..), _) => {
                     Status::Error(tr!("job-model-changed", name = taken.name.title()))

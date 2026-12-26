@@ -1,13 +1,13 @@
 //! The names, kinds, timing and bounds of a recipe's conditions and settings.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use core_geometry::Scalar;
 
 use crate::condition::{Condition, Kind};
 use crate::error::RecipeError;
 use crate::metrics::Metric;
-use crate::recipe::{MAX_RETRY, Recipe, Setting, SettingKind, Settings, StepKind};
+use crate::recipe::{MAX_RETRY, Recipe, Setting, SettingKind, Settings, Step, StepKind};
 
 pub(super) fn check(recipe: &Recipe) -> Result<(), RecipeError> {
     if let Some(name) = recipe
@@ -47,12 +47,43 @@ pub(super) fn check(recipe: &Recipe) -> Result<(), RecipeError> {
             scope.settings(&choice.set)?;
         }
     }
-    Ok(())
+    unused(recipe)
+}
+
+fn unused(recipe: &Recipe) -> Result<(), RecipeError> {
+    let read: BTreeSet<&str> = recipe
+        .steps
+        .iter()
+        .flat_map(conditions_of)
+        .flat_map(Condition::names)
+        .collect();
+    match recipe.vars.keys().find(|name| !read.contains(&name[..])) {
+        Some(name) => Err(RecipeError::UnusedVar { name: name.clone() }),
+        None => Ok(()),
+    }
+}
+
+/// Every condition and expression of `step`, whether it is enabled or not.
+fn conditions_of(step: &Step) -> impl Iterator<Item = &Condition> {
+    let settings = std::iter::once(&step.set).chain(step.choose.iter().map(|choice| &choice.set));
+    let expressions = settings.flat_map(BTreeMap::values).filter_map(|setting| {
+        if let Setting::Expr(expression) = setting {
+            Some(expression)
+        } else {
+            None
+        }
+    });
+    step.when
+        .iter()
+        .chain(&step.stop_if)
+        .chain(step.retry.iter().map(|retry| &retry.while_))
+        .chain(step.choose.iter().map(|choice| &choice.when))
+        .chain(expressions)
 }
 
 struct Scope<'a> {
     vars: &'a BTreeMap<String, Scalar>,
-    before: &'a [crate::recipe::Step],
+    before: &'a [Step],
     step: usize,
     kind: StepKind,
 }

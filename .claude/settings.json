@@ -13,11 +13,14 @@
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
-      "Bash(git show:*)"
+      "Bash(git show:*)",
+      "Bash(git commit:*)"
     ],
     "ask": [
       "Bash(git push:*)",
-      "Bash(git commit:*)"
+      "Bash(*review-pr/push.sh *)",
+      "Bash(*merge-prs/train.sh check*)",
+      "Bash(*merge-prs/train.sh land*)"
     ],
     "additionalDirectories": []
   },

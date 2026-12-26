@@ -90,9 +90,11 @@ they were given, and `set_machine` moves
 the job to another printer and resin.
 
 **For scripts:** `--json` output with a fixed schema, every finding located on the plate, clear exit codes, `--strict` (fail
-and leave nothing on disk if a model has defects), a config file for flags you always use,
-progress bars — the repair's and the orientation search's among them — that turn off when not on a terminal, and Ctrl-C that stops cleanly and
-removes the half-written file.
+and write nothing if a model has defects), a config file for flags you always use,
+progress bars — the repair's and the orientation search's among them — that turn off when not on a terminal, and Ctrl-C or SIGTERM that stops cleanly and
+removes the half-written file. A run that fails, is stopped or is refused by `--strict` leaves
+the file of the run before as it was. A model wholly off the plate, a name whose extension no
+format has and a number that is none are refused, with why.
 
 **Choosing a pose:** `--orient-choices` lists the search's best ways to stand a model with
 what each prints, `--orient-pick` takes one of them, and `--orient-keep-clear` keeps supports
@@ -130,7 +132,8 @@ alone.
 
 **Print settings:** type the exposure, bottom layers, transition, lift, retract, light-off
 delay, waits and light power for one run over the resin's own numbers, as the window's Print
-settings do.
+settings do: on a model, a plate file and a saved project alike, written as typed. One the
+printer holds itself is refused.
 
 **Check's answers:** `--support-islands`, `--drill-cups` and `--hold-necks` support the
 islands, vent the suction cups and hold the weak necks Check finds, as its Fix all does — on a

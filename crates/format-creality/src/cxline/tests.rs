@@ -1,6 +1,9 @@
 use std::io::Cursor;
 
-use core_format::{FormatError, LayerSink, OpenFile, SlicedFileReader, SlicedFileWriter};
+use core_format::{
+    ExposurePlan, ExposureRange, FormatError, LayerSink, OpenFile, SlicedFileReader,
+    SlicedFileWriter,
+};
 use core_raster::LayerRuns;
 
 use super::blocks::{FOOTER, MAGIC};
@@ -227,5 +230,20 @@ fn a_layer_of_the_wrong_size_or_count_is_refused() {
             expected: 2,
             written: 0
         }
+    ));
+}
+
+#[test]
+fn a_stack_whose_exposure_varies_is_refused() {
+    let mut job = sample_job(3);
+    job.exposure = ExposurePlan::new(vec![ExposureRange::new(0.0, 1.0, 3.0)]);
+    let mut file = Cursor::new(Vec::new());
+    let refused = CxlineWriter.begin(&job, &mut file).err();
+    assert!(matches!(
+        refused,
+        Some(FormatError::FixedForWholeStack {
+            field: "exposure",
+            ..
+        })
     ));
 }

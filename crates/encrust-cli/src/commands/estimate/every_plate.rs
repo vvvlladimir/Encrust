@@ -18,7 +18,7 @@ impl EstimateCommand {
     /// Checks each plate holding a model; one JSON document over them all, a report a plate.
     pub(super) fn run_every_plate(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         let inputs = &self.plate.inputs;
-        let project = project::every_plate(inputs, (&self.job, self.plate.arrange))?;
+        let project = project::every_plate(inputs, (&self.job, self.plate.arrange), stop)?;
         let plates = project::printable_plates(&project.manifest);
         if plates.is_empty() {
             bail!("{} holds nothing to print", inputs[0].display());

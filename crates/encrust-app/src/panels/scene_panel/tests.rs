@@ -11,6 +11,7 @@ fn summary(unbalanced_edges: usize, boundary_edges: usize) -> ImportSummary {
     ImportSummary {
         vertices_merged: 0,
         faces_removed: 0,
+        seams_stitched: 0,
         orientation: Orientation {
             flipped_faces: 0,
             inverted_shells: 0,
@@ -96,6 +97,7 @@ fn faces_folded_onto_each_other_get_the_quiet_mark() {
 fn a_mesh_repair_only_tidied_gets_the_quiet_mark() {
     let tidied = ImportSummary {
         faces_removed: 2,
+        seams_stitched: 0,
         ..summary(0, 0)
     };
     let (mark, lines) = trouble(&tidied).expect("a dropped face is worth a line");

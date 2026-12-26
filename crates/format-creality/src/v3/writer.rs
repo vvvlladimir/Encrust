@@ -1,6 +1,6 @@
 use core_format::{
     Fields, FormatError, LayerSink, PrintJob, ReadWriteSeek, SlicedFileWriter, check_layer_pushed,
-    check_layers_finished, validate,
+    check_layers_finished, check_whole_stack, validate,
 };
 use core_raster::LayerRuns;
 
@@ -27,6 +27,7 @@ impl SlicedFileWriter for CxdlpWriter {
         sink: &'w mut dyn ReadWriteSeek,
     ) -> Result<Self::Sink<'w>, FormatError> {
         validate(job)?;
+        check_whole_stack(job, self.extension())?;
 
         // The header carries the layer count and the panel as sixteen-bit fields, so a
         // stack or a panel past that cannot be described at all.

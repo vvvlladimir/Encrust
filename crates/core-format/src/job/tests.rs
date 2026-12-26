@@ -200,6 +200,33 @@ fn a_uniform_stack_cut_off_the_resins_height_is_compensated_throughout() {
 }
 
 #[test]
+fn the_ramp_ends_on_the_exposure_of_the_layers_above_it_at_any_height() {
+    let job = PrintJob {
+        material: MaterialProfile {
+            layer_height_mm: 0.05,
+            bottom_layers: 1,
+            bottom_exposure_s: 30.0,
+            transition_layers: 3,
+            exposure_s: 4.0,
+            ..MaterialProfile::default()
+        },
+        plan: LayerPlan::of_count(0.1, 6),
+        ..sample_job(6)
+    };
+    // 0.1 mm takes 6.5949 s, a quarter of the way there from 30 s with each layer.
+    for (index, expected_s) in [30.0, 24.1487, 18.2975, 12.4462, 6.5949]
+        .into_iter()
+        .enumerate()
+    {
+        let found_s = job.exposure_of_layer_s(index as u32);
+        assert!(
+            (found_s - expected_s).abs() < 1e-3,
+            "layer {index} takes {expected_s} s, got {found_s}"
+        );
+    }
+}
+
+#[test]
 fn a_machine_that_reads_the_header_alone_is_never_asked_for_per_layer_tables() {
     let mut job = sample_job(10);
     job.material.transition_layers = 4;

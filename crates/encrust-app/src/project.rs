@@ -194,11 +194,7 @@ fn read_in(window: &mut Window, file: &Handed) -> Option<Option<Vec<u8>>> {
     follow_profiles(window);
     crate::prepare::forget(window.tools);
     window.doc.history = History::default();
-    frame_view(
-        &window.doc.scene,
-        &window.doc.plate,
-        &mut window.view.camera,
-    );
+    frame_view(&window.doc.scene, &window.doc.plate, window.view);
     Some(preview)
 }
 
@@ -280,15 +276,14 @@ fn save_open_then(window: &mut Window, then: Option<Asking>) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn save_dialog_then(window: &mut Window, then: Option<Asking>) {
-    let Some(path) = rfd::FileDialog::new()
+fn save_dialog_then(_window: &mut Window, then: Option<Asking>) {
+    let dialog = rfd::FileDialog::new()
         .add_filter(tr!("filter-project"), &[EXTENSION])
-        .set_file_name(format!("plate.{EXTENSION}"))
-        .save_file()
-    else {
-        return;
-    };
-    writing::start_or_queue(window, with_extension(path), then);
+        .set_file_name(format!("plate.{EXTENSION}"));
+    crate::dialogs::show(
+        move || dialog.save_file(),
+        move |window, path| writing::start_or_queue(window, with_extension(path), then),
+    );
 }
 
 /// A browser asks where to put a download itself, so the project goes out under the name
@@ -351,21 +346,12 @@ pub fn guard_close(ui: &egui::Ui, window: &mut Window) {
     if window.doc.project.closing {
         return;
     }
-    // The question holds the window open for as long as it stands: every close asked for
-    // under it is cancelled again, not only the first.
-    let waiting = window.doc.project.asking.is_some() || window.doc.project.saving.is_some();
     if ui.ctx().input(|input| input.viewport().close_requested()) {
-        let writing = window.doc.project.writing.is_some();
-        if !writing && !waiting && !is_dirty(window) {
+        if !hold_open(window) {
             return;
         }
         ui.ctx()
             .send_viewport_cmd(egui::ViewportCommand::CancelClose);
-        // A file half written is no file: the window closes once it is on disk.
-        match window.doc.project.writing.as_mut() {
-            Some(writing) => writing.then = Some(Asking::Close),
-            None => _ = window.doc.project.asking.get_or_insert(Asking::Close),
-        }
     }
     if let Some(asking) = window.doc.project.saving.take() {
         save_open_then(window, Some(asking));
@@ -405,6 +391,26 @@ pub fn guard_close(ui: &egui::Ui, window: &mut Window) {
     if let Some(asking) = answered {
         go_on(ui.ctx(), window, asking);
     }
+}
+
+/// Whether work nobody has written down holds the window open, which then asks what to do
+/// about it, or closes by itself once the file being written is on disk.
+pub fn hold_open(window: &mut Window) -> bool {
+    if window.doc.project.closing {
+        return false;
+    }
+    // The question holds the window open for as long as it stands: every close asked for
+    // under it is cancelled again, not only the first.
+    let waiting = window.doc.project.asking.is_some() || window.doc.project.saving.is_some();
+    if window.doc.project.writing.is_none() && !waiting && !is_dirty(window) {
+        return false;
+    }
+    // A file half written is no file: the window closes once it is on disk.
+    match window.doc.project.writing.as_mut() {
+        Some(writing) => writing.then = Some(Asking::Close),
+        None => _ = window.doc.project.asking.get_or_insert(Asking::Close),
+    }
+    true
 }
 
 /// Does what the plate was held back from: closes the window, empties it, or opens a

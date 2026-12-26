@@ -1,7 +1,7 @@
 use super::ModelName;
 use crate::i18n::tr;
 use core_geometry::{
-    Bvh, Heightmap, Mesh, MeshDiagnostics, Orientation, Transform, UvMap, Vec3, Welded,
+    Bvh, Heightmap, Mesh, MeshDiagnostics, Orientation, Settled, Transform, UvMap, Vec3, Welded,
     center_of_mass,
 };
 use std::sync::Arc;
@@ -11,22 +11,18 @@ use std::sync::Arc;
 pub struct ImportSummary {
     pub vertices_merged: usize,
     pub faces_removed: usize,
+    pub seams_stitched: usize,
     pub orientation: Orientation,
     pub diagnostics: MeshDiagnostics,
 }
 
 impl ImportSummary {
-    /// `doubled` is how many faces laid over others went after welding.
-    pub fn new(
-        welded: &Welded,
-        doubled: usize,
-        orientation: Orientation,
-        diagnostics: MeshDiagnostics,
-    ) -> Self {
+    pub fn new(welded: &Welded, settled: &Settled, diagnostics: MeshDiagnostics) -> Self {
         Self {
             vertices_merged: welded.vertices_merged,
-            faces_removed: welded.faces_removed() + doubled,
-            orientation,
+            faces_removed: welded.faces_removed() + settled.doubled.len(),
+            seams_stitched: settled.stitched.edges_split,
+            orientation: settled.orientation,
             diagnostics,
         }
     }
@@ -37,6 +33,7 @@ impl ImportSummary {
         Self {
             vertices_merged: 0,
             faces_removed: 0,
+            seams_stitched: 0,
             orientation: Orientation {
                 flipped_faces: 0,
                 inverted_shells: 0,
@@ -88,6 +85,9 @@ impl ImportSummary {
         let mut lines = Vec::new();
         if self.faces_removed > 0 {
             lines.push(tr!("repaired-faces-removed", count = self.faces_removed));
+        }
+        if self.seams_stitched > 0 {
+            lines.push(tr!("repair-stitched-seams", count = self.seams_stitched));
         }
         if self.orientation.flipped_faces > 0 {
             lines.push(tr!(

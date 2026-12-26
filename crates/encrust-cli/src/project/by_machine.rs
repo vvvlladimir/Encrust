@@ -6,12 +6,21 @@ use std::path::PathBuf;
 use anyhow::{Result, bail};
 use core_engine::project::{PlateEntry, Project, insert};
 
-use super::{laid_of, open};
+use super::{laid_of, open_until};
 use crate::args::JobArgs;
+use crate::exit::Stop;
+use crate::stage::CutReports;
+
+/// A cut of `--edits` left plain, said before any plate is written.
+const UNJOINED: &str = "the joint of a cut in --edits does not fit: the halves are left plain";
 
 /// The project `--all-plates` runs over, `slice` and `estimate` alike: the one given as saved,
 /// or several laid a plate to each machine; brought up to date and edited as one plate is.
-pub fn every_plate(inputs: &[PathBuf], (job, arrange): (&JobArgs, bool)) -> Result<Project> {
+pub fn every_plate(
+    inputs: &[PathBuf],
+    (job, arrange): (&JobArgs, bool),
+    stop: &Stop,
+) -> Result<Project> {
     if inputs.is_empty()
         || !inputs
             .iter()
@@ -25,21 +34,33 @@ pub fn every_plate(inputs: &[PathBuf], (job, arrange): (&JobArgs, bool)) -> Resu
         bail!("--all-plates takes the plates as saved; shape one with --plate N first");
     }
     let project = match several {
-        true => laid_by_machine(inputs, (job, arrange))?,
-        false => open(&inputs[0])?,
+        true => laid_by_machine(inputs, (job, arrange), stop)?,
+        false => open_until(&inputs[0], stop)?,
     };
     let opened = super::updated((project, None), job)?;
-    Ok(job.edits.applied(opened)?.0)
+    let mut cuts = CutReports::default();
+    let (project, _) = job.edits.applied(opened, &mut cuts, stop)?;
+    if cuts.any_missing() {
+        if job.strict {
+            bail!("{UNJOINED}");
+        }
+        tracing::warn!("{UNJOINED}");
+    }
+    Ok(project)
 }
 
 /// `paths`, each project's plate laid on the plate of its printer and resin, the plates in
 /// the order their machines are first named; each spread over its printer where `arranged`.
-fn laid_by_machine(paths: &[PathBuf], (job, arrange): (&JobArgs, bool)) -> Result<Project> {
+fn laid_by_machine(
+    paths: &[PathBuf],
+    (job, arrange): (&JobArgs, bool),
+    stop: &Stop,
+) -> Result<Project> {
     refuse_one_machine(job)?;
     let arranged = arrange.then_some(job);
     let mut groups: Vec<(PlateEntry, Vec<Project>)> = Vec::new();
     for path in paths {
-        let project = open(path)?;
+        let project = open_until(path, stop)?;
         let manifest = &project.manifest;
         let (printer, resin) = manifest.machine_of(manifest.active_plate);
         let named = PlateEntry::on("", printer.map(str::to_owned), resin.map(str::to_owned));

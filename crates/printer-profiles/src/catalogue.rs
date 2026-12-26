@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::{
-    AutoProfile, DirStore, MaterialProfile, Preset, PrinterProfile, PrinterTuning, ProfileError,
-    ProfileStore, SupportProfile,
+    AutoProfile, DirStore, KeptProfile, MaterialProfile, Preset, PrinterProfile, PrinterTuning,
+    ProfileError, ProfileStore, SupportProfile,
 };
 
 mod edits;
@@ -310,6 +310,27 @@ impl Catalogue {
         printer_id: &str,
     ) -> Result<MaterialProfile, ProfileError> {
         Ok(self.resin(resin_id)?.profile.starting_point(printer_id))
+    }
+
+    /// The one printer of the catalogue `profile` is, by its maker and name, as a file written
+    /// out of it still names them; `None` where none is or several are.
+    pub fn id_of_printer(&self, profile: &PrinterProfile) -> Option<&str> {
+        let mut same = self.printers.values().filter(|entry| {
+            let own = &entry.profile;
+            (own.manufacturer.as_str(), own.name.as_str())
+                == (profile.manufacturer.as_str(), profile.name.as_str())
+        });
+        same.next()
+            .filter(|_| same.next().is_none())
+            .map(|entry| entry.id.as_str())
+    }
+
+    /// The printers `resin` has a table for that the catalogue has none of: a misspelled id, or
+    /// a printer thrown away, whose numbers nothing takes.
+    pub fn unknown_printers_of<'a>(&self, resin: &'a MaterialProfile) -> Vec<&'a str> {
+        (resin.printers.keys().map(String::as_str))
+            .filter(|id| !self.printers.contains_key(*id))
+            .collect()
     }
 
     /// Whether a profile of this kind was shipped under `id`, which is what the user's
@@ -633,11 +654,11 @@ fn overlay<T>(
     adds: Adds,
 ) -> Result<Vec<Unreadable>, ProfileError> {
     let mut unreadable = Vec::new();
-    for (id, path, toml) in store.read_all(kind)? {
+    for KeptProfile { id, path, toml } in store.read_all(kind)? {
         if adds == Adds::No && !map.contains_key(&id) {
             continue;
         }
-        match parse(&toml, &path) {
+        match toml.and_then(|toml| parse(&toml, &path)) {
             Ok(profile) => {
                 let source = Source::User(path);
                 map.insert(

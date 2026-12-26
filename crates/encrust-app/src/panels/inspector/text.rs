@@ -6,14 +6,7 @@ use crate::ui::{
     DropdownFace, DropdownRow, Segment, Segmented, describe, dropdown, dropdown_row,
     dropdown_search_menu, hint, icon, number_row, section, theme, tone,
 };
-
-/// Bounds on the letters, millimetres: under a millimetre a capital is finer than resin
-/// holds, past a hundred one letter is the model.
-const MIN_HEIGHT_MM: f32 = 1.0;
-const MAX_HEIGHT_MM: f32 = 100.0;
-/// Past ten millimetres a label is a part of its own rather than lettering on one.
-const MIN_DEPTH_MM: f32 = 0.1;
-const MAX_DEPTH_MM: f32 = 10.0;
+use core_edit::ranges;
 
 /// Per point of drag.
 const SIZE_STEP: f64 = 0.1;
@@ -167,7 +160,7 @@ fn shape(ui: &mut egui::Ui, state: &mut TextState) {
         &mut state.height_mm,
         &mm,
         SIZE_STEP,
-        MIN_HEIGHT_MM..=MAX_HEIGHT_MM,
+        ranges::LETTER_HEIGHT_MM,
         1,
     );
     number_row(
@@ -176,7 +169,7 @@ fn shape(ui: &mut egui::Ui, state: &mut TextState) {
         &mut state.depth_mm,
         &mm,
         DEPTH_STEP,
-        MIN_DEPTH_MM..=MAX_DEPTH_MM,
+        ranges::LETTER_DEPTH_MM,
         2,
     );
     number_row(

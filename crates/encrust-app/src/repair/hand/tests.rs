@@ -23,7 +23,7 @@ fn open_box() -> Mesh {
 fn settle(hand: &mut Hand, scene: &mut Scene) -> Status {
     let mut status = Status::default();
     while hand.poll(scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     status
 }
@@ -87,8 +87,17 @@ fn two_picked_edges_across_a_hole_are_bridged_shut() {
     hand.pick_edge(object, across);
     assert_eq!(hand.picked_edges(&scene).len(), 2);
 
+    let object = scene.get_mut(id).expect("there");
+    let transform = object.transform;
+    (object.supports).add(Vec3::new(0.5, 0.5, 0.0), transform, 0);
+
     assert!(hand.start(&scene, HandEdit::Bridge));
-    settle(&mut hand, &mut scene);
+    let status = settle(&mut hand, &mut scene);
+    assert!(
+        status.text().ends_with("; 1 support was removed"),
+        "got {}",
+        status.text()
+    );
     assert!(
         scene.get(id).expect("there").summary.is_sound(),
         "the hole is shut"

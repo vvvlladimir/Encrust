@@ -12,6 +12,8 @@ going is answered as failed at once. What one run made, the next
 reuses: a file read, each plate after each edit, each model as cut and each plate's check, kept
 by the hash of what made it, so a run that changes its tenth step pays from the tenth step on;
 a project it wrote is taken back as the plate it wrote. Nothing is kept on disk (ADR 0465).
+When the input ends, the runs asked are finished and answered before `serve` ends; they stop
+only where nobody reads the output any longer, which a space written between lines finds out.
 
 ```sh
 printf '%s\n' '{"id":1,"args":["estimate","bust.stl","--standard-machine","--hollow","2"]}' | encrust serve
@@ -115,6 +117,11 @@ job's `prints.jsonl`.
 `import_resin` runs `profiles import` on the file given, `create_resin` `profiles new-resin`
 on the numbers given; `write_test_print` runs `test-print`
 into the folder given.
+A revision keeps the steps in the order they were asked: a turn stays before the cut that
+followed it, one asked after a cut turns the pieces, spread again where the cut was arranged,
+and `arrange` spreads the plate at its own step, so a piece moved later stays where it was
+moved. A joint that fits nowhere keeps every later check `unclean`, `left_unjoined`, and
+`write_file` and `plate_jobs` refuse it unless `accept_defects`.
 `set_pose`, `set_hollow`, `set_drains` and `set_supports` check the changed recipe with
 `estimate --check-drainage` and keep it as the next revision only if the command line took
 it; every check is set `--against` the revision before and the autopilot, and the answer

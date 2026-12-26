@@ -62,7 +62,7 @@ pub fn write(path: &Path, loops: &[Vec<CutLine>]) -> Result<()> {
     let looped: Vec<Looped> = (loops.iter())
         .map(|rings| Looped::Rings(rings.iter().map(|ring| ring.points.clone()).collect()))
         .collect();
-    std::fs::write(path, serde_json::to_string(&looped)?)
+    core_pipeline::replace_with(path, serde_json::to_string(&looped)?)
         .with_context(|| format!("writing the loops to {}", path.display()))
 }
 

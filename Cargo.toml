@@ -91,6 +91,8 @@ clap_mangen = "0.3"
 # The command line's progress bar and its Ctrl-C; see docs/decisions/0176.
 indicatif = { version = "0.18", default-features = false }
 ctrlc = "3.5"
+# SIGTERM, which stops a run as Ctrl-C does; see docs/decisions/0524.
+signal-hook = { version = "0.4", default-features = false }
 directories = "6.0"
 # The server a language model drives the command line through, over stdio; see
 # docs/decisions/0455.
@@ -135,10 +137,10 @@ meshoptimizer-rs = { version = "0.2", default-features = false, features = ["std
 bytemuck = { version = "1.25", features = ["derive"] }
 rfd = "0.18"
 # The window's own buttons on macOS, moved onto the top bar's centre line (ADR 0217), and its
-# application menu (ADR 0444), and the files it is asked to open (ADR 0445). All are already in
+# menus (ADR 0444, 0522), and the files it is asked to open (ADR 0445). All are already in
 # the tree through eframe and winit.
 objc2 = { version = "0.6", default-features = false, features = ["std"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSButton", "NSControl", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSButton", "NSCell", "NSControl", "NSEvent", "NSMenu", "NSMenuItem", "NSMenuItemBadge", "NSResponder", "NSView", "NSWindow"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager", "NSDictionary", "NSGeometry", "NSNotification", "NSString", "NSURL"] }
 raw-window-handle = "0.6"
 winresource = { version = "0.1", default-features = false }

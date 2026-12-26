@@ -81,7 +81,8 @@ lift_speed_mm_min = 120.0
 ```
 
 `PrinterTuning` is the set of settings a machine may change. Every field is optional and
-unknown keys are refused, so a misspelt key fails to load rather than doing nothing:
+unknown keys are refused, so a misspelt key fails to load rather than doing nothing; every
+other table of a profile file refuses them too, but for keys an older release wrote (ADR 0520):
 
 | Group | Fields |
 |---|---|
@@ -110,6 +111,7 @@ so what the slicer, the window and the writers see is a plain `MaterialProfile`.
 with none, `last_printer`'s, or the resin's own numbers. `is_tuned_for(id)` is what the
 panel and the CLI use to tell a resin set up on the machine from one that is not. Validation runs over every resolved variant at load time, so a zero
 exposure hidden in one machine's table is caught when the file is read, naming the machine.
+Every number is held to `printer_profiles::ranges`, which the window's fields and the flags read.
 
 ## What each binary does with it
 

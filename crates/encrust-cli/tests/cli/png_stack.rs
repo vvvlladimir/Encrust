@@ -288,7 +288,7 @@ fn without_a_profile_the_panel_is_unknown_and_no_masks_are_written() {
 
 #[test]
 fn the_report_says_how_many_layers_ran_off_the_display() {
-    // As above: 30 mm on a 20 mm panel whose build volume is 40, so only the masks say so.
+    // 30 mm set beside the 20 mm panel at x = 23 for want of room, and moved half over it.
     let path = write_box_stl("raster-oversized-json", 30.0, 12, 0);
     let out = output_dir("clipped-json");
     let output = encrust(&[
@@ -299,6 +299,8 @@ fn the_report_says_how_many_layers_ran_off_the_display() {
         test_panel().to_str().unwrap(),
         "--layer-height",
         "5",
+        "--move",
+        "-13,0,0",
         "-o",
         out.to_str().unwrap(),
     ]);

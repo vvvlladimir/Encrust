@@ -18,14 +18,17 @@ Part of [what Encrust can do](../features.md).
   smallest speck, and repair, the step and Cancel at the foot of the view — mending,
   finding crossings, joining the shells. The tool row's
   Repair button carries a dot while a model on the plate is broken.
+- Read before you press Repair that it also removes the supports, where a model stands on
+  some, and afterwards how many it removed. Undo brings them back.
 - Click a finding to mark it on the models while the Repair tool is open: the rims of the
   holes as lines, faces without area, drawn twice or crossing others as patches. The
   camera flies to the first place and frames it face on from outside the model, round any
   model in the way; each click after goes to the next, and the click after the last puts
   the marks away. The place in view is bright, the rest darker. Marked edges are drawn
   3 points wide at any zoom, wide enough to aim a click at.
-- Stitch the seams where a finer patch of surface meets a coarser one, as part of the same
-  repair, without moving or adding a vertex.
+- Open a model whose finer patches of surface meet coarser ones and have the seams stitched
+  on the way in, without moving or adding a vertex; the model's row says how many. A model
+  with a texture keeps its seams until Repair, as does a project saved with them.
 - Drop specks: open shells under 1 mm² floating apart from the model. A closed shell is
   never dropped, however small.
 - Run only part of the repair: close holes, close only the holes a missing face leaves,

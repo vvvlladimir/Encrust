@@ -381,7 +381,7 @@ fn edits_left_when_the_user_moves_the_model_under_a_running_hollow_are_refused()
             object.transform.translation.x += 5.0;
             moved = true;
         }
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let reply = server.join().expect("the server's thread ends");
     bench.run_to_end();
@@ -423,7 +423,7 @@ fn a_model_the_user_hides_under_a_running_hollow_stays_hidden_when_a_later_edit_
             object.visible = false;
             hidden = true;
         }
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     let reply = server.join().expect("the server's thread ends");
     bench.run_to_end();
@@ -1124,6 +1124,26 @@ fn an_orient_with_no_printer_stands_the_bar_as_the_panel_does_on_the_standard_pr
         linked.rotation,
         panel.rotation
     );
+}
+
+#[test]
+fn a_lifted_bar_turned_or_sized_stands_at_its_lift_still() {
+    let file = scratch("turn-lifted");
+    let mut bench = Bench::new(file.clone());
+    let bar = with_bar(&mut bench);
+    let version = bench.doc.history.plate_version();
+    let ask = json!({"base_version": version, "apply": [
+        {"edit": "lift", "object": bar.0, "lift_mm": 4.0},
+        {"edit": "rotate", "object": bar.0, "degrees": [0, 0, 90]},
+        {"edit": "scale", "object": bar.0, "factors": [2, 2, 2]}]});
+
+    let reply = bench.hand_over_running(&file, asking(&file, ask));
+    bench.run_to_end();
+
+    assert_eq!(reply["applied"], true, "{reply}");
+    let bounds = (bench.doc.scene.get(bar)).and_then(|object| object.world_bounds());
+    let low = bounds.expect("the bar stands").mins.z;
+    assert!((low - 4.0).abs() < 1e-3, "its bottom at 4 mm, got {low}");
 }
 
 #[test]

@@ -235,9 +235,10 @@ async fn answers(
 ) {
     let mut lines = BufReader::new(stdout).lines();
     while let Ok(Some(line)) = lines.next_line().await {
-        let Ok(answer) = serde_json::from_str::<Answer>(&line) else {
+        let Ok(mut answer) = serde_json::from_str::<Answer>(&line) else {
             continue;
         };
+        crate::fields::in_fields(&mut answer.report);
         if let Some(waiting) = lock(&waiting).remove(&answer.id) {
             let _ = waiting.send(Ok(Outcome {
                 exit_code: answer.exit_code,

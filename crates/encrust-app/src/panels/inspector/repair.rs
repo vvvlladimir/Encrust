@@ -1,9 +1,10 @@
+use core_edit::ranges;
 use core_geometry::{MendMethod, MeshDiagnostics};
 use core_volume::RepairMethod;
 
 use crate::i18n::tr;
 use crate::panels::Window;
-use crate::repair::{Finding, Found, RepairMode, RepairState};
+use crate::repair::{Finding, Found, RepairMode, RepairState, removes_supports};
 use crate::scene::{ObjectId, Scene, SceneObject};
 use crate::ui::{
     DropdownFace, DropdownRow, blocked_hover, describe, dropdown, dropdown_menu, dropdown_row,
@@ -23,11 +24,6 @@ const METHODS: [RepairMethod; 6] = [
 
 /// Per point of drag, mm or mm².
 const STEP: f64 = 0.01;
-
-/// Bounds on the lengths the panel edits: a seam wider than a millimetre is a gap, and a
-/// speck past a square centimetre a part.
-const MAX_SEAM_MM: f32 = 1.0;
-const MAX_SHELL_MM2: f32 = 100.0;
 
 mod faces;
 mod shells;
@@ -236,7 +232,7 @@ fn settings(ui: &mut egui::Ui, state: &mut RepairState) {
             &mut settings.mend.seam_tolerance_mm,
             &tr!("unit-mm"),
             STEP,
-            0.0..=MAX_SEAM_MM,
+            ranges::SEAM_MM,
             2,
         );
         number_row(
@@ -245,7 +241,7 @@ fn settings(ui: &mut egui::Ui, state: &mut RepairState) {
             &mut settings.mend.smallest_shell_mm2,
             &tr!("unit-mm2"),
             STEP,
-            0.0..=MAX_SHELL_MM2,
+            ranges::SMALLEST_SHELL_MM2,
             2,
         );
     });
@@ -265,7 +261,8 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
         .or_else(|| ids.is_empty().then(|| tr!("repair-nothing-on-plate")))
         .or_else(|| crate::prepare::holding(window.tools));
     let button = primary_button(ui, &tr!("repair-repair"), blocked.is_none());
-    if blocked_hover(button, blocked).clicked() {
+    let said = blocked.or_else(|| removes_supports(window.doc.scene.targets()));
+    if blocked_hover(button, said).clicked() {
         let state = window.tools.repair.state;
         for id in ids {
             repairs.start(&window.doc.scene, id, state);

@@ -5,7 +5,7 @@ mod stl;
 mod tests;
 mod three_mf;
 
-use std::io::{Seek, Write};
+use std::io::{self, Seek, Write};
 use std::path::Path;
 
 use core_geometry::Mesh;
@@ -69,30 +69,40 @@ pub fn write_mesh<W: Write + Seek>(
     parts: &[ExportPart<'_>],
     sink: W,
 ) -> Result<(), MeshIoError> {
+    write_mesh_until(format, parts, sink, &|| false)
+}
+
+/// The same, failing as a write that broke off once `stopped` says so.
+pub fn write_mesh_until<W: Write + Seek>(
+    format: MeshFormat,
+    parts: &[ExportPart<'_>],
+    sink: W,
+    stopped: &dyn Fn() -> bool,
+) -> Result<(), MeshIoError> {
     match format {
-        MeshFormat::Stl => stl::write(parts, sink),
-        MeshFormat::ThreeMf => three_mf::write(parts, sink),
+        MeshFormat::Stl => stl::write(parts, Stoppable { sink, stopped }),
+        MeshFormat::ThreeMf => three_mf::write(parts, sink, stopped),
     }
 }
 
-/// Writes `parts` to the file at `path` in the format its extension names, leaving no
-/// half-written file behind.
-pub fn write_mesh_file(path: &Path, parts: &[ExportPart<'_>]) -> Result<(), MeshIoError> {
-    let format = MeshFormat::for_path(path)?;
-    let file_failed = |source| MeshIoError::WriteFile {
-        path: path.to_owned(),
-        source,
-    };
-    let file = std::fs::File::create(path).map_err(file_failed)?;
-    let written = write_mesh(format, parts, file);
-    if written.is_err() {
-        // The write's own error is the one to report; a leftover that will not go is no worse.
-        let _ = std::fs::remove_file(path);
+/// Where the triangles go until `stopped`. Over a `ZipWriter` and never under it: one that fails
+/// as it goes back to an entry's header cannot end its archive when dropped.
+struct Stoppable<'a, W> {
+    sink: W,
+    stopped: &'a dyn Fn() -> bool,
+}
+
+impl<W: Write> Write for Stoppable<'_, W> {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if (self.stopped)() {
+            return Err(io::Error::other("stopped"));
+        }
+        self.sink.write(bytes)
     }
-    written.map_err(|error| match error {
-        MeshIoError::Write { source } => file_failed(source),
-        other => other,
-    })
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.sink.flush()
+    }
 }
 
 /// The file `write_mesh` would write, in memory: what a browser downloads and a window hands

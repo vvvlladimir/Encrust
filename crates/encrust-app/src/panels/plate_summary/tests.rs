@@ -27,6 +27,7 @@ fn scene_with_a_model_lifted(height_mm: Scalar, lift_mm: Scalar) -> Scene {
         ImportSummary {
             vertices_merged: 0,
             faces_removed: 0,
+            seams_stitched: 0,
             orientation: Orientation {
                 flipped_faces: 0,
                 inverted_shells: 0,

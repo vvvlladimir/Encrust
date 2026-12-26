@@ -7,9 +7,10 @@ use core_geometry::{
     Aabb, Mended, MeshDiagnostics, Orientation, Scalar, Shell, Vec2, Vec3, Welded,
 };
 use core_plate::PlateFit;
-use printer_profiles::PrinterProfile;
+use printer_profiles::{PrinterProfile, ranges};
 
 use crate::edits::describe as describe_edits;
+use crate::numbers::{finite, within};
 use crate::stats::MeshStats;
 
 /// Whether the model fits the machine it is meant for, and whether it stands inside it.
@@ -74,6 +75,8 @@ pub struct ImportReport {
     pub welded: Welded,
     /// Faces laid over others on the same corners that were dropped.
     pub doubled: usize,
+    /// Seams stitched on the way in, before any repair asked for.
+    pub seams_stitched: usize,
     pub diagnostics: Option<MeshDiagnostics>,
     pub orientation: Option<Orientation>,
     /// What `--repair` changed, when it was asked for.
@@ -93,6 +96,11 @@ pub struct ImportReport {
 }
 
 impl ImportReport {
+    /// Every face import dropped: those the weld left without area and those laid over others.
+    pub fn faces_removed(&self) -> usize {
+        self.welded.faces_removed() + self.doubled
+    }
+
     /// The shells `--shells` listed and what the changes by hand did.
     fn fmt_by_hand(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (number, shell) in self.shells.iter().flatten().enumerate() {
@@ -196,6 +204,9 @@ impl fmt::Display for ImportReport {
             }
         }
 
+        if self.seams_stitched > 0 {
+            writeln!(f, "  seams         {} stitched", self.seams_stitched)?;
+        }
         if let Some(orientation) = &self.orientation {
             writeln!(f, "  orientation   {}", describe_orientation(orientation))?;
         }
@@ -354,15 +365,9 @@ pub(crate) fn describe_fit(check: &FitCheck) -> String {
 /// Parses `1.5` as uniform and `1,2,3` as per-axis.
 pub fn parse_vec3(text: &str, uniform: bool) -> Result<Vec3, String> {
     let parts: Vec<&str> = text.split(',').map(str::trim).collect();
-    let parse = |value: &str| {
-        value
-            .parse::<Scalar>()
-            .map_err(|_| format!("{value:?} is not a number"))
-    };
-
     match parts.as_slice() {
-        [single] if uniform => Ok(Vec3::splat(parse(single)?)),
-        [x, y, z] => Ok(Vec3::new(parse(x)?, parse(y)?, parse(z)?)),
+        [single] if uniform => Ok(Vec3::splat(finite(single)?)),
+        [x, y, z] => Ok(Vec3::new(finite(x)?, finite(y)?, finite(z)?)),
         _ if uniform => Err("expected one number or three separated by commas".to_owned()),
         _ => Err("expected three numbers separated by commas".to_owned()),
     }
@@ -384,21 +389,14 @@ pub fn parse_exposure_band(text: &str) -> Result<ExposureRange, String> {
     let [from, to, exposure] = parts.as_slice() else {
         return Err("expected FROM:TO:SECONDS".to_owned());
     };
-    let parse = |value: &str| {
-        value
-            .parse::<f32>()
-            .map_err(|_| format!("{value:?} is not a number"))
-    };
-    let range = ExposureRange::new(parse(from)?, parse(to)?, parse(exposure)?);
+    let range = ExposureRange::new(finite(from)?, finite(to)?, finite(exposure)?);
     if range.to_mm <= range.from_mm {
         return Err(format!(
             "a band from {} mm to {} mm holds no layers",
             range.from_mm, range.to_mm
         ));
     }
-    if range.exposure_s <= 0.0 {
-        return Err(format!("{} s is not an exposure", range.exposure_s));
-    }
+    within(ranges::EXPOSURE_S)(exposure)?;
     Ok(range)
 }
 

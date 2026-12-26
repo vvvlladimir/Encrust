@@ -29,6 +29,7 @@ use crate::window::Window;
 
 mod after;
 mod asked;
+mod joints;
 mod library;
 mod on_plate;
 mod plate_edits;
@@ -83,6 +84,15 @@ impl Server {
             route.attr.input_schema = Arc::new(crate::schema::portable(&route.attr.input_schema));
         }
         tools
+    }
+
+    /// Refuses a call naming a field its tool has not.
+    fn check_fields(&self, request: &CallToolRequestParams) -> Result<(), String> {
+        let tool = self.tool_router.map.get(&request.name);
+        let (Some(tool), Some(arguments)) = (tool, &request.arguments) else {
+            return Ok(());
+        };
+        crate::schema::check_fields(arguments, &tool.attr.input_schema)
     }
 
     /// The printers, the user's resins and the support profiles there are to choose from.
@@ -215,7 +225,7 @@ impl Server {
             }
             Ok(poses::turned(recipe, pose))
         });
-        Ok(answer(edited.await))
+        Ok(answer(Box::pin(edited).await))
     }
 
     /// The search's best ways to stand each object, each drawn with what it prints, `top_contacts`
@@ -244,7 +254,7 @@ impl Server {
             let report = self.jobs.report(latest).ok();
             points::ask_by_object(recipe, set.hollow, report.as_ref(), Recipe::ask_hollow)
         });
-        Ok(answer(edited.await))
+        Ok(answer(Box::pin(edited).await))
     }
 
     /// Sets the holes that let resin out of the cavity, and checks what stays trapped; `render`
@@ -259,7 +269,7 @@ impl Server {
             let report = self.jobs.report(latest).ok();
             points::ask_by_object(recipe, set.drains, report.as_ref(), Recipe::ask_drains)
         });
-        Ok(answer(edited.await))
+        Ok(answer(Box::pin(edited).await))
     }
 
     /// Sets the supports the model stands on, `cavity` for a hollow one, and checks what is left
@@ -274,7 +284,7 @@ impl Server {
             let report = self.jobs.report(latest).ok();
             points::ask_by_object(recipe, set.supports, report.as_ref(), Recipe::ask_supports)
         });
-        Ok(answer(edited.await))
+        Ok(answer(Box::pin(edited).await))
     }
 
     /// Moves the job to the printer and resin the user names, and checks it there; ask the
@@ -372,7 +382,7 @@ impl Server {
             let against = self
                 .jobs
                 .against(&revision.job, revision.number.checked_sub(1));
-            let outcome = self.estimate(&revision.recipe, &against, &ctx).await?;
+            let outcome = self.estimate(&revision, &against, &ctx).await?;
             Ok(revised_with(&revision, &outcome, None, at.every_risk))
         };
         Ok(answer(checked.await))
@@ -499,6 +509,9 @@ impl ServerHandler for Server {
         request: CallToolRequestParams,
         context: Context,
     ) -> Result<CallToolResponse, rmcp::ErrorData> {
+        if let Err(why) = self.check_fields(&request) {
+            return Ok(answer(Err(anyhow::Error::msg(why))).into());
+        }
         if tasked::as_task(&request, &context) {
             return Ok(self.tasked(request, &context));
         }
@@ -549,6 +562,20 @@ impl ServerHandler for Server {
 #[cfg(test)]
 mod tests {
     use super::{INSTRUCTIONS, Server};
+
+    #[test]
+    fn every_field_an_error_is_said_in_is_one_a_tool_takes() {
+        let tools = Server::portable_tools().list_all();
+        let schemas = serde_json::to_string(&tools).expect("the tools serialise");
+        for (flag, field) in crate::fields::FIELDS {
+            for name in field.split('.') {
+                assert!(
+                    schemas.contains(&format!("\"{name}\":")),
+                    "--{flag} is said as {field}, and no tool takes {name}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn every_tool_schema_is_in_the_subset_every_client_reads() {

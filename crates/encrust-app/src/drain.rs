@@ -307,6 +307,7 @@ mod tests {
             ImportSummary {
                 vertices_merged: 0,
                 faces_removed: 0,
+                seams_stitched: 0,
                 orientation: Orientation {
                     flipped_faces: 0,
                     inverted_shells: 0,
@@ -332,7 +333,7 @@ mod tests {
 
         tool.start(&scene, 0.05).expect("a closed mesh checks");
         while tool.poll(&mut scene, &mut status) {
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
         assert!(tool.checked, "the check that was asked for answered");
     }
@@ -345,7 +346,7 @@ mod tests {
 
         tool.start(&scene, 0.05).expect("a closed mesh checks");
         while tool.poll(&mut scene, &mut status) {
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
         assert!(tool.checked);
 

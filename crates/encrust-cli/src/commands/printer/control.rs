@@ -222,7 +222,7 @@ pub fn picture(args: &PictureArgs, global: &GlobalArgs) -> Result<()> {
     let bytes = printer_link::picture(&wire, &state, None)
         .with_context(|| format!("cannot fetch the picture from {}", wire.name()))?
         .with_context(|| format!("{} keeps no picture of a print under way", wire.name()))?;
-    std::fs::write(&args.output, bytes)
+    core_pipeline::replace_with(&args.output, bytes)
         .with_context(|| format!("cannot write {}", args.output.display()))?;
     if global.json {
         return json::print(&PictureReport {

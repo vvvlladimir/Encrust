@@ -65,11 +65,12 @@ impl MeshLoader for ThreeMfLoader {
             textures = textures.len(),
             "loaded 3MF"
         );
-        Ok(Loaded {
+        let loaded = Loaded {
             mesh: collected.mesh,
             uvs,
             textures,
-        })
+        };
+        loaded.of_points(path, "3MF")
     }
 }
 

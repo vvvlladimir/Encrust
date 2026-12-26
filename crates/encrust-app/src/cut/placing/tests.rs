@@ -25,7 +25,7 @@ fn cube_and_tool(kind: JointKind) -> (Scene, ObjectId, CutTool) {
 fn read(tool: &mut CutTool, scene: &mut Scene) {
     let mut status = Status::default();
     while tool.poll(scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 

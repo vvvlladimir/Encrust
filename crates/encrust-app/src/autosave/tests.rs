@@ -32,7 +32,7 @@ fn copied(autosave: &mut Autosave, digest: u64, belonged: Option<&str>) -> Optio
         .as_ref()
         .is_some_and(|writing| !writing.is_finished())
     {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
     autosave.poll()
 }
@@ -177,7 +177,7 @@ fn a_failed_write_is_said_once_until_one_succeeds() {
 
     assert!(matches!(
         copied(&mut run, 1, None),
-        Some(ProjectError::Io(_))
+        Some(ProjectError::Write(_))
     ));
     assert!(copied(&mut run, 2, None).is_none(), "said once");
     std::fs::create_dir_all(&dir).expect("the folder comes back");

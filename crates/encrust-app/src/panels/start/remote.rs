@@ -25,7 +25,7 @@ pub fn tile(ui: &mut Ui, fetches: &Fetches, index: usize, size: egui::Vec2) -> e
 
 /// Puts the `index`th remote test print on the plate once fetched, or starts fetching it;
 /// with no folder to keep it in, opens its address in a tab instead.
-pub fn picked(ui: &Ui, window: &mut Window, index: usize) {
+pub fn picked(ctx: &egui::Context, window: &mut Window, index: usize) {
     let remote = &REMOTES[index];
     if let Some(path) = remote.fetched() {
         crate::app::open_by_what_it_is(window, Handed::Path(path));
@@ -33,7 +33,7 @@ pub fn picked(ui: &Ui, window: &mut Window, index: usize) {
     }
     match remote.path() {
         Some(_) => window.machine.fetches.start(index),
-        None => ui.ctx().open_url(egui::OpenUrl::new_tab(remote.url())),
+        None => ctx.open_url(egui::OpenUrl::new_tab(remote.url())),
     }
 }
 

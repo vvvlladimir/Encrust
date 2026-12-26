@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
 use core_format::OpenFile;
-use core_pipeline::{Converting, Observer, convert, open_file};
+use core_pipeline::{Converting, Observer, convert, cut_for, open_file};
 use indicatif::ProgressBar;
 use serde::Serialize;
 
@@ -10,8 +10,11 @@ use crate::args::ProfileArgs;
 use crate::commands::GlobalArgs;
 use crate::exit::{Cancelled, Exit, Stop};
 use crate::json;
+use crate::profiles::catalogue;
 use crate::progress::bar;
-use crate::sliced_file::{CtbRevision, asked_revision, format_of, now_unix_s, warn_of_limits};
+use crate::sliced_file::{
+    CtbRevision, asked_revision, cautions_of, format_of, now_unix_s, warn_of,
+};
 
 #[derive(clap::Args, Debug)]
 pub struct ConvertCommand {
@@ -43,7 +46,8 @@ struct Report {
 impl ConvertCommand {
     pub fn run(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         self.profile.refuse_standard_machine()?;
-        let chosen = self.profile.resolve()?;
+        self.profile.set.refuse_exposures()?;
+        let chosen = self.profile.resolve(None)?;
         let Some(printer) = chosen.printer else {
             bail!("convert needs --printer or --profile: the machine the new file is for");
         };
@@ -61,15 +65,27 @@ impl ConvertCommand {
             bar: global.shows_progress().then(|| bar("layers")),
             stop,
         };
+        let catalogue = catalogue()?;
+        let cut_for = cut_for(source.facts(), &catalogue, &printer);
+        if cut_for.is_none() {
+            tracing::warn!(
+                "{} does not say which printer it was cut for, and printers of its panel lay a \
+                 .{} out differently: it is taken as cut for {}, and is mirrored if it was not",
+                self.input.display(),
+                source.facts().format,
+                printer.name
+            );
+        }
         let converting = Converting {
             format: asked_revision(format.at_revision_of(printer.output), self.ctb_version),
             name: &name,
             printer: &printer,
+            cut_for,
             material: &chosen.material,
             created_unix_s: now_unix_s(),
         };
         if let Ok(job) = converting.job_of(source.facts()) {
-            warn_of_limits(&job);
+            warn_of(&cautions_of(&job, converting.format));
         }
         let converted = convert(&mut source, &converting, &self.output, &mut watching)
             .with_context(|| format!("cannot convert {}", self.input.display()))?;

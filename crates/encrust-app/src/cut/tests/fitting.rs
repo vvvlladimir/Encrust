@@ -15,7 +15,7 @@ fn magnet_tool(diameter_mm: f32) -> CutTool {
 fn read(tool: &mut CutTool, scene: &mut Scene) {
     let mut status = Status::default();
     while tool.poll(scene, &mut status) {
-        std::thread::yield_now();
+        std::thread::sleep(std::time::Duration::from_millis(1));
     }
 }
 

@@ -3,7 +3,8 @@
 
 use std::path::PathBuf;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
+use core_document::StoodOnSupports;
 use core_edit::ObjectId;
 use core_engine::{Cutting, Drained, Model, Plate, SupportPlan};
 use core_format::ExposurePlan;
@@ -30,11 +31,14 @@ mod joint;
 mod laying;
 
 pub(crate) use document::{Seed, Staging, said};
-pub(crate) use finished::{Finished, hollow_report, support_report, usable_area};
+pub(crate) use finished::{
+    Finished, hollow_report, merged, placed_plan, support_report, usable_area,
+};
+pub(crate) use joint::CutReports;
 pub use joint::{JointReport, PartsCutReport};
 pub(crate) use landing::room_of;
 pub(crate) use laying::placed_by_edits;
-pub(crate) use placed::{shipped_printer, summary_of};
+pub(crate) use placed::{lift, pick_and_keep_clear, shipped_printer, summary_of};
 mod finished;
 mod given;
 mod landing;
@@ -52,6 +56,8 @@ pub struct Shaping {
     pub import: ImportArgs,
     pub hollow: HollowArgs,
     pub supports: Option<SupportPlan>,
+    /// The catalogue id those supports were named by, `None` for a profile of a file.
+    pub supports_id: Option<String>,
     /// Where the middle of the model's footprint goes, plate millimetres, standing on the
     /// plate; `None` leaves it where the file and the flags put it.
     pub position: Option<Vec2>,
@@ -77,6 +83,8 @@ impl Shaping {
             import: job.import.clone(),
             hollow: job.hollow.clone(),
             supports: job.supports.plan()?,
+            supports_id: (job.supports.supports.clone())
+                .filter(|_| job.supports.support_profile.is_none()),
             position: None,
             keyed: Keyed::default(),
             only: job.only.iter().copied().map(ObjectId).collect(),
@@ -90,6 +98,7 @@ impl Shaping {
             import,
             hollow: untyped()?,
             supports: None,
+            supports_id: None,
             position: None,
             keyed: Keyed::default(),
             only: Vec::new(),
@@ -132,6 +141,10 @@ pub struct Part {
     pub joint: Option<JointReport>,
     /// What became of the cut into parts it came from.
     pub parts_cut: Option<PartsCutReport>,
+    /// The degrees about Z it was turned by to fit the plate, asked by nobody.
+    pub turned_to_fit_deg: Option<Scalar>,
+    /// Whether an edit of this run took off the supports it stood on, and none stand since.
+    pub supports_dropped: bool,
     /// Where it stands on the plate: what carries its own frame onto the plate's.
     pub placed: Option<Transform>,
 }
@@ -143,6 +156,16 @@ impl Part {
             && self.hollow.as_ref().is_none_or(HollowReport::is_clean)
             && self.standing.as_ref().is_none_or(|check| check.fit.fits())
             && self.meets.is_empty()
+            && !self.left_unjoined()
+    }
+
+    /// Whether a joint asked of the cut it came from was put in nowhere.
+    pub fn left_unjoined(&self) -> bool {
+        self.joint.as_ref().is_some_and(JointReport::is_missing)
+            || self
+                .parts_cut
+                .as_ref()
+                .is_some_and(PartsCutReport::is_missing)
     }
 
     /// How the model sits on the plate: where it was put down, or else as imported.
@@ -221,7 +244,7 @@ pub fn stage(
             if job.supports.update_profiles {
                 bail!("--update-profiles brings a project's support groups up; models have none");
             }
-            let chosen = job.profile.resolve()?;
+            let chosen = job.profile.resolve(job.slicing.layer_height)?;
             models(paths, arrange, job, &chosen, watch)
         }
         Given::PlateFile(path) => {
@@ -230,20 +253,29 @@ pub fn stage(
         }
         Given::Project(path) => {
             project::refuse_for_projects(job)?;
-            let mut cuts = joint::CutReports::default();
+            let mut told = on_project::Told::default();
             let mut opened = project::updated(project::opened(path, watch)?, job)?;
+            let mut stood = StoodOnSupports::of(&opened.0.manifest.objects);
             let plate_index = match plate {
                 Some(number) => project::chosen_plate(&opened.0.manifest, number)?,
                 None => opened.0.manifest.active_plate,
             };
             if project::shaped_by_flags(job, arrange) {
-                (opened, cuts) =
+                (opened, told) =
                     on_project::shaped(path, opened, plate_index, (job, arrange), watch)?;
+                if job.supports.asked() {
+                    // A piece that needs none was asked for its supports, not robbed of them.
+                    stood = StoodOnSupports::of(&opened.0.manifest.objects);
+                }
             }
             let opened = on_project::named_on_plate(opened, plate_index, job)?;
-            let (project, seed) = job.edits.applied(opened)?;
+            let (project, seed) = job.edits.applied(opened, &mut told.cuts, watch.stop)?;
             let mut staged = project::stage_checked(path, (&project, &seed), plate, job, watch)?;
-            cuts.give(&mut staged.parts);
+            told.give(&mut staged.parts);
+            say_dropped(
+                &mut staged.parts,
+                &stood.dropped_in(&project.manifest.objects),
+            );
             Ok(staged)
         }
         Given::Projects(paths) => {
@@ -254,10 +286,28 @@ pub fn stage(
                      plate; lay the projects together and save it first"
                 );
             }
-            let laid = project::laid_together(paths, arrange.then_some(job))?;
+            let laid = project::laid_together(paths, arrange.then_some(job), watch.stop)?;
             let laid = project::updated((laid, None), job)?;
-            let (project, seed) = job.edits.applied(laid)?;
-            project::stage_checked(&paths[0], (&project, &seed), None, job, watch)
+            let mut cuts = CutReports::default();
+            let (project, seed) = job.edits.applied(laid, &mut cuts, watch.stop)?;
+            let mut staged =
+                project::stage_checked(&paths[0], (&project, &seed), None, job, watch)?;
+            cuts.give(&mut staged.parts);
+            Ok(staged)
+        }
+    }
+}
+
+/// Marks each of `parts` among `dropped`, and says it stands on no supports any more.
+fn say_dropped(parts: &mut [Part], dropped: &[ObjectId]) {
+    for part in parts {
+        part.supports_dropped = part.id.is_some_and(|id| dropped.contains(&id));
+        if part.supports_dropped {
+            tracing::warn!(
+                "{} stands on no supports now: the edit that changed its shape took them off; \
+                 --supports stands them again",
+                part.name
+            );
         }
     }
 }
@@ -298,11 +348,7 @@ pub fn models(
         .iter()
         .map(|path| (path.clone(), shaping.clone()))
         .collect();
-    let layer_height = job
-        .slicing
-        .layer_height
-        .unwrap_or(chosen.material.layer_height_mm);
-    plate_of(&entries, arrange, layer_height, job, chosen, watch)
+    plate_of(&entries, arrange, job, chosen, watch)
 }
 
 /// Imports, places, hollows and supports every entry, or takes each through the recipe
@@ -310,7 +356,6 @@ pub fn models(
 pub fn plate_of(
     entries: &[(PathBuf, Shaping)],
     arrange: bool,
-    layer_height: Scalar,
     job: &JobArgs,
     chosen: &Chosen,
     watch: &Watch,
@@ -324,18 +369,14 @@ pub fn plate_of(
     }
     let (staging, found) = laying::shaped(entries, (job, chosen), watch, asked.is_some())?;
     check_pieces(&staging, entries, (&job.model, arrange), asked.is_some())?;
+    refuse_past_any_stack(&staging, job, chosen.material.layer_height_mm)?;
     watch.stop.check()?;
 
     let drift_mm = chosen.material.compensation.fit_drift_mm();
     let held = (printer, drift_mm);
     let (laid, saved) = match &asked {
         Some(asked) => {
-            let ctx = recipe::Ctx {
-                job,
-                chosen,
-                layer_height_mm: layer_height,
-                watch,
-            };
+            let ctx = recipe::Ctx { job, chosen, watch };
             laid_by_recipe(asked, (staging, found), (entries, arrange), &ctx)?
         }
         None => {
@@ -346,7 +387,7 @@ pub fn plate_of(
             )
         }
     };
-    let machine = (job, chosen, layer_height);
+    let machine = (job, chosen);
     let mut staged = crate::spent::timed("stage:machine", || {
         staged_of(laid, entries, machine, watch.talk)
     });
@@ -354,12 +395,29 @@ pub fn plate_of(
     Ok(staged)
 }
 
+/// Refuses, before anything is hollowed, a model no stack holds whichever way it is stood; one
+/// `--edits` still shapes is left to the cut.
+fn refuse_past_any_stack(staging: &Staging, job: &JobArgs, layer_height_mm: f32) -> Result<()> {
+    if job.profile.shapes_only || job.edits.edits.is_some() {
+        return Ok(());
+    }
+    for id in staging.ids() {
+        let Some(bounds) = staging.mesh(id).and_then(|mesh| mesh.aabb()) else {
+            continue;
+        };
+        let least_mm = (bounds.maxs - bounds.mins).min_element();
+        core_slicer::check_stack(layer_height_mm, least_mm)
+            .context("cannot work out the layers")?;
+    }
+    Ok(())
+}
+
 /// The plate `laid` staged on the machine, its parts marked where they meet, drained where a
 /// part is hollow or cut through.
 fn staged_of(
     laid: Laid,
     entries: &[(PathBuf, Shaping)],
-    machine: (&JobArgs, &Chosen, Scalar),
+    machine: (&JobArgs, &Chosen),
     talk: bool,
 ) -> Staged {
     let Laid {
@@ -373,7 +431,7 @@ fn staged_of(
     let model_ids = (owners.iter())
         .filter_map(|&part| parts.get(part).and_then(|part| part.id))
         .collect();
-    let (job, chosen, _) = machine;
+    let (job, chosen) = machine;
     if talk {
         warn_if_grey_ignored(&job.raster, chosen.printer.as_ref());
     }
@@ -398,6 +456,9 @@ fn laid_by_recipe(
     ctx: &recipe::Ctx,
 ) -> Result<(Laid, Option<Saved>)> {
     let printer = ctx.chosen.printer.as_ref();
+    for (_, shaping) in entries {
+        placed::refuse_unknown_picks(&staging, &shaping.import.transform)?;
+    }
     let left = recipe::lay(asked, (staging, found), entries, ctx)?;
     let mut staging = left.staging;
     placed::copied(&mut staging, entries, printer, ctx.watch)?;
@@ -406,7 +467,7 @@ fn laid_by_recipe(
     }
     let reported = (left.found, left.finished);
     let out = ctx.job.edits.project_out.as_deref();
-    let mut laid = staging.laid(reported, (entries, out), printer, ctx.watch.talk)?;
+    let mut laid = staging.laid(reported, (entries, out), printer, ctx.watch)?;
     let mut said = left.said;
     for (part, &entry) in laid.parts.iter_mut().zip(&laid.part_entries) {
         if let Some((prepared, run)) = said.get_mut(entry).and_then(Option::take) {
@@ -417,12 +478,12 @@ fn laid_by_recipe(
     Ok((laid, left.saved))
 }
 
-/// `models` staged to be cut for `parts` on the machine and at the layer height a run asks,
+/// `models` staged to be cut for `parts` on the machine a run asks, at its resin's layer height,
 /// watched for trapped resin where `drainage` says.
 pub(crate) fn staged(
     (parts, models): (Vec<Part>, Vec<Model>),
     drainage: bool,
-    (job, chosen, layer_height): (&JobArgs, &Chosen, Scalar),
+    (job, chosen): (&JobArgs, &Chosen),
     talk: bool,
 ) -> Staged {
     Staged {
@@ -431,7 +492,7 @@ pub(crate) fn staged(
         model_ids: Vec::new(),
         printer: chosen.printer.clone(),
         material: chosen.material.clone(),
-        cutting: cutting_of(job, layer_height, &chosen.material.compensation, talk),
+        cutting: cutting_of(job, &chosen.material, talk),
         panel: overrides_of(&job.raster, &chosen.material),
         exposure: ExposurePlan::new(job.slicing.exposure_at.clone()),
         remove_islands: job.raster.remove_islands,

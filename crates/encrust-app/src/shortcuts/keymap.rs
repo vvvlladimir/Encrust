@@ -241,6 +241,14 @@ pub fn finish() -> Option<(Slot, KeyboardShortcut)> {
     PRESSED.take().map(|chord| (slot, chord))
 }
 
+/// Whether the window wants `chord` for itself: an action holds it, or a slot records.
+#[cfg(target_os = "macos")]
+pub fn is_wanted(chord: KeyboardShortcut) -> bool {
+    let holds = |keymap: &Keymap, action| keymap.chords(action).iter().any(|c| same(*c, chord));
+    recording().is_some()
+        || read(|keymap| BINDINGS.iter().any(|binding| holds(keymap, binding.action)))
+}
+
 /// While a slot records, takes every key out of the input and keeps the last chord pressed,
 /// Esc keeping none; answers whether a slot was recording.
 pub(super) fn catch(raw_input: &mut egui::RawInput) -> bool {
@@ -252,10 +260,14 @@ pub(super) fn catch(raw_input: &mut egui::RawInput) -> bool {
         let chord = match event {
             egui::Event::Key {
                 key,
+                physical_key,
                 pressed: true,
                 modifiers,
                 ..
-            } => Some(KeyboardShortcut::new(*modifiers, *key)),
+            } => {
+                let (_, alone) = super::layout::names(*key, *physical_key, *modifiers);
+                Some(KeyboardShortcut::new(*modifiers, alone))
+            }
             // The desktop sends these chords as what they do, never as keys.
             egui::Event::Copy => Some(KeyboardShortcut::new(Modifiers::COMMAND, Key::C)),
             egui::Event::Cut => Some(KeyboardShortcut::new(Modifiers::COMMAND, Key::X)),
