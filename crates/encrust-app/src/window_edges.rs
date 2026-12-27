@@ -1,22 +1,49 @@
-//! The edges the window is resized by where it draws its own title bar and so has no frame of
-//! the system's. See `docs/design/ui-design-system.md`.
+//! The window moved and resized by the system where it draws its own title bar and so has no
+//! frame of the system's: by the bar and by its edges. See `docs/design/ui-design-system.md`.
 
 use egui::{CursorIcon, Event, PointerButton, Pos2, RawInput, Rect, ResizeDirection};
 
+use crate::ui::theme::layout::window_edges::{CORNER, EDGE};
+
 /// macOS keeps its own frame round the window, and a browser's page is not resized from inside.
 const DRAWN_BY_US: bool = !cfg!(any(target_os = "macos", target_arch = "wasm32"));
-/// How far into the window an edge is held, and how far along it a corner reaches, points.
-const EDGE: f32 = 6.0;
-const CORNER: f32 = 16.0;
 
 /// Hands a press on an edge to the system as a resize, before any control under it sees it.
 pub fn take_press(ctx: &egui::Context, raw_input: &mut RawInput) {
     if !DRAWN_BY_US {
         return;
     }
+    let_go_of_move(ctx, raw_input);
     if let Some(direction) = pressed(raw_input) {
         ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(direction));
     }
+}
+
+/// Has the system move the window by the press that is down.
+pub fn begin_move(ctx: &egui::Context) {
+    ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+    if let Some(at) = ctx.input(|input| input.pointer.latest_pos()) {
+        ctx.data_mut(|data| data.insert_temp(moved_from(), at));
+    }
+}
+
+fn moved_from() -> egui::Id {
+    egui::Id::new("window-moved-from")
+}
+
+/// Lets go of a press the system moved the window by: on Linux it keeps the release to itself,
+/// and egui would take the button for held, and the bar for dragged, until the next click.
+fn let_go_of_move(ctx: &egui::Context, raw_input: &mut RawInput) {
+    let Some(pos) = ctx.data_mut(|data| data.remove_temp::<Pos2>(moved_from())) else {
+        return;
+    };
+    let release = Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    raw_input.events.insert(0, release);
 }
 
 /// Shows which way the edge under the pointer goes. Last in the frame, over any control's cursor.
@@ -24,17 +51,21 @@ pub fn show_cursor(ctx: &egui::Context) {
     if !DRAWN_BY_US {
         return;
     }
-    let direction = ctx.input(|input| {
-        let free = resizable(input.viewport()) && !input.pointer.any_down();
-        let at = input.pointer.hover_pos().filter(|_| free)?;
-        direction_at(input.viewport_rect(), at)
-    });
-    if let Some(direction) = direction {
+    if let Some(direction) = under_pointer(ctx) {
         ctx.set_cursor_icon(cursor(direction));
     }
 }
 
-/// Takes the press on an edge out of `raw_input`. A finger's is left: Wayland resizes by a mouse alone.
+fn under_pointer(ctx: &egui::Context) -> Option<ResizeDirection> {
+    ctx.input(|input| {
+        let free = resizable(input.viewport()) && !input.pointer.any_down();
+        let at = input.pointer.hover_pos().filter(|_| free)?;
+        direction_at(input.viewport_rect(), at)
+    })
+}
+
+/// Takes the press on an edge out of `raw_input`. A finger's is left: Wayland resizes by a mouse
+/// alone. One already let go resizes nothing, or the edge would follow the pointer unheld.
 fn pressed(raw_input: &mut RawInput) -> Option<ResizeDirection> {
     let window = raw_input.screen_rect?;
     let touched = |event: &Event| matches!(event, Event::Touch { .. });
@@ -51,8 +82,19 @@ fn pressed(raw_input: &mut RawInput) -> Option<ResizeDirection> {
             } => Some((index, direction_at(window, *pos)?)),
             _ => None,
         })?;
+    let let_go = |event: &Event| {
+        matches!(
+            event,
+            Event::PointerButton {
+                button: PointerButton::Primary,
+                pressed: false,
+                ..
+            }
+        )
+    };
+    let held = !raw_input.events[index..].iter().any(let_go);
     raw_input.events.remove(index);
-    Some(direction)
+    held.then_some(direction)
 }
 
 fn resizable(viewport: &egui::ViewportInfo) -> bool {
@@ -143,6 +185,53 @@ mod tests {
         let mut input = press(pos2(400.0, 2.0));
         assert_eq!(pressed(&mut input), Some(ResizeDirection::North));
         assert!(input.events.is_empty());
+    }
+
+    #[test]
+    fn a_click_over_within_one_frame_begins_no_resize() {
+        let mut input = press(pos2(400.0, 2.0));
+        input.events.push(Event::PointerButton {
+            pos: pos2(400.0, 2.0),
+            button: PointerButton::Primary,
+            pressed: false,
+            modifiers: egui::Modifiers::NONE,
+        });
+        assert_eq!(pressed(&mut input), None);
+        let release_alone = matches!(
+            input.events[..],
+            [Event::PointerButton { pressed: false, .. }]
+        );
+        assert!(release_alone, "no control under the edge is clicked");
+    }
+
+    #[test]
+    fn the_edges_answer_again_once_the_window_was_moved_by_its_bar() {
+        let ctx = egui::Context::default();
+        let frame = |events: Vec<Event>| {
+            let mut input = RawInput {
+                events,
+                ..press(Pos2::ZERO)
+            };
+            let_go_of_move(&ctx, &mut input);
+            let mut output = ctx.run_ui(input, |ui| {
+                let bar = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 44.0));
+                let sense = egui::Sense::CLICK | egui::Sense::DRAG;
+                if ui.interact(bar, egui::Id::new("bar"), sense).drag_started() {
+                    begin_move(ui.ctx());
+                }
+            });
+            output.textures_delta.clear();
+        };
+        let bar = pos2(400.0, 22.0);
+        frame(vec![Event::PointerMoved(bar)]);
+        frame(press(bar).events);
+        frame(vec![Event::PointerMoved(bar + vec2(20.0, 0.0))]);
+        assert!(ctx.dragged_id().is_some(), "the bar is dragged");
+        // The system has the pointer, and gives it back with no release.
+        frame(vec![Event::PointerGone]);
+        frame(vec![Event::PointerMoved(pos2(400.0, 2.0))]);
+        assert_eq!(under_pointer(&ctx), Some(ResizeDirection::North));
+        assert_eq!(ctx.dragged_id(), None);
     }
 
     #[test]
