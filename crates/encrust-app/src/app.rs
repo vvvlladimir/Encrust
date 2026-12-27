@@ -176,8 +176,7 @@ impl SlicerApp {
         }
     }
 
-    /// What a browser's or macOS's dialogs handed over since the last frame, each where it was asked
-    /// for.
+    /// What dialogs and the system handed over since the last frame, each where it was asked for.
     fn take_arrived_files(&mut self) {
         for arrived in crate::files::arrived() {
             match arrived {
@@ -535,6 +534,8 @@ impl eframe::App for SlicerApp {
         {
             raw_input.safe_area_insets = Some(crate::web::edges::insets(ctx));
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::dialogs::hold_back(&mut raw_input.events);
         crate::touch::hands::learn(&raw_input.events, ctx.text_edit_focused());
         self.keys.extend(shortcuts::take(ctx, raw_input));
         let now_s = (raw_input.time).unwrap_or_else(|| ctx.input(|input| input.time));

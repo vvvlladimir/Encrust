@@ -1,9 +1,10 @@
 //! The system's file dialogs. On macOS one runs between two of the window's events: resized inside
-//! an event it aborts the process (<https://github.com/rust-windowing/winit/issues/3992>).
+//! an event it aborts the process (<https://github.com/rust-windowing/winit/issues/3992>). On Linux
+//! one runs on a thread: a window that answers no ping for some seconds is offered to be killed.
 
 use std::cell::RefCell;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 use crate::panels::Window;
 
@@ -20,6 +21,19 @@ struct Asked {
     then: Then,
 }
 
+/// Wakes the window when dropped, so a dialog that failed is noticed as one answered is.
+#[cfg(unix)]
+struct Waking(Option<egui::Context>);
+
+#[cfg(unix)]
+impl Drop for Waking {
+    fn drop(&mut self) {
+        if let Some(context) = &self.0 {
+            context.request_repaint();
+        }
+    }
+}
+
 thread_local! {
     static ASKED: RefCell<Option<Asked>> = const { RefCell::new(None) };
 }
@@ -30,9 +44,9 @@ pub fn is_open() -> bool {
 }
 
 /// Shows the dialog `ask` runs, unless one is open, and has the path named in it handed to `then`
-/// by [`take`]: at the end of this frame, on macOS of a later one.
+/// by [`take`]: on Windows at the end of this frame, elsewhere of a later one.
 pub fn show(
-    ask: impl FnOnce() -> Option<PathBuf> + 'static,
+    ask: impl FnOnce() -> Option<PathBuf> + Send + 'static,
     then: impl FnOnce(&mut Window<'_>, PathBuf) + 'static,
 ) {
     if is_open() {
@@ -41,26 +55,60 @@ pub fn show(
     let (answered, answer) = channel();
     let then = Box::new(then);
     ASKED.set(Some(Asked { answer, then }));
-    #[cfg(target_os = "macos")]
-    let context = crate::system_open::context();
+    #[cfg(unix)]
+    let waking = Waking(crate::handed::context());
     let run = move || {
+        // Dropped after `answered`, so the window wakes to an answer or to its absence.
+        #[cfg(unix)]
+        let _waking = waking;
+        let answered = answered;
         // Nobody listens once the window is gone.
         let _ = answered.send(ask());
-        #[cfg(target_os = "macos")]
-        if let Some(context) = context {
-            context.request_repaint();
-        }
     };
     #[cfg(target_os = "macos")]
     between_events::run(run);
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        // A thread that does not start drops `answered`, which `take` reads as backed out of.
+        let _ = std::thread::Builder::new()
+            .name("file-dialog".to_owned())
+            .spawn(run);
+    }
+    #[cfg(not(unix))]
     run();
+}
+
+/// Drops what is typed and clicked in the window under a dialog, whose answer is for the plate it
+/// was opened over. What lets go of a key or a button stays, or it would be held for ever.
+pub fn hold_back(events: &mut Vec<egui::Event>) {
+    use egui::{Event, TouchPhase};
+
+    if !is_open() {
+        return;
+    }
+    events.retain(|event| {
+        matches!(
+            event,
+            Event::Key { pressed: false, .. }
+                | Event::PointerButton { pressed: false, .. }
+                | Event::PointerGone
+                | Event::WindowFocused(_)
+                | Event::Touch {
+                    phase: TouchPhase::End | TouchPhase::Cancel,
+                    ..
+                }
+        )
+    });
 }
 
 /// Acts on the answer once it is given; a dialog backed out of does nothing.
 pub fn take(window: &mut Window, ctx: &egui::Context) {
     let answered = ASKED.with_borrow_mut(|asked| {
-        let path = asked.as_ref()?.answer.try_recv().ok()?;
+        let path = match asked.as_ref()?.answer.try_recv() {
+            Ok(path) => path,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => None,
+        };
         Some((asked.take()?.then, path))
     });
     let Some((then, path)) = answered else {
@@ -84,7 +132,7 @@ mod tests {
 
     /// The dialog waits for the frame to end, so a frame that waited for the dialog would time out.
     #[test]
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     fn a_dialog_does_not_hold_the_frame_that_asks() {
         let (frame_over, frame) = mpsc::channel();
         let (answered, answer) = mpsc::channel();
@@ -124,6 +172,54 @@ mod tests {
         );
         assert!(is_open(), "until the window has heard of it");
         assert_eq!(first_answer(&answer), None);
+    }
+
+    /// BUG: on Linux a dialog held the window's thread, and the desktop offered to kill Encrust.
+    #[test]
+    #[cfg(all(unix, not(target_os = "macos")))]
+    fn a_dialog_runs_off_the_thread_that_asks() {
+        let (asked, thread) = mpsc::channel();
+        show(
+            move || {
+                let _ = asked.send(std::thread::current().id());
+                None
+            },
+            |_, _| {},
+        );
+        let ran_on = thread.recv_timeout(Duration::from_secs(5));
+        assert_ne!(
+            ran_on.expect("the dialog runs"),
+            std::thread::current().id()
+        );
+    }
+
+    #[test]
+    fn a_dialog_that_ends_without_an_answer_is_backed_out_of() {
+        let (answered, answer) = channel();
+        let then = Box::new(|_: &mut Window<'_>, _| panic!("no path was named"));
+        ASKED.set(Some(Asked { answer, then }));
+        drop(answered);
+        let mut parts = Parts::of(Doc::default(), Tool::Supports);
+        take(&mut parts.window(), &egui::Context::default());
+        assert!(!is_open(), "the window is let go of");
+    }
+
+    #[test]
+    fn only_releases_reach_the_window_under_a_dialog() {
+        let button = |pressed| egui::Event::PointerButton {
+            pos: egui::Pos2::ZERO,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let typed = || vec![button(false), button(true), egui::Event::Text("a".into())];
+        let mut events = typed();
+        hold_back(&mut events);
+        assert_eq!(events, typed(), "nothing is held back with no dialog open");
+
+        show(|| None, |_, _| {});
+        hold_back(&mut events);
+        assert_eq!(events, [button(false)]);
     }
 
     #[test]

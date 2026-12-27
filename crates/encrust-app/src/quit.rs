@@ -46,7 +46,7 @@ extern "C-unwind" fn should_terminate(
     _selector: Sel,
     _app: &AnyObject,
 ) -> NSApplicationTerminateReply {
-    let Some(ctx) = crate::system_open::context() else {
+    let Some(ctx) = crate::handed::context() else {
         return NSApplicationTerminateReply::TerminateNow;
     };
     ASKED.set(true);
@@ -113,7 +113,7 @@ mod tests {
             "nothing to lose before the window stands"
         );
 
-        crate::system_open::wake(&egui::Context::default());
+        crate::handed::wake(&egui::Context::default());
         assert_eq!(quit(), NSApplicationTerminateReply::TerminateLater);
         assert!(ASKED.take(), "the next frame answers");
     }

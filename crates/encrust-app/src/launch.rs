@@ -31,9 +31,10 @@ pub fn run(files: Vec<std::path::PathBuf>) -> anyhow::Result<()> {
         "Encrust",
         options,
         Box::new(move |cc| {
+            #[cfg(unix)]
+            crate::handed::wake(&cc.egui_ctx);
             #[cfg(target_os = "macos")]
             {
-                crate::system_open::wake(&cc.egui_ctx);
                 crate::app_menu::claim(&cc.egui_ctx);
                 crate::quit::listen();
             }

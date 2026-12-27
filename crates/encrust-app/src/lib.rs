@@ -24,6 +24,8 @@ mod file_name;
 mod files;
 mod gizmo;
 mod growth;
+#[cfg(unix)]
+mod handed;
 mod highlight;
 mod hollow;
 mod import;
