@@ -45,14 +45,17 @@ Explorer loads it into a `dllhost.exe` of its own, so a damaged file cannot take
 and hands over a stream whose `Stat` tells the file's name.
 
 `regsvr32` calls the library's `DllRegisterServer`, which writes under `HKCU\Software\Classes`: the
-class, and for each extension the `ShellEx` key of thumbnail handlers. Uninstalling removes only
+class, and for each extension the `ShellEx` key of thumbnail handlers. An extension with a handler
+already, under this user's classes or `HKLM\Software\Classes`, is left alone: the user's own key
+would hide the one for every user. Uninstalling removes only
 the keys that still name this class.
 
 A process run as administrator ignores classes registered for one user, so it gets no pictures and
 says the class is not registered. Explorer runs with the user's ordinary rights.
 
 `dllhost.exe` may hold the library open for a while. Windows then refuses to overwrite it but lets
-it be renamed, so the installer first moves the old one to the temporary folder.
+it be renamed on its own drive, so the installer first moves the old one to the temporary folder,
+or, with that on another drive, gives it another name where it lies.
 
 The same call offers the window under *Open with* (`associations.rs`, ADR 0533): the classes
 `Encrust.Model` and `Encrust.Sliced`, each named in its extensions' `OpenWithProgids`, and

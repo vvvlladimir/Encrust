@@ -1,6 +1,5 @@
-//! A line `encrust-mcp` sends: a revision to show by its plate (schema 4), or under schema 3
-//! the plate asked for, or edits to apply on the version it was built on,
-//! or under schema 5 files a second copy of the app was started with (`docs/design/window-link.md`).
+//! A line the window is sent: a revision to show, the plate asked for, edits to apply, or files
+//! to open (`docs/design/window-link.md`).
 
 use std::path::PathBuf;
 

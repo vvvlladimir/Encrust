@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Puts Finder's two extensions into an app bundle and seals it again (ADR 0532):
 #   embed-previews.sh Encrust.app path/to/encrust-quicklook
-# With no arguments it is the packager's hook: it runs before every format on every system, and
-# has work only between the bundle and the disk image of a release, whose paths come by name.
 set -euo pipefail
 
+# With no arguments, the packager's hook: run before every format, with work for a `dmg` alone.
 if [ $# = 0 ]; then
   [ "${CARGO_PACKAGER_FORMAT:-}" = dmg ] && [ -n "${ENCRUST_BUNDLE:-}" ] || exit 0
   set -- "$ENCRUST_BUNDLE" "$ENCRUST_QUICKLOOK"

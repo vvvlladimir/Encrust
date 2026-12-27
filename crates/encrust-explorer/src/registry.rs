@@ -4,20 +4,30 @@
 use core_engine::picture_extensions;
 use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows::Win32::System::Registry::{
-    HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegDeleteTreeW, RegGetValueW,
-    RegSetKeyValueW,
+    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW,
+    RegDeleteTreeW, RegGetValueW, RegSetKeyValueW,
 };
 use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
 use windows::core::{HSTRING, Result};
 
 use crate::provider::CLASS;
 
-/// A test writes beside the real classes, where Explorer never looks.
-pub const CLASSES: &str = if cfg!(test) {
-    r"Software\Encrust\TestClasses"
-} else {
-    r"Software\Classes"
-};
+/// The key all classes stand under, of this user or of every user.
+#[cfg(not(test))]
+pub fn classes() -> String {
+    r"Software\Classes".to_owned()
+}
+
+/// A key of the test's own, where Explorer never looks and no other test writes.
+#[cfg(test)]
+pub fn classes() -> String {
+    let (process, thread) = (std::process::id(), std::thread::current().id());
+    format!(r"{TESTS}\{process}-{thread:?}")
+}
+
+#[cfg(test)]
+const TESTS: &str = r"Software\EncrustTests";
+
 /// Under which a file type names its thumbnail handler, an id Windows fixes.
 const HANDLER: &str = r"ShellEx\{e357fccd-a995-4576-b01f-234630154e96}";
 /// Longest value read back, UTF-16 units: an id is 38.
@@ -34,7 +44,7 @@ pub fn register(path: &str) -> Result<()> {
         "Apartment",
     )?;
     for key in picture_extensions().map(handler_key) {
-        if value(&key).is_none() {
+        if !is_handled(&key) {
             set(&key, "", &class_id())?;
         }
     }
@@ -61,11 +71,11 @@ fn class_id() -> String {
 }
 
 fn class_key() -> String {
-    format!(r"{CLASSES}\CLSID\{}", class_id())
+    format!(r"{}\CLSID\{}", classes(), class_id())
 }
 
 fn handler_key(extension: &str) -> String {
-    format!(r"{CLASSES}\.{extension}\{HANDLER}")
+    format!(r"{}\.{extension}\{HANDLER}", classes())
 }
 
 pub fn set(key: &str, name: &str, value: &str) -> Result<()> {
@@ -83,6 +93,27 @@ pub fn set(key: &str, name: &str, value: &str) -> Result<()> {
         )
     }
     .ok()
+}
+
+/// Whether `key` names a handler for this user or for every user, whose own would be hidden.
+fn is_handled(key: &str) -> bool {
+    [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE]
+        .into_iter()
+        .any(|root| {
+            // SAFETY: with no room for the value the call only says whether it is there.
+            let status = unsafe {
+                RegGetValueW(
+                    root,
+                    &HSTRING::from(key),
+                    None,
+                    RRF_RT_REG_SZ,
+                    None,
+                    None,
+                    None,
+                )
+            };
+            status.is_ok()
+        })
 }
 
 /// The unnamed value of `key`, if there is one of a readable length.
@@ -139,14 +170,22 @@ mod tests {
     #[test]
     fn a_type_another_program_handles_is_left_to_it() {
         let theirs = handler_key("goo");
+        let long = handler_key("ctb");
+        let path = "x".repeat(2 * LONGEST_VALUE);
         set(&theirs, "", "{another}").expect("a user writes their own classes");
+        set(&long, "", &path).expect("a user writes their own classes");
         register(r"C:\nowhere\encrust_explorer.dll").expect("a user writes their own classes");
         assert_eq!(value(&theirs).as_deref(), Some("{another}"));
         assert_eq!(value(&handler_key("encrust")), Some(class_id()));
+        assert_eq!(value(&long), None, "too long to read, so not ours");
 
         unregister().expect("a user deletes their own classes");
         assert_eq!(value(&theirs).as_deref(), Some("{another}"));
         assert_eq!(value(&handler_key("encrust")), None);
-        remove(&theirs).expect("the key written above");
+        assert!(
+            is_handled(&long),
+            "one too long to read is one all the same"
+        );
+        remove(&classes()).expect("the test's own key");
     }
 }

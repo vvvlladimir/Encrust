@@ -17,8 +17,9 @@ from `agent-link` (ADR 0455):
 `version` is the window's; where it is not the server's own, the server's next tool answer
 carries one note telling the user to install the extension from the window (ADR 0455).
 
-A window that closes takes the file away unless another has written over it; the last window
-opened is the one shown to. The server reads the file before each revision it hands over: no
+The last window opened is the one shown to. As it closes it gives the file back to the window
+opened before it, if that one's port still answers, and takes it away otherwise; a window whose
+file another has written over leaves it. The server reads the file before each revision it hands over: no
 file, or a port nobody answers on, is no window, and the tool answers as it did alone.
 `--window FILE` reads another file, `--no-window` none.
 
@@ -132,7 +133,11 @@ The listener answers at once, without a frame, and whether the window follows it
 Several copies started together race for a lock on `opening.lock` beside the file: the one that
 gets it opens a window and holds the lock until it listens, the rest try again every 100 ms for up
 to 30 s. No answer within 2 s, a refusal or a window too old for the line means the copy opens a
-window of its own, so a file is never lost. A window started with no file is always a new one.
+window of its own. A window started with no file is always a new one.
+
+The window opens what waits once no file has come for 300 ms, a project first. While a question
+about unsaved work stands, or the save it was answered with runs, the models wait; if the plate
+is kept, they go with the project they came with.
 
 ## What the window does with it
 

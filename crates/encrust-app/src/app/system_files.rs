@@ -2,12 +2,17 @@
 //! several at once, and those another copy of the app was started with (ADR 0533).
 
 use std::collections::VecDeque;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use super::{SlicerApp, open_by_what_it_is};
 use crate::files::{Handed, PROJECTS, has_extension};
 use crate::i18n::tr;
 use crate::status::Status;
+
+/// How long no file may come before the ones waiting open: Explorer starts a copy of the app
+/// for each file of a selection, and all of them stand on one plate.
+const QUIET: Duration = Duration::from_millis(300);
 
 /// Files waiting for the plate, in the order they open.
 #[derive(Debug, Default)]
@@ -15,31 +20,64 @@ pub struct SystemFiles {
     waiting: VecDeque<PathBuf>,
     /// Projects named beside another, which a window has no second place for.
     left_out: usize,
+    /// The first frame that saw the last of them; `None` until one has.
+    quiet_since: Option<Instant>,
+    /// The project held back by the question about unsaved work.
+    asked_for: Option<PathBuf>,
 }
 
 impl SystemFiles {
-    /// Takes files named together: a project first, since it takes the plate's place, then
-    /// the models to stand on it.
+    /// Takes files to open with those still waiting: a project first, since it takes the
+    /// plate's place, then the models to stand on it.
     pub fn add(&mut self, files: Vec<PathBuf>) {
-        let (mut projects, models): (Vec<_>, Vec<_>) = files
-            .into_iter()
+        let (mut projects, models): (Vec<_>, Vec<_>) = (self.waiting.drain(..))
+            .chain(files)
             .partition(|path| has_extension(path, &PROJECTS));
         self.left_out += projects.len().saturating_sub(1);
         projects.truncate(1);
         self.waiting.extend(projects.into_iter().chain(models));
+        self.quiet_since = None;
+    }
+
+    /// Whether no more files are likely to come beside those waiting.
+    fn is_ready(&mut self) -> bool {
+        let since = self.quiet_since.get_or_insert_with(Instant::now);
+        since.elapsed() >= QUIET
+    }
+
+    /// Lets the files go that were to stand on a project the user kept their plate over.
+    fn settle_question(&mut self, open: Option<&Path>) {
+        if self
+            .asked_for
+            .take()
+            .is_some_and(|asked| open != Some(&asked))
+        {
+            self.waiting.clear();
+            self.left_out = 0;
+        }
     }
 }
 
 impl SlicerApp {
     /// Opens the files waiting, up to one that has to ask about unsaved work first.
-    pub(super) fn open_system_files(&mut self) {
-        while !crate::project::is_asking(&self.window()) {
-            let Some(path) = self.system_files.waiting.pop_front() else {
-                self.tell_of_projects_left_out();
-                return;
-            };
-            open_by_what_it_is(&mut self.window(), Handed::Path(path));
+    pub(super) fn open_system_files(&mut self, ctx: &egui::Context) {
+        if crate::project::is_asking(&self.window()) {
+            return;
         }
+        self.system_files
+            .settle_question(self.doc.project.path.as_deref());
+        if !self.system_files.waiting.is_empty() && !self.system_files.is_ready() {
+            ctx.request_repaint_after(QUIET);
+            return;
+        }
+        while let Some(path) = self.system_files.waiting.pop_front() {
+            open_by_what_it_is(&mut self.window(), Handed::Path(path.clone()));
+            if crate::project::is_asking(&self.window()) {
+                self.system_files.asked_for = Some(path);
+                return;
+            }
+        }
+        self.tell_of_projects_left_out();
     }
 
     fn tell_of_projects_left_out(&mut self) {

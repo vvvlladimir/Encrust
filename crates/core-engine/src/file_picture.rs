@@ -2,24 +2,19 @@
 //! carries, for every system's previews and the command line alike (ADR 0532).
 
 use std::fs::File;
-use std::io::{BufReader, Read};
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
-use core_format::{FormatError, OpenFile, ReadSeek, decode_colour};
+use core_format::{FormatError, OpenFile, ReadSeek, decode_colour, read_entry};
 use core_thumbnail::{RESIN, Rgb, Thumbnail};
 
 use crate::project;
-
-/// Extension of a project, without the dot.
-const PROJECT: &str = "encrust";
-/// Most bytes a project's picture may expand to; one is tens of kilobytes.
-const MOST_BYTES: u64 = 16 << 20;
 
 /// Extensions of the files with a picture, as a system is told of them. Not `.zip`, which some
 /// printers read: every other archive is one too.
 pub fn picture_extensions() -> impl Iterator<Item = &'static str> {
     let sliced = core_pipeline::SLICED_EXTENSIONS.into_iter();
-    [PROJECT]
+    [project::EXTENSION]
         .into_iter()
         .chain(sliced.filter(|&extension| extension != "zip"))
 }
@@ -37,16 +32,21 @@ pub enum FilePictureError {
     #[error("the file does not open")]
     Open(#[from] FormatError),
     #[error("the file carries no picture")]
-    None,
+    NoPicture,
 }
 
 /// The picture the file at `path` carries, its longest side at most `longest_px`.
 pub fn file_picture(path: &Path, longest_px: u32) -> Result<Thumbnail, FilePictureError> {
+    picture_of(path, opened(path)?, longest_px)
+}
+
+/// The file at `path`, open to be read from its start.
+pub(crate) fn opened(path: &Path) -> Result<BufReader<File>, FilePictureError> {
     let file = File::open(path).map_err(|source| FilePictureError::Read {
         path: path.to_owned(),
         source,
     })?;
-    picture_of(path, BufReader::new(file), longest_px)
+    Ok(BufReader::new(file))
 }
 
 /// [`file_picture`] of a file already open, `name` telling its container by the extension.
@@ -61,14 +61,14 @@ pub fn picture_of<S: ReadSeek>(
         let opened = core_pipeline::open(name, source)?;
         opened.facts().preview.clone()
     };
-    let picture = picture.ok_or(FilePictureError::None)?;
+    let picture = picture.ok_or(FilePictureError::NoPicture)?;
     Ok(within(&picture, longest_px))
 }
 
 /// Whether a file of this name is a project rather than a sliced file.
 pub fn is_project(name: &Path) -> bool {
     name.extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case(PROJECT))
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(project::EXTENSION))
 }
 
 /// The plate's picture in the resin's colour: a project keeps it as shade alone (ADR 0385).
@@ -88,12 +88,11 @@ fn of_project<S: ReadSeek>(source: S) -> Result<Option<Thumbnail>, FormatError> 
 /// The PNG a project keeps of its plate, grey and transparent around the models.
 pub(crate) fn project_png<S: ReadSeek>(source: S) -> Result<Option<Vec<u8>>, FormatError> {
     let mut zip = zip::ZipArchive::new(source).map_err(|_| FormatError::UnknownContainer)?;
-    let Ok(entry) = zip.by_name(project::PREVIEW) else {
-        return Ok(None);
-    };
-    let mut png = Vec::new();
-    entry.take(MOST_BYTES).read_to_end(&mut png)?;
-    Ok(Some(png))
+    match zip.by_name(project::PREVIEW) {
+        Ok(mut entry) => read_entry(&mut entry, project::PREVIEW).map(Some),
+        Err(zip::result::ZipError::FileNotFound) => Ok(None),
+        Err(error) => Err(error.into()),
+    }
 }
 
 /// A shade in the resin's colour; a pixel that has a colour of its own keeps it.
@@ -165,7 +164,21 @@ mod tests {
     fn a_project_saved_without_a_picture_says_so() {
         let file = a_project("manifest.json", b"{}");
         let picture = picture_of(Path::new("a.encrust"), file, 64);
-        assert!(matches!(picture, Err(FilePictureError::None)));
+        assert!(matches!(picture, Err(FilePictureError::NoPicture)));
+    }
+
+    #[test]
+    fn a_picture_the_archive_cannot_give_back_is_damage_and_not_a_missing_one() {
+        let mut bytes = a_project(project::PREVIEW, &png(4, 4, [255; 3])).into_inner();
+        // The compression method in the central directory, ten bytes past its signature.
+        let entry = (bytes.windows(4).position(|four| four == b"PK\x01\x02"))
+            .expect("the archive lists its entry");
+        bytes[entry + 10..entry + 12].copy_from_slice(&[0xEE, 0xEE]);
+        let picture = picture_of(Path::new("a.encrust"), Cursor::new(bytes), 64);
+        assert!(
+            matches!(picture, Err(FilePictureError::Open(_))),
+            "{picture:?}"
+        );
     }
 
     #[test]
@@ -183,41 +196,5 @@ mod tests {
         assert!(
             matches!(picture, Err(FilePictureError::Read { path: named, .. }) if named == path)
         );
-    }
-
-    /// What stands between every `before` and `after` in `text`, sorted.
-    fn listed<'a>(text: &'a str, before: &str, after: &str) -> Vec<&'a str> {
-        let mut found: Vec<_> = text
-            .split(before)
-            .skip(1)
-            .filter_map(|rest| Some(rest.split_once(after)?.0))
-            .collect();
-        found.sort_unstable();
-        found
-    }
-
-    #[test]
-    fn macos_and_linux_are_told_of_every_file_with_a_picture() {
-        let mut every: Vec<_> = picture_extensions().collect();
-        every.sort_unstable();
-
-        let mime = include_str!("../../../assets/linux/encrust.xml");
-        // The models' types are there to be opened by, and have no picture.
-        let types = mime.split("<mime-type type=\"").skip(1);
-        let mut pictured: Vec<_> = types
-            .filter(|described| !described.starts_with("model/"))
-            .flat_map(|described| listed(described, "<glob pattern=\"*.", "\"/>"))
-            .collect();
-        pictured.sort_unstable();
-        assert_eq!(pictured, every);
-
-        let plist = include_str!("../../../assets/macos/Info.plist");
-        let mut types = Vec::new();
-        for list in plist.split("<key>public.filename-extension</key>").skip(1) {
-            let (list, _) = list.split_once("</array>").expect("the list ends");
-            types.extend(listed(list, "<string>", "</string>"));
-        }
-        types.sort_unstable();
-        assert_eq!(types, every);
     }
 }

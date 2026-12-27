@@ -28,14 +28,15 @@ Every installed copy offers itself for `.stl`, `.obj`, `.3mf` and the sliced ext
 A copy started with files hands them to the open window over the window link of
 [ADR 0455](0455-a-chat-client-drives-the-command-line-over-mcp.md) as a line of
 schema 5, and ends; with no window it opens one with all of them. Files opened together stand on
-one plate, a project first. This replaces the second window and the dropped files of ADR 0445.
+one plate, a project first. Explorer starts a copy for each file of a selection, so the window
+waits until none has come for 300 ms and takes them as one. This replaces the second window and the dropped files of ADR 0445.
 
 ## Consequences
 
 A new sliced format is added to the lists of four files, and the test names the one forgotten.
 `encrust-explorer` depends on `core-mesh-io` for the models' extensions.
 
-The last window opened takes the files, and one project replaces another in it once unsaved work
+The last window opened of those still open takes the files, and one project replaces another in it once unsaved work
 is settled; two projects side by side need Encrust started twice from its icon. On Linux with no
 other program for a type, the desktop may take Encrust as its default.
 

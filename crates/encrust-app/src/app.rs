@@ -121,7 +121,6 @@ impl SlicerApp {
             app.link = crate::link::Link::for_window(&cc.egui_ctx);
             app.machine.agents = crate::agents::Agents::start(&cc.egui_ctx);
             app.system_files.add(files);
-            app.open_system_files();
         }
         #[cfg(target_arch = "wasm32")]
         debug_assert!(files.is_empty(), "a page is started with no files");
@@ -400,8 +399,6 @@ impl SlicerApp {
             self.open_dropped(file);
         }
         self.take_arrived_files();
-        #[cfg(not(target_arch = "wasm32"))]
-        self.open_system_files();
         for (path, parts) in self.doc.imports.take_opened() {
             self.machine.recent.note(&path, crate::updates::now_s());
             crate::recent::picture::keep(&self.machine.recent, &path, parts);
@@ -420,13 +417,22 @@ impl SlicerApp {
         self.poll_writes(ctx);
         self.machine.agents.poll();
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some(mut link) = self.link.take() {
-            let linked = link.poll(&mut self.window());
-            self.take_from_other_copies(link.take_opened(), ctx);
-            self.link = Some(link);
-            return working | linked;
-        }
+        let working = working | self.poll_link(ctx);
+        #[cfg(not(target_arch = "wasm32"))]
+        self.open_system_files(ctx);
         working
+    }
+
+    /// Takes what agents and other copies of the app sent, and answers whether a revision waits.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn poll_link(&mut self, ctx: &egui::Context) -> bool {
+        let Some(mut link) = self.link.take() else {
+            return false;
+        };
+        let waits = link.poll(&mut self.window());
+        self.take_from_other_copies(link.take_opened(), ctx);
+        self.link = Some(link);
+        waits
     }
 
     /// Ends the export and the project write that are done; a project written may let its plate go.

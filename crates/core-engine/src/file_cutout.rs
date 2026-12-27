@@ -1,13 +1,11 @@
 //! A file's picture cut down to what it shows, for an icon that puts it on a card of its own.
 
-use std::fs::File;
-use std::io::BufReader;
 use std::path::Path;
 
 use core_format::{OpenFile, decode_cutout};
 use core_thumbnail::Rgb;
 
-use crate::file_picture::{FilePictureError, is_project, project_png, tinted};
+use crate::file_picture::{FilePictureError, is_project, opened, project_png, tinted};
 
 /// Brightest channel of a sliced file's background, which makers fill black or nearly so, and
 /// the one from which a pixel is all model; between them it fades.
@@ -26,20 +24,16 @@ pub struct Cutout {
 /// The picture of the file at `path`, cropped to its models and transparent around them, a
 /// project's in the resin's colour.
 pub fn file_cutout(path: &Path) -> Result<Cutout, FilePictureError> {
-    let file = File::open(path).map_err(|source| FilePictureError::Read {
-        path: path.to_owned(),
-        source,
-    })?;
-    let source = BufReader::new(file);
+    let source = opened(path)?;
     if is_project(path) {
-        let png = project_png(source)?.ok_or(FilePictureError::None)?;
+        let png = project_png(source)?.ok_or(FilePictureError::NoPicture)?;
         let (picture, coverage) = decode_cutout(&png)?;
         let pixels: Vec<_> = picture.pixels().iter().copied().map(tinted).collect();
         return cropped(picture.width_px(), &pixels, &coverage);
     }
-    let opened = core_pipeline::open(path, source)?;
-    let picture = opened.facts().preview.as_ref();
-    let picture = picture.ok_or(FilePictureError::None)?;
+    let sliced = core_pipeline::open(path, source)?;
+    let picture = sliced.facts().preview.as_ref();
+    let picture = picture.ok_or(FilePictureError::NoPicture)?;
     let (pixels, coverage): (Vec<_>, Vec<_>) = picture.pixels().iter().copied().map(lifted).unzip();
     cropped(picture.width_px(), &pixels, &coverage)
 }
@@ -64,7 +58,7 @@ fn cropped(width_px: u32, pixels: &[Rgb], coverage: &[u8]) -> Result<Cutout, Fil
         (top, bottom) = (top.min(y), bottom.max(y + 1));
     }
     if left >= right {
-        return Err(FilePictureError::None);
+        return Err(FilePictureError::NoPicture);
     }
     let rgba = (top..bottom)
         .flat_map(|y| y * width + left..y * width + right)
@@ -106,7 +100,7 @@ mod tests {
     #[test]
     fn a_picture_showing_nothing_is_no_picture() {
         let cutout = cropped(4, &[[0; 3]; 12], &[0; 12]);
-        assert!(matches!(cutout, Err(FilePictureError::None)));
+        assert!(matches!(cutout, Err(FilePictureError::NoPicture)));
     }
 
     #[test]

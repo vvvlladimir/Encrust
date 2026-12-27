@@ -1,6 +1,5 @@
-//! What `encrust-mcp` or a second copy of the app and the open window say to each other, and where they keep it: the lines
-//! of the window link, the file each agent keeps and the folders under the user's cache
-//! (ADR 0455, `docs/design/window-link.md`).
+//! What the open window and `encrust-mcp`, or a second copy of the app, say to each other, and
+//! where they keep it (ADR 0455, `docs/design/window-link.md`).
 
 mod line;
 mod places;

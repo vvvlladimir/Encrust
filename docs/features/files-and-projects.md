@@ -99,7 +99,8 @@ body (they are separate bodies that touch); keep in an STL which triangles were 
   but a `.zip`. It takes only `.encrust` for its own; the others keep the program that opens them
   until you choose Encrust.
 - The files open in the window already open, several at once too. Of several projects one is
-  opened, since a window holds one at a time; unsaved work is asked about first.
+  opened, since a window holds one at a time; unsaved work is asked about first, and if you keep
+  working, nothing of what you opened with the project is added.
 - `encrust thumbnail` writes the same picture to a PNG.
 
 **You cannot:** see a picture for a file that carries none, or for a `.zip`; get these icons from

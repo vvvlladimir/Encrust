@@ -1,6 +1,5 @@
-//! What Finder shows projects and sliced files by. One binary is the executable of two app
-//! extensions, thumbnails and the space bar's preview, since each may serve one alone; the
-//! extension's `Info.plist` names the class. See `docs/design/file-previews.md`.
+//! What Finder shows projects and sliced files by: one binary, the executable of two app
+//! extensions, thumbnails and the space bar's preview (`docs/design/file-previews.md`).
 
 #[cfg(target_os = "macos")]
 mod card;

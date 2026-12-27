@@ -18,7 +18,7 @@ pub struct Picture {
 
 /// The picture of the file at `url`, its longest side at most `longest_px`.
 pub fn of(url: &NSURL, longest_px: u32) -> Result<Picture, FilePictureError> {
-    let path = url.to_file_path().ok_or(FilePictureError::None)?;
+    let path = url.to_file_path().ok_or(FilePictureError::NoPicture)?;
     let picture = file_picture(&path, longest_px)?;
     Ok(Picture {
         png: encode_colour(&picture)?,

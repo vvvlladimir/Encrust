@@ -160,12 +160,16 @@ installer-icon = "../../assets/icon/encrust.ico"
 # Per user, so the window's own update can replace the binary without asking for elevation.
 installer-mode = "currentUser"
 # Explorer's thumbnails (ADR 0532). Explorer may hold the old library open, which can be moved
-# but not overwritten; `Sysnative` is the 64-bit `regsvr32` as this 32-bit installer sees it.
+# but not overwritten, and only within its own drive; `Sysnative` is the 64-bit `regsvr32` as this 32-bit installer sees it.
 preinstall-section = '''
 !macro MovePreviewsAway
   System::Call "kernel32::GetTickCount()i.r0"
   Rename "$INSTDIR\encrust_explorer.dll" "$TEMP\encrust_explorer-$0.old"
+  ; To another drive Windows copies a library in use, reports success and leaves it here.
+  IfFileExists "$INSTDIR\encrust_explorer.dll" 0 +2
+    Rename "$INSTDIR\encrust_explorer.dll" "$INSTDIR\encrust_explorer-$0.old"
   Delete "$TEMP\encrust_explorer-*.old"
+  Delete "$INSTDIR\encrust_explorer-*.old"
 !macroend
 
 Section "-Previews"

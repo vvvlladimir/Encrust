@@ -56,7 +56,7 @@ fn card_of(path: &Path) -> Option<Card> {
     let is_project = is_project(path);
     let picture = match file_cutout(path) {
         Ok(cutout) => Some(card::image(&cutout)?),
-        Err(FilePictureError::None) if is_project => None,
+        Err(FilePictureError::NoPicture) if is_project => None,
         Err(_) => return None,
     };
     Some(Card {
