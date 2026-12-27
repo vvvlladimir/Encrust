@@ -574,5 +574,7 @@ jobs:
           jq -n --arg version "$version" --rawfile notes notes.md --argjson platforms "$platforms" \
             '{version: $version, published: (now | todate), notes: $notes, platforms: $platforms}' \
             > dist/latest.json
-          gh release upload "$TAG" dist/*.minisig dist/latest.json --clobber \
+          # The feed carries the archives' signatures; only a `.mcpb`, outside it, needs a file.
+          shopt -s nullglob
+          gh release upload "$TAG" dist/*.mcpb.minisig dist/latest.json --clobber \
             --repo "$GITHUB_REPOSITORY"

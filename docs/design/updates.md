@@ -34,7 +34,8 @@ The window reads `<repository>/releases/latest/download/latest.json`, `<reposito
 `[workspace.package] repository`. GitHub answers that path only for the newest published
 release, so a draft is never offered. A platform key is the archive name between `encrust-`
 and the extension; a platform the feed has no key for still hears about the release and is
-sent to the release page.
+sent to the release page. The signatures are in the feed alone; only a `.mcpb`, which the feed
+does not name, has a `.minisig` file beside it.
 
 `published` (UTC) and each `size` (bytes) are what the update sheet shows (ADR 0388); a feed without
 them still offers, and a time the window cannot read is left out. The job writes the time it
