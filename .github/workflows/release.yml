@@ -195,6 +195,13 @@ jobs:
           cargo build --release --locked --target ${{ matrix.target }}
           -p encrust-app -p encrust-cli
 
+      # The linker signs for Apple silicon alone, and the packager signs the window before the
+      # CLI beside it, which the window's own signature must already find signed.
+      - name: Sign the loose binaries
+        if: matrix.platform == 'macos'
+        working-directory: target/${{ matrix.target }}/release
+        run: codesign --force --sign - encrust-gui encrust
+
       # The profiles are compiled into printer-profiles, so the archive needs no asset directory.
       # The licences it does need: handing somebody the binary is what obliges us to pass on both
       # ours and those of the libraries compiled into it (ADR 0214).
