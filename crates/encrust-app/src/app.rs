@@ -536,6 +536,7 @@ impl eframe::App for SlicerApp {
         }
         #[cfg(not(target_arch = "wasm32"))]
         crate::dialogs::hold_back(&mut raw_input.events);
+        crate::window_edges::take_press(ctx, raw_input);
         crate::touch::hands::learn(&raw_input.events, ctx.text_edit_focused());
         self.keys.extend(shortcuts::take(ctx, raw_input));
         let now_s = (raw_input.time).unwrap_or_else(|| ctx.input(|input| input.time));
@@ -599,6 +600,7 @@ impl eframe::App for SlicerApp {
         self.finish_frame(ui.ctx());
         #[cfg(target_os = "macos")]
         crate::app_menu::follow(ui.ctx(), &self.window());
+        crate::window_edges::show_cursor(ui.ctx());
         self.view.ui_ms = started.elapsed().as_secs_f32() * 1000.0;
     }
 
