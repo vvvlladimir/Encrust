@@ -20,7 +20,7 @@ use crate::apply::{Applied, Report};
 use crate::document::Document;
 use crate::error::ApplyError;
 use crate::placement::{Footing, degrees_of, euler_degrees, stood_turned};
-use crate::supports::{orient_plan_of, stand_at};
+use crate::supports::{orient_plan_of, stand_over_raft};
 
 /// The pieces a search's share is counted in, so a bar moves in steps of a thousandth.
 const SHARE_PIECES: usize = 1000;
@@ -379,7 +379,7 @@ pub(crate) fn apply_orient(
     };
     let at = (footing, choice.oriented.on_plate);
     let transform = stood_turned(state.transform, &meshes.source, rotation, at);
-    stand_at(document, id, transform, cancel)?;
+    stand_over_raft(document, id, transform, cancel)?;
     Ok(Applied {
         removed: Vec::new(),
         added: Vec::new(),

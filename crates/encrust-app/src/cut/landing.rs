@@ -40,7 +40,7 @@ impl Running {
         let mended = pieces.iter().filter(|piece| piece.mended).count();
         for piece in pieces {
             let piece_name = self.taken.name.then(piece.role.step());
-            place_piece(scene, self.taken.plate, piece_name, piece);
+            place_piece(scene, &self.taken, piece_name, piece);
         }
         if open_loops > 0 {
             let said = tr!("cut-done-open", name = name, open = open_loops);
@@ -103,7 +103,7 @@ pub(super) fn land_parts(scene: &mut Scene, taken: &Taken, outcome: SplitOutcome
         let step = (count > 1).then_some(PieceRole::Part(index + 1));
         (taken.name.then(step), part)
     });
-    notes.extend(mending(place_all(scene, taken.plate, named)));
+    notes.extend(mending(place_all(scene, taken, named)));
     let said = match count {
         0 | 1 => tr!("cut-cleaned", name = name.clone()),
         count => tr!("cut-split-done", name = name.clone(), count = count),
@@ -120,7 +120,7 @@ fn land_parted_off(scene: &mut Scene, taken: &Taken, parted: PartedOff) -> Statu
         .into_iter()
         .enumerate()
         .map(|(index, side)| (taken.name.then(Some(PieceRole::Part(index + 1))), side));
-    let mended = place_all(scene, taken.plate, sides);
+    let mended = place_all(scene, taken, sides);
     let said = tr!("cut-parted-off", name = taken.name.title());
     Status::noted(said, mending(mended).into_iter().collect())
 }

@@ -7,12 +7,13 @@ use core_engine::project::{
     ObjectSupportState, PlugsLaid, Project, Summary, SupportState, assign_ids,
 };
 use core_engine::{Model, object_model, plate_models};
-use core_geometry::{Mesh, Orientation, Region, Scalar, Transform, diagnose};
+use core_geometry::{Mesh, Orientation, Region, Scalar, Transform, diagnose, placed_aabb};
 
 use core_supports::{SupportPoint, SupportTree};
 use core_volume::{Blocker, Channel, DrainHole};
 
 use crate::piece::{Piece, Role};
+use crate::placement::lowering_mm;
 
 /// A model as imported and placed: its name, its mesh and what import found in it.
 #[derive(Debug)]
@@ -144,9 +145,26 @@ impl Document {
         self.project.manifest.active_plate
     }
 
-    /// Puts `pieces` where object `id` stood, on its plate, each a new object named after
-    /// it. Answers their ids; nothing changes when `id` is not on the plate.
+    /// Puts `pieces` where object `id` stood, on its plate and off its raft, each a new object
+    /// named after it. Answers their ids; nothing changes when `id` is not on the plate.
     pub(crate) fn replace(&mut self, id: ObjectId, pieces: Vec<Piece>) -> Vec<(ObjectId, Role)> {
+        // The object's own way down, for all alike: each by its own box, pieces would part.
+        let down_mm = (self.object(id))
+            .and_then(|(state, meshes)| {
+                let bounds = placed_aabb(&meshes.source, state.transform)?;
+                Some(lowering_mm(&bounds, state.supports.raft_lift_mm))
+            })
+            .unwrap_or_default();
+        let pieces = pieces.into_iter().map(|piece| piece.off_raft(down_mm));
+        self.put_in_place(id, pieces.collect())
+    }
+
+    /// [`Self::replace`], each piece standing where its own transform says.
+    pub(crate) fn put_in_place(
+        &mut self,
+        id: ObjectId,
+        pieces: Vec<Piece>,
+    ) -> Vec<(ObjectId, Role)> {
         let Some(index) = self.index_of(id) else {
             return Vec::new();
         };

@@ -131,6 +131,7 @@ pub struct Taken {
     pub plate: u32,
     pub(super) mesh: Arc<Mesh>,
     pub(super) transform: Transform,
+    off_raft_mm: f32,
 }
 
 impl Taken {
@@ -141,7 +142,13 @@ impl Taken {
             plate: object.plate,
             mesh: Arc::clone(&object.mesh),
             transform: object.transform,
+            off_raft_mm: object.down_mm(object.supports.raft_lift_mm()),
         }
+    }
+
+    /// How far everything made of it comes down off its raft, mm.
+    pub fn off_raft_mm(&self) -> f32 {
+        self.off_raft_mm
     }
 
     /// Whether the model is still on the plate as it was taken. A new project reuses ids,
@@ -315,6 +322,19 @@ impl SceneObject {
             self.transform.translation += core_document::lift_by(&bounds, raft_mm, lift_mm);
         }
         self.lift_mm = (lift_mm > 0.0).then_some(lift_mm);
+    }
+
+    /// Lets the model down as its raft lifts it `by_mm` less, never under the plate; up where
+    /// `by_mm` is negative.
+    pub fn lower(&mut self, by_mm: f32) {
+        self.transform.translation.z -= self.down_mm(by_mm);
+    }
+
+    fn down_mm(&self, by_mm: f32) -> f32 {
+        if by_mm == 0.0 {
+            return 0.0;
+        }
+        (self.world_bounds()).map_or(0.0, |bounds| core_document::lowering_mm(&bounds, by_mm))
     }
 
     /// Moves the model straight down, or up, until its lowest point touches the plate.

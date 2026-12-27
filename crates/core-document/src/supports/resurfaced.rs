@@ -7,6 +7,7 @@ use printer_profiles::SupportProfile;
 
 use super::groups::table_of;
 use crate::document::Document;
+use crate::placement::lowered;
 
 /// The supports of a model carried onto its mended surface, and what the model takes with them.
 pub struct Carried {
@@ -115,13 +116,10 @@ fn made_on_still(had: &ObjectSupportState, supports: &ModelSupports) -> Option<S
     })
 }
 
-/// Lets object `id` down by `by_mm`.
+/// Lets object `id` down off its raft by `by_mm`, never under the plate.
 fn lower(document: &mut Document, id: ObjectId, by_mm: Scalar) {
-    if by_mm == 0.0 {
-        return;
-    }
-    if let Some(mut transform) = document.object(id).map(|(state, _)| state.transform) {
-        transform.translation.z -= by_mm;
+    if let Some((state, meshes)) = document.object(id) {
+        let transform = lowered(state.transform, &meshes.source, by_mm);
         document.set_transform(id, transform);
     }
 }

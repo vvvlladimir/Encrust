@@ -22,7 +22,7 @@ pub(super) fn land(scene: &mut Scene, taken: &Taken, outcome: PartsOutcome) -> S
     }
     for piece in pieces {
         let piece_name = taken.name.then(piece.role.step());
-        place_piece(scene, taken.plate, piece_name, piece);
+        place_piece(scene, taken, piece_name, piece);
     }
     let Report::Parts {
         parts,

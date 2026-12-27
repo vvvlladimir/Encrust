@@ -180,8 +180,9 @@ Part of [what Encrust can do](../features.md).
   the cavity of every model it unites or intersects. A subtraction keeps the cavity of the
   model picked first, and the others cut by their outer surface. Where the models overlap,
   one model's wall stays inside the other's cavity. Each chamber this leaves needs its own
-  drain hole. The result stands on the plate the models were taken from. Cmd click picks a
-  model in Text mode without writing.
+  drain hole. The result lands on the plate the models were taken from, at the height they
+  stood, less the raft's thickness where one lifted them; the command line and a chat client
+  do the same. Cmd click picks a model in Text mode without writing.
 - A press, a stamp, a combination, a cut or a split runs off the drawing thread and can be
   cancelled from its notice at the foot of the view; a cancelled press stops inside the
   model it is on rather than finishing unseen. If the model is moved, resized, replaced or

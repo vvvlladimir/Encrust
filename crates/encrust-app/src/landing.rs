@@ -34,16 +34,22 @@ pub(crate) fn place(
 ) -> (ObjectId, bool) {
     let piece = Piece::sound(Role::Kept, mesh);
     let mended = piece.mended;
-    (place_piece(scene, plate, name, piece), mended)
+    (insert(scene, plate, name, piece), mended)
 }
 
-/// Puts a piece an edit made on `plate`, standing where the edit left it.
+/// Puts a piece an edit made of `taken` on its plate, standing where the edit left it but off
+/// the raft `taken` stood on, as the document's own edits do.
 pub(crate) fn place_piece(
     scene: &mut Scene,
-    plate: u32,
+    taken: &Taken,
     name: ModelName,
     piece: Piece,
 ) -> ObjectId {
+    let piece = piece.off_raft(taken.off_raft_mm());
+    insert(scene, taken.plate, name, piece)
+}
+
+fn insert(scene: &mut Scene, plate: u32, name: ModelName, piece: Piece) -> ObjectId {
     let id = scene.insert(Imported::new(
         name,
         Arc::new(piece.mesh),
@@ -54,15 +60,21 @@ pub(crate) fn place_piece(
     id
 }
 
-/// Puts each named mesh on `plate` with [`place`], and answers how many had to be mended.
+/// Puts each named mesh made of `taken` on its plate with [`place_piece`], mended as [`place`]
+/// mends it, and answers how many had to be.
 pub(crate) fn place_all(
     scene: &mut Scene,
-    plate: u32,
+    taken: &Taken,
     pieces: impl IntoIterator<Item = (ModelName, Mesh)>,
 ) -> usize {
     pieces
         .into_iter()
-        .map(|(name, mesh)| usize::from(place(scene, plate, name, mesh).1))
+        .map(|(name, mesh)| {
+            let piece = Piece::sound(Role::Kept, mesh);
+            let mended = piece.mended;
+            place_piece(scene, taken, name, piece);
+            usize::from(mended)
+        })
         .sum()
 }
 
@@ -71,12 +83,13 @@ pub(crate) fn mending(pieces: usize) -> Option<String> {
     (pieces > 0).then(|| tr!("cut-mended", count = pieces))
 }
 
-/// Puts `made` on the first of `taken`'s plate in place of them all, standing on it, unless
-/// one has changed or been hollowed since the job took it with `took`. Answers its notes.
+/// Puts `made`, let down `off_raft_mm`, on the first of `taken`'s plate in place of them all,
+/// unless one has changed or been hollowed since the job took it with `took`. Answers its notes.
 pub(crate) fn land_remade(
     scene: &mut Scene,
     (taken, took): (&[Taken], &[ModelHollow]),
     made: Made,
+    off_raft_mm: f32,
 ) -> Result<Vec<String>, String> {
     let [first, ..] = taken else {
         return Ok(Vec::new());
@@ -95,12 +108,11 @@ pub(crate) fn land_remade(
         .into_iter()
         .collect();
     notes.extend(cavity_note(made.hollowed.through));
-    let id = place_piece(scene, first.plate, first.name.clone(), made.piece);
+    let piece = made.piece.off_raft(off_raft_mm);
+    let id = insert(scene, first.plate, first.name.clone(), piece);
     if let Some(object) = scene.get_mut(id) {
         object.hollow = made.hollowed.hollow;
         object.own.hollow = own;
-        // What it replaced may have stood on supports, which do not come with it.
-        object.stand_on_plate();
     }
     Ok(notes)
 }

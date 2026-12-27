@@ -163,11 +163,15 @@ fn a_combination_lands_on_the_plate_it_was_taken_from_while_another_is_open() {
     );
 }
 
-#[test]
-fn a_combination_of_lifted_models_stands_on_the_plate() {
+/// The lowest point of the union of two cubes, `low` and `high` mm up on rafts lifting them so.
+fn united_lowest_mm(low: (f32, f32), high: (f32, f32)) -> f32 {
     let mut scene = Scene::default();
-    let first = cube_at(&mut scene, "first", Vec3::new(0.0, 0.0, 5.0));
-    let second = cube_at(&mut scene, "second", Vec3::new(10.0, 10.0, 5.0));
+    let first = cube_at(&mut scene, "first", Vec3::new(0.0, 0.0, high.0));
+    let second = cube_at(&mut scene, "second", Vec3::new(10.0, 10.0, low.0));
+    for (id, raft_mm) in [(first, high.1), (second, low.1)] {
+        let object = scene.get_mut(id).expect("a cube");
+        object.supports.set_raft_lift_mm(raft_mm);
+    }
     scene.select_many(&[first, second]);
     let status = run(&mut BooleanTool::default(), &mut scene);
     assert!(matches!(status, Status::Info(_)), "{status:?}");
@@ -175,9 +179,28 @@ fn a_combination_of_lifted_models_stands_on_the_plate() {
         panic!("one model is left on the plate");
     };
     let bounds = combined.world_bounds().expect("the union has faces");
+    bounds.mins.z
+}
+
+#[test]
+fn a_combination_of_lifted_models_keeps_their_height() {
+    let lowest = united_lowest_mm((5.0, 0.0), (5.0, 0.0));
     assert!(
-        bounds.mins.z.abs() < 1e-4,
-        "both cubes stood 5 mm up, as supports lift them; got {}",
-        bounds.mins.z
+        (lowest - 5.0).abs() < 1e-4,
+        "both cubes stood 5 mm up, so their union does; got {lowest}"
+    );
+}
+
+#[test]
+fn a_combination_comes_down_off_the_raft_of_its_lowest_model() {
+    let off = united_lowest_mm((7.0, 2.0), (9.0, 0.0));
+    assert!(
+        (off - 5.0).abs() < 1e-4,
+        "the lowest stood at 7 mm, 2 of them its raft's; got {off}"
+    );
+    let kept = united_lowest_mm((4.0, 0.0), (7.0, 2.0));
+    assert!(
+        (kept - 4.0).abs() < 1e-4,
+        "the lowest stood at 4 mm on no raft; got {kept}"
     );
 }

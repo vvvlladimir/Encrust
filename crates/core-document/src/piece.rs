@@ -1,8 +1,10 @@
 use core_engine::project::PieceRole;
 use core_geometry::{
-    MendMethod, MendSettings, Mesh, MeshDiagnostics, Quat, Transform, Vec3, center_of_mass,
+    MendMethod, MendSettings, Mesh, MeshDiagnostics, Quat, Scalar, Transform, Vec3, center_of_mass,
     diagnose, drop_to_plate, mend, transform_mesh,
 };
+
+use crate::placement::lowered;
 
 /// A mesh an edit made, in plate coordinates, to stand on the plate as a new object.
 #[derive(Debug, Clone)]
@@ -77,6 +79,14 @@ impl Piece {
             transform.translation += drop_to_plate(&bounds);
         }
         self.transform = transform;
+        self
+    }
+
+    /// Let down by the `raft_lift_mm` its model stood up for, having no supports, but never
+    /// under the plate: one laid flat or joined to another may stand lower already.
+    #[must_use]
+    pub fn off_raft(mut self, raft_lift_mm: Scalar) -> Self {
+        self.transform = lowered(self.transform, &self.mesh, raft_lift_mm);
         self
     }
 }

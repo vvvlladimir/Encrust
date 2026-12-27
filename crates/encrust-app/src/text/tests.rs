@@ -156,3 +156,30 @@ fn text_on_a_hollow_model_keeps_its_cavity_and_its_own_wall() {
         "the notice says the cavity was kept"
     );
 }
+
+#[test]
+fn text_on_a_lifted_model_keeps_its_height_and_comes_off_its_raft() {
+    let (mut scene, id, mut hit) = cube();
+    let object = scene.get_mut(id).expect("the cube");
+    object.transform.translation.z = 7.0;
+    object.supports.set_raft_lift_mm(2.0);
+    hit.point.z += 7.0;
+    let mut tool = TextTool::default();
+
+    tool.stamp(&scene, id, &hit)
+        .expect("the text stands on the cube");
+    let mut status = Status::default();
+    while tool.poll(&mut scene, &mut status) && tool.is_busy() {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+
+    assert!(matches!(status, Status::Info(_)), "{status:?}");
+    let [object] = scene.objects() else {
+        panic!("the cube is replaced by one model");
+    };
+    let lowest = object.world_bounds().expect("the cube has faces").mins.z;
+    assert!(
+        (lowest - 5.0).abs() < 1e-4,
+        "5 mm of lift is kept and the raft's 2 mm go; got {lowest}"
+    );
+}

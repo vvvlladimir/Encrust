@@ -362,5 +362,6 @@ fn a_half_that_comes_off_the_cut_sound_is_left_alone() {
 }
 
 mod fitting;
+mod off_raft;
 mod splitting;
 mod through;

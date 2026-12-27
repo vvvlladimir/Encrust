@@ -330,8 +330,10 @@ impl ReliefTool {
             }
             // The relief was pressed at printed size, so the scale and the stretch are in
             // the mesh now and must not be applied twice.
+            let raft_mm = object.supports.raft_lift_mm();
             object.reshape(model.shaped);
             object.transform = object.transform.without_size();
+            object.lower(raft_mm);
             object.hollow = model.hollowed.hollow;
             self.reshelled |= model.hollowed.through.is_some();
             notes.extend(landing::cavity_note(model.hollowed.through));

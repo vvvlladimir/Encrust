@@ -15,6 +15,8 @@ pub struct BooleanRequest {
     pub taken: Vec<Taken>,
     pub placed: Vec<Mesh>,
     pub hollows: Vec<(ModelHollow, Transform)>,
+    /// How far what is made comes down off the raft, mm.
+    pub off_raft_mm: f32,
     pub op: Boolean,
     pub method: Method,
 }
@@ -44,6 +46,7 @@ pub struct BooleanJob {
     worker: Worker<BooleanOutcome>,
     taken: Vec<Taken>,
     took: Vec<ModelHollow>,
+    off_raft_mm: f32,
 }
 
 impl BooleanJob {
@@ -53,6 +56,7 @@ impl BooleanJob {
             taken,
             placed,
             hollows,
+            off_raft_mm,
             op,
             method,
         } = request;
@@ -71,7 +75,13 @@ impl BooleanJob {
             worker,
             taken,
             took,
+            off_raft_mm,
         }
+    }
+
+    /// How far what is made comes down off the raft, mm.
+    pub fn off_raft_mm(&self) -> f32 {
+        self.off_raft_mm
     }
 
     /// Returns the outcome on the frame the run ends, and `None` while it is going.
