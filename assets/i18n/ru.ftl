@@ -2480,6 +2480,7 @@ update-dev-build = Сборка для разработки обновляетс
 update-no-exe = Не удалось определить расположение запущенной программы.
 update-by-store = Эта копия обновляется через Microsoft Store.
 update-by-package = Эта копия обновляется скачиванием нового пакета.
+update-move-app = Чтобы обновить Encrust, переместите его в папку «Программы» и откройте оттуда.
 
 ## panels/settings/updates.rs
 

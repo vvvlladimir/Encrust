@@ -124,3 +124,39 @@ fn the_version_is_the_one_the_info_plist_states() {
     assert_eq!(version(&bundle), Version::parse("0.2.0").ok());
     assert_eq!(version(Path::new("/nonexistent/Encrust.app")), None);
 }
+
+#[cfg(target_os = "macos")]
+fn hdiutil(args: &[&str], path: &Path) {
+    let done = Command::new("/usr/bin/hdiutil")
+        .args(args)
+        .arg(path)
+        .status();
+    assert!(done.is_ok_and(|status| status.success()), "{args:?}");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_bundle_opened_from_a_disk_image_is_on_a_read_only_volume() {
+    let bundle = installed("volume", &[(APP, "window")]);
+    let folder = bundle.parent().expect("it lies in a folder");
+    let (image, mount) = (folder.join("Mine.dmg"), folder.join("mount"));
+    let at = mount.to_str().expect("a plain path");
+
+    let made = image.to_str().expect("a plain path");
+    hdiutil(&["makehybrid", "-quiet", "-hfs", "-o", made], &bundle);
+    let attach = [
+        "attach",
+        "-quiet",
+        "-nobrowse",
+        "-readonly",
+        "-mountpoint",
+        at,
+    ];
+    hdiutil(&attach, &image);
+    let mounted = is_read_only(&mount);
+    hdiutil(&["detach", "-quiet", "-force"], &mount);
+
+    assert!(mounted);
+    assert!(!is_read_only(&bundle));
+    let _ = fs::remove_dir_all(folder);
+}

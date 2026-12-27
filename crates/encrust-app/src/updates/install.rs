@@ -110,6 +110,9 @@ pub fn current_exe() -> Result<PathBuf, String> {
     if packaged(&exe) {
         return Err(tr!("update-by-package"));
     }
+    if in_read_only_bundle() {
+        return Err(tr!("update-move-app"));
+    }
     Ok(exe)
 }
 
@@ -119,6 +122,19 @@ pub fn from_store() -> bool {
         cfg!(windows) && std::env::current_exe().is_ok_and(|exe| in_store_package(&exe))
     });
     *STORE
+}
+
+/// Whether this window's bundle has to be moved before it can be replaced; asked of the system
+/// once, as the window asks every frame.
+fn in_read_only_bundle() -> bool {
+    static READ_ONLY: LazyLock<bool> = LazyLock::new(|| {
+        let bundle = std::env::current_exe()
+            .ok()
+            .as_deref()
+            .and_then(bundle::around);
+        bundle.is_some_and(|bundle| bundle::is_read_only(&bundle))
+    });
+    *READ_ONLY
 }
 
 /// Windows installs every MSIX package under a `WindowsApps` directory, on whichever drive.

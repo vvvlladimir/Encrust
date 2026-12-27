@@ -60,7 +60,8 @@ Part of [what Encrust can do](../features.md).
   version, and its button opens Encrust in the Store app to update. On macOS, and where
   the Windows installer put it, an update brings the whole app, the file types it opens
   included; a copy an earlier version updated in part is offered the version it runs once more,
-  to complete it. On Windows the installer finishes the update as Encrust closes, and asks for
+  to complete it. Opened from the `.dmg` or straight from Downloads on macOS, Encrust asks to be
+  moved to Applications before it updates. On Windows the installer finishes the update as Encrust closes, and asks for
   any other Encrust window to be closed first. On Linux an `.AppImage` is replaced by the new one
   where it lies, and a `.deb` is installed over the old one once you enter your password.
 - **Find a setting** at the top of Settings narrows its pages as you type (`⌘F`).

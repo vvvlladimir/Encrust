@@ -47,6 +47,30 @@ pub fn version(_: &Path) -> Option<Version> {
     None
 }
 
+/// Whether `bundle` lies where nothing can be written: a disk image, or the read-only place macOS
+/// runs a downloaded app from until it is moved. A volume that does not answer counts as writable.
+#[cfg(target_os = "macos")]
+pub fn is_read_only(bundle: &Path) -> bool {
+    use objc2_foundation::{NSNumber, NSString, NSURL, NSURLVolumeIsReadOnlyKey};
+
+    let Some(path) = bundle.to_str() else {
+        return false;
+    };
+    let url = NSURL::fileURLWithPath(&NSString::from_str(path));
+    let mut answer = None;
+    // SAFETY: the key is a constant of Foundation, and the answer's type is checked below.
+    let asked = unsafe { url.getResourceValue_forKey_error(&mut answer, NSURLVolumeIsReadOnlyKey) };
+    asked.is_ok()
+        && answer
+            .and_then(|value| value.downcast::<NSNumber>().ok())
+            .is_some_and(|value| value.as_bool())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn is_read_only(_: &Path) -> bool {
+    false
+}
+
 /// Puts the contents of the bundle packed in `archive` in place of those of `bundle`.
 pub fn replace(bundle: &Path, archive: &[u8]) -> Result<(), UpdateError> {
     let staging = bundle.join(STAGING);

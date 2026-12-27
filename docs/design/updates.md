@@ -101,6 +101,10 @@ system's version is the one in `Info.plist`. A copy let through by hand keeps it
 `com.apple.quarantine` mark, so the swap clears it: the system would judge the new contents afresh.
 "Restart" opens the bundle with `open -n`, on which the system reads the new `Info.plist`.
 
+A bundle on a read-only volume cannot be replaced: one opened from the `.dmg`, or a downloaded one
+that macOS runs from a read-only place of its own until it is moved. Its offer stands with the
+install button off and asks to move Encrust to Applications.
+
 ### The Windows installer
 
 A window with `uninstall.exe` beside it was installed by `-setup.exe` and takes the next one

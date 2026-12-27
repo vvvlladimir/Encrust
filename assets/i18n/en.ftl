@@ -2472,6 +2472,8 @@ update-dev-build = A development build is updated by building it.
 update-no-exe = The running program cannot be located.
 update-by-store = This copy is updated by the Microsoft Store.
 update-by-package = This copy is updated by downloading the new package.
+# macOS: the app was opened from a disk image or from Downloads, where it cannot be replaced.
+update-move-app = To update Encrust, move it to the Applications folder and open it from there.
 
 ## panels/settings/updates.rs
 

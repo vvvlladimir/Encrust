@@ -134,7 +134,7 @@ Closing the sheet drops the crash it was opened on.
 0.15.0* over *0.14.2 → 0.15.0*) with Release page ↗ at the
 right; the changes scrolling, a `tag_label` over each group (New in `ok`, Better in the
 accent, Fixed plain) and a `bullet` per change; the foot Skip this version left, Later and
-Download and install right. Downloading, the foot turns to *Downloading · 12.4 of 38 MB*
+Download and install right, why it is off on a line above them. Downloading, the foot turns to *Downloading · 12.4 of 38 MB*
 and *about 6 s left* over the bar, the three `steps` (Download, Check the signature,
 Install) and Cancel while it downloads; closing the sheet keeps it going, the pill in the
 top bar showing the percent. A release found is said once a version by a notice at the
