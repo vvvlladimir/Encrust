@@ -5,6 +5,7 @@ mod bundle;
 mod dev;
 pub(crate) mod feed;
 mod install;
+mod package;
 mod progress;
 mod setup;
 #[cfg(windows)]
@@ -74,7 +75,13 @@ pub enum UpdateError {
         #[source]
         source: std::io::Error,
     },
-    /// The user stopped the download.
+    /// The package manager would not take the new package; the last thing it said.
+    #[error("{}", tr!("update-error-package", said = .0.clone()))]
+    Package(String),
+    /// Nothing on this system asked for the password the package manager needs.
+    #[error("{}", tr!("update-error-password"))]
+    Password,
+    /// The user stopped the download, or put the question for the password away.
     #[error("{}", tr!("update-error-cancelled"))]
     Cancelled,
     #[cfg(windows)]

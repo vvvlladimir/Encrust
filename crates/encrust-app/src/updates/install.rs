@@ -9,7 +9,7 @@ use std::time::Duration;
 use super::feed::{self, Download, FEED_URL, Offer, Version};
 use super::progress::{Progress, Step};
 use super::whole::Whole;
-use super::{UpdateError, bundle, dev, setup, verify};
+use super::{UpdateError, bundle, dev, package, setup, verify};
 use crate::i18n::tr;
 
 /// The feed is a few kilobytes; anything near this is not the feed.
@@ -78,6 +78,7 @@ pub fn install(
         Some(Whole::Bundle(bundle)) => bundle::replace(&bundle, &archive)?,
         Some(Whole::Setup(_)) => return setup::keep(&archive).map(Some),
         Some(Whole::AppImage(file)) => replace(&file, &archive)?,
+        Some(Whole::Package) => package::install(&archive)?,
         None => swap(exe, &unpack(&archive, &download.archive)?)?,
     }
     Ok(None)
@@ -126,9 +127,10 @@ fn in_store_package(exe: &Path) -> bool {
         .any(|part| part.as_os_str().eq_ignore_ascii_case("WindowsApps"))
 }
 
-/// What a `.deb` put under `/usr` is the package manager's to replace.
+/// What lies under `/usr` is the package manager's to replace, and only the `.deb`'s can be
+/// asked to from here.
 fn packaged(exe: &Path) -> bool {
-    cfg!(target_os = "linux") && exe.starts_with("/usr")
+    cfg!(target_os = "linux") && exe.starts_with("/usr") && !package::around(exe)
 }
 
 /// Removes what a swap on Windows had to leave behind, the old binary it could not delete

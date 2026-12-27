@@ -514,14 +514,14 @@ pub mod tests {
             serde_json::json!({ "url": url, "signature": "sig" })
         };
         let loose = build("encrust-linux-x86_64.tar.gz");
-        let own = build("Encrust-linux-x86_64.AppImage");
+        let own = build("encrust-linux-x86_64.AppImage");
         let none = offered(serde_json::json!({ "linux-x86_64": loose }));
         assert_eq!(none, None, "its mount takes no loose binaries");
         let found = offered(serde_json::json!({
             "linux-x86_64": loose,
             "linux-x86_64-appimage": own,
         }));
-        assert_eq!(found.as_deref(), Some("Encrust-linux-x86_64.AppImage"));
+        assert_eq!(found.as_deref(), Some("encrust-linux-x86_64.AppImage"));
     }
 
     #[test]

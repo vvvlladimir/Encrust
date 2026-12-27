@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use super::feed::Version;
-use super::{bundle, setup};
+use super::{bundle, package, setup};
 
 /// An installed copy that one file of a release replaces whole.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,6 +15,8 @@ pub enum Whole {
     Setup(PathBuf),
     /// The Linux `.AppImage` file, which the binary runs from a mount of.
     AppImage(PathBuf),
+    /// What the `.deb` put under `/usr`.
+    Package,
 }
 
 impl Whole {
@@ -35,6 +37,7 @@ impl Whole {
         bundle::around(exe)
             .map(Self::Bundle)
             .or_else(|| setup::around(exe).map(Self::Setup))
+            .or_else(|| package::around(exe).then_some(Self::Package))
             .or_else(|| {
                 let [file, mount] = ["APPIMAGE", "APPDIR"].map(std::env::var_os);
                 app_image(exe, file?.into(), Path::new(&mount?)).map(Self::AppImage)
@@ -42,9 +45,9 @@ impl Whole {
     }
 
     /// Whether an update may put the loose binaries in it instead, where a release has no
-    /// file of its kind: a mounted AppImage is read-only.
+    /// file of its kind: a mounted AppImage is read-only, and `/usr` is the system's.
     pub fn takes_binaries(&self) -> bool {
-        !matches!(self, Self::AppImage(_))
+        !matches!(self, Self::AppImage(_) | Self::Package)
     }
 
     /// What its file adds to the platform's key in the feed.
@@ -53,6 +56,7 @@ impl Whole {
             Self::Bundle(_) => "-app",
             Self::Setup(_) => "-setup",
             Self::AppImage(_) => "-appimage",
+            Self::Package => "-deb",
         }
     }
 
@@ -62,6 +66,7 @@ impl Whole {
             Self::Bundle(_) => "-app.tar.gz",
             Self::Setup(_) => "-setup.exe",
             Self::AppImage(_) => ".AppImage",
+            Self::Package => ".deb",
         })
     }
 
@@ -71,8 +76,8 @@ impl Whole {
         match self {
             Self::Bundle(bundle) => bundle::version(bundle),
             Self::Setup(_) => setup::version(),
-            // One file, so its binary is never newer than the rest.
-            Self::AppImage(_) => None,
+            // Replaced only ever whole, so the binary is never newer than the rest.
+            Self::AppImage(_) | Self::Package => None,
         }
     }
 }
@@ -93,9 +98,10 @@ mod tests {
         let setup = Whole::Setup(PathBuf::from("Encrust"));
         assert!(bundle.is_replaced_by("encrust-macos-aarch64-app.tar.gz"));
         let app_image = Whole::AppImage(PathBuf::from("Encrust.AppImage"));
-        assert!(setup.is_replaced_by("Encrust-windows-x86_64-setup.exe"));
-        assert!(app_image.is_replaced_by("Encrust-linux-x86_64.AppImage"));
-        for whole in [bundle, setup, app_image] {
+        assert!(setup.is_replaced_by("encrust-windows-x86_64-setup.exe"));
+        assert!(app_image.is_replaced_by("encrust-linux-x86_64.AppImage"));
+        assert!(Whole::Package.is_replaced_by("encrust-linux-x86_64.deb"));
+        for whole in [bundle, setup, app_image, Whole::Package] {
             for loose in ["encrust-macos-aarch64.tar.gz", "encrust-windows-x86_64.zip"] {
                 assert!(!whole.is_replaced_by(loose), "{whole:?} takes {loose}");
             }

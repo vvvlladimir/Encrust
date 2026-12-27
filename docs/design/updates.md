@@ -23,11 +23,13 @@ release each time it opens, and `ureq` panics on wasm reading a clock it does no
     "macos-x86_64":   { "...": "..." },
     "macos-x86_64-app": { "...": "..." },
     "linux-x86_64":   { "...": "..." },
-    "linux-x86_64-appimage": { "url": ".../Encrust-linux-x86_64.AppImage", "...": "..." },
+    "linux-x86_64-appimage": { "url": ".../encrust-linux-x86_64.AppImage", "...": "..." },
+    "linux-x86_64-deb": { "url": ".../encrust-linux-x86_64.deb", "...": "..." },
     "linux-aarch64":  { "...": "..." },
     "linux-aarch64-appimage": { "...": "..." },
+    "linux-aarch64-deb": { "...": "..." },
     "windows-x86_64": { "url": ".../encrust-windows-x86_64.zip", "signature": "..." },
-    "windows-x86_64-setup": { "url": ".../Encrust-windows-x86_64-setup.exe", "...": "..." },
+    "windows-x86_64-setup": { "url": ".../encrust-windows-x86_64-setup.exe", "...": "..." },
     "windows-aarch64": { "...": "..." },
     "windows-aarch64-setup": { "...": "..." }
   }
@@ -37,8 +39,8 @@ release each time it opens, and `ureq` panics on wasm reading a clock it does no
 The window reads `<repository>/releases/latest/download/latest.json`, `<repository>` being
 `[workspace.package] repository`. GitHub answers that path only for the newest published
 release, so a draft is never offered. A platform key is the file name between `encrust-`
-and the extension, with `-appimage` for an `.AppImage`; a platform the feed has no key for still hears about the release and is
-sent to the release page. The signatures are in the feed alone; only a `.mcpb`, which the feed
+and the extension, with `-appimage` for an `.AppImage` and `-deb` for a `.deb`; a platform the
+feed has no key for still hears about the release and is sent to the release page. The signatures are in the feed alone; only a `.mcpb`, which the feed
 does not name, has a `.minisig` file beside it.
 
 `published` (UTC) and each `size` (bytes) are what the update sheet shows (ADR 0388); a feed without
@@ -75,9 +77,8 @@ binary is read before the swap, because on Linux it reads `(deleted)` afterwards
 "Restart" closes the window through the usual unsaved-changes question and starts the new
 binary as the process exits. "Keep working" in that question cancels the restart.
 
-A development build (`debug_assertions`) is offered but never replaced, and so is a copy
-installed under `/usr` by the `.deb` (the package manager owns it); those are sent to the release
-page.
+A development build (`debug_assertions`) is offered but never replaced, and so is a copy under
+`/usr` that no `.deb` put there (its package manager owns it); those are sent to the release page.
 
 ## A copy replaced whole
 
@@ -119,6 +120,19 @@ A window whose binary lies under `$APPDIR` runs from the `.AppImage` that `$APPI
 the verified new file is renamed over that one. The running window keeps its mount of the old
 file; "Restart" starts the new one. The mount is read-only, so a release without an `.AppImage`
 sends the user to the release page instead of falling back to binaries.
+
+### The Debian package
+
+A window under `/usr` that `dpkg` has a record of takes the next `.deb` (`updates/package.rs`),
+where the system has `pkexec` and the package its helper. The verified bytes go through a pipe to
+`/usr/lib/encrust/install-update`, which `pkexec` runs as root: it writes them where only root
+can, checks that they are the `encrust` package and hands them to `apt-get install`. So nothing
+can change the package between the check of its signature and the install.
+
+`app.encrust.update.policy` gives the system the words it asks for the password with, and has it
+ask every time. A question put away (exit 126) leaves the offer standing; no one to ask (127) sends
+the user to the release page; any other failure says the last line `apt` wrote, and the old
+version stays. `apt` replaces the files under the running window, and "Restart" starts the new one.
 
 ### The Microsoft Store
 
