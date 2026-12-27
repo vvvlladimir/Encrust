@@ -349,6 +349,14 @@ pub mod phone {
     pub const TALL_LEAVES: f32 = 64.0;
 }
 
+/// `window_edges.rs`.
+pub mod window_edges {
+    /// How far into the window an edge is held to resize it.
+    pub const EDGE: f32 = 6.0;
+    /// How far along an edge its corner reaches.
+    pub const CORNER: f32 = 16.0;
+}
+
 /// `panels/title_bar/chip.rs`.
 pub mod title_bar_chip {
     /// A bar narrower than this names the machine without its maker.

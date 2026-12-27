@@ -335,7 +335,7 @@ as tall as what it holds; see `docs/decisions/0221`.
 
 The top bar is the window's own title bar rather than a band under one: it drags the
 window, double-clicks to maximise, and on every platform but macOS draws its own window
-buttons; on macOS the system's are moved onto its centre line. See `docs/decisions/0104`
+buttons; on macOS the system's are moved onto its centre line. Without a system frame the window is resized by its own edges, before any control under them but not by a finger (`window_edges.rs`). See `docs/decisions/0104`
 and `0217`. The File, Edit and View menus stand at its left end, on macOS in the system's menu bar (ADR 0522). The chip in the middle of
 the window names the machine and the resin, each opening its list, and the layer height
 and exposure, which open the print settings. Left of it, once a printer on the network
