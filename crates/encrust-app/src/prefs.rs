@@ -4,6 +4,7 @@
 //! Preview divides the model from the mask, what each panel was switched to, and the keys
 //! the user chose.
 
+mod salvage;
 mod stored;
 
 use std::collections::BTreeMap;
@@ -402,21 +403,8 @@ pub fn load() -> Preferences {
     serde_json::from_str(&text).unwrap_or_else(|error| {
         tracing::warn!(%error, "the preferences do not read whole; keeping a copy");
         stored::set_aside();
-        salvaged(&text)
+        salvage::salvaged(&text)
     })
-}
-
-/// Every entry of `text` that reads by itself: one written by another version takes only
-/// itself along.
-fn salvaged(text: &str) -> Preferences {
-    let Ok(mut entries) = serde_json::from_str::<serde_json::Map<_, _>>(text) else {
-        return Preferences::default();
-    };
-    entries.retain(|key, value| {
-        let alone = serde_json::Map::from_iter([(key.clone(), value.clone())]);
-        Preferences::deserialize(serde_json::Value::Object(alone)).is_ok()
-    });
-    Preferences::deserialize(serde_json::Value::Object(entries)).unwrap_or_default()
 }
 
 #[cfg(test)]

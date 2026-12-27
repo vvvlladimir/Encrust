@@ -73,6 +73,24 @@ fn everything_in_the_bundle_is_replaced_and_nothing_is_left_over() {
     }
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn an_updated_bundle_is_no_longer_marked_as_downloaded() {
+    let marked = |bundle: &Path| {
+        let listed = Command::new("/usr/bin/xattr").arg(bundle).output();
+        String::from_utf8_lossy(&listed.expect("xattr runs").stdout).contains("quarantine")
+    };
+    let bundle = installed("marked", &[(APP, "old")]);
+    let mark = ["-w", "com.apple.quarantine", "0083;00000000;Browser;"];
+    let written = Command::new("/usr/bin/xattr")
+        .args(mark)
+        .arg(&bundle)
+        .status();
+    assert!(written.expect("xattr runs").success() && marked(&bundle));
+    replace(&bundle, &packed(&[(APP, "new")])).expect("the bundle is writable");
+    assert!(!marked(&bundle));
+}
+
 #[test]
 fn an_archive_without_the_window_leaves_the_bundle_as_it_was() {
     let bundle = installed("windowless", &[(APP, "old")]);
@@ -105,4 +123,40 @@ fn the_version_is_the_one_the_info_plist_states() {
     let bundle = installed("version", &[("Info.plist", plist)]);
     assert_eq!(version(&bundle), Version::parse("0.2.0").ok());
     assert_eq!(version(Path::new("/nonexistent/Encrust.app")), None);
+}
+
+#[cfg(target_os = "macos")]
+fn hdiutil(args: &[&str], path: &Path) {
+    let done = Command::new("/usr/bin/hdiutil")
+        .args(args)
+        .arg(path)
+        .status();
+    assert!(done.is_ok_and(|status| status.success()), "{args:?}");
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_bundle_opened_from_a_disk_image_is_on_a_read_only_volume() {
+    let bundle = installed("volume", &[(APP, "window")]);
+    let folder = bundle.parent().expect("it lies in a folder");
+    let (image, mount) = (folder.join("Mine.dmg"), folder.join("mount"));
+    let at = mount.to_str().expect("a plain path");
+
+    let made = image.to_str().expect("a plain path");
+    hdiutil(&["makehybrid", "-quiet", "-hfs", "-o", made], &bundle);
+    let attach = [
+        "attach",
+        "-quiet",
+        "-nobrowse",
+        "-readonly",
+        "-mountpoint",
+        at,
+    ];
+    hdiutil(&attach, &image);
+    let mounted = is_read_only(&mount);
+    hdiutil(&["detach", "-quiet", "-force"], &mount);
+
+    assert!(mounted);
+    assert!(!is_read_only(&bundle));
+    let _ = fs::remove_dir_all(folder);
 }

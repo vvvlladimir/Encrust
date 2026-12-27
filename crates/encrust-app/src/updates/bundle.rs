@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use super::UpdateError;
 use super::feed::Version;
@@ -46,6 +47,30 @@ pub fn version(_: &Path) -> Option<Version> {
     None
 }
 
+/// Whether `bundle` lies where nothing can be written: a disk image, or the read-only place macOS
+/// runs a downloaded app from until it is moved. A volume that does not answer counts as writable.
+#[cfg(target_os = "macos")]
+pub fn is_read_only(bundle: &Path) -> bool {
+    use objc2_foundation::{NSNumber, NSString, NSURL, NSURLVolumeIsReadOnlyKey};
+
+    let Some(path) = bundle.to_str() else {
+        return false;
+    };
+    let url = NSURL::fileURLWithPath(&NSString::from_str(path));
+    let mut answer = None;
+    // SAFETY: the key is a constant of Foundation, and the answer's type is checked below.
+    let asked = unsafe { url.getResourceValue_forKey_error(&mut answer, NSURLVolumeIsReadOnlyKey) };
+    asked.is_ok()
+        && answer
+            .and_then(|value| value.downcast::<NSNumber>().ok())
+            .is_some_and(|value| value.as_bool())
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn is_read_only(_: &Path) -> bool {
+    false
+}
+
 /// Puts the contents of the bundle packed in `archive` in place of those of `bundle`.
 pub fn replace(bundle: &Path, archive: &[u8]) -> Result<(), UpdateError> {
     let staging = bundle.join(STAGING);
@@ -55,7 +80,22 @@ pub fn replace(bundle: &Path, archive: &[u8]) -> Result<(), UpdateError> {
     if bundle.join(CONTENTS).exists() {
         let _ = fs::remove_dir_all(&staging);
     }
+    if cfg!(target_os = "macos") && placed.is_ok() {
+        release(bundle);
+    }
     placed
+}
+
+/// Clears the download mark the old copy left on the bundle: the system would ask about the new
+/// contents, whose signature is checked already, and refuse to open them on "Restart".
+fn release(bundle: &Path) {
+    let cleared = Command::new("/usr/bin/xattr")
+        .args(["-dr", "com.apple.quarantine"])
+        .arg(bundle)
+        .output();
+    if let Err(error) = cleared {
+        tracing::warn!(%error, "cannot clear the download mark of the updated bundle");
+    }
 }
 
 fn unpack(archive: &[u8], staging: &Path) -> Result<(), UpdateError> {

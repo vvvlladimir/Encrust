@@ -2456,7 +2456,7 @@ update-error-archive = the downloaded archive cannot be unpacked
 update-error-missing = the downloaded archive holds no `{ $name }`
 update-error-replace = cannot replace { $path }
 update-error-package = the package manager refused the new package: { $said }
-update-error-password = the system did not ask for the password; download the new package from the release page
+update-error-password = the system gave no permission to install; download the new package from the release page
 update-error-cancelled = the download was cancelled
 update-error-store = the Microsoft Store did not answer
 update-no-build = This release has no build for this platform.
@@ -2472,6 +2472,8 @@ update-dev-build = A development build is updated by building it.
 update-no-exe = The running program cannot be located.
 update-by-store = This copy is updated by the Microsoft Store.
 update-by-package = This copy is updated by downloading the new package.
+# macOS: the app was opened from a disk image or from Downloads, where it cannot be replaced.
+update-move-app = To update Encrust, move it to the Applications folder and open it from there.
 
 ## panels/settings/updates.rs
 

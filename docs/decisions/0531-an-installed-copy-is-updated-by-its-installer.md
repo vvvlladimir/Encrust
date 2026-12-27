@@ -40,9 +40,10 @@ The update depends on the installer's switches (`/P`, `/R`, `/S`, `/NS`, `/D=`) 
 of its uninstaller and registry key, all from the packager's template: a packager upgrade must be
 checked against them. Reopen this if the installer changes to another format.
 
-The `.deb` carries a program that runs as root, and a copy installed before it had one is updated
-by hand once more. GitHub answers a download by a name in any case, so of the links to
-earlier names only those to the `.deb` files stop working.
+The `.deb` carries a program that runs as root and installs only what the release key
+signed. A copy installed before it had one is updated by hand once more. GitHub answers a download
+by a name in any case, so of the links to earlier names only those to the `.deb` files stop
+working.
 
 ## Alternatives considered
 

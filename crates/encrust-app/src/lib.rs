@@ -88,6 +88,8 @@ pub use import::prepare;
 pub use plate::BuildPlate;
 pub use scene::Scene;
 pub use slicing::Slicing;
+// What the `.deb`'s root helper asks before it installs the next one.
+pub use updates::verify_package;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use launch::run;

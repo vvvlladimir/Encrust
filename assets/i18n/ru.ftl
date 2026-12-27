@@ -2464,7 +2464,7 @@ update-error-archive = не удалось распаковать скачанн
 update-error-missing = в скачанном архиве нет `{ $name }`
 update-error-replace = не удалось заменить { $path }
 update-error-package = менеджер пакетов не принял новый пакет: { $said }
-update-error-password = система не спросила пароль; скачайте новый пакет со страницы релиза
+update-error-password = система не дала разрешения на установку; скачайте новый пакет со страницы релиза
 update-error-cancelled = скачивание отменено
 update-error-store = Microsoft Store не ответил
 update-no-build = В этом релизе нет сборки для этой платформы.
@@ -2480,6 +2480,7 @@ update-dev-build = Сборка для разработки обновляетс
 update-no-exe = Не удалось определить расположение запущенной программы.
 update-by-store = Эта копия обновляется через Microsoft Store.
 update-by-package = Эта копия обновляется скачиванием нового пакета.
+update-move-app = Чтобы обновить Encrust, переместите его в папку «Программы» и откройте оттуда.
 
 ## panels/settings/updates.rs
 

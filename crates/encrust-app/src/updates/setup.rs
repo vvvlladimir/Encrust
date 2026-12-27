@@ -74,20 +74,21 @@ pub fn is_held(folder: &Path) -> bool {
     let others = system_tool("tasklist.exe")
         .args(["/FO", "CSV", "/NH", "/FI", &filter])
         .output()
-        .is_ok_and(|answer| {
-            names_another(&String::from_utf8_lossy(&answer.stdout), std::process::id())
+        .map_or(true, |answer| {
+            !names_only(&String::from_utf8_lossy(&answer.stdout), std::process::id())
         });
     let cli = folder.join(CLI);
     // Windows opens no running program for writing.
     others || (cli.is_file() && fs::OpenOptions::new().write(true).open(cli).is_err())
 }
 
-/// Whether a `tasklist` answer lists a process other than `own`.
-fn names_another(answer: &str, own: u32) -> bool {
-    answer
+/// Whether a `tasklist` answer lists `own` and no other process. One without `own`, which runs,
+/// is a failure to answer and says nothing of the others.
+fn names_only(answer: &str, own: u32) -> bool {
+    let ids = answer
         .lines()
-        .filter_map(|line| line.split("\",\"").nth(1)?.parse::<u32>().ok())
-        .any(|id| id != own)
+        .filter_map(|line| line.split("\",\"").nth(1)?.parse::<u32>().ok());
+    ids.collect::<Vec<_>>() == [own]
 }
 
 /// Runs the installer over `folder`: with its progress and the window started after it, or
@@ -152,8 +153,14 @@ mod tests {
     #[test]
     fn another_window_is_told_from_this_one() {
         let line = |id: u32| format!("\"{WINDOW}\",\"{id}\",\"Console\",\"1\",\"90,120 K\"\r\n");
-        assert!(!names_another(&line(7), 7));
-        assert!(names_another(&(line(7) + &line(8)), 7));
-        assert!(!names_another("INFO: No tasks are running.\r\n", 7));
+        assert!(names_only(&line(7), 7));
+        assert!(!names_only(&(line(7) + &line(8)), 7));
+    }
+
+    #[test]
+    fn an_answer_that_misses_this_window_does_not_let_the_installer_run() {
+        for answer in ["", "INFO: No tasks are running.\r\n"] {
+            assert!(!names_only(answer, 7), "{answer:?}");
+        }
     }
 }
