@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- What the system says as it asks for the password of an update; see docs/design/updates.md. -->
+<policyconfig>
+  <vendor>Encrust</vendor>
+  <vendor_url>https://encrust.app</vendor_url>
+  <icon_name>encrust-gui</icon_name>
+  <action id="app.encrust.update">
+    <description>Update Encrust</description>
+    <description xml:lang="ru">Обновить Encrust</description>
+    <message>Enter the password to install the new version of Encrust</message>
+    <message xml:lang="ru">Введите пароль, чтобы установить новую версию Encrust</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/encrust/install-update</annotate>
+  </action>
+</policyconfig>

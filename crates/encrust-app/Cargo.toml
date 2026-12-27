@@ -160,5 +160,10 @@ installer-mode = "currentUser"
 
 [package.metadata.packager.deb]
 depends = ["libgtk-3-0 | libgtk-3-0t64", "libxkbcommon0"]
+
+[package.metadata.packager.deb.files]
 # The project's MIME type; the shared-mime-info package's trigger rebuilds the database.
-files = { "../../assets/linux/encrust.xml" = "/usr/share/mime/packages/encrust.xml" }
+"../../assets/linux/encrust.xml" = "/usr/share/mime/packages/encrust.xml"
+# What the window's update runs as root, and what the system says as it asks (ADR 0531).
+"../../assets/linux/install-update" = "/usr/lib/encrust/install-update"
+"../../assets/linux/app.encrust.update.policy" = "/usr/share/polkit-1/actions/app.encrust.update.policy"

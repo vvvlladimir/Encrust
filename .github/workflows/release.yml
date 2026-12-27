@@ -278,15 +278,13 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           arch="${TARGET%%-*}"
-          # Debian names the architectures its own way.
-          case "$arch" in x86_64) deb=amd64 ;; aarch64) deb=arm64 ;; esac
           mkdir -p installers
           for path in packages/*; do
             case "$path" in
-              *.dmg) name="Encrust-macos-$arch.dmg" ;;
-              *-setup.exe) name="Encrust-windows-$arch-setup.exe" ;;
-              *.AppImage) name="Encrust-linux-$arch.AppImage" ;;
-              *.deb) name="encrust_$deb.deb" ;;
+              *.dmg) name="encrust-macos-$arch.dmg" ;;
+              *-setup.exe) name="encrust-windows-$arch-setup.exe" ;;
+              *.AppImage) name="encrust-linux-$arch.AppImage" ;;
+              *.deb) name="encrust-linux-$arch.deb" ;;
               *) continue ;;
             esac
             cp "$path" "installers/$name"
@@ -426,7 +424,7 @@ jobs:
           }
           & "$sdk\makeappx.exe" bundle /d packages /p Encrust.msixbundle /bv $version /o
           Compress-Archive Encrust.msixbundle Encrust.zip
-          $upload = 'Encrust-windows-store.msixupload'
+          $upload = 'encrust-windows-store.msixupload'
           Move-Item Encrust.zip $upload
           gh release upload $env:TAG $upload --clobber --repo $env:GITHUB_REPOSITORY
 
@@ -546,11 +544,11 @@ jobs:
 
           mkdir dist
           gh release download "$TAG" --pattern 'encrust-*' \
-            --pattern 'Encrust-windows-*-setup.exe' --pattern 'Encrust-*.AppImage' --dir dist --repo "$GITHUB_REPOSITORY"
+            --dir dist --repo "$GITHUB_REPOSITORY"
           rm -f dist/*.minisig
           platforms='{}'
-          for path in dist/encrust-*.tar.gz dist/encrust-*.zip dist/Encrust-*-setup.exe \
-            dist/Encrust-*.AppImage; do
+          for path in dist/encrust-*.tar.gz dist/encrust-*.zip dist/encrust-*-setup.exe \
+            dist/encrust-*.AppImage dist/encrust-*.deb; do
             [ -e "$path" ] || continue
             archive=$(basename "$path")
             # The browser build is no platform the window could update to.
@@ -559,11 +557,12 @@ jobs:
             # Against the key compiled into the window, so a secret that drifted from it fails here
             # rather than in every user's update.
             minisign -V -p assets/update-key.pub -m "$path"
-            platform="${archive#[Ee]ncrust-}"
+            platform="${archive#encrust-}"
             platform="${platform%.tar.gz}"
             platform="${platform%.zip}"
             platform="${platform%.exe}"
             platform="${platform/%.AppImage/-appimage}"
+            platform="${platform/%.deb/-deb}"
             # The size lets the window say what it will download before it does.
             platforms=$(jq --arg platform "$platform" \
               --arg url "$repository/releases/download/$TAG/$archive" \

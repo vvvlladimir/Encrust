@@ -62,7 +62,7 @@ Part of [what Encrust can do](../features.md).
   included; a copy an earlier version updated in part is offered the version it runs once more,
   to complete it. On Windows the installer finishes the update as Encrust closes, and asks for
   any other Encrust window to be closed first. On Linux an `.AppImage` is replaced by the new one
-  where it lies; a `.deb` is updated by downloading the new package.
+  where it lies, and a `.deb` is installed over the old one once you enter your password.
 - **Find a setting** at the top of Settings narrows its pages as you type (`⌘F`).
 - **Recovery:** while a plate holds models that are not saved, a copy of it is kept every two
   minutes. If Encrust ends without closing — a crash, a forced quit, the power going — the
