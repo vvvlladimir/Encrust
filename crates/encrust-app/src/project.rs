@@ -393,6 +393,11 @@ pub fn guard_close(ui: &egui::Ui, window: &mut Window) {
     }
 }
 
+/// Whether a question about unsaved work stands, or a save it was answered with still runs.
+pub fn is_asking(window: &Window) -> bool {
+    window.doc.project.asking.is_some() || window.doc.project.saving.is_some()
+}
+
 /// Whether work nobody has written down holds the window open, which then asks what to do
 /// about it, or closes by itself once the file being written is on disk.
 pub fn hold_open(window: &mut Window) -> bool {
@@ -401,7 +406,7 @@ pub fn hold_open(window: &mut Window) -> bool {
     }
     // The question holds the window open for as long as it stands: every close asked for
     // under it is cancelled again, not only the first.
-    let waiting = window.doc.project.asking.is_some() || window.doc.project.saving.is_some();
+    let waiting = is_asking(window);
     if window.doc.project.writing.is_none() && !waiting && !is_dirty(window) {
         return false;
     }

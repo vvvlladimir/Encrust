@@ -2620,6 +2620,11 @@ project-save-and-open = Save and open the other project
 project-open-without-saving = Open the other project without saving
 project-cannot-open = cannot open the project { $path }
 project-opened-note = Opened { $path }; { $note }
+# $count is how many projects opened together with it were not opened.
+projects-left-out = { $count ->
+    [one] One project was opened; { $count } more was left out, since a window holds one project at a time.
+   *[other] One project was opened; { $count } more were left out, since a window holds one project at a time.
+}
 # $release is the version number of the newer Encrust, such as 0.12.0.
 project-opened-newer = The project { $path } was saved by a newer version, Encrust { $release }: settings this version does not know are left out, and Save asks for a new name.
 # $release is the version number of the newer Encrust, such as 0.12.0.

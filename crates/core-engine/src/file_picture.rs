@@ -202,7 +202,14 @@ mod tests {
         every.sort_unstable();
 
         let mime = include_str!("../../../assets/linux/encrust.xml");
-        assert_eq!(listed(mime, "<glob pattern=\"*.", "\"/>"), every);
+        // The models' types are there to be opened by, and have no picture.
+        let types = mime.split("<mime-type type=\"").skip(1);
+        let mut pictured: Vec<_> = types
+            .filter(|described| !described.starts_with("model/"))
+            .flat_map(|described| listed(described, "<glob pattern=\"*.", "\"/>"))
+            .collect();
+        pictured.sort_unstable();
+        assert_eq!(pictured, every);
 
         let plist = include_str!("../../../assets/macos/Info.plist");
         let mut types = Vec::new();

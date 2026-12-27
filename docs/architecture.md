@@ -140,7 +140,7 @@ encrust-mcp ──> agent-link, core-edit, rmcp, tokio, base64, serde, serde_jso
                it runs `encrust` as a child (ADR 0455, 0456)
 agent-link ──> core-edit, directories, serde, serde_json
 encrust-quicklook ──> core-engine, core-format, block2, objc2, Apple's frameworks as objc2-*
-encrust-explorer ──> core-engine, core-thumbnail, windows, windows-core
+encrust-explorer ──> core-engine, core-mesh-io, core-thumbnail, windows, windows-core
 
 core-engine ──> core-pipeline, core-plate, core-analysis, core-format, core-geometry,
                core-joint, core-raster, core-slicer, core-supports, core-thumbnail,
@@ -313,7 +313,7 @@ them (ADR 0182).
 ## Inside encrust-app
 
 ```
-main.rs      the one argument, the logger, and a call into the library
+main.rs      the files to open, the logger, and a call into the library
 lib.rs       the modules, `run` — window options and the model to open on startup — and
              `run_web`, the same on a canvas
 files.rs     Handed: a file the user gave, a path or its bytes; dialogs.rs asks for one

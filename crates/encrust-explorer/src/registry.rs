@@ -4,7 +4,8 @@
 use core_engine::picture_extensions;
 use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows::Win32::System::Registry::{
-    HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteTreeW, RegGetValueW, RegSetKeyValueW,
+    HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegDeleteTreeW, RegGetValueW,
+    RegSetKeyValueW,
 };
 use windows::Win32::UI::Shell::{SHCNE_ASSOCCHANGED, SHCNF_IDLIST, SHChangeNotify};
 use windows::core::{HSTRING, Result};
@@ -12,7 +13,7 @@ use windows::core::{HSTRING, Result};
 use crate::provider::CLASS;
 
 /// A test writes beside the real classes, where Explorer never looks.
-const CLASSES: &str = if cfg!(test) {
+pub const CLASSES: &str = if cfg!(test) {
     r"Software\Encrust\TestClasses"
 } else {
     r"Software\Classes"
@@ -37,6 +38,7 @@ pub fn register(path: &str) -> Result<()> {
             set(&key, "", &class_id())?;
         }
     }
+    crate::associations::register(path)?;
     announce();
     Ok(())
 }
@@ -49,6 +51,7 @@ pub fn unregister() -> Result<()> {
         }
     }
     remove(&class_key())?;
+    crate::associations::unregister()?;
     announce();
     Ok(())
 }
@@ -65,7 +68,7 @@ fn handler_key(extension: &str) -> String {
     format!(r"{CLASSES}\.{extension}\{HANDLER}")
 }
 
-fn set(key: &str, name: &str, value: &str) -> Result<()> {
+pub fn set(key: &str, name: &str, value: &str) -> Result<()> {
     let text: Vec<u16> = value.encode_utf16().chain([0]).collect();
     let bytes = size_of_val(text.as_slice()) as u32;
     // SAFETY: the value is a null-terminated string of `bytes` bytes, copied by the call.
@@ -83,7 +86,7 @@ fn set(key: &str, name: &str, value: &str) -> Result<()> {
 }
 
 /// The unnamed value of `key`, if there is one of a readable length.
-fn value(key: &str) -> Option<String> {
+pub fn value(key: &str) -> Option<String> {
     let mut text = [0_u16; LONGEST_VALUE];
     let mut bytes = size_of_val(&text) as u32;
     // SAFETY: the call writes at most `bytes` bytes, the size of `text`.
@@ -103,9 +106,20 @@ fn value(key: &str) -> Option<String> {
     Some(text.trim_end_matches('\0').to_owned())
 }
 
-fn remove(key: &str) -> Result<()> {
+pub fn remove(key: &str) -> Result<()> {
     // SAFETY: deletes the one key named, under this user's classes.
     let status = unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(key)) };
+    if status == ERROR_FILE_NOT_FOUND {
+        return Ok(());
+    }
+    status.ok()
+}
+
+/// Deletes the value `name` of `key`, if it is there.
+pub fn remove_value(key: &str, name: &str) -> Result<()> {
+    let (key, name) = (HSTRING::from(key), HSTRING::from(name));
+    // SAFETY: deletes the one value named, under this user's classes.
+    let status = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &key, &name) };
     if status == ERROR_FILE_NOT_FOUND {
         return Ok(());
     }

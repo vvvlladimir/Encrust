@@ -1,6 +1,6 @@
 [package]
 name = "encrust-explorer"
-description = "Explorer's thumbnails of projects and sliced files, as the Windows installer registers them."
+description = "Explorer's thumbnails and Open with entries, as the Windows installer registers them."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,6 +16,7 @@ doctest = false
 # Nothing but Windows has anything to compile here; see docs/decisions/0532.
 [target.'cfg(windows)'.dependencies]
 core-engine.workspace = true
+core-mesh-io.workspace = true
 core-thumbnail.workspace = true
 windows = { workspace = true, features = [
     "Win32_Graphics_Gdi",

@@ -117,6 +117,23 @@ check chose (`oriented.rotate_deg`). While the window holds a cut it was
 handed, the job's model is no longer on its plate whole, and a revision keeping that cut is not
 shown; a cut the user undid there is taken out of the job's next revision.
 
+## Files of a second copy (schema 5)
+
+On Windows and Linux a double-click starts the app again with the files as its arguments. That
+copy hands them to the window `window.json` names, which opens them and comes to the front, and
+ends (ADR 0533):
+
+```json
+{"schema": 5, "token": "…", "files": ["/m/bust.stl", "/m/plate.goo"]}
+{"shown": true}
+```
+
+The listener answers at once, without a frame, and whether the window follows its agents or not.
+Several copies started together race for a lock on `opening.lock` beside the file: the one that
+gets it opens a window and holds the lock until it listens, the rest try again every 100 ms for up
+to 30 s. No answer within 2 s, a refusal or a window too old for the line means the copy opens a
+window of its own, so a file is never lost. A window started with no file is always a new one.
+
 ## What the window does with it
 
 What follows is what the window does with a revision it shows (see Following). Once no job

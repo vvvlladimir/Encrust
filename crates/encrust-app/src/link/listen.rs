@@ -129,9 +129,16 @@ fn answer(stream: &TcpStream, link: &Shared) -> Result<(), Gone> {
     let reply = match read_line(&line, &link.token) {
         Err(why) => refused(why),
         Ok(line) => {
+            // Whoever hands files over ends as soon as they are taken, so it waits for no frame.
+            let at_once = matches!(line, Line::Open(_));
             let (reply, answered) = mpsc::channel();
             link.sender.send((line, reply)).map_err(|_| Gone)?;
             (link.wake)();
+            if at_once {
+                let taken = serde_json::to_value(ShowReply::taken()).unwrap_or_default();
+                write_reply(stream, &taken);
+                return Ok(());
+            }
             answered
                 .recv_timeout(REPLY_WAIT)
                 .unwrap_or_else(|_| refused("the window did not answer in time".into()))

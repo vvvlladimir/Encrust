@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The MIME types of a project and of the sliced files, installed by the .deb; see
-     docs/decisions/0445 and 0532. -->
+<!-- The MIME types of a project, the sliced files and the models, installed by the .deb; see
+     docs/decisions/0445, 0532 and 0533. -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-encrust">
     <comment>Encrust project</comment>
@@ -51,5 +51,19 @@
     <glob pattern="*.pm5s"/>
     <glob pattern="*.m5sp"/>
     <glob pattern="*.pm4n"/>
+  </mime-type>
+  <!-- The standard names, for a system whose own database is too old to have them. -->
+  <mime-type type="model/stl">
+    <comment>STL 3D model</comment>
+    <glob pattern="*.stl"/>
+  </mime-type>
+  <mime-type type="model/obj">
+    <comment>OBJ 3D model</comment>
+    <glob pattern="*.obj"/>
+  </mime-type>
+  <mime-type type="model/3mf">
+    <comment>3MF 3D model</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.3mf"/>
   </mime-type>
 </mime-info>

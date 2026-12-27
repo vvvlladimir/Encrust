@@ -63,6 +63,66 @@
             </uap:SupportedFileTypes>
           </uap3:FileTypeAssociation>
         </uap:Extension>
+        <!-- What else it opens, offered under Open with and claimed by nobody (ADR 0533). -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="encrust-model" Parameters="&quot;%1&quot;">
+            <uap:DisplayName>3D model</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.stl</uap:FileType>
+              <uap:FileType>.obj</uap:FileType>
+              <uap:FileType>.3mf</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap3:FileTypeAssociation Name="encrust-sliced" Parameters="&quot;%1&quot;">
+            <uap:DisplayName>Sliced file for a resin printer</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.goo</uap:FileType>
+              <uap:FileType>.prz</uap:FileType>
+              <uap:FileType>.ctb</uap:FileType>
+              <uap:FileType>.cbddlp</uap:FileType>
+              <uap:FileType>.photon</uap:FileType>
+              <uap:FileType>.sl1</uap:FileType>
+              <uap:FileType>.sl1s</uap:FileType>
+              <uap:FileType>.crmaslice</uap:FileType>
+              <uap:FileType>.cxdlp</uap:FileType>
+              <uap:FileType>.cxdlpv4</uap:FileType>
+              <uap:FileType>.svgx</uap:FileType>
+              <uap:FileType>.cws</uap:FileType>
+              <uap:FileType>.fdg</uap:FileType>
+              <uap:FileType>.photons</uap:FileType>
+              <uap:FileType>.phz</uap:FileType>
+              <uap:FileType>.cxline</uap:FileType>
+              <uap:FileType>.pws</uap:FileType>
+              <uap:FileType>.pwsz</uap:FileType>
+              <uap:FileType>.pm7</uap:FileType>
+              <uap:FileType>.pm7m</uap:FileType>
+              <uap:FileType>.pm4u</uap:FileType>
+              <uap:FileType>.pp1m</uap:FileType>
+              <uap:FileType>.pwmx</uap:FileType>
+              <uap:FileType>.pwmo</uap:FileType>
+              <uap:FileType>.pwms</uap:FileType>
+              <uap:FileType>.pmsq</uap:FileType>
+              <uap:FileType>.pw0</uap:FileType>
+              <uap:FileType>.pwx</uap:FileType>
+              <uap:FileType>.dlp</uap:FileType>
+              <uap:FileType>.dl2p</uap:FileType>
+              <uap:FileType>.pwma</uap:FileType>
+              <uap:FileType>.pwmb</uap:FileType>
+              <uap:FileType>.px6s</uap:FileType>
+              <uap:FileType>.pmx2</uap:FileType>
+              <uap:FileType>.pm3n</uap:FileType>
+              <uap:FileType>.pm3</uap:FileType>
+              <uap:FileType>.pm3m</uap:FileType>
+              <uap:FileType>.pm3r</uap:FileType>
+              <uap:FileType>.pm5</uap:FileType>
+              <uap:FileType>.pm5s</uap:FileType>
+              <uap:FileType>.m5sp</uap:FileType>
+              <uap:FileType>.pm4n</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap3:FileTypeAssociation>
+        </uap:Extension>
       </Extensions>
     </Application>
   </Applications>

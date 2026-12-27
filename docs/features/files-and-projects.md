@@ -95,8 +95,14 @@ body (they are separate bodies that touch); keep in an STL which triangles were 
 - On a Mac the space bar opens the picture large.
 - It comes with the `.dmg`, the Windows installer and the `.deb`. On a Mac, open Encrust once
   first; it needs macOS 12 or later.
+- *Open with* offers Encrust for everything it opens: `.stl`, `.obj`, `.3mf` and every sliced file
+  but a `.zip`. It takes only `.encrust` for its own; the others keep the program that opens them
+  until you choose Encrust.
+- The files open in the window already open, several at once too. Of several projects one is
+  opened, since a window holds one at a time; unsaved work is asked about first.
 - `encrust thumbnail` writes the same picture to a PNG.
 
 **You cannot:** see a picture for a file that carries none, or for a `.zip`; get these icons from
 the AppImage, the Windows archive or the Microsoft Store package; open the large picture from the
-file manager on Windows or Linux.
+file manager on Windows or Linux; be offered an AppImage or an unpacked archive under *Open
+with*, unless a tool of your own has added it to the system.

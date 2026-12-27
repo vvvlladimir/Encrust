@@ -54,6 +54,10 @@ says the class is not registered. Explorer runs with the user's ordinary rights.
 `dllhost.exe` may hold the library open for a while. Windows then refuses to overwrite it but lets
 it be renamed, so the installer first moves the old one to the temporary folder.
 
+The same call offers the window under *Open with* (`associations.rs`, ADR 0533): the classes
+`Encrust.Model` and `Encrust.Sliced`, each named in its extensions' `OpenWithProgids`, and
+`Applications\encrust-gui.exe` with the types it takes. No extension's default is written.
+
 ## Linux
 
 The `.deb` installs `encrust.thumbnailer`, which runs `encrust thumbnail --size %s %i %o` for the

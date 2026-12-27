@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::PathBuf;
 
 use crate::drain::land_ended;
 use crate::files::{Arrived, Handed, Wanted};
@@ -37,6 +37,9 @@ pub struct SlicerApp {
     /// Files dropped on the window and not opened yet: a file dialog holds them back.
     #[cfg(not(target_arch = "wasm32"))]
     dropped: Vec<Handed>,
+    /// Files the system asked for, opened as the plate comes free.
+    #[cfg(not(target_arch = "wasm32"))]
+    system_files: system_files::SystemFiles,
     /// What `encrust-mcp` hands the open window, while it listens.
     #[cfg(not(target_arch = "wasm32"))]
     link: Option<crate::link::Link>,
@@ -60,6 +63,8 @@ impl Default for SlicerApp {
             #[cfg(not(target_arch = "wasm32"))]
             dropped: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
+            system_files: system_files::SystemFiles::default(),
+            #[cfg(not(target_arch = "wasm32"))]
             link: None,
         }
     }
@@ -67,8 +72,8 @@ impl Default for SlicerApp {
 
 impl SlicerApp {
     /// Builds the window, puts the viewport's GPU resources where egui keeps them, dresses
-    /// the context in the Encrust tokens, and imports the model named on the command line.
-    pub fn new(cc: &eframe::CreationContext<'_>, initial_model: Option<&Path>) -> Self {
+    /// the context in the Encrust tokens, and opens the files named on the command line.
+    pub fn new(cc: &eframe::CreationContext<'_>, files: Vec<PathBuf>) -> Self {
         if let Some(render_state) = cc.wgpu_render_state.as_ref() {
             render::install(render_state);
         }
@@ -115,10 +120,11 @@ impl SlicerApp {
         {
             app.link = crate::link::Link::for_window(&cc.egui_ctx);
             app.machine.agents = crate::agents::Agents::start(&cc.egui_ctx);
+            app.system_files.add(files);
+            app.open_system_files();
         }
-        if let Some(path) = initial_model {
-            open_by_what_it_is(&mut app.window(), Handed::Path(path.to_path_buf()));
-        }
+        #[cfg(target_arch = "wasm32")]
+        debug_assert!(files.is_empty(), "a page is started with no files");
         app
     }
 
@@ -198,6 +204,8 @@ impl SlicerApp {
                     &file,
                 ),
                 Arrived::Dropped(file) => self.open_dropped(file),
+                #[cfg(target_os = "macos")]
+                Arrived::Together(files) => self.system_files.add(files),
                 Arrived::Failed(message) => self.machine.status = Status::Error(message),
             }
         }
@@ -392,6 +400,8 @@ impl SlicerApp {
             self.open_dropped(file);
         }
         self.take_arrived_files();
+        #[cfg(not(target_arch = "wasm32"))]
+        self.open_system_files();
         for (path, parts) in self.doc.imports.take_opened() {
             self.machine.recent.note(&path, crate::updates::now_s());
             crate::recent::picture::keep(&self.machine.recent, &path, parts);
@@ -412,6 +422,7 @@ impl SlicerApp {
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(mut link) = self.link.take() {
             let linked = link.poll(&mut self.window());
+            self.take_from_other_copies(link.take_opened(), ctx);
             self.link = Some(link);
             return working | linked;
         }
@@ -621,6 +632,8 @@ mod stack;
 mod states;
 #[cfg(test)]
 mod support_picking;
+#[cfg(not(target_arch = "wasm32"))]
+mod system_files;
 #[cfg(test)]
 mod touch_window;
 

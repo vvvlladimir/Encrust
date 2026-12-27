@@ -1,4 +1,4 @@
-//! The Encrust window. `main.rs` reads the one argument and starts the logger, and
+//! The Encrust window. `main.rs` reads the files named and starts the logger, and
 //! `encrust-web` hands it a canvas in a browser; the window itself, and every tool in it,
 //! is here.
 

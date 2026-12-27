@@ -98,7 +98,7 @@ raw-window-handle.workspace = true
 
 # Asks the Microsoft Store whether it has a newer package for this copy; see docs/decisions/0292.
 [target.'cfg(windows)'.dependencies]
-windows.workspace = true
+windows = { workspace = true, features = ["Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true
@@ -184,6 +184,9 @@ SectionEnd
 '''
 
 [package.metadata.packager.deb]
+# The entry of the .deb and the .AppImage. The models and sliced files are named here and not in
+# `file-associations`, by which the Windows installer would take them for its own (ADR 0533).
+desktop-template = "../../assets/linux/encrust.desktop"
 depends = ["libgtk-3-0 | libgtk-3-0t64", "libxkbcommon0"]
 
 [package.metadata.packager.deb.files]

@@ -209,7 +209,7 @@ pub fn filters_by_extension(user_agent: &str, touch_points: u32) -> bool {
 }
 
 /// The meshes a model is read from.
-pub const MESHES: [&str; 3] = ["stl", "obj", "3mf"];
+pub const MESHES: [&str; 3] = core_mesh_io::MESH_EXTENSIONS;
 
 /// The pictures a relief is pressed from: what the window can decode.
 pub const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "bmp", "tga"];
@@ -283,6 +283,9 @@ pub enum Arrived {
     File(Wanted, Handed),
     /// Dropped on the window, to be opened by what it is.
     Dropped(Handed),
+    /// Files macOS asked the window to open at once.
+    #[cfg(target_os = "macos")]
+    Together(Vec<PathBuf>),
     Failed(String),
 }
 
