@@ -135,6 +135,15 @@ fn the_desktop_entry_names_every_type_the_package_describes() {
 }
 
 #[test]
+fn the_desktop_entry_is_found_by_the_name_the_window_gives() {
+    let entry = include_str!("../../../../../assets/linux/encrust.desktop");
+    let class = entry
+        .lines()
+        .find_map(|line| line.strip_prefix("StartupWMClass="));
+    assert_eq!(class, Some(crate::launch::APP_NAME));
+}
+
+#[test]
 fn the_store_package_draws_thumbnails_by_the_librarys_own_class() {
     let manifest = include_str!("../../../../../assets/msix/AppxManifest.xml");
     let library = include_str!("../../../../encrust-explorer/src/provider.rs");

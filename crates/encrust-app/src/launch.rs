@@ -2,6 +2,11 @@
 
 use crate::app::SlicerApp;
 
+/// What the window calls itself to the system, which finds its icon in the Linux desktop entry
+/// by it: `StartupWMClass` there is this word.
+#[cfg(not(target_arch = "wasm32"))]
+pub const APP_NAME: &str = "Encrust";
+
 /// Opens the window with `files` in it, or hands them to the window already open.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run(files: Vec<std::path::PathBuf>) -> anyhow::Result<()> {
@@ -28,7 +33,7 @@ pub fn run(files: Vec<std::path::PathBuf>) -> anyhow::Result<()> {
     crate::system_open::listen();
 
     eframe::run_native(
-        "Encrust",
+        APP_NAME,
         options,
         Box::new(move |cc| {
             #[cfg(unix)]
