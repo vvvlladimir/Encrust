@@ -62,6 +62,11 @@ fn encode_preview(
 /// A colour or grey PNG preview as plain RGB over black where it is transparent, any depth
 /// brought to eight bits.
 pub fn decode_colour(bytes: &[u8]) -> Result<Thumbnail, FormatError> {
+    Ok(decode_cutout(bytes)?.0)
+}
+
+/// [`decode_colour`] with how much each pixel covers, 255 where the image has no transparency.
+pub fn decode_cutout(bytes: &[u8]) -> Result<(Thumbnail, Vec<u8>), FormatError> {
     let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
     let mut reader = decoder.read_info().map_err(|e| preview_decoding(&e))?;
@@ -76,8 +81,15 @@ pub fn decode_colour(bytes: &[u8]) -> Result<Thumbnail, FormatError> {
         .next_frame(&mut buffer)
         .map_err(|e| preview_decoding(&e))?;
     let channels = frame.color_type.samples();
-    let pixels = buffer[..frame.buffer_size()]
-        .chunks_exact(channels)
+    let source = buffer[..frame.buffer_size()].chunks_exact(channels);
+    let coverage = source
+        .clone()
+        .map(|pixel| match channels {
+            2 | 4 => pixel[channels - 1],
+            _ => u8::MAX,
+        })
+        .collect();
+    let pixels = source
         .map(|pixel| match channels {
             1 => [pixel[0]; 3],
             2 => [over_black(pixel[0], pixel[1]); 3],
@@ -85,7 +97,7 @@ pub fn decode_colour(bytes: &[u8]) -> Result<Thumbnail, FormatError> {
             _ => [0, 1, 2].map(|channel| over_black(pixel[channel], pixel[3])),
         })
         .collect();
-    thumbnail_of_pixels(width_px, height_px, pixels)
+    Ok((thumbnail_of_pixels(width_px, height_px, pixels)?, coverage))
 }
 
 fn over_black(value: u8, alpha: u8) -> u8 {
@@ -254,5 +266,20 @@ mod tests {
 
         assert_eq!(png_shape(&png).expect("the shape is in the header"), (4, 2));
         assert_eq!(decode_grey(&png).expect("it decodes"), layer.runs());
+    }
+
+    #[test]
+    fn a_cutout_keeps_how_much_each_pixel_covers() {
+        let mut bytes = Vec::new();
+        let mut encoder = png::Encoder::new(&mut bytes, 2, 1);
+        encoder.set_color(png::ColorType::GrayscaleAlpha);
+        let mut writer = encoder.write_header().expect("a header is written");
+        writer
+            .write_image_data(&[200, 255, 200, 0])
+            .expect("two pixels are written");
+        writer.finish().expect("the image closes");
+        let (picture, coverage) = decode_cutout(&bytes).expect("it decodes");
+        assert_eq!(coverage, [255, 0]);
+        assert_eq!(picture.pixels(), [[200; 3], [0; 3]], "over black");
     }
 }

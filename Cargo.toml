@@ -144,8 +144,8 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager", "NSDictionary", "NSGeometry", "NSNotification", "NSString", "NSURL"] }
 # Finder's thumbnails and previews, in `encrust-quicklook` alone; see docs/decisions/0532.
 block2 = "0.6"
-objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes", "CFData", "objc2"] }
-objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGColorSpace", "CGContext", "CGDataProvider", "CGImage", "objc2"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes", "CFData", "CFString", "objc2"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGColor", "CGColorSpace", "CGContext", "CGDataProvider", "CGImage", "CGPath", "objc2"] }
 objc2-quick-look-thumbnailing = { version = "0.3", default-features = false, features = ["std", "QLThumbnailProvider", "QLThumbnailReply", "QLThumbnailRequest", "block2", "objc2-core-foundation", "objc2-core-graphics"] }
 objc2-quick-look-ui = { version = "0.3", default-features = false, features = ["std", "QLFilePreviewRequest", "QLPreviewProvider", "QLPreviewReply", "QLPreviewingController", "block2", "objc2-core-foundation", "objc2-uniform-type-identifiers"] }
 objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTCoreTypes", "UTType"] }

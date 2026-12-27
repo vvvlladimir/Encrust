@@ -3,6 +3,8 @@
 //! extension's `Info.plist` names the class. See `docs/design/file-previews.md`.
 
 #[cfg(target_os = "macos")]
+mod card;
+#[cfg(target_os = "macos")]
 mod picture;
 #[cfg(target_os = "macos")]
 mod preview;

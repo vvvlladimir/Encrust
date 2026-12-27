@@ -19,7 +19,8 @@ that have one: `.encrust` and every sliced extension but `.zip`, which is any ar
 system's part is a thin shell over the two, and so is `encrust thumbnail`.
 
 - **macOS:** `encrust-quicklook`, one binary in two extensions inside `Encrust.app`: thumbnails
-  and the space bar's preview. `assets/macos/embed-previews.sh` puts them in after the packager
+  and the space bar's preview. A thumbnail puts the picture on a card, `file_cutout` cropping it,
+  so a project is known for Encrust's at any size. `assets/macos/embed-previews.sh` puts them in after the packager
   has sealed the bundle, since the packager signs without the sandbox entitlement, and seals the
   bundle again. The app declares the sliced files as one imported type, `app.encrust.sliced-file`.
 - **Windows:** `encrust-explorer`, a library with a thumbnail handler. The installer places it and

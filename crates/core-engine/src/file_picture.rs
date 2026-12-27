@@ -55,10 +55,7 @@ pub fn picture_of<S: ReadSeek>(
     source: S,
     longest_px: u32,
 ) -> Result<Thumbnail, FilePictureError> {
-    let is_project = name
-        .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case(PROJECT));
-    let picture = if is_project {
+    let picture = if is_project(name) {
         of_project(source)?
     } else {
         let opened = core_pipeline::open(name, source)?;
@@ -68,14 +65,17 @@ pub fn picture_of<S: ReadSeek>(
     Ok(within(&picture, longest_px))
 }
 
+/// Whether a file of this name is a project rather than a sliced file.
+pub fn is_project(name: &Path) -> bool {
+    name.extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case(PROJECT))
+}
+
 /// The plate's picture in the resin's colour: a project keeps it as shade alone (ADR 0385).
 fn of_project<S: ReadSeek>(source: S) -> Result<Option<Thumbnail>, FormatError> {
-    let mut zip = zip::ZipArchive::new(source).map_err(|_| FormatError::UnknownContainer)?;
-    let Ok(entry) = zip.by_name(project::PREVIEW) else {
+    let Some(png) = project_png(source)? else {
         return Ok(None);
     };
-    let mut png = Vec::new();
-    entry.take(MOST_BYTES).read_to_end(&mut png)?;
     let shades = decode_colour(&png)?;
     let pixels = shades.pixels().iter().map(|&pixel| tinted(pixel)).collect();
     Ok(Thumbnail::from_pixels(
@@ -85,8 +85,19 @@ fn of_project<S: ReadSeek>(source: S) -> Result<Option<Thumbnail>, FormatError> 
     ))
 }
 
+/// The PNG a project keeps of its plate, grey and transparent around the models.
+pub(crate) fn project_png<S: ReadSeek>(source: S) -> Result<Option<Vec<u8>>, FormatError> {
+    let mut zip = zip::ZipArchive::new(source).map_err(|_| FormatError::UnknownContainer)?;
+    let Ok(entry) = zip.by_name(project::PREVIEW) else {
+        return Ok(None);
+    };
+    let mut png = Vec::new();
+    entry.take(MOST_BYTES).read_to_end(&mut png)?;
+    Ok(Some(png))
+}
+
 /// A shade in the resin's colour; a pixel that has a colour of its own keeps it.
-fn tinted(pixel: Rgb) -> Rgb {
+pub(crate) fn tinted(pixel: Rgb) -> Rgb {
     let [level, g, b] = pixel;
     if g != level || b != level {
         return pixel;

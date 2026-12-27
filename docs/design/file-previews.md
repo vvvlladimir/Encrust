@@ -16,11 +16,17 @@ class named there:
 
 | Bundle | Point | Class | Answers |
 |---|---|---|---|
-| `EncrustThumbnail.appex` | `com.apple.quicklook.thumbnail` | `EncrustThumbnailProvider` | a block that draws the picture |
+| `EncrustThumbnail.appex` | `com.apple.quicklook.thumbnail` | `EncrustThumbnailProvider` | a block that draws the card |
 | `EncrustPreview.appex` | `com.apple.quicklook.preview` | `EncrustPreviewProvider` | the picture as a PNG |
 
+- An icon is a card (`card.rs`) with the picture cropped to its models, which
+  `core_engine::file_cutout` answers. The card is the window's near black; a project's model has
+  the resin's colour and the logo in the corner, rimmed with the card's colour to keep it apart
+  and larger on a small icon. A project saved without a picture shows the logo alone.
+- A project's picture is transparent around the models. A sliced file's has a dark background
+  baked in, so its darkest pixels are made transparent; a light background would stay.
 - The drawing context is in pixels on a dense screen while the size asked for is in points, so
-  the picture fills the context's clip rather than that size.
+  the card fills the context's clip rather than that size.
 - An extension's id must start with its app's, so `embed-previews.sh` writes it, along with the
   version. The system starts no extension without the sandbox entitlement, and `codesign --deep`
   on the app would drop it.
