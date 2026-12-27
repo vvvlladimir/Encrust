@@ -5,10 +5,13 @@ use core_format::ExposurePlan;
 use core_geometry::{Bvh, Mesh};
 use core_pipeline::{PanelOverrides, SlicedFormat};
 use core_slicer::{ONE_SAMPLE, WINDOW_LAYERS};
+use core_supports::{ModelSupports, SupportTree};
 use core_volume::{Cancel, Drilled, ModelHollow, ModelRead};
 use printer_profiles::{Catalogue, MaterialProfile, PrinterProfile, Raft, SupportProfile};
 
-use crate::project::{Manifest, ModelMeshes, ObjectState, Project, hollow_of, supports_of};
+use crate::project::{
+    Manifest, ModelMeshes, ObjectState, Project, hollow_of, supports_of, supports_without_drilled,
+};
 use crate::{Cutting, EngineError, Model, Plate};
 
 /// What opening a project into a plate needs that the file does not say.
@@ -166,6 +169,25 @@ fn model(
     table: &[SupportProfile],
     plate_raft: Option<Raft>,
 ) -> Model {
+    let (hollow, drilled, supports) = stood(object, meshes, table, plate_raft);
+    Model {
+        mesh: Arc::clone(meshes.printed()),
+        transform: object.transform,
+        cuts: hollow.cut_bodies().cloned(),
+        drilled,
+        supports: supports.meshes().unwrap_or_default().to_vec(),
+        raft: supports.raft().cloned(),
+        crowded_mm: supports.crowded().to_vec(),
+    }
+}
+
+/// The object's cavity, what prints of it with its holes cut, and the trees standing under it.
+fn stood(
+    object: &ObjectState,
+    meshes: &ModelMeshes,
+    table: &[SupportProfile],
+    plate_raft: Option<Raft>,
+) -> (ModelHollow, Option<Arc<Mesh>>, ModelSupports) {
     let hollow = hollow_of(&object.hollow, meshes);
     let drilled = drilled_of(&hollow, meshes);
     // Against what prints, as the window stood them, so a cavity's supports are swept
@@ -181,14 +203,36 @@ fn model(
         object.transform,
         &object.support_table(table, plate_raft),
     );
+    (hollow, drilled, supports)
+}
 
-    Model {
-        mesh: Arc::clone(meshes.printed()),
-        transform: object.transform,
-        cuts: hollow.cut_bodies().cloned(),
-        drilled,
-        supports: supports.meshes().unwrap_or_default().to_vec(),
-        raft: supports.raft().cloned(),
-        crowded_mm: supports.crowded().to_vec(),
+/// How many trees stand under an object as a run cuts it, and how many tips they carry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SupportCount {
+    pub trees: usize,
+    pub standing: usize,
+}
+
+/// The trees under `object` of `manifest` as [`object_model`] stands them: read from the file,
+/// or grown where opening grows them again from their points (ADR 0443).
+pub fn support_count(
+    manifest: &Manifest,
+    object: &ObjectState,
+    meshes: &ModelMeshes,
+) -> SupportCount {
+    let held = &object.supports;
+    let (_, taken) = supports_without_drilled(held, &object.hollow.drains);
+    if taken == 0 && (!held.grown.is_empty() || held.points.is_empty()) {
+        let trees = held.grown.iter().chain(&held.frozen);
+        return SupportCount {
+            trees: held.grown.len() + held.frozen.len(),
+            standing: trees.map(SupportTree::tip_count).sum(),
+        };
+    }
+    let table = support_table(manifest);
+    let (.., supports) = stood(object, meshes, &table, manifest.supports.raft);
+    SupportCount {
+        trees: supports.trees().len(),
+        standing: supports.standing(),
     }
 }
