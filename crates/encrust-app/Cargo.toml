@@ -148,6 +148,8 @@ file-associations = [{ extensions = ["encrust"], mime-type = "application/x-encr
 
 [package.metadata.packager.macos]
 minimum-system-version = "11.0"
+# Ad-hoc: seals the whole bundle without an Apple certificate (ADR 0530).
+signing-identity = "-"
 # Merged into the generated Info.plist: why the window asks for the local network (ADR 0262).
 info-plist-path = "../../assets/macos/Info.plist"
 

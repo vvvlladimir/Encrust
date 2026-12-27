@@ -14,7 +14,7 @@ name: Release
 # `.dmg`, `-setup.exe`, `.AppImage` and `.deb` from `cargo packager`, configured in
 # crates/encrust-app/Cargo.toml; Windows and Linux are built for x86_64 and ARM64 alike, and the
 # Microsoft Store gets one `.msixupload` bundling both Windows builds; each target also gets a
-# `.mcpb` for chat apps. Nothing is code-signed;
+# `.mcpb` for chat apps. No certificate signs anything: the macOS bundle is sealed ad-hoc (ADR-0530),
 # each archive is signed with the project's release key, and `latest.json` names them for the
 # window's update check. Publishing the draft is what makes that feed visible. See ADR-0160,
 # ADR-0162, ADR-0172, ADR-0286 and ADR-0454.
@@ -149,9 +149,9 @@ jobs:
               | select(.installers or .store)]}' <<'EOF'
           [
             {"platform": "macos", "os": "macos-latest", "target": "aarch64-apple-darwin",
-             "archive": "encrust-macos-aarch64.tar.gz", "formats": "dmg"},
+             "archive": "encrust-macos-aarch64.tar.gz", "formats": "app,dmg"},
             {"platform": "macos", "os": "macos-latest", "target": "x86_64-apple-darwin",
-             "archive": "encrust-macos-x86_64.tar.gz", "formats": "dmg"},
+             "archive": "encrust-macos-x86_64.tar.gz", "formats": "app,dmg"},
             {"platform": "linux", "os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu",
              "archive": "encrust-linux-x86_64.tar.gz", "formats": "appimage,deb"},
             {"platform": "linux", "os": "ubuntu-22.04-arm", "target": "aarch64-unknown-linux-gnu",
@@ -247,6 +247,19 @@ jobs:
           cargo packager --release --target ${{ matrix.target }} -p encrust-app
           -f ${{ matrix.formats }} -o "$GITHUB_WORKSPACE/packages"
 
+      # The whole signed bundle, which the window's update puts in place of its own; the loose
+      # binaries stay for windows from before it (ADR 0530).
+      - name: Pack the app bundle
+        if: matrix.installers && matrix.platform == 'macos'
+        shell: bash
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+          COPYFILE_DISABLE: 1
+        run: |
+          codesign --verify --deep --strict packages/Encrust.app
+          mkdir installers
+          tar -czf "installers/${ARCHIVE%.tar.gz}-app.tar.gz" -C packages Encrust.app
+
       # Names without the version, so `releases/latest/download/<name>` always works.
       - name: Attach them to the draft
         if: matrix.installers
@@ -260,7 +273,7 @@ jobs:
           arch="${TARGET%%-*}"
           # Debian names the architectures its own way.
           case "$arch" in x86_64) deb=amd64 ;; aarch64) deb=arm64 ;; esac
-          mkdir installers
+          mkdir -p installers
           for path in packages/*; do
             case "$path" in
               *.dmg) name="Encrust-macos-$arch.dmg" ;;

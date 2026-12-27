@@ -6,7 +6,7 @@ use std::fmt;
 
 use serde::Deserialize;
 
-use super::UpdateError;
+use super::{UpdateError, bundle};
 
 /// The feed of the newest published release. A draft has none, so nothing unreviewed is
 /// ever offered.
@@ -190,6 +190,28 @@ pub fn platform() -> Option<&'static str> {
         ("windows", "aarch64") => Some("windows-aarch64"),
         ("windows", "x86_64") => Some("windows-x86_64"),
         _ => None,
+    }
+}
+
+/// The key of the whole app bundle this build runs from; an older release has none.
+fn bundle_platform(platform: &str) -> String {
+    format!("{platform}{}", bundle::SUFFIX)
+}
+
+/// What a feed offers a build at `running` inside an app bundle stating `stated`: the whole
+/// bundle, of this very version too where the bundle is older, else what [`read`] does.
+pub fn read_in_bundle(
+    text: &[u8],
+    running: Version,
+    stated: Version,
+    platform: Option<&str>,
+) -> Result<Option<Offer>, UpdateError> {
+    let key = platform.map(bundle_platform);
+    let whole = read(text, running.min(stated), key.as_deref())?
+        .filter(|offer| offer.download.is_some() && offer.version >= running);
+    match whole {
+        Some(offer) => Ok(Some(offer)),
+        None => read(text, running, platform),
     }
 }
 
@@ -417,6 +439,52 @@ pub mod tests {
             .expect("the feed reads")
             .expect("and offers 0.3.0");
         assert_eq!(offer.download, None);
+    }
+
+    /// A feed of 0.3.0 naming the loose binaries, and the whole bundle when `whole`.
+    fn mac_feed(whole: bool) -> String {
+        let build = |name: &str| {
+            let url = format!("{REPO}/releases/download/v0.3.0/{name}.tar.gz");
+            serde_json::json!({ "url": url, "signature": "sig" })
+        };
+        let mut platforms = serde_json::json!({ "macos-aarch64": build("loose") });
+        if whole {
+            platforms["macos-aarch64-app"] = build("whole-app");
+        }
+        serde_json::json!({ "version": "0.3.0", "platforms": platforms }).to_string()
+    }
+
+    fn offered_in_bundle(whole: bool, running: &str, stated: &str) -> Option<String> {
+        let text = mac_feed(whole);
+        let (running, stated) = (version(running), version(stated));
+        read_in_bundle(text.as_bytes(), running, stated, Some("macos-aarch64"))
+            .expect("the feed reads")
+            .map(|offer| offer.download.expect("the platform has an archive").archive)
+    }
+
+    #[test]
+    fn a_window_in_a_bundle_is_offered_the_whole_bundle() {
+        let offered = offered_in_bundle(true, "0.2.0", "0.2.0");
+        assert_eq!(offered.as_deref(), Some("whole-app.tar.gz"));
+    }
+
+    #[test]
+    fn a_bundle_older_than_its_binary_is_offered_the_running_version_whole() {
+        let offered = offered_in_bundle(true, "0.3.0", "0.1.0");
+        assert_eq!(offered.as_deref(), Some("whole-app.tar.gz"));
+        assert_eq!(offered_in_bundle(true, "0.3.0", "0.3.0"), None);
+    }
+
+    #[test]
+    fn an_old_bundle_is_never_offered_a_release_older_than_its_binary() {
+        assert_eq!(offered_in_bundle(true, "0.4.0", "0.1.0"), None);
+    }
+
+    #[test]
+    fn a_release_without_a_whole_bundle_offers_the_binaries_once() {
+        let offered = offered_in_bundle(false, "0.2.0", "0.1.0");
+        assert_eq!(offered.as_deref(), Some("loose.tar.gz"));
+        assert_eq!(offered_in_bundle(false, "0.3.0", "0.1.0"), None);
     }
 
     #[test]

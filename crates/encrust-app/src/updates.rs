@@ -1,6 +1,7 @@
 //! The update the window offers: a look at the release feed once a day, on until the user
 //! turns it off, and an install that only a click starts. See `docs/design/updates.md`.
 
+mod bundle;
 mod dev;
 pub(crate) mod feed;
 mod install;
@@ -351,7 +352,7 @@ impl Updates {
     /// Starts the installed build, called as the window goes away.
     pub fn on_exit(&mut self) {
         if let Some(exe) = self.restart.take()
-            && let Err(error) = std::process::Command::new(&exe).spawn()
+            && let Err(error) = install::start(&exe)
         {
             tracing::error!(exe = %exe.display(), %error, "cannot start the updated build");
         }

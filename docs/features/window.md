@@ -55,7 +55,9 @@ Part of [what Encrust can do](../features.md).
   and how big its download is; the sheet lists every change, and shows the download's amount,
   time left and steps, with Cancel while it downloads. You can skip a version. A copy from
   the Microsoft Store is updated by the Store instead: it says when the Store has a new
-  version, and its button opens Encrust in the Store app to update.
+  version, and its button opens Encrust in the Store app to update. On macOS an update brings
+  the whole app, the file types it opens included; a copy an earlier version updated in part
+  is offered the version it runs once more, to complete it.
 - **Find a setting** at the top of Settings narrows its pages as you type (`⌘F`).
 - **Recovery:** while a plate holds models that are not saved, a copy of it is kept every two
   minutes. If Encrust ends without closing — a crash, a forced quit, the power going — the

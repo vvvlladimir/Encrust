@@ -19,7 +19,9 @@ release each time it opens, and `ureq` panics on wasm reading a clock it does no
   "platforms": {
     "macos-aarch64":  { "url": "<repository>/releases/download/v0.3.0/encrust-macos-aarch64.tar.gz",
                         "signature": "<the whole .minisig file>", "size": 39845888 },
+    "macos-aarch64-app": { "url": ".../encrust-macos-aarch64-app.tar.gz", "...": "..." },
     "macos-x86_64":   { "...": "..." },
+    "macos-x86_64-app": { "...": "..." },
     "linux-x86_64":   { "...": "..." },
     "linux-aarch64":  { "...": "..." },
     "windows-x86_64": { "url": ".../encrust-windows-x86_64.zip", "signature": "..." },
@@ -41,7 +43,7 @@ Notes headed `### <Area>`, `## ⚡ Faster`, `## 🐛 Fixed` and `## Before you u
 tinted by the sheet, an area green, Faster orange, the others grey.
 
 A version is `major.minor.patch` and compares as numbers. Nothing at or below the running
-version is offered.
+version is offered, but for a macOS bundle older than its binary (below).
 
 ## What is checked before a byte is unpacked
 
@@ -70,8 +72,21 @@ binary as the process exits. "Keep working" in that question cancels the restart
 
 A development build (`debug_assertions`) is offered but never replaced, and so is a copy
 started from an `.AppImage` (it runs from a read-only mount) or installed under `/usr` by the
-`.deb` (the package manager owns it); those are sent to the release page. Inside `Encrust.app`
-and the per-user Windows install the swap works as above.
+`.deb` (the package manager owns it); those are sent to the release page. In the per-user
+Windows install the swap works as above.
+
+### The macOS bundle
+
+A window inside an app bundle takes the `-app` archive, which holds `Encrust.app`, and replaces
+the bundle's whole `Contents` ([ADR 0530](../decisions/0530-the-macos-update-replaces-the-whole-bundle.md),
+`updates/bundle.rs`). The archive is unpacked into `.update` inside the bundle, the old `Contents`
+is renamed into it and the new one out of it; if the second rename fails the old goes back. A
+release without that archive falls back to the loose binaries.
+
+Windows from before this replaced the binaries alone, leaving the `Info.plist` of the first
+install. So a bundle whose `Info.plist` states an older version than the binary is offered the
+running version again, whole, and never one older than the binary. "Restart" opens the bundle
+with `open -n`, on which the system reads the new `Info.plist`.
 
 A copy installed from the Microsoft Store runs from under a `WindowsApps` directory, which
 Windows keeps read-only. It never reads the feed and never replaces itself: it asks the Store

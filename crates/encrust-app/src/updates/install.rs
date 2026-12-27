@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use super::feed::{self, Download, FEED_URL, Offer, Version};
 use super::progress::{Progress, Step};
-use super::{UpdateError, dev, verify};
+use super::{UpdateError, bundle, dev, verify};
 use crate::i18n::tr;
 
 /// The feed is a few kilobytes; anything near this is not the feed.
@@ -44,11 +44,18 @@ struct Binaries {
 pub fn check(running: Version) -> Result<Option<Offer>, UpdateError> {
     let url = dev::feed_url();
     let text = fetch(url.as_deref().unwrap_or(FEED_URL), FEED_LIMIT, FEED_TIMEOUT)?;
-    feed::read(&text, running, feed::platform())
+    let stated = std::env::current_exe()
+        .ok()
+        .and_then(|exe| bundle::version(&bundle::around(&exe)?));
+    match stated {
+        Some(stated) => feed::read_in_bundle(&text, running, stated, feed::platform()),
+        None => feed::read(&text, running, feed::platform()),
+    }
 }
 
 /// Downloads `download`, refuses it unless the release key signed it for `version`, and
-/// replaces `exe` with what it holds, and the `encrust` beside `exe` when there is one.
+/// replaces `exe` with what it holds, and the `encrust` beside `exe` when there is one, or
+/// the whole app bundle around `exe` when the archive holds one.
 /// `progress` follows it, and stops the download when cancelled.
 pub fn install(
     download: &Download,
@@ -67,8 +74,27 @@ pub fn install(
         &expected,
     )?;
     progress.enter(Step::Install);
+    if bundle::is_packed(&download.archive)
+        && let Some(around) = bundle::around(exe)
+    {
+        return bundle::replace(&around, &archive);
+    }
     let binaries = unpack(&archive, &download.archive)?;
     swap(exe, &binaries)
+}
+
+/// Starts the installed build at `exe`. A bundle is opened by the system, which then reads
+/// its `Info.plist` afresh: the file types it declares are what an update may have changed.
+pub fn start(exe: &Path) -> std::io::Result<()> {
+    let mut command = match bundle::around(exe) {
+        Some(around) => {
+            let mut open = std::process::Command::new("/usr/bin/open");
+            open.arg("-n").arg(around);
+            open
+        }
+        None => std::process::Command::new(exe),
+    };
+    command.spawn().map(drop)
 }
 
 /// The binary this window was started from, or why the window must not replace it.
