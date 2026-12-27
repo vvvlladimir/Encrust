@@ -49,7 +49,7 @@ pub fn check(running: Version) -> Result<Option<Offer>, UpdateError> {
         return feed::read(&text, running, feed::platform());
     };
     let stated = whole.stated().unwrap_or(running);
-    feed::read_whole(&text, running, stated, feed::platform(), whole.suffix())
+    feed::read_whole(&text, running, stated, feed::platform(), &whole)
 }
 
 /// Downloads `download`, refuses it unless the release key signed it for `version`, and
@@ -77,6 +77,7 @@ pub fn install(
     match Whole::around(exe).filter(|whole| whole.is_replaced_by(&download.archive)) {
         Some(Whole::Bundle(bundle)) => bundle::replace(&bundle, &archive)?,
         Some(Whole::Setup(_)) => return setup::keep(&archive).map(Some),
+        Some(Whole::AppImage(file)) => replace(&file, &archive)?,
         None => swap(exe, &unpack(&archive, &download.archive)?)?,
     }
     Ok(None)
@@ -105,7 +106,7 @@ pub fn current_exe() -> Result<PathBuf, String> {
     if cfg!(windows) && in_store_package(&exe) {
         return Err(tr!("update-by-store"));
     }
-    if packaged(&exe, std::env::var_os("APPIMAGE").is_some()) {
+    if packaged(&exe) {
         return Err(tr!("update-by-package"));
     }
     Ok(exe)
@@ -125,10 +126,9 @@ fn in_store_package(exe: &Path) -> bool {
         .any(|part| part.as_os_str().eq_ignore_ascii_case("WindowsApps"))
 }
 
-/// An AppImage runs from a read-only mount, and what a `.deb` put under `/usr` is the
-/// package manager's to replace.
-fn packaged(exe: &Path, appimage: bool) -> bool {
-    appimage || (cfg!(target_os = "linux") && exe.starts_with("/usr"))
+/// What a `.deb` put under `/usr` is the package manager's to replace.
+fn packaged(exe: &Path) -> bool {
+    cfg!(target_os = "linux") && exe.starts_with("/usr")
 }
 
 /// Removes what a swap on Windows had to leave behind, the old binary it could not delete

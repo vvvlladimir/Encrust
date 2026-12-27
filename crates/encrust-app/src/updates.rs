@@ -231,7 +231,7 @@ impl Updates {
         };
         let offer = offer.clone();
         // Read before the swap: on Linux the path of a replaced binary reads "(deleted)".
-        self.exe.clone_from(&exe);
+        self.exe = exe.clone().map(whole::Whole::starts_from);
         let version = offer.version;
         let (sender, reply) = mpsc::channel();
         let progress = Arc::new(Progress::default());

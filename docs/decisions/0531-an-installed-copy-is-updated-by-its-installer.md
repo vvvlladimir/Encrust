@@ -18,6 +18,8 @@ An update of an installed copy does what a fresh install does, with the same fil
 - **Windows:** a copy with the installer's `uninstall.exe` beside it downloads the next
   `Encrust-windows-<arch>-setup.exe`, already on every release, and runs it once the window has
   closed. The feed signs it and names it under `windows-<arch>-setup`.
+- **Linux:** a window running from an `.AppImage` puts the next `.AppImage` in place of its file,
+  under `linux-<arch>-appimage`. A `.deb` stays with the package manager.
 - An installed copy the system knows under an older version than its binary is offered the
   running version again, as a macOS bundle is.
 - A copy unpacked from an archive has nothing registered and keeps the swap of

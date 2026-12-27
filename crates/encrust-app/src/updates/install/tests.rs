@@ -57,14 +57,6 @@ fn the_zip_release_yml_packs_holds_both_binaries() {
 }
 
 #[test]
-fn an_appimage_is_not_replaced_from_the_window() {
-    assert!(packaged(
-        Path::new("/tmp/.mount_x/usr/bin/encrust-gui"),
-        true
-    ));
-}
-
-#[test]
 fn a_store_package_is_found_on_any_drive_and_a_home_install_is_not() {
     let store = "C:/Program Files/WindowsApps/VladimirVarvorkin.Encrust_0.3.0.0_x64__ysasz88zzhe46";
     assert!(in_store_package(&Path::new(store).join(APP)));
@@ -79,8 +71,8 @@ fn a_store_package_is_found_on_any_drive_and_a_home_install_is_not() {
 #[cfg(target_os = "linux")]
 #[test]
 fn a_deb_install_is_not_replaced_but_a_home_one_is() {
-    assert!(packaged(Path::new("/usr/bin/encrust-gui"), false));
-    assert!(!packaged(Path::new("/home/u/Encrust/encrust-gui"), false));
+    assert!(packaged(Path::new("/usr/bin/encrust-gui")));
+    assert!(!packaged(Path::new("/home/u/Encrust/encrust-gui")));
 }
 
 #[test]

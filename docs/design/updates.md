@@ -23,7 +23,9 @@ release each time it opens, and `ureq` panics on wasm reading a clock it does no
     "macos-x86_64":   { "...": "..." },
     "macos-x86_64-app": { "...": "..." },
     "linux-x86_64":   { "...": "..." },
+    "linux-x86_64-appimage": { "url": ".../Encrust-linux-x86_64.AppImage", "...": "..." },
     "linux-aarch64":  { "...": "..." },
+    "linux-aarch64-appimage": { "...": "..." },
     "windows-x86_64": { "url": ".../encrust-windows-x86_64.zip", "signature": "..." },
     "windows-x86_64-setup": { "url": ".../Encrust-windows-x86_64-setup.exe", "...": "..." },
     "windows-aarch64": { "...": "..." },
@@ -35,7 +37,7 @@ release each time it opens, and `ureq` panics on wasm reading a clock it does no
 The window reads `<repository>/releases/latest/download/latest.json`, `<repository>` being
 `[workspace.package] repository`. GitHub answers that path only for the newest published
 release, so a draft is never offered. A platform key is the file name between `encrust-`
-and the extension; a platform the feed has no key for still hears about the release and is
+and the extension, with `-appimage` for an `.AppImage`; a platform the feed has no key for still hears about the release and is
 sent to the release page. The signatures are in the feed alone; only a `.mcpb`, which the feed
 does not name, has a `.minisig` file beside it.
 
@@ -74,8 +76,8 @@ binary is read before the swap, because on Linux it reads `(deleted)` afterwards
 binary as the process exits. "Keep working" in that question cancels the restart.
 
 A development build (`debug_assertions`) is offered but never replaced, and so is a copy
-started from an `.AppImage` (it runs from a read-only mount) or installed under `/usr` by the
-`.deb` (the package manager owns it); those are sent to the release page.
+installed under `/usr` by the `.deb` (the package manager owns it); those are sent to the release
+page.
 
 ## A copy replaced whole
 
@@ -110,6 +112,13 @@ It ends every running `encrust-gui.exe` by name, unsaved work included, so it is
 another window is open or the installed `encrust.exe` is in use; "Restart" asks to close them. If
 it cannot start, the old window starts again. The system's version is `DisplayVersion` under the
 installer's uninstall key. Installers a day old are deleted from the temporary folder at start.
+
+### The AppImage
+
+A window whose binary lies under `$APPDIR` runs from the `.AppImage` that `$APPIMAGE` names, and
+the verified new file is renamed over that one. The running window keeps its mount of the old
+file; "Restart" starts the new one. The mount is read-only, so a release without an `.AppImage`
+sends the user to the release page instead of falling back to binaries.
 
 ### The Microsoft Store
 

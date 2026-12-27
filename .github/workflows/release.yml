@@ -539,10 +539,11 @@ jobs:
 
           mkdir dist
           gh release download "$TAG" --pattern 'encrust-*' \
-            --pattern 'Encrust-windows-*-setup.exe' --dir dist --repo "$GITHUB_REPOSITORY"
+            --pattern 'Encrust-windows-*-setup.exe' --pattern 'Encrust-*.AppImage' --dir dist --repo "$GITHUB_REPOSITORY"
           rm -f dist/*.minisig
           platforms='{}'
-          for path in dist/encrust-*.tar.gz dist/encrust-*.zip dist/Encrust-*-setup.exe; do
+          for path in dist/encrust-*.tar.gz dist/encrust-*.zip dist/Encrust-*-setup.exe \
+            dist/Encrust-*.AppImage; do
             [ -e "$path" ] || continue
             archive=$(basename "$path")
             # The browser build is no platform the window could update to.
@@ -555,6 +556,7 @@ jobs:
             platform="${platform%.tar.gz}"
             platform="${platform%.zip}"
             platform="${platform%.exe}"
+            platform="${platform/%.AppImage/-appimage}"
             # The size lets the window say what it will download before it does.
             platforms=$(jq --arg platform "$platform" \
               --arg url "$repository/releases/download/$TAG/$archive" \

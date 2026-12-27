@@ -13,6 +13,8 @@ pub enum Whole {
     Bundle(PathBuf),
     /// The folder the Windows installer filled.
     Setup(PathBuf),
+    /// The Linux `.AppImage` file, which the binary runs from a mount of.
+    AppImage(PathBuf),
 }
 
 impl Whole {
@@ -21,10 +23,28 @@ impl Whole {
         Self::around(&std::env::current_exe().ok()?)
     }
 
+    /// The file to start `exe` by, which for an AppImage is not the binary in its mount.
+    pub fn starts_from(exe: PathBuf) -> PathBuf {
+        match Self::around(&exe) {
+            Some(Self::AppImage(file)) => file,
+            _ => exe,
+        }
+    }
+
     pub fn around(exe: &Path) -> Option<Self> {
         bundle::around(exe)
             .map(Self::Bundle)
             .or_else(|| setup::around(exe).map(Self::Setup))
+            .or_else(|| {
+                let [file, mount] = ["APPIMAGE", "APPDIR"].map(std::env::var_os);
+                app_image(exe, file?.into(), Path::new(&mount?)).map(Self::AppImage)
+            })
+    }
+
+    /// Whether an update may put the loose binaries in it instead, where a release has no
+    /// file of its kind: a mounted AppImage is read-only.
+    pub fn takes_binaries(&self) -> bool {
+        !matches!(self, Self::AppImage(_))
     }
 
     /// What its file adds to the platform's key in the feed.
@@ -32,6 +52,7 @@ impl Whole {
         match self {
             Self::Bundle(_) => "-app",
             Self::Setup(_) => "-setup",
+            Self::AppImage(_) => "-appimage",
         }
     }
 
@@ -40,6 +61,7 @@ impl Whole {
         name.ends_with(match self {
             Self::Bundle(_) => "-app.tar.gz",
             Self::Setup(_) => "-setup.exe",
+            Self::AppImage(_) => ".AppImage",
         })
     }
 
@@ -49,8 +71,16 @@ impl Whole {
         match self {
             Self::Bundle(bundle) => bundle::version(bundle),
             Self::Setup(_) => setup::version(),
+            // One file, so its binary is never newer than the rest.
+            Self::AppImage(_) => None,
         }
     }
+}
+
+/// The AppImage `file` when `exe` runs from its `mount`: a program started from another
+/// AppImage inherits both variables without being in it.
+fn app_image(exe: &Path, file: PathBuf, mount: &Path) -> Option<PathBuf> {
+    (!mount.as_os_str().is_empty() && exe.starts_with(mount)).then_some(file)
 }
 
 #[cfg(test)]
@@ -62,12 +92,25 @@ mod tests {
         let bundle = Whole::Bundle(PathBuf::from("Encrust.app"));
         let setup = Whole::Setup(PathBuf::from("Encrust"));
         assert!(bundle.is_replaced_by("encrust-macos-aarch64-app.tar.gz"));
+        let app_image = Whole::AppImage(PathBuf::from("Encrust.AppImage"));
         assert!(setup.is_replaced_by("Encrust-windows-x86_64-setup.exe"));
-        for whole in [bundle, setup] {
+        assert!(app_image.is_replaced_by("Encrust-linux-x86_64.AppImage"));
+        for whole in [bundle, setup, app_image] {
             for loose in ["encrust-macos-aarch64.tar.gz", "encrust-windows-x86_64.zip"] {
                 assert!(!whole.is_replaced_by(loose), "{whole:?} takes {loose}");
             }
         }
+    }
+
+    #[test]
+    fn a_window_in_the_mount_belongs_to_the_app_image_and_one_outside_does_not() {
+        let file = PathBuf::from("/home/me/Encrust.AppImage");
+        let mount = Path::new("/tmp/.mount_x");
+        let inside = mount.join("usr/bin/encrust-gui");
+        assert_eq!(app_image(&inside, file.clone(), mount), Some(file.clone()));
+        let outside = Path::new("/home/me/Encrust/encrust-gui");
+        assert_eq!(app_image(outside, file.clone(), mount), None);
+        assert_eq!(app_image(outside, file, Path::new("")), None);
     }
 
     #[test]
