@@ -6,9 +6,11 @@ mod dev;
 pub(crate) mod feed;
 mod install;
 mod progress;
+mod setup;
 #[cfg(windows)]
 mod store;
 mod verify;
+mod whole;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -127,7 +129,8 @@ pub enum Stage {
     Offered(Offer),
     Installing {
         offer: Offer,
-        reply: Receiver<Result<(), UpdateError>>,
+        /// The Windows installer left to run, where one finishes the update.
+        reply: Receiver<Result<Option<PathBuf>, UpdateError>>,
         progress: Arc<Progress>,
         started: web_time::Instant,
     },
@@ -146,6 +149,10 @@ pub struct Updates {
     pub stage: Stage,
     /// The binary being replaced, read before it was.
     exe: Option<PathBuf>,
+    /// The Windows installer that finishes the update once the window has closed.
+    setup: Option<PathBuf>,
+    /// Whether a restart was asked for that another running window stands in the way of.
+    held: bool,
     /// The binary to start once the window has closed, set by "Restart".
     restart: Option<PathBuf>,
     /// Whether the window has been asked to close for a restart and not yet told to.
@@ -334,6 +341,10 @@ impl Updates {
     /// Asks for the window to close and the installed build to start after it.
     pub fn restart(&mut self) {
         if let Stage::Installed(_) = self.stage {
+            self.held = self.installer().is_some_and(|(_, at)| setup::is_held(&at));
+            if self.held {
+                return;
+            }
             self.restart.clone_from(&self.exe);
             self.close = self.restart.is_some();
         }
@@ -349,9 +360,25 @@ impl Updates {
         std::mem::take(&mut self.close)
     }
 
-    /// Starts the installed build, called as the window goes away.
+    /// The installer that waits to run, and the folder it installs into.
+    fn installer(&self) -> Option<(PathBuf, PathBuf)> {
+        let folder = self.exe.as_ref()?.parent()?;
+        Some((self.setup.clone()?, folder.to_path_buf()))
+    }
+
+    /// Finishes an update and starts the installed build, called last as the window goes away:
+    /// the Windows installer ends whatever window still runs.
     pub fn on_exit(&mut self) {
-        if let Some(exe) = self.restart.take()
+        let restart = self.restart.take();
+        if let Some((installer, folder)) = self.installer()
+            && !setup::is_held(&folder)
+        {
+            match setup::run(&installer, &folder, restart.is_some()) {
+                Ok(()) => return,
+                Err(error) => tracing::error!(%error, "cannot run the installer of the update"),
+            }
+        }
+        if let Some(exe) = restart
             && let Err(error) = install::start(&exe)
         {
             tracing::error!(exe = %exe.display(), %error, "cannot start the updated build");
@@ -360,6 +387,9 @@ impl Updates {
 
     /// Takes what a worker thread finished. Whether one is still running is the answer.
     pub fn poll(&mut self, status: &mut Status) -> bool {
+        if std::mem::take(&mut self.held) {
+            *status = Status::Info(tr!("update-close-others"));
+        }
         match std::mem::take(&mut self.stage) {
             Stage::Checking { asked, reply } => match reply.try_recv() {
                 Ok(outcome) => self.checked(asked, outcome, status),
@@ -411,9 +441,15 @@ impl Updates {
         };
     }
 
-    fn installed(&mut self, offer: Offer, outcome: Result<(), UpdateError>, status: &mut Status) {
+    fn installed(
+        &mut self,
+        offer: Offer,
+        outcome: Result<Option<PathBuf>, UpdateError>,
+        status: &mut Status,
+    ) {
         match outcome {
-            Ok(()) => {
+            Ok(setup) => {
+                self.setup = setup;
                 *status =
                     Status::Info(tr!("update-installed", version = offer.version.to_string()));
                 self.stage = Stage::Installed(offer);

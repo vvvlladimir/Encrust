@@ -57,6 +57,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0389](0389-a-support-profile-is-saved-by-a-press.md) | Save a support profile's form by a press, and ask before leaving it unsaved | Accepted |
 | [0388](0388-the-update-feed-dates-its-release-and-sizes-each-archive.md) | Date the release and size each archive in the update feed | Accepted |
 | [0530](0530-the-macos-update-replaces-the-whole-bundle.md) | Replace the whole app bundle in a macOS update, sealed ad-hoc | Accepted |
+| [0531](0531-an-installed-copy-is-updated-by-its-installer.md) | Update an installed copy with the file that installs it | Accepted |
 | [0286](0286-the-windows-build-also-ships-through-the-microsoft-store.md) | The Windows build also ships through the Microsoft Store | Accepted; amended by 0292, 0454 |
 | [0454](0454-windows-and-linux-also-ship-for-arm64.md) | Windows and Linux also ship for ARM64, and the Store takes a bundle | Accepted |
 | [0463](0463-a-trial-tag-is-drafted-as-a-prerelease.md) | Draft a trial tag as a prerelease, made on the branch the run starts from | Accepted |

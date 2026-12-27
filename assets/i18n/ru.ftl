@@ -2468,6 +2468,7 @@ update-error-store = Microsoft Store не ответил
 update-no-build = В этом релизе нет сборки для этой платформы.
 update-cannot-check = не удалось проверить обновления
 update-installed = Encrust { $version } установлен
+update-close-others = Закройте другие окна и инструменты Encrust, затем перезапустите.
 update-cannot-install = не удалось установить Encrust { $version }
 update-cannot-open-store = не удалось открыть Microsoft Store
 

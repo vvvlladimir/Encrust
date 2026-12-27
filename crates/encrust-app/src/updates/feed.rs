@@ -6,7 +6,7 @@ use std::fmt;
 
 use serde::Deserialize;
 
-use super::{UpdateError, bundle};
+use super::UpdateError;
 
 /// The feed of the newest published release. A draft has none, so nothing unreviewed is
 /// ever offered.
@@ -193,20 +193,17 @@ pub fn platform() -> Option<&'static str> {
     }
 }
 
-/// The key of the whole app bundle this build runs from; an older release has none.
-fn bundle_platform(platform: &str) -> String {
-    format!("{platform}{}", bundle::SUFFIX)
-}
-
-/// What a feed offers a build at `running` inside an app bundle stating `stated`: the whole
-/// bundle, of this very version too where the bundle is older, else what [`read`] does.
-pub fn read_in_bundle(
+/// What a feed offers a build at `running` in an installed copy stating `stated`: the file
+/// under the platform's key and `suffix` that replaces it whole, of this very version too
+/// where the copy is older, else what [`read`] does.
+pub fn read_whole(
     text: &[u8],
     running: Version,
     stated: Version,
     platform: Option<&str>,
+    suffix: &str,
 ) -> Result<Option<Offer>, UpdateError> {
-    let key = platform.map(bundle_platform);
+    let key = platform.map(|platform| format!("{platform}{suffix}"));
     let whole = read(text, running.min(stated), key.as_deref())?
         .filter(|offer| offer.download.is_some() && offer.version >= running);
     match whole {
@@ -457,9 +454,15 @@ pub mod tests {
     fn offered_in_bundle(whole: bool, running: &str, stated: &str) -> Option<String> {
         let text = mac_feed(whole);
         let (running, stated) = (version(running), version(stated));
-        read_in_bundle(text.as_bytes(), running, stated, Some("macos-aarch64"))
-            .expect("the feed reads")
-            .map(|offer| offer.download.expect("the platform has an archive").archive)
+        read_whole(
+            text.as_bytes(),
+            running,
+            stated,
+            Some("macos-aarch64"),
+            "-app",
+        )
+        .expect("the feed reads")
+        .map(|offer| offer.download.expect("the platform has an archive").archive)
     }
 
     #[test]

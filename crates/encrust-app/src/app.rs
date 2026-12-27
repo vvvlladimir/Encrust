@@ -585,10 +585,10 @@ impl eframe::App for SlicerApp {
     }
 
     fn on_exit(&mut self) {
-        self.machine.updates.on_exit();
         self.machine.autosave.finish();
         crate::report::crash::forget();
         self.machine.slicing.forget_every_kept();
+        self.machine.updates.on_exit();
         // Dropping the window resets its view's class under AppKit's Touch Bar observers,
         // which aborts the process: https://github.com/AccessKit/accesskit/issues/823
         #[cfg(target_os = "macos")]

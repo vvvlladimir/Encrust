@@ -7,20 +7,12 @@ use std::path::{Path, PathBuf};
 use super::UpdateError;
 use super::feed::Version;
 
-/// What follows the platform in the name and feed key of an archive holding the whole bundle.
-pub const SUFFIX: &str = "-app";
 /// The bundle's directory inside that archive, as `release.yml` packs it.
 const PACKED: &str = "Encrust.app";
 const CONTENTS: &str = "Contents";
 const APP: &str = "MacOS/encrust-gui";
 /// Inside the bundle, so a swap is a rename on one volume and needs no right to its folder.
 const STAGING: &str = ".update";
-
-/// Whether the archive called `name` holds the whole bundle rather than loose binaries.
-pub fn is_packed(name: &str) -> bool {
-    name.strip_suffix(".tar.gz")
-        .is_some_and(|stem| stem.ends_with(SUFFIX))
-}
 
 /// The bundle `exe` is the window of, if it runs from one.
 pub fn around(exe: &Path) -> Option<PathBuf> {

@@ -25,14 +25,16 @@ release each time it opens, and `ureq` panics on wasm reading a clock it does no
     "linux-x86_64":   { "...": "..." },
     "linux-aarch64":  { "...": "..." },
     "windows-x86_64": { "url": ".../encrust-windows-x86_64.zip", "signature": "..." },
-    "windows-aarch64": { "...": "..." }
+    "windows-x86_64-setup": { "url": ".../Encrust-windows-x86_64-setup.exe", "...": "..." },
+    "windows-aarch64": { "...": "..." },
+    "windows-aarch64-setup": { "...": "..." }
   }
 }
 ```
 
 The window reads `<repository>/releases/latest/download/latest.json`, `<repository>` being
 `[workspace.package] repository`. GitHub answers that path only for the newest published
-release, so a draft is never offered. A platform key is the archive name between `encrust-`
+release, so a draft is never offered. A platform key is the file name between `encrust-`
 and the extension; a platform the feed has no key for still hears about the release and is
 sent to the release page. The signatures are in the feed alone; only a `.mcpb`, which the feed
 does not name, has a `.minisig` file beside it.
@@ -44,7 +46,7 @@ Notes headed `### <Area>`, `## ⚡ Faster`, `## 🐛 Fixed` and `## Before you u
 tinted by the sheet, an area green, Faster orange, the others grey.
 
 A version is `major.minor.patch` and compares as numbers. Nothing at or below the running
-version is offered, but for a macOS bundle older than its binary (below).
+version is offered, but for an installed copy older than its binary (below).
 
 ## What is checked before a byte is unpacked
 
@@ -73,21 +75,43 @@ binary as the process exits. "Keep working" in that question cancels the restart
 
 A development build (`debug_assertions`) is offered but never replaced, and so is a copy
 started from an `.AppImage` (it runs from a read-only mount) or installed under `/usr` by the
-`.deb` (the package manager owns it); those are sent to the release page. In the per-user
-Windows install the swap works as above.
+`.deb` (the package manager owns it); those are sent to the release page.
+
+## A copy replaced whole
+
+Binaries are not all an installer brings: it also tells the system the version, the shortcuts and
+the file types. So an installed copy takes the file that installs it, by a key of its own in the
+feed (`updates/whole.rs`, [ADR 0531](../decisions/0531-an-installed-copy-is-updated-by-its-installer.md)).
+Only a copy run from an unpacked archive swaps binaries as above, and so does any other when the
+release has no such file.
+
+Windows from before this replaced the binaries alone. So a copy the system was told is older than
+its binary is offered the running version again, whole, and never one older than the binary.
 
 ### The macOS bundle
 
 A window inside an app bundle takes the `-app` archive, which holds `Encrust.app`, and replaces
 the bundle's whole `Contents` ([ADR 0530](../decisions/0530-the-macos-update-replaces-the-whole-bundle.md),
 `updates/bundle.rs`). The archive is unpacked into `.update` inside the bundle, the old `Contents`
-is renamed into it and the new one out of it; if the second rename fails the old goes back. A
-release without that archive falls back to the loose binaries.
+is renamed into it and the new one out of it; if the second rename fails the old goes back. The
+system's version is the one in `Info.plist`. "Restart" opens the bundle with `open -n`, on which
+the system reads the new `Info.plist`.
 
-Windows from before this replaced the binaries alone, leaving the `Info.plist` of the first
-install. So a bundle whose `Info.plist` states an older version than the binary is offered the
-running version again, whole, and never one older than the binary. "Restart" opens the bundle
-with `open -n`, on which the system reads the new `Info.plist`.
+### The Windows installer
+
+A window with `uninstall.exe` beside it was installed by `-setup.exe` and takes the next one
+(`updates/setup.rs`). The verified installer waits in the temporary folder until the window has
+closed, past the unsaved-changes question, and then runs over the same folder (`/D=`):
+
+- after "Restart" with `/P /R`, which shows its progress alone and starts the new window;
+- after an ordinary close with `/S`, unseen.
+
+It ends every running `encrust-gui.exe` by name, unsaved work included, so it is not run while
+another window is open or the installed `encrust.exe` is in use; "Restart" asks to close them. If
+it cannot start, the old window starts again. The system's version is `DisplayVersion` under the
+installer's uninstall key. Installers a day old are deleted from the temporary folder at start.
+
+### The Microsoft Store
 
 A copy installed from the Microsoft Store runs from under a `WindowsApps` directory, which
 Windows keeps read-only. It never reads the feed and never replaces itself: it asks the Store

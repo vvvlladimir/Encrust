@@ -2460,6 +2460,7 @@ update-error-store = the Microsoft Store did not answer
 update-no-build = This release has no build for this platform.
 update-cannot-check = cannot check for updates
 update-installed = Encrust { $version } is installed
+update-close-others = Close the other Encrust windows and tools, then restart.
 update-cannot-install = cannot install Encrust { $version }
 update-cannot-open-store = cannot open the Microsoft Store
 

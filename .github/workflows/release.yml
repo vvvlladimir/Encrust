@@ -538,10 +538,11 @@ jobs:
           (umask 077 && printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key")
 
           mkdir dist
-          gh release download "$TAG" --pattern 'encrust-*' --dir dist --repo "$GITHUB_REPOSITORY"
+          gh release download "$TAG" --pattern 'encrust-*' \
+            --pattern 'Encrust-windows-*-setup.exe' --dir dist --repo "$GITHUB_REPOSITORY"
           rm -f dist/*.minisig
           platforms='{}'
-          for path in dist/encrust-*.tar.gz dist/encrust-*.zip; do
+          for path in dist/encrust-*.tar.gz dist/encrust-*.zip dist/Encrust-*-setup.exe; do
             [ -e "$path" ] || continue
             archive=$(basename "$path")
             # The browser build is no platform the window could update to.
@@ -550,9 +551,10 @@ jobs:
             # Against the key compiled into the window, so a secret that drifted from it fails here
             # rather than in every user's update.
             minisign -V -p assets/update-key.pub -m "$path"
-            platform="${archive#encrust-}"
+            platform="${archive#[Ee]ncrust-}"
             platform="${platform%.tar.gz}"
             platform="${platform%.zip}"
+            platform="${platform%.exe}"
             # The size lets the window say what it will download before it does.
             platforms=$(jq --arg platform "$platform" \
               --arg url "$repository/releases/download/$TAG/$archive" \

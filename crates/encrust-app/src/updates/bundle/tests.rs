@@ -47,12 +47,6 @@ fn a_bundle_is_found_around_its_window_alone() {
 }
 
 #[test]
-fn only_an_archive_named_for_the_bundle_holds_one() {
-    assert!(is_packed("encrust-macos-aarch64-app.tar.gz"));
-    assert!(!is_packed("encrust-macos-aarch64.tar.gz"));
-}
-
-#[test]
 fn everything_in_the_bundle_is_replaced_and_nothing_is_left_over() {
     let bundle = installed(
         "whole",

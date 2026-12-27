@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use super::feed::{self, Download, FEED_URL, Offer, Version};
 use super::progress::{Progress, Step};
-use super::{UpdateError, bundle, dev, verify};
+use super::whole::Whole;
+use super::{UpdateError, bundle, dev, setup, verify};
 use crate::i18n::tr;
 
 /// The feed is a few kilobytes; anything near this is not the feed.
@@ -44,25 +45,24 @@ struct Binaries {
 pub fn check(running: Version) -> Result<Option<Offer>, UpdateError> {
     let url = dev::feed_url();
     let text = fetch(url.as_deref().unwrap_or(FEED_URL), FEED_LIMIT, FEED_TIMEOUT)?;
-    let stated = std::env::current_exe()
-        .ok()
-        .and_then(|exe| bundle::version(&bundle::around(&exe)?));
-    match stated {
-        Some(stated) => feed::read_in_bundle(&text, running, stated, feed::platform()),
-        None => feed::read(&text, running, feed::platform()),
-    }
+    let Some(whole) = Whole::running() else {
+        return feed::read(&text, running, feed::platform());
+    };
+    let stated = whole.stated().unwrap_or(running);
+    feed::read_whole(&text, running, stated, feed::platform(), whole.suffix())
 }
 
 /// Downloads `download`, refuses it unless the release key signed it for `version`, and
 /// replaces `exe` with what it holds, and the `encrust` beside `exe` when there is one, or
-/// the whole app bundle around `exe` when the archive holds one.
-/// `progress` follows it, and stops the download when cancelled.
+/// the whole installed copy around `exe` when the archive is made for one.
+/// `progress` follows it, and stops the download when cancelled. Answers the Windows installer
+/// that waits for the window to close, where that is what finishes it.
 pub fn install(
     download: &Download,
     version: Version,
     exe: &Path,
     progress: &Progress,
-) -> Result<(), UpdateError> {
+) -> Result<Option<PathBuf>, UpdateError> {
     progress.enter(Step::Download);
     let archive = fetch_counted(&download.url, progress)?;
     progress.enter(Step::Verify);
@@ -74,13 +74,12 @@ pub fn install(
         &expected,
     )?;
     progress.enter(Step::Install);
-    if bundle::is_packed(&download.archive)
-        && let Some(around) = bundle::around(exe)
-    {
-        return bundle::replace(&around, &archive);
+    match Whole::around(exe).filter(|whole| whole.is_replaced_by(&download.archive)) {
+        Some(Whole::Bundle(bundle)) => bundle::replace(&bundle, &archive)?,
+        Some(Whole::Setup(_)) => return setup::keep(&archive).map(Some),
+        None => swap(exe, &unpack(&archive, &download.archive)?)?,
     }
-    let binaries = unpack(&archive, &download.archive)?;
-    swap(exe, &binaries)
+    Ok(None)
 }
 
 /// Starts the installed build at `exe`. A bundle is opened by the system, which then reads
@@ -137,6 +136,9 @@ fn packaged(exe: &Path, appimage: bool) -> bool {
 pub fn sweep() {
     if let Ok(exe) = std::env::current_exe() {
         let _ = fs::remove_file(aside(&exe));
+    }
+    if cfg!(windows) {
+        setup::sweep();
     }
 }
 
