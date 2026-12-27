@@ -202,6 +202,53 @@ fn a_supported_model_turned_with_no_lift_asked_stands_on_its_raft_again() {
     );
 }
 
+/// The fixture cube asked to stand 1 mm over a 2 mm raft, on frozen trees alone.
+fn low_cube_on_frozen_trees() -> Document {
+    let mut project = lifted_cube_over_a_raft().into_project();
+    let raft = project.manifest.supports.raft.as_mut();
+    raft.expect("the plate has a raft").thickness_mm = 2.0;
+    let mut document = Document::from_project(project);
+    let lift = Edit::Lift {
+        object: CUBE,
+        lift_mm: 1.0,
+    };
+    apply(&mut document, &lift, Cancel::never()).expect("a cube is lifted");
+    apply(&mut document, &supports(), Cancel::never()).expect("a lifted cube is supported");
+    let mut project = document.into_project();
+    let held = &mut project.manifest.objects[0].supports;
+    held.frozen = std::mem::take(&mut held.grown);
+    held.points.clear();
+    Document::from_project(project)
+}
+
+#[test]
+fn frozen_trees_too_short_off_the_raft_stay_as_the_model_on_it_turns_about_up() {
+    let mut document = low_cube_on_frozen_trees();
+    let frozen = |document: &Document| {
+        let (state, _) = document.object(CUBE).expect("the cube stays");
+        state.supports.frozen.len()
+    };
+    let before = frozen(&document);
+    assert!(before > 0, "the cube stands on frozen trees");
+    let turn = Edit::Rotate {
+        object: CUBE,
+        degrees: Vec3::new(0.0, 0.0, 90.0),
+    };
+
+    apply(&mut document, &turn, Cancel::never()).expect("a cube turns");
+
+    assert!(
+        (lowest_mm(&document) - 3.0).abs() < 1e-4,
+        "1 mm of lift on a 2 mm raft is 3, got {}",
+        lowest_mm(&document)
+    );
+    assert_eq!(
+        frozen(&document),
+        before,
+        "it stands as high as before, so every frozen tree stays"
+    );
+}
+
 #[test]
 fn pieces_laid_flat_off_a_model_on_a_raft_stay_on_the_plate() {
     let mut document = lifted_cube_over_a_raft();

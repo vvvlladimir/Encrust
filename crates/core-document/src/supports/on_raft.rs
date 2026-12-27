@@ -62,15 +62,26 @@ fn settled(
     let Some((state, _)) = document.object(id) else {
         return Ok(None);
     };
-    let raft_mm = raft_under_mm(document, id);
-    let step_mm = raft_mm - state.supports.raft_lift_mm;
-    if step_mm.abs() <= Scalar::EPSILON {
+    let (at, lift_mm) = (state.transform, state.supports.raft_lift_mm);
+    if (raft_under_mm(document, id) - lift_mm).abs() <= Scalar::EPSILON {
         return Ok(None);
     }
-    let transform = moved(state.transform, Vec3::Z * step_mm);
+    stand_over_raft(document, id, moved(at, Vec3::Z * -lift_mm), cancel).map(Some)
+}
+
+/// Stands object `id` at `off_raft`, up by the raft under it; where it stood. In one step: a
+/// frozen tree too short without the raft would thaw on the way.
+pub(crate) fn stand_over_raft(
+    document: &mut Document,
+    id: ObjectId,
+    off_raft: Transform,
+    cancel: Cancel<'_>,
+) -> Result<Transform, ApplyError> {
+    let raft_mm = raft_under_mm(document, id);
+    let transform = moved(off_raft, Vec3::Z * raft_mm);
     stand_at(document, id, transform, cancel)?;
     document.set_raft_lift(id, raft_mm);
-    Ok(Some(transform))
+    Ok(transform)
 }
 
 /// How thick the raft under object `id` is, mm: nought with none on, or no supports to need one.

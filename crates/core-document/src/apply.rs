@@ -26,6 +26,7 @@ use crate::room::apply_placing;
 use crate::split::{apply_part_off, apply_split};
 use crate::supports::{
     SupportsAsked, apply_merge, apply_supports, settle_on_raft, settled_on_raft, stand_at,
+    stand_over_raft,
 };
 
 /// What an edit did, for a front end to name, select and report it.
@@ -355,24 +356,29 @@ fn apply_placement(
     edit: &Edit,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
-    let (state, _) = document.object(id).ok_or(ApplyError::NoObject(id))?;
-    let lift_mm = state.lift_mm;
-    // Turned or sized, a model stands on the plate off its raft, which settling puts back.
-    let kept = |transform, mesh: &Mesh| keeping_lift(transform, mesh, 0.0, lift_mm);
-    let applied = place(document, id, cancel, |transform, mesh| match *edit {
-        Edit::Move { by_mm, .. } => Ok(moved(transform, by_mm)),
-        Edit::Rotate { degrees, .. } => Ok(kept(turned_to(transform, mesh, degrees), mesh)),
+    let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
+    let (at, lift_mm, mesh) = (state.transform, state.lift_mm, Arc::clone(&meshes.source));
+    let set_down = match *edit {
+        Edit::Rotate { degrees, .. } => turned_to(at, &mesh, degrees),
         Edit::Scale { factors, .. } => {
-            let sized = sized_to(transform, mesh, factors).ok_or(ApplyError::BadScale(id))?;
-            Ok(kept(sized, mesh))
+            sized_to(at, &mesh, factors).ok_or(ApplyError::BadScale(id))?
         }
-        Edit::Mirror { axis, .. } => Ok(mirrored(transform, mesh, axis)),
-        _ => Ok(transform),
-    })?;
-    if matches!(edit, Edit::Rotate { .. } | Edit::Scale { .. }) {
-        document.set_raft_lift(id, 0.0);
-    }
-    Ok(applied)
+        _ => {
+            return place(document, id, cancel, |transform, mesh| match *edit {
+                Edit::Move { by_mm, .. } => Ok(moved(transform, by_mm)),
+                Edit::Mirror { axis, .. } => Ok(mirrored(transform, mesh, axis)),
+                _ => Ok(transform),
+            });
+        }
+    };
+    // Turned or sized, a model is set down off its raft, so its lift is taken without one.
+    let off_raft = keeping_lift(set_down, &mesh, 0.0, lift_mm);
+    stand_over_raft(document, id, off_raft, cancel)?;
+    Ok(Applied {
+        removed: Vec::new(),
+        added: Vec::new(),
+        report: Report::Placed,
+    })
 }
 
 /// Stands object `id` `lift_mm` over its raft and keeps that as the lift asked for, as the

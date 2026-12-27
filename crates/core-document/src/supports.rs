@@ -300,7 +300,7 @@ pub use dropped::StoodOnSupports;
 use groups::{group_for, plan_for, stand_needs, table_of};
 pub(crate) use merge::apply_merge;
 pub use merge::support_near;
-pub(crate) use on_raft::{settle_on_raft, settled_on_raft};
+pub(crate) use on_raft::{settle_on_raft, settled_on_raft, stand_over_raft};
 pub(crate) use resurfaced::mend_surface;
 pub use resurfaced::{Carried, carry_supports};
 pub use standing::standing_meshes;
