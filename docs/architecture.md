@@ -27,12 +27,11 @@
 5. **Output.** `core-engine` takes the plate — every model where it stands — bakes it into
    one mesh, plans its layers and hands it to `core-pipeline`, which folds each window
    into what it cures and streams it into a sink (ADR 0174, 0175). The writer comes from
-   the output extension (ADR 0127). `core-format` holds what every sliced file shares, the PNG
+   the output extension (ADR 0047, 0127). `core-format` holds what every sliced file shares, the PNG
    codec the archive containers need and the seven-bit run-length codec two families carry
    their layers in included (ADR 0168); `format-goo`, `format-chitu`, `format-anycubic`,
    `format-sl1`, `format-gcode-zip`, `format-creality`, `format-svgx`, `format-cws` and
-   `format-ctb-encrypted` write the containers. The output
-   extension picks the writer (ADR 0047).
+   `format-ctb-encrypted` write the containers.
    A `PrintJob` carries everything but the masks, which arrive one at a time through a
    seekable `LayerSink`, because a full stack does not fit in memory and a header pointing
    forward at a table has to be written twice (ADR 0010, 0012, 0045). Previews come from
@@ -102,9 +101,10 @@ that bind it are in `.claude/rules/architecture.md`.
 | `net-sdcp` | `Printer` over SDCP: `discover`/`probe` over UDP, `introduce` over the socket, `Control` over a WebSocket or MQTT — pause, resume, stop, history, camera — `upload`, `push` from anything that reads, `picture`, `SdcpError`; in a browser on the page's own socket and `fetch` (ADR 0154, 0155, 0263, 0515) |
 | `net-prusalink` | `Link` over PrusaLink: `probe`, `upload`, `start_print`, `status`, `job` with pause, resume and stop, `picture`, `PrusaLinkError` (ADR 0152, 0263) |
 | `printer-link` | `Wire` over a board or a Prusa machine, `upload` and `upload_contents` with the board's pre-flight, `start_print`, `state` into one `State`, `watch` reporting it every period, `control` by `Command`, `history`, `picture` and `camera`, `scan` of both into `Found`, `SendError` (ADR 0182, 0262, 0263) |
-| `encrust-cli` | `encrust` binary, a subcommand per module in `commands/` (ADR 0176): the run — `stage` onto a `core_document::Document`, each shaping flag an `Edit` (ADR 0458), `recipe` and `--prepare`, `pipeline` into a file or a PNG stack — and `estimate`, `render`, `export`, `measure`, `convert`, `printer`, `profiles`, `recipes`, `test-print`, `diagnose`, `batch`, `config`, `completions`; `serve` and its `Steps`, what one run made kept by its hash for the next (ADR 0465); the benches `hollow-lab`, `joint-lab`, `orient-lab`, `support-lab` and `agent-lab` (ADR 0455, 0460). Its flags: `docs/cli/labs.md` |
+| `encrust-cli` | `encrust` binary, a subcommand per module in `commands/` (ADR 0176): the run — `stage` onto a `core_document::Document`, each shaping flag an `Edit` (ADR 0458), `recipe` and `--prepare`, `pipeline` into a file or a PNG stack — and `estimate`, `render`, `export`, `measure`, `convert`, `printer`, `profiles`, `recipes`, `test-print`, `diagnose`, `batch`, `thumbnail`, `config`, `completions`; `serve` and its `Steps`, what one run made kept by its hash for the next (ADR 0465); the benches `hollow-lab`, `joint-lab`, `orient-lab`, `support-lab` and `agent-lab` (ADR 0455, 0460). Its flags: `docs/cli/labs.md` |
 | `encrust-web` | The window's browser front end (ADR 0181): `start`, the window on a canvas, and `www/`, the page and its service worker (ADR 0183) |
 | `encrust-mcp` | `encrust-mcp` binary, the MCP server over stdio a chat client starts (ADR 0455): `Server` and its tools, `Jobs` of numbered `Revision`s, each a `Recipe` turned into `encrust` flags and kept with its check; `Cli` running each call in one `encrust serve` (ADR 0465); `Trace`; `Window`, handing the open window revisions and `Edit`s (ADR 0456); `Presence`, how the window lists it (ADR 0462) |
+| `encrust-quicklook`, `encrust-explorer` | What Finder and Explorer load to show a file by its picture (ADR 0532): the executable of the two extensions in `Encrust.app`, and the library the Windows installer registers; each empty on every other system |
 | `agent-link` | What `encrust-mcp` and the window say to each other and where they keep it (ADR 0455): the link's lines and answers (`Show`, `PlateLine`, `ApplyReply`, …), `WindowFile`, `AgentFile`, and the jobs' folders under `cache_dir` |
 | `web-engine` | The browser's front end without a window (ADR 0177): `slice_project`, the bytes of a project into the bytes of a sliced file with no file system, thread or clock, and the `wasm-bindgen` exports of it; `www/` the page, its worker and the Node measurement |
 | `xtask` | `xtask` binary: `web`, the browser build; `man`, the command line's man pages from its own clap definition (ADR 0183); `arch`, the dependency graph below against every crate's manifest; `mcpb`, the chat-app extension for a target (ADR 0455); `hygiene` and `links`, the size limits of code and docs and the Markdown's links (ADR 0466) |
@@ -139,6 +139,8 @@ xtask ──> encrust-cli, toml, clap, clap_mangen, zip
 encrust-mcp ──> agent-link, core-edit, rmcp, tokio, base64, serde, serde_json, toml;
                it runs `encrust` as a child (ADR 0455, 0456)
 agent-link ──> core-edit, directories, serde, serde_json
+encrust-quicklook ──> core-engine, core-format, block2, objc2, Apple's frameworks as objc2-*
+encrust-explorer ──> core-engine, core-thumbnail, windows, windows-core
 
 core-engine ──> core-pipeline, core-plate, core-analysis, core-format, core-geometry,
                core-joint, core-raster, core-slicer, core-supports, core-thumbnail,
@@ -183,7 +185,8 @@ No front end names the crate that writes a container: the flavour a `SlicedForma
 `CxdlpVersion` — is re-exported by `core-pipeline`, which is what picks the writer anyway (ADR
 0209). Only a test that reads back a file it asked for takes `format-goo`, as a dev-dependency.
 
-Only the front ends — the two binaries and `encrust-web` — may depend on graphics crates.
+Only the front ends — the two binaries, `encrust-web`, `encrust-quicklook` and
+`encrust-explorer` — may depend on graphics crates.
 Spanning core layers is what `core-pipeline` and `core-engine` are for, and each stays its own
 stage: `core-pipeline` is handed a mesh and its windows and writes a printable file (ADR 0127),
 `core-engine` is handed a plate and runs it down to that call (ADR 0174). Neither is a place to
@@ -288,10 +291,8 @@ them (ADR 0182).
 | `Thumbnail` | `core-thumbnail` | An RGB picture of the plate, cut to each format's records |
 | `LayerPlan` | `core-slicer` | Where every layer starts and stops; one shape for a uniform stack and an adaptive one (ADR 0091) |
 | `PrintJob`, `Fields` | `core-format` | Everything but the masks; a seekable sink in either endianness |
-| `CtbVersion` | `format-chitu` | Which `.ctb` revision to write: 4 or 5 |
-| `CbddlpFlavour` | `format-chitu` | Which extension the older container takes: `.cbddlp` or `.photon` |
-| `AnycubicFlavour` | `format-anycubic` | Which of the twenty Anycubic extensions a file takes |
-| `AnycubicVersion` | `format-anycubic` | Which Photon Workshop revision a file states: 1, 515, 516, 517 or 518 (ADR 0166) |
+| `CtbVersion`, `CbddlpFlavour` | `format-chitu` | Which `.ctb` revision to write, 4 or 5; which extension the older container takes, `.cbddlp` or `.photon` |
+| `AnycubicFlavour`, `AnycubicVersion` | `format-anycubic` | Which of the twenty Anycubic extensions a file takes; which Photon Workshop revision a file states: 1, 515, 516, 517 or 518 (ADR 0166) |
 | `Sl1Flavour` | `format-sl1` | Which Prusa extension a file takes: `.sl1` or `.sl1s` |
 | `SlicedFile` | `core-format` | What an opened file says about itself, whoever wrote it (ADR 0149) |
 | `Opened<S>` | `core-pipeline` | An opened sliced file over the source it took, whichever container it turned out to be (ADR 0150) |
@@ -357,5 +358,4 @@ render/      wgpu resources and the frame they prepare, its pipelines, buffers a
 ```
 
 Scene and camera are plain data owned by `SlicerApp`; panels borrow them through
-`panels::Window`, one field per group. How a frame is
-drawn: `docs/design/viewport.md`.
+`panels::Window`, one field per group. How a frame is drawn: `docs/design/viewport.md`.

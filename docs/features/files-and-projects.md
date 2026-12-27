@@ -86,3 +86,16 @@ body (they are separate bodies that touch); keep in an STL which triangles were 
   it says which version saved it, so you know what to update to. What this version does
   not know is left out, and Save asks for a new name, so the original keeps everything
   (ADR 0496). The command line warns, and `--project-out` will not write over it either.
+
+## In the file manager
+
+- A project and a sliced file show the picture of their plate as their icon in Finder on a Mac,
+  in Explorer on Windows and in a Linux file manager that uses thumbnailers.
+- On a Mac the space bar opens the picture large.
+- It comes with the `.dmg`, the Windows installer and the `.deb`. On a Mac, open Encrust once
+  first; it needs macOS 12 or later.
+- `encrust thumbnail` writes the same picture to a PNG.
+
+**You cannot:** see a picture for a file that carries none, or for a `.zip`; get these icons from
+the AppImage, the Windows archive or the Microsoft Store package; open the large picture from the
+file manager on Windows or Linux.

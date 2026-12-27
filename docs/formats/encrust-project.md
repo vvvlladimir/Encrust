@@ -38,7 +38,8 @@ nothing on it has none.
 | Windows ProgID | `Encrust.Project` | `crates/encrust-app/Cargo.toml` |
 | Store file type | `encrust` | `assets/msix/AppxManifest.xml` |
 
-Each installer registers the window as the file's owner (ADR 0445).
+Each installer registers the window as the file's owner (ADR 0445). A file manager shows the
+file by its `preview.png` ([file previews](../design/file-previews.md)).
 
 ## `project.json`
 

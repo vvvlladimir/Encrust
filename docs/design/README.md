@@ -19,6 +19,7 @@ another**, that is an ADR and belongs in `docs/decisions/`.
 | [viewport-levels.md](viewport-levels.md) | Lighter levels of a heavy model, what the card affords, a level going up |
 | [preview.md](preview.md) | The preview stack, shrinking a layer to a texture, what the panel reports |
 | [thumbnail.md](thumbnail.md) | The view, the depth buffer and the resampling behind a sliced file's previews |
+| [file-previews.md](file-previews.md) | How Finder, Explorer and the Linux desktops show a file by its picture |
 | [profiles.md](profiles.md) | The profile catalogue, the user directory, and one resin retuned per printer |
 | [ui-design-system.md](ui-design-system.md) | The Encrust tokens, motion, the widget set, its states and glyphs |
 | [ui-standards.md](ui-standards.md) | How every panel is built: text, units, undo, what is remembered |

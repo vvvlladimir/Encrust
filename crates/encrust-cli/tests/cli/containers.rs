@@ -572,6 +572,46 @@ fn info_writes_the_files_own_preview_and_refuses_a_file_without_one() {
 }
 
 #[test]
+fn a_thumbnail_is_the_files_picture_within_the_side_asked_for() {
+    let path = write_box_stl("thumbnail", 10.0, 12, 0);
+    let panel = test_panel();
+    let sliced = |name: &str| {
+        let out = output_file(name);
+        let written = slice(&[
+            path.to_str().unwrap(),
+            "--profile",
+            panel.to_str().unwrap(),
+            "--layer-height",
+            "2",
+            "-o",
+            out.to_str().unwrap(),
+        ]);
+        assert!(written.status.success(), "{}", stderr(&written));
+        out
+    };
+    let png = output_file("thumbnail.png");
+    let thumbnail = |file: &Path| {
+        let (file, png) = (file.to_str().unwrap(), png.to_str().unwrap());
+        encrust(&["thumbnail", file, png, "--size", "96", "--json"])
+    };
+
+    let output = thumbnail(&sliced("thumbnail.goo"));
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(json(&output)["thumbnail"].as_str(), png.to_str());
+    assert_eq!(json(&output)["width_px"], 96, "a square picture of 290 px");
+    let reader = png::Decoder::new(std::io::BufReader::new(
+        fs::File::open(&png).expect("a PNG was written"),
+    ))
+    .read_info()
+    .expect("the thumbnail is a PNG");
+    assert_eq!((reader.info().width, reader.info().height), (96, 96));
+
+    let none = thumbnail(&sliced("thumbnail.cws"));
+    assert_eq!(none.status.code(), Some(1));
+    assert!(stderr(&none).contains("no picture"), "{}", stderr(&none));
+}
+
+#[test]
 fn info_reports_one_layer_on_its_own_and_every_run_of_exposures() {
     let path = write_box_stl("layer-facts", 10.0, 12, 0);
     let goo = output_file("layer-facts.goo");

@@ -149,17 +149,19 @@ jobs:
               | select(.installers or .store)]}' <<'EOF'
           [
             {"platform": "macos", "os": "macos-latest", "target": "aarch64-apple-darwin",
-             "archive": "encrust-macos-aarch64.tar.gz", "formats": "app,dmg"},
+             "archive": "encrust-macos-aarch64.tar.gz", "formats": "app,dmg",
+             "previews": "encrust-quicklook"},
             {"platform": "macos", "os": "macos-latest", "target": "x86_64-apple-darwin",
-             "archive": "encrust-macos-x86_64.tar.gz", "formats": "app,dmg"},
+             "archive": "encrust-macos-x86_64.tar.gz", "formats": "app,dmg",
+             "previews": "encrust-quicklook"},
             {"platform": "linux", "os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu",
              "archive": "encrust-linux-x86_64.tar.gz", "formats": "appimage,deb"},
             {"platform": "linux", "os": "ubuntu-22.04-arm", "target": "aarch64-unknown-linux-gnu",
              "archive": "encrust-linux-aarch64.tar.gz", "formats": "appimage,deb"},
             {"platform": "windows", "os": "windows-latest", "target": "x86_64-pc-windows-msvc",
-             "archive": "encrust-windows-x86_64.zip", "formats": "nsis"},
+             "archive": "encrust-windows-x86_64.zip", "formats": "nsis", "previews": "encrust-explorer"},
             {"platform": "windows", "os": "windows-11-arm", "target": "aarch64-pc-windows-msvc",
-             "archive": "encrust-windows-aarch64.zip", "formats": "nsis"}
+             "archive": "encrust-windows-aarch64.zip", "formats": "nsis", "previews": "encrust-explorer"}
           ]
           EOF
           )
@@ -190,10 +192,12 @@ jobs:
 
       # No rust-cache: a release target directory is gone by the next release, evicted after seven
       # days, and only crowded CI's caches out of the 10 GB until then. See ADR-0467.
+      # `previews` is what Finder or Explorer loads; Linux runs the CLI for it (ADR 0532).
       - name: Build
         run: >
           cargo build --release --locked --target ${{ matrix.target }}
           -p encrust-app -p encrust-cli
+          ${{ matrix.previews && format('-p {0}', matrix.previews) || '' }}
 
       # The linker signs for Apple silicon alone, and the packager signs the window before the
       # CLI beside it, which the window's own signature must already find signed.
@@ -250,6 +254,9 @@ jobs:
         shell: bash
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
+          # Read by the packager's hook on a Mac alone, `assets/macos/embed-previews.sh`.
+          ENCRUST_BUNDLE: ${{ github.workspace }}/packages/Encrust.app
+          ENCRUST_QUICKLOOK: ${{ github.workspace }}/target/${{ matrix.target }}/release/encrust-quicklook
         run: >
           cargo packager --release --target ${{ matrix.target }} -p encrust-app
           -f ${{ matrix.formats }} -o "$GITHUB_WORKSPACE/packages"
