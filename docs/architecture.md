@@ -126,7 +126,7 @@ encrust-app ──> encrust-ui, core-engine, every core-*, printer-profiles, pri
                in a browser wasm-bindgen, wasm-bindgen-futures, js-sys, web-sys;
                on macOS objc2-app-kit, objc2-foundation, raw-window-handle;
                winresource at build time, for the Windows icon
-encrust-ui ──> core-geometry, core-thumbnail, printer-profiles, egui, egui-phosphor,
+encrust-ui ──> core-geometry, core-thumbnail, printer-profiles, egui,
                fluent-bundle, unic-langid, sys-locale, serde, serde_json, anyhow, tracing
 encrust-web ──> encrust-app, wasm-bindgen, wasm-bindgen-futures, web-sys, getrandom
 encrust-cli ──> core-engine, core-document, core-edit, core-analysis, core-format, core-geometry, core-joint,

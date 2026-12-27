@@ -22,6 +22,7 @@ another**, that is an ADR and belongs in `docs/decisions/`.
 | [file-previews.md](file-previews.md) | How Finder, Explorer and the Linux desktops show a file by its picture |
 | [profiles.md](profiles.md) | The profile catalogue, the user directory, and one resin retuned per printer |
 | [ui-design-system.md](ui-design-system.md) | The Encrust tokens, motion, the widget set, its states and glyphs |
+| [ui-icons.md](ui-icons.md) | Draw, bind, regenerate and compare window glyphs |
 | [ui-standards.md](ui-standards.md) | How every panel is built: text, units, undo, what is remembered |
 | [touch-bar.md](touch-bar.md) | What stands in place of the hint bar under fingers |
 | [snow.md](snow.md) | The start page's snow and lights: when they come, how snow lies, rolls and breaks |

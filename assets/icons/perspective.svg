@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Perspective</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="m14.5 7.5 5 1.25v6.5l-5 1.25Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.5 5 19.5 8.75v6.5L4.5 19Zm5 1.25v11.5m5-10.25v9"/>
+  </g>
+</svg>

@@ -152,7 +152,7 @@ fn paint_left(painter: &egui::Painter, line: Rect, row: &MenuRow<'_>, glyph_ink:
     };
     if let Some((glyph, ink)) = glyph {
         let font = theme::icon(GLYPH_PT);
-        painter.text(glyph_at, Align2::CENTER_CENTER, glyph, font, ink);
+        icon::paint(painter, glyph_at, Align2::CENTER_CENTER, glyph, font, ink);
     }
     let ink = if row.enabled {
         colors.text_high
@@ -168,7 +168,14 @@ fn paint_right(painter: &egui::Painter, line: Rect, row: &MenuRow<'_>, caret: bo
     let right = pos2(line.right() - PAD, line.center().y);
     if caret {
         let font = theme::icon(KEYS_PT);
-        painter.text(right, Align2::RIGHT_CENTER, icon::CARET_RIGHT, font, ink);
+        icon::paint(
+            painter,
+            right,
+            Align2::RIGHT_CENTER,
+            icon::CARET_RIGHT,
+            font,
+            ink,
+        );
     } else if let Some(keys) = &row.keys {
         let colors = theme::colors();
         let keys_ink = if row.enabled {

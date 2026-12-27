@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Resin</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="M6.15 14.25c1.85-1.35 4.05-1.35 5.85 0s4 1.35 5.85 0v4a2 2 0 0 1-2 2h-7.7a2 2 0 0 1-2-2Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M9 3.75h6v4l2.2 2.9a3.2 3.2 0 0 1 .65 1.9v5.7a2 2 0 0 1-2 2h-7.7a2 2 0 0 1-2-2v-5.7a3.2 3.2 0 0 1 .65-1.9L9 7.75Zm0 3.5h6m-8.5 7c1.9-1.35 3.7-1.35 5.5 0s3.6 1.35 5.5 0"/>
+  </g>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Hollow</title>
+  <desc>A section through a hollow model, showing its wall around a transparent cavity.</desc>
+  <!-- Secondary tone: wall section -->
+  <g fill="currentColor" fill-opacity="0.36" fill-rule="evenodd">
+    <path d="M3.75 19.75v-8.5a7 7 0 0 1 7-7h3.75l5.75 5.75v9.75ZM8 15.75v-4.2a3.3 3.3 0 0 1 3.3-3.3h1.75L16 11.2v4.55Z"/>
+  </g>
+  <!-- Primary tone: outside and inside of the shell -->
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3.75 19.75v-8.5a7 7 0 0 1 7-7h3.75l5.75 5.75v9.75Z"/>
+    <path d="M8 15.75v-4.2a3.3 3.3 0 0 1 3.3-3.3h1.75L16 11.2v4.55Z"/>
+  </g>
+</svg>

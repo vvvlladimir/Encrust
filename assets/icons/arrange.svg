@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Arrange</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <rect x="14.5" y="8" width="5" height="6.75" rx="0.8"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4.5" y="5.25" width="5" height="9.5" rx="0.8"/><rect x="14.5" y="8" width="5" height="6.75" rx="0.8"/><path d="M3.5 18.75h17"/>
+  </g>
+</svg>

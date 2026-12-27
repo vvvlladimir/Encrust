@@ -163,7 +163,8 @@ fn empty_picture(ui: &mut egui::Ui) {
     let (rect, _) = ui.allocate_exact_size(PICTURE, egui::Sense::hover());
     ui.painter()
         .rect_filled(rect, theme::R_CONTROL, colors.sunken);
-    ui.painter().text(
+    icon::paint(
+        ui.painter(),
         rect.center(),
         egui::Align2::CENTER_CENTER,
         icon::PRINTER,

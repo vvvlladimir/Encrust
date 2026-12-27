@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Font</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="m6.35 13.15 2.15-5.9 2.15 5.9Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3.75 18.5 8.5 5.5l4.75 13m-7.8-4.75h6.1m3.2-.75a3 3 0 0 1 5.5 1.5v4m0-.25h-3.5a1.8 1.8 0 0 1 0-3.6h3.5"/>
+  </g>
+</svg>

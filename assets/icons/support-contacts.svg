@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Support contacts</title>
+  <desc>Two contact points and short lines indicating the directions of their supports.</desc>
+  <!-- Secondary tone: model -->
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="M3.5 8.5V6.75l4-3h13V8.5Z"/>
+  </g>
+  <!-- Primary tone: contact points and direction strokes -->
+  <g>
+    <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3.5 8.5V6.75l4-3h13V8.5Z"/>
+      <path d="m6.8 16.75-1.2 2.75m11.6-2.75 1.2 2.75"/>
+    </g>
+    <g fill="currentColor">
+      <circle cx="8" cy="12.75" r="1.65"/>
+      <circle cx="16" cy="12.75" r="1.65"/>
+    </g>
+  </g>
+</svg>

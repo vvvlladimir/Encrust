@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Profiles</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <rect x="9.25" y="3.25" width="5.5" height="3" rx="0.6"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 4.75h12v14.5H6Zm3.25-1.5h5.5v3h-5.5Zm0 7h5.5m-5.5 4h3.5"/>
+  </g>
+</svg>

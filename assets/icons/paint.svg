@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Paint</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="M9.65 14.1c-3.4-.2-3.2 4.1-6.15 5.4 4.2 1.8 8.15.3 8.8-2.8Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m10.25 13.75 7.8-9.4a1.8 1.8 0 0 1 2.55 2.5l-7.8 9.4m-3.15-2.15c-3.4-.2-3.2 4.1-6.15 5.4 4.2 1.8 8.15.3 8.8-2.8"/>
+  </g>
+</svg>

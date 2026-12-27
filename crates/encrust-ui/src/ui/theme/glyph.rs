@@ -29,3 +29,6 @@ pub const ZONE: f32 = 28.0;
 pub const EMPTY: f32 = 30.0;
 /// A print with no picture of its own, in the printer sheet.
 pub const PICTURE: f32 = 36.0;
+
+/// The secondary plane takes this fraction of the foreground ink.
+pub const SECONDARY_INK: f32 = 0.36;

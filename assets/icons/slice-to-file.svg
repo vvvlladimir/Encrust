@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Slice to file</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="m4 8 8-4.25L20 8l-8 4.25Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m4 8 8-4.25L20 8l-8 4.25Zm0 4 4 2.1m8 0 4-2.1m-8 1.75v7m-2.75-2.75L12 20.75 14.75 18"/>
+  </g>
+</svg>

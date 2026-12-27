@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Pick small</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <rect x="9.25" y="9.25" width="5.5" height="5.5" rx="1.25"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 4H4v4m12-4h4v4m0 8v4h-4m-8 0H4v-4M4 10.5v3m16-3v3M10.5 4h3m-3 16h3"/>
+    <g fill="currentColor" stroke="none"><circle cx="12" cy="12" r="1.4"/></g>
+  </g>
+</svg>

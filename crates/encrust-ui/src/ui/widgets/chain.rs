@@ -168,7 +168,8 @@ fn heading(
     let middle = rect.center().y;
     if step.editable {
         let grip_ink = hover_mix(ui, &grip, colors.text_low, colors.text_mid);
-        ui.painter().text(
+        icon::paint(
+            ui.painter(),
             pos2(grip_rect.center().x + 2.0, middle),
             Align2::CENTER_CENTER,
             icon::GRIP,
@@ -199,7 +200,8 @@ fn controls(ui: &mut Ui, step: &ChainStep<'_>, on: &mut bool) -> Option<usize> {
         icon::CARET_RIGHT
     };
     let (caret_rect, _) = ui.allocate_exact_size(vec2(12.0, HEAD_H), Sense::hover());
-    ui.painter().text(
+    icon::paint(
+        ui.painter(),
         caret_rect.center(),
         Align2::CENTER_CENTER,
         caret,
@@ -238,7 +240,8 @@ fn title_line(ui: &Ui, left: f32, middle: f32, right: f32, step: &ChainStep<'_>,
     } else {
         (colors.text_low, colors.text_low)
     };
-    let glyph = painter.text(
+    let glyph = icon::paint(
+        painter,
         pos2(left + theme::glyph::ROW / 2.0, middle),
         Align2::CENTER_CENTER,
         step.glyph,
@@ -403,9 +406,8 @@ pub fn chain_ghost(ctx: &egui::Context, glyph: &str, name: &str) {
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = theme::LINE_GAP;
-                        let glyph = egui::RichText::new(glyph)
-                            .font(theme::icon(theme::glyph::ROW))
-                            .color(colors.text_mid);
+                        let glyph =
+                            icon::layout(glyph, theme::icon(theme::glyph::ROW), colors.text_mid);
                         ui.add(egui::Label::new(glyph).selectable(false));
                         let name = egui::RichText::new(name)
                             .font(theme::section())

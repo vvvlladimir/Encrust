@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Render</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="m10 13 5.75-3.65v7.15L10 20Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 16.5v-7l6-3.5 5.75 3.35v7.15L10 20Zm0-7L10 13l5.75-3.65M10 13v7m7-16 .9 2.35 2.35.9-2.35.9L17 10.5l-.9-2.35-2.35-.9 2.35-.9Z"/>
+  </g>
+</svg>

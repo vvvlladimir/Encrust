@@ -23,7 +23,7 @@ card stands 8 from the stage's edge and from the next card unless a row says oth
 |---|---|---|
 | Top bar | the window's top, its own title bar (ADR 0104) | 44 tall |
 | Inspector | the stage's left edge, from its top | 316 until dragged; as tall as its content, at most the stage |
-| Tool row | over the stage, centred between 8 right of the inspector, shown or put away, and 8 left of the models card | as wide as its tools, at most that room; 58 tall |
+| Tool row | the [tool glyphs](ui-design-system.md#glyphs) over the stage, centred between 8 right of the inspector, shown or put away, and 8 left of the models card | as wide as its tools, at most that room; 58 tall |
 | Models card | 8 left of the layer strip, from the stage's top | 272 until dragged |
 | Plate card | under the models card, standing on the stage's foot | 272, grows upward |
 | Prepare row | 8 over the plate card, in Prepare while the plate holds a model | as wide as the plate card; 32 tall, a run too |

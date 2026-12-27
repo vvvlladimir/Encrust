@@ -60,7 +60,8 @@ fn found_words(
         colors.text_low
     };
     let left = rect.left_center() + vec2(12.0, 0.0);
-    painter.text(
+    crate::ui::icon::paint(
+        painter,
         left,
         Align2::LEFT_CENTER,
         glyph,
@@ -97,7 +98,8 @@ pub fn row_mark(
     } else {
         colors.text_low
     };
-    ui.painter().text(
+    crate::ui::icon::paint(
+        ui.painter(),
         spot.center(),
         Align2::CENTER_CENTER,
         glyph,

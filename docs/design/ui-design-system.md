@@ -88,9 +88,9 @@ SemiBold for section titles. Every millimetre, second, layer index, triangle
 count and byte size goes through `theme::figures`: Plex Sans draws its digits at one width,
 which is what makes a column of fields line up without a mono face.
 
-Phosphor is merged into the same `FontDefinitions` as a fallback, so an icon is a glyph in
-an ordinary text run. `ui::icon` names the ones in use; a new icon is a name there, never
-a codepoint pasted into a panel.
+The window's icon face is compiled in as a fallback. Glyphs inside a text run use the
+main silhouette. Controls paint the same silhouette over its secondary plane where
+the drawing uses one. See [Glyphs](#glyphs).
 
 ### Density
 
@@ -267,49 +267,11 @@ Every control is drawn in each state it can be in, and in no other look:
 
 ### Glyphs
 
-`ui::icon` names every glyph after its meaning; one meaning, one glyph, Phosphor regular
-from `egui-phosphor` only. A glyph a screen needs and the table lacks is added to both.
-
-| Meaning | `egui_phosphor::regular` |
-|---|---|
-| Select, Measure | `CURSOR`, `RULER` |
-| Repair, Hollow, Drain | `BANDAIDS`, `CIRCLE_DASHED`, `DROP_HALF_BOTTOM` |
-| Cut, Relief, Supports, Check | `KNIFE`, `STAMP`, `TREE_STRUCTURE`, `LIST_CHECKS` |
-| Print settings, General and the profiles | `SLIDERS_HORIZONTAL`, `SLIDERS` |
-| Machine, resin, network, agents | `PRINTER`, `FLASK`, `WIFI_HIGH`, `ROBOT` |
-| Model view, model beside layer, layer | `CUBE`, `COLUMNS`, `SQUARE_HALF` |
-| Frame, home, grid, see through, as printed, perspective; all plates | `FRAME_CORNERS`, `HOUSE`, `GRID_FOUR`, `CIRCLE_HALF`, `SPARKLE`, `PERSPECTIVE`; `SQUARES_FOUR` |
-| Empty plate; the start page's decorations | `CUBE_FOCUS`; `SNOWFLAKE` |
-| Duplicate, array, arrange, remove | `COPY`, `GRID_NINE`, `LAYOUT`, `TRASH` |
-| Visible, hidden | `EYE`, `EYE_SLASH` |
-| Slice, slice to a file, send, start | `STACK`, `DOWNLOAD_SIMPLE`, `PAPER_PLANE_TILT`, `PLAY` |
-| Import, export | `DOWNLOAD_SIMPLE`, `UPLOAD_SIMPLE` |
-| Reset, look again or rescan | `ARROW_COUNTER_CLOCKWISE`, `ARROWS_CLOCKWISE` |
-| Drop to the plate, lay on face, centre | `ALIGN_BOTTOM`, `HAND_POINTING`, `CROSSHAIR` |
-| Mirror, mirror a copy, auto-orient and auto drains, fit | `FLIP_HORIZONTAL`, `COPY_SIMPLE`, `MAGIC_WAND`, `ARROWS_OUT` |
-| Prepare for print, pause | `SEAL_CHECK`, `PAUSE` |
-| Points, planes; supports as tips, as contacts | `LINE_SEGMENT`, `PARALLELOGRAM`; `TRIANGLE`, `PUSH_PIN` |
-| Pick, place, paint, shape | `CURSOR`, `PLUS`, `PAINT_BRUSH`, `WRENCH` |
-| Texture, text, combine | `CHECKERBOARD`, `TEXT_T`, `UNITE` |
-| A cut's line, its parts | `LINE_SEGMENTS`, `PUZZLE_PIECE` |
-| Preset, save | `BOOKMARK_SIMPLE`, `FLOPPY_DISK` |
-| Leads to another window | `ARROW_UP_RIGHT` |
-| Warning, error, information, job, armed | `WARNING`, `WARNING_OCTAGON`, `INFO`, `CIRCLE_NOTCH`, `QUESTION` |
-| Find, keys, settings, help | `MAGNIFYING_GLASS`, `KEYBOARD`, `GEAR_SIX`, `QUESTION_MARK` |
-| The key sheet's tools, window, pointer | `TOOLBOX`, `APP_WINDOW`, `MOUSE` |
-| Zoom | `MAGNIFYING_GLASS_MINUS`, `MAGNIFYING_GLASS_PLUS`, `ARROWS_OUT` |
-| New project, recent, test prints | `FILE_PLUS`, `CLOCK_COUNTER_CLOCKWISE`, `TEST_TUBE` |
-| Undo, redo, select all, move to plate | `ARROW_U_UP_LEFT`, `ARROW_U_UP_RIGHT`, `SELECTION_ALL`, `ARROW_SQUARE_RIGHT` |
-| Appearance, a release's changes, a step not reached | `PALETTE`, `LIST_BULLETS`, `CIRCLE` |
-| Move a step up, down, drag it; work a setting out by an expression | `ARROW_UP`, `ARROW_DOWN`, `DOTS_SIX_VERTICAL`, `FUNCTION` |
-| A recipe's stop condition, put a name into a condition | `SIGN_OUT`, `BRACKETS_CURLY` |
-| A phone's menus, the rest of its bar | `LIST`, `DOTS_THREE` |
-| Click, drag, Shift, Option, Command | `MOUSE_LEFT_CLICK`, `HAND_GRABBING`, `ARROW_FAT_UP`, `OPTION`, `COMMAND` |
-
-A glyph stands at one size of `theme::glyph`, named for where it stands: `HELP` 10, `CARET`
-11, `MARK` 12, `ASIDE` 13, a row's lead `ROW` 14, in a 26 square `SQUARE` 15, in a button
-other than the primary `BUTTON` 16, `FRAMED` 18, in the tool row `RAIL` 19, `LEAD` 20, `TILE`
-24, `ZONE` 28, an empty state `EMPTY` 30, `PICTURE` 36. No other size is drawn.
+The embedded icon face uses named drawings from [`assets/icons/`](../../assets/icons).
+Where a drawing has two planes, the second marks part of the subject. Its tone
+comes from the control's foreground. The state table governs focus and selection.
+See [Draw and update window icons](ui-icons.md) for drawing, binding, generation
+and comparison.
 
 ### Accessibility
 

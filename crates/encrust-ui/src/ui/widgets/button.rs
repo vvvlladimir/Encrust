@@ -412,7 +412,8 @@ pub(in crate::ui::widgets) fn paint_button(
     let galley = painter.layout_job(job);
     let content_left = rect.center().x - (glyph_width + galley.size().x) / 2.0;
     if !glyph.is_empty() {
-        painter.text(
+        crate::ui::icon::paint(
+            painter,
             egui::pos2(content_left + 8.0, rect.center().y),
             Align2::CENTER_CENTER,
             glyph,

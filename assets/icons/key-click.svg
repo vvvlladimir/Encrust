@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Key click</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="M12 3.5a5.3 5.3 0 0 0-5.3 5.3v1.7H12Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="6.7" y="3.5" width="10.6" height="17" rx="5.3"/><path d="M6.7 10.5h10.6M12 3.5v7"/>
+  </g>
+</svg>

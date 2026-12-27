@@ -94,7 +94,8 @@ pub fn search_button(ui: &mut Ui, label: &str, keys: &str, compact: bool) -> Res
         rect.left() + 15.0
     };
     let y = rect.center().y;
-    painter.text(
+    icon::paint(
+        painter,
         pos2(glyph_x, y),
         Align2::CENTER_CENTER,
         icon::FIND,
@@ -139,7 +140,7 @@ pub fn palette_row(ui: &mut Ui, (glyph, name, keys): (&str, &str, &str), lit: bo
     let ink = colors.text_high;
     let left = rect.left_center() + vec2(PALETTE_GLYPH_X, 0.0);
     let font = theme::icon(theme::glyph::ROW);
-    painter.text(left, Align2::CENTER_CENTER, glyph, font, ink);
+    icon::paint(painter, left, Align2::CENTER_CENTER, glyph, font, ink);
     let name_at = left + vec2(PALETTE_NAME_DX, 0.0);
     painter.text(name_at, Align2::LEFT_CENTER, name, theme::label(), ink);
     let keys_at = rect.right_center() - vec2(theme::PANEL_PAD, 0.0);

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Erase</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="m3.75 14.25 3.7-3.75 8 7.15-3.25 2.6H8.5l-4.75-4.6Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m3.75 14.25 8.65-9a2 2 0 0 1 2.8 0l4.55 4.5a2 2 0 0 1 0 2.8l-7.55 7.7H8.5l-4.75-4.6a1 1 0 0 1 0-1.4ZM7.45 10.5l8 7.15m-3.25 2.6h8.55"/>
+  </g>
+</svg>

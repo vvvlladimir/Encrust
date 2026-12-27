@@ -84,7 +84,8 @@ fn caret_and_count(painter: &egui::Painter, rect: Rect, face: &DropdownFace<'_>)
     let mut right = rect.right() - PAD;
     if !face.empty {
         let at = pos2(rect.right() - PAD - GLYPH_W / 2.0, rect.center().y);
-        let caret = painter.text(
+        let caret = icon::paint(
+            painter,
             at,
             Align2::CENTER_CENTER,
             icon::CARET_DOWN,
@@ -225,7 +226,8 @@ pub fn dropdown_row(ui: &mut Ui, row: &DropdownRow<'_>) -> Response {
     let name_top = rect.center().y - name.size().y / 2.0;
     painter.galley(pos2(name_x, name_top), name, colors.text_high);
     if row.chosen {
-        painter.text(
+        icon::paint(
+            painter,
             pos2(tick_x, rect.center().y),
             Align2::CENTER_CENTER,
             icon::IN_HAND,

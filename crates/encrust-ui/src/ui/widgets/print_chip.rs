@@ -86,7 +86,8 @@ impl ChipPart {
             (None, true) => colors.accent_soft,
             (None, false) => colors.text_low,
         };
-        painter.text(
+        crate::ui::icon::paint(
+            painter,
             pos2(zone.left() + PAD + 7.0, zone.center().y),
             Align2::CENTER_CENTER,
             self.glyph,
@@ -105,7 +106,8 @@ impl ChipPart {
         };
         painter.galley(at, self.text, fallback);
         if !self.caret.is_empty() {
-            painter.text(
+            crate::ui::icon::paint(
+                painter,
                 pos2(at.x + text_w + 9.0, zone.center().y),
                 Align2::CENTER_CENTER,
                 self.caret,

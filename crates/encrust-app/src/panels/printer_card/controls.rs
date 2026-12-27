@@ -93,9 +93,11 @@ pub(super) fn camera(ui: &mut egui::Ui, state: &State, extras: Option<&Extras>) 
             ui.horizontal(|ui| {
                 crate::ui::paragraph(
                     ui,
-                    RichText::new(icon::CAMERA)
-                        .font(theme::icon(theme::glyph::ROW))
-                        .color(theme::colors().ok),
+                    icon::layout(
+                        icon::CAMERA,
+                        theme::icon(theme::glyph::ROW),
+                        theme::colors().ok,
+                    ),
                 );
                 ui.add(
                     egui::Label::new(

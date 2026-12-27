@@ -396,7 +396,7 @@ impl Table {
         if let Some((glyph, tint)) = end {
             let at = pos2(rect.right() - ROW_END_INSET, rect.center().y);
             let font = theme::icon(theme::glyph::ASIDE);
-            painter.text(at, egui::Align2::RIGHT_CENTER, glyph, font, tint);
+            icon::paint(&painter, at, egui::Align2::RIGHT_CENTER, glyph, font, tint);
         }
     }
 }

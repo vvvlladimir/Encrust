@@ -22,6 +22,8 @@ Part of [what Encrust can do](../features.md).
   the inspector's edge to set its width; double-click it to go back to the default. The
   plate column's edge resets the same way. A width dragged before this row moved is
   forgotten once.
+- **Tool icons:** the shape of the model, layer or support identifies the operation.
+  In two-tone icons a quieter fill marks a surface such as the cut face or a printer's vat.
 - **At any size:** the window can be resized by dragging any edge or corner (on Windows and Linux with a mouse, not a finger), snapped to a half, a third or a quarter of the screen, or
   made as small as a phone's, 360 × 480 points, and lays itself out for the room it has.
 - **On a tablet held upright**, or in any window under 900 points wide or 560 tall, the model has

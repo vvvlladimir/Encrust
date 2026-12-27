@@ -93,7 +93,8 @@ pub fn help_mark<T: AsRef<str>>(ui: &mut Ui, texts: &[T]) {
         HELP_RING_D / 2.0 - 0.5,
         egui::Stroke::new(1.0, colors.line),
     );
-    painter.text(
+    crate::ui::icon::paint(
+        painter,
         rect.center(),
         egui::Align2::CENTER_CENTER,
         crate::ui::icon::HELP,

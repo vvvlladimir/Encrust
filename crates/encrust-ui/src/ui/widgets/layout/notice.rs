@@ -42,11 +42,7 @@ fn notice_frame(
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
-                ui.label(
-                    RichText::new(glyph)
-                        .font(theme::icon(theme::glyph::BUTTON))
-                        .color(tint),
-                );
+                crate::ui::icon::label(ui, glyph, theme::icon(theme::glyph::BUTTON), tint);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 1.0;
                     paragraph(

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Select</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="M5 3.75 19.5 12l-6.25 1.25L7 19Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 3.75 19.5 12l-6.25 1.25 3.5 5.75-2.6 1.5-3.4-5.85L7 19Z"/>
+  </g>
+</svg>

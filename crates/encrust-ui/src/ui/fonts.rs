@@ -21,8 +21,13 @@ const MONO: &[u8] = include_bytes!(concat!(
     "/../../assets/fonts/IBMPlexMono-Regular.ttf"
 ));
 
-/// IBM Plex Sans for text and figures, Plex Mono for code, Phosphor merged in as a fallback
-/// so an icon is a glyph in an ordinary text run rather than a second widget.
+const ICONS: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../assets/icons/encrust-icons.ttf"
+));
+const ICON_FACE: &str = "encrust-icons";
+
+/// The window's text faces and its private-use glyph fallback.
 pub fn definitions() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
 
@@ -31,6 +36,7 @@ pub fn definitions() -> FontDefinitions {
         (MEDIUM, SANS_MEDIUM),
         (SEMIBOLD, SANS_SEMIBOLD),
         ("plex-mono", MONO),
+        (ICON_FACE, ICONS),
     ] {
         fonts
             .font_data
@@ -47,11 +53,17 @@ pub fn definitions() -> FontDefinitions {
         family.insert(0, weight.to_owned());
     }
 
-    egui_phosphor::add_to_fonts(&mut fonts, egui_phosphor::Variant::Regular);
-    // The icons have to reach the code family too: an address may carry one.
-    put_last(&mut fonts, FontFamily::Monospace, "phosphor");
-    for weight in [MEDIUM, SEMIBOLD] {
-        put_last(&mut fonts, FontFamily::Name(weight.into()), "phosphor");
+    for family in [
+        FontFamily::Proportional,
+        FontFamily::Monospace,
+        FontFamily::Name(MEDIUM.into()),
+        FontFamily::Name(SEMIBOLD.into()),
+    ] {
+        fonts
+            .families
+            .entry(family)
+            .or_default()
+            .insert(1, ICON_FACE.into());
     }
 
     fonts
@@ -65,13 +77,6 @@ fn put_first(fonts: &mut FontDefinitions, family: FontFamily, name: &str) {
         .entry(family)
         .or_default()
         .insert(0, name.to_owned());
-}
-
-fn put_last(fonts: &mut FontDefinitions, family: FontFamily, name: &str) {
-    let family = fonts.families.entry(family).or_default();
-    if !family.iter().any(|entry| entry == name) {
-        family.push(name.to_owned());
-    }
 }
 
 #[cfg(test)]
@@ -93,7 +98,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("{family:?} is registered"));
             assert_eq!(names.first().map(String::as_str), Some(first));
             assert!(
-                names.iter().any(|name| name == "phosphor"),
+                names.iter().any(|name| name == ICON_FACE),
                 "{family:?} can fall back to the icon font"
             );
         }

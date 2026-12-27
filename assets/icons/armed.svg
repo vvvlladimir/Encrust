@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Armed</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <circle cx="12" cy="12" r="8.75"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.75"/><path d="M9.3 9.15c0-1.55 1.15-2.5 2.7-2.5s2.7.95 2.7 2.45c0 2-2.7 2.05-2.7 4"/>
+    <g fill="currentColor" stroke="none"><circle cx="12" cy="16.5" r="1"/></g>
+  </g>
+</svg>

@@ -132,7 +132,8 @@ fn draw_square(
     let stroke = ring.map_or(egui::Stroke::NONE, |ring| egui::Stroke::new(1.0, ring));
     let painter = ui.painter();
     painter.rect(rect, theme::R_CONTROL, fill, stroke, StrokeKind::Inside);
-    painter.text(
+    crate::ui::icon::paint(
+        painter,
         rect.center(),
         Align2::CENTER_CENTER,
         glyph,
@@ -223,7 +224,8 @@ pub fn rail_button(ui: &mut Ui, button: &RailButton<'_>) -> Response {
     } else {
         shrunk.center()
     };
-    painter.text(
+    crate::ui::icon::paint(
+        painter,
         glyph_at,
         Align2::CENTER_CENTER,
         button.glyph,

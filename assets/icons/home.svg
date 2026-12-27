@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Home</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="m6 9.4 6-4.9 6 4.9v10.1h-4.1v-5.3h-3.8v5.3H6Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m3.75 11 8.25-6.75L20.25 11m-2.25-1.6v10.1h-4.1v-5.3h-3.8v5.3H6V9.4"/>
+  </g>
+</svg>

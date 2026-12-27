@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Pause</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <rect x="5.25" y="4.5" width="4.25" height="15" rx="0.9"/><rect x="14.5" y="4.5" width="4.25" height="15" rx="0.9"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="5.25" y="4.5" width="4.25" height="15" rx="0.9"/><rect x="14.5" y="4.5" width="4.25" height="15" rx="0.9"/>
+  </g>
+</svg>

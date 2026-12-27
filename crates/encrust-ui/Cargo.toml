@@ -19,7 +19,6 @@ anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 egui.workspace = true
-egui-phosphor.workspace = true
 fluent-bundle.workspace = true
 unic-langid.workspace = true
 sys-locale.workspace = true

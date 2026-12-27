@@ -1,0 +1,165 @@
+"""Build the bundled icon face and its Rust bindings from the SVG sources."""
+
+from pathlib import Path
+from xml.etree import ElementTree
+
+import pathops
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.svgLib.path import parse_path
+from fontTools.svgLib.path.shapes import PathBuilder
+
+SOURCE = Path(__file__).resolve().parent
+WORKSPACE = SOURCE.parent.parent
+PRIMARY = 0xE000
+SECONDARY = 0xF000
+UNITS_PER_EM = 1024
+ASCENT = 960
+DESCENT = ASCENT - UNITS_PER_EM
+
+
+def outline(node):
+    """Expand a filled and/or stroked SVG element using its inherited paint."""
+    builder = PathBuilder()
+    if not builder.add_path_from_element(node):
+        raise ValueError(f"unsupported geometry {node.tag}")
+    if any(builder.transforms):
+        raise ValueError("transform the source coordinates before compiling")
+
+    shape = pathops.Path()
+    for data in builder.paths:
+        parse_path(data, shape.getPen())
+    if node.get("fill-rule") == "evenodd":
+        shape.fillType = pathops.FillType.EVEN_ODD
+
+    result = []
+    if node.get("fill", "none") != "none":
+        result.append(pathops.simplify(shape))
+    if node.get("stroke", "none") != "none":
+        shape.stroke(
+            float(node.get("stroke-width", "1")),
+            pathops.LineCap.ROUND_CAP,
+            pathops.LineJoin.ROUND_JOIN,
+            4,
+        )
+        shape.convertConicsToQuads()
+        result.append(pathops.simplify(shape))
+    return result
+
+
+def plane(tree, inherited=None):
+    """Read SVG geometry with inherited presentation attributes."""
+    paint = {**(inherited or {}), **tree.attrib}
+    tag = tree.tag.rsplit("}", 1)[-1]
+    if tag in {"title", "desc"}:
+        return
+    if tag in {"svg", "g"}:
+        for child in tree:
+            yield from plane(child, paint)
+    else:
+        yield from outline(ElementTree.Element(tag, paint))
+
+
+def compile_glyph(paths):
+    pen = TTGlyphPen(None)
+    scale = UNITS_PER_EM / 24
+    destination = TransformPen(Cu2QuPen(pen, 0.6), (scale, 0, 0, -scale, 0, ASCENT))
+    if paths:
+        pathops.union(paths, destination)
+    glyph = pen.glyph()
+    glyph.recalcBounds(None)
+    return glyph
+
+
+
+def check_bounds(glyph, name):
+    bounds = BoundsPen(None)
+    glyph.draw(bounds, None)
+    if bounds.bounds is None:
+        raise ValueError(f"{name} has no ink")
+    x_min, y_min, x_max, y_max = bounds.bounds
+    if not (0 <= x_min < x_max <= UNITS_PER_EM and DESCENT <= y_min < y_max <= ASCENT):
+        raise ValueError(f"{name} paints outside its canvas")
+
+def build_sources():
+    for source in sorted(SOURCE.glob("*.svg")):
+        tree = ElementTree.parse(source).getroot()
+        if tree.get("viewBox") != "0 0 24 24":
+            raise ValueError(f"{source.name} must use a 24 × 24 viewBox")
+        groups = [child for child in tree if child.tag.endswith("}g")]
+        match groups:
+            case [main]:
+                secondary = []
+            case [tone, main] if tone.get("fill-opacity") == "0.36":
+                secondary = list(plane(tone))
+            case _:
+                raise ValueError(f"{source.name} must have one primary and at most one secondary group")
+        primary = list(plane(main))
+        if not primary:
+            raise ValueError(f"{source.name} has no primary silhouette")
+        yield source.stem, primary, secondary
+
+
+def write_font(icons):
+    if len(icons) > 0x1000:
+        raise ValueError("the primary and secondary codepoint ranges would overlap")
+    empty = compile_glyph([])
+    outlines = {".notdef": empty}
+    metrics = {".notdef": (UNITS_PER_EM, 0)}
+    cmap = {}
+    for i, (name, primary, secondary) in enumerate(icons):
+        for code, suffix, geometry, advance in [
+            (PRIMARY + i, "", primary, UNITS_PER_EM),
+            (SECONDARY + i, ".tone", secondary, 0),
+        ]:
+            if not geometry:
+                continue
+            key = name + suffix
+            outlines[key] = glyph = compile_glyph(geometry)
+            check_bounds(glyph, key)
+            metrics[key] = (advance, glyph.xMin)
+            cmap[code] = key
+
+    font = FontBuilder(UNITS_PER_EM)
+    font.setupGlyphOrder(list(outlines))
+    font.setupCharacterMap(cmap)
+    font.setupGlyf(outlines)
+    font.setupHorizontalMetrics(metrics)
+    font.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT)
+    font.setupNameTable({"familyName": "Encrust Icons", "styleName": "Regular"})
+    font.setupOS2(
+        sTypoAscender=ASCENT, sTypoDescender=DESCENT,
+        usWinAscent=ASCENT, usWinDescent=-DESCENT,
+        fsSelection=0x40,
+    )
+    font.setupPost()
+    font.font.recalcTimestamp = False
+    font.font["head"].created = font.font["head"].modified = 3_800_000_000
+    font.save(SOURCE / "encrust-icons.ttf")
+
+
+def write_rust(icons):
+    lines = ["//! Generated by `assets/icons/build-font.py`.", ""]
+    lines += [
+        f"pub(super) const FIRST: u32 = 0x{PRIMARY:x};",
+        f"pub(super) const TONE: u32 = 0x{SECONDARY:x};",
+        "pub(super) const HAS_TONE: &[bool] = &[",
+    ]
+    for _, _, tone in icons:
+        lines.append(f"    {str(bool(tone)).lower()},")
+    lines += ["];"]
+    for i, (name, _, _) in enumerate(icons):
+        const = name.replace("-", "_").upper()
+        lines += ["", f"/// {name.replace('-', ' ').capitalize()} glyph."]
+        lines.append(f'pub const {const}: &str = "\\u{{{PRIMARY+i:x}}}";')
+    output = WORKSPACE / "crates/encrust-ui/src/ui/icon/glyphs.rs"
+    output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    icons = list(build_sources())
+    write_font(icons)
+    write_rust(icons)

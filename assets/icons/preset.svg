@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Preset</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="M6.5 4h11v9.5h-11Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6.5 4h11v16.25l-5.5-3.5-5.5 3.5Z"/>
+  </g>
+</svg>

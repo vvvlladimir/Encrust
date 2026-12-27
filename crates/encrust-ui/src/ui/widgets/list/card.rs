@@ -97,7 +97,14 @@ fn paint_heading(ui: &Ui, rect: Rect, head: &IssueHead<'_>, open: bool) {
     let painter = ui.painter();
     let lead = rect.left_center() + vec2(END, 0.0);
     let glyph = theme::icon(theme::glyph::SQUARE);
-    let drawn = painter.text(lead, Align2::LEFT_CENTER, head.glyph, glyph, head.tint);
+    let drawn = icon::paint(
+        painter,
+        lead,
+        Align2::LEFT_CENTER,
+        head.glyph,
+        glyph,
+        head.tint,
+    );
     let caret = if open {
         icon::CARET_DOWN
     } else {
@@ -105,7 +112,14 @@ fn paint_heading(ui: &Ui, rect: Rect, head: &IssueHead<'_>, open: bool) {
     };
     let font = theme::icon(theme::glyph::CARET);
     let at = rect.right_center() - vec2(END, 0.0);
-    let tail = painter.text(at, Align2::RIGHT_CENTER, caret, font, colors.text_low);
+    let tail = icon::paint(
+        painter,
+        at,
+        Align2::RIGHT_CENTER,
+        caret,
+        font,
+        colors.text_low,
+    );
     let at = tail.left_center() - vec2(GAP, 0.0);
     let figure = theme::figures(12.0);
     let count = head.count.to_string();
@@ -232,7 +246,14 @@ pub fn answered_row(ui: &mut Ui, name: &str, said: &str, undo: Option<&str>) -> 
     painter.rect_filled(rect, theme::R_CONTROL, colors.raised);
     let lead = rect.left_center() + vec2(END, 0.0);
     let glyph = theme::icon(theme::glyph::SQUARE);
-    let drawn = painter.text(lead, Align2::LEFT_CENTER, icon::CLEAR, glyph, colors.ok);
+    let drawn = icon::paint(
+        painter,
+        lead,
+        Align2::LEFT_CENTER,
+        icon::CLEAR,
+        glyph,
+        colors.ok,
+    );
     let label = theme::label();
     let at = drawn.right_center() + vec2(GAP, 0.0);
     let named = painter.text(at, Align2::LEFT_CENTER, name, label, colors.text_mid);

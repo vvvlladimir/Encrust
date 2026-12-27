@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Drop to plate</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="m4 18.75 8-3.75 8 3.75-8 3.25Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 4v9m-3-3 3 3 3-3m-11 8.75 8-3.75 8 3.75-8 3.25Z"/>
+  </g>
+</svg>

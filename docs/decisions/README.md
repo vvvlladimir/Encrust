@@ -59,6 +59,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0530](0530-the-macos-update-replaces-the-whole-bundle.md) | Replace the whole app bundle in a macOS update, sealed ad-hoc | Accepted |
 | [0531](0531-an-installed-copy-is-updated-by-its-installer.md) | Update an installed copy with the file that installs it | Accepted |
 | [0532](0532-a-file-manager-shows-a-file-by-its-own-picture.md) | Show a file in the file manager by the picture it carries | Accepted |
+| [0534](0534-draw-the-window-with-its-own-icon-face.md) | Draw the window with its own icon face | Accepted |
 | [0533](0533-the-system-offers-encrust-for-every-file-it-opens.md) | Offer Encrust for every file it opens, and open them in the window already open | Accepted |
 | [0286](0286-the-windows-build-also-ships-through-the-microsoft-store.md) | The Windows build also ships through the Microsoft Store | Accepted; amended by 0292, 0454 |
 | [0454](0454-windows-and-linux-also-ship-for-arm64.md) | Windows and Linux also ship for ARM64, and the Store takes a bundle | Accepted |

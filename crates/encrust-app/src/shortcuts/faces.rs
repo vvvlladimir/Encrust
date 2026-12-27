@@ -15,8 +15,7 @@ pub fn chord_keys(chord: &KeyboardShortcut) -> Vec<&'static str> {
     keys
 }
 
-/// The face of each modifier held, in the platform's order; the Mac's are Phosphor glyphs, as
-/// the text fonts have no ⇧, ⌥ or ⏎.
+/// The face of each held modifier in platform order, using key symbols on macOS.
 pub fn modifier_keys(modifiers: Modifiers) -> Vec<&'static str> {
     let held = if cfg!(target_os = "macos") {
         // Control, Option, Shift, Command: the order the platform writes them in.
