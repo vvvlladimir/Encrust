@@ -172,7 +172,7 @@
       sessionStorage.removeItem("encrust.isolating");
       const bindings = new URL("./encrust_web.js", import.meta.url).href;
       try {
-        const { default: init, start } = await import(bindings);
+        const { default: init, start, encrustMemoryRanOut } = await import(bindings);
         const parts = MODULE_PARTS.map((name) => new URL(name, bindings));
         const granted = await sharedMemory();
         if (granted) {
@@ -181,7 +181,9 @@
           say("Starting the graphics…", 1);
           await start(document.getElementById("encrust"), bindings, heapBytes);
           loading.remove();
-          for (const event of ["error", "unhandledrejection"]) addEventListener(event, stopped);
+          for (const event of ["error", "unhandledrejection"]) {
+            addEventListener(event, (told) => stopped(told, encrustMemoryRanOut));
+          }
         } else {
           notice(`This device does not have enough free memory for Encrust right now. Close
             other tabs and apps and open this page again, or use
@@ -194,10 +196,10 @@
 
     // A trap on the page's own thread leaves the window's picture standing with nothing behind it.
     // WebKit hands the event no error, only its message.
-    function stopped({ error, reason, message }) {
+    function stopped({ error, reason, message }, memoryRanOut) {
       if (!/RuntimeError/.test(error ?? reason ?? message)) return;
-      notice(`Encrust stopped, most likely because this browser ran out of memory. Reload the
-        page to open it again. ${source}`);
+      notice(`Encrust stopped${memoryRanOut() ? ": this browser ran out of memory" : " on an error"}.
+        Reload the page to open it again. ${source}`);
     }
 
     // The memory every thread shares and the module grows into. WebKit keeps a reloaded page's while

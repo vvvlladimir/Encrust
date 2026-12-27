@@ -69,6 +69,18 @@ impl Poster {
     }
 }
 
+/// What `url` serves, up to `limit_bytes`. A redirect is refused: it would lead off the board.
+pub(crate) fn get(url: &str, timeout: Duration, limit_bytes: u64) -> Result<Vec<u8>, SdcpError> {
+    let agent = ureq::config::Config::builder()
+        .timeout_global(Some(timeout))
+        .max_redirects(0)
+        .build()
+        .new_agent();
+    let mut response = agent.get(url).call()?;
+    let body = response.body_mut().with_config().limit(limit_bytes);
+    Ok(body.read_to_vec()?)
+}
+
 /// A handshake that was interrupted cannot be resumed here, because the socket is
 /// blocking; either way the connection did not open.
 fn handshake_failed(

@@ -17,7 +17,7 @@ export function startThread(bindings, module, memory) {
     self.postMessage({ start: { bindings, module, memory } });
     return;
   }
-  const lost = async (took) => (await import(bindings)).encrustThreadLost(took);
+  const lost = async (took, apart) => (await import(bindings)).encrustThreadLost(took, apart);
   // An address of its own: WebKit takes a script it has just loaded from memory, and a worker
   // started so is outside the service worker, which offline is all that has the bindings.
   const script = new URL(`?${started++}`, import.meta.url);
@@ -31,11 +31,15 @@ export function startThread(bindings, module, memory) {
     } else if (data.call) {
       import(bindings).then((page) => page.encrustRunOnPage());
     } else if (data.lost) {
-      lost(data.lost.took);
+      lost(data.lost.took, data.lost.apart);
     }
   };
-  // A worker whose script never came up.
-  worker.onerror = () => lost(false);
+  // A worker whose script never came up. Left to itself the error goes on to the page, which would
+  // take it for a trap of its own.
+  worker.onerror = (event) => {
+    event.preventDefault();
+    lost(false);
+  };
   worker.postMessage({ bindings, module, memory });
 }
 
@@ -51,6 +55,12 @@ export function callPage() {
   self.postMessage({ call: true });
 }
 
+// Kept on the worker itself: the module imports this file by an address without the `?`, which is
+// another copy of it than the one the worker runs.
+export function tookTask(apart) {
+  self.encrustTask = { took: true, apart };
+}
+
 // Files left by a page closed before it deleted them; a day old, so none of another tab's.
 export async function sweepStored(prefix) {
   const root = await navigator.storage.getDirectory();
@@ -59,6 +69,18 @@ export async function sweepStored(prefix) {
     const { lastModified } = await entry.getFile();
     if (Date.now() - lastModified > 86_400_000) await root.removeEntry(name);
   }
+}
+
+// Deletes all but the `count` files last written among those whose name begins with `prefix`.
+export async function keepNewest(prefix, count) {
+  const root = await navigator.storage.getDirectory();
+  const found = [];
+  for await (const [name, entry] of root.entries()) {
+    if (!name.startsWith(prefix) || entry.kind !== "file") continue;
+    found.push({ name, at: (await entry.getFile()).lastModified });
+  }
+  found.sort((a, b) => b.at - a.at);
+  for (const { name } of found.slice(count)) await root.removeEntry(name);
 }
 
 // Settles once the browser has long taken what it needs of the file.
@@ -94,9 +116,28 @@ export async function shareFiles(files) {
   }
 }
 
-if (IN_WORKER) {
+// Once a worker, not once a copy of this file on it: see `tookTask`.
+if (IN_WORKER && !self.encrustListens) {
+  self.encrustListens = true;
+  // A panic or a trap, such as memory running out: it drops nothing, so the window would wait on
+  // this thread for good.
+  const died = (error) => {
+    const lost = self.encrustTask ?? { took: false };
+    console.error("encrust thread:", error, lost);
+    self.postMessage({ lost });
+    close();
+  };
+  // Rust polls the task from a microtask, and once it has waited from a promise's callback: no
+  // `catch` below sees a trap in either.
+  addEventListener("error", (event) => {
+    event.preventDefault();
+    died(event.error ?? event.message);
+  });
+  addEventListener("unhandledrejection", (event) => {
+    event.preventDefault();
+    died(event.reason);
+  });
   self.onmessage = async ({ data }) => {
-    let took = false;
     try {
       const bindings = await import(data.bindings);
       const exports = bindings.initSync({
@@ -104,16 +145,12 @@ if (IN_WORKER) {
         memory: data.memory,
         thread_stack_size: STACK_BYTES,
       });
-      took = true;
       await bindings.encrustRunThread();
       // Hands the stack and thread-locals back to the shared allocator.
       exports.__wbindgen_thread_destroy();
+      close();
     } catch (error) {
-      // A panic or a trap, such as memory running out: it drops nothing, so the window
-      // would wait on this thread for good.
-      console.error("encrust thread:", error);
-      self.postMessage({ lost: { took } });
+      died(error);
     }
-    close();
   };
 }

@@ -7,7 +7,7 @@ use std::sync::mpsc::TryRecvError;
 use core_volume::Step;
 
 use crate::i18n::tr;
-use crate::job::reports::{Reports, reports};
+use crate::job::reports::{Apart, Reports, reports};
 
 /// Runs `work` off the thread that draws: on a thread of its own at the desk, and in a
 /// browser on a worker, since the page's thread may never wait; see ADR 0181.
@@ -15,7 +15,19 @@ pub fn spawn(work: impl FnOnce() + Send + 'static) {
     #[cfg(not(target_arch = "wasm32"))]
     std::thread::spawn(work);
     #[cfg(target_arch = "wasm32")]
-    crate::web::thread::spawn(work);
+    crate::web::thread::spawn(None, work);
+}
+
+/// Runs `work` as [`spawn`] does, on a thread no other job waits on: `work` runs nothing on the
+/// shared pool, and `apart` came with its channel.
+pub fn spawn_apart(apart: Apart, work: impl FnOnce() + Send + 'static) {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = apart;
+        std::thread::spawn(work);
+    }
+    #[cfg(target_arch = "wasm32")]
+    crate::web::thread::spawn(Some(apart), work);
 }
 
 /// A run on a thread of its own that ends with one value, polled for it once a frame.

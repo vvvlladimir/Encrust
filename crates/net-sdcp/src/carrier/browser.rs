@@ -15,7 +15,7 @@ use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{AbortSignal, MessageEvent, PermissionState, PermissionStatus, WebSocket};
 use web_time::Instant;
 
-use super::{PORT, Posted, unopened};
+use super::{PORT, Posted, unopened, unread};
 use crate::access::Access;
 use crate::error::SdcpError;
 
@@ -210,8 +210,8 @@ pub(crate) struct Poster {
 }
 
 /// How one `fetch` ended.
-enum Fetched {
-    Answer(String),
+enum Fetched<T> {
+    Answer(T),
     TimedOut,
     Failed(Access),
 }
@@ -226,21 +226,14 @@ impl Poster {
     }
 
     pub(crate) fn post(&self, content_type: &str, body: &[u8]) -> Result<Posted, SdcpError> {
-        let (sender, fetched) = mpsc::channel();
         let (url, timeout) = (self.url.clone(), self.timeout);
         let (content_type, body) = (content_type.to_owned(), body.to_vec());
-        on_page(move || {
-            spawn_local(async move {
-                let ended = fetch(&url, &content_type, body, timeout).await;
-                let _ = sender.send(ended);
-            });
-        });
-        // The page ends the request itself; the margin is for a page busy drawing.
-        match next(&fetched, Instant::now() + timeout * 2) {
-            Next::Got(Fetched::Answer(text)) => Ok(Posted::Answered(text)),
-            Next::Got(Fetched::Failed(Access::Denied)) => Err(SdcpError::KeptOff),
-            Next::Got(Fetched::Failed(_)) => Ok(Posted::Unread),
-            Next::Got(Fetched::TimedOut) | Next::Late | Next::Lost => Err(SdcpError::TimedOut {
+        let answered = move || answer(url, content_type, body, timeout);
+        match on_page_within(timeout, answered) {
+            Fetched::Answer(text) => Ok(Posted::Answered(text)),
+            Fetched::Failed(Access::Denied) => Err(SdcpError::KeptOff),
+            Fetched::Failed(_) => Ok(Posted::Unread),
+            Fetched::TimedOut => Err(SdcpError::TimedOut {
                 what: "a packet of the file",
                 seconds: timeout.as_secs(),
             }),
@@ -248,24 +241,62 @@ impl Poster {
     }
 }
 
-async fn fetch(url: &str, content_type: &str, body: Vec<u8>, timeout: Duration) -> Fetched {
-    match answer(url, content_type, body, timeout).await {
-        Ok(text) => Fetched::Answer(text),
-        Err(error) => {
-            let name = js_sys::Reflect::get(&error, &"name".into()).ok();
-            match name.and_then(|name| name.as_string()).as_deref() {
-                Some("TimeoutError" | "AbortError") => Fetched::TimedOut,
-                _ => Fetched::Failed(access().await),
-            }
-        }
+/// What `url` serves, up to `limit_bytes`, where the board lets a page read it. A redirect is
+/// refused: it would lead off the board.
+pub(crate) fn get(url: &str, timeout: Duration, limit_bytes: u64) -> Result<Vec<u8>, SdcpError> {
+    let asked = url.to_owned();
+    match on_page_within(timeout, move || bytes_of(asked, timeout, limit_bytes)) {
+        Fetched::Answer(Some(bytes)) => Ok(bytes),
+        Fetched::Answer(None) => Err(SdcpError::BadPacket {
+            what: "more than was asked of it",
+        }),
+        Fetched::Failed(access) => Err(unread(url, access)),
+        Fetched::TimedOut => Err(SdcpError::TimedOut {
+            what: "the printer's answer",
+            seconds: timeout.as_secs(),
+        }),
+    }
+}
+
+/// Runs a request on the page's thread and waits for how it ended. The page ends the request
+/// itself after `timeout`; the wait is twice that, for a page busy drawing.
+fn on_page_within<T, F>(
+    timeout: Duration,
+    request: impl FnOnce() -> F + Send + 'static,
+) -> Fetched<T>
+where
+    T: Send + 'static,
+    F: Future<Output = Result<T, JsValue>> + 'static,
+{
+    let (sender, fetched) = mpsc::channel();
+    on_page(move || {
+        spawn_local(async move {
+            let ended = match request().await {
+                Ok(answer) => Fetched::Answer(answer),
+                Err(error) => failed(&error).await,
+            };
+            let _ = sender.send(ended);
+        });
+    });
+    match next(&fetched, Instant::now() + timeout * 2) {
+        Next::Got(ended) => ended,
+        Next::Late | Next::Lost => Fetched::TimedOut,
+    }
+}
+
+async fn failed<T>(error: &JsValue) -> Fetched<T> {
+    let name = js_sys::Reflect::get(error, &"name".into()).ok();
+    match name.and_then(|name| name.as_string()).as_deref() {
+        Some("TimeoutError" | "AbortError") => Fetched::TimedOut,
+        _ => Fetched::Failed(access().await),
     }
 }
 
 /// The request stays one a browser sends without asking the board first: a form, and no header
 /// of ours beside its type.
 async fn answer(
-    url: &str,
-    content_type: &str,
+    url: String,
+    content_type: String,
     body: Vec<u8>,
     timeout: Duration,
 ) -> Result<String, JsValue> {
@@ -274,16 +305,43 @@ async fn answer(
     // A copy out of the shared memory, which `fetch` refuses to read.
     options.set_body(&js_sys::Uint8Array::from(&body[..]));
     drop(body);
+    let request = request(&url, &options, timeout)?;
+    request.headers().set("Content-Type", &content_type)?;
+    let text = JsFuture::from(sent(&request).await?.text()?).await?;
+    Ok(text.as_string().unwrap_or_default())
+}
+
+/// The body `url` answers with, or `None` when it is over `limit_bytes`, which is known before
+/// any of it is copied into the shared memory.
+async fn bytes_of(
+    url: String,
+    timeout: Duration,
+    limit_bytes: u64,
+) -> Result<Option<Vec<u8>>, JsValue> {
+    let options = web_sys::RequestInit::new();
+    options.set_redirect(web_sys::RequestRedirect::Error);
+    let response = sent(&request(&url, &options, timeout)?).await?;
+    if !response.ok() {
+        return Err(JsValue::NULL);
+    }
+    let body = js_sys::Uint8Array::new(&JsFuture::from(response.array_buffer()?).await?);
+    Ok((u64::from(body.length()) <= limit_bytes).then(|| body.to_vec()))
+}
+
+fn request(
+    url: &str,
+    options: &web_sys::RequestInit,
+    timeout: Duration,
+) -> Result<web_sys::Request, JsValue> {
     let millis = u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX);
     options.set_signal(Some(&AbortSignal::timeout_with_u32(millis)));
-    let request = web_sys::Request::new_with_str_and_init(url, &options)?;
-    request.headers().set("Content-Type", content_type)?;
+    web_sys::Request::new_with_str_and_init(url, options)
+}
+
+async fn sent(request: &web_sys::Request) -> Result<web_sys::Response, JsValue> {
     let window = web_sys::window().ok_or(JsValue::NULL)?;
-    let response: web_sys::Response = JsFuture::from(window.fetch_with_request(&request))
-        .await?
-        .dyn_into()?;
-    let text = JsFuture::from(response.text()?).await?;
-    Ok(text.as_string().unwrap_or_default())
+    let response = JsFuture::from(window.fetch_with_request(request)).await?;
+    response.dyn_into()
 }
 
 enum Next<T> {

@@ -21,6 +21,8 @@ pub mod access;
 mod reach;
 mod scan;
 mod send;
+#[cfg(any(target_arch = "wasm32", test))]
+pub mod sent_picture;
 mod target;
 mod watch;
 pub use reach::{Reach, Trouble};

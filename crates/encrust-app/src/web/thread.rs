@@ -9,10 +9,17 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Mutex, Once, OnceLock, PoisonError};
 
+use crate::job::Apart;
 use net_sdcp::PageTask;
 use wasm_bindgen::prelude::*;
 
-type Task = Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = ()>>> + Send>;
+type Work = Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = ()>>> + Send>;
+
+/// What a worker is started for, and the name of its thread where no other job waits on it.
+struct Task {
+    work: Work,
+    apart: Option<Apart>,
+}
 
 /// Tasks waiting for the worker started to run them. Each worker takes one, whichever it
 /// finds: they are all alike until one is taken.
@@ -37,6 +44,9 @@ extern "C" {
     /// From a worker, has the page call [`run_left_for_page`].
     #[wasm_bindgen(js_name = callPage)]
     fn call_page();
+    /// On a worker, notes that its task is taken and whose it is, for when it dies on it.
+    #[wasm_bindgen(js_name = tookTask)]
+    fn took_task(apart: Option<u32>);
 }
 
 #[wasm_bindgen]
@@ -81,6 +91,8 @@ pub fn init(bindings: String) {
 pub fn keep_worker_panics_from_the_window() {
     let window = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |panic| {
+        // Whatever the heap refused before, it is not what ended this thread.
+        crate::web::memory::take_refusal();
         if ON_WORKER.get() {
             log_error(&panic.to_string());
         } else {
@@ -90,32 +102,37 @@ pub fn keep_worker_panics_from_the_window() {
 }
 
 /// What the page calls when a worker ended on a panic or a trap, or never came up; `took` says
-/// whether it had taken its task.
+/// whether it had taken its task, `apart` what `took_task` was told.
 #[wasm_bindgen(js_name = encrustThreadLost)]
-pub fn thread_lost(took: bool) {
+pub fn thread_lost(took: bool, apart: Option<u32>) {
     if !took {
         LEFT.fetch_add(1, Ordering::Relaxed);
     }
-    crate::job::thread_lost();
+    crate::job::thread_lost(took, apart, crate::web::memory::take_refusal());
     crate::web::repaint();
 }
 
-/// Runs `work` on a thread of its own.
-pub fn spawn(work: impl FnOnce() + Send + 'static) {
-    spawn_async(move || async move { work() });
+/// Runs `work` on a thread of its own, named `apart` where no other job waits on it.
+pub fn spawn(apart: Option<Apart>, work: impl FnOnce() + Send + 'static) {
+    spawn_async(apart, move || async move { work() });
 }
 
-/// Runs `work` on a thread of its own, where it may also wait on the browser: what a
+/// Runs `work` as [`spawn`] does, where it may also wait on the browser: what a
 /// browser gives a worker, such as a file in its private storage, it gives by a promise.
-pub fn spawn_async<F, Fut>(work: F)
+pub fn spawn_async<F, Fut>(apart: Option<Apart>, work: F)
 where
     F: FnOnce() -> Fut + Send + 'static,
     Fut: Future<Output = ()> + 'static,
 {
-    start(Box::new(move || {
-        global_pool();
+    // Building the pool waits for its threads, whose loss a job apart is never told of.
+    let shares_pool = apart.is_none();
+    let work: Work = Box::new(move || {
+        if shares_pool {
+            global_pool();
+        }
         Box::pin(work())
-    }));
+    });
+    start(Task { work, apart });
 }
 
 /// Tasks only the page's thread can do, in the order they were asked for. Only the page takes
@@ -163,7 +180,7 @@ pub fn cores() -> usize {
         .map_or(1, |cores| (cores as usize).max(1))
 }
 
-/// Builds rayon's global pool on the first worker that asks. Building it waits for its
+/// Builds rayon's global pool on the first worker that shares it. Building it waits for its
 /// threads to start, which only a worker may do; until it is built, a parallel loop on a
 /// worker would make one of its own on the spot, on that worker alone.
 fn global_pool() {
@@ -172,10 +189,11 @@ fn global_pool() {
         let _ = rayon::ThreadPoolBuilder::new()
             .num_threads(crate::job::worker_threads())
             .spawn_handler(|thread| {
-                start(Box::new(move || {
+                let work: Work = Box::new(move || {
                     thread.run();
                     Box::pin(async {})
-                }));
+                });
+                start(Task { work, apart: None });
                 Ok(())
             })
             .build_global();
@@ -205,7 +223,10 @@ pub async fn run_thread() {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .recv();
-    if let Ok(task) = task {
-        task().await;
+    if let Ok(task) = task
+        && !task.apart.is_some_and(Apart::is_given_up)
+    {
+        took_task(task.apart.map(Apart::id));
+        (task.work)().await;
     }
 }

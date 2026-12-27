@@ -3314,9 +3314,10 @@ relief-no-pixels = the picture has no pixels
 
 web-no-storage = this browser has no private file storage
 
-## app.rs, in a browser
+## job/reports.rs, in a browser
 
-web-thread-lost = Encrust stopped part way, most likely because the browser ran out of memory. Save the project and reload the page before going on.
+web-memory-ran-out = The browser ran out of memory, and the work under way stopped. Save the project and reload the page before going on.
+web-thread-failed = An error in Encrust stopped the work under way. Save the project and reload the page before going on.
 
 ## profiles.rs
 

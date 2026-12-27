@@ -178,7 +178,9 @@ board failing to open the file.
 
 A page may be refused that reply though the packet arrived, since the specification has no CORS
 headers. It then waits out the check and looks for the file in command `258`'s list, which gives
-no size and no date: the file goes up under a name not on that list before (ADR 0515).
+no size and no date: the file goes up under a name not on that list before (ADR 0515). A print's
+picture is `fetch`ed too, and a Saturn 4 Ultra on V1.5.2 sends no such headers with it: the page
+shows the one it kept as it sent the file, if it did.
 
 The file is not printed by being uploaded. Starting it is command `128`, naming the file
 that was sent.

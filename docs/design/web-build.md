@@ -81,10 +81,14 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
 - **A thread that dies.** A panic, or a trap such as memory running out, drops nothing in
   wasm, so a job's channel stays open and nobody hears of it. The worker tells the page, which
   counts the thread as lost, and every job running then ends as failed (`job/reports.rs`),
-  since any of them may be waiting on it. One lost before it took its task leaves that in the
-  queue, so the next start brings a worker more for it. The window goes on, on one thread fewer and without
-  the memory that thread held, and asks for the project to be saved and the page reloaded. A
-  trap on the page's own thread leaves no window: the page says so in its place.
+  since any of them may be waiting on it. An errand to a printer runs *apart*, off the shared
+  pool: its loss ends that errand alone. One lost before it took its task may have been anyone's,
+  so it ends them all, and leaves its task in the queue: the next start brings a worker more for
+  it, which passes over an errand so ended. The window goes on, on one thread fewer and without
+  the memory that thread held, and asks for the project to be saved and the page reloaded. It
+  blames memory only where the heap refused some (`web/memory.rs`). The worker keeps its error
+  from the page, where it would pass for a trap on the page's own thread. That one leaves no
+  window: the page says so in its place.
 - **Never block the page's thread.** No contended lock, no blocking `recv`, no parallel
   loop expecting help there: wasm traps on `Atomics.wait` on that thread. Jobs report over
   channels the window drains with `try_recv`, as at the desk.
@@ -106,7 +110,10 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
   blocked worker hears no events (`carrier/browser.rs` in `net-sdcp`, `run_on_page` in
   `web/thread.rs`). `web/access.rs` follows the `local-network` permission; without one the file
   is downloaded. A file to be sent is kept in private storage as `to-send-…` and deleted with
-  the kept slice, or by a later page once a day old (ADR 0515).
+  the kept slice, or by a later page once a day old (ADR 0515). Once it has landed, the picture it
+  carries is kept as `picture-of-<board>-<file>.png` (`web/pictures.rs`), for a board seldom lets a
+  page read its own: a print shows it by its file's name, unless it began before the picture was
+  kept. The newest 100 stay.
 - **Edges.** The page pads its top by the safe area; the sides and the foot are the window's
   (`web/edges.rs`), which reads them off elements as big as the insets and hands them to egui.
   iOS gives a phone on its side both sides alike, so `window.orientation` tells the notch's.
@@ -120,8 +127,10 @@ ticked and `web_ref` naming the fixed commit or `main`: it replaces that release
 
 `.github/scripts/web-smoke/smoke.mjs` opens a build in Chromium, drops a cube on it and
 fails unless the window draws it with no shader, GPU or start-up error (ADR 0398). A build on
-disk must also start where the browser grants 1 GiB. It runs
-before a release attaches the build and on the live site after; locally:
+disk must also start where the browser grants 1 GiB, and follow a print on a stand-in board
+(`printing.mjs`), its picture shown, kept from the page or lost with its thread, as it starts and
+after it has waited. It runs before a release attaches the build and on the live site after;
+locally:
 
 ```sh
 cd .github/scripts/web-smoke && npm ci && npx playwright install --no-shell chromium

@@ -42,6 +42,7 @@ web-sys = { workspace = true, features = [
     "Permissions",
     "Request",
     "RequestInit",
+    "RequestRedirect",
     "Response",
     "WebSocket",
     "Window",

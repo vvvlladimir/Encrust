@@ -86,18 +86,7 @@ pub fn picture(printer: &Printer, url: &str) -> Result<Vec<u8>, SdcpError> {
             url: url.to_owned(),
         });
     }
-    let agent = ureq::config::Config::builder()
-        .timeout_global(Some(PICTURE_TIMEOUT))
-        // A redirect would take the fetch off the board the address check let it reach.
-        .max_redirects(0)
-        .build()
-        .new_agent();
-    let mut response = agent.get(url).call()?;
-    Ok(response
-        .body_mut()
-        .with_config()
-        .limit(PICTURE_LIMIT_BYTES)
-        .read_to_vec()?)
+    crate::carrier::get(url, PICTURE_TIMEOUT, PICTURE_LIMIT_BYTES)
 }
 
 /// The host of a plain `http://` URL, without its port, read as the request will read it.

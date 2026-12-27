@@ -81,7 +81,7 @@ impl Network {
         if self.scan.is_some() {
             return;
         }
-        let (sender, receiver) = crate::job::reports();
+        let (sender, receiver, apart) = crate::job::reports_apart();
         let mut manual = self.manual.clone();
         // A listed board is asked at its address too, which reaches it where a broadcast
         // does not cross; one known to have moved is asked where it went.
@@ -99,7 +99,7 @@ impl Network {
             }
         }
         let links: Vec<Link> = self.prusa.iter().map(|prusa| prusa.link.clone()).collect();
-        crate::job::spawn(move || {
+        crate::job::spawn_apart(apart, move || {
             let _ = sender.send(printer_link::scan(SCAN_WINDOW, &manual, &links));
         });
         self.scan = Some(receiver);
