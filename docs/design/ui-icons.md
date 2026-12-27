@@ -42,7 +42,7 @@ a closed contour. The generator checks the true painted bounds after expanding s
 |---|---|
 | [Hollow](../../assets/icons/hollow.svg) and [Drain](../../assets/icons/drain.svg) | A continuous wall around a cavity, versus a hole with resin leaving it. |
 | [Cut](../../assets/icons/cut.svg) and [Slice](../../assets/icons/slice.svg) | A plane crossing a solid, versus a stack of thin exposure layers. |
-| [Supports](../../assets/icons/supports.svg), [Tips](../../assets/icons/support-tips.svg) and [Contacts](../../assets/icons/support-contacts.svg) | The same model edge over branched supports and a foot, tips alone, or dots with short direction strokes. Keep that edge aligned across the cycle. |
+| [Supports](../../assets/icons/supports.svg), [Tips](../../assets/icons/support-tips.svg) and [Contacts](../../assets/icons/support-contacts.svg) | The same rectangular model edge over two tapered posts on a common base, tips alone, or dots with short direction strokes. Keep that edge aligned across the cycle. |
 | [Model](../../assets/icons/model.svg), [X-ray](../../assets/icons/xray.svg) and [Mask](../../assets/icons/mask.svg) | A solid object, its internal edges, and the 2D exposure silhouette of one layer. |
 | [Drop to plate](../../assets/icons/drop-to-plate.svg) and [Lay on face](../../assets/icons/lay-on-face.svg) | Downward movement to the platform, and the chosen face placed flat. |
 | [Printer](../../assets/icons/printer.svg) and [Resin](../../assets/icons/resin.svg) | A suspended build platform over a vat, and a bottle with a visible liquid level. |

@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Paint</title>
+  <desc>A full brush head on a tapered paintbrush with a ferrule.</desc>
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="M9.65 14.1c-3.4-.2-3.2 4.1-6.15 5.4 4.2 1.8 8.15.3 8.8-2.8Z"/>
+    <path d="M2.8 20c1.75-1.4 2-2.7 2-4.35a4.75 4.75 0 1 1 4.75 4.35Z"/>
   </g>
   <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m10.25 13.75 7.8-9.4a1.8 1.8 0 0 1 2.55 2.5l-7.8 9.4m-3.15-2.15c-3.4-.2-3.2 4.1-6.15 5.4 4.2 1.8 8.15.3 8.8-2.8"/>
+    <path d="M2.8 20c1.75-1.4 2-2.7 2-4.35a4.75 4.75 0 1 1 4.75 4.35Z"/>
+    <path d="M10.75 11.05C13.6 7.15 17.75 3.2 21 3.2c-.35 3.55-3.7 7.5-7.25 10.15m-.85-5.05q1.6.7 2.9 2.5"/>
   </g>
 </svg>

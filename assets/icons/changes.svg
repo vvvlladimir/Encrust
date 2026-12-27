@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Changes</title>
-  <g fill="currentColor" fill-opacity="0.36">
-    <rect x="3.5" y="5" width="3" height="14" rx="1"/>
-  </g>
   <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M9 6.5h11M9 12h11M9 17.5h11"/>
-    <g fill="currentColor" stroke="none"><circle cx="5" cy="6.5" r="0.95"/><circle cx="5" cy="12" r="0.95"/><circle cx="5" cy="17.5" r="0.95"/></g>
+    <path d="M8.75 6.5h11.5m-11.5 5.5h11.5m-11.5 5.5h11.5"/>
+    <g fill="currentColor" stroke="none">
+      <circle cx="4.5" cy="6.5" r="1.05"/>
+      <circle cx="4.5" cy="12" r="1.05"/>
+      <circle cx="4.5" cy="17.5" r="1.05"/>
+    </g>
   </g>
 </svg>

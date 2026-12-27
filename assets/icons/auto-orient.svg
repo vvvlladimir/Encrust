@@ -1,9 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Auto orient</title>
+  <desc>A tilted model over the build plate with a sparkle for automatic orientation.</desc>
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="m12.5 12.75 5-2.75v5.25l-5 2.75Z"/>
+    <path d="m4.2 10.3 6.7-3.15 4.25 8.65-6.7 3.15Z"/>
   </g>
   <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m8 10 5-2.75 4.5 2.75-5 2.75ZM8 10v5.25L12.5 18l5-2.75V10m-5 2.75V18M4.1 14.75A8.3 8.3 0 0 1 9 4.25M4 8l-.4 3.5 3.4-.65m13.25-.35a8.6 8.6 0 0 1-5.1 9.45M17 18l-.75 2.15 3.35-.4"/>
+    <path d="m4.2 10.3 6.7-3.15 4.25 8.65-6.7 3.15Z"/>
+    <path d="M3.75 21h16.5"/>
+    <g fill="currentColor" stroke="none">
+      <path d="M19 3.5 20 6.4l2.9 1-2.9 1-1 2.9-1-2.9-2.9-1 2.9-1Z"/>
+    </g>
   </g>
 </svg>

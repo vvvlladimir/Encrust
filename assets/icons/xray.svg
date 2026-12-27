@@ -1,9 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Xray</title>
+  <desc>A transparent model reveals its hidden back edges.</desc>
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="m6.25 12.75 5.75-3.1 5.75 3.1L12 16Z"/>
+    <path d="M14.75 8.5 20 3.75V15.5l-5.25 4.75Z"/>
   </g>
-  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Zm0 3.85v2m0 2.55v2l-1.65.95m-2.1 1.2-1.65.95m7.5-1.8 1.65.95"/>
+  <g stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 8.5 9.25 3.75H20v11.75l-5.25 4.75H4Zm0 0h10.75L20 3.75m-5.25 4.75v11.75M9.25 11.6v3.9h2.4m-2.4 0-2.8 2.55M17 15.5h3"/>
   </g>
 </svg>

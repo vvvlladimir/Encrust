@@ -1,10 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Network</title>
-  <g fill="currentColor" fill-opacity="0.36">
-    <path d="M6.1 12.25a9 9 0 0 1 11.8 0l2.6-3.25a12.9 12.9 0 0 0-17 0Z"/>
-  </g>
-  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M3.5 9a12.9 12.9 0 0 1 17 0m-14.4 3.25a9 9 0 0 1 11.8 0m-9.25 3.2a5.2 5.2 0 0 1 6.7 0"/>
-    <g fill="currentColor" stroke="none"><circle cx="12" cy="18.75" r="1.1"/></g>
+  <g stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2.75 8.9a14.4 14.4 0 0 1 18.5 0M5.5 12.15a10.2 10.2 0 0 1 13 0m-10.2 3.3a5.8 5.8 0 0 1 7.4 0"/>
+    <g fill="currentColor" stroke="none">
+      <circle cx="12" cy="18.95" r="1.2"/>
+    </g>
   </g>
 </svg>

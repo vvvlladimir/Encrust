@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Test print</title>
+  <desc>A printed calibration sample with a circular test hole.</desc>
   <g fill="currentColor" fill-opacity="0.36">
-    <rect x="3.75" y="16" width="16.5" height="4" rx="0.8"/><rect x="12.5" y="4" width="3.5" height="12" rx="0.25"/>
+    <path d="M4 8.75 8.5 4h11.75L15.5 8.75Z"/>
   </g>
   <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="3.75" y="16" width="16.5" height="4" rx="0.8"/><path d="M6.25 16V9.5h3.5V16m2.75 0V4h3.5v12"/>
+    <path d="M4 8.75 8.5 4h11.75v11.25L15.5 20H4Zm0 0h11.5L20.25 4M15.5 8.75V20"/>
+    <circle cx="9.75" cy="14.4" r="2.35"/>
   </g>
 </svg>

@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Profiles</title>
+  <desc>Overlapping cards for saved configurations.</desc>
   <g fill="currentColor" fill-opacity="0.36">
-    <rect x="9.25" y="3.25" width="5.5" height="3" rx="0.6"/>
+    <rect x="3.75" y="7.25" width="12" height="12.75" rx="1.8"/>
   </g>
   <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M6 4.75h12v14.5H6Zm3.25-1.5h5.5v3h-5.5Zm0 7h5.5m-5.5 4h3.5"/>
+    <rect x="3.75" y="7.25" width="12" height="12.75" rx="1.8"/>
+    <path d="M9 4h9.5a1.75 1.75 0 0 1 1.75 1.75V16m-13-4.4h5m-5 4.2H10"/>
   </g>
 </svg>

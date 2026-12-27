@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Parts</title>
+  <desc>Two separated pieces of a model with facing diagonal cut edges.</desc>
   <g fill="currentColor" fill-opacity="0.36">
-    <rect x="13" y="14" width="7" height="5.5" rx="0.5"/>
+    <path d="m12 16.4 7.6-7.6 1.1 3.7v5.55L16.75 21 12 18.9Z"/>
   </g>
   <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 4.5h7v3.35a2.1 2.1 0 1 0 0 4.2v.95H4Zm9 9.5h7v5.5h-7Zm2.75-9.5H20v5.5h-4.25Z"/>
+    <path d="M3.3 14V7l5.2-3.8 7.85 2.75L6.5 15.8Z"/>
+    <path d="m12 16.4 7.6-7.6 1.1 3.7v5.55L16.75 21 12 18.9Z"/>
   </g>
 </svg>

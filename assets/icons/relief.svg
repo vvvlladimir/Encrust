@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Relief</title>
+  <desc>A raised profile stands proud of a plaque.</desc>
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="m7.75 9.5 4.25-6 4.25 6L12 12Z"/>
+    <path d="M7.25 13.65 10.25 7.2q1.75-3.8 3.5 0l3 6.45q-4.75 3.15-9.5 0Z"/>
   </g>
   <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m3.75 14 8.25-4 8.25 4v3.25l-8.25 4-8.25-4Zm0 0 8.25 4 8.25-4M7.75 9.5l4.25-6 4.25 6L12 12Z"/>
+    <path d="M8.4 11.15 3 14l9 4.5 9-4.5-5.4-2.85M3 14v3l9 4.5 9-4.5v-3"/>
+    <path d="M7.25 13.65 10.25 7.2q1.75-3.8 3.5 0l3 6.45q-4.75 3.15-9.5 0Z"/>
   </g>
 </svg>

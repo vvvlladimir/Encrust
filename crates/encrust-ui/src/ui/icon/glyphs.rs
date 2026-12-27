@@ -4,14 +4,14 @@ pub(super) const FIRST: u32 = 0xe000;
 pub(super) const TONE: u32 = 0xf000;
 pub(super) const HAS_TONE: &[bool] = &[
     false, true, true, true, true, true, true, true, true, false, true, true, false, false, false,
-    true, true, true, true, true, true, true, true, false, true, true, true, true, true, false,
+    true, false, false, true, true, true, false, true, false, true, true, true, true, true, false,
     true, true, true, true, false, true, false, true, true, true, true, true, true, false, false,
     true, true, true, true, false, true, true, false, true, true, false, false, true, false, true,
     true, true, true, true, true, true, true, true, false, false, true, false, false, true, false,
-    true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
-    true, true, true, false, true, true, true, true, false, false, true, true, true, true, true,
-    true, true, true, true, true, true, true, true, true, true, true, true, true, false, true,
-    true, true, true, true, true, true, true,
+    false, true, true, true, true, true, true, true, true, true, true, true, true, false, true,
+    true, true, true, false, false, true, true, true, true, false, false, true, true, true, true,
+    true, true, true, true, true, false, true, true, true, true, true, true, true, true, false,
+    true, true, true, true, true, true, true, true,
 ];
 
 /// Add glyph.

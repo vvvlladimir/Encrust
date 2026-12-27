@@ -1,9 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Repair</title>
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="M4 7 11 3.5l1.6 5.25-1.8 3.7 2.1 4.15-.8 4.4L4 16.75Z"/>
+    <path d="m8.25 11.15 2.9-2.9 4.6 4.6-2.9 2.9Z"/>
   </g>
   <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 7 11 3.5l8.75 4.25v9L12.1 21 4 16.75Zm7-3.5 1.6 5.25-1.8 3.7 2.1 4.15-.8 4.4m-3-12.1 5.8-1.4m-6.8 6.6 5.9-2.25m-3.7 6.45 5.35-2.25"/>
+    <path d="M14.75 4.65a3.25 3.25 0 0 1 4.6 4.6l-10.1 10.1a3.25 3.25 0 0 1-4.6-4.6Z"/>
+    <path d="M8.25 11.15l4.6 4.6m-1.7-7.5 4.6 4.6"/>
+    <g fill="currentColor" stroke="none">
+      <circle cx="7.25" cy="16.75" r="0.85"/>
+      <circle cx="16.75" cy="7.25" r="0.85"/>
+    </g>
   </g>
 </svg>

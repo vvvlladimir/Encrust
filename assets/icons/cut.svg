@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Cut</title>
+  <desc>A diagonal plane crosses a model between its upper and lower portions.</desc>
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="m3 13.4 9-4.35 9 4.35L12 17.75Z"/>
+    <path d="m2.8 14.45 15.6-6 2.8 3.6-15.6 6Z"/>
   </g>
   <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m4.75 7 7.25-3.5L19.25 7v2.15L12 12.5 4.75 9.15Zm7.25 3.4v2.1"/><path d="M4.75 16.25v1.25L12 21l7.25-3.5v-1.25M12 18v3"/><path d="m3 13.4 9-4.35 9 4.35L12 17.75Z"/>
+    <path d="M6.5 13.03V5.8L9 3.3h8.5v5.5M6.5 17.7V21H15l2.5-2.5v-5.03"/>
+    <path d="m2.8 14.45 15.6-6 2.8 3.6-15.6 6Z"/>
   </g>
 </svg>

@@ -33,6 +33,10 @@ card stands 8 from the stage's edge and from the next card unless a row says oth
 | View tools | 8 left of the plate card, its foot level with the card's | a column of 26 squares |
 | Notices | centred on the stage left of the layer strip, moved in to stay between the inspector and the view tools, 16 above the foot; in Preview the same, over both halves | at most 440 wide each and never wider than that room, 6 apart, newest nearest the foot |
 
+The tool row depicts Cut as a plane crossing the model, Relief as a raised
+profile on a plaque and Supports as two posts on a common base. The view tools
+keep the same rectangular model edge across the three supports states.
+
 Everything over the stage but the Prepare row is a `card` on `CARD_SHADOW`; nothing over the stage carries a
 stripe or a border of its own. On Windows and Linux the outer 6 of the window, over everything in it, resize it, a corner reaching 16 along each side: nothing is drawn but the pointer's resize arrows, and there are none while it is maximised or full screen.
 
