@@ -26,7 +26,7 @@ What is blocked is left out and named to the user; the rest goes on.
 ## 2. Read
 
 For each, run the command after `to read`, with `-- . ':!Cargo.lock' ':!*.png'` added; `nothing`
-means it was read at this commit. Hold it to `.claude/rules/review.md` in its order, and look for
+means it was read at this commit. Hold it to `REVIEW.md` in its order, and look for
 an input that gives a wrong outcome. Then `T reviewed <n>`.
 
 - A broken rule or a bug: fix it (step 5).
