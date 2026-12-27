@@ -26,24 +26,25 @@ Keep clear margins around the painted bounds, including the stroke. Align the dr
 its perceived weight. A thin or asymmetric object may need a different optical inset from
 a solid square to look centred in the same slot.
 
-Make the primary plane the complete, recognisable silhouette. Use `currentColor` for its
-paint. Add at most one secondary plane when it identifies a face, material or detail of the
-operation. It is the first top-level `<g>` with `fill="currentColor" fill-opacity="0.36"`.
-The primary group follows it. A simple caret, arrow or key symbol can use only the primary
-group. Focus, selection, progress and warnings get their ink from the control.
+Make the primary plane the complete, recognisable silhouette and use `currentColor` for its
+paint. For a face, material or other detail, use a top-level `<g>` with `fill="currentColor"`
+and `fill-opacity="0.36"` before the primary group. If two details need separate tones, put
+a group at `fill-opacity="0.18"` before the 0.36 group. A simple caret, arrow or key symbol can
+use only the primary group. Focus, selection, progress and warnings get their ink from the control.
 
 Use explicit geometry in the drawing. The generator expands paths and basic SVG shapes to
 outlines. Flatten transforms into coordinates and use actual transparent openings. Compound
-paths with `fill-rule="evenodd"` work for a cavity or cutout. Keep the two paint groups
-separate. Use an absolute `M` to begin an independent path segment when appending it after
+paths with `fill-rule="evenodd"` work for a cavity or cutout. Keep the paint groups separate.
+Use an absolute `M` to begin an independent path segment when appending it after
 a closed contour. The generator checks the true painted bounds after expanding strokes.
 
 | Family | What must remain recognisable |
 |---|---|
 | [Hollow](../../assets/icons/hollow.svg) and [Drain](../../assets/icons/drain.svg) | A continuous wall around a cavity, versus a hole with resin leaving it. |
-| [Cut](../../assets/icons/cut.svg) and [Slice](../../assets/icons/slice.svg) | A plane crossing a solid, versus a stack of thin exposure layers. |
-| [Supports](../../assets/icons/supports.svg), [Tips](../../assets/icons/support-tips.svg) and [Contacts](../../assets/icons/support-contacts.svg) | The same rectangular model edge over two tapered posts on a common base, tips alone, or dots with short direction strokes. Keep that edge aligned across the cycle. |
+| [Cut](../../assets/icons/cut.svg) and [Slice](../../assets/icons/slice.svg) | A knife with a curved edge, and a stack of thin exposure layers. |
+| [Supports](../../assets/icons/supports.svg), [Tips](../../assets/icons/support-tips.svg) and [Contacts](../../assets/icons/support-contacts.svg) | The same rectangular model edge over two cross-braced posts, tips alone, or dots with short direction strokes. Keep that edge aligned across the cycle. |
 | [Model](../../assets/icons/model.svg), [X-ray](../../assets/icons/xray.svg) and [Mask](../../assets/icons/mask.svg) | A solid object, its internal edges, and the 2D exposure silhouette of one layer. |
+| [Perspective](../../assets/icons/perspective.svg) and [Orthographic](../../assets/icons/orthographic.svg) | The same cube seen at the same angle. Its depth edges converge in perspective and run parallel in orthographic projection. |
 | [Drop to plate](../../assets/icons/drop-to-plate.svg) and [Lay on face](../../assets/icons/lay-on-face.svg) | Downward movement to the platform, and the chosen face placed flat. |
 | [Printer](../../assets/icons/printer.svg) and [Resin](../../assets/icons/resin.svg) | A suspended build platform over a vat, and a bottle with a visible liquid level. |
 
@@ -71,7 +72,7 @@ filename may shift later codepoints. Application call sites use the named consta
 Use the existing widget and the size from
 [`theme::glyph`](../../crates/encrust-ui/src/ui/theme/glyph.rs). In widget code,
 [`icon::paint`, `icon::layout` and `icon::label`](../../crates/encrust-ui/src/ui/icon.rs)
-paint the second plane beneath the main silhouette at the same origin. Pass the control's
+paint the quieter planes beneath the main silhouette at the same origin. Pass the control's
 theme ink through. An icon embedded in a shortcut string or text hint uses its primary
 plane through the font fallback. Keep the accessible control name and tooltip on the
 widget, independent of the drawing.
@@ -89,7 +90,7 @@ rendering its own named glyph through the existing widget.
   and trapped gaps. The enlarged view helps diagnose defects visible at working size.
 - Check every edited sibling that shares geometry. In the support cycle, the whole
   structure, tips and contacts must be distinguishable with the labels hidden. In Cut,
-  Slice and X-ray, check that the plane, layer stack and internal edges read differently.
+  Slice and X-ray, check that the knife, layer stack and internal edges read differently.
 - For changes in the window, use the [snapshot workflow](../decisions/0215-the-panels-are-pictured-and-compared-by-hand.md)
   within the verification scope requested for the task. For a batch, provide a labelled
   comparison grouped by command. Mark stale or unavailable previews explicitly.

@@ -33,8 +33,8 @@ card stands 8 from the stage's edge and from the next card unless a row says oth
 | View tools | 8 left of the plate card, its foot level with the card's | a column of 26 squares |
 | Notices | centred on the stage left of the layer strip, moved in to stay between the inspector and the view tools, 16 above the foot; in Preview the same, over both halves | at most 440 wide each and never wider than that room, 6 apart, newest nearest the foot |
 
-The tool row depicts Cut as a plane crossing the model, Relief as a raised
-profile on a plaque and Supports as two posts on a common base. The view tools
+The tool row depicts Cut as a knife, Relief as a stamp above its impression
+and Supports as two cross-braced posts on a common base. The view tools
 keep the same rectangular model edge across the three supports states.
 
 Everything over the stage but the Prepare row is a `card` on `CARD_SHADOW`; nothing over the stage carries a
@@ -260,8 +260,10 @@ track. With no stack it reads *No layers*.
 - **Refused carry:** while a carried support may not stand where the cursor puts it, a
   plate in `danger` 36 right and 22 below the cursor names why in one short phrase; the
   cursor stays the closed hand, so no glyph covers the plate.
-- **View tools:** Frame, Grid, See through, Supports (`SUPPORT_TIPS`, `SUPPORT_CONTACTS` off
-  whole), As printed, Perspective, as 26 squares in one card; the on ones, and Supports off whole, washed.
+- **View tools** are Frame, Grid, See through, Supports (`SUPPORT_TIPS` and
+  `SUPPORT_CONTACTS` off whole), As printed (a cube with a highlight) and Projection
+  in one card of 26-point squares. Projection shows a cube in the current camera mode
+  and is washed in Orthographic. The other active squares and Supports off whole are washed.
 - **Notices:** each a card 40 tall: glyph in its colour (`warn` warning, `danger`
   warning-octagon, a turning circle-notch for a job), the words, at most one action as a
   small button washed in the accent, and a close square. A message: `INFO` in `accent_soft` or

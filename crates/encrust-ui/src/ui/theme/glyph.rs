@@ -32,3 +32,6 @@ pub const PICTURE: f32 = 36.0;
 
 /// The secondary plane takes this fraction of the foreground ink.
 pub const SECONDARY_INK: f32 = 0.36;
+
+/// The faint plane takes this fraction of the foreground ink.
+pub const FAINT_INK: f32 = 0.18;

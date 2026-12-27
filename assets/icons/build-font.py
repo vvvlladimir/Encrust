@@ -15,6 +15,7 @@ from fontTools.svgLib.path.shapes import PathBuilder
 SOURCE = Path(__file__).resolve().parent
 WORKSPACE = SOURCE.parent.parent
 PRIMARY = 0xE000
+FAINT = 0xE800
 SECONDARY = 0xF000
 UNITS_PER_EM = 1024
 ASCENT = 960
@@ -74,7 +75,6 @@ def compile_glyph(paths):
     return glyph
 
 
-
 def check_bounds(glyph, name):
     bounds = BoundsPen(None)
     glyph.draw(bounds, None)
@@ -84,44 +84,43 @@ def check_bounds(glyph, name):
     if not (0 <= x_min < x_max <= UNITS_PER_EM and DESCENT <= y_min < y_max <= ASCENT):
         raise ValueError(f"{name} paints outside its canvas")
 
+
 def build_sources():
     for source in sorted(SOURCE.glob("*.svg")):
         tree = ElementTree.parse(source).getroot()
         if tree.get("viewBox") != "0 0 24 24":
             raise ValueError(f"{source.name} must use a 24 × 24 viewBox")
         groups = [child for child in tree if child.tag.endswith("}g")]
-        match groups:
-            case [main]:
-                secondary = []
-            case [tone, main] if tone.get("fill-opacity") == "0.36":
-                secondary = list(plane(tone))
+        match [group.get("fill-opacity") for group in groups]:
+            case [None] | ["0.36", None] | ["0.18", "0.36", None]:
+                pass
             case _:
-                raise ValueError(f"{source.name} must have one primary and at most one secondary group")
-        primary = list(plane(main))
-        if not primary:
-            raise ValueError(f"{source.name} has no primary silhouette")
-        yield source.stem, primary, secondary
+                raise ValueError(f"{source.name} has an invalid sequence of paint groups")
+        layers = [list(plane(group)) for group in reversed(groups)]
+        if not all(layers):
+            raise ValueError(f"{source.name} contains an empty paint group")
+        yield source.stem, layers
 
 
 def write_font(icons):
-    if len(icons) > 0x1000:
-        raise ValueError("the primary and secondary codepoint ranges would overlap")
+    if len(icons) > FAINT - PRIMARY:
+        raise ValueError("the icon codepoint ranges would overlap")
     empty = compile_glyph([])
     outlines = {".notdef": empty}
     metrics = {".notdef": (UNITS_PER_EM, 0)}
     cmap = {}
-    for i, (name, primary, secondary) in enumerate(icons):
-        for code, suffix, geometry, advance in [
-            (PRIMARY + i, "", primary, UNITS_PER_EM),
-            (SECONDARY + i, ".tone", secondary, 0),
-        ]:
-            if not geometry:
-                continue
+    planes = [
+        (PRIMARY, "", UNITS_PER_EM),
+        (SECONDARY, ".tone", 0),
+        (FAINT, ".faint", 0),
+    ]
+    for i, (name, layers) in enumerate(icons):
+        for (start, suffix, advance), geometry in zip(planes, layers):
             key = name + suffix
             outlines[key] = glyph = compile_glyph(geometry)
             check_bounds(glyph, key)
             metrics[key] = (advance, glyph.xMin)
-            cmap[code] = key
+            cmap[start + i] = key
 
     font = FontBuilder(UNITS_PER_EM)
     font.setupGlyphOrder(list(outlines))
@@ -146,12 +145,13 @@ def write_rust(icons):
     lines += [
         f"pub(super) const FIRST: u32 = 0x{PRIMARY:x};",
         f"pub(super) const TONE: u32 = 0x{SECONDARY:x};",
-        "pub(super) const HAS_TONE: &[bool] = &[",
+        f"pub(super) const FAINT: u32 = 0x{FAINT:x};",
+        "pub(super) const SUPPORTING_PLANES: &[u8] = &[",
     ]
-    for _, _, tone in icons:
-        lines.append(f"    {str(bool(tone)).lower()},")
+    for _, layers in icons:
+        lines.append(f"    {len(layers) - 1},")
     lines += ["];"]
-    for i, (name, _, _) in enumerate(icons):
+    for i, (name, _) in enumerate(icons):
         const = name.replace("-", "_").upper()
         lines += ["", f"/// {name.replace('-', ' ').capitalize()} glyph."]
         lines.append(f'pub const {const}: &str = "\\u{{{PRIMARY+i:x}}}";')

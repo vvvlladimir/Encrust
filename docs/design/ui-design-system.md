@@ -268,8 +268,8 @@ Every control is drawn in each state it can be in, and in no other look:
 ### Glyphs
 
 The embedded icon face uses named drawings from [`assets/icons/`](../../assets/icons).
-Where a drawing has two planes, the second marks part of the subject. Its tone
-comes from the control's foreground. The state table governs focus and selection.
+Quieter planes identify details such as the bevel of a blade. Their tones come
+from the control's foreground. The state table governs focus and selection.
 See [Draw and update window icons](ui-icons.md) for drawing, binding, generation
 and comparison.
 

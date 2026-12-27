@@ -53,7 +53,12 @@ fn view_tools(ui: &mut egui::Ui, window: &mut Window) {
             *render = !*render;
         }
         let flat = window.view.camera.orthographic;
-        if icon_toggle(ui, icon::PERSPECTIVE, &tr!("menu-orthographic"), flat).clicked() {
+        let projection = if flat {
+            icon::ORTHOGRAPHIC
+        } else {
+            icon::PERSPECTIVE
+        };
+        if icon_toggle(ui, projection, &tr!("menu-orthographic"), flat).clicked() {
             set_orthographic(window.view, !flat);
         }
     });

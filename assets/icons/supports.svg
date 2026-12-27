@@ -1,14 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Supports</title>
-  <desc>Two tapered support posts stand between the model and a common base.</desc>
+  <desc>Two tapered posts with an X brace support the model above a common base.</desc>
   <g fill="currentColor" fill-opacity="0.36">
     <rect x="3.5" y="3.7" width="17" height="4.6" rx="0.7"/>
   </g>
   <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
     <rect x="3.5" y="3.7" width="17" height="4.6" rx="0.7"/>
-    <path d="M4.5 20.2h15"/>
+    <path d="M4.6 20.15h14.8" stroke-width="2.1"/>
+    <path d="m8 10.7 8 8m0-8-8 8" stroke-width="1.6"/>
     <g fill="currentColor" stroke="none">
-      <path d="M7.35 8.3h1.3l.8 11.9h-2.9Zm8 0h1.3l.8 11.9h-2.9Z"/>
+      <path d="M6.95 8.3h2.1l.55 11.85H6.4Zm8 0h2.1l.55 11.85h-3.2Z"/>
     </g>
   </g>
 </svg>

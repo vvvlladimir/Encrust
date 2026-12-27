@@ -2,16 +2,13 @@
 
 pub(super) const FIRST: u32 = 0xe000;
 pub(super) const TONE: u32 = 0xf000;
-pub(super) const HAS_TONE: &[bool] = &[
-    false, true, true, true, true, true, true, true, true, false, true, true, false, false, false,
-    true, false, false, true, true, true, false, true, false, true, true, true, true, true, false,
-    true, true, true, true, false, true, false, true, true, true, true, true, true, false, false,
-    true, true, true, true, false, true, true, false, true, true, false, false, true, false, true,
-    true, true, true, true, true, true, true, true, false, false, true, false, false, true, false,
-    false, true, true, true, true, true, true, true, true, true, true, true, true, false, true,
-    true, true, true, false, false, true, true, true, true, false, false, true, true, true, true,
-    true, true, true, true, true, false, true, true, true, true, true, true, true, true, false,
-    true, true, true, true, true, true, true, true,
+pub(super) const FAINT: u32 = 0xe800;
+pub(super) const SUPPORTING_PLANES: &[u8] = &[
+    0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1, 1, 0, 2, 0, 1, 1, 1, 1, 1, 0, 1, 1,
+    1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 1, 1, 0,
+    0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 0,
+    1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1,
+    1,
 ];
 
 /// Add glyph.
@@ -251,149 +248,152 @@ pub const OPEN_SHEET: &str = "\u{e04d}";
 /// Open glyph.
 pub const OPEN: &str = "\u{e04e}";
 
+/// Orthographic glyph.
+pub const ORTHOGRAPHIC: &str = "\u{e04f}";
+
 /// Paint glyph.
-pub const PAINT: &str = "\u{e04f}";
+pub const PAINT: &str = "\u{e050}";
 
 /// Parameters glyph.
-pub const PARAMETERS: &str = "\u{e050}";
+pub const PARAMETERS: &str = "\u{e051}";
 
 /// Parts glyph.
-pub const PARTS: &str = "\u{e051}";
+pub const PARTS: &str = "\u{e052}";
 
 /// Pause glyph.
-pub const PAUSE: &str = "\u{e052}";
+pub const PAUSE: &str = "\u{e053}";
 
 /// Perspective glyph.
-pub const PERSPECTIVE: &str = "\u{e053}";
+pub const PERSPECTIVE: &str = "\u{e054}";
 
 /// Pick small glyph.
-pub const PICK_SMALL: &str = "\u{e054}";
+pub const PICK_SMALL: &str = "\u{e055}";
 
 /// Planes glyph.
-pub const PLANES: &str = "\u{e055}";
+pub const PLANES: &str = "\u{e056}";
 
 /// Play glyph.
-pub const PLAY: &str = "\u{e056}";
+pub const PLAY: &str = "\u{e057}";
 
 /// Pointer glyph.
-pub const POINTER: &str = "\u{e057}";
+pub const POINTER: &str = "\u{e058}";
 
 /// Points glyph.
-pub const POINTS: &str = "\u{e058}";
+pub const POINTS: &str = "\u{e059}";
 
 /// Prepare glyph.
-pub const PREPARE: &str = "\u{e059}";
+pub const PREPARE: &str = "\u{e05a}";
 
 /// Preset glyph.
-pub const PRESET: &str = "\u{e05a}";
+pub const PRESET: &str = "\u{e05b}";
 
 /// Printer glyph.
-pub const PRINTER: &str = "\u{e05b}";
+pub const PRINTER: &str = "\u{e05c}";
 
 /// Profiles glyph.
-pub const PROFILES: &str = "\u{e05c}";
+pub const PROFILES: &str = "\u{e05d}";
 
 /// Recent glyph.
-pub const RECENT: &str = "\u{e05d}";
+pub const RECENT: &str = "\u{e05e}";
 
 /// Redo glyph.
-pub const REDO: &str = "\u{e05e}";
+pub const REDO: &str = "\u{e05f}";
 
 /// Relief glyph.
-pub const RELIEF: &str = "\u{e05f}";
+pub const RELIEF: &str = "\u{e060}";
 
 /// Remove glyph.
-pub const REMOVE: &str = "\u{e060}";
+pub const REMOVE: &str = "\u{e061}";
 
 /// Render glyph.
-pub const RENDER: &str = "\u{e061}";
+pub const RENDER: &str = "\u{e062}";
 
 /// Repair glyph.
-pub const REPAIR: &str = "\u{e062}";
+pub const REPAIR: &str = "\u{e063}";
 
 /// Rescan glyph.
-pub const RESCAN: &str = "\u{e063}";
+pub const RESCAN: &str = "\u{e064}";
 
 /// Reset glyph.
-pub const RESET: &str = "\u{e064}";
+pub const RESET: &str = "\u{e065}";
 
 /// Resin glyph.
-pub const RESIN: &str = "\u{e065}";
+pub const RESIN: &str = "\u{e066}";
 
 /// Save glyph.
-pub const SAVE: &str = "\u{e066}";
+pub const SAVE: &str = "\u{e067}";
 
 /// Select all glyph.
-pub const SELECT_ALL: &str = "\u{e067}";
+pub const SELECT_ALL: &str = "\u{e068}";
 
 /// Select glyph.
-pub const SELECT: &str = "\u{e068}";
+pub const SELECT: &str = "\u{e069}";
 
 /// Settings glyph.
-pub const SETTINGS: &str = "\u{e069}";
+pub const SETTINGS: &str = "\u{e06a}";
 
 /// Shape glyph.
-pub const SHAPE: &str = "\u{e06a}";
+pub const SHAPE: &str = "\u{e06b}";
 
 /// Side by side glyph.
-pub const SIDE_BY_SIDE: &str = "\u{e06b}";
+pub const SIDE_BY_SIDE: &str = "\u{e06c}";
 
 /// Slice to file glyph.
-pub const SLICE_TO_FILE: &str = "\u{e06c}";
+pub const SLICE_TO_FILE: &str = "\u{e06d}";
 
 /// Slice glyph.
-pub const SLICE: &str = "\u{e06d}";
+pub const SLICE: &str = "\u{e06e}";
 
 /// Step later glyph.
-pub const STEP_LATER: &str = "\u{e06e}";
+pub const STEP_LATER: &str = "\u{e06f}";
 
 /// Stop glyph.
-pub const STOP: &str = "\u{e06f}";
+pub const STOP: &str = "\u{e070}";
 
 /// Support contacts glyph.
-pub const SUPPORT_CONTACTS: &str = "\u{e070}";
+pub const SUPPORT_CONTACTS: &str = "\u{e071}";
 
 /// Support tips glyph.
-pub const SUPPORT_TIPS: &str = "\u{e071}";
+pub const SUPPORT_TIPS: &str = "\u{e072}";
 
 /// Supports glyph.
-pub const SUPPORTS: &str = "\u{e072}";
+pub const SUPPORTS: &str = "\u{e073}";
 
 /// Test print glyph.
-pub const TEST_PRINT: &str = "\u{e073}";
+pub const TEST_PRINT: &str = "\u{e074}";
 
 /// Text glyph.
-pub const TEXT: &str = "\u{e074}";
+pub const TEXT: &str = "\u{e075}";
 
 /// Texture glyph.
-pub const TEXTURE: &str = "\u{e075}";
+pub const TEXTURE: &str = "\u{e076}";
 
 /// Tools glyph.
-pub const TOOLS: &str = "\u{e076}";
+pub const TOOLS: &str = "\u{e077}";
 
 /// Undo glyph.
-pub const UNDO: &str = "\u{e077}";
+pub const UNDO: &str = "\u{e078}";
 
 /// Update glyph.
-pub const UPDATE: &str = "\u{e078}";
+pub const UPDATE: &str = "\u{e079}";
 
 /// Variable glyph.
-pub const VARIABLE: &str = "\u{e079}";
+pub const VARIABLE: &str = "\u{e07a}";
 
 /// Visible glyph.
-pub const VISIBLE: &str = "\u{e07a}";
+pub const VISIBLE: &str = "\u{e07b}";
 
 /// Warning glyph.
-pub const WARNING: &str = "\u{e07b}";
+pub const WARNING: &str = "\u{e07c}";
 
 /// Window glyph.
-pub const WINDOW: &str = "\u{e07c}";
+pub const WINDOW: &str = "\u{e07d}";
 
 /// Xray glyph.
-pub const XRAY: &str = "\u{e07d}";
+pub const XRAY: &str = "\u{e07e}";
 
 /// Zoom in glyph.
-pub const ZOOM_IN: &str = "\u{e07e}";
+pub const ZOOM_IN: &str = "\u{e07f}";
 
 /// Zoom out glyph.
-pub const ZOOM_OUT: &str = "\u{e07f}";
+pub const ZOOM_OUT: &str = "\u{e080}";

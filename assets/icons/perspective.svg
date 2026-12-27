@@ -1,13 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Perspective</title>
-  <desc>A near plane and two converging projection lines lead to the vanishing point.</desc>
+  <desc>The same cube in perspective with converging depth edges.</desc>
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="M4 5 10 3.75v16.5L4 19Z"/>
+    <path d="m17.65 8.7 3.45-4.75-1.8 9.4-3.2 7.85Z"/>
   </g>
-  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 5 10 3.75v16.5L4 19Zm6-1.25 7 4.65m-7 11.85 7-4.65"/>
-    <g fill="currentColor" stroke="none">
-      <circle cx="20" cy="12" r="1.65"/>
-    </g>
+  <g stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10.9 2.8 21.1 3.95l-1.8 9.4-3.2 7.85-10.5-4.8L2.9 5.6ZM2.9 5.6l14.75 3.1 3.45-4.75M17.65 8.7 16.1 21.2"/>
   </g>
 </svg>
