@@ -305,7 +305,7 @@ impl TextTool {
         let (taken, took) = job.taken();
         let through = stamped.hollowed.through;
         let landed = (std::slice::from_ref(taken), std::slice::from_ref(took));
-        let notes = match landing::land_remade(scene, landed, *stamped) {
+        let notes = match landing::land_remade(scene, landed, *stamped, taken.off_raft_mm()) {
             Ok(notes) => notes,
             Err(changed) => return Some(Status::Error(changed)),
         };

@@ -297,8 +297,9 @@ fn a_relief_on_a_model_resized_since_it_was_hollowed_cuts_the_cavity_again() {
     );
 }
 
-#[test]
-fn a_relief_takes_the_model_off_the_raft_with_its_supports() {
+/// The cube 5 mm up on its lift, on a 0.5 mm raft, moved by `by_mm` and pressed with its bottom
+/// held; how high it stands then, mm.
+fn pressed_on_a_raft(by_mm: f32, name: &str) -> f32 {
     let mut project = cube();
     project.manifest.objects[0].supports = core_engine::project::ObjectSupportState::default();
     project.manifest.objects[0].transform.translation = core_geometry::Vec3::new(0.0, 0.0, 5.0);
@@ -319,14 +320,40 @@ fn a_relief_takes_the_model_off_the_raft_with_its_supports() {
         anew: false,
     };
     apply(&mut document, &supports, Cancel::never()).expect("a lifted cube is supported");
+    let by_hand = Edit::Move {
+        object: CUBE,
+        by_mm: core_geometry::Vec3::Z * by_mm,
+    };
+    apply(&mut document, &by_hand, Cancel::never()).expect("a cube moves");
 
-    let relief = relief_of(checker_picture("raft"));
+    let mut relief = relief_of(checker_picture(name));
+    if let Edit::Relief {
+        hold_bottom_deg, ..
+    } = &mut relief
+    {
+        *hold_bottom_deg = 45.0;
+    }
     apply(&mut document, &relief, Cancel::never()).expect("a checker presses in");
 
-    let (state, _) = document.object(CUBE).expect("the cube stays");
+    let (state, meshes) = document.object(CUBE).expect("the cube stays");
+    let bounds = core_geometry::placed_aabb(&meshes.source, state.transform);
+    bounds.expect("a pressed cube has vertices").mins.z
+}
+
+#[test]
+fn a_relief_takes_the_model_off_the_raft_with_its_supports() {
+    let low_mm = pressed_on_a_raft(0.0, "raft");
     assert!(
-        (state.transform.translation.z - 5.0).abs() < 1e-4,
-        "its supports gone, the cube stands at its 5 mm again, got {}",
-        state.transform.translation.z
+        (low_mm - 5.0).abs() < 1e-3,
+        "its supports gone, the cube stands at its 5 mm again, got {low_mm}"
+    );
+}
+
+#[test]
+fn a_relief_on_a_model_lowered_into_its_raft_leaves_it_on_the_plate() {
+    let low_mm = pressed_on_a_raft(-5.3, "low-on-raft");
+    assert!(
+        low_mm.abs() < 1e-3,
+        "0.2 mm up, it comes down to the plate and not 0.5 under it, got {low_mm}"
     );
 }

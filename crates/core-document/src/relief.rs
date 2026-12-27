@@ -15,7 +15,7 @@ use crate::apply::{Applied, Report};
 use crate::document::Document;
 use crate::error::ApplyError;
 use crate::hollow::rehollowed;
-use crate::placement::moved;
+use crate::placement::lowered;
 use core_engine::project::hollow_of;
 
 /// What a relief asks: the picture, where it is tiled and how it is pressed.
@@ -148,7 +148,7 @@ pub(crate) fn apply_relief(
     let painted = Some(&state.relief_painted).filter(|region| !region.is_empty());
     let done = relieved(&sized, &asked, painted, cancel, id)?;
     let raft_mm = state.supports.raft_lift_mm;
-    let stood = moved(transform.without_size(), Vec3::Z * -raft_mm);
+    let stood = lowered(transform.without_size(), &done.mesh, raft_mm);
     let carried = (&hollow, transform.sizing());
     let hollowed = rehollowed(&done.mesh, carried, stood, cancel, id)?;
     let cavity = hollowed.through;

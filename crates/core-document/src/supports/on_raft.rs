@@ -8,7 +8,7 @@ use super::{kept_supports, supported};
 use crate::apply::{Applied, Report};
 use crate::document::Document;
 use crate::error::ApplyError;
-use crate::placement::moved;
+use crate::placement::{lowered, moved};
 
 /// `applied`, a run of supports on object `id`, with the object stood up by the raft now under it,
 /// or down where none is, and its trees grown there: a raft is not printed into it (ADR 0238).
@@ -59,14 +59,18 @@ fn settled(
     id: ObjectId,
     cancel: Cancel<'_>,
 ) -> Result<Option<Transform>, ApplyError> {
-    let Some((state, _)) = document.object(id) else {
+    let Some((state, meshes)) = document.object(id) else {
         return Ok(None);
     };
-    let (at, lift_mm) = (state.transform, state.supports.raft_lift_mm);
-    if (raft_under_mm(document, id) - lift_mm).abs() <= Scalar::EPSILON {
+    let raft_mm = raft_under_mm(document, id);
+    let down_mm = state.supports.raft_lift_mm - raft_mm;
+    if down_mm.abs() <= Scalar::EPSILON {
         return Ok(None);
     }
-    stand_over_raft(document, id, moved(at, Vec3::Z * -lift_mm), cancel).map(Some)
+    let transform = lowered(state.transform, &meshes.source, down_mm);
+    stand_at(document, id, transform, cancel)?;
+    document.set_raft_lift(id, raft_mm);
+    Ok(Some(transform))
 }
 
 /// Stands object `id` at `off_raft`, up by the raft under it; where it stood. In one step: a

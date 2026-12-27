@@ -143,17 +143,20 @@ pub(crate) fn apply_combine(
     let mut placed = Vec::with_capacity(ids.len());
     let mut hollows = Vec::with_capacity(ids.len());
     let mut owns = Vec::with_capacity(ids.len());
+    let mut raft_lifts = Vec::with_capacity(ids.len());
     for id in &ids {
         let (state, meshes) = document.object(*id).ok_or(ApplyError::NoObject(*id))?;
         placed.push(transform_mesh(&meshes.source, state.transform));
         hollows.push((hollow_of(&state.hollow, meshes), state.transform));
         owns.push(state.own_hollow.clone());
+        raft_lifts.push(state.supports.raft_lift_mm);
     }
     if cancel.asked() {
         return Err(ApplyError::Cancelled);
     }
     let made = combined_hollow((&placed, &hollows), op, toward, cancel, *first)?;
-    let raft_mm = raft_lift_under(document, (&ids, &placed), op);
+    let lowest = (placed.iter()).map(|mesh| mesh.aabb().map(|bounds| bounds.mins.z));
+    let raft_mm = raft_lift_under(lowest.zip(raft_lifts), op);
     let mut removed = vec![*first];
     removed.extend(document.take_plugs_of(*first));
     let added = document.put_in_place(*first, vec![made.piece.off_raft(raft_mm)]);
@@ -176,15 +179,17 @@ pub(crate) fn apply_combine(
     })
 }
 
-/// The raft's lift, mm, in the height of the lowest of `ids` that `op` keeps, `placed` where
-/// they stand: how far what it makes of them comes down off the raft.
-fn raft_lift_under(document: &Document, (ids, placed): (&[ObjectId], &[Mesh]), op: Op) -> Scalar {
-    (ids.iter().zip(placed).enumerate())
+/// How far, mm, what `op` makes of models comes down off the raft: the raft's lift in the height
+/// of the lowest it keeps, each of `stood` being a model's lowest point and its raft's lift.
+pub fn raft_lift_under(
+    stood: impl IntoIterator<Item = (Option<Scalar>, Scalar)>,
+    op: Boolean,
+) -> Scalar {
+    (stood.into_iter().enumerate())
         .filter(|(index, _)| op.keeps(*index))
-        .filter_map(|(_, (id, mesh))| Some((*id, mesh.aabb()?.mins.z)))
-        .min_by(|(_, one), (_, other)| one.total_cmp(other))
-        .and_then(|(id, _)| document.object(id))
-        .map_or(0.0, |(state, _)| state.supports.raft_lift_mm)
+        .filter_map(|(_, (lowest_mm, raft_mm))| Some((lowest_mm?, raft_mm)))
+        .min_by(|(one, _), (other, _)| one.total_cmp(other))
+        .map_or(0.0, |(_, raft_mm)| raft_mm)
 }
 
 #[cfg(test)]

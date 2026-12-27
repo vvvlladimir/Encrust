@@ -15,7 +15,7 @@ impl SceneObject {
         let raft_lift_mm = self.supports.raft_lift_mm();
         if self.supports.is_empty() {
             self.reshape(shaped);
-            self.transform.translation.z -= raft_lift_mm;
+            self.lower(raft_lift_mm);
             return Resurfaced::default();
         }
         // The surface the supports stand on, not the bare model a pending build falls back to.
@@ -32,7 +32,7 @@ impl SceneObject {
             &Placed::new(&self.mesh, &self.bvh, self.transform),
         );
         let carried = carry_supports(supports, surfaces, table, &drains);
-        self.transform.translation.z -= carried.lower_by_mm;
+        self.lower(carried.lower_by_mm);
         for hole in carried.raft_holes {
             self.hollow.add_hole(hole);
         }

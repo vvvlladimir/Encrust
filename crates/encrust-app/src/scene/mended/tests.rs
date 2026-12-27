@@ -77,6 +77,21 @@ fn a_model_that_lost_its_every_support_comes_down_by_its_raft_at_once() {
 }
 
 #[test]
+fn a_model_lowered_into_its_raft_comes_down_no_further_than_the_plate_when_left_bare() {
+    let mut scene = supported_in_and_out();
+    let object = &mut scene.objects_mut()[0];
+    let elsewhere = Arc::new(cuboid(Vec3::new(50.0, 50.0, 0.5), Vec3::splat(60.0)));
+
+    object.mend(Shaped::of(elsewhere), &SupportTool::default().table());
+
+    let bottom_mm = object.world_bounds().expect("a cube has bounds").mins.z;
+    assert!(
+        bottom_mm.abs() < 1e-5,
+        "half a millimetre up, it stands on the plate and not 1.5 mm under it, got {bottom_mm}"
+    );
+}
+
+#[test]
 fn supports_kept_through_a_mend_are_still_made_on_the_resin_they_were() {
     let mut scene = supported_in_and_out();
     let on = |resin: &str| (Some("printer".to_owned()), Some(resin.to_owned()));

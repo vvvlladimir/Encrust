@@ -169,7 +169,10 @@ fn begin(work: &mut Applying, edit: &Edit, window: &mut Window) -> Result<(), St
     if let Some(plate) = work.plate {
         window.doc.scene.show_plate(plate);
     }
+    // What an edit does to a raft is part of it: settled later, it would pass for the user's move.
+    window.tools.supports.settle_on_raft(&mut window.doc.scene);
     let id = start_edit(edit, window)?;
+    window.tools.supports.settle_on_raft(&mut window.doc.scene);
     work.under_way = id.map(|id| (id, may_stay));
     work.inside = inside_pass_of(edit);
     work.picking = match *edit {
@@ -190,6 +193,7 @@ fn placed(window: &Window, edit: Option<&Edit>) -> Vec<(ObjectId, Transform)> {
             | Edit::Repair { object, .. }
             | Edit::Mend { object, .. }
             | Edit::Relief { object, .. }
+            | Edit::Drain { object, .. }
             | Edit::Supports { object, .. },
         ) => Some(*object),
         _ => None,

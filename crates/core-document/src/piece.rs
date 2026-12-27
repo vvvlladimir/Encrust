@@ -4,6 +4,8 @@ use core_geometry::{
     diagnose, drop_to_plate, mend, transform_mesh,
 };
 
+use crate::placement::lowered;
+
 /// A mesh an edit made, in plate coordinates, to stand on the plate as a new object.
 #[derive(Debug, Clone)]
 pub struct Piece {
@@ -84,11 +86,7 @@ impl Piece {
     /// under the plate: one laid flat or joined to another may stand lower already.
     #[must_use]
     pub fn off_raft(mut self, raft_lift_mm: Scalar) -> Self {
-        if raft_lift_mm > 0.0
-            && let Some(bounds) = transform_mesh(&self.mesh, self.transform).aabb()
-        {
-            self.transform.translation.z -= raft_lift_mm.min(bounds.mins.z.max(0.0));
-        }
+        self.transform = lowered(self.transform, &self.mesh, raft_lift_mm);
         self
     }
 }

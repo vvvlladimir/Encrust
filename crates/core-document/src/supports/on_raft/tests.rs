@@ -250,6 +250,34 @@ fn frozen_trees_too_short_off_the_raft_stay_as_the_model_on_it_turns_about_up() 
 }
 
 #[test]
+fn frozen_trees_stay_as_a_model_no_raft_was_noted_under_is_lifted() {
+    let mut project = low_cube_on_frozen_trees().into_project();
+    let held = &mut project.manifest.objects[0].supports;
+    // A project written before the raft's lift was kept reads as one no raft has lifted.
+    held.raft_lift_mm = 0.0;
+    let before = held.frozen.len();
+    let mut document = Document::from_project(project);
+    let lift = Edit::Lift {
+        object: CUBE,
+        lift_mm: 1.0,
+    };
+
+    apply(&mut document, &lift, Cancel::never()).expect("a cube is lifted");
+
+    let (state, _) = document.object(CUBE).expect("the cube stays");
+    assert_eq!(
+        state.supports.frozen.len(),
+        before,
+        "it stands at 3 mm as before, so every frozen tree stays"
+    );
+    assert!(
+        (lowest_mm(&document) - 3.0).abs() < 1e-4,
+        "1 mm of lift on a 2 mm raft is 3, got {}",
+        lowest_mm(&document)
+    );
+}
+
+#[test]
 fn pieces_laid_flat_off_a_model_on_a_raft_stay_on_the_plate() {
     let mut document = lifted_cube_over_a_raft();
     apply(&mut document, &supports(), Cancel::never()).expect("a lifted cube is supported");
@@ -351,4 +379,58 @@ fn supports_grown_anew_with_no_raft_land_on_the_plate_not_under_it() {
             "a tree lands on the plate at 0, not under it, got {base_mm}"
         );
     }
+}
+
+/// The lifted cube, supported on its 0.5 mm raft, then moved by hand to stand `low_mm` up.
+fn cube_lowered_to(low_mm: f32) -> Document {
+    let mut document = lifted_cube_over_a_raft();
+    apply(&mut document, &supports(), Cancel::never()).expect("a lifted cube is supported");
+    let down = Edit::Move {
+        object: CUBE,
+        by_mm: Vec3::Z * (low_mm - 5.5),
+    };
+    apply(&mut document, &down, Cancel::never()).expect("a cube moves");
+    document
+}
+
+#[test]
+fn a_model_lowered_into_its_raft_stands_on_the_plate_when_the_raft_goes() {
+    let mut project = cube_lowered_to(0.2).into_project();
+    project.manifest.supports.raft = None;
+    let mut document = Document::from_project(project);
+    let aside = Edit::Move {
+        object: CUBE,
+        by_mm: Vec3::X,
+    };
+
+    apply(&mut document, &aside, Cancel::never()).expect("a cube moves");
+
+    assert!(
+        lowest_mm(&document).abs() < 1e-4,
+        "0.2 mm up, it comes down to the plate and not 0.5 under it, got {}",
+        lowest_mm(&document)
+    );
+}
+
+#[test]
+fn halves_of_a_model_lowered_into_its_raft_come_down_together() {
+    let mut document = cube_lowered_to(0.2);
+    let cut = Edit::Cut {
+        object: CUBE,
+        normal: Vec3::Z,
+        at_mm: 5.0,
+        keep: Keep::Both,
+        joints: Joints::default(),
+        lay_flat: false,
+    };
+
+    apply(&mut document, &cut, Cancel::never()).expect("a cube cuts in two");
+
+    let mut lowest = lowest_of_all_mm(&document);
+    lowest.sort_by(f32::total_cmp);
+    assert_eq!(lowest.len(), 2);
+    assert!(
+        lowest[0].abs() < 1e-4 && (lowest[1] - 4.8).abs() < 1e-4,
+        "both come down the 0.2 mm to the plate, so the cut at 5 is at 4.8, got {lowest:?}"
+    );
 }

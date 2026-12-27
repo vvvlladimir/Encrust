@@ -223,12 +223,12 @@ operation.
 `core_geometry::lift_over_plate`; lifting twice is a no-op. A raft stands the part up by its own
 thickness on top of that, so the slab is never printed into it (ADR 0238): the window, and the
 document (`settle_on_raft`) after every edit, raise a supported model by the raft's thickness and
-bring it down when the raft or the supports go; what it rose by is kept beside its supports and in
-the project. What an edit makes of a model has no supports and comes down as far, never under the
-plate (`Piece::off_raft`). The window applies the lift per model from **Lift off the
-plate**, in Position and in Supports alike, or as auto-orient stands a pose on supports, and the
-command line applies it inside `stand_under`, before it cuts the model, leaving a part that already
-stands that high where it is. Whether the lowest contact of a lifted part can stand at all is
+bring it down when the raft or the supports go, the rise kept beside its supports and in the
+project. Turned or sized, it stands on its raft again (`keeping_lift`). What an edit makes of it
+comes down as far, all pieces alike; nothing goes under the plate (`lowering_mm`). The window
+applies the lift per model from **Lift off the plate**, in Position and in Supports alike, or as
+auto-orient stands a pose on supports, and the command line inside `stand_under`, before it cuts the
+model, leaving a part that already stands that high. Whether the lowest contact of a lifted part can stand at all is
 arithmetic: the pad, the top segment and `MIN_PILLAR_HEIGHT_MM` have to fit under that contact, the
 segment being shortened rather than allowed to eat the body's room. Every shipped preset lifts 2 mm,
 enough for its pad, flare and shortest pillar; a contact lower than its top segment gets a shortened

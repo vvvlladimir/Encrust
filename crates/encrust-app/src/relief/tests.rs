@@ -325,11 +325,11 @@ fn a_hollow_model_keeps_its_cavity_and_blockers_through_a_press() {
     );
 }
 
-#[test]
-fn a_model_pressed_on_a_raft_comes_down_by_its_thickness() {
+/// How high a tetrahedron moved to `at_mm` over a 2 mm raft stands once pressed, mm.
+fn pressed_on_a_raft_at(at_mm: f32) -> f32 {
     let mut scene = scene_with_a_tetrahedron();
     let object = &mut scene.objects_mut()[0];
-    object.transform.translation.z = 7.0;
+    object.transform.translation.z = at_mm;
     object.supports.set_raft_lift_mm(2.0);
     let mut status = Status::default();
     let mut tool = flat_picture_tool();
@@ -340,10 +340,25 @@ fn a_model_pressed_on_a_raft_comes_down_by_its_thickness() {
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
 
-    let stands_mm = scene.objects()[0].transform.translation.z;
+    assert!(!status.is_error(), "got {status:?}");
+    scene.objects()[0].transform.translation.z
+}
+
+#[test]
+fn a_model_pressed_on_a_raft_comes_down_by_its_thickness() {
+    let stands_mm = pressed_on_a_raft_at(7.0);
     assert!(
         (stands_mm - 5.0).abs() < 1e-4,
-        "its supports gone, 7 mm less the 2 mm raft is 5, got {stands_mm}: {status:?}"
+        "its supports gone, 7 mm less the 2 mm raft is 5, got {stands_mm}"
+    );
+}
+
+#[test]
+fn a_model_pressed_after_it_was_lowered_into_its_raft_stays_over_the_plate() {
+    let stands_mm = pressed_on_a_raft_at(0.5);
+    assert!(
+        (0.0..=0.5).contains(&stands_mm),
+        "it comes down to the plate and not 1.5 mm under it, got {stands_mm}"
     );
 }
 

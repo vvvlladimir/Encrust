@@ -45,7 +45,7 @@ pub(crate) fn place_piece(
     name: ModelName,
     piece: Piece,
 ) -> ObjectId {
-    let piece = piece.off_raft(taken.raft_lift_mm());
+    let piece = piece.off_raft(taken.off_raft_mm());
     insert(scene, taken.plate, name, piece)
 }
 
@@ -83,12 +83,13 @@ pub(crate) fn mending(pieces: usize) -> Option<String> {
     (pieces > 0).then(|| tr!("cut-mended", count = pieces))
 }
 
-/// Puts `made` on the first of `taken`'s plate in place of them all, standing on it, unless
-/// one has changed or been hollowed since the job took it with `took`. Answers its notes.
+/// Puts `made`, let down `off_raft_mm`, on the first of `taken`'s plate in place of them all,
+/// unless one has changed or been hollowed since the job took it with `took`. Answers its notes.
 pub(crate) fn land_remade(
     scene: &mut Scene,
     (taken, took): (&[Taken], &[ModelHollow]),
     made: Made,
+    off_raft_mm: f32,
 ) -> Result<Vec<String>, String> {
     let [first, ..] = taken else {
         return Ok(Vec::new());
@@ -107,12 +108,11 @@ pub(crate) fn land_remade(
         .into_iter()
         .collect();
     notes.extend(cavity_note(made.hollowed.through));
-    let id = place_piece(scene, first, first.name.clone(), made.piece);
+    let piece = made.piece.off_raft(off_raft_mm);
+    let id = insert(scene, first.plate, first.name.clone(), piece);
     if let Some(object) = scene.get_mut(id) {
         object.hollow = made.hollowed.hollow;
         object.own.hollow = own;
-        // What it replaced may have stood on supports, which do not come with it.
-        object.stand_on_plate();
     }
     Ok(notes)
 }

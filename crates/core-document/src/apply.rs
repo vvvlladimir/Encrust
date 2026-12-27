@@ -390,13 +390,15 @@ fn lift(
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
     let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
-    let raft_mm = state.supports.raft_lift_mm;
-    let source = Arc::clone(&meshes.source);
-    let applied = place(document, id, cancel, |transform, _| {
-        Ok(lifted_to(transform, &source, raft_mm, lift_mm).unwrap_or(transform))
-    })?;
+    let at = state.transform;
+    let off_raft = lifted_to(at, &meshes.source, 0.0, lift_mm).unwrap_or(at);
+    stand_over_raft(document, id, off_raft, cancel)?;
     document.set_lift(id, (lift_mm > 0.0).then_some(lift_mm));
-    Ok(applied)
+    Ok(Applied {
+        removed: Vec::new(),
+        added: Vec::new(),
+        report: Report::Placed,
+    })
 }
 
 /// Sets the transform of `id` to what `to` makes of it and the object's own mesh.

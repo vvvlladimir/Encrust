@@ -3,7 +3,7 @@ use std::sync::Arc;
 use core_edit::Edit;
 use core_engine::project::{ObjectSupportState, SupportsMadeOn, supports_key};
 use core_geometry::MendMethod;
-use core_geometry::{Scalar, Vec3, cuboid, diagnose, signed_volume};
+use core_geometry::{Scalar, Transform, Vec3, cuboid, diagnose, signed_volume};
 use core_supports::SupportPoint;
 use core_volume::Cancel;
 use printer_profiles::Raft;
@@ -75,7 +75,7 @@ fn a_cube_with_one_face_turned_is_closed_and_whole_again_once_that_face_is_flipp
 }
 
 /// The cube with a small one 40 mm beside it as its second shell, a support under each of
-/// `under`, made on a grey resin over a 2 mm raft.
+/// `under`, made on a grey resin over a 2 mm raft, on which it stands with no lift.
 fn two_shells(under: &[Vec3]) -> Document {
     let mut project = cube();
     project.manifest.supports.raft = Some(Raft {
@@ -100,6 +100,7 @@ fn two_shells(under: &[Vec3]) -> Document {
         ..ObjectSupportState::default()
     };
     document.stand_supports(CUBE, state);
+    document.set_transform(CUBE, Transform::from_translation(Vec3::Z * 2.0));
     document
 }
 
@@ -142,6 +143,21 @@ fn an_object_whose_every_support_a_mend_removed_comes_down_by_its_raft() {
     assert!(state.supports.points.is_empty());
     assert_eq!(state.supports.raft_lift_mm, 0.0);
     assert_eq!(height(&document), before - 2.0);
+}
+
+#[test]
+fn an_object_lowered_into_its_raft_comes_down_no_further_than_the_plate_when_mended() {
+    let mut document = two_shells(&[Vec3::new(41.0, 1.0, 0.0)]);
+    document.set_transform(CUBE, Transform::from_translation(Vec3::Z * 0.5));
+
+    small_dropped(&mut document);
+
+    let (state, _) = document.object(CUBE).expect("the cube");
+    let height_mm = state.transform.translation.z;
+    assert!(
+        height_mm.abs() < 1e-6,
+        "half a millimetre up, it stands on the plate and not 1.5 mm under it, got {height_mm}"
+    );
 }
 
 #[test]

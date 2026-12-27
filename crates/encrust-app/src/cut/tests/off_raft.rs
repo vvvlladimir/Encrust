@@ -54,3 +54,24 @@ fn bodies_split_from_a_model_on_a_raft_come_down_by_its_thickness() {
         "each body stands at the 5 mm lift, off the raft, got {lowest:?}"
     );
 }
+
+#[test]
+fn halves_of_a_model_lowered_into_its_raft_come_down_together() {
+    let (mut scene, id) = on_a_raft(cuboid(Vec3::splat(10.0)));
+    let object = scene.get_mut(id).expect("the model is on the plate");
+    object.transform.translation.z -= LIFT_MM + 1.5;
+    let bounds = object.world_bounds().expect("a cube has faces");
+    let middle_mm = (bounds.mins.z + bounds.maxs.z) / 2.0;
+
+    let status = cut_now(at(Axis::Z, middle_mm, Keep::Both), &mut scene, id);
+
+    assert!(!status.is_error(), "got {status:?}");
+    let mut lowest = lowest_mm(&scene);
+    lowest.sort_by(f32::total_cmp);
+    let cut_mm = middle_mm - bounds.mins.z;
+    assert_eq!(lowest.len(), 2);
+    assert!(
+        lowest[0].abs() < 1e-4 && (lowest[1] - cut_mm).abs() < 1e-4,
+        "the lower half on the plate and the upper right on it at {cut_mm}, got {lowest:?}"
+    );
+}
