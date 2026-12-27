@@ -24,7 +24,9 @@ use crate::relief::{ReliefAsked, apply_relief};
 use crate::repair::{HandMended, MendAsked, apply_mend, apply_repair};
 use crate::room::apply_placing;
 use crate::split::{apply_part_off, apply_split};
-use crate::supports::{SupportsAsked, apply_merge, apply_supports, settled_on_raft, stand_at};
+use crate::supports::{
+    SupportsAsked, apply_merge, apply_supports, settle_on_raft, settled_on_raft, stand_at,
+};
 
 /// What an edit did, for a front end to name, select and report it.
 #[derive(Debug, Clone, PartialEq)]
@@ -299,6 +301,16 @@ pub fn apply(
     edit: &Edit,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
+    let applied = apply_edit(document, edit, cancel)?;
+    settle_on_raft(document, cancel)?;
+    Ok(applied)
+}
+
+fn apply_edit(
+    document: &mut Document,
+    edit: &Edit,
+    cancel: Cancel<'_>,
+) -> Result<Applied, ApplyError> {
     match *edit {
         Edit::Cut { .. }
         | Edit::CutAlong { .. }
@@ -344,9 +356,10 @@ fn apply_placement(
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
     let (state, _) = document.object(id).ok_or(ApplyError::NoObject(id))?;
-    let (raft_mm, lift_mm) = (state.supports.raft_lift_mm, state.lift_mm);
-    let kept = |transform, mesh: &Mesh| keeping_lift(transform, mesh, raft_mm, lift_mm);
-    place(document, id, cancel, |transform, mesh| match *edit {
+    let lift_mm = state.lift_mm;
+    // Turned or sized, a model stands on the plate off its raft, which settling puts back.
+    let kept = |transform, mesh: &Mesh| keeping_lift(transform, mesh, 0.0, lift_mm);
+    let applied = place(document, id, cancel, |transform, mesh| match *edit {
         Edit::Move { by_mm, .. } => Ok(moved(transform, by_mm)),
         Edit::Rotate { degrees, .. } => Ok(kept(turned_to(transform, mesh, degrees), mesh)),
         Edit::Scale { factors, .. } => {
@@ -355,7 +368,11 @@ fn apply_placement(
         }
         Edit::Mirror { axis, .. } => Ok(mirrored(transform, mesh, axis)),
         _ => Ok(transform),
-    })
+    })?;
+    if matches!(edit, Edit::Rotate { .. } | Edit::Scale { .. }) {
+        document.set_raft_lift(id, 0.0);
+    }
+    Ok(applied)
 }
 
 /// Stands object `id` `lift_mm` over its raft and keeps that as the lift asked for, as the

@@ -380,6 +380,7 @@ pub(crate) fn apply_orient(
     let at = (footing, choice.oriented.on_plate);
     let transform = stood_turned(state.transform, &meshes.source, rotation, at);
     stand_at(document, id, transform, cancel)?;
+    document.set_raft_lift(id, 0.0);
     Ok(Applied {
         removed: Vec::new(),
         added: Vec::new(),

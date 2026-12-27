@@ -296,3 +296,37 @@ fn a_relief_on_a_model_resized_since_it_was_hollowed_cuts_the_cavity_again() {
         "the wall would double with the model"
     );
 }
+
+#[test]
+fn a_relief_takes_the_model_off_the_raft_with_its_supports() {
+    let mut project = cube();
+    project.manifest.objects[0].supports = core_engine::project::ObjectSupportState::default();
+    project.manifest.objects[0].transform.translation = core_geometry::Vec3::new(0.0, 0.0, 5.0);
+    project.manifest.supports.raft = Some(printer_profiles::Raft {
+        enabled: true,
+        thickness_mm: 0.5,
+        ..printer_profiles::Raft::default()
+    });
+    let mut document = Document::from_project(project);
+    let supports = Edit::Supports {
+        object: CUBE,
+        profile: Some("medium".to_owned()),
+        at_mm: Vec::new(),
+        only_at: false,
+        cavity: false,
+        shown_at: Vec::new(),
+        clean_surface: false,
+        anew: false,
+    };
+    apply(&mut document, &supports, Cancel::never()).expect("a lifted cube is supported");
+
+    let relief = relief_of(checker_picture("raft"));
+    apply(&mut document, &relief, Cancel::never()).expect("a checker presses in");
+
+    let (state, _) = document.object(CUBE).expect("the cube stays");
+    assert!(
+        (state.transform.translation.z - 5.0).abs() < 1e-4,
+        "its supports gone, the cube stands at its 5 mm again, got {}",
+        state.transform.translation.z
+    );
+}

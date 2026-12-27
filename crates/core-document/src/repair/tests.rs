@@ -6,6 +6,7 @@ use core_geometry::MendMethod;
 use core_geometry::{Scalar, Vec3, cuboid, diagnose, signed_volume};
 use core_supports::SupportPoint;
 use core_volume::Cancel;
+use printer_profiles::Raft;
 
 use super::*;
 use crate::apply::apply;
@@ -76,7 +77,13 @@ fn a_cube_with_one_face_turned_is_closed_and_whole_again_once_that_face_is_flipp
 /// The cube with a small one 40 mm beside it as its second shell, a support under each of
 /// `under`, made on a grey resin over a 2 mm raft.
 fn two_shells(under: &[Vec3]) -> Document {
-    let mut document = Document::from_project(cube());
+    let mut project = cube();
+    project.manifest.supports.raft = Some(Raft {
+        enabled: true,
+        thickness_mm: 2.0,
+        ..Raft::default()
+    });
+    let mut document = Document::from_project(project);
     let mut mesh = source_of(&document, CUBE);
     let small = cuboid(Vec3::new(40.0, 0.0, 0.0), Vec3::new(42.0, 2.0, 2.0));
     mesh.append(&small);

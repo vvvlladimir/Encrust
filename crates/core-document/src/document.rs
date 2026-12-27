@@ -7,7 +7,7 @@ use core_engine::project::{
     ObjectSupportState, PlugsLaid, Project, Summary, SupportState, assign_ids,
 };
 use core_engine::{Model, object_model, plate_models};
-use core_geometry::{Mesh, Orientation, Region, Scalar, Transform, diagnose};
+use core_geometry::{Mesh, Orientation, Region, Scalar, Transform, diagnose, transform_mesh};
 
 use core_supports::{SupportPoint, SupportTree};
 use core_volume::{Blocker, Channel, DrainHole};
@@ -398,7 +398,8 @@ impl Document {
 }
 
 /// A piece made from `old` as an object of its own: on its plate, named after it a step on,
-/// with no supports, cavity or settings of its own.
+/// with no supports, cavity or settings of its own, so off the raft `old` stood up for, but
+/// never under the plate: a piece laid flat or joined to another may stand lower already.
 fn new_object(id: ObjectId, old: &ObjectState, piece: &Piece) -> ObjectState {
     let summary = Summary {
         vertices_merged: 0,
@@ -411,7 +412,12 @@ fn new_object(id: ObjectId, old: &ObjectState, piece: &Piece) -> ObjectState {
         },
         diagnostics: piece.diagnostics.clone(),
     };
-    let mut state = bare_object(id, old.name.clone(), old.plate, piece.transform, summary);
+    let mut transform = piece.transform;
+    let lowest_mm = transform_mesh(&piece.mesh, transform)
+        .aabb()
+        .map_or(0.0, |bounds| bounds.mins.z);
+    transform.translation.z -= old.supports.raft_lift_mm.min(lowest_mm.max(0.0));
+    let mut state = bare_object(id, old.name.clone(), old.plate, transform, summary);
     state.roles = old.roles.iter().copied().chain(piece.role.step()).collect();
     state
 }

@@ -1,5 +1,5 @@
 use core_edit::ObjectId;
-use core_geometry::{Bvh, Scalar};
+use core_geometry::{Bvh, Scalar, Transform, Vec3};
 use core_volume::Cancel;
 
 use super::carried::stand_at;
@@ -18,15 +18,10 @@ pub(crate) fn settled_on_raft(
     applied: Applied,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
-    let (state, _) = document.object(id).ok_or(ApplyError::NoObject(id))?;
-    let raft_mm = raft_under_mm(document, id);
-    let step_mm = raft_mm - state.supports.raft_lift_mm;
-    if step_mm.abs() <= Scalar::EPSILON {
+    document.object(id).ok_or(ApplyError::NoObject(id))?;
+    let Some(transform) = settled(document, id, cancel)? else {
         return Ok(applied);
-    }
-    let transform = moved(state.transform, core_geometry::Vec3::Z * step_mm);
-    stand_at(document, id, transform, cancel)?;
-    document.set_raft_lift(id, raft_mm);
+    };
     let Report::Supported { placed, .. } = applied.report else {
         return Ok(applied);
     };
@@ -45,6 +40,39 @@ pub(crate) fn settled_on_raft(
     Ok(Applied { report, ..applied })
 }
 
+/// Stands every object on the raft now under it, or down where none is, as the window's
+/// `settle_on_raft` does after every change: what an edit leaves is never printed into a raft.
+pub(crate) fn settle_on_raft(
+    document: &mut Document,
+    cancel: Cancel<'_>,
+) -> Result<(), ApplyError> {
+    for id in document.ids() {
+        settled(document, id, cancel)?;
+    }
+    Ok(())
+}
+
+/// Object `id` stood up or down by the step to the raft under it, its trees standing again there;
+/// where it stood, or `None` when it already stood so.
+fn settled(
+    document: &mut Document,
+    id: ObjectId,
+    cancel: Cancel<'_>,
+) -> Result<Option<Transform>, ApplyError> {
+    let Some((state, _)) = document.object(id) else {
+        return Ok(None);
+    };
+    let raft_mm = raft_under_mm(document, id);
+    let step_mm = raft_mm - state.supports.raft_lift_mm;
+    if step_mm.abs() <= Scalar::EPSILON {
+        return Ok(None);
+    }
+    let transform = moved(state.transform, Vec3::Z * step_mm);
+    stand_at(document, id, transform, cancel)?;
+    document.set_raft_lift(id, raft_mm);
+    Ok(Some(transform))
+}
+
 /// How thick the raft under object `id` is, mm: nought with none on, or no supports to need one.
 fn raft_under_mm(document: &Document, id: ObjectId) -> Scalar {
     let Some((state, _)) = document.object(id) else {
@@ -59,3 +87,6 @@ fn raft_under_mm(document: &Document, id: ObjectId) -> Scalar {
     raft.filter(|raft| raft.enabled)
         .map_or(0.0, |raft| raft.thickness_mm)
 }
+
+#[cfg(test)]
+mod tests;

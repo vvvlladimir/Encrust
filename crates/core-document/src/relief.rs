@@ -146,7 +146,8 @@ pub(crate) fn apply_relief(
     asked.settings.mask.up = transform.rotation.inverse() * Vec3::Z;
     let painted = Some(&state.relief_painted).filter(|region| !region.is_empty());
     let done = relieved(&sized, &asked, painted, cancel, id)?;
-    let stood = transform.without_size();
+    let mut stood = transform.without_size();
+    stood.translation.z -= state.supports.raft_lift_mm;
     let carried = (&hollow, transform.sizing());
     let hollowed = rehollowed(&done.mesh, carried, stood, cancel, id)?;
     let cavity = hollowed.through;
