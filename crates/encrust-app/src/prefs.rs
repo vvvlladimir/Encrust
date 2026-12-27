@@ -4,10 +4,11 @@
 //! Preview divides the model from the mask, what each panel was switched to, and the keys
 //! the user chose.
 
+mod salvage;
+mod stored;
+
 use std::collections::BTreeMap;
 use std::net::IpAddr;
-#[cfg(not(target_arch = "wasm32"))]
-use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -388,57 +389,22 @@ impl Preferences {
     /// asked for has failed, and the window has no room to say it.
     pub fn save(&self) {
         if let Ok(text) = serde_json::to_string_pretty(self) {
-            store(&text);
+            stored::write(&text);
         }
     }
 }
 
-/// What was remembered, or nothing at all when the file is missing or unreadable.
+/// What was remembered, or nothing at all when there is no file. Of a file this build cannot
+/// read whole a copy is kept, since the next save writes over it.
 pub fn load() -> Preferences {
-    let Some(text) = stored() else {
+    let Some(text) = stored::text() else {
         return Preferences::default();
     };
-    serde_json::from_str(&text).unwrap_or_default()
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn store(text: &str) {
-    let Some(path) = file() else {
-        return;
-    };
-    let Some(dir) = path.parent() else {
-        return;
-    };
-    if std::fs::create_dir_all(dir).is_ok() {
-        let _ = std::fs::write(path, text);
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn stored() -> Option<String> {
-    file().and_then(|path| std::fs::read_to_string(path).ok())
-}
-
-/// The page's own storage, where a browser keeps what a desktop keeps in a file.
-#[cfg(target_arch = "wasm32")]
-const KEY: &str = "encrust.preferences";
-
-#[cfg(target_arch = "wasm32")]
-fn store(text: &str) {
-    crate::web::remember(KEY, text);
-}
-
-#[cfg(target_arch = "wasm32")]
-fn stored() -> Option<String> {
-    crate::web::remembered(KEY)
-}
-
-/// Beside the user's profile directory, because both are this application's own settings
-/// and a user moving one expects the other to follow.
-#[cfg(not(target_arch = "wasm32"))]
-fn file() -> Option<PathBuf> {
-    let dir = printer_profiles::user_dir()?;
-    Some(dir.with_file_name("preferences.json"))
+    serde_json::from_str(&text).unwrap_or_else(|error| {
+        tracing::warn!(%error, "the preferences do not read whole; keeping a copy");
+        stored::set_aside();
+        salvage::salvaged(&text)
+    })
 }
 
 #[cfg(test)]

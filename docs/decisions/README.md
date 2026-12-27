@@ -56,6 +56,10 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0213](0213-the-daily-update-check-is-on-by-default.md) | The daily update check is on by default | Accepted |
 | [0389](0389-a-support-profile-is-saved-by-a-press.md) | Save a support profile's form by a press, and ask before leaving it unsaved | Accepted |
 | [0388](0388-the-update-feed-dates-its-release-and-sizes-each-archive.md) | Date the release and size each archive in the update feed | Accepted |
+| [0530](0530-the-macos-update-replaces-the-whole-bundle.md) | Replace the whole app bundle in a macOS update, sealed ad-hoc | Accepted |
+| [0531](0531-an-installed-copy-is-updated-by-its-installer.md) | Update an installed copy with the file that installs it | Accepted |
+| [0532](0532-a-file-manager-shows-a-file-by-its-own-picture.md) | Show a file in the file manager by the picture it carries | Accepted |
+| [0533](0533-the-system-offers-encrust-for-every-file-it-opens.md) | Offer Encrust for every file it opens, and open them in the window already open | Accepted |
 | [0286](0286-the-windows-build-also-ships-through-the-microsoft-store.md) | The Windows build also ships through the Microsoft Store | Accepted; amended by 0292, 0454 |
 | [0454](0454-windows-and-linux-also-ship-for-arm64.md) | Windows and Linux also ship for ARM64, and the Store takes a bundle | Accepted |
 | [0463](0463-a-trial-tag-is-drafted-as-a-prerelease.md) | Draft a trial tag as a prerelease, made on the branch the run starts from | Accepted |
@@ -573,7 +577,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0217](0217-the-window-is-a-top-bar-a-flat-rail-and-a-layer-strip.md) | The window is a top bar, a flat rail, a docked inspector and a layer strip | Accepted; amended by 0218, 0221, 0230, 0231, 0263 |
 | [0444](0444-the-macos-app-menu-is-the-windows-own.md) | Build the macOS application menu in the window, and date About by the binary | Accepted; amended by 0522 |
 | [0522](0522-the-menus-are-written-once-and-macos-shows-them.md) | Write the menus once, and let macOS show them in its menu bar | Accepted |
-| [0445](0445-a-project-opens-from-the-system.md) | Register `.encrust` with each system, and take the files macOS hands over | Accepted |
+| [0445](0445-a-project-opens-from-the-system.md) | Register `.encrust` with each system, and take the files macOS hands over | Accepted; amended by 0533 |
 | [0446](0446-a-crash-is-offered-at-the-next-start-and-the-report-fills-the-issue-form.md) | Offer the panic a run closed on at the next start, and carry the report into the issue form | Accepted |
 | [0452](0452-an-unsaved-plate-is-copied-aside-and-offered-back.md) | Copy an unsaved plate aside every two minutes, and offer it back after a run that did not close | Proposed |
 | [0218](0218-twelve-tools-on-the-rail-and-print-settings-as-a-form.md) | Twelve tools on the rail, and the print settings as a form | Accepted; amended by 0231, 0336, 0348 |

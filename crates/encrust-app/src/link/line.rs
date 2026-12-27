@@ -1,8 +1,9 @@
-//! A line `encrust-mcp` sends: a revision to show by its plate (schema 4), or under schema 3
-//! the plate asked for, or edits to apply on the version it was built on
-//! (`docs/design/window-link.md`).
+//! A line the window is sent: a revision to show, the plate asked for, edits to apply, or files
+//! to open (`docs/design/window-link.md`).
 
-use agent_link::{Header, PLATE_SCHEMA, PlateLine, SHOW_SCHEMA, Show};
+use std::path::PathBuf;
+
+use agent_link::{Header, OPEN_SCHEMA, OpenFiles, PLATE_SCHEMA, PlateLine, SHOW_SCHEMA, Show};
 use core_edit::Edit;
 use serde::Deserialize;
 use serde_json::Value;
@@ -20,6 +21,8 @@ pub enum Line {
         edits: Vec<Edit>,
         base_version: u64,
     },
+    /// Files the system wants opened, taken whether the window follows its agents or not.
+    Open(Vec<PathBuf>),
 }
 
 /// `text` as a line from a server holding `token`, or why it is refused.
@@ -44,8 +47,11 @@ pub fn read(text: &str, token: &str) -> Result<Line, String> {
             Ok(Line::Revision(Box::new(show)))
         }
         PLATE_SCHEMA => plate_line(value),
+        OPEN_SCHEMA => OpenFiles::deserialize(value)
+            .map(|open| Line::Open(open.files))
+            .map_err(|error| format!("the files do not read: {error}")),
         found => Err(format!(
-            "schema {found} is neither {SHOW_SCHEMA} nor {PLATE_SCHEMA}"
+            "schema {found} is none of {PLATE_SCHEMA}, {SHOW_SCHEMA} and {OPEN_SCHEMA}"
         )),
     }
 }
@@ -99,6 +105,18 @@ mod tests {
     fn edits_without_a_base_version_are_refused() {
         let text = r#"{"schema": 3, "token": "abc", "job": "j", "apply": []}"#;
         assert!(read(text, TOKEN).is_err_and(|why| why.contains("base_version")));
+    }
+
+    #[test]
+    fn files_to_open_read_as_their_paths() {
+        let text = r#"{"schema": 5, "token": "abc", "files": ["/m/a.stl", "/m/b.goo"]}"#;
+        let Ok(Line::Open(files)) = read(text, TOKEN) else {
+            panic!("the files read");
+        };
+        assert_eq!(
+            files,
+            [PathBuf::from("/m/a.stl"), PathBuf::from("/m/b.goo")]
+        );
     }
 
     #[test]

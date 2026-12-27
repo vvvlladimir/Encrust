@@ -7,7 +7,8 @@
       "force-tag-creation": true,
       "changelog-path": "CHANGELOG.md",
       "extra-files": [
-        { "type": "toml", "path": "Cargo.toml", "jsonpath": "$.workspace.package.version" }
+        { "type": "toml", "path": "Cargo.toml", "jsonpath": "$.workspace.package.version" },
+        { "type": "generic", "path": "assets/linux/app.encrust.encrust.metainfo.xml" }
       ]
     }
   },

@@ -11,8 +11,6 @@ use objc2_foundation::{
     NSAppleEventDescriptor, NSAppleEventManager, NSNotification, NSNotificationCenter, NSObject,
 };
 
-use crate::files::{Arrived, Handed, Wanted};
-
 /// The Apple Event Manager's four-character codes: the core suite, Open Documents, and the
 /// parameter holding the files.
 const CORE_EVENT_CLASS: u32 = u32::from_be_bytes(*b"aevt");
@@ -51,14 +49,7 @@ define_class!(
             let Some(files) = files else {
                 return;
             };
-            HANDED.with_borrow_mut(|handed| {
-                handed.extend((paths(&files).into_iter()).map(|path| (Wanted::ModelOrProject, path)));
-            });
-            WAKE.with_borrow(|wake| {
-                if let Some(ctx) = wake {
-                    ctx.request_repaint();
-                }
-            });
+            crate::handed::hand_together(paths(&files));
         }
     }
 );
@@ -74,8 +65,6 @@ impl Listener {
 thread_local! {
     // The notification centre and the event manager hold their target weakly.
     static LISTENER: RefCell<Option<Retained<Listener>>> = const { RefCell::new(None) };
-    static HANDED: RefCell<Vec<(Wanted, PathBuf)>> = const { RefCell::new(Vec::new()) };
-    static WAKE: RefCell<Option<egui::Context>> = const { RefCell::new(None) };
 }
 
 /// Listens for the files macOS hands over, from before the app finishes launching, so the
@@ -95,30 +84,6 @@ pub fn listen() {
         );
     }
     LISTENER.set(Some(listener));
-}
-
-/// Wakes the window when a file is handed over while it waits for input.
-pub fn wake(ctx: &egui::Context) {
-    WAKE.set(Some(ctx.clone()));
-}
-
-/// The context to wake when an answer comes, once the window has one.
-pub fn context() -> Option<egui::Context> {
-    WAKE.with_borrow(Clone::clone)
-}
-
-/// Hands the window the file a dialog for `wanted` named.
-pub fn hand(wanted: Wanted, path: PathBuf) {
-    HANDED.with_borrow_mut(|handed| handed.push((wanted, path)));
-}
-
-/// The files handed over since the last frame, each for what asked for it.
-pub fn taken() -> Vec<Arrived> {
-    HANDED
-        .take()
-        .into_iter()
-        .map(|(wanted, path)| Arrived::File(wanted, Handed::Path(path)))
-        .collect()
 }
 
 /// The paths in an event's list of files; one file may come as itself, not as a list of one.

@@ -38,12 +38,12 @@ pub(super) fn given(inputs: &[PathBuf]) -> Result<Given<'_>> {
 
 /// Whether `path` names a project saved by the window.
 pub fn describes_a_project(path: &Path) -> bool {
-    extension_of(path).as_deref() == Some("encrust")
+    core_engine::is_project(path)
 }
 
 /// Whether `path` names a whole plate, a plate file or a project, rather than a model.
 pub fn describes_a_plate(path: &Path) -> bool {
-    matches!(extension_of(path).as_deref(), Some("toml" | "encrust"))
+    describes_a_project(path) || extension_of(path).as_deref() == Some("toml")
 }
 
 fn extension_of(path: &Path) -> Option<String> {

@@ -77,10 +77,11 @@ Release builds are not code-signed yet, so macOS and Windows will warn that the 
 from an unidentified developer. Signing is on the list. Until then, building from source is the way
 to avoid trusting a binary — which is part of why the code is here.
 
-Every release archive does carry a minisign signature beside it (`<archive>.minisig`), made with the
-key in [`assets/update-key.pub`](assets/update-key.pub). It is what the window's update checks, and
-anyone can check a download by hand:
+Everything the window updates itself from is signed with the project's release key, whose public half
+is [`assets/update-key.pub`](assets/update-key.pub). The signatures are in the release's `latest.json`,
+which is what the window reads, and anyone can check a download by hand:
 
 ```sh
+jq -j '.platforms["linux-x86_64"].signature' latest.json > encrust-linux-x86_64.tar.gz.minisig
 minisign -Vm encrust-linux-x86_64.tar.gz -p assets/update-key.pub
 ```

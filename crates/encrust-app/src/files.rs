@@ -94,8 +94,8 @@ const RESIN_FILES: [&str; 1 + printer_profiles::ForeignResin::EXTENSIONS.len()] 
     joined(["toml"], printer_profiles::ForeignResin::EXTENSIONS);
 
 /// What a resin is taken from: its own file, or any sliced file a reader claims.
-const RESIN_SOURCES: [&str; RESIN_FILES.len() + crate::sliced::EXTENSIONS.len()] =
-    joined(RESIN_FILES, crate::sliced::EXTENSIONS);
+const RESIN_SOURCES: [&str; RESIN_FILES.len() + core_pipeline::SLICED_EXTENSIONS.len()] =
+    joined(RESIN_FILES, core_pipeline::SLICED_EXTENSIONS);
 
 /// What a dialog is asking for, which is also where its answer goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,12 +123,12 @@ impl Wanted {
             Self::Model => vec![
                 (tr!("filter-model"), &MODELS),
                 (tr!("filter-mesh"), &MESHES),
-                (tr!("filter-sliced"), &crate::sliced::EXTENSIONS),
+                (tr!("filter-sliced"), &core_pipeline::SLICED_EXTENSIONS),
             ],
             Self::ModelOrProject => vec![
                 (tr!("filter-model-or-project"), &OPENABLE),
                 (tr!("filter-mesh"), &MESHES),
-                (tr!("filter-sliced"), &crate::sliced::EXTENSIONS),
+                (tr!("filter-sliced"), &core_pipeline::SLICED_EXTENSIONS),
                 (tr!("filter-project"), &PROJECTS),
             ],
             Self::Project => vec![(tr!("filter-project"), &PROJECTS)],
@@ -209,7 +209,7 @@ pub fn filters_by_extension(user_agent: &str, touch_points: u32) -> bool {
 }
 
 /// The meshes a model is read from.
-pub const MESHES: [&str; 3] = ["stl", "obj", "3mf"];
+pub const MESHES: [&str; 3] = core_mesh_io::MESH_EXTENSIONS;
 
 /// The pictures a relief is pressed from: what the window can decode.
 pub const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "bmp", "tga"];
@@ -218,8 +218,8 @@ pub const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "bmp", "tga"];
 pub const PROJECTS: [&str; 1] = [core_engine::project::EXTENSION];
 
 /// What a model is read from: a mesh, or a sliced file built back into one (ADR 0294).
-pub const MODELS: [&str; MESHES.len() + crate::sliced::EXTENSIONS.len()] =
-    joined(MESHES, crate::sliced::EXTENSIONS);
+pub const MODELS: [&str; MESHES.len() + core_pipeline::SLICED_EXTENSIONS.len()] =
+    joined(MESHES, core_pipeline::SLICED_EXTENSIONS);
 
 /// What the plate can be filled from in one dialog: a model or a project.
 pub const OPENABLE: [&str; MODELS.len() + PROJECTS.len()] = joined(MODELS, PROJECTS);
@@ -270,12 +270,12 @@ pub fn file_name(path: &Path) -> String {
 )]
 pub const SIBLINGS: [&str; 6] = ["mtl", "png", "jpg", "jpeg", "bmp", "tga"];
 
-/// Something a browser's dialog or download came back with, or a file macOS handed over.
+/// Something a dialog or a browser's download came back with, or a file macOS handed over.
 #[cfg_attr(
     not(target_arch = "wasm32"),
     allow(
         dead_code,
-        reason = "beyond a browser, only macOS hands over files, and only paths"
+        reason = "beyond a browser only paths are handed over, and on Windows none"
     )
 )]
 #[derive(Debug)]
@@ -283,6 +283,9 @@ pub enum Arrived {
     File(Wanted, Handed),
     /// Dropped on the window, to be opened by what it is.
     Dropped(Handed),
+    /// Files macOS asked the window to open at once.
+    #[cfg(target_os = "macos")]
+    Together(Vec<PathBuf>),
     Failed(String),
 }
 
@@ -320,7 +323,7 @@ fn in_folder_of(mesh: &str, siblings: &[(String, Arc<[u8]>)]) -> Arc<[(String, A
         .collect()
 }
 
-/// Asks for a file. On Windows and Linux the answer is returned; on macOS and in a browser it is
+/// Asks for a file. On Windows the answer is returned; on macOS, Linux and in a browser it is
 /// `None`, and the file is in [`arrived`] once the user has chosen it.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn pick(wanted: Wanted) -> Option<Handed> {
@@ -328,15 +331,15 @@ pub fn pick(wanted: Wanted) -> Option<Handed> {
     for (name, extensions) in wanted.filters() {
         dialog = dialog.add_filter(name, extensions);
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     {
         crate::dialogs::show(
             move || dialog.pick_file(),
-            move |_, path| crate::system_open::hand(wanted, path),
+            move |_, path| crate::handed::hand(wanted, path),
         );
         None
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(unix))]
     {
         dialog.pick_file().map(Handed::Path)
     }
@@ -417,18 +420,19 @@ pub fn put_ready_away() {
     crate::web::ready::put_away();
 }
 
-/// What a browser's dialogs and downloads came back with since the last frame, or on macOS its
-/// dialogs and the files the system asked the window to open. Elsewhere a dialog answers at once.
+/// What a browser's dialogs and downloads came back with since the last frame, or on macOS and
+/// Linux the dialogs and the files macOS asked the window to open. On Windows a dialog answers at
+/// once.
 pub fn arrived() -> Vec<Arrived> {
     #[cfg(target_arch = "wasm32")]
     {
         crate::web::files::arrived()
     }
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     {
-        crate::system_open::taken()
+        crate::handed::taken()
     }
-    #[cfg(not(any(target_arch = "wasm32", target_os = "macos")))]
+    #[cfg(not(any(target_arch = "wasm32", unix)))]
     {
         Vec::new()
     }
@@ -457,7 +461,7 @@ mod tests {
 
     #[test]
     fn every_container_a_reader_claims_opens_as_a_model() {
-        for extension in crate::sliced::EXTENSIONS {
+        for extension in core_pipeline::SLICED_EXTENSIONS {
             let name = format!("plate.{extension}");
             assert!(Wanted::Model.takes(Path::new(&name)), "{name}");
             assert!(
@@ -469,7 +473,7 @@ mod tests {
 
     #[test]
     fn every_container_a_reader_claims_gives_its_resin() {
-        for extension in crate::sliced::EXTENSIONS {
+        for extension in core_pipeline::SLICED_EXTENSIONS {
             let name = format!("resin.{extension}");
             assert!(Wanted::ResinProfile.takes(Path::new(&name)), "{name}");
         }

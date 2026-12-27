@@ -19,20 +19,29 @@ release each time it opens, and `ureq` panics on wasm reading a clock it does no
   "platforms": {
     "macos-aarch64":  { "url": "<repository>/releases/download/v0.3.0/encrust-macos-aarch64.tar.gz",
                         "signature": "<the whole .minisig file>", "size": 39845888 },
+    "macos-aarch64-app": { "url": ".../encrust-macos-aarch64-app.tar.gz", "...": "..." },
     "macos-x86_64":   { "...": "..." },
+    "macos-x86_64-app": { "...": "..." },
     "linux-x86_64":   { "...": "..." },
+    "linux-x86_64-appimage": { "url": ".../encrust-linux-x86_64.AppImage", "...": "..." },
+    "linux-x86_64-deb": { "url": ".../encrust-linux-x86_64.deb", "...": "..." },
     "linux-aarch64":  { "...": "..." },
+    "linux-aarch64-appimage": { "...": "..." },
+    "linux-aarch64-deb": { "...": "..." },
     "windows-x86_64": { "url": ".../encrust-windows-x86_64.zip", "signature": "..." },
-    "windows-aarch64": { "...": "..." }
+    "windows-x86_64-setup": { "url": ".../encrust-windows-x86_64-setup.exe", "...": "..." },
+    "windows-aarch64": { "...": "..." },
+    "windows-aarch64-setup": { "...": "..." }
   }
 }
 ```
 
 The window reads `<repository>/releases/latest/download/latest.json`, `<repository>` being
 `[workspace.package] repository`. GitHub answers that path only for the newest published
-release, so a draft is never offered. A platform key is the archive name between `encrust-`
-and the extension; a platform the feed has no key for still hears about the release and is
-sent to the release page.
+release, so a draft is never offered. A platform key is the file name between `encrust-`
+and the extension, with `-appimage` for an `.AppImage` and `-deb` for a `.deb`; a platform the
+feed has no key for still hears about the release and is sent to the release page. The signatures are in the feed alone; only a `.mcpb`, which the feed
+does not name, has a `.minisig` file beside it.
 
 `published` (UTC) and each `size` (bytes) are what the update sheet shows (ADR 0388); a feed without
 them still offers, and a time the window cannot read is left out. The job writes the time it
@@ -41,7 +50,7 @@ Notes headed `### <Area>`, `## ⚡ Faster`, `## 🐛 Fixed` and `## Before you u
 tinted by the sheet, an area green, Faster orange, the others grey.
 
 A version is `major.minor.patch` and compares as numbers. Nothing at or below the running
-version is offered.
+version is offered, but for an installed copy older than its binary (below).
 
 ## What is checked before a byte is unpacked
 
@@ -68,10 +77,74 @@ binary is read before the swap, because on Linux it reads `(deleted)` afterwards
 "Restart" closes the window through the usual unsaved-changes question and starts the new
 binary as the process exits. "Keep working" in that question cancels the restart.
 
-A development build (`debug_assertions`) is offered but never replaced, and so is a copy
-started from an `.AppImage` (it runs from a read-only mount) or installed under `/usr` by the
-`.deb` (the package manager owns it); those are sent to the release page. Inside `Encrust.app`
-and the per-user Windows install the swap works as above.
+A development build (`debug_assertions`) is offered but never replaced, and so is a copy under
+`/usr` that no `.deb` put there (its package manager owns it); those are sent to the release page.
+
+## A copy replaced whole
+
+Binaries are not all an installer brings: it also tells the system the version, the shortcuts and
+the file types. So an installed copy takes the file that installs it, by a key of its own in the
+feed (`updates/whole.rs`, [ADR 0531](../decisions/0531-an-installed-copy-is-updated-by-its-installer.md)).
+Only a copy run from an unpacked archive swaps binaries as above, and so does any other when the
+release has no such file.
+
+Windows from before this replaced the binaries alone. So a copy the system was told is older than
+its binary is offered the running version again, whole, and never one older than the binary.
+
+### The macOS bundle
+
+A window inside an app bundle takes the `-app` archive, which holds `Encrust.app`, and replaces
+the bundle's whole `Contents` ([ADR 0530](../decisions/0530-the-macos-update-replaces-the-whole-bundle.md),
+`updates/bundle.rs`). The archive is unpacked into `.update` inside the bundle, the old `Contents`
+is renamed into it and the new one out of it; if the second rename fails the old goes back. The
+system's version is the one in `Info.plist`. A copy let through by hand keeps its
+`com.apple.quarantine` mark, so the swap clears it: the system would judge the new contents afresh.
+"Restart" opens the bundle with `open -n`, on which the system reads the new `Info.plist`.
+
+A bundle on a read-only volume cannot be replaced: one opened from the `.dmg`, or a downloaded one
+that macOS runs from a read-only place of its own until it is moved. Its offer stands with the
+install button off and asks to move Encrust to Applications.
+
+### The Windows installer
+
+A window with `uninstall.exe` beside it was installed by `-setup.exe` and takes the next one
+(`updates/setup.rs`). The verified installer waits in the temporary folder until the window has
+closed, past the unsaved-changes question, and then runs over the same folder (`/D=`):
+
+- after "Restart" with `/P /R`, which shows its progress alone and starts the new window;
+- after an ordinary close with `/S`, unseen.
+
+The process ends at once after starting it, as the installer gives up when a window it found is
+already ending as it ends it.
+
+It ends every running `encrust-gui.exe` by name, unsaved work included, so it is not run while
+another window is open, `tasklist` cannot tell, or the installed `encrust.exe` is in use; "Restart"
+asks to close them. If it cannot start, the old window starts again. The system's version is
+`DisplayVersion` under the installer's uninstall key. Installers a day old are deleted from the
+temporary folder at start.
+
+### The AppImage
+
+A window whose binary lies under `$APPDIR` runs from the `.AppImage` that `$APPIMAGE` names, and
+the verified new file is renamed over that one. The running window keeps its mount of the old
+file; "Restart" starts the new one. The mount is read-only, so a release without an `.AppImage`
+sends the user to the release page instead of falling back to binaries.
+
+### The Debian package
+
+A window whose binary `dpkg` lists in the `encrust` package takes the next `.deb`
+(`updates/package.rs`), where the system has `pkexec` and the package its helper. The verified bytes go through a pipe to
+`/usr/lib/encrust/install-update`, which `pkexec` runs as root: it writes them where only root
+can, checks the signature again and hands them to `apt-get install`. Any program can start the
+helper under Encrust's name, so it trusts none: `encrust-gui --verify-package <file> <version>
+<signature>`, the installed binary only root can change, holds the package to the release key.
+
+`app.encrust.update.policy` gives the system the words it asks for the password with, and has it
+ask every time. A question put away (exit 126) leaves the offer standing; no leave given (127), by a
+wrong password or with no one to ask, sends the user to the release page; any other failure says
+the last line `apt` wrote, and the old version stays. `apt` replaces the files under the running window, and "Restart" starts the new one.
+
+### The Microsoft Store
 
 A copy installed from the Microsoft Store runs from under a `WindowsApps` directory, which
 Windows keeps read-only. It never reads the feed and never replaces itself: it asks the Store

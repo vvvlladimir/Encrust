@@ -1,6 +1,7 @@
 //! Switches a development build reads to show an update with no release out: a fake one, or
 //! a feed from another address. See `docs/design/updates.md`.
 
+use std::path::PathBuf;
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -74,7 +75,7 @@ fn fake(notes: &str, running: Version, now_s: u64) -> Result<Option<Offer>, Upda
 }
 
 /// Plays an install through its steps over ten seconds, touching neither network nor disk.
-pub fn rehearse(progress: &Progress) -> Result<(), UpdateError> {
+pub fn rehearse(progress: &Progress) -> Result<Option<PathBuf>, UpdateError> {
     progress.enter(Step::Download);
     progress.expect(FAKE_SIZE);
     for _ in 0..TICKS {
@@ -88,7 +89,7 @@ pub fn rehearse(progress: &Progress) -> Result<(), UpdateError> {
     sleep(STEP);
     progress.enter(Step::Install);
     sleep(STEP);
-    Ok(())
+    Ok(None)
 }
 
 #[cfg(test)]

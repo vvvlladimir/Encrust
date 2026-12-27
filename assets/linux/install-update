@@ -1,0 +1,16 @@
+#!/bin/sh
+# Installs the Encrust package given on standard input, as `install-update <version> <signature>`.
+# The window runs it through pkexec, which asks for the password; see docs/design/updates.md.
+set -eu
+export DEBIAN_FRONTEND=noninteractive PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+# A copy only root can write, which apt's own user can read.
+folder=$(mktemp -d)
+trap 'rm -rf "$folder"' EXIT
+chmod 755 "$folder"
+cat > "$folder/encrust.deb"
+chmod 644 "$folder/encrust.deb"
+
+# Any program may have asked for the password, so the release key's signature decides.
+/usr/bin/encrust-gui --verify-package "$folder/encrust.deb" "$1" "$2"
+apt-get install --yes --no-remove -o DPkg::Lock::Timeout=120 "$folder/encrust.deb"

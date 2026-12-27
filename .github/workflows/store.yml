@@ -20,7 +20,7 @@ permissions:
 
 env:
   PRODUCT_ID: 9NB0ZMB3M8H8
-  PACKAGE: Encrust-windows-store.msixupload
+  PACKAGE: encrust-windows-store.msixupload
 
 jobs:
   publish:
@@ -31,7 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag || github.event.release.tag_name }}
-        run: gh release download "$TAG" --pattern "$PACKAGE" --repo "$GITHUB_REPOSITORY"
+        run: gh release download "$TAG" --pattern '*-windows-store.msixupload' --output "$PACKAGE" --repo "$GITHUB_REPOSITORY"
 
       - uses: microsoft/microsoft-store-apppublisher@v1.4
 

@@ -2463,11 +2463,14 @@ update-error-signed = подпись относится к `{ $found }`, а не
 update-error-archive = не удалось распаковать скачанный архив
 update-error-missing = в скачанном архиве нет `{ $name }`
 update-error-replace = не удалось заменить { $path }
+update-error-package = менеджер пакетов не принял новый пакет: { $said }
+update-error-password = система не дала разрешения на установку; скачайте новый пакет со страницы релиза
 update-error-cancelled = скачивание отменено
 update-error-store = Microsoft Store не ответил
 update-no-build = В этом релизе нет сборки для этой платформы.
 update-cannot-check = не удалось проверить обновления
 update-installed = Encrust { $version } установлен
+update-close-others = Закройте другие окна и инструменты Encrust, затем перезапустите.
 update-cannot-install = не удалось установить Encrust { $version }
 update-cannot-open-store = не удалось открыть Microsoft Store
 
@@ -2477,6 +2480,7 @@ update-dev-build = Сборка для разработки обновляетс
 update-no-exe = Не удалось определить расположение запущенной программы.
 update-by-store = Эта копия обновляется через Microsoft Store.
 update-by-package = Эта копия обновляется скачиванием нового пакета.
+update-move-app = Чтобы обновить Encrust, переместите его в папку «Программы» и откройте оттуда.
 
 ## panels/settings/updates.rs
 
@@ -2616,6 +2620,11 @@ project-save-and-open = Сохранить и открыть другой про
 project-open-without-saving = Открыть другой проект без сохранения
 project-cannot-open = не удалось открыть проект { $path }
 project-opened-note = Открыто: { $path }; { $note }
+projects-left-out = { $count ->
+    [one] Открыт один проект; ещё { $count } пропущен: в окне помещается один проект.
+    [few] Открыт один проект; ещё { $count } пропущены: в окне помещается один проект.
+   *[many] Открыт один проект; ещё { $count } пропущено: в окне помещается один проект.
+}
 project-opened-newer = Проект { $path } сохранён в более новой версии, Encrust { $release }: настройки, которых эта версия не знает, пропущены, а «Сохранить» спросит новое имя.
 project-save-newer = Проект { $path } сохранён в более новой версии, Encrust { $release }, и не будет перезаписан: выберите новое имя для платформы.
 project-cannot-draw = не удалось создать миниатюру проекта

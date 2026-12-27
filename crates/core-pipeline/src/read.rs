@@ -4,7 +4,9 @@ use std::path::Path;
 
 use core_format::{FormatError, OpenFile, ReadSeek, SlicedFile, SlicedFileReader};
 use core_raster::Run;
-use format_anycubic::{AnycubicReader, PhotonsReader, PwsReader, PwszFlavour, PwszReader};
+use format_anycubic::{
+    AnycubicFlavour, AnycubicReader, PhotonsReader, PwsReader, PwszFlavour, PwszReader,
+};
 use format_chitu::{CbddlpFlavour, ChituReader, FdgReader, PhzReader};
 use format_creality::{CxdlpReader, CxdlpV4Reader, CxlineReader};
 use format_ctb_encrypted::CtbEncryptedReader;
@@ -259,52 +261,59 @@ impl Family {
     }
 }
 
-/// Every extension a reader claims, which is what a front end's Open dialog offers.
-pub const SLICED_EXTENSIONS: [&str; 43] = [
-    "goo",
-    "prz",
-    "ctb",
-    "cbddlp",
-    "photon",
-    "sl1",
-    "sl1s",
-    "zip",
-    "crmaslice",
-    "cxdlp",
-    "cxdlpv4",
-    "svgx",
-    "cws",
-    "fdg",
-    "photons",
-    "phz",
-    "cxline",
-    "pws",
-    "pwsz",
-    "pm7",
-    "pm7m",
-    "pm4u",
-    "pp1m",
-    "pwmx",
-    "pwmo",
-    "pwms",
-    "pmsq",
-    "pw0",
-    "pwx",
-    "dlp",
-    "dl2p",
-    "pwma",
-    "pwmb",
-    "px6s",
-    "pmx2",
-    "pm3n",
-    "pm3",
-    "pm3m",
-    "pm3r",
-    "pm5",
-    "pm5s",
-    "m5sp",
-    "pm4n",
+/// The readers whose extensions stand here; the two families below name their own.
+const BY_NAME: [(&str, Family); 18] = [
+    ("goo", Family::Goo),
+    ("prz", Family::Goo),
+    ("ctb", Family::Chitu(CbddlpFlavour::Cbddlp)),
+    ("cbddlp", Family::Chitu(CbddlpFlavour::Cbddlp)),
+    ("photon", Family::Chitu(CbddlpFlavour::Photon)),
+    ("sl1", Family::Sl1),
+    ("sl1s", Family::Sl1),
+    ("zip", Family::GcodeZip),
+    ("crmaslice", Family::GcodeZip),
+    ("cxdlp", Family::Cxdlp),
+    ("cxdlpv4", Family::Cxdlp),
+    ("svgx", Family::Svgx),
+    ("cws", Family::Cws),
+    ("fdg", Family::Fdg),
+    ("photons", Family::Photons),
+    ("phz", Family::Phz),
+    ("cxline", Family::Cxline),
+    ("pws", Family::Pws),
 ];
+
+const CLAIMED: usize = BY_NAME.len() + PwszFlavour::ALL.len() + AnycubicFlavour::ALL.len();
+
+/// Each extension a reader claims, with the reader: the one list every other is taken from.
+const READERS: [(&str, Family); CLAIMED] = {
+    let mut readers = [("", Family::Goo); CLAIMED];
+    let mut at = 0;
+    while at < CLAIMED {
+        let pwsz = at.wrapping_sub(BY_NAME.len());
+        let anycubic = pwsz.wrapping_sub(PwszFlavour::ALL.len());
+        readers[at] = if at < BY_NAME.len() {
+            BY_NAME[at]
+        } else if pwsz < PwszFlavour::ALL.len() {
+            (PwszFlavour::ALL[pwsz].extension(), Family::Pwsz)
+        } else {
+            (AnycubicFlavour::ALL[anycubic].extension(), Family::Anycubic)
+        };
+        at += 1;
+    }
+    readers
+};
+
+/// Every extension a reader claims, which is what a front end's Open dialog offers.
+pub const SLICED_EXTENSIONS: [&str; CLAIMED] = {
+    let mut extensions = [""; CLAIMED];
+    let mut at = 0;
+    while at < CLAIMED {
+        extensions[at] = READERS[at].0;
+        at += 1;
+    }
+    extensions
+};
 
 /// Whether a name is one a reader claims, which is how a front end tells a sliced file from
 /// a mesh without opening it.
@@ -314,24 +323,10 @@ pub fn reads_sliced_file(path: &Path) -> bool {
 
 /// The reader an extension names, or `None` for a name none of them claims.
 fn claimed_by(path: &Path) -> Option<Family> {
-    let extension = path.extension()?.to_string_lossy().to_lowercase();
-    match extension.as_str() {
-        "goo" | "prz" => Some(Family::Goo),
-        "ctb" | "cbddlp" => Some(Family::Chitu(CbddlpFlavour::Cbddlp)),
-        "photon" => Some(Family::Chitu(CbddlpFlavour::Photon)),
-        "sl1" | "sl1s" => Some(Family::Sl1),
-        "zip" | "crmaslice" => Some(Family::GcodeZip),
-        "cxdlp" | "cxdlpv4" => Some(Family::Cxdlp),
-        "svgx" => Some(Family::Svgx),
-        "cws" => Some(Family::Cws),
-        "fdg" => Some(Family::Fdg),
-        "photons" => Some(Family::Photons),
-        "phz" => Some(Family::Phz),
-        "cxline" => Some(Family::Cxline),
-        "pws" => Some(Family::Pws),
-        other if PwszFlavour::of_extension(other).is_some() => Some(Family::Pwsz),
-        other => format_anycubic::AnycubicFlavour::of_extension(other).map(|_| Family::Anycubic),
-    }
+    let extension = path.extension()?.to_string_lossy();
+    (READERS.iter())
+        .find(|(name, _)| extension.eq_ignore_ascii_case(name))
+        .map(|&(_, family)| family)
 }
 
 #[cfg(test)]
@@ -339,23 +334,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_extensions_offered_are_exactly_the_ones_a_reader_claims() {
-        for extension in SLICED_EXTENSIONS {
-            let name = format!("a.{extension}");
-            assert!(
-                reads_sliced_file(Path::new(&name)),
-                "{name} is offered but not read"
-            );
-        }
-        let anycubic =
-            format_anycubic::AnycubicFlavour::ALL.map(format_anycubic::AnycubicFlavour::extension);
-        let pwsz = PwszFlavour::ALL.map(PwszFlavour::extension);
-        for extension in anycubic.iter().chain(&pwsz) {
-            assert!(
-                SLICED_EXTENSIONS.contains(extension),
-                ".{extension} is read but not offered"
-            );
-        }
+    fn every_extension_is_claimed_once() {
+        let mut names = SLICED_EXTENSIONS.to_vec();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), SLICED_EXTENSIONS.len(), "{names:?}");
     }
 
     #[test]

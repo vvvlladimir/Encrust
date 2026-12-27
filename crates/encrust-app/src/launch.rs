@@ -2,9 +2,18 @@
 
 use crate::app::SlicerApp;
 
-/// Opens the window, with `initial_model` loaded onto the plate if one was named.
+/// Opens the window with `files` in it, or hands them to the window already open.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn run(initial_model: Option<&std::path::Path>) -> anyhow::Result<()> {
+pub fn run(files: Vec<std::path::PathBuf>) -> anyhow::Result<()> {
+    // macOS hands files to the running copy itself, and starts a second only when told to.
+    let turn = if cfg!(target_os = "macos") || files.is_empty() {
+        None
+    } else {
+        match crate::link::hand_over(&files) {
+            crate::link::Handing::Taken => return Ok(()),
+            crate::link::Handing::Open(turn) => Some(turn),
+        }
+    };
     let mut options = eframe::NativeOptions {
         viewport: viewport()?,
         renderer: eframe::Renderer::Wgpu,
@@ -22,13 +31,17 @@ pub fn run(initial_model: Option<&std::path::Path>) -> anyhow::Result<()> {
         "Encrust",
         options,
         Box::new(move |cc| {
+            #[cfg(unix)]
+            crate::handed::wake(&cc.egui_ctx);
             #[cfg(target_os = "macos")]
             {
-                crate::system_open::wake(&cc.egui_ctx);
                 crate::app_menu::claim(&cc.egui_ctx);
                 crate::quit::listen();
             }
-            Ok(Box::new(SlicerApp::new(cc, initial_model)))
+            let app = SlicerApp::new(cc, files);
+            // It listens by now, so copies started beside this one hand it their files.
+            drop(turn);
+            Ok(Box::new(app))
         }),
     )
     .map_err(|e| anyhow::anyhow!("cannot start the window: {e}"))
@@ -55,7 +68,7 @@ pub async fn run_web(
         .start(
             canvas,
             options,
-            Box::new(|cc| Ok(Box::new(SlicerApp::new(cc, None)))),
+            Box::new(|cc| Ok(Box::new(SlicerApp::new(cc, Vec::new())))),
         )
         .await
 }

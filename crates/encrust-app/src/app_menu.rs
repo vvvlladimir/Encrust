@@ -410,8 +410,8 @@ fn plain(
     item
 }
 
-/// The standard About panel, its version this binary's: the window replaces its binaries
-/// when it updates itself and leaves the bundle's Info.plist as it was installed.
+/// The standard About panel, its version this binary's: an update from an older window
+/// replaced the binaries and left the bundle's Info.plist as it was installed.
 fn show_about() {
     let Some(mtm) = MainThreadMarker::new() else {
         return;

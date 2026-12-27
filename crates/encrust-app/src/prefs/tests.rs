@@ -1,3 +1,4 @@
+use super::salvage::salvaged;
 use super::*;
 use crate::scene::Scene;
 use printer_profiles::Raft;
@@ -326,4 +327,62 @@ fn the_keys_the_user_chose_survive_the_round_trip() {
 fn a_file_written_before_keys_could_be_chosen_keeps_the_tables() {
     let read: Preferences = serde_json::from_str("{}").expect("an empty file reads");
     assert_eq!(read.keys, Keymap::default());
+}
+
+#[test]
+fn an_entry_that_no_longer_reads_takes_only_itself_along() {
+    let text = r#"{"resin": "standard-grey", "keys": 7, "from_a_later_version": [1]}"#;
+    assert!(serde_json::from_str::<Preferences>(text).is_err());
+    let read = salvaged(text);
+    assert_eq!(read.resin.as_deref(), Some("standard-grey"));
+    assert_eq!(read.keys, Keymap::default());
+}
+
+/// `edit` made to a file holding choices of the user's in every group.
+fn salvaged_after(edit: impl FnOnce(&mut serde_json::Value)) -> Preferences {
+    let mut tools = Tools::default();
+    tools.text.state.text = "Mine".to_owned();
+    let mut prefs = Preferences::of(
+        &Slicing::default(),
+        &Network::default(),
+        &UpdatePrefs::default(),
+        &tools,
+    );
+    prefs.general.file_name = "mine".to_owned();
+    prefs.machines = ["one", "two"].map(|host| Link::api_key(host, "k")).into();
+    let mut file = serde_json::to_value(prefs).expect("the preferences serialise");
+    edit(&mut file);
+    assert!(Preferences::deserialize(&file).is_err(), "it reads whole");
+    salvaged(&file.to_string())
+}
+
+#[test]
+fn a_setting_that_does_not_read_leaves_the_others_of_its_group() {
+    let read = salvaged_after(|file| file["general"]["appearance"] = "sepia".into());
+    assert_eq!(read.general.appearance, Appearance::System);
+    assert_eq!(read.general.file_name, "mine");
+}
+
+#[test]
+fn a_tool_that_does_not_read_leaves_the_other_tools() {
+    let read = salvaged_after(|file| file["tools"]["cut"] = "gone".into());
+    assert_eq!(read.tools.expect("the group is kept").text.text, "Mine");
+}
+
+#[test]
+fn a_machine_that_does_not_read_leaves_the_others() {
+    let read = salvaged_after(|file| file["machines"][0]["auth"] = "gone".into());
+    assert_eq!(read.machines, [Link::api_key("two", "k")]);
+}
+
+#[test]
+fn a_group_the_file_does_not_hold_stays_unset() {
+    let read = salvaged(r#"{"general": {"appearance": "sepia"}}"#);
+    assert!(read.tools.is_none(), "it would stand over the resin's own");
+}
+
+#[test]
+fn a_file_cut_short_reads_as_the_defaults() {
+    let read = salvaged(r#"{"resin": "standard-gr"#);
+    assert_eq!(read.resin, None);
 }
