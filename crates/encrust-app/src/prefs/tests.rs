@@ -327,3 +327,18 @@ fn a_file_written_before_keys_could_be_chosen_keeps_the_tables() {
     let read: Preferences = serde_json::from_str("{}").expect("an empty file reads");
     assert_eq!(read.keys, Keymap::default());
 }
+
+#[test]
+fn an_entry_that_no_longer_reads_takes_only_itself_along() {
+    let text = r#"{"resin": "standard-grey", "keys": 7, "from_a_later_version": [1]}"#;
+    assert!(serde_json::from_str::<Preferences>(text).is_err());
+    let read = salvaged(text);
+    assert_eq!(read.resin.as_deref(), Some("standard-grey"));
+    assert_eq!(read.keys, Keymap::default());
+}
+
+#[test]
+fn a_file_cut_short_reads_as_the_defaults() {
+    let read = salvaged(r#"{"resin": "standard-gr"#);
+    assert_eq!(read.resin, None);
+}

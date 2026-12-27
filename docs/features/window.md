@@ -49,6 +49,8 @@ Part of [what Encrust can do](../features.md).
 - Tool values are remembered between runs, and so is how each panel was left: which
   sections are folded, which tab is open, what a click places, and what Measure snaps to.
   A panel left unopened for twenty runs opens as it ships.
+  A setting this version cannot read goes back to its default and the others stay; the file
+  as it was is kept beside `preferences.json` as `preferences.unread.json`.
 - **Updates:** checks once a day (can be turned off), downloads, verifies the signature and
   installs only when you press it. A release found is announced once by a notice and kept
   as a pill in the top bar; its sheet and the Updates page say when the release went out
