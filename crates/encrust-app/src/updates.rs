@@ -26,6 +26,7 @@ use crate::status::Status;
 pub use feed::{Note, NoteGroup, Offer, Version};
 pub(crate) use install::fetch_counted;
 pub use install::{from_store, sweep};
+pub use package::verify_package;
 pub use progress::{Progress, Step};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use verify::{trusted_comment, verify_release};
@@ -78,7 +79,7 @@ pub enum UpdateError {
     /// The package manager would not take the new package; the last thing it said.
     #[error("{}", tr!("update-error-package", said = .0.clone()))]
     Package(String),
-    /// Nothing on this system asked for the password the package manager needs.
+    /// The system gave no leave to install: a wrong password, or nothing to ask for one.
     #[error("{}", tr!("update-error-password"))]
     Password,
     /// The user stopped the download, or put the question for the password away.
@@ -381,7 +382,8 @@ impl Updates {
             && !setup::is_held(&folder)
         {
             match setup::run(&installer, &folder, restart.is_some()) {
-                Ok(()) => return,
+                // The installer gives up on a window that ends just as it looks for one to end.
+                Ok(()) => std::process::exit(0),
                 Err(error) => tracing::error!(%error, "cannot run the installer of the update"),
             }
         }

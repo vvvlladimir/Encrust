@@ -5,33 +5,47 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
 
-use super::UpdateError;
+use super::feed::{self, Version};
+use super::{UpdateError, verify};
 
-/// What the package manager keeps of an installed `encrust` package.
+/// The files the package manager put there with the `encrust` package, a path a line.
 const RECORD: &str = "/var/lib/dpkg/info/encrust.list";
 /// Asks for the password and runs a program as root.
 const ASK: &str = "/usr/bin/pkexec";
 /// Our part run as root, out of the package itself.
 const HELPER: &str = "/usr/lib/encrust/install-update";
-/// How `pkexec` ends when the user puts its question away, and when it could not ask.
+/// How `pkexec` ends when the user puts its question away, and when it got no leave: a wrong
+/// password, or nothing to ask for one.
 const REFUSED: i32 = 126;
-const NOT_ASKED: i32 = 127;
+const NOT_ALLOWED: i32 = 127;
 
 /// Whether `exe` came with the package and the system can take the next one from the window.
 pub fn around(exe: &Path) -> bool {
     cfg!(target_os = "linux")
         && exe.starts_with("/usr")
-        && [RECORD, ASK, HELPER]
-            .iter()
-            .all(|path| Path::new(path).is_file())
+        && [ASK, HELPER].iter().all(|path| Path::new(path).is_file())
+        && std::fs::read_to_string(RECORD).is_ok_and(|record| lists(&record, exe))
 }
 
-/// Installs the verified `package`. It goes to the helper by a pipe, so nothing can change it
-/// on the way.
-pub fn install(package: &[u8]) -> Result<(), UpdateError> {
+/// Whether `record` names `exe`: a copy put under `/usr/local` by hand is not the package's.
+fn lists(record: &str, exe: &Path) -> bool {
+    record.lines().any(|line| Path::new(line) == exe)
+}
+
+/// Refuses `package` unless the release key signed it as this system's `.deb` of `version`.
+/// The helper asks this as root, where the word of whoever started it counts for nothing.
+pub fn verify_package(package: &[u8], version: &str, signature: &str) -> Result<(), UpdateError> {
+    let archive = format!("encrust-{}.deb", feed::platform().unwrap_or_default());
+    let expected = verify::trusted_comment(Version::parse(version)?, &archive);
+    verify::verify_release(package, signature, &expected)
+}
+
+/// Hands `package` to the helper by a pipe, with the `signature` it checks once more as root.
+pub fn install(package: &[u8], version: Version, signature: &str) -> Result<(), UpdateError> {
     let failed = |error: std::io::Error| UpdateError::Package(error.to_string());
     let mut child = Command::new(ASK)
         .args(["--disable-internal-agent", HELPER])
+        .args([&version.to_string(), signature])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
@@ -54,7 +68,7 @@ fn outcome(status: ExitStatus, said: &str) -> Result<(), UpdateError> {
     }
     match status.code() {
         Some(REFUSED) => Err(UpdateError::Cancelled),
-        Some(NOT_ASKED) => Err(UpdateError::Password),
+        Some(NOT_ALLOWED) => Err(UpdateError::Password),
         _ => {
             let last = said.lines().map(str::trim).rfind(|line| !line.is_empty());
             Err(UpdateError::Package(last.unwrap_or_default().to_owned()))
@@ -86,6 +100,25 @@ mod tests {
             panic!("the package manager refused it");
         };
         assert_eq!(why, "E: Unable to correct problems");
+    }
+
+    #[test]
+    fn only_a_window_the_package_lists_is_the_packages() {
+        let record = "/.\n/usr\n/usr/bin\n/usr/bin/encrust\n/usr/bin/encrust-gui\n";
+        assert!(lists(record, Path::new("/usr/bin/encrust-gui")));
+        assert!(!lists(record, Path::new("/usr/local/bin/encrust-gui")));
+    }
+
+    #[test]
+    fn the_helper_refuses_a_package_the_release_key_did_not_sign() {
+        let stranger = include_str!("../../tests/fixtures/update/encrust-test.tar.gz.minisig");
+        let package = include_bytes!("../../tests/fixtures/update/encrust-test.tar.gz");
+        for signature in ["", stranger] {
+            let verified = verify_package(package, "0.2.0", signature);
+            assert!(matches!(verified, Err(UpdateError::Signature(_))));
+        }
+        let verified = verify_package(package, "latest", stranger);
+        assert!(matches!(verified, Err(UpdateError::Version(_))));
     }
 
     #[test]

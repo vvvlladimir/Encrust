@@ -73,6 +73,24 @@ fn everything_in_the_bundle_is_replaced_and_nothing_is_left_over() {
     }
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn an_updated_bundle_is_no_longer_marked_as_downloaded() {
+    let marked = |bundle: &Path| {
+        let listed = Command::new("/usr/bin/xattr").arg(bundle).output();
+        String::from_utf8_lossy(&listed.expect("xattr runs").stdout).contains("quarantine")
+    };
+    let bundle = installed("marked", &[(APP, "old")]);
+    let mark = ["-w", "com.apple.quarantine", "0083;00000000;Browser;"];
+    let written = Command::new("/usr/bin/xattr")
+        .args(mark)
+        .arg(&bundle)
+        .status();
+    assert!(written.expect("xattr runs").success() && marked(&bundle));
+    replace(&bundle, &packed(&[(APP, "new")])).expect("the bundle is writable");
+    assert!(!marked(&bundle));
+}
+
 #[test]
 fn an_archive_without_the_window_leaves_the_bundle_as_it_was() {
     let bundle = installed("windowless", &[(APP, "old")]);

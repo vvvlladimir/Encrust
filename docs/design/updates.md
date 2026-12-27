@@ -97,8 +97,9 @@ A window inside an app bundle takes the `-app` archive, which holds `Encrust.app
 the bundle's whole `Contents` ([ADR 0530](../decisions/0530-the-macos-update-replaces-the-whole-bundle.md),
 `updates/bundle.rs`). The archive is unpacked into `.update` inside the bundle, the old `Contents`
 is renamed into it and the new one out of it; if the second rename fails the old goes back. The
-system's version is the one in `Info.plist`. "Restart" opens the bundle with `open -n`, on which
-the system reads the new `Info.plist`.
+system's version is the one in `Info.plist`. A copy let through by hand keeps its
+`com.apple.quarantine` mark, so the swap clears it: the system would judge the new contents afresh.
+"Restart" opens the bundle with `open -n`, on which the system reads the new `Info.plist`.
 
 ### The Windows installer
 
@@ -109,10 +110,14 @@ closed, past the unsaved-changes question, and then runs over the same folder (`
 - after "Restart" with `/P /R`, which shows its progress alone and starts the new window;
 - after an ordinary close with `/S`, unseen.
 
+The process ends at once after starting it, as the installer gives up when a window it found is
+already ending as it ends it.
+
 It ends every running `encrust-gui.exe` by name, unsaved work included, so it is not run while
-another window is open or the installed `encrust.exe` is in use; "Restart" asks to close them. If
-it cannot start, the old window starts again. The system's version is `DisplayVersion` under the
-installer's uninstall key. Installers a day old are deleted from the temporary folder at start.
+another window is open, `tasklist` cannot tell, or the installed `encrust.exe` is in use; "Restart"
+asks to close them. If it cannot start, the old window starts again. The system's version is
+`DisplayVersion` under the installer's uninstall key. Installers a day old are deleted from the
+temporary folder at start.
 
 ### The AppImage
 
@@ -123,16 +128,17 @@ sends the user to the release page instead of falling back to binaries.
 
 ### The Debian package
 
-A window under `/usr` that `dpkg` has a record of takes the next `.deb` (`updates/package.rs`),
-where the system has `pkexec` and the package its helper. The verified bytes go through a pipe to
+A window whose binary `dpkg` lists in the `encrust` package takes the next `.deb`
+(`updates/package.rs`), where the system has `pkexec` and the package its helper. The verified bytes go through a pipe to
 `/usr/lib/encrust/install-update`, which `pkexec` runs as root: it writes them where only root
-can, checks that they are the `encrust` package and hands them to `apt-get install`. So nothing
-can change the package between the check of its signature and the install.
+can, checks the signature again and hands them to `apt-get install`. Any program can start the
+helper under Encrust's name, so it trusts none: `encrust-gui --verify-package <file> <version>
+<signature>`, the installed binary only root can change, holds the package to the release key.
 
 `app.encrust.update.policy` gives the system the words it asks for the password with, and has it
-ask every time. A question put away (exit 126) leaves the offer standing; no one to ask (127) sends
-the user to the release page; any other failure says the last line `apt` wrote, and the old
-version stays. `apt` replaces the files under the running window, and "Restart" starts the new one.
+ask every time. A question put away (exit 126) leaves the offer standing; no leave given (127), by a
+wrong password or with no one to ask, sends the user to the release page; any other failure says
+the last line `apt` wrote, and the old version stays. `apt` replaces the files under the running window, and "Restart" starts the new one.
 
 ### The Microsoft Store
 

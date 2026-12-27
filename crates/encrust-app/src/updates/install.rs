@@ -78,7 +78,7 @@ pub fn install(
         Some(Whole::Bundle(bundle)) => bundle::replace(&bundle, &archive)?,
         Some(Whole::Setup(_)) => return setup::keep(&archive).map(Some),
         Some(Whole::AppImage(file)) => replace(&file, &archive)?,
-        Some(Whole::Package) => package::install(&archive)?,
+        Some(Whole::Package) => package::install(&archive, version, &download.signature)?,
         None => swap(exe, &unpack(&archive, &download.archive)?)?,
     }
     Ok(None)

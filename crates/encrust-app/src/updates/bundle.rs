@@ -3,6 +3,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use super::UpdateError;
 use super::feed::Version;
@@ -55,7 +56,22 @@ pub fn replace(bundle: &Path, archive: &[u8]) -> Result<(), UpdateError> {
     if bundle.join(CONTENTS).exists() {
         let _ = fs::remove_dir_all(&staging);
     }
+    if cfg!(target_os = "macos") && placed.is_ok() {
+        release(bundle);
+    }
     placed
+}
+
+/// Clears the download mark the old copy left on the bundle: the system would ask about the new
+/// contents, whose signature is checked already, and refuse to open them on "Restart".
+fn release(bundle: &Path) {
+    let cleared = Command::new("/usr/bin/xattr")
+        .args(["-dr", "com.apple.quarantine"])
+        .arg(bundle)
+        .output();
+    if let Err(error) = cleared {
+        tracing::warn!(%error, "cannot clear the download mark of the updated bundle");
+    }
 }
 
 fn unpack(archive: &[u8], staging: &Path) -> Result<(), UpdateError> {
