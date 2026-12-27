@@ -52,6 +52,7 @@ encrust profiles list
 encrust profiles show elegoo-mars-4-ultra -o my-printer.toml   # a profile to start from
 encrust info plate.ctb                       # open a sliced file
 encrust info plate.ctb --thumbnail plate.png # its preview picture
+encrust thumbnail plate.encrust plate.png    # a project's, or a sliced file's, for an icon
 encrust inspect model.stl --printer elegoo-mars-4-ultra
 encrust inspect broken.stl --repair            # what closing its holes would do
 encrust slice broken.stl --repair=close-small-holes -o out   # only the missing faces
@@ -88,7 +89,7 @@ One page a topic; read the one the task names.
 | [Orientation and supports](cli/orient-and-supports.md) | `--orient`, supports by hand and by the engine, `--merge-supports` |
 | [Recipes and the autopilot](cli/recipes.md) | `--recipe`, the built-in recipes, Check's answers, `--prepare` |
 | [Plates](cli/plates.md) | several models, a plate file, a project, `--edits`, `--update-profiles` |
-| [Estimate, info, convert and diagnose](cli/estimate-info-convert.md) | `estimate`, `info`, `convert`, `diagnose` after a failed print |
+| [Estimate, info, convert and diagnose](cli/estimate-info-convert.md) | `estimate`, `info`, `thumbnail`, `convert`, `diagnose` after a failed print |
 | [Render](cli/render.md) | `render` |
 | [Export](cli/export.md) | `export`: the models as a `.3mf` or `.stl` for another program |
 | [Profiles, a config file, completions](cli/profiles.md) | `profiles`, the config file, shell completions, man pages |

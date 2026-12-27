@@ -33,9 +33,9 @@ fn main() -> Result<()> {
         return verified;
     }
 
-    // One optional argument, the model to open on startup. Everything else is done in the
-    // window; the `encrust` command line is the place for a real command line.
-    let initial_model = std::env::args_os().nth(1).map(PathBuf::from);
+    // The arguments are files to open and nothing else; the `encrust` command line is the place
+    // for a real command line.
+    let files: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
 
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -44,5 +44,5 @@ fn main() -> Result<()> {
         )
         .init();
 
-    encrust_app::run(initial_model.as_deref())
+    encrust_app::run(files)
 }

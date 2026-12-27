@@ -98,7 +98,7 @@ raw-window-handle.workspace = true
 
 # Asks the Microsoft Store whether it has a newer package for this copy; see docs/decisions/0292.
 [target.'cfg(windows)'.dependencies]
-windows.workspace = true
+windows = { workspace = true, features = ["Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true
@@ -139,6 +139,8 @@ license-file = "../../LICENSE"
 # Beside the binary in every installer: the terms of the libraries compiled into it (ADR 0214).
 resources = ["../../THIRD-PARTY-LICENSES.md"]
 category = "GraphicsAndDesign"
+# Finder's thumbnails and previews, put into a release's bundle before its disk image is made.
+before-each-package-command = "bash ../../assets/macos/embed-previews.sh"
 # The .icns is the squircled macOS grid (ADR 0135); Linux takes the PNG, Windows the .ico.
 icons = ["../../assets/icon/encrust.icns", "../../assets/icon/encrust-256.png", "../../assets/icon/encrust.ico"]
 binaries = [{ path = "encrust-gui", main = true }, { path = "encrust" }]
@@ -157,13 +159,53 @@ info-plist-path = "../../assets/macos/Info.plist"
 installer-icon = "../../assets/icon/encrust.ico"
 # Per user, so the window's own update can replace the binary without asking for elevation.
 installer-mode = "currentUser"
+# Explorer's thumbnails (ADR 0532). Explorer may hold the old library open, which can be moved
+# but not overwritten, and only within its own drive. `Sysnative` is the 64-bit `regsvr32` as this
+# 32-bit installer sees it. Uninstalling, the packager asks to close a running window after any
+# section of ours, so the thumbnails go once all else has: never when the user cancels there.
+preinstall-section = '''
+!macro MovePreviewsAway
+  System::Call "kernel32::GetTickCount()i.r0"
+  Rename "$INSTDIR\encrust_explorer.dll" "$TEMP\encrust_explorer-$0.old"
+  ; To another drive Windows copies a library in use, reports success and leaves it here.
+  IfFileExists "$INSTDIR\encrust_explorer.dll" 0 +2
+    Rename "$INSTDIR\encrust_explorer.dll" "$INSTDIR\encrust_explorer-$0.old"
+  Delete "$TEMP\encrust_explorer-*.old"
+  Delete "$INSTDIR\encrust_explorer-*.old"
+!macroend
+
+Section "-Previews"
+  SetOutPath $INSTDIR
+  !insertmacro MovePreviewsAway
+  SetOverwrite try
+  File "${MAINBINARYSRCPATH}\..\encrust_explorer.dll"
+  SetOverwrite on
+  ExecWait '"$WINDIR\Sysnative\regsvr32.exe" /s "$INSTDIR\encrust_explorer.dll"'
+SectionEnd
+
+Function un.onUninstSuccess
+  ExecWait '"$WINDIR\Sysnative\regsvr32.exe" /s /u "$INSTDIR\encrust_explorer.dll"'
+  !insertmacro MovePreviewsAway
+  RMDir "$INSTDIR"
+FunctionEnd
+'''
 
 [package.metadata.packager.deb]
+# The entry of the .deb and the .AppImage. The models and sliced files are named here and not in
+# `file-associations`, by which the Windows installer would take them for its own (ADR 0533).
+desktop-template = "../../assets/linux/encrust.desktop"
 depends = ["libgtk-3-0 | libgtk-3-0t64", "libxkbcommon0"]
 
 [package.metadata.packager.deb.files]
-# The project's MIME type; the shared-mime-info package's trigger rebuilds the database.
+# The MIME types; the shared-mime-info package's trigger rebuilds the database.
 "../../assets/linux/encrust.xml" = "/usr/share/mime/packages/encrust.xml"
+# What a file manager runs for the picture of a file of those types (ADR 0532).
+"../../assets/linux/encrust.thumbnailer" = "/usr/share/thumbnailers/encrust.thumbnailer"
+# What a software centre says of Encrust.
+"../../assets/linux/app.encrust.encrust.metainfo.xml" = "/usr/share/metainfo/app.encrust.encrust.metainfo.xml"
 # What the window's update runs as root, and what the system says as it asks (ADR 0531).
 "../../assets/linux/install-update" = "/usr/lib/encrust/install-update"
 "../../assets/linux/app.encrust.update.policy" = "/usr/share/polkit-1/actions/app.encrust.update.policy"
+
+[package.metadata.packager.appimage.files]
+"../../assets/linux/app.encrust.encrust.metainfo.xml" = "/usr/share/metainfo/app.encrust.encrust.metainfo.xml"

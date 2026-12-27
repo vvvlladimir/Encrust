@@ -118,7 +118,7 @@ impl AnycubicFlavour {
     ];
 
     /// What the extension is called where a user would see it named.
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Pwmx => ".pwmx",
             Self::Pwmo => ".pwmo",
@@ -144,8 +144,8 @@ impl AnycubicFlavour {
     }
 
     /// The extension without its dot.
-    pub fn extension(self) -> &'static str {
-        &self.label()[1..]
+    pub const fn extension(self) -> &'static str {
+        self.label().split_at(1).1
     }
 
     /// The flavour `extension` names, without the dot and in any case.

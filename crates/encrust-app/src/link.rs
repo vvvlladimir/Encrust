@@ -1,6 +1,7 @@
 //! The window as `encrust-mcp`'s viewport: each job stands on a plate of its own as the plate its
 //! check wrote, in place of its last, one undo each (ADR 0462, `window-link.md`).
 
+mod hand_over;
 mod line;
 mod listen;
 mod machine;
@@ -17,6 +18,8 @@ use crate::panels::Window;
 use crate::scene::{ObjectId, Scene};
 use crate::status::Status;
 
+pub use hand_over::{Handing, hand_over};
+
 use agent_link::{JOBS, Show, ShowReply};
 use line::Line;
 use listen::{Listening, default_file};
@@ -31,6 +34,8 @@ pub struct Link {
     jobs: PathBuf,
     /// Edits a server handed over, being applied one after another (ADR 0456).
     applying: Option<plate::Applying>,
+    /// Files other copies of the app were started with, each batch as it came.
+    opened: Vec<Vec<PathBuf>>,
 }
 
 /// What the server is told of edits handed over while others are still being applied.
@@ -81,7 +86,13 @@ impl Link {
             followed: Vec::new(),
             jobs,
             applying: None,
+            opened: Vec::new(),
         })
+    }
+
+    /// The files handed over since the last call.
+    pub fn take_opened(&mut self) -> Vec<Vec<PathBuf>> {
+        std::mem::take(&mut self.opened)
     }
 
     /// Answers what the server asked since the last frame and shows what is waiting. Called
@@ -113,6 +124,7 @@ impl Link {
                 };
                 let _ = reply.send(answer);
             }
+            Line::Open(files) => self.opened.push(files),
             _ if !follow => {
                 let _ = reply.send(refused(NOT_FOLLOWING).unwrap_or_default());
             }

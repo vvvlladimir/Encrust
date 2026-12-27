@@ -1,9 +1,71 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The project file's MIME type, installed by the .deb; see docs/decisions/0445. -->
+<!-- The MIME types of a project, the sliced files and the models, installed by the .deb; see
+     docs/decisions/0445, 0532 and 0533. -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
   <mime-type type="application/x-encrust">
     <comment>Encrust project</comment>
     <sub-class-of type="application/zip"/>
     <glob pattern="*.encrust"/>
+  </mime-type>
+  <mime-type type="application/x-encrust-sliced">
+    <comment>Sliced file for a resin printer</comment>
+    <!-- file-types: sliced -->
+    <glob pattern="*.goo"/>
+    <glob pattern="*.prz"/>
+    <glob pattern="*.ctb"/>
+    <glob pattern="*.cbddlp"/>
+    <glob pattern="*.photon"/>
+    <glob pattern="*.sl1"/>
+    <glob pattern="*.sl1s"/>
+    <glob pattern="*.crmaslice"/>
+    <glob pattern="*.cxdlp"/>
+    <glob pattern="*.cxdlpv4"/>
+    <glob pattern="*.svgx"/>
+    <glob pattern="*.cws"/>
+    <glob pattern="*.fdg"/>
+    <glob pattern="*.photons"/>
+    <glob pattern="*.phz"/>
+    <glob pattern="*.cxline"/>
+    <glob pattern="*.pws"/>
+    <glob pattern="*.pwsz"/>
+    <glob pattern="*.pm7"/>
+    <glob pattern="*.pm7m"/>
+    <glob pattern="*.pm4u"/>
+    <glob pattern="*.pp1m"/>
+    <glob pattern="*.pwmx"/>
+    <glob pattern="*.pwmo"/>
+    <glob pattern="*.pwms"/>
+    <glob pattern="*.pmsq"/>
+    <glob pattern="*.pw0"/>
+    <glob pattern="*.pwx"/>
+    <glob pattern="*.dlp"/>
+    <glob pattern="*.dl2p"/>
+    <glob pattern="*.pwma"/>
+    <glob pattern="*.pwmb"/>
+    <glob pattern="*.px6s"/>
+    <glob pattern="*.pmx2"/>
+    <glob pattern="*.pm3n"/>
+    <glob pattern="*.pm3"/>
+    <glob pattern="*.pm3m"/>
+    <glob pattern="*.pm3r"/>
+    <glob pattern="*.pm5"/>
+    <glob pattern="*.pm5s"/>
+    <glob pattern="*.m5sp"/>
+    <glob pattern="*.pm4n"/>
+    <!-- file-types: end -->
+  </mime-type>
+  <!-- The standard names, for a system whose own database is too old to have them. -->
+  <mime-type type="model/stl">
+    <comment>STL 3D model</comment>
+    <glob pattern="*.stl"/>
+  </mime-type>
+  <mime-type type="model/obj">
+    <comment>OBJ 3D model</comment>
+    <glob pattern="*.obj"/>
+  </mime-type>
+  <mime-type type="model/3mf">
+    <comment>3MF 3D model</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.3mf"/>
   </mime-type>
 </mime-info>

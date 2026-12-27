@@ -12,7 +12,7 @@ mod three_mf;
 pub use error::MeshIoError;
 pub use export::{ExportPart, MeshFormat, mesh_bytes, write_mesh, write_mesh_until};
 pub use loaded::{Loaded, Texture};
-pub use loader::{MeshLoader, ModelFile, ReadSeek, loader_for_extension};
+pub use loader::{MESH_EXTENSIONS, MeshLoader, ModelFile, ReadSeek, loader_for_extension};
 pub use obj::ObjLoader;
 pub use picture::{MAX_PICTURE_PX, Picture, decode_picture};
 pub use stl::StlLoader;

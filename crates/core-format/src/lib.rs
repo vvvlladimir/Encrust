@@ -32,7 +32,8 @@ pub use error::FormatError;
 pub use exposure::{ExposurePlan, ExposureRange};
 pub use job::PrintJob;
 pub use png::{
-    decode_colour, decode_grey, encode_colour, encode_colour_alpha, encode_grey, png_shape,
+    decode_colour, decode_cutout, decode_grey, encode_colour, encode_colour_alpha, encode_grey,
+    png_shape,
 };
 pub use preview::{
     MAX_PREVIEW_PX, preview_in_range, read_png_preview, read_raw_preview, thumbnail_of_pixels,

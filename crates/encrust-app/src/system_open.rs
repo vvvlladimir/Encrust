@@ -52,7 +52,7 @@ define_class!(
                 return;
             };
             HANDED.with_borrow_mut(|handed| {
-                handed.extend((paths(&files).into_iter()).map(|path| (Wanted::ModelOrProject, path)));
+                handed.push(Arrived::Together(paths(&files)));
             });
             WAKE.with_borrow(|wake| {
                 if let Some(ctx) = wake {
@@ -74,7 +74,7 @@ impl Listener {
 thread_local! {
     // The notification centre and the event manager hold their target weakly.
     static LISTENER: RefCell<Option<Retained<Listener>>> = const { RefCell::new(None) };
-    static HANDED: RefCell<Vec<(Wanted, PathBuf)>> = const { RefCell::new(Vec::new()) };
+    static HANDED: RefCell<Vec<Arrived>> = const { RefCell::new(Vec::new()) };
     static WAKE: RefCell<Option<egui::Context>> = const { RefCell::new(None) };
 }
 
@@ -109,16 +109,12 @@ pub fn context() -> Option<egui::Context> {
 
 /// Hands the window the file a dialog for `wanted` named.
 pub fn hand(wanted: Wanted, path: PathBuf) {
-    HANDED.with_borrow_mut(|handed| handed.push((wanted, path)));
+    HANDED.with_borrow_mut(|handed| handed.push(Arrived::File(wanted, Handed::Path(path))));
 }
 
 /// The files handed over since the last frame, each for what asked for it.
 pub fn taken() -> Vec<Arrived> {
-    HANDED
-        .take()
-        .into_iter()
-        .map(|(wanted, path)| Arrived::File(wanted, Handed::Path(path)))
-        .collect()
+    HANDED.take()
 }
 
 /// The paths in an event's list of files; one file may come as itself, not as a list of one.

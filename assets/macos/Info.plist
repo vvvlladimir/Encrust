@@ -29,6 +29,69 @@
 			</dict>
 		</dict>
 	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>app.encrust.sliced-file</string>
+			<key>UTTypeDescription</key>
+			<string>Sliced File for a Resin Printer</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<!-- file-types: sliced -->
+					<string>goo</string>
+					<string>prz</string>
+					<string>ctb</string>
+					<string>cbddlp</string>
+					<string>photon</string>
+					<string>sl1</string>
+					<string>sl1s</string>
+					<string>crmaslice</string>
+					<string>cxdlp</string>
+					<string>cxdlpv4</string>
+					<string>svgx</string>
+					<string>cws</string>
+					<string>fdg</string>
+					<string>photons</string>
+					<string>phz</string>
+					<string>cxline</string>
+					<string>pws</string>
+					<string>pwsz</string>
+					<string>pm7</string>
+					<string>pm7m</string>
+					<string>pm4u</string>
+					<string>pp1m</string>
+					<string>pwmx</string>
+					<string>pwmo</string>
+					<string>pwms</string>
+					<string>pmsq</string>
+					<string>pw0</string>
+					<string>pwx</string>
+					<string>dlp</string>
+					<string>dl2p</string>
+					<string>pwma</string>
+					<string>pwmb</string>
+					<string>px6s</string>
+					<string>pmx2</string>
+					<string>pm3n</string>
+					<string>pm3</string>
+					<string>pm3m</string>
+					<string>pm3r</string>
+					<string>pm5</string>
+					<string>pm5s</string>
+					<string>m5sp</string>
+					<string>pm4n</string>
+					<!-- file-types: end -->
+				</array>
+			</dict>
+		</dict>
+	</array>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -41,6 +104,77 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>app.encrust.project</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>3D Model</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<!-- file-types: models -->
+				<string>stl</string>
+				<string>obj</string>
+				<string>3mf</string>
+				<!-- file-types: end -->
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Sliced File for a Resin Printer</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>CFBundleTypeExtensions</key>
+			<array>
+				<!-- file-types: sliced -->
+				<string>goo</string>
+				<string>prz</string>
+				<string>ctb</string>
+				<string>cbddlp</string>
+				<string>photon</string>
+				<string>sl1</string>
+				<string>sl1s</string>
+				<string>crmaslice</string>
+				<string>cxdlp</string>
+				<string>cxdlpv4</string>
+				<string>svgx</string>
+				<string>cws</string>
+				<string>fdg</string>
+				<string>photons</string>
+				<string>phz</string>
+				<string>cxline</string>
+				<string>pws</string>
+				<string>pwsz</string>
+				<string>pm7</string>
+				<string>pm7m</string>
+				<string>pm4u</string>
+				<string>pp1m</string>
+				<string>pwmx</string>
+				<string>pwmo</string>
+				<string>pwms</string>
+				<string>pmsq</string>
+				<string>pw0</string>
+				<string>pwx</string>
+				<string>dlp</string>
+				<string>dl2p</string>
+				<string>pwma</string>
+				<string>pwmb</string>
+				<string>px6s</string>
+				<string>pmx2</string>
+				<string>pm3n</string>
+				<string>pm3</string>
+				<string>pm3m</string>
+				<string>pm3r</string>
+				<string>pm5</string>
+				<string>pm5s</string>
+				<string>m5sp</string>
+				<string>pm4n</string>
+				<!-- file-types: end -->
 			</array>
 		</dict>
 	</array>

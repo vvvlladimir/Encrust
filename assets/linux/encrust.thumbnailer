@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=encrust
+Exec=encrust --quiet thumbnail --size %s %i %o
+MimeType=application/x-encrust;application/x-encrust-sliced;

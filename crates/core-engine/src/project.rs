@@ -49,7 +49,7 @@ use serde::{Deserialize, Serialize};
 pub const EXTENSION: &str = "encrust";
 
 const MANIFEST: &str = "project.json";
-const PREVIEW: &str = "preview.png";
+pub(crate) const PREVIEW: &str = "preview.png";
 
 /// The axis a copy is flipped on, or a cut plane stands on, in the model's own frame:
 /// for a model standing as it was imported, the plate's axis of the same name.

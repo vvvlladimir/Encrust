@@ -40,8 +40,9 @@ Encrust is a free, open-source slicer for MSLA and SLA resin printers. It checks
 > **First launch needs one extra step.** The downloaded builds aren't code-signed yet, so the
 > system warns about them. The Microsoft Store copy is signed and needs nothing.
 > - **Windows:** on the blue warning, click *More info › Run anyway*.
-> - **macOS:** move Encrust to Applications, then run once in Terminal:
->   `xattr -dr com.apple.quarantine /Applications/Encrust.app`
+> - **macOS:** move Encrust to Applications and open it. When macOS blocks it, go to
+>   *System Settings › Privacy & Security*, scroll down and click *Open Anyway*. If the button is
+>   not there, run once in Terminal: `xattr -dr com.apple.quarantine /Applications/Encrust.app`
 
 
 Every file of every version: [releases](https://github.com/vvvlladimir/Encrust/releases).

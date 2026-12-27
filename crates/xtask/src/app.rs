@@ -42,10 +42,11 @@ pub fn run(args: &Args) -> Result<()> {
     std::fs::rename(&packaged, &bundle)
         .with_context(|| format!("cannot move {} aside", packaged.display()))?;
     rename(&bundle)?;
+    let previews = root.join("target").join(profile).join("encrust-quicklook");
     run_tool(
         &root,
-        "codesign",
-        &["--force", "--deep", "--sign", "-", path_arg(&bundle)?],
+        "assets/macos/embed-previews.sh",
+        &[path_arg(&bundle)?, path_arg(&previews)?],
     )?;
     println!("{}", bundle.display());
     if !args.no_open {
@@ -54,11 +55,15 @@ pub fn run(args: &Args) -> Result<()> {
     Ok(())
 }
 
-/// Both binaries the bundle carries, then the bundle around them. The packager builds
+/// The binaries the bundle carries, then the bundle around them. The packager builds
 /// nothing itself; the release workflow builds first too.
 fn build(root: &Path, release: bool) -> Result<()> {
     let profile: &[&str] = if release { &["--release"] } else { &[] };
-    for (package, binary) in [("encrust-app", "encrust-gui"), ("encrust-cli", "encrust")] {
+    for (package, binary) in [
+        ("encrust-app", "encrust-gui"),
+        ("encrust-cli", "encrust"),
+        ("encrust-quicklook", "encrust-quicklook"),
+    ] {
         let mut build = vec!["build", "-p", package, "--bin", binary];
         build.extend(profile);
         crate::build_id::cargo_build(root, &build)?;

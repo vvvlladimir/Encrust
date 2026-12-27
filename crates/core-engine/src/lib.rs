@@ -8,7 +8,9 @@ mod drains;
 mod drift;
 mod error;
 mod export;
+mod file_cutout;
 mod file_name;
+mod file_picture;
 mod firm;
 #[cfg(test)]
 mod fixtures;
@@ -39,7 +41,11 @@ pub use drains::{
 pub use drift::drift_of;
 pub use error::EngineError;
 pub use export::{ExportedModel, export_models};
+pub use file_cutout::{Cutout, file_cutout};
 pub use file_name::{DEFAULT_TEMPLATE, NameFields, file_stem, unknown_tags};
+pub use file_picture::{
+    FilePictureError, file_picture, is_project, picture_extensions, picture_of,
+};
 pub use firm::{Firmed, Held, firm_up, held_by};
 pub use held::{
     CupVent, Hanging, Unvented, cup_vents, held_by_shape, island_floors, island_holds, lever_holds,

@@ -1,0 +1,28 @@
+[package]
+name = "encrust-quicklook"
+description = "Finder's thumbnails and Quick Look previews of projects and sliced files."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+# Nothing but macOS has anything to compile here; see docs/decisions/0532.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2.workspace = true
+core-engine.workspace = true
+core-format.workspace = true
+objc2.workspace = true
+objc2-core-foundation.workspace = true
+objc2-core-graphics.workspace = true
+objc2-foundation = { workspace = true, features = ["NSBundle", "NSData", "NSError"] }
+objc2-quick-look-thumbnailing.workspace = true
+objc2-quick-look-ui.workspace = true
+objc2-uniform-type-identifiers.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
