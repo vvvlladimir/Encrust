@@ -32,7 +32,9 @@ class named there:
   on the app would drop it.
 - Types match by exact id, not by conformance: both lists name `app.encrust.project` and
   `app.encrust.sliced-file`.
-- The system learns of the extensions when the app is first opened.
+- The system learns of the extensions when the app is first opened. While the app
+  carries a quarantine the user has not approved, a thumbnail is refused; with the quarantine
+  approved or removed, it is drawn.
 
 `cargo xtask app` builds a bundle with both. To try them without Finder's cache in the way, open
 the bundle once, then `qlmanage -t -s 512 -o <folder> <file>` or `qlmanage -p <file>`;
@@ -48,7 +50,8 @@ and hands over a stream whose `Stat` tells the file's name.
 class, and for each extension the `ShellEx` key of thumbnail handlers. An extension with a handler
 already, under this user's classes or `HKLM\Software\Classes`, is left alone: the user's own key
 would hide the one for every user. Uninstalling removes only
-the keys that still name this class.
+the keys that still name this class. It does so last, from `un.onUninstSuccess`: the packager's own
+section may ask to close a running window, and a cancel there keeps everything.
 
 A process run as administrator ignores classes registered for one user, so it gets no pictures and
 says the class is not registered. Explorer runs with the user's ordinary rights.
@@ -61,7 +64,15 @@ The same call offers the window under *Open with* (`associations.rs`, ADR 0533):
 `Encrust.Model` and `Encrust.Sliced`, each named in its extensions' `OpenWithProgids`, and
 `Applications\encrust-gui.exe` with the types it takes. No extension's default is written.
 
+The Store package registers the class by its manifest instead: a `com:SurrogateServer` with the
+library, and a `desktop2:ThumbnailHandler` in the types of projects and of sliced files. Windows
+adds and removes both with the package.
+
 ## Linux
 
 The `.deb` installs `encrust.thumbnailer`, which runs `encrust thumbnail --size %s %i %o` for the
 two MIME types of `encrust.xml`. An AppImage and the archive register nothing with the system.
+
+`app.encrust.encrust.metainfo.xml` is what a software centre shows of the `.deb`. Its `launchable`
+is the packager's `encrust-gui.desktop`, so `release.yml` pins the packager's version; release-please
+writes the release's version and date. `appstreamcli validate` checks it.

@@ -26,6 +26,8 @@ system's part is a thin shell over the two, and so is `encrust thumbnail`.
 - **Windows:** `encrust-explorer`, a library with a thumbnail handler. The installer places it and
   has it register itself in the user's own part of the registry. A type another program already
   draws, for this user or for every user, stays with that program.
+- **Microsoft Store:** the same library, named in the package's manifest as a COM server and as the
+  thumbnail handler of its two types. The package registers nothing itself.
 - **Linux:** the `.deb` installs a thumbnailer entry that runs `encrust thumbnail`, and a MIME
   type for the sliced files.
 
@@ -34,14 +36,13 @@ system's part is a thin shell over the two, and so is `encrust thumbnail`.
 
 ## Consequences
 
-A new container is shown everywhere once its extension is in `SLICED_EXTENSIONS`, the MIME file
-and the `Info.plist`; a test holds the three together. An update brings the previews along, as
-it replaces the whole bundle or runs the installer (ADR 0530, 0531).
+A new container is shown everywhere once `cargo xtask file-types` has run (ADR 0533). An
+update brings the previews along, as it replaces the whole bundle or runs the installer (ADR 0530, 0531).
 
 Another app that claims an extension on macOS gives its files a type our extensions are not asked
-about. A `.dmg` user opens Encrust once before Finder knows the extensions. Reopen this if macOS
-stops loading ad-hoc signed extensions, or for a Store package, which has its own way to
-declare a handler and has none now.
+about. A `.dmg` user opens Encrust once before Finder knows the extensions, and macOS draws no
+thumbnail by them while the download is quarantined and not approved. Reopen this if macOS stops loading ad-hoc
+signed extensions.
 
 ## Alternatives considered
 

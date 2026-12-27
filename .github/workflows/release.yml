@@ -231,7 +231,8 @@ jobs:
       - uses: taiki-e/install-action@v2
         if: matrix.installers
         with:
-          tool: cargo-packager
+          # The desktop entry's name comes of it, and `app.encrust.encrust.metainfo.xml` names that entry.
+          tool: cargo-packager@0.11.8
 
       # cargo packager saves AppRun at 0764 and the latest appimagetool refuses an AppRun others
       # cannot run; one already in its cache is kept, so it is put there at 0755 first.
@@ -309,7 +310,7 @@ jobs:
         run: |
           mkdir store
           cp "target/$TARGET/release/encrust-gui.exe" "target/$TARGET/release/encrust.exe" \
-            LICENSE THIRD-PARTY-LICENSES.md store/
+            "target/$TARGET/release/encrust_explorer.dll" LICENSE THIRD-PARTY-LICENSES.md store/
       - if: matrix.store
         uses: actions/upload-artifact@v7
         with:

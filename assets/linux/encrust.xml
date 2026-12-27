@@ -9,6 +9,7 @@
   </mime-type>
   <mime-type type="application/x-encrust-sliced">
     <comment>Sliced file for a resin printer</comment>
+    <!-- file-types: sliced -->
     <glob pattern="*.goo"/>
     <glob pattern="*.prz"/>
     <glob pattern="*.ctb"/>
@@ -51,6 +52,7 @@
     <glob pattern="*.pm5s"/>
     <glob pattern="*.m5sp"/>
     <glob pattern="*.pm4n"/>
+    <!-- file-types: end -->
   </mime-type>
   <!-- The standard names, for a system whose own database is too old to have them. -->
   <mime-type type="model/stl">

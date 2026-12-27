@@ -89,6 +89,6 @@ fn is_ours(extension: &str) -> bool {
     let mut known = crate::files::MESHES
         .iter()
         .chain(&crate::files::PROJECTS)
-        .chain(&crate::sliced::EXTENSIONS);
+        .chain(&core_pipeline::SLICED_EXTENSIONS);
     extension == "toml" || known.any(|known| *known == extension)
 }

@@ -7148,6 +7148,8 @@ dependencies = [
  "anyhow",
  "clap",
  "clap_mangen",
+ "core-engine",
+ "core-mesh-io",
  "encrust-cli",
  "toml",
  "workspace-hack",

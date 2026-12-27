@@ -3,6 +3,7 @@
 mod app;
 mod arch;
 mod build_id;
+mod file_types;
 mod hygiene;
 mod i18n;
 mod licenses;
@@ -39,6 +40,8 @@ enum Command {
     App(app::Args),
     /// Packs the MCP server and the command line into a `.mcpb` bundle a chat app installs.
     Mcpb(mcpb::Args),
+    /// Writes the extensions the window opens into the files that tell each system of them.
+    FileTypes(file_types::Args),
     /// Lists, as Fluent to paste and translate, the window's messages a language lacks.
     I18n(i18n::Args),
 }
@@ -52,6 +55,7 @@ fn main() -> Result<()> {
         Command::Links(args) => links::run(&args),
         Command::Licenses(args) => licenses::run(&args),
         Command::App(args) => app::run(&args),
+        Command::FileTypes(args) => file_types::run(&args),
         Command::I18n(args) => i18n::run(&args),
         Command::Mcpb(args) => mcpb::run(&args),
     }

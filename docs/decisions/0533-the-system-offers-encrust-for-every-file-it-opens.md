@@ -15,7 +15,8 @@ was read. macOS sends files to the running copy.
 ## Decision
 
 Every installed copy offers itself for `.stl`, `.obj`, `.3mf` and the sliced extensions of
-`picture_extensions`, and is the default of none of them. A test holds the lists together.
+`picture_extensions`, and is the default of none of them. `cargo xtask file-types`
+writes the lists into the systems' files from the code's own, and a test fails on one out of date.
 
 - **macOS:** two more `CFBundleDocumentTypes` of rank `Alternate`, by extension: a file may bear a
   type another app declared for it, and an extension matches it all the same.
@@ -33,7 +34,7 @@ waits until none has come for 300 ms and takes them as one. This replaces the se
 
 ## Consequences
 
-A new sliced format is added to the lists of four files, and the test names the one forgotten.
+A new sliced format is one entry in its reader's table and a run of `cargo xtask file-types`.
 `encrust-explorer` depends on `core-mesh-io` for the models' extensions.
 
 The last window opened of those still open takes the files, and one project replaces another in it once unsaved work

@@ -44,6 +44,7 @@
 			<dict>
 				<key>public.filename-extension</key>
 				<array>
+					<!-- file-types: sliced -->
 					<string>goo</string>
 					<string>prz</string>
 					<string>ctb</string>
@@ -86,6 +87,7 @@
 					<string>pm5s</string>
 					<string>m5sp</string>
 					<string>pm4n</string>
+					<!-- file-types: end -->
 				</array>
 			</dict>
 		</dict>
@@ -113,9 +115,11 @@
 			<string>Alternate</string>
 			<key>CFBundleTypeExtensions</key>
 			<array>
+				<!-- file-types: models -->
 				<string>stl</string>
 				<string>obj</string>
 				<string>3mf</string>
+				<!-- file-types: end -->
 			</array>
 		</dict>
 		<dict>
@@ -127,6 +131,7 @@
 			<string>Alternate</string>
 			<key>CFBundleTypeExtensions</key>
 			<array>
+				<!-- file-types: sliced -->
 				<string>goo</string>
 				<string>prz</string>
 				<string>ctb</string>
@@ -169,6 +174,7 @@
 				<string>pm5s</string>
 				<string>m5sp</string>
 				<string>pm4n</string>
+				<!-- file-types: end -->
 			</array>
 		</dict>
 	</array>

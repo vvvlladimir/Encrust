@@ -94,8 +94,8 @@ const RESIN_FILES: [&str; 1 + printer_profiles::ForeignResin::EXTENSIONS.len()] 
     joined(["toml"], printer_profiles::ForeignResin::EXTENSIONS);
 
 /// What a resin is taken from: its own file, or any sliced file a reader claims.
-const RESIN_SOURCES: [&str; RESIN_FILES.len() + crate::sliced::EXTENSIONS.len()] =
-    joined(RESIN_FILES, crate::sliced::EXTENSIONS);
+const RESIN_SOURCES: [&str; RESIN_FILES.len() + core_pipeline::SLICED_EXTENSIONS.len()] =
+    joined(RESIN_FILES, core_pipeline::SLICED_EXTENSIONS);
 
 /// What a dialog is asking for, which is also where its answer goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -123,12 +123,12 @@ impl Wanted {
             Self::Model => vec![
                 (tr!("filter-model"), &MODELS),
                 (tr!("filter-mesh"), &MESHES),
-                (tr!("filter-sliced"), &crate::sliced::EXTENSIONS),
+                (tr!("filter-sliced"), &core_pipeline::SLICED_EXTENSIONS),
             ],
             Self::ModelOrProject => vec![
                 (tr!("filter-model-or-project"), &OPENABLE),
                 (tr!("filter-mesh"), &MESHES),
-                (tr!("filter-sliced"), &crate::sliced::EXTENSIONS),
+                (tr!("filter-sliced"), &core_pipeline::SLICED_EXTENSIONS),
                 (tr!("filter-project"), &PROJECTS),
             ],
             Self::Project => vec![(tr!("filter-project"), &PROJECTS)],
@@ -218,8 +218,8 @@ pub const PICTURES: [&str; 5] = ["png", "jpg", "jpeg", "bmp", "tga"];
 pub const PROJECTS: [&str; 1] = [core_engine::project::EXTENSION];
 
 /// What a model is read from: a mesh, or a sliced file built back into one (ADR 0294).
-pub const MODELS: [&str; MESHES.len() + crate::sliced::EXTENSIONS.len()] =
-    joined(MESHES, crate::sliced::EXTENSIONS);
+pub const MODELS: [&str; MESHES.len() + core_pipeline::SLICED_EXTENSIONS.len()] =
+    joined(MESHES, core_pipeline::SLICED_EXTENSIONS);
 
 /// What the plate can be filled from in one dialog: a model or a project.
 pub const OPENABLE: [&str; MODELS.len() + PROJECTS.len()] = joined(MODELS, PROJECTS);
@@ -460,7 +460,7 @@ mod tests {
 
     #[test]
     fn every_container_a_reader_claims_opens_as_a_model() {
-        for extension in crate::sliced::EXTENSIONS {
+        for extension in core_pipeline::SLICED_EXTENSIONS {
             let name = format!("plate.{extension}");
             assert!(Wanted::Model.takes(Path::new(&name)), "{name}");
             assert!(
@@ -472,7 +472,7 @@ mod tests {
 
     #[test]
     fn every_container_a_reader_claims_gives_its_resin() {
-        for extension in crate::sliced::EXTENSIONS {
+        for extension in core_pipeline::SLICED_EXTENSIONS {
             let name = format!("resin.{extension}");
             assert!(Wanted::ResinProfile.takes(Path::new(&name)), "{name}");
         }

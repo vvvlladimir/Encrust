@@ -107,7 +107,7 @@ that bind it are in `.claude/rules/architecture.md`.
 | `encrust-quicklook`, `encrust-explorer` | What Finder and Explorer load to show a file by its picture (ADR 0532): the executable of the two extensions in `Encrust.app`, and the library the Windows installer registers; each empty on every other system |
 | `agent-link` | What `encrust-mcp`, or a second copy of the app, and the window say to each other and where they keep it (ADR 0455, 0533): the link's lines and answers (`Show`, `PlateLine`, `OpenFiles`, `ApplyReply`, …), `WindowFile`, `AgentFile`, and the jobs' folders under `cache_dir` |
 | `web-engine` | The browser's front end without a window (ADR 0177): `slice_project`, the bytes of a project into the bytes of a sliced file with no file system, thread or clock, and the `wasm-bindgen` exports of it; `www/` the page, its worker and the Node measurement |
-| `xtask` | `xtask` binary: `web`, the browser build; `man`, the command line's man pages from its own clap definition (ADR 0183); `arch`, the dependency graph below against every crate's manifest; `mcpb`, the chat-app extension for a target (ADR 0455); `hygiene` and `links`, the size limits of code and docs and the Markdown's links (ADR 0466) |
+| `xtask` | `xtask` binary: `web`, the browser build; `file-types`, the extensions each system is told of (ADR 0533); `man`, the command line's man pages from its own clap definition (ADR 0183); `arch`, the dependency graph below against every crate's manifest; `mcpb`, the chat-app extension for a target (ADR 0455); `hygiene` and `links`, the size limits of code and docs and the Markdown's links (ADR 0466) |
 | `encrust-ui` | What the window is drawn with, knowing nothing of what it shows (ADR 0509): `ui`, the design tokens, fonts, icons and widgets; `i18n`, its catalogues and `tr!` (ADR 0300); `Status`, the notice over the stage; `interface_scale` |
 | `encrust-app` | `encrust-gui` binary, the egui/wgpu window: `Scene`, `BuildPlate`, `OrbitCamera`, picking, gizmo, `History`, the tools and their jobs, `prepare` running a recipe, `link` taking what `encrust-mcp` hands over (ADR 0456, 0462), `Settings`, `prefs`, `project` — the `Scene` ↔ `Manifest` conversion — `updates`, `report`, `files` and, in a browser, `web` (ADR 0181). Its screens: `docs/design/ui-screens.md` |
 
@@ -135,7 +135,7 @@ encrust-cli ──> core-engine, core-document, core-edit, core-analysis, core-f
                printer-link, net-sdcp, net-prusalink, rayon, clap, clap_complete, serde, serde_json,
                toml, indicatif, ctrlc, jiff, sha2
 web-engine ──> core-engine, core-pipeline, wasm-bindgen
-xtask ──> encrust-cli, toml, clap, clap_mangen, zip
+xtask ──> encrust-cli, core-engine, core-mesh-io, toml, clap, clap_mangen, zip
 encrust-mcp ──> agent-link, core-edit, rmcp, tokio, base64, serde, serde_json, toml;
                it runs `encrust` as a child (ADR 0455, 0456)
 agent-link ──> core-edit, directories, serde, serde_json
