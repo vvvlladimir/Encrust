@@ -251,6 +251,31 @@ fn a_model_on_a_raft_joined_to_one_on_the_plate_stays_on_the_plate() {
 }
 
 #[test]
+fn a_model_on_a_raft_joined_to_a_lower_one_off_it_stays_where_it_is() {
+    let mut document = lifted_cube_over_a_raft();
+    let copy = Edit::Duplicate {
+        object: CUBE,
+        offset_mm: Vec3::new(5.0, 0.0, -1.0),
+    };
+    apply(&mut document, &copy, Cancel::never()).expect("a cube is copied");
+    apply(&mut document, &supports(), Cancel::never()).expect("a lifted cube is supported");
+    let union = Edit::Combine {
+        objects: document.ids(),
+        op: Op::Union,
+        toward: None,
+    };
+
+    apply(&mut document, &union, Cancel::never()).expect("two cubes join");
+
+    for lowest in lowest_of_all_mm(&document) {
+        assert!(
+            (lowest - 4.0).abs() < 1e-4,
+            "the copy, on no raft, stood lowest at 4 mm, so the joined body does, got {lowest}"
+        );
+    }
+}
+
+#[test]
 fn supports_grown_anew_with_no_raft_land_on_the_plate_not_under_it() {
     let mut document = lifted_cube_over_a_raft();
     apply(&mut document, &supports(), Cancel::never()).expect("a lifted cube is supported");

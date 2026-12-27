@@ -1,6 +1,6 @@
 use core_engine::project::PieceRole;
 use core_geometry::{
-    MendMethod, MendSettings, Mesh, MeshDiagnostics, Quat, Transform, Vec3, center_of_mass,
+    MendMethod, MendSettings, Mesh, MeshDiagnostics, Quat, Scalar, Transform, Vec3, center_of_mass,
     diagnose, drop_to_plate, mend, transform_mesh,
 };
 
@@ -77,6 +77,18 @@ impl Piece {
             transform.translation += drop_to_plate(&bounds);
         }
         self.transform = transform;
+        self
+    }
+
+    /// Let down by the `raft_lift_mm` its model stood up for, having no supports, but never
+    /// under the plate: one laid flat or joined to another may stand lower already.
+    #[must_use]
+    pub fn off_raft(mut self, raft_lift_mm: Scalar) -> Self {
+        if raft_lift_mm > 0.0
+            && let Some(bounds) = transform_mesh(&self.mesh, self.transform).aabb()
+        {
+            self.transform.translation.z -= raft_lift_mm.min(bounds.mins.z.max(0.0));
+        }
         self
     }
 }

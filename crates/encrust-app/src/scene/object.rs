@@ -131,6 +131,7 @@ pub struct Taken {
     pub plate: u32,
     pub(super) mesh: Arc<Mesh>,
     pub(super) transform: Transform,
+    raft_lift_mm: f32,
 }
 
 impl Taken {
@@ -141,7 +142,13 @@ impl Taken {
             plate: object.plate,
             mesh: Arc::clone(&object.mesh),
             transform: object.transform,
+            raft_lift_mm: object.supports.raft_lift_mm(),
         }
+    }
+
+    /// How much of its height was its raft's lift, mm, which nothing made of it keeps.
+    pub fn raft_lift_mm(&self) -> f32 {
+        self.raft_lift_mm
     }
 
     /// Whether the model is still on the plate as it was taken. A new project reuses ids,

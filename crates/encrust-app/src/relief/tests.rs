@@ -326,6 +326,28 @@ fn a_hollow_model_keeps_its_cavity_and_blockers_through_a_press() {
 }
 
 #[test]
+fn a_model_pressed_on_a_raft_comes_down_by_its_thickness() {
+    let mut scene = scene_with_a_tetrahedron();
+    let object = &mut scene.objects_mut()[0];
+    object.transform.translation.z = 7.0;
+    object.supports.set_raft_lift_mm(2.0);
+    let mut status = Status::default();
+    let mut tool = flat_picture_tool();
+
+    tool.start(&scene)
+        .expect("the picture presses into the tetrahedron");
+    while tool.poll(&mut scene, &mut status) {
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+
+    let stands_mm = scene.objects()[0].transform.translation.z;
+    assert!(
+        (stands_mm - 5.0).abs() < 1e-4,
+        "its supports gone, 7 mm less the 2 mm raft is 5, got {stands_mm}: {status:?}"
+    );
+}
+
+#[test]
 fn a_press_onto_a_model_hollowed_meanwhile_is_dropped() {
     let mut scene = scene_with_a_tetrahedron();
     let mut status = Status::default();

@@ -221,11 +221,13 @@ operation.
 
 **Lift.** `z_lift_mm` is how far the lowest point of a part stands off the plate, applied by
 `core_geometry::lift_over_plate`; lifting twice is a no-op. A raft stands the part up by its own
-thickness on top of that, so the slab is never printed into it (ADR 0238): the window and the document
-every other front end edits do it without being asked — every supported model rises by the raft's
-thickness when the raft is switched on and comes back down when it or the supports go, and what it
-rose by is kept beside its supports and in the project. The document settles every object so
-after each edit (`core_document`'s `settle_on_raft`), a supports edit growing its trees there. The window applies the lift per model from **Lift off the
+thickness on top of that, so the slab is never printed into it (ADR 0238): the window and the
+document every other front end edits do it without being asked — every supported model rises by the
+raft's thickness when the raft is switched on and comes back down when it or the supports go, and
+what it rose by is kept beside its supports and in the project. The document settles every object so
+after each edit (`core_document`'s `settle_on_raft`), a supports edit growing its trees there. What
+an edit makes of a model has no supports and comes down by the same step, never under the plate
+(`Piece::off_raft`), in the window too. The window applies the lift per model from **Lift off the
 plate**, in Position and in Supports alike, or as auto-orient stands a pose on supports, and the
 command line applies it inside `stand_under`, before it cuts the model, leaving a part that already
 stands that high where it is. Whether the lowest contact of a lifted part can stand at all is

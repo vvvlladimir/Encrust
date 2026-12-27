@@ -7,7 +7,7 @@ use core_engine::project::{
     ObjectSupportState, PlugsLaid, Project, Summary, SupportState, assign_ids,
 };
 use core_engine::{Model, object_model, plate_models};
-use core_geometry::{Mesh, Orientation, Region, Scalar, Transform, diagnose, transform_mesh};
+use core_geometry::{Mesh, Orientation, Region, Scalar, Transform, diagnose};
 
 use core_supports::{SupportPoint, SupportTree};
 use core_volume::{Blocker, Channel, DrainHole};
@@ -144,9 +144,20 @@ impl Document {
         self.project.manifest.active_plate
     }
 
-    /// Puts `pieces` where object `id` stood, on its plate, each a new object named after
-    /// it. Answers their ids; nothing changes when `id` is not on the plate.
+    /// Puts `pieces` where object `id` stood, on its plate and off its raft, each a new object
+    /// named after it. Answers their ids; nothing changes when `id` is not on the plate.
     pub(crate) fn replace(&mut self, id: ObjectId, pieces: Vec<Piece>) -> Vec<(ObjectId, Role)> {
+        let raft_mm = (self.object(id)).map_or(0.0, |(state, _)| state.supports.raft_lift_mm);
+        let pieces = pieces.into_iter().map(|piece| piece.off_raft(raft_mm));
+        self.put_in_place(id, pieces.collect())
+    }
+
+    /// [`Self::replace`], each piece standing where its own transform says.
+    pub(crate) fn put_in_place(
+        &mut self,
+        id: ObjectId,
+        pieces: Vec<Piece>,
+    ) -> Vec<(ObjectId, Role)> {
         let Some(index) = self.index_of(id) else {
             return Vec::new();
         };
@@ -398,8 +409,7 @@ impl Document {
 }
 
 /// A piece made from `old` as an object of its own: on its plate, named after it a step on,
-/// with no supports, cavity or settings of its own, so off the raft `old` stood up for, but
-/// never under the plate: a piece laid flat or joined to another may stand lower already.
+/// with no supports, cavity or settings of its own.
 fn new_object(id: ObjectId, old: &ObjectState, piece: &Piece) -> ObjectState {
     let summary = Summary {
         vertices_merged: 0,
@@ -412,12 +422,7 @@ fn new_object(id: ObjectId, old: &ObjectState, piece: &Piece) -> ObjectState {
         },
         diagnostics: piece.diagnostics.clone(),
     };
-    let mut transform = piece.transform;
-    let lowest_mm = transform_mesh(&piece.mesh, transform)
-        .aabb()
-        .map_or(0.0, |bounds| bounds.mins.z);
-    transform.translation.z -= old.supports.raft_lift_mm.min(lowest_mm.max(0.0));
-    let mut state = bare_object(id, old.name.clone(), old.plate, transform, summary);
+    let mut state = bare_object(id, old.name.clone(), old.plate, piece.transform, summary);
     state.roles = old.roles.iter().copied().chain(piece.role.step()).collect();
     state
 }
