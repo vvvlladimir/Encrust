@@ -1,19 +1,17 @@
-//! The card a file's picture stands on as its icon, in the window's own colours; a project's
-//! has the logo in the corner too.
+//! The card a file's picture stands on as its icon, in the window's own colours, and
+//! the logo in the corner of a project's icon and preview.
 
 use core_engine::Cutout;
 use objc2_core_foundation::{CFData, CFRetained, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::{
     CGBitmapInfo, CGColor, CGColorRenderingIntent, CGColorSpace, CGContext, CGDataProvider,
-    CGImage, CGImageAlphaInfo, CGInterpolationQuality, CGPath, kCGColorSpaceSRGB,
+    CGImage, CGImageAlphaInfo, CGInterpolationQuality, kCGColorSpaceSRGB,
 };
 
 use crate::picture::fitted;
 
 /// The card is drawn on a square of this side, whatever the icon's own size.
 const SIDE: f64 = 512.0;
-const RADIUS: f64 = 92.0;
-const EDGE: f64 = 3.0;
 /// Empty space around the picture, less where every pixel counts.
 const MARGIN: f64 = 44.0;
 const SMALL_MARGIN: f64 = 24.0;
@@ -26,6 +24,10 @@ const SMALL_LOGO: CGRect = square_at(306.0, 14.0, 192.0);
 const TINY_LOGO: CGRect = square_at(236.0, 8.0, 268.0);
 const LONE_LOGO: CGRect = square_at(116.0, 116.0, 280.0);
 
+/// The logo of a preview and the space beside it, as shares of the preview's shorter side.
+const PREVIEW_LOGO: f64 = 0.16;
+const PREVIEW_MARGIN: f64 = 0.04;
+
 /// The logo's own background, red, green and blue; `mark.svg` rims the logo with the same.
 const GROUND: [f64; 3] = [21.0 / 255.0, 22.0 / 255.0, 24.0 / 255.0];
 
@@ -36,7 +38,8 @@ pub struct Card {
     pub is_project: bool,
 }
 
-/// Draws `card` over the whole of `context`, a square.
+/// Draws `card` over the whole of `context`, a square. Its corners stay filled: Finder rounds
+/// and frames a thumbnail itself, and shows white through clear corners.
 pub fn draw(context: &CGContext, card: &Card) {
     let c = Some(context);
     // The context is in pixels on a dense screen, whatever the size asked in points.
@@ -45,9 +48,6 @@ pub fn draw(context: &CGContext, card: &Card) {
     CGContext::translate_ctm(c, whole.origin.x, whole.origin.y);
     CGContext::scale_ctm(c, side_px / SIDE, side_px / SIDE);
     CGContext::set_interpolation_quality(c, CGInterpolationQuality::High);
-    CGContext::save_g_state(c);
-    add_outline(context);
-    CGContext::clip(c);
     let margin = if side_px < SMALL_PX {
         SMALL_MARGIN
     } else {
@@ -72,11 +72,22 @@ pub fn draw(context: &CGContext, card: &Card) {
         };
         place(context, &logo, room);
     }
-    CGContext::restore_g_state(c);
-    add_outline(context);
-    CGContext::set_rgb_stroke_color(c, 1.0, 1.0, 1.0, 0.2);
-    CGContext::set_line_width(c, EDGE);
-    CGContext::stroke_path(c);
+}
+
+/// Draws a project's `picture` over the whole of `context`, the logo in its lower right corner.
+pub fn draw_preview(context: &CGContext, picture: &CGImage) {
+    let whole = CGContext::clip_bounding_box(Some(context));
+    CGContext::set_interpolation_quality(Some(context), CGInterpolationQuality::High);
+    place(context, picture, whole);
+    let Some(logo) = logo() else { return };
+    let shorter = whole.size.width.min(whole.size.height);
+    let (side, margin) = (shorter * PREVIEW_LOGO, shorter * PREVIEW_MARGIN);
+    let left = whole.origin.x + whole.size.width - margin - side;
+    place(
+        context,
+        &logo,
+        square_at(left, whole.origin.y + margin, side),
+    );
 }
 
 /// A cutout as an image to draw.
@@ -103,8 +114,12 @@ pub fn image(cutout: &Cutout) -> Option<CFRetained<CGImage>> {
 }
 
 fn logo() -> Option<CFRetained<CGImage>> {
-    let png = CFData::from_static_bytes(include_bytes!("../../../assets/macos/previews/mark.png"));
-    let provider = CGDataProvider::with_cf_data(Some(&png))?;
+    decoded(include_bytes!("../../../assets/macos/previews/mark.png"))
+}
+
+/// A PNG as an image to draw.
+pub fn decoded(png: &[u8]) -> Option<CFRetained<CGImage>> {
+    let provider = CGDataProvider::with_cf_data(Some(&CFData::from_bytes(png)))?;
     // SAFETY: a null `decode` array leaves the pixel values as they are.
     unsafe {
         CGImage::with_png_data_provider(
@@ -125,14 +140,6 @@ fn place(context: &CGContext, image: &CGImage, room: CGRect) {
         room.origin.y + (room.size.height - size.height) / 2.0,
     );
     CGContext::draw_image(Some(context), CGRect::new(origin, size), Some(image));
-}
-
-fn add_outline(context: &CGContext) {
-    let inset = EDGE / 2.0;
-    let edge = square_at(inset, inset, SIDE - EDGE);
-    // SAFETY: a null transform is none, and the corners are smaller than half the side.
-    let path = unsafe { CGPath::with_rounded_rect(edge, RADIUS, RADIUS, std::ptr::null()) };
-    CGContext::add_path(Some(context), Some(&path));
 }
 
 fn fill(context: &CGContext) {

@@ -17,12 +17,16 @@ class named there:
 | Bundle | Point | Class | Answers |
 |---|---|---|---|
 | `EncrustThumbnail.appex` | `com.apple.quicklook.thumbnail` | `EncrustThumbnailProvider` | a block that draws the card |
-| `EncrustPreview.appex` | `com.apple.quicklook.preview` | `EncrustPreviewProvider` | the picture as a PNG |
+| `EncrustPreview.appex` | `com.apple.quicklook.preview` | `EncrustPreviewProvider` | the picture as a PNG; a project's drawn with the logo |
 
 - An icon is a card (`card.rs`) with the picture cropped to its models, which
   `core_engine::file_cutout` answers. The card is the window's near black; a project's model has
   the resin's colour and the logo in the corner, rimmed with the card's colour to keep it apart
   and larger on a small icon. A project saved without a picture shows the logo alone.
+- The card fills its square to the corners. Finder rounds and frames a thumbnail itself, and a card
+  with clear rounded corners of its own would show Finder's white through them.
+- The preview of a project has the logo in its lower right corner, drawn at 960 points or more
+  because the picture alone, 480 pixels wide, would blur it.
 - A project's picture is transparent around the models. A sliced file's has a dark background
   baked in, so its darkest pixels are made transparent; a light background would stay.
 - The drawing context is in pixels on a dense screen while the size asked for is in points, so

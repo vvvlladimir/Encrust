@@ -91,7 +91,7 @@ body (they are separate bodies that touch); keep in an STL which triangles were 
 - A project and a sliced file show the picture of their plate as their icon in Finder on a Mac,
   in Explorer on Windows and in a Linux file manager that uses thumbnailers. On a Mac it stands
   on a dark card, with the Encrust logo in the corner for a project.
-- On a Mac the space bar opens the picture large.
+- On a Mac the space bar opens the picture large, a project's with the logo in the corner too.
 - It comes with the `.dmg`, the Windows installer, the Microsoft Store copy and the `.deb`. On a Mac, open Encrust once
   first; it needs macOS 12 or later.
 - *Open with* offers Encrust for everything it opens: `.stl`, `.obj`, `.3mf` and every sliced file
