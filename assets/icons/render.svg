@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Render</title>
-  <desc>A cube built of printed layers.</desc>
+  <desc>A lit sphere, for the model in its material and light.</desc>
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="M4 7l8 4 8-4v10l-8 4-8-4Z"/>
+    <circle cx="12" cy="12" r="9"/>
   </g>
   <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 3l8 4v10l-8 4-8-4V7ZM4 7l8 4 8-4M4 10.5l8 4 8-4M4 14l8 4 8-4"/>
+    <circle cx="12" cy="12" r="9"/>
+    <path d="M7 12a5 5 0 0 1 5-5"/>
   </g>
 </svg>

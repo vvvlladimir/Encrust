@@ -51,12 +51,12 @@ source that breaks a rule marked ✓, as [`icon_rules.py`](../../assets/icons/ic
 |---|---|
 | File with a folded corner | `new-project` |
 | Tray | `import`, `export` |
-| Selection frame | `select-all`, `invert`, `pick-small`, `drop-here` |
-| Cube | `model`, `render`, `test-print` |
+| Selection frame | `select-all`, `invert`, `drop-here` |
+| Cube | `model`, `test-print` |
 | Platform line, 16 wide at y 20 | `drop-to-plate`, `lay-on-face`, `arrange` |
 | Model edge over supports | `supports`, `support-tips`, `support-contacts` |
 | Ringed sign | `info`, `armed`, `clear`, `update` |
-| Magnifier, mouse, sliders | `find`, `pointer`, `parameters` |
+| Magnifier, mouse, sliders | `find`, `pointer`, `parameters`, `shape` |
 
 ## Draw the SVG
 
@@ -77,7 +77,7 @@ Begin an independent segment after a closed contour with an absolute `M`.
 | [Cut](../../assets/icons/cut.svg) and [Slice](../../assets/icons/slice.svg) | A knife with a curved edge, and a stack of thin exposure layers. |
 | [Supports](../../assets/icons/supports.svg), [Tips](../../assets/icons/support-tips.svg) and [Contacts](../../assets/icons/support-contacts.svg) | The same rectangular model edge over two slim cross-braced posts, tips alone, or dots with short direction strokes. Keep that edge aligned across the cycle. |
 | [Model](../../assets/icons/model.svg), [X-ray](../../assets/icons/xray.svg) and [Mask](../../assets/icons/mask.svg) | A solid object, all its edges seen through it, and the 2D exposure silhouette of one layer. |
-| [As printed](../../assets/icons/render.svg) and [Slice](../../assets/icons/slice.svg) | A cube built of layers, and the loose layers themselves. |
+| [As printed](../../assets/icons/render.svg) and [Slice](../../assets/icons/slice.svg) | A sphere with a highlight, for material and light, and a stack of layers. |
 | [Perspective](../../assets/icons/perspective.svg) and [Orthographic](../../assets/icons/orthographic.svg) | The same cube seen at the same angle. Its depth edges converge in perspective and run parallel in orthographic projection. |
 | [Drop to plate](../../assets/icons/drop-to-plate.svg) and [Lay on face](../../assets/icons/lay-on-face.svg) | Downward movement to the platform, and the chosen face placed flat. |
 | [Printer](../../assets/icons/printer.svg) and [Resin](../../assets/icons/resin.svg) | A suspended build platform over a vat, and a bottle with a visible liquid level. |
