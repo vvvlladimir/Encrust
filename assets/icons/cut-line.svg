@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Cut line</title>
-  <g stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <path d="M5.66 16.44 8.59 10.56m2.28-.3 2.26 2.48m2.28-.3 2.93-5.88"/>
     <circle cx="4.75" cy="18.25" r="2.025"/>
     <circle cx="9.5" cy="8.75" r="2.025"/>

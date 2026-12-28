@@ -7,7 +7,7 @@
   </g>
   <!-- Primary tone: layer frame and lit pixels -->
   <g>
-    <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
       <rect x="3.5" y="3.5" width="17" height="17" rx="2.75"/>
     </g>
     <g fill="currentColor">

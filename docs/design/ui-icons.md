@@ -21,13 +21,14 @@ This step ends with a filename, a binding, a meaning and a list of neighbours to
 
 ## Draw the SVG
 
-Use a `0 0 24 24` viewBox. The standard outline is 1.8 units wide with round caps and joins.
+Use a `0 0 24 24` viewBox. Every outline is 1.5 units wide with round caps and joins.
 Keep clear margins around the painted bounds, including the stroke. Align the drawing by
 its perceived weight. A thin or asymmetric object may need a different optical inset from
 a solid square to look centred in the same slot.
 
 Make the primary plane the complete, recognisable silhouette and use `currentColor` for its
-paint. For a face, material or other detail, use a top-level `<g>` with `fill="currentColor"`
+paint. It is all a glyph shows at rest; the quieter planes appear only while its control is on,
+so two glyphs never differ by tone alone. For a face, material or other detail, use a top-level `<g>` with `fill="currentColor"`
 and `fill-opacity="0.36"` before the primary group. If two details need separate tones, put
 a group at `fill-opacity="0.18"` before the 0.36 group. A simple caret, arrow or key symbol can
 use only the primary group. Focus, selection, progress and warnings get their ink from the control.
@@ -42,7 +43,7 @@ a closed contour. The generator checks the true painted bounds after expanding s
 |---|---|
 | [Hollow](../../assets/icons/hollow.svg) and [Drain](../../assets/icons/drain.svg) | A continuous wall around a cavity, versus a hole with resin leaving it. |
 | [Cut](../../assets/icons/cut.svg) and [Slice](../../assets/icons/slice.svg) | A knife with a curved edge, and a stack of thin exposure layers. |
-| [Supports](../../assets/icons/supports.svg), [Tips](../../assets/icons/support-tips.svg) and [Contacts](../../assets/icons/support-contacts.svg) | The same rectangular model edge over two cross-braced posts, tips alone, or dots with short direction strokes. Keep that edge aligned across the cycle. |
+| [Supports](../../assets/icons/supports.svg), [Tips](../../assets/icons/support-tips.svg) and [Contacts](../../assets/icons/support-contacts.svg) | The same rectangular model edge over two slim cross-braced posts, tips alone, or dots with short direction strokes. Keep that edge aligned across the cycle. |
 | [Model](../../assets/icons/model.svg), [X-ray](../../assets/icons/xray.svg) and [Mask](../../assets/icons/mask.svg) | A solid object, its internal edges, and the 2D exposure silhouette of one layer. |
 | [Perspective](../../assets/icons/perspective.svg) and [Orthographic](../../assets/icons/orthographic.svg) | The same cube seen at the same angle. Its depth edges converge in perspective and run parallel in orthographic projection. |
 | [Drop to plate](../../assets/icons/drop-to-plate.svg) and [Lay on face](../../assets/icons/lay-on-face.svg) | Downward movement to the platform, and the chosen face placed flat. |
@@ -71,10 +72,10 @@ filename may shift later codepoints. Application call sites use the named consta
 
 Use the existing widget and the size from
 [`theme::glyph`](../../crates/encrust-ui/src/ui/theme/glyph.rs). In widget code,
-[`icon::paint`, `icon::layout` and `icon::label`](../../crates/encrust-ui/src/ui/icon.rs)
-paint the quieter planes beneath the main silhouette at the same origin. Pass the control's
-theme ink through. An icon embedded in a shortcut string or text hint uses its primary
-plane through the font fallback. Keep the accessible control name and tooltip on the
+a glyph is drawn as text and shows its primary plane. A control that can be on, such as a tool
+of the row, an icon toggle or an open page, paints through
+[`icon::paint_state`](../../crates/encrust-ui/src/ui/icon.rs), which lays the quieter planes
+beneath the silhouette while it is on. Pass the control's theme ink through. Keep the accessible control name and tooltip on the
 widget, independent of the drawing.
 
 This step ends with the SVG, the generated face and bindings, and the correct command
@@ -82,7 +83,7 @@ rendering its own named glyph through the existing widget.
 
 ## Review and hand off
 
-- Compare old and new side by side at 14, 16 and 19 pt on both Encrust themes. Draw each
+- Compare old and new side by side at 14, 16 and 21 pt on both Encrust themes. Draw each
   with the same renderer, scale, background and ink. For a standalone SVG review,
   inline the SVG in the preview so `currentColor` inherits from each card.
 - Include neighbouring glyphs at actual size, especially for controls whose labels

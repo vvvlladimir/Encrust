@@ -44,7 +44,11 @@ pub fn notice_card_beside(
 ) -> NoticeReply {
     let mut reply = NoticeReply::default();
     notice_frame(ui, NOTICE_MIN_W, |ui| {
-        icon::label(ui, glyph, theme::icon(theme::glyph::BUTTON), tint);
+        ui.label(
+            RichText::new(glyph)
+                .font(theme::icon(theme::glyph::BUTTON))
+                .color(tint),
+        );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if let Some(close) = close {
                 reply.closed = icon_button(ui, icon::CANCEL, close).clicked();
@@ -118,7 +122,7 @@ pub fn message_notice(
         let glyph_font = theme::icon(theme::glyph::BUTTON);
         let glyph_h = line_h(ui, glyph_font.clone());
         level(ui, glyph_h, |ui| {
-            icon::label(ui, glyph, glyph_font, tint);
+            ui.label(RichText::new(glyph).font(glyph_font).color(tint));
         });
         let close_w = close.map_or(0.0, |_| theme::ICON_SIZE + NOTICE_GAP);
         let words_w = (ui.available_width() - close_w).max(0.0);
@@ -198,7 +202,7 @@ fn paint_spinner(ui: &Ui, center: egui::Pos2) {
     let ink = theme::colors().accent_soft;
     let galley = ui
         .painter()
-        .layout_job(icon::layout(icon::JOB, theme::icon(SPINNER_PT), ink));
+        .layout_no_wrap(icon::JOB.to_owned(), theme::icon(SPINNER_PT), ink);
     let turn = motion::spin(ui.ctx()).unwrap_or(0.0) * std::f32::consts::TAU;
     let corner = center - galley.size() / 2.0;
     let shape = egui::epaint::TextShape::new(corner, galley, ink)

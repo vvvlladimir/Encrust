@@ -1,10 +1,10 @@
-//! The window's named glyphs and their layered layout.
+//! The window's named glyphs, and the tone a control that is on fills them with.
 
 mod glyphs;
 pub use glyphs::*;
 
 use egui::text::{LayoutJob, TextFormat};
-use egui::{Align2, Color32, FontId, Label, Painter, Pos2, Rect, Response, Ui};
+use egui::{Align2, Color32, FontId, Painter, Pos2};
 
 use super::theme;
 
@@ -19,15 +19,13 @@ fn supporting_planes(glyph: &str) -> Option<(u32, u8)> {
     (count != 0).then_some((index, count))
 }
 
-/// A glyph layout that derives every tone from the control's ink.
-pub fn layout(glyph: &str, font: FontId, ink: Color32) -> LayoutJob {
-    let Some((index, count)) = supporting_planes(glyph) else {
-        return LayoutJob::simple_singleline(glyph.to_owned(), font, ink);
-    };
+/// The glyph with its quieter planes beneath it, every tone taken from the control's ink.
+fn toned(glyph: &str, font: FontId, ink: Color32) -> LayoutJob {
     let mut job = LayoutJob {
         break_on_newline: false,
         ..Default::default()
     };
+    let (index, count) = supporting_planes(glyph).unwrap_or_default();
     for (required, start, opacity) in [
         (2, glyphs::FAINT, theme::glyph::FAINT_INK),
         (1, glyphs::TONE, theme::glyph::SECONDARY_INK),
@@ -46,24 +44,22 @@ pub fn layout(glyph: &str, font: FontId, ink: Color32) -> LayoutJob {
     job
 }
 
-/// Paints a named icon in the same slot as a text glyph.
-pub fn paint(
+/// Paints the glyph of a control that can be on, centred at `center`: an outline at rest,
+/// its quieter planes filled in while `on`.
+pub fn paint_state(
     painter: &Painter,
-    pos: Pos2,
-    anchor: Align2,
+    center: Pos2,
     glyph: &str,
-    font: FontId,
-    ink: Color32,
-) -> Rect {
-    let galley = painter.layout_job(layout(glyph, font, ink));
-    let rect = anchor.anchor_size(pos, galley.size());
+    (font, ink): (FontId, Color32),
+    on: bool,
+) {
+    let job = match on {
+        true => toned(glyph, font, ink),
+        false => LayoutJob::simple_singleline(glyph.to_owned(), font, ink),
+    };
+    let galley = painter.layout_job(job);
+    let rect = Align2::CENTER_CENTER.anchor_size(center, galley.size());
     painter.galley(rect.min, galley, ink);
-    rect
-}
-
-/// Adds a named glyph as a label in a layout row.
-pub fn label(ui: &mut Ui, glyph: &str, font: FontId, ink: Color32) -> Response {
-    ui.add(Label::new(layout(glyph, font, ink)))
 }
 
 #[cfg(test)]
@@ -81,7 +77,7 @@ mod tests {
                 let single = ui
                     .painter()
                     .layout_no_wrap(glyph.to_owned(), font.clone(), ink);
-                let layered = ui.painter().layout_job(layout(glyph, font.clone(), ink));
+                let layered = ui.painter().layout_job(toned(glyph, font.clone(), ink));
                 assert_eq!(single.size(), layered.size());
                 let glyphs = &layered.rows[0].glyphs;
                 assert_eq!(glyphs.len(), count);
@@ -90,7 +86,7 @@ mod tests {
                     assert_ne!(pair[0].uv_rect, pair[1].uv_rect);
                 }
             }
-            assert_eq!(layout(BACK, theme::icon(16.0), ink).text, BACK);
+            assert_eq!(toned(BACK, theme::icon(16.0), ink).text, BACK);
         });
         frame.textures_delta.clear();
     }

@@ -67,8 +67,7 @@ fn paint_zone(painter: &egui::Painter, rect: Rect, edge: egui::Color32, words: &
         vec2(ZONE_SQUARE, ZONE_SQUARE),
     );
     painter.rect_filled(square, ZONE_R, colors.accent_wash);
-    icon::paint(
-        painter,
+    painter.text(
         square.center(),
         Align2::CENTER_CENTER,
         icon::DROP_HERE,
@@ -161,8 +160,7 @@ pub fn picture_tile(ui: &mut Ui, shown: &PictureTile<'_>, size: egui::Vec2) -> e
             painter.add(shape);
         }
         None => {
-            icon::paint(
-                &painter,
+            painter.text(
                 stage.center(),
                 Align2::CENTER_CENTER,
                 icon::MODEL,

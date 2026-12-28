@@ -3,7 +3,7 @@
   <g fill="currentColor" fill-opacity="0.36">
     <rect x="8.25" y="3.75" width="7.5" height="4" rx="0.75"/>
   </g>
-  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <path d="M8.25 5.75H5.5v14.5h13V5.75h-2.75m-7.5 5.5h7.5m-7.5 3.75h5.5M8.25 3.75h7.5v4H8.25Z"/>
   </g>
 </svg>

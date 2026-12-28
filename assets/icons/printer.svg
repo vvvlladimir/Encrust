@@ -6,7 +6,7 @@
     <path d="M4 15.5h16v3.25a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/>
   </g>
   <!-- Primary tone: hood, lift, build plate and vat rim -->
-  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <rect x="4" y="3.25" width="16" height="17.5" rx="2"/>
     <path d="M12 3.25v7.5m-4.25 0h8.5M4 15.5h16"/>
   </g>

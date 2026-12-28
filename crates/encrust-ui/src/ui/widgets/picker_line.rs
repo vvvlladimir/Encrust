@@ -123,8 +123,7 @@ pub fn eye_square(ui: &Ui, rect: Rect, glyph: &str, hot: bool) {
     } else {
         colors.text_mid
     };
-    icon::paint(
-        ui.painter(),
+    ui.painter().text(
         rect.center(),
         Align2::CENTER_CENTER,
         glyph,
@@ -148,8 +147,7 @@ pub fn picker_foot(ui: &mut Ui, glyph: &str, text: &str) -> Response {
     let painter = ui.painter();
     let y = rect.center().y;
     let glyph_x = rect.left() + LEFT_PAD + GLYPH_W / 2.0;
-    icon::paint(
-        painter,
+    painter.text(
         pos2(glyph_x, y),
         Align2::CENTER_CENTER,
         glyph,
@@ -161,8 +159,7 @@ pub fn picker_foot(ui: &mut Ui, glyph: &str, text: &str) -> Response {
     let room = (elsewhere_at.x - GLYPH_W / 2.0 - GAP - words_x).max(0.0);
     let words = super::dropdown::cut_to(painter, text, room, ink);
     painter.galley(pos2(words_x, y - words.size().y / 2.0), words, ink);
-    icon::paint(
-        painter,
+    painter.text(
         elsewhere_at,
         Align2::CENTER_CENTER,
         icon::ELSEWHERE,

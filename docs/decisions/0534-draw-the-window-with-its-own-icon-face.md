@@ -15,14 +15,15 @@ Keep the source vectors in `assets/icons/`. Compile the main silhouette and an o
 second plane into one bundled outline font and generate the names in `ui::icon` from the
 source filenames. Each main glyph has one square of advance. The second plane has zero
 advance, so both can be drawn in one layout with the same baseline. The window uses the
-control's foreground ink and a quieter form of that ink for the second plane.
+control's foreground ink. The second plane, a quieter form of that ink, is painted only while
+the control is on: at tool row sizes a permanent fill closes the outline.
 
 Remove the external icon face dependency. Keep the same path for desktop and browser builds.
 
 ## Consequences
 
-The glyphs inside ordinary text keep their one-colour silhouettes. The two planes in a
-control share its ink and alignment while retaining the existing text layout and atlas.
+The glyphs inside ordinary text keep their one-colour silhouettes. The two planes of a
+control that is on share its ink and alignment while retaining the existing text layout and atlas.
 Editing source art requires running the font generator and refreshing the panel pictures.
 
 ## Alternatives considered

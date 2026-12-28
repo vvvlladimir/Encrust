@@ -9,11 +9,10 @@ use crate::ui::theme::motion;
 pub fn dialog_head(ui: &mut Ui, glyph: &str, title: &str) -> bool {
     let colors = theme::colors();
     ui.horizontal(|ui| {
-        crate::ui::icon::label(
-            ui,
-            glyph,
-            theme::icon(theme::glyph::SQUARE),
-            colors.text_low,
+        ui.label(
+            RichText::new(glyph)
+                .font(theme::icon(theme::glyph::SQUARE))
+                .color(colors.text_low),
         );
         ui.add_space(2.0);
         ui.label(

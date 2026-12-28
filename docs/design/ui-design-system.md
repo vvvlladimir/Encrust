@@ -89,8 +89,7 @@ count and byte size goes through `theme::figures`: Plex Sans draws its digits at
 which is what makes a column of fields line up without a mono face.
 
 The window's icon face is compiled in as a fallback. Glyphs inside a text run use the
-main silhouette. Controls paint the same silhouette over its secondary plane where
-the drawing uses one. See [Glyphs](#glyphs).
+main silhouette. See [Glyphs](#glyphs).
 
 ### Density
 
@@ -268,8 +267,8 @@ Every control is drawn in each state it can be in, and in no other look:
 ### Glyphs
 
 The embedded icon face uses named drawings from [`assets/icons/`](../../assets/icons).
-Quieter planes identify details such as the bevel of a blade. Their tones come
-from the control's foreground. The state table governs focus and selection.
+A glyph is an outline at rest. While its tool, toggle or page is on, quieter planes fill
+it in a tone of the control's foreground. The state table governs focus and selection.
 See [Draw and update window icons](ui-icons.md) for drawing, binding, generation
 and comparison.
 

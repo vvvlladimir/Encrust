@@ -55,14 +55,7 @@ impl Lead<'_> {
         match self {
             Self::Glyph(glyph) => {
                 let low = theme::colors().text_low;
-                icon::paint(
-                    painter,
-                    at,
-                    Align2::CENTER_CENTER,
-                    glyph,
-                    theme::icon(glyph_px),
-                    low,
-                );
+                painter.text(at, Align2::CENTER_CENTER, glyph, theme::icon(glyph_px), low);
             }
             Self::Dot(tint) => {
                 painter.circle_filled(at, dot_r, tint);
@@ -112,8 +105,7 @@ pub fn chooser_row(ui: &mut Ui, row: &ChooserRow<'_>) -> Response {
     );
     let tick_at = pos2(rect.right() - ROW_PAD - 7.0, rect.center().y);
     if row.chosen {
-        icon::paint(
-            painter,
+        painter.text(
             tick_at,
             Align2::CENTER_CENTER,
             icon::IN_HAND,
@@ -206,8 +198,7 @@ pub fn chooser_foot(ui: &mut Ui, glyph: &str, text: &str) -> Response {
     let painter = ui.painter();
     painter.rect_filled(rect, theme::R_CONTROL, fill);
     let glyph_at = pos2(rect.left() + ROW_PAD + 8.0, rect.center().y);
-    icon::paint(
-        painter,
+    painter.text(
         glyph_at,
         Align2::CENTER_CENTER,
         glyph,

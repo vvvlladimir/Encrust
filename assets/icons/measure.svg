@@ -3,7 +3,7 @@
   <g fill="currentColor" fill-opacity="0.36">
     <path d="M3.3 15.4 15.4 3.3q.7-.7 1.4 0l3.9 3.9q.7.7 0 1.4L8.6 20.7q-.7.7-1.4 0l-3.9-3.9q-.7-.7 0-1.4Z"/>
   </g>
-  <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
     <path d="M3.3 15.4 15.4 3.3q.7-.7 1.4 0l3.9 3.9q.7.7 0 1.4L8.6 20.7q-.7.7-1.4 0l-3.9-3.9q-.7-.7 0-1.4Z"/>
     <path d="M6.4 12.3l2 2M9.45 9.25l3 3m.05-6.05 2 2"/>
   </g>

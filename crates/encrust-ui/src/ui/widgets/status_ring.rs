@@ -56,8 +56,7 @@ pub fn paint_ring(ui: &egui::Ui, center: Pos2, radius: f32, look: &RingLook<'_>,
             );
         }
         _ => {
-            crate::ui::icon::paint(
-                painter,
+            painter.text(
                 center,
                 Align2::CENTER_CENTER,
                 look.glyph,

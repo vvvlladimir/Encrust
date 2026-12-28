@@ -37,8 +37,7 @@ pub fn device_row(ui: &mut Ui, row: &DeviceRow<'_>) -> (Response, Rect) {
     painter.rect(shrunk, theme::R_CONTROL, fill, stroke, StrokeKind::Inside);
     let y = rect.center().y;
     let low = colors.text_low;
-    icon::paint(
-        painter,
+    painter.text(
         pos2(rect.left() + 16.0, y),
         Align2::CENTER_CENTER,
         icon::PRINTER,
@@ -49,8 +48,7 @@ pub fn device_row(ui: &mut Ui, row: &DeviceRow<'_>) -> (Response, Rect) {
         true => rect.right() - 2.0 * DEVICE_OPEN_INSET,
         false => rect.right(),
     };
-    icon::paint(
-        painter,
+    painter.text(
         pos2(right - 16.0, y),
         Align2::CENTER_CENTER,
         icon::CARET_DOWN,
@@ -111,8 +109,7 @@ pub fn print_picture(ui: &mut Ui, picture: Option<&egui::TextureHandle>, size: e
             ui.painter()
                 .rect_filled(rect, theme::R_CONTROL, colors.sunken);
             let at = rect.center();
-            icon::paint(
-                ui.painter(),
+            ui.painter().text(
                 at,
                 Align2::CENTER_CENTER,
                 icon::MODEL,

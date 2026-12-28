@@ -42,8 +42,7 @@ pub fn split_primary(
     // The caret wears the primary's look, so the control never reads as two buttons.
     let menu_ink = paint_part(ui, &menu, right, enabled);
     paint_label(ui, main_rect, text, main_ink);
-    icon::paint(
-        ui.painter(),
+    ui.painter().text(
         menu_rect.center(),
         Align2::CENTER_CENTER,
         icon::CARET_DOWN,

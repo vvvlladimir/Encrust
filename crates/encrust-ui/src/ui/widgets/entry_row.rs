@@ -37,7 +37,7 @@ pub fn entry_row(ui: &mut Ui, row: &EntryRow<'_>) -> Response {
     let mut right = rect.right_center() - vec2(ENTRY_MARKS_INSET, 0.0);
     for &(glyph, tint) in row.marks {
         let font = theme::icon(theme::glyph::ASIDE);
-        icon::paint(&painter, right, Align2::RIGHT_CENTER, glyph, font, tint);
+        painter.text(right, Align2::RIGHT_CENTER, glyph, font, tint);
         right.x -= ENTRY_MARK_STEP;
     }
     focus_ring(ui, &response, 0.0);
@@ -115,14 +115,8 @@ fn model_eye(ui: &mut Ui, rect: egui::Rect, row: &ModelRow<'_>) -> Response {
     let glyph = if visible { icon::VISIBLE } else { icon::HIDDEN };
     let ink = hover_mix(ui, &response, colors.text_low, colors.text_high);
     let font = theme::icon(theme::glyph::SQUARE);
-    icon::paint(
-        ui.painter(),
-        eye.center(),
-        Align2::CENTER_CENTER,
-        glyph,
-        font,
-        ink,
-    );
+    ui.painter()
+        .text(eye.center(), Align2::CENTER_CENTER, glyph, font, ink);
     let mut response = response;
     response.rect = eye;
     response

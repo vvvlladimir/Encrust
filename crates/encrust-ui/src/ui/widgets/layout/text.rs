@@ -10,7 +10,9 @@ pub fn empty_state(ui: &mut Ui, glyph: &str, text: &str, how: &str) {
         ui.add_space(EMPTY_PAD);
         paragraph(
             ui,
-            icon::layout(glyph, theme::icon(theme::glyph::EMPTY), colors.text_low),
+            RichText::new(glyph)
+                .font(theme::icon(theme::glyph::EMPTY))
+                .color(colors.text_low),
         );
         ui.add_space(theme::ITEM_GAP);
         paragraph(
@@ -183,11 +185,9 @@ pub fn page_trail(ui: &mut Ui, parent: &str, title: &str, aside: Option<&str>) -
     let back = ui.add(back).on_hover_cursor(egui::CursorIcon::PointingHand);
     paragraph(
         ui,
-        icon::layout(
-            icon::CARET_RIGHT,
-            theme::icon(theme::glyph::MARK),
-            colors.text_low,
-        ),
+        RichText::new(icon::CARET_RIGHT)
+            .font(theme::icon(theme::glyph::MARK))
+            .color(colors.text_low),
     );
     paragraph(ui, RichText::new(title).font(font).color(colors.text_high));
     if let Some(aside) = aside {
@@ -218,7 +218,11 @@ pub fn verdict_card(
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal_top(|ui| {
-                icon::label(ui, glyph, theme::icon(theme::glyph::LEAD), tint);
+                ui.label(
+                    RichText::new(glyph)
+                        .font(theme::icon(theme::glyph::LEAD))
+                        .color(tint),
+                );
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     paragraph(
@@ -244,7 +248,9 @@ pub fn tool_title(ui: &mut Ui, glyph: &str, name: &str) {
     ui.spacing_mut().item_spacing.x = 8.0;
     paragraph(
         ui,
-        icon::layout(glyph, theme::icon(theme::glyph::BUTTON), colors.accent_soft),
+        RichText::new(glyph)
+            .font(theme::icon(theme::glyph::BUTTON))
+            .color(colors.accent_soft),
     );
     paragraph(
         ui,

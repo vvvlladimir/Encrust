@@ -64,8 +64,7 @@ pub fn picture_square(
     painter.circle_filled(rect.center(), CARET_DISC_D / 2.0, disc);
     let font = theme::icon(theme::glyph::ASIDE);
     let caret = crate::ui::icon::CARET_DOWN;
-    crate::ui::icon::paint(
-        painter,
+    painter.text(
         rect.center(),
         Align2::CENTER_CENTER,
         caret,
@@ -106,8 +105,7 @@ pub fn summary_button(
     );
 
     let glyph_at = rect.left_center() + vec2(20.0, 0.0);
-    crate::ui::icon::paint(
-        painter,
+    painter.text(
         glyph_at,
         Align2::CENTER_CENTER,
         glyph,
@@ -129,8 +127,7 @@ pub fn summary_button(
         theme::small(),
         colors.text_low,
     );
-    crate::ui::icon::paint(
-        painter,
+    painter.text(
         rect.right_center() - vec2(14.0, 0.0),
         Align2::CENTER_CENTER,
         crate::ui::icon::CARET_RIGHT,
@@ -162,8 +159,7 @@ pub fn zone_button(ui: &mut Ui, rect: Rect, glyph: &str, title: &str, detail: &s
     );
     let middle = rect.center();
     let wrap = (rect.width() - 2.0 * ZONE_PAD).max(0.0);
-    crate::ui::icon::paint(
-        &painter,
+    painter.text(
         middle - vec2(0.0, 22.0),
         Align2::CENTER_CENTER,
         glyph,
@@ -204,9 +200,7 @@ pub fn bar_pill(
     } else {
         (text, theme::small())
     };
-    let label = ui
-        .painter()
-        .layout_job(crate::ui::icon::layout(shown, font, tint));
+    let label = ui.painter().layout_no_wrap(shown.to_owned(), font, tint);
     let size = vec2(label.size().x + PILL_PAD * 2.0, PILL_H);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
