@@ -1,6 +1,6 @@
 use egui::{
-    Align2, Color32, CornerRadius, FontId, Rect, Response, Sense, StrokeKind, Ui, WidgetInfo,
-    WidgetType, vec2,
+    Color32, CornerRadius, FontId, Rect, Response, Sense, StrokeKind, Ui, WidgetInfo, WidgetType,
+    vec2,
 };
 
 use crate::ui::theme;
@@ -66,7 +66,13 @@ pub fn secondary_button(ui: &mut Ui, glyph: &str, text: &str) -> Response {
 pub fn toggle_button(ui: &mut Ui, glyph: &str, text: &str, on: bool) -> Response {
     let skin = if on { Skin::on() } else { Skin::raised() };
     let size = vec2(ui.available_width(), theme::BUTTON_H);
-    let response = filled_button(ui, glyph, text, size, &skin, true);
+    let face = Face {
+        glyph,
+        text,
+        font: theme::label(),
+        on,
+    };
+    let response = painted_button(ui, &face, size, &skin, true);
     response.widget_info(|| WidgetInfo::selected(WidgetType::Button, true, on, text));
     response
 }
@@ -252,6 +258,7 @@ pub fn primary_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
         glyph: "",
         text,
         font: theme::primary(),
+        on: false,
     };
     painted_button(ui, &face, size, &skin, enabled)
 }
@@ -338,11 +345,12 @@ impl Skin {
     }
 }
 
-/// What a text button says: its glyph, if any, and its label in `font`.
+/// What a text button says: its glyph, if any, filled in while `on`, and its label in `font`.
 pub(in crate::ui::widgets) struct Face<'a> {
     pub glyph: &'a str,
     pub text: &'a str,
     pub font: FontId,
+    pub on: bool,
 }
 
 /// A text button in the label face.
@@ -358,6 +366,7 @@ pub(in crate::ui::widgets) fn filled_button(
         glyph,
         text,
         font: theme::label(),
+        on: false,
     };
     painted_button(ui, &face, size, skin, enabled)
 }
@@ -412,17 +421,14 @@ pub(in crate::ui::widgets) fn paint_button(
     let galley = painter.layout_job(job);
     let content_left = rect.center().x - (glyph_width + galley.size().x) / 2.0;
     if !glyph.is_empty() {
-        painter.text(
-            egui::pos2(content_left + 8.0, rect.center().y),
-            Align2::CENTER_CENTER,
-            glyph,
-            theme::icon(theme::glyph::BUTTON),
-            if enabled {
-                foreground
-            } else {
-                foreground.gamma_multiply(DISABLED_GLYPH)
-            },
-        );
+        let ink = if enabled {
+            foreground
+        } else {
+            foreground.gamma_multiply(DISABLED_GLYPH)
+        };
+        let glyph_at = egui::pos2(content_left + 8.0, rect.center().y);
+        let font = theme::icon(theme::glyph::BUTTON);
+        crate::ui::icon::paint_state(painter, glyph_at, glyph, (font, ink), face.on);
     }
     painter.galley(
         egui::pos2(
@@ -437,3 +443,36 @@ pub(in crate::ui::widgets) fn paint_button(
 
 /// Room a leading glyph takes in a text button, points.
 pub(in crate::ui::widgets) const GLYPH_W: f32 = 22.0;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::{icon, widgets::fixtures};
+
+    /// The glyph runs a toggle over `icon::PAINT` paints.
+    fn glyph_run(on: bool) -> String {
+        let mut output = fixtures::context().run_ui(egui::RawInput::default(), |ui| {
+            toggle_button(ui, icon::PAINT, "Brush", on);
+        });
+        // No renderer takes the font atlas here.
+        output.textures_delta.clear();
+        let texts = output
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                _ => None,
+            });
+        texts
+            .filter(|text| text.ends_with(icon::PAINT))
+            .collect::<Vec<_>>()
+            .concat()
+    }
+
+    #[test]
+    fn a_toggle_button_fills_its_glyph_in_only_while_on() {
+        assert_eq!(glyph_run(false), icon::PAINT, "an outline at rest");
+        let lit = glyph_run(true);
+        assert_eq!(lit.chars().count(), 2, "the tone, then the outline");
+    }
+}

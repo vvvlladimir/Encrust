@@ -122,7 +122,7 @@ an unknown one is ignored. A setting applies as it changes: no Apply, no OK.
 
 Its screen in `ui-screens.md` (a new part or state written there first, with its size and
 place) → widget from the catalogue, in every state of the matrix (or a new one with its row)
-→ glyph from the glyph table → text in `en.ftl`, help in `describe` → value in its home
+→ glyph from `ui::icon`, or a new one by [`ui-icons.md`](ui-icons.md) → text in `en.ftl`, help in `describe` → value in its home
 above → the same in `encrust-cli` → panel pictures before and after (ADR 0215).
 
 ## Known gaps

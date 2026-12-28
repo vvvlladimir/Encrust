@@ -342,7 +342,7 @@ pub fn ghost_mesh(label: &Label) -> Mesh {
 
 fn font_of(family: &Family) -> Result<Font, TextError> {
     let (data, index) = match &family.source {
-        Source::Bundled => (crate::ui::fonts::SANS.to_vec(), 0),
+        Source::Bundled => (core_text::BUNDLED_FONT.to_vec(), 0),
         Source::File { path, index } => (
             std::fs::read(path).map_err(|error| TextError::BadFont(error.to_string()))?,
             *index,

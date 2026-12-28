@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Parts that join, and their joints</title>
+  <desc>A jigsaw piece, a part that joins to others.</desc>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="M4 9a2 2 0 0 1 2-2h3a2.5 2.5 0 1 1 4 0h2a2 2 0 0 1 2 2v2a2.5 2.5 0 1 1 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 9a2 2 0 0 1 2-2h3a2.5 2.5 0 1 1 4 0h2a2 2 0 0 1 2 2v2a2.5 2.5 0 1 1 0 4v3a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/>
+  </g>
+</svg>

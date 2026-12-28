@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Pick the small pieces</title>
+  <desc>A funnel that lets only small pieces through.</desc>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="M4 4h16l-6 7v4h-4v-4Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 4h16l-6 7v4h-4v-4Z"/>
+    <g fill="currentColor" stroke="none">
+      <circle cx="12" cy="19.5" r="1.5"/>
+    </g>
+  </g>
+</svg>

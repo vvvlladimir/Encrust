@@ -17,10 +17,10 @@ pub const SQUARE: f32 = 15.0;
 pub const BUTTON: f32 = 16.0;
 /// In a framed square beside a primary, a printer's row.
 pub const FRAMED: f32 = 18.0;
-/// In the tool row.
-pub const RAIL: f32 = 19.0;
 /// A verdict card's and a summary button's lead.
 pub const LEAD: f32 = 20.0;
+/// In the tool row.
+pub const RAIL: f32 = 21.0;
 /// A start page tile's.
 pub const TILE: f32 = 24.0;
 /// The start page's drop zone.
@@ -29,3 +29,6 @@ pub const ZONE: f32 = 28.0;
 pub const EMPTY: f32 = 30.0;
 /// A print with no picture of its own, in the printer sheet.
 pub const PICTURE: f32 = 36.0;
+
+/// The secondary plane takes this fraction of the foreground ink.
+pub const SECONDARY_INK: f32 = 0.36;

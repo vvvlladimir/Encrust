@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Bug</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="M7 10h10v5a5 5 0 0 1-10 0Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7 10h10v5a5 5 0 0 1-10 0ZM9 10V8a3 3 0 0 1 6 0v2M12 10v10M7.5 3.5l2 2M16.5 3.5l-2 2M4 8l3 3M20 8l-3 3M3 14h4M17 14h4M4.5 20.5l3-3M19.5 20.5l-3-3"/>
+  </g>
+</svg>

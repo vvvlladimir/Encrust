@@ -23,7 +23,7 @@ card stands 8 from the stage's edge and from the next card unless a row says oth
 |---|---|---|
 | Top bar | the window's top, its own title bar (ADR 0104) | 44 tall |
 | Inspector | the stage's left edge, from its top | 316 until dragged; as tall as its content, at most the stage |
-| Tool row | over the stage, centred between 8 right of the inspector, shown or put away, and 8 left of the models card | as wide as its tools, at most that room; 58 tall |
+| Tool row | the [tool glyphs](ui-design-system.md#glyphs), outlines but for the tool in hand, over the stage, centred between 8 right of the inspector, shown or put away, and 8 left of the models card | as wide as its tools, at most that room; 58 tall |
 | Models card | 8 left of the layer strip, from the stage's top | 272 until dragged |
 | Plate card | under the models card, standing on the stage's foot | 272, grows upward |
 | Prepare row | 8 over the plate card, in Prepare while the plate holds a model | as wide as the plate card; 32 tall, a run too |
@@ -65,7 +65,7 @@ by side, Plate grid, See through models, Show as printed, Depth of field when sh
 Keyboard shortcuts.
 
 The chip is three parts in one bordered box 32 tall: printer glyph and machine with a caret,
-flask glyph in the resin's colour and resin with a caret, sliders glyph and `layer height ·
+bottle glyph in the resin's colour and resin with a caret, sliders glyph and `layer height ·
 exposure`, all three in `text_high` (the resin in `warn` while untuned). Each part is its own button and lights in `accent_wash` while what it opens is open. Under 1100 the
 chip drops the maker; under 900 the right end is glyphs only.
 
@@ -115,7 +115,7 @@ opens the agents' chooser under it. None in a browser.
 ## Tool row
 
 Nine tools in three groups split by a vertical rule: Select, Measure | Repair, Hollow, Drain,
-Cut, Relief | Supports, Check. Each is a `rail_button`: glyph 19 over its name in 10.5, 50
+Cut, Relief | Supports, Check. Each is a `rail_button`: glyph 21 over its name in 10.5, 50
 tall, the room shared equally but no wider than 56 (its height, or the least a name needs), 2 apart. The tool in hand is washed in
 `accent_wash` with its glyph and name in `accent_soft`; a tool that needs attention carries
 a 7 point `warn` dot at its top right; Check's takes the colour of its gravest issue, the
@@ -256,8 +256,8 @@ track. With no stack it reads *No layers*.
 - **Refused carry:** while a carried support may not stand where the cursor puts it, a
   plate in `danger` 36 right and 22 below the cursor names why in one short phrase; the
   cursor stays the closed hand, so no glyph covers the plate.
-- **View tools:** Frame, Grid, See through, Supports (`SUPPORT_TIPS`, `SUPPORT_CONTACTS` off
-  whole), As printed, Perspective, as 26 squares in one card; the on ones, and Supports off whole, washed.
+- **View tools:** Frame, Grid, See through, Supports (`SUPPORT_TIPS`, `SUPPORT_CONTACTS` off whole), As printed and
+  Projection, a cube in the camera's mode, as 26 squares in one card; the on ones, Supports off whole and Orthographic, washed.
 - **Notices:** each a card 40 tall: glyph in its colour (`warn` warning, `danger`
   warning-octagon, a turning circle-notch for a job), the words, at most one action as a
   small button washed in the accent, and a close square. A message: `INFO` in `accent_soft` or
@@ -286,7 +286,7 @@ track. With no stack it reads *No layers*.
   finds such a copy opens on the plate, not the start page.
 - **Empty plate:** nothing over the stage; the inspector shows its heading alone, and the
   models card says *Nothing on the plate* and *Drop a model into the window* under a 30
-  point cube-focus glyph, with Open a model as an inline button. Slice's reason is its tooltip.
+  point empty-plate glyph, with Open a model as an inline button. Slice's reason is its tooltip.
 
 ## Preview
 

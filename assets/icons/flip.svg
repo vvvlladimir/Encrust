@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Mirror across an axis</title>
+  <desc>A shape and its mirror image across an axis.</desc>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="M15 6v12h6Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3v18M9 6v12H3ZM15 6v12h6Z"/>
+  </g>
+</svg>

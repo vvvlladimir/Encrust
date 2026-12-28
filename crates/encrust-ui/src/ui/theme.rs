@@ -401,7 +401,7 @@ pub fn code(size_pt: f32) -> FontId {
     FontId::monospace(size_pt)
 }
 
-/// A Phosphor glyph resolves through the proportional fallback, so an icon is just text.
+/// The face and point size used for a window glyph.
 pub fn icon(size_pt: f32) -> FontId {
     FontId::proportional(size_pt)
 }

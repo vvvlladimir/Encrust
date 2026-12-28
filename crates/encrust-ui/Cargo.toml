@@ -13,13 +13,13 @@ doctest = false
 
 [dependencies]
 core-geometry.workspace = true
+core-text.workspace = true
 core-thumbnail.workspace = true
 printer-profiles.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 egui.workspace = true
-egui-phosphor.workspace = true
 fluent-bundle.workspace = true
 unic-langid.workspace = true
 sys-locale.workspace = true

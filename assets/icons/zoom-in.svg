@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>Zoom in</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <circle cx="10.5" cy="10.5" r="7.5"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="10.5" cy="10.5" r="7.5"/>
+    <path d="M16 16l5 5M7.5 10.5h6M10.5 7.5v6"/>
+  </g>
+</svg>

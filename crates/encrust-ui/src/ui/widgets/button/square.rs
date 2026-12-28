@@ -119,26 +119,23 @@ pub(in crate::ui::widgets) fn paint_square(
         (SquareLook::Framed, false) | (SquareLook::Quiet, true) => theme::glyph::BUTTON,
         (SquareLook::Quiet, false) => theme::glyph::ASIDE,
     };
-    draw_square(ui, rect, (fill, ring), (glyph, size_pt, ink));
+    draw_square(ui, rect, (fill, ring), (glyph, size_pt, ink), false);
 }
 
-/// The one drawing of every icon square: a rounded fill, its ring if any, the glyph centred.
+/// The one drawing of every icon square: a rounded fill, its ring if any, the glyph centred,
+/// filled in while `on`.
 fn draw_square(
     ui: &Ui,
     rect: egui::Rect,
     (fill, ring): (Color32, Option<Color32>),
     (glyph, size_pt, ink): (&str, f32, Color32),
+    on: bool,
 ) {
     let stroke = ring.map_or(egui::Stroke::NONE, |ring| egui::Stroke::new(1.0, ring));
     let painter = ui.painter();
     painter.rect(rect, theme::R_CONTROL, fill, stroke, StrokeKind::Inside);
-    painter.text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        glyph,
-        theme::icon(size_pt),
-        ink,
-    );
+    let font = theme::icon(size_pt);
+    crate::ui::icon::paint_state(painter, rect.center(), glyph, (font, ink), on);
 }
 
 /// A plate of the strip by its number, 26 points tall: lit in the accent while it is the
@@ -223,13 +220,8 @@ pub fn rail_button(ui: &mut Ui, button: &RailButton<'_>) -> Response {
     } else {
         shrunk.center()
     };
-    painter.text(
-        glyph_at,
-        Align2::CENTER_CENTER,
-        button.glyph,
-        theme::icon(RAIL_GLYPH_PT),
-        foreground,
-    );
+    let font = theme::icon(RAIL_GLYPH_PT);
+    crate::ui::icon::paint_state(painter, glyph_at, button.glyph, (font, foreground), active);
     if button.labelled {
         rail_name(painter, shrunk, name, foreground);
     }
@@ -336,6 +328,7 @@ fn square(ui: &mut Ui, glyph: &str, tooltip: &str, config: Square) -> Response {
         rect,
         (fill, None),
         (glyph, config.glyph_size, foreground),
+        config.active,
     );
     focus_ring(ui, &response, theme::R_CONTROL);
 

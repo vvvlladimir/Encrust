@@ -122,7 +122,6 @@ png = "0.18"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "tga"] }
 eframe = "0.36"
 egui = "0.36"
-egui-phosphor = { version = "0.14", default-features = false, features = ["regular"] }
 egui-wgpu = "0.36"
 egui_kittest = { version = "0.36", features = ["snapshot", "wgpu"] }
 # The window's text in the user's language, and which language that is; see docs/decisions/0300.

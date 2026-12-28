@@ -78,7 +78,7 @@ that bind it are in `.claude/rules/architecture.md`.
 | `core-csg` | `Solid` — a closed mesh readied once for `union`, `difference` and `intersection`, exact, over `boolmesh` — and `CsgError` (ADR 0303) |
 | `core-joint` | Joints for a cut: `Joints` of a `JointKind` — dowels, pins, frusta, magnets, a rod, a key, a dovetail, a ball — sized by `Joints::asked` and built by `join` into a `Joined`, planned `Nearby` other cuts' seams and `Claim`s (ADR 0306, 0475, 0476, 0477) |
 | `core-segment` | A figure painted into parts: `segment` reads its patches and their spectrum into a `Segmentation`, `parts` paints one of its three counts (`PartCount`) into `Segments`, both told to a `Watch` that may give them up, and `cut_loops` gives the `PartLoop`s that cut them off in turn; `recut` repaints along one moved, `merged` and `given_away` as parts are joined and brushed by hand (ADR 0473) |
-| `core-text` | Text on a model: `Font`, `outline` into `Shape`s, `label` with `LabelSettings` into a `Label` (ADR 0305) |
+| `core-text` | Text on a model: `Font`, `BUNDLED_FONT` the window is set in too (ADR 0535), `outline` into `Shape`s, `label` with `LabelSettings` into a `Label` (ADR 0305) |
 | `core-volume` | Fields and what is built on them: `Sdf`/`VoxelGrid` with `build` and `extract`; `combine`, exact or through the field, `repair` and `wrap`; `hollow` with `HollowSettings` and infill, `kept_under` keeping a shell under a remade outside and `combined_shell` carrying shells into a combination (ADR 0486, 0487); drain holes (`DrainHole`, `drill`, `holes_out`, `plugs`); `parts` and `part_off`; `press`, a relief from a picture or a painted `Region`; `StackField`; `hollowing_saves_mm3` (ADR 0059, 0071, 0304) |
 | `printer-profiles` | Printers, resins, support profiles, presets and the user's recipes as data: `PrinterProfile`, `MaterialProfile`, `SupportProfile`, `Catalogue`, `ProfileStore`/`DirStore`, `ForeignResin` read from another program's export, `STANDARD_PRINTER` (ADR 0226, 0235), and `ranges`, the ends every number is held to at each door (ADR 0519) |
 | `core-thumbnail` | `Thumbnail`, `Part`, `Look`, `ThumbnailSettings`, `RESIN`, `SUPPORT`, `render` (CPU only); `render_view` from a `View` with `Marker`s drawn over it |
@@ -126,7 +126,7 @@ encrust-app ──> encrust-ui, core-engine, every core-*, printer-profiles, pri
                in a browser wasm-bindgen, wasm-bindgen-futures, js-sys, web-sys;
                on macOS objc2-app-kit, objc2-foundation, raw-window-handle;
                winresource at build time, for the Windows icon
-encrust-ui ──> core-geometry, core-thumbnail, printer-profiles, egui, egui-phosphor,
+encrust-ui ──> core-geometry, core-text, core-thumbnail, printer-profiles, egui,
                fluent-bundle, unic-langid, sys-locale, serde, serde_json, anyhow, tracing
 encrust-web ──> encrust-app, wasm-bindgen, wasm-bindgen-futures, web-sys, getrandom
 encrust-cli ──> core-engine, core-document, core-edit, core-analysis, core-format, core-geometry, core-joint,
