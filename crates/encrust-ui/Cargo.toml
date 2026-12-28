@@ -13,6 +13,7 @@ doctest = false
 
 [dependencies]
 core-geometry.workspace = true
+core-text.workspace = true
 core-thumbnail.workspace = true
 printer-profiles.workspace = true
 anyhow.workspace = true

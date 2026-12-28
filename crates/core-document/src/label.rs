@@ -7,7 +7,8 @@ use core_edit::{Edit, ObjectId};
 use core_engine::project::hollow_of;
 use core_geometry::{Bvh, Mat4, Mesh, Scalar, Transform, Vec3, transform_mesh};
 use core_text::{
-    Font, Frame, LABEL_DEPTH_MM, LETTER_HEIGHT_MM, LabelSettings, TextError, label, outline,
+    BUNDLED_FONT, Font, Frame, LABEL_DEPTH_MM, LETTER_HEIGHT_MM, LabelSettings, TextError, label,
+    outline,
 };
 use core_volume::{Boolean, Cancel, ModelHollow};
 
@@ -18,12 +19,6 @@ use crate::error::ApplyError;
 use crate::hollow::{Rehollowed, rehollowed};
 use crate::piece::{Piece, Role};
 use crate::surface::nearest_on;
-
-/// The face labels are written in unless another is named, the window's own.
-const BUNDLED_FONT: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../assets/fonts/IBMPlexSans-Regular.ttf"
-));
 
 /// What is written, and where and how.
 #[derive(Debug, Clone, PartialEq)]

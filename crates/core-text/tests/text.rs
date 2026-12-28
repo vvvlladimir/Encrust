@@ -7,16 +7,12 @@ use std::sync::Arc;
 
 use core_geometry::{Bvh, Transform, Vec3, cuboid, cylinder, diagnose, signed_volume};
 use core_text::{
-    Font, Frame, LabelSettings, MOST_CHARACTERS, Shape, TextError, label, outline, prism,
+    BUNDLED_FONT, Font, Frame, LabelSettings, MOST_CHARACTERS, Shape, TextError, label, outline,
+    prism,
 };
 
 fn plex() -> Font {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../assets/fonts/IBMPlexSans-Regular.ttf"
-    );
-    let data = std::fs::read(path).expect("the window's own font is in assets");
-    Font::new(Arc::new(data), 0).expect("IBM Plex Sans is a font")
+    Font::new(Arc::new(BUNDLED_FONT.to_vec()), 0).expect("IBM Plex Sans is a font")
 }
 
 fn height_of(shapes: &[Shape]) -> f32 {

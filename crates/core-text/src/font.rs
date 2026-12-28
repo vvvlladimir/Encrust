@@ -4,6 +4,13 @@ use ttf_parser::Face;
 
 use crate::error::TextError;
 
+/// IBM Plex Sans Regular: what a label is written in unless another font is named, and the
+/// window's text face. A `static`, since a `const` is compiled in again wherever it is used.
+pub static BUNDLED_FONT: &[u8] = include_bytes!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../assets/fonts/IBMPlexSans-Regular.ttf"
+));
+
 /// A font file's bytes and the face in it to write with. Cheap to clone; the face is read
 /// again each time it is asked for, which costs a table lookup.
 #[derive(Debug, Clone)]

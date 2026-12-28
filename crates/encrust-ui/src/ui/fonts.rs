@@ -1,13 +1,10 @@
+use core_text::BUNDLED_FONT;
 use egui::{FontData, FontDefinitions, FontFamily};
 
 use crate::ui::theme::{MEDIUM, SEMIBOLD};
 
 /// The faces are compiled in rather than loaded from disk, so the window looks the same on
 /// a machine that has none of them installed and needs no files beside the binary.
-pub const SANS: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../assets/fonts/IBMPlexSans-Regular.ttf"
-));
 const SANS_MEDIUM: &[u8] = include_bytes!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../assets/fonts/IBMPlexSans-Medium.ttf"
@@ -32,7 +29,7 @@ pub fn definitions() -> FontDefinitions {
     let mut fonts = FontDefinitions::default();
 
     for (name, bytes) in [
-        ("plex-sans", SANS),
+        ("plex-sans", BUNDLED_FONT),
         (MEDIUM, SANS_MEDIUM),
         (SEMIBOLD, SANS_SEMIBOLD),
         ("plex-mono", MONO),

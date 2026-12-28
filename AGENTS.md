@@ -31,3 +31,6 @@ above them. "Rule N of `AGENTS.md`" in an ADR is rule N of `architecture.md`. Wh
 what and may depend on what: `docs/architecture.md`. What holds now: it and `docs/design/`; open
 an ADR for why, never `docs/decisions/archive/`. Format sources: the Elegoo `.goo`
 specification and open-source readers of the other containers.
+
+Before drawing or changing a window icon in `assets/icons/`, read
+[`docs/design/ui-icons.md`](docs/design/ui-icons.md); its generator refuses a drawing off the style.
