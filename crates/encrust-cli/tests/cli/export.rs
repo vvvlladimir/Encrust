@@ -170,3 +170,51 @@ fn a_print_setting_given_to_an_export_is_said_to_do_nothing() {
         stderr(&plain)
     );
 }
+
+#[test]
+fn export_of_several_projects_writes_the_object_only_names() {
+    let saved = |name: &str, side_mm: f32| {
+        let model = write_box_stl(name, side_mm, 12, 0);
+        let project = output_file(&format!("{name}.encrust"));
+        let output = estimate(&[
+            model.to_str().unwrap(),
+            "--project-out",
+            project.to_str().unwrap(),
+        ]);
+        assert!(output.status.success(), "{}", stderr(&output));
+        project
+    };
+    let (small, large) = (saved("only-small", 10.0), saved("only-large", 16.0));
+    for (id, side_mm) in [("1", 10.0), ("2", 16.0)] {
+        let out = output_file(&format!("only-of-projects-{id}.stl"));
+        let output = encrust(&[
+            "export",
+            small.to_str().unwrap(),
+            large.to_str().unwrap(),
+            "--only",
+            id,
+            "-o",
+            out.to_str().unwrap(),
+        ]);
+        assert!(output.status.success(), "--only {id}: {}", stderr(&output));
+        let mesh = StlLoader.load(&out).expect("the STL reads back").mesh;
+        let size = mesh.aabb().expect("a cube has a box");
+        let across = (size.maxs - size.mins).x;
+        assert!(
+            (across - side_mm).abs() < 0.01,
+            "--only {id} writes the {side_mm} mm cube alone, got {across} mm across"
+        );
+    }
+    let out = output_file("only-of-projects-scaled.stl");
+    let (small, large) = (small.to_str().unwrap(), large.to_str().unwrap());
+    let out = out.to_str().unwrap();
+    let scaled = encrust(&[
+        "export", small, large, "--only", "1", "--scale", "2", "-o", out,
+    ]);
+    assert_eq!(scaled.status.code(), Some(1), "{}", stderr(&scaled));
+    assert!(
+        stderr(&scaled).contains("--project-out"),
+        "{}",
+        stderr(&scaled)
+    );
+}

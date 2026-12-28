@@ -621,6 +621,39 @@ fn several_projects_refuse_one_printer_for_the_run() {
 }
 
 #[test]
+fn several_projects_refuse_the_flags_that_shape_models() {
+    let saturn = project_on("shaped-refused", "elegoo-saturn-4-ultra");
+    let resin = test_resin();
+    let shaping: [&[&str]; 8] = [
+        &["--repair"],
+        &["--drop-shells", "1"],
+        &["--scale", "2"],
+        &["--rotate", "45,0,0"],
+        &["--only", "1"],
+        &["--hollow", "1"],
+        &["--supports", "medium"],
+        &["--support-islands"],
+    ];
+    for flags in shaping {
+        let mut args = vec![saturn.to_str().unwrap(), saturn.to_str().unwrap()];
+        args.extend(["--material", resin.to_str().unwrap()]);
+        args.extend(flags);
+        let output = estimate(&args);
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{flags:?}: {}",
+            stderr(&output)
+        );
+        assert!(
+            stderr(&output).contains("--project-out"),
+            "{flags:?}: {}",
+            stderr(&output)
+        );
+    }
+}
+
+#[test]
 fn inspect_names_the_printer_each_plate_prints_on() {
     let project = two_printer_project("plates-inspected");
     let output = encrust(&["inspect", project.to_str().unwrap(), "--json"]);

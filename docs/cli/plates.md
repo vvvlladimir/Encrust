@@ -38,6 +38,11 @@ encrust slice bust.encrust base.encrust --printer elegoo-mars-4-ultra --resin my
   --arrange -o both.goo
 ```
 
+A flag that shapes models (`--scale`, `--repair`, `--hollow`, `--supports`, `--only`, Check's
+answers and the like) is refused for several projects: write them to one with `--project-out`
+first, then give it on that project. `render` and `export` keep `--only`, which picks the objects
+of the plate laid together to draw or write.
+
 A plate file says the same per model. Paths are relative to it, every key is optional but
 `path`, and a key it does not know is an error:
 

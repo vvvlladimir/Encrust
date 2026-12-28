@@ -124,7 +124,8 @@ standing as cut — split it into its parts or cut a part off, before it is slic
 **Placing:** a model opened from a file lands as the window opens it, in the middle of the
 plate or on the free room nearest. Mirror a model, move it by a distance, lift it off the plate,
 print copies of it, a mirrored copy or a grid of copies as the window lays them, and lay several
-saved projects on one plate, spread apart by `--arrange`.
+saved projects on one plate, spread apart by `--arrange`; flags that shape their models wait until
+`--project-out` has written them to one project.
 
 **Objects by id:** `encrust inspect plate.encrust` lists every object of a saved plate by its
 id, and every report names each model's id. Flags shape every object of the plate — both

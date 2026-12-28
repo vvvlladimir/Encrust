@@ -285,10 +285,15 @@ pub fn stage(
         }
         Given::Projects(paths) => {
             project::refuse_for_projects(job)?;
-            if job.fixes.asked() {
+            let mut shaping = job.clone();
+            if job.profile.shapes_only {
+                // render and export pick what --only names themselves, once the plate is laid.
+                shaping.only.clear();
+            }
+            if project::shaped_by_flags(&shaping, false) {
                 bail!(
-                    "--support-islands, --drill-cups and --hold-necks answer one project's \
-                     plate; lay the projects together and save it first"
+                    "several projects take no flag that shapes models; write them to one with \
+                     --project-out first, then give the flags on that project"
                 );
             }
             let laid = project::laid_together(paths, watch.stop)?;
