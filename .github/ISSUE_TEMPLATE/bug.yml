@@ -7,6 +7,7 @@ body:
     id: what
     attributes:
       label: What happened, and what you expected instead
+      description: English if you can; a machine translation is fine.
     validations:
       required: true
   - type: textarea
@@ -41,6 +42,13 @@ body:
       options: [Windows, macOS, Linux, Browser]
     validations:
       required: true
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card
+      description: For a crash or a wrong picture, its model and driver version.
+    validations:
+      required: false
   - type: input
     id: printer
     attributes:
