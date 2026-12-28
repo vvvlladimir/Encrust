@@ -1,13 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Drain</title>
   <desc>A drain opening in the base of a model with a drop emerging beneath it.</desc>
-  <!-- Secondary tone: escaping resin -->
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="M12 14.75c1.8 2.15 2.65 3.18 2.65 4.42a2.65 2.65 0 0 1-5.3 0c0-1.24.85-2.27 2.65-4.42Z"/>
+    <path d="M12 14.5c2 2 2.5 3 2.5 4a2.5 2.5 0 0 1-5 0c0-1 .5-2 2.5-4Z"/>
   </g>
-  <!-- Primary tone: shell and drop -->
   <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M9 10v1.75H6a2 2 0 0 1-2-2v-5A1.5 1.5 0 0 1 5.5 3.25h13A1.5 1.5 0 0 1 20 4.75v5a2 2 0 0 1-2 2h-3V10"/>
-    <path d="M12 14.75c1.8 2.15 2.65 3.18 2.65 4.42a2.65 2.65 0 0 1-5.3 0c0-1.24.85-2.27 2.65-4.42Z"/>
+    <path d="M9 10v2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-3v-2"/>
+    <path d="M12 14.5c2 2 2.5 3 2.5 4a2.5 2.5 0 0 1-5 0c0-1 .5-2 2.5-4Z"/>
   </g>
 </svg>

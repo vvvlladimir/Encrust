@@ -1,10 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Centre</title>
   <g fill="currentColor" fill-opacity="0.36">
-    <circle cx="12" cy="12" r="3"/>
+    <circle cx="12" cy="12" r="7"/>
   </g>
   <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="6.6"/><path d="M12 3.5v4m0 9v4M3.5 12h4m9 0h4"/>
-    <g fill="currentColor" stroke="none"><circle cx="12" cy="12" r="1.1"/></g>
+    <circle cx="12" cy="12" r="7"/>
+    <path d="M12 3v5M12 16v5M3 12h5M16 12h5"/>
+    <g fill="currentColor" stroke="none">
+      <circle cx="12" cy="12" r="1"/>
+    </g>
   </g>
 </svg>

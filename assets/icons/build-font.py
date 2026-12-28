@@ -12,10 +12,11 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.svgLib.path import parse_path
 from fontTools.svgLib.path.shapes import PathBuilder
 
+import icon_rules
+
 SOURCE = Path(__file__).resolve().parent
 WORKSPACE = SOURCE.parent.parent
 PRIMARY = 0xE000
-FAINT = 0xE800
 SECONDARY = 0xF000
 UNITS_PER_EM = 1024
 ASCENT = 960
@@ -81,8 +82,9 @@ def check_bounds(glyph, name):
     if bounds.bounds is None:
         raise ValueError(f"{name} has no ink")
     x_min, y_min, x_max, y_max = bounds.bounds
-    if not (0 <= x_min < x_max <= UNITS_PER_EM and DESCENT <= y_min < y_max <= ASCENT):
-        raise ValueError(f"{name} paints outside its canvas")
+    margin = icon_rules.MARGIN * UNITS_PER_EM / 24 - 1
+    if min(x_min, y_min - DESCENT, UNITS_PER_EM - x_max, ASCENT - y_max) < margin:
+        raise ValueError(f"{name} paints into the {icon_rules.MARGIN} unit margin")
 
 
 def build_sources():
@@ -91,11 +93,7 @@ def build_sources():
         if tree.get("viewBox") != "0 0 24 24":
             raise ValueError(f"{source.name} must use a 24 × 24 viewBox")
         groups = [child for child in tree if child.tag.endswith("}g")]
-        match [group.get("fill-opacity") for group in groups]:
-            case [None] | ["0.36", None] | ["0.18", "0.36", None]:
-                pass
-            case _:
-                raise ValueError(f"{source.name} has an invalid sequence of paint groups")
+        icon_rules.check(source.stem, groups)
         layers = [list(plane(group)) for group in reversed(groups)]
         if not all(layers):
             raise ValueError(f"{source.name} contains an empty paint group")
@@ -103,7 +101,7 @@ def build_sources():
 
 
 def write_font(icons):
-    if len(icons) > FAINT - PRIMARY:
+    if len(icons) > SECONDARY - PRIMARY:
         raise ValueError("the icon codepoint ranges would overlap")
     empty = compile_glyph([])
     outlines = {".notdef": empty}
@@ -112,7 +110,6 @@ def write_font(icons):
     planes = [
         (PRIMARY, "", UNITS_PER_EM),
         (SECONDARY, ".tone", 0),
-        (FAINT, ".faint", 0),
     ]
     for i, (name, layers) in enumerate(icons):
         for (start, suffix, advance), geometry in zip(planes, layers):
@@ -145,11 +142,10 @@ def write_rust(icons):
     lines += [
         f"pub(super) const FIRST: u32 = 0x{PRIMARY:x};",
         f"pub(super) const TONE: u32 = 0x{SECONDARY:x};",
-        f"pub(super) const FAINT: u32 = 0x{FAINT:x};",
-        "pub(super) const SUPPORTING_PLANES: &[u8] = &[",
+        "pub(super) const TONED: &[bool] = &[",
     ]
     for _, layers in icons:
-        lines.append(f"    {len(layers) - 1},")
+        lines.append(f"    {str(len(layers) > 1).lower()},")
     lines += ["];"]
     for i, (name, _) in enumerate(icons):
         const = name.replace("-", "_").upper()

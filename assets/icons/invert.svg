@@ -1,9 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Invert</title>
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="M7 17h10L7 7Z"/>
+    <path d="M8 16V8h8Z"/>
   </g>
   <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M8 4H4v4m12-4h4v4m0 8v4h-4m-8 0H4v-4M6 6 18 18"/>
+    <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/>
+    <path d="M8 16l8-8"/>
   </g>
 </svg>

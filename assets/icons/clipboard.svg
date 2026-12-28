@@ -1,9 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Clipboard</title>
   <g fill="currentColor" fill-opacity="0.36">
-    <rect x="8.25" y="3.75" width="7.5" height="4" rx="0.75"/>
+    <rect x="9" y="3" width="6" height="4" rx="1"/>
   </g>
   <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M8.25 5.75H5.5v14.5h13V5.75h-2.75m-7.5 5.5h7.5m-7.5 3.75h5.5M8.25 3.75h7.5v4H8.25Z"/>
+    <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
+    <rect x="9" y="3" width="6" height="4" rx="1"/>
+    <path d="M9 12h6M9 16h4"/>
   </g>
 </svg>

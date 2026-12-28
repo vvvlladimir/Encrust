@@ -267,7 +267,7 @@ Every control is drawn in each state it can be in, and in no other look:
 ### Glyphs
 
 The embedded icon face uses named drawings from [`assets/icons/`](../../assets/icons).
-A glyph is an outline at rest. While its tool, toggle or page is on, quieter planes fill
+A glyph is an outline at rest. While its tool, toggle or page is on, one quieter plane fills
 it in a tone of the control's foreground. The state table governs focus and selection.
 See [Draw and update window icons](ui-icons.md) for drawing, binding, generation
 and comparison.

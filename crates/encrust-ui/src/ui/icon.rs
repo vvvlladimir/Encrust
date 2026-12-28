@@ -8,44 +8,31 @@ use egui::{Align2, Color32, FontId, Painter, Pos2};
 
 use super::theme;
 
-fn supporting_planes(glyph: &str) -> Option<(u32, u8)> {
+/// The glyph that fills `glyph` in, for a drawing that has one.
+fn tone_of(glyph: &str) -> Option<char> {
     let mut chars = glyph.chars();
-    let code = u32::from(chars.next()?);
-    let index = code.checked_sub(glyphs::FIRST)?;
-    if chars.next().is_some() {
-        return None;
-    }
-    let count = *glyphs::SUPPORTING_PLANES.get(index as usize)?;
-    (count != 0).then_some((index, count))
+    let index = u32::from(chars.next()?).checked_sub(glyphs::FIRST)?;
+    let toned = chars.next().is_none() && *glyphs::TONED.get(index as usize)?;
+    toned.then(|| char::from_u32(glyphs::TONE + index))?
 }
 
-/// The glyph with its quieter planes beneath it, every tone taken from the control's ink.
+/// The glyph over its tone, both taken from the control's ink.
 fn toned(glyph: &str, font: FontId, ink: Color32) -> LayoutJob {
     let mut job = LayoutJob {
         break_on_newline: false,
         ..Default::default()
     };
-    let (index, count) = supporting_planes(glyph).unwrap_or_default();
-    for (required, start, opacity) in [
-        (2, glyphs::FAINT, theme::glyph::FAINT_INK),
-        (1, glyphs::TONE, theme::glyph::SECONDARY_INK),
-    ] {
-        if count >= required
-            && let Some(tone) = char::from_u32(start + index)
-        {
-            job.append(
-                tone.encode_utf8(&mut [0; 4]),
-                0.0,
-                TextFormat::simple(font.clone(), ink.gamma_multiply(opacity)),
-            );
-        }
+    if let Some(tone) = tone_of(glyph) {
+        let quiet = ink.gamma_multiply(theme::glyph::SECONDARY_INK);
+        let format = TextFormat::simple(font.clone(), quiet);
+        job.append(tone.encode_utf8(&mut [0; 4]), 0.0, format);
     }
     job.append(glyph, 0.0, TextFormat::simple(font, ink));
     job
 }
 
 /// Paints the glyph of a control that can be on, centred at `center`: an outline at rest,
-/// its quieter planes filled in while `on`.
+/// filled in by its tone while `on`.
 pub fn paint_state(
     painter: &Painter,
     center: Pos2,
@@ -73,7 +60,7 @@ mod tests {
         let mut frame = ctx.run_ui(Default::default(), |ui| {
             let font = theme::icon(theme::glyph::RAIL);
             let ink = Color32::WHITE;
-            for (glyph, count) in [(HOLLOW, 2), (CUT, 3)] {
+            for (glyph, count) in [(HOLLOW, 2), (CUT, 2)] {
                 let single = ui
                     .painter()
                     .layout_no_wrap(glyph.to_owned(), font.clone(), ink);

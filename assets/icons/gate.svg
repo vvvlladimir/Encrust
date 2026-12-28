@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Gate</title>
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="M4.75 4.75h3.5v14.5h-3.5Z"/>
+    <path d="M9 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3Z"/>
   </g>
   <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M11 4.75H4.75v14.5H11m-2-7.25h11m-4-4 4 4-4 4"/>
+    <path d="M11 5H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h5M9 12h11M16 8l4 4-4 4"/>
   </g>
 </svg>

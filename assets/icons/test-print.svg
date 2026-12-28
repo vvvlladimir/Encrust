@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Test print</title>
-  <desc>A small test part with a check mark.</desc>
+  <desc>A cube with a tick for a proven print.</desc>
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="m3.3 8.3 7.15-4.2 7.15 4.2-7.15 4.15Z"/>
+    <path d="M12 3l8 4-8 4-8-4Z"/>
   </g>
   <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m3.3 8.3 7.15-4.2 7.15 4.2v4.05m-14.3-4.05v8.15l7.15 4.15v-8.15m-7.15-4.15 7.15 4.15 7.15-4.15M14.1 16.95l2.55 2.55 4.15-5"/>
+    <path d="M20 11V7l-8-4-8 4v10l8 4M4 7l8 4 8-4M12 11v10M14.5 17l2.5 2.5 4-4"/>
   </g>
 </svg>

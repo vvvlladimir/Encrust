@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
   <title>Empty plate</title>
   <g fill="currentColor" fill-opacity="0.36">
-    <path d="m3 11 9 4.5 9-4.5v3.2l-9 4.5-9-4.5Z"/>
+    <path d="M3 11l9 4.5 9-4.5v3l-9 4.5-9-4.5Z"/>
   </g>
   <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m3 11 9-4.5 9 4.5-9 4.5Zm0 0v3.2l9 4.5 9-4.5V11"/>
+    <path d="M3 11l9-4.5 9 4.5-9 4.5ZM3 11v3l9 4.5 9-4.5v-3"/>
   </g>
 </svg>
