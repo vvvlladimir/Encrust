@@ -14,389 +14,389 @@ pub(super) const TONED: &[bool] = &[
     true, true, false, true, false, true, true, true, true, true, true,
 ];
 
-/// Add glyph.
+/// Add.
 pub const ADD: &str = "\u{e000}";
 
-/// Agents glyph.
+/// The chat clients at work on the plate.
 pub const AGENTS: &str = "\u{e001}";
 
-/// All plates glyph.
+/// Every plate side by side.
 pub const ALL_PLATES: &str = "\u{e002}";
 
-/// Appearance glyph.
+/// The window's colours and size.
 pub const APPEARANCE: &str = "\u{e003}";
 
-/// Armed glyph.
+/// A press that waits for a second one.
 pub const ARMED: &str = "\u{e004}";
 
-/// Arrange glyph.
+/// Lay the models out on the plate.
 pub const ARRANGE: &str = "\u{e005}";
 
-/// Array glyph.
+/// Copies in rows and columns.
 pub const ARRAY: &str = "\u{e006}";
 
-/// Auto drain glyph.
+/// Drain holes placed on their own.
 pub const AUTO_DRAIN: &str = "\u{e007}";
 
-/// Auto orient glyph.
+/// A pose found on its own.
 pub const AUTO_ORIENT: &str = "\u{e008}";
 
-/// Back glyph.
+/// Out of a page to the one before.
 pub const BACK: &str = "\u{e009}";
 
-/// Bug glyph.
+/// Bug.
 pub const BUG: &str = "\u{e00a}";
 
-/// Camera glyph.
+/// The printer's camera.
 pub const CAMERA: &str = "\u{e00b}";
 
-/// Cancel glyph.
+/// Close, or give up.
 pub const CANCEL: &str = "\u{e00c}";
 
-/// Caret down glyph.
+/// A block open, or a list to drop.
 pub const CARET_DOWN: &str = "\u{e00d}";
 
-/// Caret right glyph.
+/// A block folded.
 pub const CARET_RIGHT: &str = "\u{e00e}";
 
-/// Centre glyph.
+/// The plate's middle.
 pub const CENTRE: &str = "\u{e00f}";
 
-/// Changes glyph.
+/// What a release changes.
 pub const CHANGES: &str = "\u{e010}";
 
-/// Check glyph.
+/// The Check tool.
 pub const CHECK: &str = "\u{e011}";
 
-/// Clear glyph.
+/// Nothing wrong was found.
 pub const CLEAR: &str = "\u{e012}";
 
-/// Clipboard glyph.
+/// Copy as text.
 pub const CLIPBOARD: &str = "\u{e013}";
 
-/// Combine glyph.
+/// Several models or parts made one.
 pub const COMBINE: &str = "\u{e014}";
 
-/// Cut line glyph.
+/// A cut along a drawn line.
 pub const CUT_LINE: &str = "\u{e015}";
 
-/// Cut glyph.
+/// The Cut tool.
 pub const CUT: &str = "\u{e016}";
 
-/// Decorations glyph.
+/// The start page's snow and lights.
 pub const DECORATIONS: &str = "\u{e017}";
 
-/// Drain glyph.
+/// The Drain tool, and a hole for resin.
 pub const DRAIN: &str = "\u{e018}";
 
-/// Drop here glyph.
+/// Where a file may be dropped.
 pub const DROP_HERE: &str = "\u{e019}";
 
-/// Drop to plate glyph.
+/// Down onto the plate.
 pub const DROP_TO_PLATE: &str = "\u{e01a}";
 
-/// Duplicate glyph.
+/// Duplicate.
 pub const DUPLICATE: &str = "\u{e01b}";
 
-/// Edit glyph.
+/// Edit.
 pub const EDIT: &str = "\u{e01c}";
 
-/// Elsewhere glyph.
+/// Leads to another window.
 pub const ELSEWHERE: &str = "\u{e01d}";
 
-/// Empty plate glyph.
+/// Nothing stands on the plate.
 pub const EMPTY_PLATE: &str = "\u{e01e}";
 
-/// Erase glyph.
+/// Erase.
 pub const ERASE: &str = "\u{e01f}";
 
-/// Error glyph.
+/// A failure.
 pub const ERROR: &str = "\u{e020}";
 
-/// Export glyph.
+/// Export.
 pub const EXPORT: &str = "\u{e021}";
 
-/// Expression glyph.
+/// A setting worked out by an expression.
 pub const EXPRESSION: &str = "\u{e022}";
 
-/// Find glyph.
+/// Find.
 pub const FIND: &str = "\u{e023}";
 
-/// Fit glyph.
+/// Scale or zoom to the room there is.
 pub const FIT: &str = "\u{e024}";
 
-/// Flip glyph.
+/// Mirror across an axis.
 pub const FLIP: &str = "\u{e025}";
 
-/// Font glyph.
+/// A label's typeface.
 pub const FONT: &str = "\u{e026}";
 
-/// Frame glyph.
+/// The camera on what is picked.
 pub const FRAME: &str = "\u{e027}";
 
-/// Gate glyph.
+/// A recipe's stop condition.
 pub const GATE: &str = "\u{e028}";
 
-/// General glyph.
+/// Settings' General page.
 pub const GENERAL: &str = "\u{e029}";
 
-/// Grid glyph.
+/// The plate grid.
 pub const GRID: &str = "\u{e02a}";
 
-/// Grip glyph.
+/// Drag a step by this.
 pub const GRIP: &str = "\u{e02b}";
 
-/// Help glyph.
+/// More is said on a press.
 pub const HELP: &str = "\u{e02c}";
 
-/// Hidden glyph.
+/// Not shown on the plate.
 pub const HIDDEN: &str = "\u{e02d}";
 
-/// Hollow glyph.
+/// The Hollow tool.
 pub const HOLLOW: &str = "\u{e02e}";
 
-/// Home glyph.
+/// The camera's home view.
 pub const HOME: &str = "\u{e02f}";
 
-/// Import glyph.
+/// Bring a file in.
 pub const IMPORT: &str = "\u{e030}";
 
-/// In hand glyph.
+/// The one in use, or done.
 pub const IN_HAND: &str = "\u{e031}";
 
-/// Info glyph.
+/// A message that is no warning.
 pub const INFO: &str = "\u{e032}";
 
-/// Invert glyph.
+/// Pick the rest instead.
 pub const INVERT: &str = "\u{e033}";
 
-/// Job glyph.
+/// A job running, turning.
 pub const JOB: &str = "\u{e034}";
 
-/// Key backspace glyph.
+/// The Backspace key on a Mac.
 pub const KEY_BACKSPACE: &str = "\u{e035}";
 
-/// Key click glyph.
+/// A click of the mouse.
 pub const KEY_CLICK: &str = "\u{e036}";
 
-/// Key command glyph.
+/// The Command key.
 pub const KEY_COMMAND: &str = "\u{e037}";
 
-/// Key control glyph.
+/// The Control key.
 pub const KEY_CONTROL: &str = "\u{e038}";
 
-/// Key drag glyph.
+/// A drag of the mouse.
 pub const KEY_DRAG: &str = "\u{e039}";
 
-/// Key option glyph.
+/// The Option key.
 pub const KEY_OPTION: &str = "\u{e03a}";
 
-/// Key return glyph.
+/// The Return key.
 pub const KEY_RETURN: &str = "\u{e03b}";
 
-/// Key shift glyph.
+/// The Shift key.
 pub const KEY_SHIFT: &str = "\u{e03c}";
 
-/// Keyboard glyph.
+/// The keyboard shortcuts.
 pub const KEYBOARD: &str = "\u{e03d}";
 
-/// Lay on face glyph.
+/// The chosen face down on the plate.
 pub const LAY_ON_FACE: &str = "\u{e03e}";
 
-/// Layer down glyph.
+/// One layer or finding on.
 pub const LAYER_DOWN: &str = "\u{e03f}";
 
-/// Layer up glyph.
+/// One layer or finding back.
 pub const LAYER_UP: &str = "\u{e040}";
 
-/// Mask glyph.
+/// The layer alone, as exposed.
 pub const MASK: &str = "\u{e041}";
 
-/// Maximise glyph.
+/// Maximise.
 pub const MAXIMISE: &str = "\u{e042}";
 
-/// Measure glyph.
+/// The Measure tool.
 pub const MEASURE: &str = "\u{e043}";
 
-/// Menu glyph.
+/// A phone's menus.
 pub const MENU: &str = "\u{e044}";
 
-/// Minimise glyph.
+/// Minimise.
 pub const MINIMISE: &str = "\u{e045}";
 
-/// Model glyph.
+/// A model, or the model view.
 pub const MODEL: &str = "\u{e046}";
 
-/// More glyph.
+/// What a phone's bar has no room for.
 pub const MORE: &str = "\u{e047}";
 
-/// Move down glyph.
+/// A step later in its chain.
 pub const MOVE_DOWN: &str = "\u{e048}";
 
-/// Move to plate glyph.
+/// Onto another plate.
 pub const MOVE_TO_PLATE: &str = "\u{e049}";
 
-/// Move up glyph.
+/// A step earlier in its chain.
 pub const MOVE_UP: &str = "\u{e04a}";
 
-/// Network glyph.
+/// A printer on the network.
 pub const NETWORK: &str = "\u{e04b}";
 
-/// New project glyph.
+/// New project.
 pub const NEW_PROJECT: &str = "\u{e04c}";
 
-/// Open sheet glyph.
+/// The printer's own window.
 pub const OPEN_SHEET: &str = "\u{e04d}";
 
-/// Open glyph.
+/// Open.
 pub const OPEN: &str = "\u{e04e}";
 
-/// Orthographic glyph.
+/// The camera without perspective.
 pub const ORTHOGRAPHIC: &str = "\u{e04f}";
 
-/// Paint glyph.
+/// A brush over the surface.
 pub const PAINT: &str = "\u{e050}";
 
-/// Parameters glyph.
+/// Finer settings.
 pub const PARAMETERS: &str = "\u{e051}";
 
-/// Parts glyph.
+/// Parts that join, and their joints.
 pub const PARTS: &str = "\u{e052}";
 
-/// Pause glyph.
+/// Pause.
 pub const PAUSE: &str = "\u{e053}";
 
-/// Perspective glyph.
+/// The camera with perspective.
 pub const PERSPECTIVE: &str = "\u{e054}";
 
-/// Pick small glyph.
+/// Pick the small pieces.
 pub const PICK_SMALL: &str = "\u{e055}";
 
-/// Planes glyph.
+/// A plane, to cut by or measure between.
 pub const PLANES: &str = "\u{e056}";
 
-/// Play glyph.
+/// Play.
 pub const PLAY: &str = "\u{e057}";
 
-/// Pointer glyph.
+/// The mouse's keys.
 pub const POINTER: &str = "\u{e058}";
 
-/// Points glyph.
+/// Between two points.
 pub const POINTS: &str = "\u{e059}";
 
-/// Prepare glyph.
+/// Prepare for print.
 pub const PREPARE: &str = "\u{e05a}";
 
-/// Preset glyph.
+/// A saved preset.
 pub const PRESET: &str = "\u{e05b}";
 
-/// Printer glyph.
+/// A printer.
 pub const PRINTER: &str = "\u{e05c}";
 
-/// Profiles glyph.
+/// The saved profiles.
 pub const PROFILES: &str = "\u{e05d}";
 
-/// Recent glyph.
+/// Files opened before.
 pub const RECENT: &str = "\u{e05e}";
 
-/// Redo glyph.
+/// Redo.
 pub const REDO: &str = "\u{e05f}";
 
-/// Relief glyph.
+/// The Relief tool.
 pub const RELIEF: &str = "\u{e060}";
 
-/// Remove glyph.
+/// Remove.
 pub const REMOVE: &str = "\u{e061}";
 
-/// Render glyph.
+/// The model as printed.
 pub const RENDER: &str = "\u{e062}";
 
-/// Repair glyph.
+/// The Repair tool.
 pub const REPAIR: &str = "\u{e063}";
 
-/// Rescan glyph.
+/// Look again.
 pub const RESCAN: &str = "\u{e064}";
 
-/// Reset glyph.
+/// Back to the value before.
 pub const RESET: &str = "\u{e065}";
 
-/// Resin glyph.
+/// A resin.
 pub const RESIN: &str = "\u{e066}";
 
-/// Save glyph.
+/// Save.
 pub const SAVE: &str = "\u{e067}";
 
-/// Select all glyph.
+/// Select all.
 pub const SELECT_ALL: &str = "\u{e068}";
 
-/// Select glyph.
+/// The Select tool, and a pick.
 pub const SELECT: &str = "\u{e069}";
 
-/// Settings glyph.
+/// Settings.
 pub const SETTINGS: &str = "\u{e06a}";
 
-/// Shape glyph.
+/// The supports' shape.
 pub const SHAPE: &str = "\u{e06b}";
 
-/// Side by side glyph.
+/// The model beside its layer.
 pub const SIDE_BY_SIDE: &str = "\u{e06c}";
 
-/// Slice to file glyph.
+/// Slice to a file.
 pub const SLICE_TO_FILE: &str = "\u{e06d}";
 
-/// Slice glyph.
+/// Slice the plate.
 pub const SLICE: &str = "\u{e06e}";
 
-/// Step later glyph.
+/// A step not reached.
 pub const STEP_LATER: &str = "\u{e06f}";
 
-/// Stop glyph.
+/// Stop.
 pub const STOP: &str = "\u{e070}";
 
-/// Support contacts glyph.
+/// Supports shown as contacts.
 pub const SUPPORT_CONTACTS: &str = "\u{e071}";
 
-/// Support tips glyph.
+/// Supports shown as tips alone.
 pub const SUPPORT_TIPS: &str = "\u{e072}";
 
-/// Supports glyph.
+/// The Supports tool, and supports whole.
 pub const SUPPORTS: &str = "\u{e073}";
 
-/// Test print glyph.
+/// The test prints.
 pub const TEST_PRINT: &str = "\u{e074}";
 
-/// Text glyph.
+/// Text on a model.
 pub const TEXT: &str = "\u{e075}";
 
-/// Texture glyph.
+/// A picture's relief.
 pub const TEXTURE: &str = "\u{e076}";
 
-/// Tools glyph.
+/// The tools' keys.
 pub const TOOLS: &str = "\u{e077}";
 
-/// Undo glyph.
+/// Undo.
 pub const UNDO: &str = "\u{e078}";
 
-/// Update glyph.
+/// A newer version.
 pub const UPDATE: &str = "\u{e079}";
 
-/// Variable glyph.
+/// A name put into a condition.
 pub const VARIABLE: &str = "\u{e07a}";
 
-/// Visible glyph.
+/// Shown on the plate.
 pub const VISIBLE: &str = "\u{e07b}";
 
-/// Warning glyph.
+/// A warning.
 pub const WARNING: &str = "\u{e07c}";
 
-/// Window glyph.
+/// The window's keys.
 pub const WINDOW: &str = "\u{e07d}";
 
-/// Xray glyph.
+/// See through the models.
 pub const XRAY: &str = "\u{e07e}";
 
-/// Zoom in glyph.
+/// Zoom in.
 pub const ZOOM_IN: &str = "\u{e07f}";
 
-/// Zoom out glyph.
+/// Zoom out.
 pub const ZOOM_OUT: &str = "\u{e080}";

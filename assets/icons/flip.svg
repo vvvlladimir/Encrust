@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <title>Flip</title>
+  <title>Mirror across an axis</title>
   <desc>A shape and its mirror image across an axis.</desc>
   <g fill="currentColor" fill-opacity="0.36">
     <path d="M15 6v12h6Z"/>

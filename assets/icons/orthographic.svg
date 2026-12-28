@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <title>Orthographic</title>
+  <title>The camera without perspective</title>
   <desc>A cube in orthographic projection with parallel depth edges.</desc>
   <g fill="currentColor" fill-opacity="0.36">
     <path d="M15 9l5-5v11l-5 5Z"/>

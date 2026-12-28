@@ -108,7 +108,7 @@ a 60 tall tile on `panel` of a 44 picture beside the file and its outcome in `ok
 *Send plates*), then a row a plate holding a model, on `raised` ringed in `hairline`, 8
 apart and scrolling past five: a `switch` named by the plate and how many models it holds,
 and under it three `dropdown`s sharing the row — the printer (its glyph; the user's
-machines), the resin (the flask; the resins set up on that printer) and where it goes (a dot
+machines), the resin (the bottle; the resins set up on that printer) and where it goes (a dot
 in that printer's state; each machine its profile lists with its state at the right, and
 *First free*). A plate whose printer takes no files over the network has its switch off and
 held and *No network* in the last box; why a plate switched on cannot go now stands under its

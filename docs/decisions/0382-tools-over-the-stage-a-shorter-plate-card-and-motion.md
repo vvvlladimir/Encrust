@@ -1,6 +1,6 @@
 # 0382. Stand the tools over the stage, shorten the plate card, ask by a second press, and move
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0534 (where the glyphs come from)
 - **Date:** 2026-10-29
 
 ## Context

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <title>Render</title>
+  <title>The model as printed</title>
   <desc>A lit sphere, for the model in its material and light.</desc>
   <g fill="currentColor" fill-opacity="0.36">
     <circle cx="12" cy="12" r="9"/>

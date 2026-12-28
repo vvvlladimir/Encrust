@@ -65,7 +65,7 @@ by side, Plate grid, See through models, Show as printed, Depth of field when sh
 Keyboard shortcuts.
 
 The chip is three parts in one bordered box 32 tall: printer glyph and machine with a caret,
-flask glyph in the resin's colour and resin with a caret, sliders glyph and `layer height ·
+bottle glyph in the resin's colour and resin with a caret, sliders glyph and `layer height ·
 exposure`, all three in `text_high` (the resin in `warn` while untuned). Each part is its own button and lights in `accent_wash` while what it opens is open. Under 1100 the
 chip drops the maker; under 900 the right end is glyphs only.
 
@@ -115,7 +115,7 @@ opens the agents' chooser under it. None in a browser.
 ## Tool row
 
 Nine tools in three groups split by a vertical rule: Select, Measure | Repair, Hollow, Drain,
-Cut, Relief | Supports, Check. Each is a `rail_button`: glyph 19 over its name in 10.5, 50
+Cut, Relief | Supports, Check. Each is a `rail_button`: glyph 21 over its name in 10.5, 50
 tall, the room shared equally but no wider than 56 (its height, or the least a name needs), 2 apart. The tool in hand is washed in
 `accent_wash` with its glyph and name in `accent_soft`; a tool that needs attention carries
 a 7 point `warn` dot at its top right; Check's takes the colour of its gravest issue, the
@@ -286,7 +286,7 @@ track. With no stack it reads *No layers*.
   finds such a copy opens on the plate, not the start page.
 - **Empty plate:** nothing over the stage; the inspector shows its heading alone, and the
   models card says *Nothing on the plate* and *Drop a model into the window* under a 30
-  point cube-focus glyph, with Open a model as an inline button. Slice's reason is its tooltip.
+  point empty-plate glyph, with Open a model as an inline button. Slice's reason is its tooltip.
 
 ## Preview
 

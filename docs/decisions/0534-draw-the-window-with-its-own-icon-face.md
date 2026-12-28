@@ -33,3 +33,9 @@ Editing source art requires running the font generator and refreshing the panel 
 Separate images fit standalone controls. The mixed strings used by menus, text hints and
 keyboard shortcuts would still need a glyph path. The bundled face serves both uses and
 requires a generation step when the drawings change.
+
+### The option that won, and what it costs
+
+Every glyph is ours to draw and keep in one style. A new icon is work for a hand rather than a
+name picked from a family, and regenerating the face needs Python with two packages that no
+build or CI job installs, so a drawing changed without its face is caught only in review.

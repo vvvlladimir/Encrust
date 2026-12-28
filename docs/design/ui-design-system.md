@@ -174,7 +174,7 @@ paints from tokens only.
 | `inline_button` | A button as wide as what it says, in a row of several |
 | `secondary_button` | The ordinary full-width button |
 | `flow_buttons`, `FlowButton` | Buttons sharing rows by the width of their words, each row filling its width, wrapping past it; the lead edged in the accent with its words in `accent_soft`; every one says on hover what it does |
-| `toggle_button` | A full-width button that stays pressed, washed in the accent while its tool is on |
+| `toggle_button` | A full-width button that stays pressed, washed in the accent and its glyph filled in while its tool is on |
 | `quiet_button` | A lesser action of a row with no surface until hovered, in `danger` when it cannot be taken back |
 | `filter_chip` | One of a row of filters, bordered, washed in the accent while on |
 | `dialog`, `palette_dialog`, `dialog_head` | A window over the plate on the stage dimmed by the scrim, rising as it comes in: its frame ringed in `line`, Find's hanging from the top over a lighter scrim, and its glyph, name and close button |
@@ -266,11 +266,11 @@ Every control is drawn in each state it can be in, and in no other look:
 
 ### Glyphs
 
-The embedded icon face uses named drawings from [`assets/icons/`](../../assets/icons).
-A glyph is an outline at rest. While its tool, toggle or page is on, one quieter plane fills
-it in a tone of the control's foreground. The state table governs focus and selection.
-See [Draw and update window icons](ui-icons.md) for drawing, binding, generation
-and comparison.
+Named drawings from [`assets/icons/`](../../assets/icons), one for a meaning, drawn and bound by
+[Draw and update window icons](ui-icons.md): an outline at rest, filled in by one quieter tone of
+its ink while its tool, toggle or page is on. Each stands at one size of
+[`theme::glyph`](../../crates/encrust-ui/src/ui/theme/glyph.rs), named for where it stands; no
+other size is drawn.
 
 ### Accessibility
 

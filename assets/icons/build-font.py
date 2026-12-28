@@ -92,12 +92,11 @@ def build_sources():
         tree = ElementTree.parse(source).getroot()
         if tree.get("viewBox") != "0 0 24 24":
             raise ValueError(f"{source.name} must use a 24 × 24 viewBox")
-        groups = [child for child in tree if child.tag.endswith("}g")]
-        icon_rules.check(source.stem, groups)
+        groups = icon_rules.check(source.stem, tree)
         layers = [list(plane(group)) for group in reversed(groups)]
         if not all(layers):
             raise ValueError(f"{source.name} contains an empty paint group")
-        yield source.stem, layers
+        yield source.stem, icon_rules.title(tree), layers
 
 
 def write_font(icons):
@@ -111,7 +110,7 @@ def write_font(icons):
         (PRIMARY, "", UNITS_PER_EM),
         (SECONDARY, ".tone", 0),
     ]
-    for i, (name, layers) in enumerate(icons):
+    for i, (name, _, layers) in enumerate(icons):
         for (start, suffix, advance), geometry in zip(planes, layers):
             key = name + suffix
             outlines[key] = glyph = compile_glyph(geometry)
@@ -144,12 +143,12 @@ def write_rust(icons):
         f"pub(super) const TONE: u32 = 0x{SECONDARY:x};",
         "pub(super) const TONED: &[bool] = &[",
     ]
-    for _, layers in icons:
+    for _, _, layers in icons:
         lines.append(f"    {str(len(layers) > 1).lower()},")
     lines += ["];"]
-    for i, (name, _) in enumerate(icons):
+    for i, (name, title, _) in enumerate(icons):
         const = name.replace("-", "_").upper()
-        lines += ["", f"/// {name.replace('-', ' ').capitalize()} glyph."]
+        lines += ["", f"/// {title}."]
         lines.append(f'pub const {const}: &str = "\\u{{{PRIMARY+i:x}}}";')
     output = WORKSPACE / "crates/encrust-ui/src/ui/icon/glyphs.rs"
     output.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -157,5 +156,8 @@ def write_rust(icons):
 
 if __name__ == "__main__":
     icons = list(build_sources())
+    icon_rules.check_meanings(
+        (name, compile_glyph(layers[0]).coordinates.array.tobytes()) for name, _, layers in icons
+    )
     write_font(icons)
     write_rust(icons)

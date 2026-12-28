@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <title>Xray</title>
+  <title>See through the models</title>
   <desc>A cube with every edge visible through it.</desc>
   <g fill="currentColor" fill-opacity="0.36">
     <path d="M4 9h11v11H4Z"/>

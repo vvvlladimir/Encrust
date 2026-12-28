@@ -32,6 +32,8 @@ source that breaks a rule marked ✓, as [`icon_rules.py`](../../assets/icons/ic
 | Corner ✓ | radius 2 on a shape 8 or more across, 1 on a smaller one; a pill is half its side. Points of an arrow, a cube or a blade stay points, rounded by the join alone |
 | Solid ✓ | only a dot, radius 1 as a detail or 1.5 standing alone, and the automatic star |
 | Star ✓ | means *automatic* and nothing else: every `auto-` icon has it, no other does |
+| Shapes ✓ | `path`, `rect` and `circle`, each inside a `<g>` |
+| Meaning ✓ | stated in `<title>`; one drawing, one name, but for the pairs of `icon_rules.SHARED` |
 | Tone ✓ | at most one, `fill-opacity="0.36"`, before the outline |
 | Body | circle 18 across, square 16, wide 18 × 14, tall 14 × 18, whichever the object is nearest |
 | Gap | 3 between the middles of two lines; what cannot keep it is left out |
@@ -67,6 +69,9 @@ The outline is the last top-level `<g>` and the complete, recognisable silhouett
 shows at rest. The tone, a `<g>` before it, appears only while the control is on, so two glyphs never
 differ by tone alone. It fills the object, or the part the command works on. A caret, an arrow or a
 key has none. Focus, selection, progress and warnings get their ink from the control.
+
+`<title>` says what the glyph stands for in the window, not what is drawn: the generator makes it the
+rustdoc of the name. `<desc>` says what is drawn.
 
 Flatten transforms into coordinates. A hole in a tone is a compound path with `fill-rule="evenodd"`.
 Begin an independent segment after a closed contour with an absolute `M`.
@@ -106,7 +111,7 @@ filename may shift later codepoints. Application call sites use the named consta
 Use the existing widget and the size from
 [`theme::glyph`](../../crates/encrust-ui/src/ui/theme/glyph.rs). In widget code,
 a glyph is drawn as text and shows its primary plane. A control that can be on, such as a tool
-of the row, an icon toggle or an open page, paints through
+of the row, an icon or text toggle or an open page, paints through
 [`icon::paint_state`](../../crates/encrust-ui/src/ui/icon.rs), which lays the tone
 beneath the silhouette while it is on. Pass the control's theme ink through. Keep the accessible control name and tooltip on the
 widget, independent of the drawing.

@@ -14,12 +14,36 @@ GRID = 0.5
 MARGIN = 2
 CORNER, SMALL_CORNER, LARGE_SIDE = 2, 1, 8
 DOTS = {1, 1.5}
+ELEMENTS = {"path", "rect", "circle"}
+NOTES = {"title", "desc"}
+# One drawing under two names: a caret that folds or steps, a square that stops or fills.
+SHARED = ({"caret-down", "layer-down"}, {"maximise", "stop"})
 GEOMETRY = ("d", "x", "y", "width", "height", "rx", "cx", "cy", "r")
+
+
+def local(node):
+    """An element's name without its namespace."""
+    return node.tag.rsplit("}", 1)[-1]
 
 
 def shapes(node):
     """The drawn elements under a node, titles and groups left out."""
-    return [child for child in node.iter() if child.tag.endswith(("}path", "}rect", "}circle"))]
+    return [child for child in node.iter() if local(child) in ELEMENTS]
+
+
+def title(tree):
+    """What the glyph stands for, as its `<title>` says."""
+    return next((node.text or "" for node in tree if local(node) == "title"), "").strip()
+
+
+def check_elements(tree):
+    """Only what the other checks measure is drawn, and only inside a group."""
+    for child in tree:
+        if local(child) not in NOTES | {"g"}:
+            yield f"<{local(child)}> stands outside a group and would not be drawn"
+    known = ELEMENTS | NOTES | {"svg", "g"}
+    for tag in sorted({local(node) for node in tree.iter()} - known):
+        yield f"<{tag}> is not one of path, rect and circle"
 
 
 def check_grid(shape):
@@ -51,10 +75,15 @@ def check_solids(name, primary):
         yield "the star stands on every auto- icon, and on no other"
 
 
-def check(name, groups):
+def check(name, tree):
     """Raise with everything the drawing breaks."""
+    groups = [child for child in tree if local(child) == "g"]
+    if not groups:
+        raise ValueError(f"{name}.svg has no outline group")
     *tones, primary = groups
-    faults = []
+    faults = [*check_elements(tree)]
+    if not title(tree):
+        faults.append("a <title> says what the glyph stands for")
     if len(tones) > 1 or any(tone.get("fill-opacity") != TONE for tone in tones):
         faults.append(f"one optional tone of {TONE} goes before the outline")
     if primary.attrib != OUTLINE or any(s.get("stroke-width") for s in shapes(primary)):
@@ -64,3 +93,14 @@ def check(name, groups):
     faults += check_solids(name, primary)
     if faults:
         raise ValueError(f"{name}.svg: " + "; ".join(faults))
+    return groups
+
+
+def check_meanings(outlines):
+    """Raise when two names share one outline, given as (name, outline) pairs."""
+    names = {}
+    for name, outline in outlines:
+        names.setdefault(outline, set()).add(name)
+    for same in names.values():
+        if len(same) > 1 and same not in SHARED:
+            raise ValueError(f"{', '.join(sorted(same))} share one outline; each meaning has its own")

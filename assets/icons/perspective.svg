@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <title>Perspective</title>
+  <title>The camera with perspective</title>
   <desc>The same cube in perspective with converging depth edges.</desc>
   <g fill="currentColor" fill-opacity="0.36">
     <path d="M16 9l4-5v8l-4 9Z"/>

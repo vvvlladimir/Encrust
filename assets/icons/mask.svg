@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <title>Layer mask</title>
+  <title>The layer alone, as exposed</title>
   <desc>The exposure silhouette of one layer in its frame.</desc>
   <g fill="currentColor" fill-opacity="0.36">
     <path d="M8 16v-4h2.5V8h3v4H16v4Z"/>

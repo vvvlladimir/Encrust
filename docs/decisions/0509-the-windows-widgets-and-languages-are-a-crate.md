@@ -1,6 +1,6 @@
 # 0509. The window's widgets and languages are a crate
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0535 (`core-text` among what it takes)
 - **Date:** 2026-12-18
 
 ## Context

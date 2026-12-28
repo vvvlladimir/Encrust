@@ -59,8 +59,6 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0530](0530-the-macos-update-replaces-the-whole-bundle.md) | Replace the whole app bundle in a macOS update, sealed ad-hoc | Accepted |
 | [0531](0531-an-installed-copy-is-updated-by-its-installer.md) | Update an installed copy with the file that installs it | Accepted |
 | [0532](0532-a-file-manager-shows-a-file-by-its-own-picture.md) | Show a file in the file manager by the picture it carries | Accepted |
-| [0535](0535-one-crate-carries-the-text-face.md) | One crate carries the text face | Accepted |
-| [0534](0534-draw-the-window-with-its-own-icon-face.md) | Draw the window with its own icon face | Accepted |
 | [0533](0533-the-system-offers-encrust-for-every-file-it-opens.md) | Offer Encrust for every file it opens, and open them in the window already open | Accepted |
 | [0286](0286-the-windows-build-also-ships-through-the-microsoft-store.md) | The Windows build also ships through the Microsoft Store | Accepted; amended by 0292, 0454 |
 | [0454](0454-windows-and-linux-also-ship-for-arm64.md) | Windows and Linux also ship for ARM64, and the Store takes a bundle | Accepted |
@@ -91,7 +89,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0508](0508-ci-builds-the-tests-once-and-runs-them-in-shards.md) | CI builds the tests once and runs them in shards, and keeps main's caches under a week old | Accepted; amended by 0523 |
 | [0523](0523-ci-builds-the-shells-unoptimised-and-keeps-one-cache-of-a-kind.md) | CI builds the shells unoptimised and keeps one cache of a kind | Accepted |
 | [0524](0524-sigterm-stops-a-run-as-ctrl-c-does.md) | SIGTERM stops a run as Ctrl-C does | Accepted |
-| [0509](0509-the-windows-widgets-and-languages-are-a-crate.md) | The window's widgets and languages are a crate, `encrust-ui` | Accepted |
+| [0509](0509-the-windows-widgets-and-languages-are-a-crate.md) | The window's widgets and languages are a crate, `encrust-ui` | Accepted; amended by 0535 |
+| [0535](0535-one-crate-carries-the-text-face.md) | One crate carries the text face | Accepted |
 | [0468](0468-a-group-follows-the-saved-profile-it-is-linked-to.md) | A group follows the saved profile it is linked to, keeping what the plate edited | Proposed |
 
 ### Geometry
@@ -551,7 +550,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0017](0017-transform-gizmo-crate.md) | transform-gizmo-egui for the transform handles | Accepted |
 | [0018](0018-background-slicing-job.md) | Slicing runs on a worker thread and reports over a channel | Accepted |
 | [0019](0019-slicing-job-thread-budget.md) | A background job runs on its own pool, one thread short of the machine | Accepted |
-| [0024](0024-design-tokens-and-bundled-typeface.md) | One token module paints the window; the typeface is compiled in | Superseded in part by 0216 |
+| [0024](0024-design-tokens-and-bundled-typeface.md) | One token module paints the window; the typeface is compiled in | Superseded in part by 0216, 0534 |
+| [0534](0534-draw-the-window-with-its-own-icon-face.md) | Draw the window with its own icon face | Accepted |
 | [0216](0216-the-window-is-set-in-plex-on-graphite.md) | The window is set in IBM Plex, on graphite, with figures in the text face | Accepted |
 | [0025](0025-fixed-window-layout.md) | Fixed panels instead of egui_dock | Accepted; amended by 0217 |
 | [0061](0061-the-section-slider-is-one-rail-in-both-modes.md) | The section slider is one rail, in both modes | Accepted; amended by 0217 |
@@ -593,7 +593,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0421](0421-nothing-is-written-under-a-primary-button.md) | Write nothing under a primary button | Accepted |
 | [0231](0231-select-is-position-and-check-supports-its-islands.md) | Fold Select into Position, and let Check support the islands it finds | Accepted |
 | [0348](0348-the-plate-card-slices-and-sends-and-the-rail-stands-over-the-inspector.md) | Slice and send from the plate's card, and stand the rail over the inspector | Accepted; amended by 0382, 0497 |
-| [0382](0382-tools-over-the-stage-a-shorter-plate-card-and-motion.md) | Stand the tools over the stage, shorten the plate card, ask by a second press, and move | Accepted |
+| [0382](0382-tools-over-the-stage-a-shorter-plate-card-and-motion.md) | Stand the tools over the stage, shorten the plate card, ask by a second press, and move | Accepted; amended by 0534 |
 | [0383](0383-a-light-palette-chosen-each-frame.md) | Add a light palette, chosen each frame from egui's resolved theme | Accepted |
 | [0453](0453-the-interface-is-sized-by-egui-zoom-and-kept-with-the-preferences.md) | Size the interface by egui's zoom, kept with the preferences and capped by the screen | Proposed |
 | [0385](0385-a-picture-is-kept-as-shade-and-coverage.md) | Keep a plate's picture as shade and coverage, tinted when shown | Accepted |

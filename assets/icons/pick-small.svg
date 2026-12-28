@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <title>Pick small</title>
+  <title>Pick the small pieces</title>
   <desc>A funnel that lets only small pieces through.</desc>
   <g fill="currentColor" fill-opacity="0.36">
     <path d="M4 4h16l-6 7v4h-4v-4Z"/>
