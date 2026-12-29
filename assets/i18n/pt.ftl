@@ -2883,7 +2883,6 @@ repair-and-removed-supports =
        *[other] { $said }; { $count } suportes foram removidos
     }
 # Said beside a Repair button before it is pressed.
-repair-removes-supports = O reparo também remove os suportes.
 repair-wrapped = envolvido em uma única superfície
 repair-not-wrapped = não envolvido, pois as cascas não se unem exatamente
 
