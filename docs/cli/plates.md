@@ -28,10 +28,11 @@ encrust slice a.stl b.stl c.stl \
   --printer elegoo-mars-4-ultra --resin my-grey --arrange --supports light -o plate.goo
 ```
 
-Several projects (`.encrust`), each the plate it was left on, are laid on one plate, the first's
-printer, resin and settings kept where no flag names others, and `--arrange` spreads them over
-the plate of `--printer` or else the first's printer; `--project-out` writes the plate they
-make, on the printer and resin named by id as for one project below, a file's not kept (ADR 0459):
+Several projects (`.encrust`), each the plate it was left on, said aloud where its other plates
+hold models, are laid on one plate, the first's printer, resin and settings kept where no flag
+names others, and `--arrange` spreads them over the plate of `--printer` or else the first's
+printer; `--project-out` writes the plate they make, on the printer and resin named by id as for
+one project below, a file's not kept (ADR 0459):
 
 ```sh
 encrust slice bust.encrust base.encrust --printer elegoo-mars-4-ultra --resin my-grey \
@@ -97,7 +98,8 @@ in the window's Send plates.
 `estimate --all-plates` checks the same plates, each on its own printer and resin, one
 report a plate under `plates` with its `printer` and `resin`.
 Several projects given to `--all-plates` are laid a plate to each printer and resin their
-saved plates name, the projects on one machine sharing its plate, spread over it with
+saved plates name, each the plate it was left on as above, the projects on one machine sharing
+its plate, spread over it with
 `--arrange`; a `--printer` for the run is refused. As in the window, nothing is cut unless every
 plate's printer answers and is not printing. An upload that fails then does not stop the others: each report carries `sent`
 (`printer`, `file`, `started`, or `error`), and the run names the plates left and exits 1:

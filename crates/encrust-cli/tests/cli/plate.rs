@@ -532,6 +532,41 @@ fn projects_on_several_printers_are_checked_a_plate_to_each() {
     );
 }
 
+/// [`two_plate_project`] saved on the Saturn 4 Ultra, as `--all-plates` needs a printer.
+fn two_plate_project_on_saturn(name: &str) -> PathBuf {
+    let path = two_plate_project(name);
+    let mut project = core_engine::project::load(&path).expect("just saved");
+    for plate in &mut project.manifest.plates {
+        plate.printer = Some("elegoo-saturn-4-ultra".to_owned());
+    }
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    path
+}
+
+#[test]
+fn projects_laid_together_say_the_plates_each_leaves_out() {
+    let two = two_plate_project_on_saturn("laid-leaves-out");
+    let one = project_on("laid-leaves-out-one", "elegoo-saturn-4-ultra");
+    let resin = test_resin();
+    for all in [None, Some("--all-plates")] {
+        let mut args = vec![
+            one.to_str().unwrap(),
+            two.to_str().unwrap(),
+            "--material",
+            resin.to_str().unwrap(),
+        ];
+        args.extend(all);
+        let output = estimate(&args);
+        assert!(output.status.success(), "{}", stderr(&output));
+        let said = stderr(&output);
+        assert!(
+            said.contains("laid-leaves-out.encrust has 1 more plate(s)"),
+            "{all:?}: {said}"
+        );
+        assert!(!said.contains("laid-leaves-out-one.encrust has"), "{said}");
+    }
+}
+
 #[test]
 fn the_standard_machine_stands_in_only_for_a_printer_the_plate_does_not_name() {
     let printer_of = |project: &Path| {
