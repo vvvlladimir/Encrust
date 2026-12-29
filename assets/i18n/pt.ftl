@@ -2833,6 +2833,7 @@ import-no-vertices = { $name } não tem vértices
 repair-gone = { $name } não está mais na plataforma
 repair-kept = { $name } não pôde ser reparado sem deixar mais problemas, então ficou como veio
 repair-nothing = { $name } não tinha mais nada para reparar
+repair-removes-supports = O reparo também remove os suportes.
 repair-no-patch = { $name } tem { $count } contornos sem remendo que os fechasse
 repair-done = { $name } reparado: { $what }
 repair-done-open = { $name } reparado: { $what }; { $count } contornos não puderam ser fechados
