@@ -11,8 +11,9 @@ use egui::vec2;
 use crate::ui::on_phone;
 use crate::ui::theme::layout::settings_compensation::{CALCULATOR_W, CLOCK_W, SIZE_W};
 use crate::ui::{
-    axis_label, card, group_columns, hint, icon, icon_button, number_row, primary_button,
-    secondary_button, subheading, subheading_with_switch, theme, unit_field,
+    axis_label, card, field_label, group_columns, hint, icon, icon_button, number_field,
+    number_row, primary_button, secondary_button, subheading, subheading_with_switch, theme,
+    unit_field,
 };
 
 mod diagram;
@@ -169,31 +170,34 @@ fn shrinkage(
 ) -> bool {
     hint(ui, &tr!("comp-shrinkage-note"));
     ui.add_space(theme::LINE_GAP);
+    let percents: [String; 3] = std::array::from_fn(|axis| {
+        let percent =
+            shrink_pct_between(calculators.nominal_mm[axis], calculators.printed_mm[axis]);
+        percent.map_or_else(|| "—".to_owned(), |p| format!("{p:.3} %"))
+    });
+    let heads = [tr!("comp-drawn"), tr!("comp-measured"), tr!("comp-scale")];
+    let mm = tr!("unit-mm");
+    let (box_w, last_w) = column_widths(ui, &heads[2], &percents);
     egui::Grid::new("shrinkage-calculator")
         .num_columns(4)
+        .min_col_width(0.0)
         .spacing(vec2(theme::LINE_GAP, theme::ROW_GAP))
         .show(ui, |ui| {
             crate::ui::paragraph(ui, "");
-            for head in [tr!("comp-drawn"), tr!("comp-measured"), tr!("comp-scale")] {
-                column_head(ui, &head);
-            }
+            column_head(ui, box_w, &heads[0], &mm);
+            column_head(ui, box_w, &heads[1], &mm);
+            column_head(ui, last_w, &heads[2], "");
             ui.end_row();
             for (axis, label) in ["X", "Y", "Z"].into_iter().enumerate() {
                 axis_label(ui, axis, "");
                 for (name, size_mm) in [
-                    (tr!("comp-drawn"), &mut calculators.nominal_mm[axis]),
-                    (tr!("comp-measured"), &mut calculators.printed_mm[axis]),
+                    (&heads[0], &mut calculators.nominal_mm[axis]),
+                    (&heads[1], &mut calculators.printed_mm[axis]),
                 ] {
                     let name = format!("{name} {label}");
-                    let mm = tr!("unit-mm");
-                    unit_field(ui, &name, size_mm, &mm, 0.01, 0.1..=400.0, Some(3), SIZE_W);
+                    number_field(ui, &name, size_mm, 0.01, 0.1..=400.0, Some(3), box_w);
                 }
-                let percent =
-                    shrink_pct_between(calculators.nominal_mm[axis], calculators.printed_mm[axis]);
-                figure(
-                    ui,
-                    &percent.map_or_else(|| "—".to_owned(), |p| format!("{p:.3} %")),
-                );
+                figure(ui, &percents[axis]);
                 ui.end_row();
             }
         });
@@ -214,13 +218,35 @@ fn shrinkage(
     false
 }
 
-fn column_head(ui: &mut egui::Ui, text: &str) {
-    crate::ui::paragraph(
-        ui,
-        egui::RichText::new(text)
-            .font(theme::small())
-            .color(theme::colors().text_low),
+/// The width of a size box and of the scale's column: a box as wide as `SIZE_W`, or narrower
+/// where the axis, both boxes and the scale would not fit the card otherwise (as on a phone).
+fn column_widths(ui: &egui::Ui, scale: &str, percents: &[String]) -> (f32, f32) {
+    let widest = |font: egui::FontId, texts: &mut dyn Iterator<Item = &str>| {
+        let color = theme::colors().text_high;
+        texts
+            .map(|text| {
+                ui.painter()
+                    .layout_no_wrap(text.to_owned(), font.clone(), color)
+            })
+            .fold(0.0_f32, |most, galley| most.max(galley.size().x))
+    };
+    let axis = widest(theme::label(), &mut ["X", "Y", "Z"].into_iter());
+    let percent = widest(
+        theme::figures(13.0),
+        &mut percents.iter().map(String::as_str),
     );
+    let last = percent.max(widest(theme::label(), &mut std::iter::once(scale)));
+    let room = ui.available_width() - axis - last - 3.0 * theme::LINE_GAP;
+    ((room / 2.0).min(SIZE_W), last)
+}
+
+/// A head cut to its column's `width`, so a head laid out in a wider window does not keep
+/// its column wide.
+fn column_head(ui: &mut egui::Ui, width: f32, text: &str, unit: &str) {
+    ui.allocate_ui(vec2(width, theme::FIELD_H), |ui| {
+        ui.set_max_width(width);
+        field_label(ui, text, theme::colors().text_low, unit);
+    });
 }
 
 fn figure(ui: &mut egui::Ui, text: &str) {

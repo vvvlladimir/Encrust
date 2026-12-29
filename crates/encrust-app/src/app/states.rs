@@ -147,6 +147,18 @@ pub(super) fn with_machines(mut app: SlicerApp, name: &str) -> SlicerApp {
     app
 }
 
+/// Opens the form of the first resin of the machine in hand.
+pub(super) fn open_resin(app: &mut SlicerApp) {
+    let settings = &mut app.machine.settings;
+    let printer = settings.printer.as_ref().expect("a machine is picked");
+    let node = crate::settings::Node::Resin {
+        printer: printer.id.clone(),
+        resin: "standard-grey".to_owned(),
+    };
+    settings.pick(&app.machine.slicing.catalogue, node);
+    settings.editing_resin = true;
+}
+
 /// The window over `machines` of the user's own and none of their resins: the pictured
 /// machine, or none at all.
 pub(super) fn with_nothing(mut app: SlicerApp, machines: bool) -> SlicerApp {
