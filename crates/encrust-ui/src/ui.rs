@@ -20,7 +20,6 @@ pub use garland::Garland;
 pub use hands::{Hands, by_fingers, by_hand, has_keys, on_touch, set_hands};
 pub use snow::Snow;
 pub use widgets::colour_field;
-pub use widgets::paragraph;
 pub use widgets::window_frame;
 pub use widgets::{
     Aside, ChooserRow, Lead, chooser_foot, chooser_frame, chooser_group, chooser_row,
@@ -49,7 +48,7 @@ pub use widgets::{
     zone_button,
 };
 pub use widgets::{ChainAction, ChainStep, chain_drop_mark, chain_ghost, chain_seam, chain_step};
-pub use widgets::{ChipPart, chip_text_w, name_line, paint_chip, row_mark};
+pub use widgets::{ChipPart, name_line, paint_chip, row_mark};
 pub use widgets::{ConditionName, ConditionRow, condition_row, field_error};
 pub use widgets::{Confirm, any_armed, confirm_button, is_armed, key_foot, key_row};
 pub use widgets::{
@@ -91,3 +90,4 @@ pub use widgets::{
     bar_button, bar_confirm, dialog_width, heading_button, is_short, layer_strip_w, on_phone,
     small_screen,
 };
+pub use widgets::{paragraph, text_w};

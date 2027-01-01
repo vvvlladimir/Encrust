@@ -137,9 +137,9 @@ pub struct Calculators {
     /// The size it measured after printing and curing.
     pub printed_mm: [f32; 3],
     /// Hours, minutes and seconds the estimate gave.
-    pub predicted: [f32; 3],
+    pub predicted: [u32; 3],
     /// Hours, minutes and seconds the machine took.
-    pub actual: [f32; 3],
+    pub actual: [u32; 3],
     pub layers: f32,
 }
 
@@ -150,8 +150,8 @@ impl Default for Calculators {
             open: None,
             nominal_mm: [20.0; 3],
             printed_mm: [20.0; 3],
-            predicted: [0.0; 3],
-            actual: [0.0; 3],
+            predicted: [0; 3],
+            actual: [0; 3],
             layers: 0.0,
         }
     }
@@ -159,8 +159,8 @@ impl Default for Calculators {
 
 impl Calculators {
     /// Seconds a triple of hours, minutes and seconds comes to.
-    pub fn seconds(clock: [f32; 3]) -> f32 {
-        clock[0] * 3600.0 + clock[1] * 60.0 + clock[2]
+    pub fn seconds(clock: [u32; 3]) -> f32 {
+        (clock[0] * 3600 + clock[1] * 60 + clock[2]) as f32
     }
 }
 

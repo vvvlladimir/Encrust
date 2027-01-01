@@ -83,7 +83,7 @@ pub use layout::{
     figure_line, file_line, group_columns, hairline, heading, help_mark, hint, inset, meta,
     mode_column, mode_group, name_line, nested, notice, notice_go, page_heading, page_title,
     page_trail, palette_dialog, paragraph, progress_bar, progress_bar_of, readings, share_figure,
-    state_word, status_dot, subheading, subheading_with_switch, title_line, tool_title,
+    state_word, status_dot, subheading, subheading_with_switch, text_w, title_line, tool_title,
     verdict_card, vertical_hairline,
 };
 pub use limited::{Held, PairSide, limit_verdict, limited_pair_row, limited_row, pair_head};
@@ -106,7 +106,7 @@ pub use phone::{
     small_screen,
 };
 pub use picker_line::{PICKER_ICON_SQUARE, PickerLine, eye_square, picker_foot, picker_line};
-pub use print_chip::{ChipPart, chip_text_w, paint_chip};
+pub use print_chip::{ChipPart, paint_chip};
 pub use release::{StepState, release_hero, steps};
 pub use search::{find_line, palette_field, palette_row, search_button};
 pub use section::{section, section_with_action, section_with_actions, section_with_switch};

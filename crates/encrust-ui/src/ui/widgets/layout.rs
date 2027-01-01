@@ -21,6 +21,6 @@ pub use reading_rows::readings;
 pub use text::{
     address_label, block_title_in, card_title, empty_state, field_note, figure_line, file_line,
     heading, hint, meta, name_line, page_heading, page_title, page_trail, paragraph, share_figure,
-    state_word, status_dot, subheading, subheading_with_switch, title_line, tool_title,
+    state_word, status_dot, subheading, subheading_with_switch, text_w, title_line, tool_title,
     verdict_card,
 };

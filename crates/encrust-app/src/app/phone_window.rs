@@ -272,6 +272,55 @@ fn the_shrinkage_calculator_shows_its_sizes_at_two_decimals() {
     }
 }
 
+/// BUG: on the narrowest phone the heads over the sizes were cut short, their unit first.
+#[test]
+fn the_heads_of_the_shrinkage_calculator_keep_their_unit_on_the_narrowest_phone() {
+    use crate::ui::{text_w, theme};
+    let mut app = with_machines(app(false), "calculator-heads");
+    open_resin(&mut app);
+    app.machine.settings.calculators.open = Some(Calculator::Shrinkage);
+    let mut harness = drawn(Harness::builder().with_size(vec2(320.0, 780.0)), app);
+    harness.run_steps(SETTLE_FRAMES);
+    let card = area(&harness, "compensation-calculator");
+    let painter = harness.ctx.debug_painter();
+    let unit = format!("({})", tr!("unit-mm"));
+    let labels = harness.query_all_by_role(egui::accesskit::Role::Label);
+    let mut seen = 0;
+    for head in labels.filter(|node| card.contains_rect(node.rect())) {
+        let text = head.value().unwrap_or_default();
+        let Some(name) = text.strip_suffix(&unit) else {
+            continue;
+        };
+        let whole =
+            text_w(&painter, name, theme::label()) + text_w(&painter, &unit, theme::small());
+        let drawn = head.rect().width();
+        assert!(drawn + 1.0 >= whole, "{text} is {drawn} wide of {whole}");
+        seen += 1;
+    }
+    assert_eq!(seen, 2, "a unit for each column of sizes");
+}
+
+/// BUG: the seconds of a print's time ran out of their box and over the minutes beside it.
+#[test]
+fn the_seconds_of_a_print_stand_within_their_box() {
+    let mut app = with_machines(app(false), "calculator-clock");
+    open_resin(&mut app);
+    let calculators = &mut app.machine.settings.calculators;
+    calculators.open = Some(Calculator::LayerTime);
+    calculators.actual = [99, 59, 59];
+    let mut harness = drawn(Harness::builder().with_size(vec2(1280.0, 800.0)), app);
+    harness.run_steps(SETTLE_FRAMES);
+    let left = |part: String| {
+        let name = format!("{} {part}", tr!("comp-actual"));
+        harness.get_by_label(&name).rect().left()
+    };
+    let minutes = left(tr!("comp-minutes"));
+    let pitch = minutes - left(tr!("comp-hours"));
+    // A figure wider than its box starts left of it, short of an even step.
+    let step = left(tr!("comp-seconds")) - minutes;
+    assert!((step - pitch).abs() <= 1.0, "{step} after {pitch}");
+}
+
 fn calculator_fits(harness: &Harness<'_, SlicerApp>, which: Calculator, size: egui::Vec2) {
     use crate::ui::theme;
     use crate::ui::theme::layout::settings_compensation::CALCULATOR_W;

@@ -170,7 +170,10 @@ pub(in crate::ui::widgets) fn boxed_field<N: Numeric>(
 ) -> bool {
     let colors = theme::colors();
     let unit = field.unit;
-    let decimals = standard_decimals(unit).or(decimals);
+    let decimals = match N::INTEGRAL {
+        true => Some(0),
+        false => standard_decimals(unit).or(decimals),
+    };
     let size = vec2(field.width.max(40.0), theme::FIELD_H);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let frame = ui.painter().add(egui::Shape::Noop);
