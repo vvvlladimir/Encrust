@@ -170,3 +170,48 @@ fn a_print_setting_given_to_an_export_is_said_to_do_nothing() {
         stderr(&plain)
     );
 }
+
+/// A cube of each of `sides_mm`, saved as a project of its own.
+fn saved_cubes(name: &str, sides_mm: [f32; 2]) -> [String; 2] {
+    sides_mm.map(|side_mm| {
+        let name = format!("{name}-{side_mm}");
+        let model = write_box_stl(&name, side_mm, 12, 0);
+        let project = output_file(&format!("{name}.encrust"));
+        let project = project.to_str().expect("a temp path is UTF-8");
+        let model = model.to_str().expect("a temp path is UTF-8");
+        let output = estimate(&[model, "--project-out", project]);
+        assert!(output.status.success(), "{}", stderr(&output));
+        project.to_owned()
+    })
+}
+
+#[test]
+fn export_of_several_projects_writes_the_object_only_names() {
+    let [small, large] = saved_cubes("only-of-projects", [10.0, 16.0]);
+    for (id, side_mm) in [("1", 10.0), ("2", 16.0)] {
+        let out = output_file(&format!("only-of-projects-{id}.stl"));
+        let to = out.to_str().expect("a temp path is UTF-8");
+        let output = encrust(&["export", &small, &large, "--only", id, "-o", to]);
+        assert!(output.status.success(), "--only {id}: {}", stderr(&output));
+        let mesh = StlLoader.load(&out).expect("the STL reads back").mesh;
+        let size = mesh.aabb().expect("a cube has a box");
+        let across = (size.maxs - size.mins).x;
+        assert!(
+            (across - side_mm).abs() < 0.01,
+            "--only {id} writes the {side_mm} mm cube alone, got {across} mm across"
+        );
+    }
+}
+
+#[test]
+fn export_of_several_projects_refuses_to_scale_the_object_only_names() {
+    let [small, large] = saved_cubes("scaled-of-projects", [10.0, 16.0]);
+    let out = output_file("scaled-of-projects.stl");
+    let to = out.to_str().expect("a temp path is UTF-8");
+    let output = encrust(&[
+        "export", &small, &large, "--only", "1", "--scale", "2", "-o", to,
+    ]);
+    let said = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{said}");
+    assert!(said.contains("--project-out"), "{said}");
+}

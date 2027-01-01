@@ -113,6 +113,22 @@ pub(crate) fn shaped(
     Ok((staging.into_project(), told))
 }
 
+/// Refuses several projects every flag that shapes models; a run that only draws or writes
+/// them keeps `--only`, which picks objects of the plate once laid.
+pub(super) fn refuse_for_several(job: &JobArgs) -> Result<()> {
+    let mut shaping = job.clone();
+    if job.profile.shapes_only {
+        shaping.only.clear();
+    }
+    if crate::project::shaped_by_flags(&shaping, false) {
+        bail!(
+            "several projects take no flag that shapes models; write them to one with \
+             --project-out first, then give the flags on that project"
+        );
+    }
+    Ok(())
+}
+
 /// `staging` with Check's answers the flags ask for, on the machine the run slices for.
 fn answered(
     staging: Staging,

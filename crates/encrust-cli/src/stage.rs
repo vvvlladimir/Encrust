@@ -285,12 +285,7 @@ pub fn stage(
         }
         Given::Projects(paths) => {
             project::refuse_for_projects(job)?;
-            if job.fixes.asked() {
-                bail!(
-                    "--support-islands, --drill-cups and --hold-necks answer one project's \
-                     plate; lay the projects together and save it first"
-                );
-            }
+            on_project::refuse_for_several(job)?;
             let laid = project::laid_together(paths, watch.stop)?;
             // Named first: a printer given alone brings the resin the plate is spread and cut on.
             let (mut laid, seed) = on_project::named_on_plate((laid, None), 0, job)?;
