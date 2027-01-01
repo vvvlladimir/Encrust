@@ -80,6 +80,8 @@ mod viewport_input;
 #[cfg(target_arch = "wasm32")]
 mod web;
 mod window_edges;
+#[cfg(target_os = "macos")]
+mod window_zoom;
 mod workspace;
 
 use encrust_ui::{i18n, interface_scale, status, ui};

@@ -15,6 +15,7 @@ pub fn take_press(ctx: &egui::Context, raw_input: &mut RawInput) {
     }
     let_go_of_move(ctx, raw_input);
     if let Some(direction) = pressed(raw_input) {
+        crate::prefs::WindowSize::resized_by_hand(ctx);
         ctx.send_viewport_cmd(egui::ViewportCommand::BeginResize(direction));
     }
 }

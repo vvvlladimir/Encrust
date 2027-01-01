@@ -81,6 +81,9 @@ Part of [what Encrust can do](../features.md).
   window closes on an error, the next start opens the report with that error already in it
   (not in the browser).
 - Choose where sliced files are saved and whether the window opens on the start page.
+- **Remember the window size** in Settings → General: the next start opens the window as large
+  as it was left, maximised if it was. Off by default; the position is not kept, and the
+  browser sizes its own window.
 - **File name** in Settings → General: a template a sliced file is named by, saved or sent
   to the printer — `{model}`, `{ext}` (the model's file type), `{printer}`, `{resin}`, `{layer}` (µm), `{plate}`, `{date}`,
   `{time}` — with the name it makes now shown under it; `encrust batch --name` takes the same.

@@ -149,7 +149,8 @@ impl SlicerApp {
         .with_layout(&self.view.options)
         .with_general(&self.machine.general)
         .with_keys(shortcuts::keymap::current())
-        .with_panels(self.view.gizmo.axes, ctx);
+        .with_panels(self.view.gizmo.axes, ctx)
+        .with_window_size(self.prefs.window_size(), ctx);
         if now != self.prefs {
             self.prefs = now;
             self.prefs.save();
@@ -566,6 +567,8 @@ impl eframe::App for SlicerApp {
         crate::ui::theme::motion::reduce(ui.ctx(), self.machine.general.reduce_motion);
         crate::interface_scale::apply(ui.ctx(), self.machine.general.interface_scale_percent);
         crate::touch::widen_reach(ui.ctx());
+        #[cfg(target_os = "macos")]
+        crate::window_zoom::report(ui.ctx(), frame);
         #[cfg(target_os = "macos")]
         if !ui.input(|input| input.viewport().fullscreen.unwrap_or(false)) {
             crate::traffic_lights::centre(frame, crate::ui::theme::TOP_BAR_H);

@@ -6,6 +6,7 @@
 
 mod salvage;
 mod stored;
+mod window_size;
 
 use std::collections::BTreeMap;
 use std::net::IpAddr;
@@ -37,6 +38,8 @@ use crate::ui::kept::Kept;
 use crate::ui::theme;
 use crate::updates::UpdatePrefs;
 use crate::workspace::ViewOptions;
+
+pub use window_size::WindowSize;
 
 /// The choices carried from one run to the next, beside the user's profile directory.
 ///
@@ -93,6 +96,9 @@ pub struct Preferences {
     /// The keys the user put in place of the table's, by action.
     #[serde(default)]
     keys: Keymap,
+    /// The size the window was left at, where it is to be remembered.
+    #[serde(default)]
+    window: Option<WindowSize>,
 }
 
 /// What each tool's panel was switched to that is neither a value of the tool nor undone,
@@ -173,6 +179,8 @@ pub struct General {
     pub interface_scale_percent: u16,
     /// Whether each revision an agent keeps is run on the plate as it comes (ADR 0462).
     pub follow_agents: bool,
+    /// Whether the window opens at the size it was left.
+    pub remember_window_size: bool,
 }
 
 /// The palette the user asked for. `System` follows the platform's own setting as it
@@ -211,6 +219,7 @@ impl Default for General {
             autosave: true,
             interface_scale_percent: crate::interface_scale::SYSTEM_PERCENT,
             follow_agents: false,
+            remember_window_size: false,
         }
     }
 }
@@ -240,6 +249,7 @@ impl Preferences {
             modes: Modes::of(tools, Axes::default()),
             kept: Kept::default(),
             keys: Keymap::default(),
+            window: None,
         }
     }
 

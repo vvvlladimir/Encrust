@@ -34,14 +34,24 @@ pub fn drawn(ctx: &egui::Context, percent: u16) -> f32 {
 pub fn apply(ctx: &egui::Context, percent: u16) {
     measure_screen(ctx);
     let scale = drawn(ctx, percent);
-    let now = ctx.zoom_factor();
-    if (scale - now).abs() < f32::EPSILON {
+    if (scale - ctx.zoom_factor()).abs() < f32::EPSILON {
+        hold_smallest(ctx, scale);
+    } else {
+        ctx.set_zoom_factor(scale);
+    }
+}
+
+/// Asked only once `scale` is in force: the window applies a size at the zoom it has after
+/// the frame, which in a frame of two passes is no longer the first pass's.
+fn hold_smallest(ctx: &egui::Context, scale: f32) {
+    // The window is opened with its smallest size at the system's own scale.
+    let held = ctx.data(|data| data.get_temp::<f32>(smallest_id()));
+    if (scale - held.unwrap_or(1.0)).abs() < f32::EPSILON {
         return;
     }
-    ctx.set_zoom_factor(scale);
-    // The command is carried out at the scale of this pass, the new one only from the next.
-    let smallest = vec2(WINDOW_MIN_W, WINDOW_MIN_H) * scale / now;
+    let smallest = vec2(WINDOW_MIN_W, WINDOW_MIN_H);
     ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(smallest));
+    ctx.data_mut(|data| data.insert_temp(smallest_id(), scale));
 }
 
 /// Keeps the monitor's size in points of the system's own scale. The window reports it at
@@ -67,6 +77,10 @@ fn screen_id() -> Id {
 
 fn zoom_id() -> Id {
     Id::new("interface_scale::zoom")
+}
+
+fn smallest_id() -> Id {
+    Id::new("interface_scale::smallest")
 }
 
 /// The largest scale at which the window's smallest size fits `screen`, in points of the
@@ -118,6 +132,56 @@ mod tests {
             (drawn(&ctx, 900) - 2.0).abs() < 1e-6,
             "900 % draws at 200 %"
         );
+    }
+
+    /// The smallest size a frame asks of the window, if it asks. A command is carried out after
+    /// the frame, at the zoom then in force; `twice` runs the frame as two passes, as a first does.
+    fn smallest_asked(ctx: &egui::Context, percent: u16, twice: bool) -> Option<Vec2> {
+        let mut passes = 0;
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            apply(ui.ctx(), percent);
+            if twice && passes == 0 {
+                ui.ctx().request_discard("a first frame sizes itself");
+            }
+            passes += 1;
+        });
+        output.textures_delta.clear();
+        output.viewport_output[&egui::ViewportId::ROOT]
+            .commands
+            .iter()
+            .rev()
+            .find_map(|command| match command {
+                ViewportCommand::MinInnerSize(size) => Some(*size * ctx.zoom_factor()),
+                _ => None,
+            })
+    }
+
+    #[test]
+    fn the_smallest_size_grows_with_the_scale_once_and_no_more() {
+        for twice in [false, true] {
+            let ctx = egui::Context::default();
+            let asked: Vec<Vec2> = (0..3)
+                .filter_map(|frame| smallest_asked(&ctx, 150, twice && frame == 0))
+                .collect();
+            let expected = vec2(WINDOW_MIN_W, WINDOW_MIN_H) * 1.5;
+            assert_eq!(
+                asked,
+                [expected],
+                "one and a half times the smallest size, first frame in two passes: {twice}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_smallest_size_shrinks_back_with_the_scale() {
+        let ctx = egui::Context::default();
+        for _ in 0..2 {
+            smallest_asked(&ctx, 150, false);
+        }
+        let asked: Vec<Vec2> = (0..2)
+            .filter_map(|_| smallest_asked(&ctx, 100, false))
+            .collect();
+        assert_eq!(asked, [vec2(WINDOW_MIN_W, WINDOW_MIN_H)]);
     }
 
     /// The monitor is reported at the zoom in force when the pass's input was gathered, as
