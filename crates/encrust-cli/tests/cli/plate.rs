@@ -420,10 +420,16 @@ fn all_plates_writes_each_plate_beside_the_output() {
 
 /// The two-plate project with each plate on a shipped printer of its own container.
 fn two_printer_project(name: &str) -> PathBuf {
+    two_plate_project_on(name, ["elegoo-saturn-4-ultra", "elegoo-mars-3-pro"])
+}
+
+/// [`two_plate_project`] with its plates on `printers`, in order.
+pub(crate) fn two_plate_project_on(name: &str, printers: [&str; 2]) -> PathBuf {
     let path = two_plate_project(name);
     let mut project = core_engine::project::load(&path).expect("just written");
-    project.manifest.plates[0].printer = Some("elegoo-saturn-4-ultra".to_owned());
-    project.manifest.plates[1].printer = Some("elegoo-mars-3-pro".to_owned());
+    for (plate, printer) in project.manifest.plates.iter_mut().zip(printers) {
+        plate.printer = Some(printer.to_owned());
+    }
     core_engine::project::save(&path, &project).expect("the temp dir is writable");
     path
 }
@@ -455,7 +461,7 @@ fn all_plates_writes_each_plate_for_its_own_printer() {
 }
 
 /// The cube fixture saved on `printer`.
-fn project_on(name: &str, printer: &str) -> PathBuf {
+pub(crate) fn project_on(name: &str, printer: &str) -> PathBuf {
     let mut project = core_engine::project::load(&project_fixture()).expect("a fixture");
     project.manifest.plates[0].printer = Some(printer.to_owned());
     let path = output_file(&format!("{name}.encrust"));
@@ -530,41 +536,6 @@ fn projects_on_several_printers_are_checked_a_plate_to_each() {
         Some(2),
         "both Saturn projects share its plate"
     );
-}
-
-/// [`two_plate_project`] saved on the Saturn 4 Ultra, as `--all-plates` needs a printer.
-fn two_plate_project_on_saturn(name: &str) -> PathBuf {
-    let path = two_plate_project(name);
-    let mut project = core_engine::project::load(&path).expect("just saved");
-    for plate in &mut project.manifest.plates {
-        plate.printer = Some("elegoo-saturn-4-ultra".to_owned());
-    }
-    core_engine::project::save(&path, &project).expect("the temp dir is writable");
-    path
-}
-
-#[test]
-fn projects_laid_together_say_the_plates_each_leaves_out() {
-    let two = two_plate_project_on_saturn("laid-leaves-out");
-    let one = project_on("laid-leaves-out-one", "elegoo-saturn-4-ultra");
-    let resin = test_resin();
-    for all in [None, Some("--all-plates")] {
-        let mut args = vec![
-            one.to_str().unwrap(),
-            two.to_str().unwrap(),
-            "--material",
-            resin.to_str().unwrap(),
-        ];
-        args.extend(all);
-        let output = estimate(&args);
-        assert!(output.status.success(), "{}", stderr(&output));
-        let said = stderr(&output);
-        assert!(
-            said.contains("laid-leaves-out.encrust has 1 more plate(s)"),
-            "{all:?}: {said}"
-        );
-        assert!(!said.contains("laid-leaves-out-one.encrust has"), "{said}");
-    }
 }
 
 #[test]
