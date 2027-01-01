@@ -85,7 +85,7 @@ general-file-name = 文件名
 general-file-name-reset = 恢复为模型名称
 general-file-name-example = 当前将保存为 { $name }
 general-file-name-unknown = 以下内容不是占位符，将原样保留：{ $tags }
-general-file-name-help = 设置切片文件名。系统会自动添加扩展名，并将文件名中的非法字符替换为下划线。可用占位符：模型 {"{"}model{"}"}、文件类型 {"{"}ext{"}"}、打印机 {"{"}printer{"}"}、树脂 {"{"}resin{"}"}、层高（µm）{"{"}layer{"}"}、打印平台 {"{"}plate{"}"}、日期 {"{"}date{"}"} 和时间 {"{"}time{"}"}。
+general-file-name-help = 设置切片文件名。系统会自动添加扩展名，并将文件名中的非法字符替换为下划线。可用占位符：模型 {"{"}model{"}"}、文件类型 {"{"}ext{"}"}、打印机 {"{"}printer{"}"}、树脂 {"{"}resin{"}"}、层厚（µm）{"{"}layer{"}"}、打印平台 {"{"}plate{"}"}、日期 {"{"}date{"}"} 和时间 {"{"}time{"}"}。
 general-profiles = 配置
 general-profiles-nowhere = 当前系统没有可用于保存配置的位置。
 general-profiles-dir = 打印机、树脂和配置均保存在此处。
@@ -108,13 +108,13 @@ cut-lay-flat = 将两半平放
 cut-lay-flat-note = 将两半的切面分别朝下放置。
 cut-joints = 连接两半
 cut-joints-note = 添加连接件和插孔，方便粘合时对齐两半。
-cut-joint-dowels = 独立销
+cut-joint-dowels = 定位销
 cut-joint-pins = 一体销
 cut-joint-magnets = 磁铁
 cut-joint-key = 榫槽
 cut-joint-dowels-note = 两半都开插孔，销钉放在旁边单独打印，两个切面保持平整，方便添加支撑。
 cut-joint-pins-note = 下半部的销钉插入上半部的插孔。
-cut-joint-magnets-note = 在两半上分别开槽，用于粘入圆片磁铁。
+cut-joint-magnets-note = 在两半上分别开孔，用于粘入圆片磁铁。
 cut-joint-key-note = 下半部切面周围的凸榫嵌入上半部的凹槽，适用于壁薄、无法容纳销钉的部位。
 cut-joint-frustum = 锥形销
 cut-joint-rod = 金属杆
@@ -216,7 +216,7 @@ cut-parts-paint-cancelled = 已取消涂色
 cut-lower-name = { $name }（下半部）
 cut-upper-name = { $name }（上半部）
 cut-part-name = { $name }（部件 { $index }）
-cut-dowel-name = { $name }（独立销 { $index }）
+cut-dowel-name = { $name }（定位销 { $index }）
 cut-no-room-for-joint = 切面上没有空间添加连接结构。
 # A verdict under the joint's sizes, before the cut is made and in the notice after it.
 cut-fit-some = 要放置的 { $asked } 个连接件中只能放下 { $placed } 个。
@@ -233,8 +233,8 @@ cut-fit-no-grip = 球窝无法卡住球头，按当前间隙，球窝至少要�
 cut-joint-failed = 无法在两半上生成连接结构，已保留原切面：{ $reason }
 # Each starts with a space: it follows the cut's position directly.
 cut-with-pins = 下半部有 { $count } 根一体销。
-cut-with-dowels = 两半均已开好插孔，{ $count } 根独立销在旁边单独打印。
-cut-with-magnets = 每半均有 { $count } 个磁铁槽。
+cut-with-dowels = 两半均已开好插孔，{ $count } 根定位销在旁边单独打印。
+cut-with-magnets = 每半均有 { $count } 个磁铁孔。
 cut-with-key = 已沿 { $count } 块切面的边缘设置榫槽。
 cut-with-cones = 两半由 { $count } 根锥形销连接。
 cut-with-rods = 两半均已为 { $count } 根金属杆开孔。
@@ -374,7 +374,7 @@ action-show-all = 显示平台上的所有模型
 action-close-line = 闭合线条
 action-next-view = 下一个视图
 action-previous-view = 上一个视图
-action-frame-view = 使内容适合视口
+action-frame-view = 适配视图
 # Draws every plate of the project in a row beside the one being edited, or only that one.
 action-all-plates = 并排显示所有平台
 action-interface-larger = 放大界面
@@ -398,7 +398,7 @@ action-slice = 切片
 shortcut-group-tools = 工具
 shortcut-group-plate = 打印平台
 shortcut-group-window = 窗口
-shortcut-group-layers = 图层
+shortcut-group-layers = 切片层
 shortcut-group-files = 文件
 shortcut-group-view = 视图
 shortcut-group-pointer = 鼠标和触控板
@@ -418,11 +418,11 @@ gesture-pan = 平移
 gesture-pan-keys = 按住右键拖动
 gesture-zoom = 缩放
 gesture-zoom-keys = 滚动
-gesture-zoom-mask = 放大蒙版
+gesture-zoom-mask = 放大掩膜
 gesture-zoom-mask-keys = 滚动或双指缩放
-gesture-move-mask = 移动蒙版
+gesture-move-mask = 移动掩膜
 gesture-move-mask-keys = 拖动
-gesture-whole-mask = 显示完整蒙版
+gesture-whole-mask = 显示完整掩膜
 gesture-whole-mask-keys = 双击
 status-removed-models = 已移除 { $count } 个模型
 
@@ -475,7 +475,7 @@ settings-copy-name = { $name } 副本
 
 supports-placing-place = 放置
 supports-placing-fill = 填充
-supports-placing-block = 禁用支撑
+supports-placing-block = 禁放
 supports-placing-erase = 擦除
 supports-nothing-visible = 打印平台上没有可见的模型可供支撑。
 supports-pick-a-model = 选择模型以生成支撑。按住 Cmd 点击可加选其他模型。
@@ -562,8 +562,8 @@ link-plate-unread = 无法读取此修订版的打印平台
 
 ## measure.rs
 
-measure-snapped-corner = 已吸附到顶点
-measure-snapped-edge = 已吸附到边
+measure-snapped-corner = 已吸附到角点
+measure-snapped-edge = 已吸附到棱边
 measure-snapped-free = 自由
 
 ## panels/inspector/supports.rs
@@ -675,9 +675,9 @@ check-stood =
 check-fact-checking = 正在检查
 check-fact-none = 无问题
 check-fact-issues = { $count } 个问题
-check-reading = 正在逐层读取切片……
+check-reading = 正在逐层读取切片…
 # Shown under the issues a quick background check found, while the full check runs.
-check-quick-found = 以上为快速检查结果。正在逐像素读取……
+check-quick-found = 以上为快速检查结果。正在逐像素读取…
 check-reads-layers = 检查时需要读取切片层。打印平台上有模型且已选定打印机后，软件就会自动切片。
 check-measuring = 正在测量
 check-hardest-pull = 最大离型力
@@ -690,7 +690,7 @@ check-peel = 离型
 check-nothing-found = 未发现可能导致打印失败的问题
 check-nothing-found-why = 未发现孤岛，所有细颈的受力均在承受范围内，各层的离型力也均未超限。
 check-issues-help = 孤岛从半空开始打印，会粘在离型膜上。脆弱的细颈可能被侧向拉力拉断，封闭的空腔会在抬升时产生吸盘效应，过薄的部位可能无法成型。点击某一行可跳转到对应层。
-check-peel-help = 每次抬升都会将新固化的一层从离型膜上剥离。层面积越大，离型力越大。最大离型力对应受力最大的一层，以产生相同离型力的圆盘大小表示。最大层间面积增幅对应面积比上一层增加最多的位置。倾斜模型或抽壳可降低这两项数值。
+check-peel-help = 每次抬升都会将新固化的一层从离型膜上分离。层面积越大，离型力越大。最大离型力对应受力最大的一层，以产生相同离型力的圆盘大小表示。最大层间面积增幅对应面积比上一层增加最多的位置。倾斜模型或抽壳可降低这两项数值。
 check-put-islands-back = 恢复孤岛
 check-remove-islands = 移除孤岛
 check-remove-islands-note = 从输出文件中擦除孤岛并重新检查。只移除孤岛，保留其上方的部分，并将这些部分列入待添加支撑的清单。
@@ -709,9 +709,9 @@ check-least-peel = 减小离型力
 check-lift-settings = 抬升设置
 check-place = 移至空闲位置
 check-fit-volume = 缩放至适合打印尺寸
-check-combine = 合并
+check-combine = 组合
 check-drill-drains = 开排液孔
-check-cups-vent-help = “为吸盘打孔”会在每个吸盘底部最薄的壁上开一个通气孔，让空气进入以消除吸力。若吸盘紧贴打印平台或壁太厚，请手动用支撑垫高模型或转动模型。“自动调整朝向”会寻找不会形成吸盘的朝向。
+check-cups-vent-help = “为吸盘打孔”会在每个吸盘底部最薄的壁上开一个排气孔，让空气进入以消除吸力。若吸盘紧贴打印平台或壁太厚，请手动用支撑垫高模型或转动模型。“自动调整朝向”会寻找不会形成吸盘的朝向。
 check-necks-held-help = “为细颈添加支撑”会在每个脆弱细颈承载的部件下方添加足够的支撑，使细颈能够承受载荷。“自动调整朝向”会寻找能减轻细颈负荷的朝向。
 check-stood-levers =
     { $count ->
@@ -721,7 +721,7 @@ check-stood-levers =
 check-vented-cups =
     { $count ->
         [0] 所有吸盘的壁都太厚，无法打孔
-       *[other] 已为吸盘开设 { $count } 个通气孔
+       *[other] 已为吸盘开设 { $count } 个排气孔
     }
 check-cups-on-the-plate = 有 { $count } 个吸盘紧贴打印平台，请用支撑垫高模型或转动模型
 # Set after a fix's result: how many issues it could not fix.
@@ -743,10 +743,10 @@ check-thin-no-fix = 无法自动修复，请在模型中加厚这些部位。
 check-fact-fixing = 正在修复
 check-undo-fix = 撤销本次修复
 check-fix-all = 全部修复
-check-fix-issues-tip = 先移开位置不当的模型，再开排液孔和吸盘通气孔，最后添加支撑。一次撤销即可还原所有更改。
+check-fix-issues-tip = 先移开位置不当的模型，再开排液孔和吸盘排气孔，最后添加支撑。一次撤销即可还原所有更改。
 check-place-tip = 只将位置不当的模型移到最近的空闲位置，必要时旋转模型使其放得下。若没有足够空间，则重新排列整个平台上的模型。
 check-fit-volume-tip = 缩小超出成型范围的模型，直至能放入成型范围内。
-check-combine-tip = 在“浮雕”中打开两个相接的模型，以便将它们合为一体。
+check-combine-tip = 在“浮雕”中打开两个相接的模型，以便将它们组合为一个。
 check-drill-drains-tip = 为每个封闭模型寻找能排空树脂的排液孔位置。
 check-support-islands-tip = 在每个孤岛下方添加一个支撑，并将这些支撑单独分组。
 check-put-islands-back-tip = 将已移除的孤岛恢复到文件中。
@@ -805,7 +805,7 @@ prepare-row-edit-recipes = 编辑方案
 
 summary-layer = 层
 summary-layer-range = { $fewest } 至 { $most }
-summary-layers = 层数
+summary-layers = 层
 summary-vertices = 顶点数
 summary-triangles = 三角面数
 summary-price = 价格
@@ -828,8 +828,8 @@ duration-hours = { $hours }h{ $minutes }m{ $seconds }s
 duration-minutes = { $minutes }m{ $seconds }s
 ago-never = 从未
 ago-just-now = 刚刚
-ago-minutes = { $count } min 前
-ago-hours = { $count } h 前
+ago-minutes = { $count } 分钟前
+ago-hours = { $count } 小时前
 ago-days =
     { $count ->
         [1] 昨天
@@ -894,7 +894,7 @@ measure-show-axes = 在视图中显示 dX、dY、dZ
 measure-along-surface = 沿表面测量
 # A reading's label: the length of the shortest way between the points over the model.
 measure-on-surface = 沿表面距离
-measure-walk-finding = 正在查找沿表面的最短路径……
+measure-walk-finding = 正在查找沿表面的最短路径…
 measure-walk-apart = 两点不在同一个模型上，没有相连的表面。
 measure-walk-unreachable = 两点位于模型的不同壳体上，没有相连的表面。
 measure-walk-stopped = 已取消查找，尚未找到沿表面的路径。
@@ -923,7 +923,7 @@ hollow-drainage = 排液
 hollow-looking = 正在查找残留树脂
 hollow-drains = 打印平台上所有空腔内的树脂均可排出。
 hollow-trapped = 有 { $count } 处残留树脂
-hollow-trapped-note = 每处都需要单独开孔。开启 X 光视图可查看残留树脂占据的空间。
+hollow-trapped-note = 每处都需要单独开孔。开启 X 光透视可查看残留树脂占据的空间。
 hollow-drain-trapped = 排出残留树脂
 hollow-inside = 向内
 hollow-outside = 向外
@@ -932,11 +932,11 @@ hollow-outside-note = 壳壁向外延伸，形成模型的模具。
 hollow-bottom-through = 底部开口
 hollow-fact = 壁厚 { $value } mm
 hollow-nothing-done = 尚未抽壳
-hollow-bottom-through-note = 壳壁向内延伸，同时切除模型底面，空腔无需另开排液孔即可排液。模型从打印平台取下前，底部开口仍被平台封住，请在靠近顶部的位置开一个小通气孔。
+hollow-bottom-through-note = 壳壁向内延伸，同时切除模型底面，空腔无需另开排液孔即可排液。模型从打印平台取下前，底部开口仍被平台封住，请在靠近顶部的位置开一个小排气孔。
 hollow-shell-help = 抽壳可节省树脂并减小离型力。壁厚是抽壳后保留的外壳厚度，大多数部件适合约 2 mm 的壁厚。空腔需要开排液孔，否则残留树脂可能导致部件日后开裂。
 hollow-wall = 壁厚
 hollow-precision = 精度
-hollow-precision-note = 精度决定空腔表面的平滑程度，使用间距为 { $lattice } mm 的点阵计算，与层高无关。
+hollow-precision-note = 精度决定空腔表面的平滑程度，使用间距为 { $lattice } mm 的点阵计算，与层厚无关。
 hollow-empty = 空腔内不做填充。
 hollow-hive = 蜂窝
 hollow-grid = 网格
@@ -966,25 +966,25 @@ hollow-make-solid = 恢复实心
 
 ## panels/inspector/print_settings.rs
 
-print-bottom-layers = 底层
+print-bottom-layers = 底层数
 print-exposure = 曝光
 print-bottom-exposure = 底层曝光
-print-light-off = 熄灯时间
+print-light-off = 灯灭延迟
 print-before-lift = 抬升前
 print-after-lift = 抬升后
-print-after-retract = 回落后
+print-after-retract = 回程后
 # Heading over the bottom layers' own rests, beneath every layer's.
 print-bottom-rests = 底层
 print-lift = 抬升
 print-lift-speed = 抬升速度
-print-retract-speed = 回落速度
+print-retract-speed = 回程速度
 print-use-profiles = 使用配置中的设置
 print-exposure-help = 屏幕对每一层的照射时长。曝光过短可能导致薄处无法成型或层间分离，过长则会使细节膨胀、孔洞闭合。底层曝光时间较长，便于打印件粘牢在平台上。过渡层的曝光时间逐层缩短，直至达到普通层的曝光时间。
-print-waiting-help = 暂停可让树脂恢复平稳。熄灯时间是每层曝光前的等待时间，静置时间则分别设在曝光后、抬升至最高点后和平台回落后。延长等待时间有利于使用高黏度树脂或打印大面积层，但会增加打印耗时。
-print-motion-help = 每层曝光后，平台会抬升，使该层脱离离型膜，然后回落。降低抬升速度可使离型更平缓，适合面积较大或易损的层。抬升高度也要足以让打印层完全脱离离型膜。
+print-waiting-help = 暂停可让树脂恢复平稳。灯灭延迟是每层曝光前的等待时间，静置时间则分别设在曝光后、抬升至最高点后和平台回程后。延长等待时间有利于使用高黏度树脂或打印大面积层，但会增加打印耗时。
+print-motion-help = 每层曝光后，平台会抬升，使该层脱离离型膜，然后回程。降低抬升速度可使离型更平缓，适合面积较大或易损的层。抬升高度也要足以让打印层完全脱离离型膜。
 print-motion-waits = 运动与等待
 print-motion = 运动
-print-carried = 已根据 { $from } µm 层高下的曝光时间 { $exposure } s 换算为 { $to } µm 层高下的曝光时间。
+print-carried = 已根据 { $from } µm 层厚下的曝光时间 { $exposure } s 换算为 { $to } µm 层厚下的曝光时间。
 print-transition = 过渡
 print-transition-layers = 过渡层数
 print-transition-type = 过渡类型
@@ -996,8 +996,8 @@ print-no-light-bottom = 底层光源功率为 0，无法固化。
 print-no-lift = 平台在层间不抬升，打印层无法脱离离型膜。
 print-no-lift-bottom = 打印底层时平台在层间不抬升，底层无法脱离离型膜。
 # $lift and $retract carry their unit.
-print-uneven = 平台在层间抬升 { $lift }，回落 { $retract }。回落距离必须与抬升距离相同。
-print-uneven-bottom = 打印底层时平台在层间抬升 { $lift }，回落 { $retract }。回落距离必须与抬升距离相同。
+print-uneven = 平台在层间抬升 { $lift }，回程 { $retract }。回程距离必须与抬升距离相同。
+print-uneven-bottom = 打印底层时平台在层间抬升 { $lift }，回程 { $retract }。回程距离必须与抬升距离相同。
 # The file keeps exposures in coarse steps; $format is its extension.
 print-rounded = .{ $format } 文件的曝光时间精度有限，设置的 { $asked } s 将按 { $stated } s 写入文件并用于打印。
 print-rounded-bottom = .{ $format } 文件的底层曝光时间精度有限，设置的 { $asked } s 将按 { $stated } s 写入文件并用于打印。
@@ -1029,10 +1029,10 @@ relief-hold-bottom = 朝下的面
 relief-hold-top = 朝上的面
 relief-hold-note = 朝向与平台方向或竖直向上方向的夹角在设定范围内的面保持原状，浮雕止于这些面的边缘。设为零则不保留任何面。
 relief-paint = 应用区域
-relief-paint-brush = 涂选浮雕区域
-relief-paint-note = 在模型上涂选任意面后，只有涂选的面会显示并压印纹理，其余部分保留原有网格。
-relief-paint-clear = 清除涂选区域
-relief-nothing-painted = 尚未涂选压印区域。请涂选要应用纹理的区域，或关闭画笔以压印整个模型。
+relief-paint-brush = 涂绘浮雕区域
+relief-paint-note = 在模型上涂绘任意面后，只有涂绘的面会显示并压印纹理，其余部分保留原有网格。
+relief-paint-clear = 清除涂绘区域
+relief-nothing-painted = 尚未涂绘压印区域。请涂绘要应用纹理的区域，或关闭画笔以压印整个模型。
 relief-image = 图像
 relief-image-note = 将模型自带的纹理转为立体形状。白色使表面向外凸起，黑色使表面保持原位。也可以选择下方的纹理或自己的图片，平铺到任意模型上。
 relief-picture-size = { $width } × { $height } px
@@ -1180,7 +1180,7 @@ update-size = { $mb } MB
 update-later = 稍后
 update-downloading-of = 正在下载 · { $got } / { $total } MB
 update-downloading = 正在下载 · { $got } MB
-update-time-left = 约剩 { $seconds } s
+update-time-left = 约剩 { $seconds } 秒
 update-step-download = 下载
 update-step-verify = 验证签名
 update-step-install = 安装
@@ -1228,7 +1228,7 @@ menu-prepare = 打印准备
 menu-move-to-plate = 移至打印平台
 menu-frame-view = 适配视图
 menu-plate-grid = 平台网格
-menu-xray = 透视模型内部
+menu-xray = X 光透视模型
 menu-render = 预览打印效果
 menu-depth-of-field = 打印效果预览景深
 menu-supports = 支撑
@@ -1259,7 +1259,7 @@ menu-show = 显示
 ## panels/support_fields.rs
 
 support-contact = 接触直径
-support-bite = 嵌入深度
+support-bite = 接触深度
 # How wide a sphere tip is where its cone leaves the ball.
 support-neck = 颈部直径
 support-length = 长度
@@ -1268,8 +1268,8 @@ support-clearance = 间隙
 support-trunk-cap = 主干直径上限
 support-thickness = 厚度
 support-flare = 扩口宽度
-support-upper-depth = 上端嵌入深度
-support-lower-depth = 下端嵌入深度
+support-upper-depth = 上端接触深度
+support-lower-depth = 下端接触深度
 support-max-length = 最大长度
 support-branch-angle = 分支角度
 support-merge-within = 合并距离
@@ -1293,7 +1293,7 @@ support-group-small-pillar = 小支撑柱
 support-group-branching = 分支
 support-group-grid = 网格
 support-group-raft = 底筏
-support-group-bracing = 交叉斜撑
+support-group-bracing = 交叉支撑
 support-group-automatic = 自动
 support-shape-plane = 平面
 support-shape-sphere = 球面
@@ -1311,7 +1311,7 @@ support-no-branching = 每个支撑头都有独立的支撑柱。
 support-no-grid = 主干位置由支撑头的汇合位置决定。
 support-no-raft = 底脚直接落在平台上。
 support-no-bracing = 各根主干相互独立。
-support-tip-help = 只有支撑头接触模型。接触直径越大，支撑越牢固，留下的痕迹也越大。嵌入深度决定支撑头嵌入模型的深度，可防止打印过程中脱落。长度指从支撑头尖端到支撑柱的锥段长度。
+support-tip-help = 只有支撑头接触模型。接触直径越大，支撑越牢固，留下的痕迹也越大。接触深度决定支撑头嵌入模型的深度，可防止打印过程中脱落。长度指从支撑头尖端到支撑柱的锥段长度。
 support-neck-help = 颈部是锥段与球体的交界处，通常也是支撑头最细、最先断开的位置。加粗颈部可增强支撑力，模型上的痕迹大小不变。
 support-body-widths-help = 直径决定支撑柱的粗细。支撑柱越粗，刚性越强，消耗的树脂也越多。间隙是支撑（含支撑头）与周围各表面保持的距离，可防止支撑固化时粘在部件上。空间不足时，支撑会更靠近表面。“生成支撑”按钮的提示会显示这类支撑的数量。主干直径上限规定了主干底部能加粗到的最大直径。
 support-foot-help = 底脚将支撑固定在平台上。底脚越宽、越厚，附着越牢，也越难取下。锥形和滑板形底脚的边缘便于插入铲刀。扩口宽度决定支撑柱在连接底脚前扩展到多宽。
@@ -1392,7 +1392,7 @@ shape-cannot-take-up = 无法更新为已保存的配置
 
 diagram-tip = 支撑头
 diagram-body = 柱身
-diagram-base = 底座
+diagram-base = 底脚
 diagram-raft = 底筏
 diagram-brace = 斜撑
 diagram-no-branching = 无分支
@@ -1517,14 +1517,14 @@ recipes-set-at = 开孔位置
 recipes-set-points = 指定点
 recipes-set-diameter = 直径
 recipes-set-depth = 深度
-recipes-set-vent = 通气孔
+recipes-set-vent = 排气孔
 recipes-set-plugs = 孔塞
 recipes-set-profile = 支撑配置
 recipes-set-cavity = 空腔内支撑
 recipes-set-spacing = 间距
 recipes-set-only-in-the-way = 仅移动挡路的模型
-recipes-set-drill-cups = 为吸盘状凹腔开孔
-recipes-set-hold-levers = 支撑薄弱颈部
+recipes-set-drill-cups = 为吸盘开孔
+recipes-set-hold-levers = 支撑脆弱细颈
 recipes-set-folder = 文件夹
 recipes-set-name = 文件名
 recipes-set-send = 发送到打印机
@@ -1569,7 +1569,7 @@ recipes-names-hollow = 模型为空心
 recipes-names-saves-ml = 抽壳节省的树脂量（ml）
 recipes-names-saves-share = 抽壳节省的树脂比例
 recipes-names-worth-hollowing = 值得抽壳
-recipes-names-fits = 未超出打印范围
+recipes-names-fits = 未超出成型范围
 recipes-names-trapped = 计入排液孔后仍有残留树脂的空腔数
 recipes-names-islands = 无支撑的孤岛数
 recipes-names-peel = 离型膜承受的最大离型力（N）
@@ -1640,16 +1640,16 @@ filter-profile = 配置
 ## panels/settings/resin.rs
 
 resin-density = 密度
-resin-layer-height = 层高
+resin-layer-height = 层厚
 resin-bottom-lift-speed = 底层抬升速度
-resin-bottom-retract-speed = 底层回落速度
+resin-bottom-retract-speed = 底层回程速度
 resin-buffer = 缓冲
-resin-buffer-help = 打印机固件自动控制低速缓冲段。平台靠近树脂槽时，在设定的高度范围内以缓冲速度移动，随后等待一段时间再曝光。缓冲参数会写入文件，初始值由打印机厂商提供。
+resin-buffer-help = 打印机固件自动控制低速缓冲段。平台靠近料槽时，在设定的高度范围内以缓冲速度移动，随后等待一段时间再曝光。缓冲参数会写入文件，初始值由打印机厂商提供。
 resin-buffer-on = 启用缓冲
 resin-buffer-height = 缓冲高度
 resin-buffer-speed = 缓冲速度
 resin-buffer-light-off = 缓冲后等待时间
-resin-bottom-light-off = 底层关灯时间
+resin-bottom-light-off = 底层灯灭延迟
 resin-resin = 树脂
 resin-exposure-on = { $printer } 的曝光设置
 resin-waits = 等待时间
@@ -1660,10 +1660,10 @@ resin-colour = 颜色
 resin-per = 每
 resin-per-kg = kg
 resin-per-litre = l
-resin-light-off-delay = 关灯延时
+resin-light-off-delay = 灯灭延迟
 resin-rest-times = 静置时间
 resin-waits-note = 等待时间会计入打印时间并写入文件。
-resin-carried = 根据层高 { $from } mm 时的曝光时间 { $exposure } s 换算至层高 { $to } mm。
+resin-carried = 根据层厚 { $from } mm 时的曝光时间 { $exposure } s 换算至层厚 { $to } mm。
 resin-light-power = 光源功率
 resin-bottom-power = 底层光源功率
 resin-transition-note = 线性过渡：每层曝光时间比下方一层缩短 { $step } s。
@@ -1681,9 +1681,9 @@ limit-why-few-bottom-layers = 底层过少可能导致打印件从平台脱落�
 # A group heading: the plate's move up off the film after each layer.
 motion-lift = 抬升
 # A group heading: the plate's move back down to the film.
-motion-retract = 回落
+motion-retract = 回程
 motion-bottom-lift = 底层抬升
-motion-bottom-retract = 底层回落
+motion-bottom-retract = 底层回程
 # A distance row under Lift or Retract: the stretch of the move nearest the film.
 motion-near-film = 近膜段
 motion-near-film-speed = 近膜段速度
@@ -1691,12 +1691,12 @@ motion-near-film-speed = 近膜段速度
 motion-further-up = 继续抬升段
 motion-further-up-speed = 继续抬升段速度
 # A distance row under Retract: the stretch before the one near the film.
-motion-down = 初始回落段
-motion-down-speed = 初始回落段速度
+motion-down = 初始回程段
+motion-down-speed = 初始回程段速度
 # Column headings over a motion group's boxes: how far a stretch runs, and how fast.
 motion-distance = 距离
 motion-speed = 速度
-motion-two-speeds-help = 每次移动分两段，各用一种速度。抬升时先在离型膜附近慢速移动，再加速上升。回落时先快速下降，接近离型膜时再减速。将第二段距离（抬升时为继续抬升段，回落时为近膜段）设为 { $zero }，即可全程使用同一速度。
+motion-two-speeds-help = 每次移动分两段，各用一种速度。抬升时先在离型膜附近慢速移动，再加速上升。回程时先快速下降，接近离型膜时再减速。将第二段距离（抬升时为继续抬升段，回程时为近膜段）设为 { $zero }，即可全程使用同一速度。
 
 ## panels/settings/compensation.rs
 
@@ -1728,10 +1728,10 @@ comp-seconds = 秒
 ## panels/inspector/layers.rs
 
 layers-cusp = 残留高度
-layers-thinnest = 最小层高
+layers-thinnest = 最小层厚
 layers-from = 起始高度
 layers-to = 结束高度
-layers-thickest = 最大层高
+layers-thickest = 最大层厚
 layers-bands = { $count } 个区间
 layers-by-height = 按高度设置
 layers-levels = { $count } 级灰度
@@ -1741,32 +1741,32 @@ layers-all-greys-blur = 全部灰度，模糊 { $blur } px
 # Aside of the "Edge smoothing" heading: the look ("Off", "8 levels") with the note that layer steps are smoothed too.
 layers-with-steps = { $edges }，平滑层间台阶
 layers-edge-smoothing = 边缘平滑
-layers-edge-note = 在掩模边缘使用灰度过渡，减少像素锯齿。
+layers-edge-note = 在掩膜边缘使用灰度过渡，减少像素锯齿。
 layers-look = 效果
 layers-number = 数量
-layers-anti-aliased = 抗锯齿掩模
+layers-anti-aliased = 抗锯齿掩膜
 look-off = 关闭
 look-sharp = 锐利
 look-balanced = 均衡
 look-soft = 柔和
-look-off-line = 原始掩模
+look-off-line = 原始掩膜
 look-sharp-line = 文字清晰
 look-balanced-line = 默认效果
 look-soft-line = 曲线自然
 layers-by-hand = 参数已手动设置。选择一种效果即可替换这些参数。
 layers-open-printer = 打开打印机设置
 layers-planes = 每层采样平面数
-layers-planes-note = 可保留比层高更薄的细节，切片计算量也会增加到相应的倍数
-layers-height-help = 层越薄，曲面上的台阶越不明显，但层数越多，打印时间也越长。自适应层高会在表面弯曲处使用薄层，在平直处使用厚层。
+layers-planes-note = 可保留比层厚更薄的细节，切片计算量也会增加到相应的倍数
+layers-height-help = 层越薄，曲面上的台阶越不明显，但层数越多，打印时间也越长。自适应层厚会在表面弯曲处使用薄层，在平直处使用厚层。
 layers-round-grey = 限制边缘灰度级数
 layers-grey-levels = 灰度级数
 layers-edge-blur = 边缘模糊
 layers-blur-note = 模糊范围过大会使边缘内侧的壁面也变暗，通常设为一到两个像素
 layers-smooth-steps = 平滑层间台阶
 layers-smooth-steps-note = 悬垂边缘在该层内占的比例越小，亮度越低。这样，坡度较缓的下表面就能在层间平滑过渡。上表面仍保留台阶。
-layers-thickest-reached = 实际最大层高为 { $thickest } µm，未达到设定的 { $asked } µm，因此普通层曝光时间从 { $resin } s 调整为 { $exposure } s。
-layers-adaptive = 自适应层高
-layers-adaptive-refused = 此打印机按文件头指定的固定层高移动平台，无法为各层单独设置层高。
+layers-thickest-reached = 实际最大层厚为 { $thickest } µm，未达到设定的 { $asked } µm，因此普通层曝光时间从 { $resin } s 调整为 { $exposure } s。
+layers-adaptive = 自适应层厚
+layers-adaptive-refused = 此打印机按文件头指定的固定层厚移动平台，无法为各层单独设置层厚。
 layers-no-bands = 当前每层都使用树脂配置中的曝光时间。添加区间可单独设置该高度范围内的曝光时间。
 layers-bands-note = 无论区间如何设置，底层始终使用树脂配置中的底层曝光时间。
 layers-bands-refused = 此打印机仅读取文件头中的参数，无法按高度调整曝光时间。
@@ -1776,15 +1776,15 @@ layers-remove-band = 移除此区间
 
 ## panels/settings/printer.rs
 
-printer-panel-width = 面板宽度
-printer-panel-height = 面板高度
+printer-panel-width = 曝光屏宽度
+printer-panel-height = 曝光屏高度
 printer-lit-width = 曝光区域宽度
 printer-lit-height = 曝光区域高度
 printer-volume-x = X 轴成型尺寸
 printer-volume-y = Y 轴成型尺寸
 printer-volume-z = Z 轴成型尺寸
 printer-per-layer = 逐层设置
-printer-variable-height = 可变层高
+printer-variable-height = 可变层厚
 printer-manufacturer = 厂商
 printer-display = 显示屏
 printer-build-volume = 成型尺寸
@@ -1817,7 +1817,7 @@ printer-inset-max-y = +Y 侧边距
 printer-inset-note = 进入边距区域的模型会被标记，切片时仍会保留完整模型。
 printer-per-layer-on = 逐层读取曝光和运动参数。此设置在 .goo 中称为 advance mode。
 printer-per-layer-off = 各层均按文件头中的参数打印，底层的渐变过渡由打印机自动控制。
-printer-variable-height-note = 关闭后，平台按文件头指定的固定层高移动，无法使用自适应层高切片。
+printer-variable-height-note = 关闭后，平台按文件头指定的固定层厚移动，无法使用自适应层厚切片。
 printer-output-note = 为此打印机生成的切片格式，保存到文件和发送到打印机时均使用此格式。
 
 ## network.rs
@@ -1890,9 +1890,9 @@ card-light-source = 光源
 card-hood = 防护罩
 card-celsius = { $name } { $value } °C
 card-almost-done = 即将完成
-card-minutes-left = 剩余 { $minutes } min
-card-hours-left = 剩余 { $hours } h
-card-time-left = 剩余 { $hours } h { $minutes } min
+card-minutes-left = 剩余 { $minutes } 分钟
+card-hours-left = 剩余 { $hours } 小时
+card-time-left = 剩余 { $hours } 小时 { $minutes } 分钟
 
 ## panels/slice.rs
 
@@ -1944,8 +1944,8 @@ slicing-supports-growing = 仍在生成支撑。
 # Why a run over every plate cannot start, naming the plate by its number in the plate bar.
 slicing-plate-cannot = 平台 { $number }：{ $reason }
 slicing-plate-no-printer = 平台 { $number } 未指定打印机
-slicing-steps-by-header = 此打印机按文件头中指定的层高移动打印平台。
-slicing-one-for-the-stack = .{ $format } 文件在整个打印过程中只能使用同一组曝光参数和同一层高，请移除曝光分区并关闭自适应层高。
+slicing-steps-by-header = 此打印机按文件头中指定的层厚移动打印平台。
+slicing-one-for-the-stack = .{ $format } 文件在整个打印过程中只能使用同一组曝光参数和同一层厚，请移除曝光分区并关闭自适应层厚。
 slicing-no-printer = 未加载打印机配置
 slicing-no-resin = 未选择树脂，曝光参数需实测，无预设值
 slicing-nothing-visible-error = 打印平台上没有可供切片的可见模型
@@ -2144,7 +2144,7 @@ drain-check-tooltip = 对平台上的模型逐层剖切并追踪空气流通路�
 drain-cancelled = 已取消排液检查
 # A word in the tight companion button beside Check drainage: drills the holes found for you.
 drain-auto = 自动
-drain-auto-tooltip = 为所选模型中每处残留树脂查找排液孔和通气孔的位置，复查确认能够排液后再钻孔。
+drain-auto-tooltip = 为所选模型中每处残留树脂查找排液孔和排气孔的位置，复查确认能够排液后再钻孔。
 drain-auto-looking = 正在查找排液孔位置
 drain-hole = 孔
 drain-channel = 通道
@@ -2171,7 +2171,7 @@ drain-nothing-trapped = 没有残留树脂，平台上所有模型中的树脂�
 drain-not-checked = 尚未检查
 drain-not-checked-why = 检查可找出树脂无法排出的空腔。
 drain-held = 有 { $volume } ml 树脂无法排出
-drain-held-note = 残留树脂会在内部固化，增加离型时需抬起的重量。X 射线视图中每处残留区域都标为红色，每处都需单独开孔。
+drain-held-note = 残留树脂会在内部固化，增加离型时需抬起的重量。X 光透视中每处残留区域都标为红色，每处都需单独开孔。
 drain-holes-placed = 已放置 { $count } 个孔
 drain-drill-each = 为每处残留区域钻孔
 drain-lowest-point = 在每处残留区域的最低点钻孔。
@@ -2292,7 +2292,7 @@ notice-no-printer-resin = 尚未设置打印机和树脂
 notice-no-printer = 尚未设置打印机
 notice-no-resin = 尚未为此打印机设置树脂
 notice-no-resin-why = 切片需要曝光时间。
-notice-no-printer-why = 切片需要打印机的屏幕参数和成型尺寸。
+notice-no-printer-why = 切片需要打印机的曝光屏参数和成型尺寸。
 notice-set-up = 设置
 notice-put-away = 收起
 # A file made in a browser on a tablet or a phone; $name is its file name.
@@ -2424,7 +2424,7 @@ report-cannot-hand-over = 无法传递报告
 
 ## sliced.rs
 
-sliced-no-panel = 文件未注明屏幕尺寸，也找不到屏幕匹配的打印机。请先选择切片时使用的打印机
+sliced-no-panel = 文件未注明曝光屏尺寸，也找不到曝光屏匹配的打印机。请先选择切片时使用的打印机
 sliced-no-layers = { $name } 中没有切片层
 sliced-layer-unreachable = { $name } 的第 { $layer } 层完全超出打印机的成型范围
 sliced-cannot-decode = 无法解码 { $name } 的第 { $layer } 层
@@ -2452,9 +2452,9 @@ scope-plate = 平台上的全部 { $count } 个模型
 
 models-broken = 已损坏
 # A model standing into another model, or its supports into one.
-models-meets = 相交
+models-meets = 相接
 # The models it meets, by name, joined by commas.
-models-meets-names = 与 { $names } 相交。点击跳转到相交处。
+models-meets-names = 与 { $names } 相接。点击跳转到相接处。
 models-title = 模型
 # Tooltip of the Models button in a narrow window; counts the models of every plate.
 models-button = 项目中有 { $count } 个模型
@@ -2463,7 +2463,7 @@ models-count = 模型 · { $count }
 # Tooltip of the cross that closes that list on a phone; the models stay in the project.
 models-close = 关闭模型列表
 models-selected = 已选中 { $count } 个
-models-picked = 已拾取 { $count } 个
+models-picked = 已选 { $count } 个
 models-project = · { $name }
 models-arrange = 排列平台上的模型
 models-duplicate = 复制 { $count } 个模型
@@ -2688,7 +2688,7 @@ cube-home = 初始视图
 
 ## panels/mask_pane.rs
 
-mask-pick-machine = 请选择打印机，以确定绘制各层图像所用的屏幕。
+mask-pick-machine = 请选择打印机，以确定绘制各层图像所用的曝光屏。
 mask-no-stack = 暂无可显示的切片层组。
 mask-pixels = { $width } × { $height } px
 zoom-out = 缩小
@@ -2911,7 +2911,7 @@ plate-select-printer = 选择打印机
 ## preview/job.rs
 
 preview-nothing-visible = 打印平台上没有可供预览的可见模型
-preview-cannot-cut = 无法为预览中的图层切片
+preview-cannot-cut = 无法对正在预览的层进行切片
 
 ## relief.rs
 
