@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
@@ -54,6 +55,9 @@ pub struct Preview {
     quick: Quick,
     /// How the stack was last asked to be folded, which is what the picture follows.
     fold: Fold,
+    /// The area last worked out: the summary asks for it every frame, and offsetting a
+    /// layer's walls is too slow for that.
+    area_mm2: Cell<Option<(AreaKey, Scalar)>>,
 }
 
 /// How a stack is folded: the layers the plate holds, whether islands are taken out, and
@@ -120,8 +124,17 @@ struct TextureKey {
     settings: RasterSettings,
     /// Whether the islands a measurement took out are erased from the picture.
     cleaned: bool,
-    /// Whether this is the first layer of a stack the plate does not hold.
-    raised: bool,
+    /// Whether the layer is past the bottom block, all of which the plate holds.
+    hangs: bool,
+    tolerance: Tolerance,
+}
+
+/// What a layer's area was worked out from.
+#[derive(Clone, Copy, PartialEq)]
+struct AreaKey {
+    fingerprint: u64,
+    layer: usize,
+    tolerance: Tolerance,
 }
 
 /// Identifies the stack a scene would slice into.
@@ -317,14 +330,24 @@ impl Preview {
         self.source.as_ref()?.windows.plan().top_of(index)
     }
 
-    /// Area the layer exposes, square millimetres, taken from the contours rather than
-    /// from the preview mask: the mask is shrunk with a maximum, which inflates area.
-    ///
-    /// `None` until the window holding the layer has been cut, which drawing it does.
+    /// Area of the layer with its walls moved, mm², or `None` until drawing it cuts its window.
+    /// From the contours: the preview mask is shrunk with a maximum, which inflates area.
     pub fn layer_area_mm2(&self) -> Option<Scalar> {
-        let layer = self.current()?;
+        let key = AreaKey {
+            fingerprint: self.source.as_ref()?.fingerprint,
+            layer: self.layer,
+            tolerance: self.fold.tolerance,
+        };
+        if let Some((held, area_mm2)) = self.area_mm2.get()
+            && held == key
+        {
+            return Some(area_mm2);
+        }
+        let layer = key.tolerance.applied(self.current()?, self.layer as u32);
         let double_area: Scalar = layer.contours.iter().map(Contour::signed_double_area).sum();
-        Some((double_area / 2.0).max(0.0))
+        let area_mm2 = (double_area / 2.0).max(0.0);
+        self.area_mm2.set(Some((key, area_mm2)));
+        Some(area_mm2)
     }
 
     /// The stack no longer matches the scene it was cut from.

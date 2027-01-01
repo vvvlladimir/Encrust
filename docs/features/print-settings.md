@@ -69,7 +69,7 @@ profiles' values again; a button at its foot takes them back at once. To change 
   footprint, so it does not slide its neighbours or lift off the plate. Supports are
   corrected together with the part they hold.
 - Tolerance: move walls in or out, separately for the bottom layers and optionally every
-  second layer.
+  second layer. The layer picture in Preview and the layer's area show the moved walls.
 - **Two calculators:** work out shrinkage from a measured test part (drawn vs. actual), and
   the extra time per layer from a finished print (predicted vs. clock).
 - A compensation group can be switched off without losing its numbers.

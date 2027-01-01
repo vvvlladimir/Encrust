@@ -31,7 +31,7 @@ pub(crate) fn preview_with_stack(count: usize) -> Preview {
 }
 
 /// A preview of `mesh` in half-millimetre layers, with its first window already cut.
-fn preview_of(mesh: Mesh) -> Preview {
+pub(crate) fn preview_of(mesh: Mesh) -> Preview {
     let windows = Windows::new(
         &mesh,
         core_slicer::SliceSettings {
