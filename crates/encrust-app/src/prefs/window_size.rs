@@ -1,6 +1,6 @@
 //! The size the window was left at, kept for the next run where the user asks for it.
 
-use egui::{Context, Id, Vec2};
+use egui::{Context, Id, Vec2, ViewportCommand};
 use serde::{Deserialize, Serialize};
 
 use super::Preferences;
@@ -31,6 +31,17 @@ impl WindowSize {
             .with_maximized(self.maximized)
     }
 
+    /// Asks for this size where the window opened at another, the first time it stands:
+    /// macOS opens one nearly as large as the screen smaller than asked.
+    fn asked_again(self, ctx: &Context, opened: Vec2) -> bool {
+        let size = egui::vec2(self.width, self.height);
+        let differs = (size - opened).length() >= 1.0;
+        if differs {
+            ctx.send_viewport_cmd(ViewportCommand::InnerSize(size / ctx.zoom_factor()));
+        }
+        differs
+    }
+
     /// What to keep now, given what was kept before.
     fn seen(ctx: &Context, kept: Option<Self>) -> Option<Self> {
         let (minimized, maximized, fullscreen) = ctx.input(|input| {
@@ -46,6 +57,12 @@ impl WindowSize {
         if minimized || fullscreen || !stood(ctx, size) {
             return kept;
         }
+        if first_to_stand(ctx)
+            && !maximized
+            && let Some(kept) = kept.filter(|kept| kept.asked_again(ctx, size))
+        {
+            return Some(kept);
+        }
         let size = match kept {
             Some(kept) if maximized => egui::vec2(kept.width, kept.height),
             _ => size,
@@ -56,6 +73,14 @@ impl WindowSize {
             maximized,
         })
     }
+}
+
+/// Whether this is the first size of the run to stand, which is the one the window opened at.
+fn first_to_stand(ctx: &Context) -> bool {
+    let id = Id::new("window_size::opened");
+    let first = ctx.data(|data| data.get_temp::<()>(id)).is_none();
+    ctx.data_mut(|data| data.insert_temp(id, ()));
+    first
 }
 
 /// Whether `size` has been the window's for [`STOOD_S`], asking for the frame that tells.

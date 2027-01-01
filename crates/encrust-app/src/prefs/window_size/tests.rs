@@ -78,6 +78,20 @@ fn the_size_is_kept_in_the_systems_points_at_any_interface_scale() {
 }
 
 #[test]
+fn a_window_opened_smaller_than_kept_is_asked_for_that_size_once() {
+    let ctx = Context::default();
+    let kept = size(1728.0, 1028.0, false);
+    let opened = vec2(1708.0, 1009.0);
+    frame(&ctx, 0.0, opened, |_| {}, kept);
+    assert_eq!(frame(&ctx, 1.0, opened, |_| {}, kept), kept);
+    assert_eq!(
+        frame(&ctx, 2.0, opened, |_| {}, kept),
+        size(1708.0, 1009.0, false),
+        "a system that will not give the size is not asked again"
+    );
+}
+
+#[test]
 fn a_maximised_window_keeps_the_size_it_returns_to() {
     let ctx = Context::default();
     let kept = size(900.0, 700.0, false);
