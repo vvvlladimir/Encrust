@@ -568,6 +568,8 @@ impl eframe::App for SlicerApp {
         crate::interface_scale::apply(ui.ctx(), self.machine.general.interface_scale_percent);
         crate::touch::widen_reach(ui.ctx());
         #[cfg(target_os = "macos")]
+        crate::window_zoom::report(ui.ctx(), frame);
+        #[cfg(target_os = "macos")]
         if !ui.input(|input| input.viewport().fullscreen.unwrap_or(false)) {
             crate::traffic_lights::centre(frame, crate::ui::theme::TOP_BAR_H);
         }

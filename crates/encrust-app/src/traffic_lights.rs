@@ -1,7 +1,8 @@
 //! macOS lays its window buttons out on a 28 point title bar, and the top bar is taller, so
 //! they are moved onto its centre line; see `docs/decisions/0217`.
 
-use objc2_app_kit::{NSView, NSWindowButton};
+use objc2::rc::Retained;
+use objc2_app_kit::{NSView, NSWindow, NSWindowButton};
 use objc2_foundation::NSPoint;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
@@ -16,16 +17,7 @@ pub const ROOM: f32 = 84.0;
 /// there already. macOS lays them out again on a resize and on leaving full screen, so this
 /// runs every frame and does nothing on almost all of them.
 pub fn centre(frame: &eframe::Frame, bar_h: f32) {
-    let Ok(handle) = frame.window_handle() else {
-        return;
-    };
-    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-        return;
-    };
-    // SAFETY: the handle is the content view of the window this frame is drawing, alive for
-    // the frame, and eframe calls the app on the main thread AppKit requires.
-    let view: &NSView = unsafe { handle.ns_view.cast().as_ref() };
-    let Some(window) = view.window() else {
+    let Some(window) = window_of(frame) else {
         return;
     };
     let buttons = [
@@ -63,4 +55,16 @@ pub fn centre(frame: &eframe::Frame, bar_h: f32) {
         let x = f64::from(LEFT) + spacing * index as f64;
         each.setFrameOrigin(NSPoint::new(x, top));
     }
+}
+
+/// The system's own window that `frame` is drawn in.
+pub fn window_of(frame: &eframe::Frame) -> Option<Retained<NSWindow>> {
+    let handle = frame.window_handle().ok()?;
+    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
+        return None;
+    };
+    // SAFETY: the handle is the content view of the window this frame is drawing, alive for
+    // the frame, and eframe calls the app on the main thread AppKit requires.
+    let view: &NSView = unsafe { handle.ns_view.cast().as_ref() };
+    view.window()
 }
