@@ -170,7 +170,10 @@ pub(in crate::ui::widgets) fn boxed_field<N: Numeric>(
 ) -> bool {
     let colors = theme::colors();
     let unit = field.unit;
-    let decimals = standard_decimals(unit).or(decimals);
+    let decimals = match N::INTEGRAL {
+        true => Some(0),
+        false => standard_decimals(unit).or(decimals),
+    };
     let size = vec2(field.width.max(40.0), theme::FIELD_H);
     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
     let frame = ui.painter().add(egui::Shape::Noop);
@@ -190,9 +193,6 @@ pub(in crate::ui::widgets) fn boxed_field<N: Numeric>(
         let text = format!("{figure} {}", field.unit);
         swipe::show_over(ui, response.id, rect, text.trim_end().to_owned());
     }
-    // The scope above leaves the cursor after the figure, short of the unit: put it back
-    // after the whole box, or the next control in a row would sit over the unit.
-    ui.advance_cursor_after_rect(rect);
     name_for_reader(ui, response.id, field.name);
     paint_box(ui, frame, rect, &response, field.flagged);
     if let Some(unit) = unit {
@@ -213,28 +213,27 @@ fn drag_figure<N: Numeric>(
 ) -> egui::Response {
     let layout = Layout::top_down(Align::Max).with_main_align(Align::Center);
     let builder = UiBuilder::new().max_rect(value_rect).layout(layout);
-    ui.scope_builder(builder, |ui| {
-        borderless(ui.style_mut(), value_rect.size());
-        let id = ui.next_auto_id();
-        let typed = ui.memory(|memory| memory.has_focus(id) || memory.had_focus_last_frame(id));
-        if on_touch(ui.ctx()) && !typed {
-            return swipe::figure(ui, value, (speed, range), decimals);
-        }
-        // egui would otherwise pull a value outside `range` into it every frame, and
-        // report that as an edit: a model sunk under the plate would be lifted back.
-        // A typed figure is taken when the box is left, not at each key: the first
-        // digit of 10 is under a least of 2 and would be pulled up to it at once.
-        let mut drag = DragValue::new(value)
-            .speed(speed)
-            .range(range)
-            .clamp_existing_to_range(false)
-            .update_while_editing(false);
-        if let Some(decimals) = decimals {
-            drag = drag.fixed_decimals(decimals);
-        }
-        ui.add(drag)
-    })
-    .inner
+    // A child, not a scope: the box is one place in a row or a grid, already taken.
+    let ui = &mut ui.new_child(builder);
+    borderless(ui.style_mut(), value_rect.size());
+    let id = ui.next_auto_id();
+    let typed = ui.memory(|memory| memory.has_focus(id) || memory.had_focus_last_frame(id));
+    if on_touch(ui.ctx()) && !typed {
+        return swipe::figure(ui, value, (speed, range), decimals);
+    }
+    // egui would otherwise pull a value outside `range` into it every frame, and
+    // report that as an edit: a model sunk under the plate would be lifted back.
+    // A typed figure is taken when the box is left, not at each key: the first
+    // digit of 10 is under a least of 2 and would be pulled up to it at once.
+    let mut drag = DragValue::new(value)
+        .speed(speed)
+        .range(range)
+        .clamp_existing_to_range(false)
+        .update_while_editing(false);
+    if let Some(decimals) = decimals {
+        drag = drag.fixed_decimals(decimals);
+    }
+    ui.add(drag)
 }
 
 /// The sunken box behind a figure, into the `frame` kept for it under the figure: ringed in

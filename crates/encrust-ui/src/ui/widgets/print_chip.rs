@@ -158,11 +158,3 @@ pub fn paint_chip(
         focus_ring(ui, response, theme::R_CONTROL);
     }
 }
-
-/// The width `text` takes in the chip, uncut.
-pub fn chip_text_w(ui: &egui::Ui, text: &str) -> f32 {
-    ui.painter()
-        .layout_no_wrap(text.to_owned(), theme::label(), egui::Color32::WHITE)
-        .size()
-        .x
-}

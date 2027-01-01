@@ -5,8 +5,11 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
 use super::SlicerApp;
-use super::states::{SETTLE_FRAMES, app, area, drawn, panel, with_nothing};
+use super::states::{
+    SETTLE_FRAMES, app, area, drawn, open_resin, panel, with_machines, with_nothing,
+};
 use crate::i18n::tr;
+use crate::settings::Calculator;
 use crate::shortcuts::{Action, act};
 use crate::ui::window_frame::Pane;
 use crate::workspace::Tool;
@@ -223,5 +226,130 @@ fn a_window_shown_a_half_at_a_time_stays_on_the_screen() {
         harness.run_steps(SETTLE_FRAMES);
         let window = area(&harness, "machine-and-resin");
         assert!(window.width() <= UPRIGHT.x, "{pane:?} at {window:?}");
+    }
+}
+
+/// BUG: each box of the shrinkage calculator took three cells of its grid, so the card ran
+/// off a phone, and on a desktop its heads and close cross stood short of the boxes.
+#[test]
+fn both_calculators_fit_their_card_with_heads_over_their_boxes() {
+    let wide = vec2(1280.0, 800.0);
+    let turned = vec2(320.0, 568.0);
+    let ways = [
+        vec![UPRIGHT],
+        vec![vec2(320.0, 780.0)],
+        vec![wide],
+        vec![wide, turned],
+        vec![vec2(568.0, 320.0), turned],
+    ];
+    for which in [Calculator::Shrinkage, Calculator::LayerTime] {
+        for sizes in &ways {
+            let mut app = with_machines(app(false), "calculator");
+            open_resin(&mut app);
+            app.machine.settings.calculators.open = Some(which);
+            let mut harness = drawn(Harness::builder().with_size(sizes[0]), app);
+            for size in sizes {
+                harness.set_size(*size);
+                harness.run_steps(SETTLE_FRAMES);
+                calculator_fits(&harness, which, *size);
+            }
+        }
+    }
+}
+
+/// BUG: with its unit moved to the head, a box lost the two decimals of every millimetre.
+#[test]
+fn the_shrinkage_calculator_shows_its_sizes_at_two_decimals() {
+    let mut app = with_machines(app(false), "calculator-decimals");
+    open_resin(&mut app);
+    app.machine.settings.calculators.open = Some(Calculator::Shrinkage);
+    let mut harness = drawn(Harness::builder().with_size(vec2(1280.0, 800.0)), app);
+    harness.run_steps(SETTLE_FRAMES);
+    for head in [tr!("comp-drawn"), tr!("comp-measured")] {
+        let name = format!("{head} X");
+        let field = harness.get_by_label(&name);
+        assert_eq!(field.value().as_deref(), Some("20.00"), "{head}");
+    }
+}
+
+/// BUG: on the narrowest phone the heads over the sizes were cut short, their unit first.
+#[test]
+fn the_heads_of_the_shrinkage_calculator_keep_their_unit_on_the_narrowest_phone() {
+    use crate::ui::{text_w, theme};
+    let mut app = with_machines(app(false), "calculator-heads");
+    open_resin(&mut app);
+    app.machine.settings.calculators.open = Some(Calculator::Shrinkage);
+    let mut harness = drawn(Harness::builder().with_size(vec2(320.0, 780.0)), app);
+    harness.run_steps(SETTLE_FRAMES);
+    let card = area(&harness, "compensation-calculator");
+    let painter = harness.ctx.debug_painter();
+    let unit = format!("({})", tr!("unit-mm"));
+    let labels = harness.query_all_by_role(egui::accesskit::Role::Label);
+    let mut seen = 0;
+    for head in labels.filter(|node| card.contains_rect(node.rect())) {
+        let text = head.value().unwrap_or_default();
+        let Some(name) = text.strip_suffix(&unit) else {
+            continue;
+        };
+        let whole =
+            text_w(&painter, name, theme::label()) + text_w(&painter, &unit, theme::small());
+        let drawn = head.rect().width();
+        assert!(drawn + 1.0 >= whole, "{text} is {drawn} wide of {whole}");
+        seen += 1;
+    }
+    assert_eq!(seen, 2, "a unit for each column of sizes");
+}
+
+/// BUG: the seconds of a print's time ran out of their box and over the minutes beside it.
+#[test]
+fn the_seconds_of_a_print_stand_within_their_box() {
+    let mut app = with_machines(app(false), "calculator-clock");
+    open_resin(&mut app);
+    let calculators = &mut app.machine.settings.calculators;
+    calculators.open = Some(Calculator::LayerTime);
+    calculators.actual = [99, 59, 59];
+    let mut harness = drawn(Harness::builder().with_size(vec2(1280.0, 800.0)), app);
+    harness.run_steps(SETTLE_FRAMES);
+    let left = |part: String| {
+        let name = format!("{} {part}", tr!("comp-actual"));
+        harness.get_by_label(&name).rect().left()
+    };
+    let minutes = left(tr!("comp-minutes"));
+    let pitch = minutes - left(tr!("comp-hours"));
+    // A figure wider than its box starts left of it, short of an even step.
+    let step = left(tr!("comp-seconds")) - minutes;
+    assert!((step - pitch).abs() <= 1.0, "{step} after {pitch}");
+}
+
+fn calculator_fits(harness: &Harness<'_, SlicerApp>, which: Calculator, size: egui::Vec2) {
+    use crate::ui::theme;
+    use crate::ui::theme::layout::settings_compensation::CALCULATOR_W;
+    let card = area(harness, "compensation-calculator");
+    let frame = crate::ui::card()
+        .inner_margin(theme::PANEL_MARGIN)
+        .total_margin();
+    let most = crate::ui::dialog_width(&harness.ctx, CALCULATOR_W) + frame.sum().x;
+    let at = format!("{which:?} at {size:?}: {card:?}");
+    assert!(card.width() <= most + 0.5, "{at}");
+    assert!(card.left() >= 0.0 && card.right() <= size.x, "{at}");
+    let close = crate::ui::close_tip();
+    let crosses = harness.query_all_by_label(&close);
+    let cross = crosses
+        .map(|node| node.rect())
+        .find(|it| card.contains_rect(*it));
+    let cross = cross.expect("the card has its cross");
+    let short = card.right() - frame.right - cross.right();
+    assert!(short.abs() <= 1.0, "{at}: {cross:?}");
+    if which == Calculator::Shrinkage {
+        for head in [tr!("comp-drawn"), tr!("comp-measured")] {
+            let over = harness.get_by(|node| {
+                node.role() == egui::accesskit::Role::Label
+                    && node.value().is_some_and(|text| text.starts_with(&head))
+            });
+            let over = over.rect();
+            let field = harness.get_by_label(&format!("{head} X")).rect();
+            let off = over.left() - field.left();
+            assert!(off.abs() <= 1.0, "{at}: {head} {over:?} over {field:?}");
+        }
     }
 }

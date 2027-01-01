@@ -56,7 +56,9 @@ Cards, rows and tokens are the wide window's; what stands elsewhere is here.
   name in a header 88 tall, and a table under 520 wide leaves out what its `Table::on_phone` does not name.
 - **Other windows** (Find, Report a problem, Send plates, Update, a printer's, the questions and
   calculators) are as wide as they ask or 30 short of either side. Their columns stand one under
-  the other, and the printer's scrolls as one. Find has no key strip.
+  the other, but the shrinkage calculator's, whose boxes narrow to fit, the unit going under
+  their heads where it has no room beside them, and the printer's scrolls as one. Find has no key
+  strip.
 
 Under 900 wide the actions of a window's bar are glyphs, their words in the tooltip.
 

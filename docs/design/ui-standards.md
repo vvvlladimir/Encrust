@@ -127,7 +127,7 @@ above → the same in `encrust-cli` → panel pictures before and after (ADR 021
 
 ## Known gaps
 
-- Decimals: a unit of the table brings its own (`field.rs`, `standard_decimals`); `%`
+- Decimals: a whole number has none and a unit of the table brings its own (`field.rs`); `%`
   and units the table lacks (g/ml, the compensation's) still take the caller's.
 - Stock egui menus: the printer list the plate card opens, a model's import popup, Add a
   resin.

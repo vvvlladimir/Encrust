@@ -348,6 +348,14 @@ pub fn paragraph(ui: &mut Ui, text: impl Into<egui::WidgetText>) -> Response {
     ui.with_layout(layout, |ui| ui.label(text)).inner
 }
 
+/// The width `text` takes in `font` on one line, uncut, in points.
+pub fn text_w(painter: &egui::Painter, text: &str, font: egui::FontId) -> f32 {
+    painter
+        .layout_no_wrap(text.to_owned(), font, egui::Color32::WHITE)
+        .size()
+        .x
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

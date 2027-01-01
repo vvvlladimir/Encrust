@@ -11,8 +11,9 @@ use egui::vec2;
 use crate::ui::on_phone;
 use crate::ui::theme::layout::settings_compensation::{CALCULATOR_W, CLOCK_W, SIZE_W};
 use crate::ui::{
-    axis_label, card, group_columns, hint, icon, icon_button, number_row, primary_button,
-    secondary_button, subheading, subheading_with_switch, theme, unit_field,
+    axis_label, card, field_label, group_columns, hint, icon, icon_button, number_field,
+    number_row, primary_button, secondary_button, subheading, subheading_with_switch, text_w,
+    theme, unit_field,
 };
 
 mod diagram;
@@ -169,34 +170,7 @@ fn shrinkage(
 ) -> bool {
     hint(ui, &tr!("comp-shrinkage-note"));
     ui.add_space(theme::LINE_GAP);
-    egui::Grid::new("shrinkage-calculator")
-        .num_columns(4)
-        .spacing(vec2(theme::LINE_GAP, theme::ROW_GAP))
-        .show(ui, |ui| {
-            crate::ui::paragraph(ui, "");
-            for head in [tr!("comp-drawn"), tr!("comp-measured"), tr!("comp-scale")] {
-                column_head(ui, &head);
-            }
-            ui.end_row();
-            for (axis, label) in ["X", "Y", "Z"].into_iter().enumerate() {
-                axis_label(ui, axis, "");
-                for (name, size_mm) in [
-                    (tr!("comp-drawn"), &mut calculators.nominal_mm[axis]),
-                    (tr!("comp-measured"), &mut calculators.printed_mm[axis]),
-                ] {
-                    let name = format!("{name} {label}");
-                    let mm = tr!("unit-mm");
-                    unit_field(ui, &name, size_mm, &mm, 0.01, 0.1..=400.0, Some(3), SIZE_W);
-                }
-                let percent =
-                    shrink_pct_between(calculators.nominal_mm[axis], calculators.printed_mm[axis]);
-                figure(
-                    ui,
-                    &percent.map_or_else(|| "—".to_owned(), |p| format!("{p:.3} %")),
-                );
-                ui.end_row();
-            }
-        });
+    sizes_grid(ui, calculators);
 
     let found = worked_out(calculators);
     let note = found.and_then(|found| {
@@ -214,13 +188,86 @@ fn shrinkage(
     false
 }
 
-fn column_head(ui: &mut egui::Ui, text: &str) {
-    crate::ui::paragraph(
-        ui,
-        egui::RichText::new(text)
-            .font(theme::small())
-            .color(theme::colors().text_low),
-    );
+/// The drawn and the measured size of each axis, under their heads, and the scale they come to.
+fn sizes_grid(ui: &mut egui::Ui, calculators: &mut Calculators) {
+    let percents: [String; 3] = std::array::from_fn(|axis| {
+        let percent =
+            shrink_pct_between(calculators.nominal_mm[axis], calculators.printed_mm[axis]);
+        percent.map_or_else(|| "—".to_owned(), |p| format!("{p:.3} %"))
+    });
+    let heads = [tr!("comp-drawn"), tr!("comp-measured")];
+    let scale = tr!("comp-scale");
+    let (box_w, last_w) = column_widths(ui, &scale, &percents);
+    egui::Grid::new("shrinkage-calculator")
+        .num_columns(4)
+        .min_col_width(0.0)
+        .spacing(vec2(theme::LINE_GAP, theme::ROW_GAP))
+        .show(ui, |ui| {
+            crate::ui::paragraph(ui, "");
+            size_heads(ui, box_w, &heads);
+            column_head(ui, last_w, |ui| {
+                field_label(ui, &scale, theme::colors().text_low, "");
+            });
+            ui.end_row();
+            for (axis, label) in ["X", "Y", "Z"].into_iter().enumerate() {
+                axis_label(ui, axis, "");
+                for (name, size_mm) in [
+                    (&heads[0], &mut calculators.nominal_mm[axis]),
+                    (&heads[1], &mut calculators.printed_mm[axis]),
+                ] {
+                    let name = format!("{name} {label}");
+                    number_field(ui, &name, size_mm, 0.01, 0.1..=400.0, Some(2), box_w);
+                }
+                figure(ui, &percents[axis]);
+                ui.end_row();
+            }
+        });
+}
+
+/// The width of a size box and of the scale's column: a box as wide as `SIZE_W`, or narrower
+/// where the axis, both boxes and the scale would not fit the card otherwise (as on a phone).
+fn column_widths(ui: &egui::Ui, scale: &str, percents: &[String]) -> (f32, f32) {
+    let label_w = |text: &str| text_w(ui.painter(), text, theme::label());
+    let axis = ["X", "Y", "Z"].map(label_w).into_iter().fold(0.0, f32::max);
+    let last = percents
+        .iter()
+        .map(|percent| text_w(ui.painter(), percent, theme::figures(13.0)))
+        .fold(label_w(scale), f32::max);
+    let room = ui.available_width() - axis - last - 3.0 * theme::LINE_GAP;
+    ((room / 2.0).min(SIZE_W), last)
+}
+
+/// The heads over the two columns of sizes, each `width` wide: the unit after the names, or
+/// under both where either would be cut with it.
+fn size_heads(ui: &mut egui::Ui, width: f32, heads: &[String; 2]) {
+    let mm = tr!("unit-mm");
+    let under = format!("({mm})");
+    let unit_w = theme::NOTE_GAP + text_w(ui.painter(), &under, theme::small());
+    let beside = heads
+        .iter()
+        .all(|head| text_w(ui.painter(), head, theme::label()) + unit_w <= width);
+    let low = theme::colors().text_low;
+    for head in heads {
+        column_head(ui, width, |ui| {
+            if beside {
+                return field_label(ui, head, low, &mm);
+            }
+            ui.vertical(|ui| {
+                ui.spacing_mut().item_spacing.y = 0.0;
+                field_label(ui, head, low, "");
+                hint(ui, &under);
+            });
+        });
+    }
+}
+
+/// A head cut to its column's `width`, so a head laid out in a wider window does not keep
+/// its column wide.
+fn column_head(ui: &mut egui::Ui, width: f32, add: impl FnOnce(&mut egui::Ui)) {
+    ui.allocate_ui(vec2(width, theme::FIELD_H), |ui| {
+        ui.set_max_width(width);
+        add(ui);
+    });
 }
 
 fn figure(ui: &mut egui::Ui, text: &str) {
@@ -358,18 +405,18 @@ fn row_name(ui: &mut egui::Ui, text: &str) {
 }
 
 /// Hours, minutes and seconds in three boxes on one grid row.
-fn clock_row(ui: &mut egui::Ui, label: &str, clock: &mut [f32; 3]) {
+fn clock_row(ui: &mut egui::Ui, label: &str, clock: &mut [u32; 3]) {
     row_name(ui, label);
     for ((part, unit, most), value) in [
-        (tr!("comp-hours"), tr!("unit-h"), 99.0),
-        (tr!("comp-minutes"), tr!("unit-m"), 59.0),
-        (tr!("comp-seconds"), tr!("unit-s"), 59.0),
+        (tr!("comp-hours"), tr!("unit-h"), 99),
+        (tr!("comp-minutes"), tr!("unit-m"), 59),
+        (tr!("comp-seconds"), tr!("unit-s"), 59),
     ]
     .into_iter()
     .zip(clock.iter_mut())
     {
         let name = format!("{label} {part}");
-        unit_field(ui, &name, value, &unit, 1.0, 0.0..=most, Some(0), CLOCK_W);
+        unit_field(ui, &name, value, &unit, 1.0, 0..=most, None, CLOCK_W);
     }
     ui.end_row();
 }

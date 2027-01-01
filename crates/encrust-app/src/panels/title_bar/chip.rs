@@ -5,7 +5,7 @@ use crate::shortcuts::{self};
 use crate::state::Machine;
 pub(super) use crate::ui::theme::layout::title_bar_chip::NAME_LEAST_W;
 use crate::ui::theme::layout::title_bar_chip::{NAME_READABLE_W, SHORT_NAMES_W};
-use crate::ui::{ChipPart, chip_text_w, chooser_frame, icon, paint_chip, theme};
+use crate::ui::{ChipPart, chooser_frame, icon, paint_chip, text_w, theme};
 use crate::workspace::Tool;
 use egui::{Align, Layout, Rect, Sense, UiBuilder, vec2};
 
@@ -129,8 +129,8 @@ fn chip_parts(
     }
     let (printer_w, resin_w) = share_room(
         names_room,
-        chip_text_w(ui, &printer),
-        chip_text_w(ui, &resin),
+        text_w(ui.painter(), &printer, theme::label()),
+        text_w(ui.painter(), &resin, theme::label()),
     );
     let resin_tint = if untuned {
         colors.warn
