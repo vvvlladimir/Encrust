@@ -48,6 +48,11 @@ impl SupportProfile {
                 self.steep_contact_spacing_mm,
                 support::CONTACT_SPACING,
             ),
+            (
+                "edge_offset_mm",
+                self.edge_offset_mm,
+                0.0..=self.edge_offset_limit_mm(),
+            ),
             ("islands.share", least, support::ISLAND_SHARE),
             ("islands.share", wider, support::ISLAND_SHARE),
             ("islands.share", full, support::ISLAND_SHARE),

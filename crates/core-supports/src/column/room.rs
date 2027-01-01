@@ -68,6 +68,49 @@ pub(crate) fn moved<'a>(
         .take(MOVED_TRIES)
 }
 
+/// The nearest spots round `contact` at its height a straight head stands at with its whole tip
+/// on the face, each with its neck: where a head too near a wall is stepped to (ADR 0528).
+pub(super) fn spaced<'a>(
+    placed: &'a Placed<'a>,
+    contact: Vec3,
+    profile: &'a SupportProfile,
+) -> impl Iterator<Item = (Vec3, Vec3)> + 'a {
+    spots(placed, contact, MOVE_FAR_MM)
+        .filter(move |spot| !placed.blocks_at(*spot))
+        .filter(move |spot| keeps_hold(placed, contact, *spot, profile))
+        .filter_map(move |spot| Some((spot, straight_neck(placed, spot, profile).ok()?)))
+}
+
+/// Whether a contact stepped from `contact` to `spot` still holds what it held, its whole tip on
+/// the face (ADR 0528).
+pub(crate) fn keeps_hold(
+    placed: &Placed,
+    contact: Vec3,
+    spot: Vec3,
+    profile: &SupportProfile,
+) -> bool {
+    spot == contact || holds_the_same(placed, contact, spot) && seated(placed, spot, profile)
+}
+
+/// How much higher than its contact a spot may lie and still touch what begins there, mm: well
+/// under a layer, so a contact on the low point of an island is not stepped off it.
+const RISE_MM: Scalar = 0.01;
+
+/// Whether a tip at `spot` holds what one at `contact` does: no higher, no wall between, and the
+/// face going on at that height all the way.
+fn holds_the_same(placed: &Placed, contact: Vec3, spot: Vec3) -> bool {
+    let steps = (spot.distance(contact) / PATH_STEP_MM).ceil().max(1.0) as u32;
+    spot.z <= contact.z + RISE_MM
+        && along_face(placed, contact, spot)
+        && (1..steps).all(|step| {
+            let on_the_way = contact.lerp(spot, step as Scalar / steps as Scalar);
+            face_under(placed, on_the_way).is_some()
+        })
+}
+
+/// How far apart the face between a contact and a spot is looked for, mm: under a contact's width.
+const PATH_STEP_MM: Scalar = 0.1;
+
 /// Whether `spot` is reached from `contact` along the face they sit on, under it by
 /// [`LEVEL_MM`]: a wall hanging between them parts what each holds.
 fn along_face(placed: &Placed, contact: Vec3, spot: Vec3) -> bool {

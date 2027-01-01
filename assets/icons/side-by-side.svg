@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>The model beside its layer</title>
+  <desc>One view split in two.</desc>
+  <g fill="currentColor" fill-opacity="0.36">
+    <path d="M12 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7Z"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="5" width="18" height="14" rx="2"/>
+    <path d="M12 5v14"/>
+  </g>
+</svg>

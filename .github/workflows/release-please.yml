@@ -13,10 +13,14 @@ permissions:
   pull-requests: write
 
 jobs:
+  # One job, so one run at a time rewrites the release branch and pushes its lock: two merges close
+  # together otherwise race for it. A build is outside the group and holds nobody up.
   release-please:
     runs-on: ubuntu-latest
+    concurrency:
+      group: release-please
+      cancel-in-progress: false
     outputs:
-      pr: ${{ steps.release.outputs.pr }}
       released: ${{ steps.release.outputs.release_created }}
       tag: ${{ steps.release.outputs.tag_name }}
     steps:
@@ -26,22 +30,22 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  # release-please edits Cargo.toml but knows nothing about Cargo.lock, which carries the version of
-  # every crate in the workspace. Left stale, the release build fails on `--locked`.
-  lockfile:
-    needs: release-please
-    if: needs.release-please.outputs.pr != ''
-    runs-on: ubuntu-latest
-    steps:
+      # release-please edits Cargo.toml but knows nothing about Cargo.lock, which carries the version
+      # of every crate in the workspace. Left stale, the release build fails on `--locked`.
       - uses: actions/checkout@v7
+        if: steps.release.outputs.pr != ''
         with:
-          ref: ${{ fromJSON(needs.release-please.outputs.pr).headBranchName }}
+          ref: ${{ fromJSON(steps.release.outputs.pr).headBranchName }}
       - name: Install the pinned toolchain
+        if: steps.release.outputs.pr != ''
         run: rustup show
       - run: cargo update --workspace
+        if: steps.release.outputs.pr != ''
       # A workspace of its own, whose lock carries the same crates' versions.
       - run: cargo update --workspace --manifest-path fuzz/Cargo.toml
+        if: steps.release.outputs.pr != ''
       - name: Commit the refreshed lock
+        if: steps.release.outputs.pr != ''
         run: |
           git diff --quiet -- Cargo.lock fuzz/Cargo.lock && exit 0
           git config user.name "github-actions[bot]"

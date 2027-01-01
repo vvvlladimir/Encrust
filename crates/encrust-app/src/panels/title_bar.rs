@@ -37,7 +37,7 @@ pub fn ui(ui: &mut egui::Ui, window: &mut Window) {
     let sense = egui::Sense::CLICK | egui::Sense::DRAG;
     let drag = ui.interact(bar, ui.id().with("title-drag"), sense);
     if drag.drag_started() {
-        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+        crate::window_edges::begin_move(ui.ctx());
     }
     if drag.double_clicked() {
         toggle_maximised(ui.ctx());

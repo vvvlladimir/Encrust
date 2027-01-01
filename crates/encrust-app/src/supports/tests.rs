@@ -1111,6 +1111,28 @@ fn a_raft_stands_a_supported_model_up_by_its_thickness_and_back_down_without_it(
 }
 
 #[test]
+fn a_model_lowered_into_its_raft_stands_on_the_plate_when_the_raft_goes() {
+    let mut scene = one_supported_cube();
+    let mut tool = SupportTool::default();
+    tool.raft.enabled = true;
+    tool.settle_on_raft(&mut scene);
+    let half_mm = tool.raft.thickness_mm / 2.0;
+    let object = &mut scene.objects_mut()[0];
+    let bottom = object.world_bounds().expect("a cube has bounds").mins.z;
+    object.transform.translation.z -= bottom - half_mm;
+
+    tool.raft.enabled = false;
+    tool.settle_on_raft(&mut scene);
+
+    let bounds = scene.objects()[0].world_bounds();
+    let bottom = bounds.expect("a cube has bounds").mins.z;
+    assert!(
+        bottom.abs() < 1e-5,
+        "half the raft up, it comes down to the plate and not under it, got {bottom}"
+    );
+}
+
+#[test]
 fn a_rafted_model_put_back_on_the_plate_is_not_sunk_into_it_when_its_supports_go() {
     let mut scene = one_supported_cube();
     let mut tool = SupportTool::default();

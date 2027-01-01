@@ -11,12 +11,15 @@ use crate::lost::Unstood;
 use crate::mesher::foot_bevel_mm;
 use crate::pad::{PadCut, pad_clear, pad_cut};
 
+mod airy;
 mod refit;
 mod room;
+use airy::aired;
+pub(crate) use airy::head_has_air;
 pub(crate) use refit::refitted_necks;
-pub(crate) use room::moved;
 use room::roomier;
 pub(crate) use room::seat_mm;
+pub(crate) use room::{keeps_hold, moved};
 
 /// Plate coordinates put the plate surface at z = 0; see `docs/architecture.md`.
 pub(crate) const PLATE_Z_MM: Scalar = 0.0;
@@ -180,6 +183,9 @@ pub struct Column {
     /// Where a column straight down from the neck comes to rest, or `None` when one
     /// cannot: the tip then only stands if a branch carries it somewhere that can.
     pub landing: Option<Landing>,
+    /// The contact and neck it was stepped from for air, to go back to where the stepped one
+    /// cannot be stood (ADR 0528).
+    pub stepped_from: Option<(Vec3, Vec3)>,
 }
 
 impl Column {
@@ -212,7 +218,8 @@ pub fn columns(points: &[SupportPoint], placed: &Placed, profiles: Profiles) -> 
 }
 
 /// The column of point `point` of `group` touching the model at `contact` (plate), moved along
-/// its face where no head fits even turned, or why its head cannot leave it (ADR 0429).
+/// its face where no head fits even turned (ADR 0429) or keeps its clearance (ADR 0528), or why
+/// its head cannot leave it.
 pub(crate) fn column(
     placed: &Placed,
     point: usize,
@@ -220,8 +227,8 @@ pub(crate) fn column(
     contact: Vec3,
     profile: &SupportProfile,
 ) -> Result<Column, Unstood> {
-    let contact = onto_surface(placed, contact, profile);
-    let contact = roomier(placed, contact, profile).unwrap_or(contact);
+    let asked = onto_surface(placed, contact, profile);
+    let contact = roomier(placed, asked, profile).unwrap_or(asked);
     let (contact, neck) = match head_of(placed, contact, profile) {
         Ok(neck) => (contact, neck),
         Err(Unstood::HeadBlocked) => moved(placed, contact, profile)
@@ -229,7 +236,8 @@ pub(crate) fn column(
             .ok_or(Unstood::HeadBlocked)?,
         Err(why) => return Err(why),
     };
-    Ok(column_at(placed, point, group, (contact, neck), profile))
+    let column = column_at(placed, point, group, (contact, neck), profile);
+    Ok(aired(placed, asked, column, profile))
 }
 
 /// The column of point `point` of `group` leaving `contact` by a head ending at `neck`.
@@ -246,6 +254,7 @@ pub(crate) fn column_at(
         contact,
         neck,
         landing: landing(placed, neck, profile.pillar_radius_mm(), 1, profile),
+        stepped_from: None,
     }
 }
 

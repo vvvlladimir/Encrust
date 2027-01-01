@@ -56,6 +56,10 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0213](0213-the-daily-update-check-is-on-by-default.md) | The daily update check is on by default | Accepted |
 | [0389](0389-a-support-profile-is-saved-by-a-press.md) | Save a support profile's form by a press, and ask before leaving it unsaved | Accepted |
 | [0388](0388-the-update-feed-dates-its-release-and-sizes-each-archive.md) | Date the release and size each archive in the update feed | Accepted |
+| [0530](0530-the-macos-update-replaces-the-whole-bundle.md) | Replace the whole app bundle in a macOS update, sealed ad-hoc | Accepted |
+| [0531](0531-an-installed-copy-is-updated-by-its-installer.md) | Update an installed copy with the file that installs it | Accepted |
+| [0532](0532-a-file-manager-shows-a-file-by-its-own-picture.md) | Show a file in the file manager by the picture it carries | Accepted |
+| [0533](0533-the-system-offers-encrust-for-every-file-it-opens.md) | Offer Encrust for every file it opens, and open them in the window already open | Accepted |
 | [0286](0286-the-windows-build-also-ships-through-the-microsoft-store.md) | The Windows build also ships through the Microsoft Store | Accepted; amended by 0292, 0454 |
 | [0454](0454-windows-and-linux-also-ship-for-arm64.md) | Windows and Linux also ship for ARM64, and the Store takes a bundle | Accepted |
 | [0463](0463-a-trial-tag-is-drafted-as-a-prerelease.md) | Draft a trial tag as a prerelease, made on the branch the run starts from | Accepted |
@@ -85,7 +89,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0508](0508-ci-builds-the-tests-once-and-runs-them-in-shards.md) | CI builds the tests once and runs them in shards, and keeps main's caches under a week old | Accepted; amended by 0523 |
 | [0523](0523-ci-builds-the-shells-unoptimised-and-keeps-one-cache-of-a-kind.md) | CI builds the shells unoptimised and keeps one cache of a kind | Accepted |
 | [0524](0524-sigterm-stops-a-run-as-ctrl-c-does.md) | SIGTERM stops a run as Ctrl-C does | Accepted |
-| [0509](0509-the-windows-widgets-and-languages-are-a-crate.md) | The window's widgets and languages are a crate, `encrust-ui` | Accepted |
+| [0509](0509-the-windows-widgets-and-languages-are-a-crate.md) | The window's widgets and languages are a crate, `encrust-ui` | Accepted; amended by 0535 |
+| [0535](0535-one-crate-carries-the-text-face.md) | One crate carries the text face | Accepted |
 | [0468](0468-a-group-follows-the-saved-profile-it-is-linked-to.md) | A group follows the saved profile it is linked to, keeping what the plate edited | Proposed |
 
 ### Geometry
@@ -270,6 +275,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0323](0323-presets-differ-in-thickness-and-a-tip-meets-the-surface.md) | Ship presets that differ mostly in thickness, place densely, and let a tip meet the surface | Accepted; amended by 0424, 0447 |
 | [0447](0447-medium-and-heavy-space-their-contacts-by-what-a-tip-holds.md) | Space Medium's contacts 3.5 mm apart and Heavy's 4.5 mm, by what a tip holds | Accepted |
 | [0324](0324-contact-spacing-follows-the-angle-of-the-face.md) | Space contacts by the angle of the face they hold | Accepted |
+| [0527](0527-an-edge-offset-keeps-automatic-tips-off-a-faces-edges.md) | Keep automatic tips off a face's edges by an offset that narrow places give up | Accepted |
 | [0325](0325-an-automatic-profile-sizes-each-support-by-what-it-holds.md) | Size each support by what it holds, through an automatic profile over groups | Accepted; amended by 0422, 0423, 0468 |
 | [0326](0326-a-step-and-a-gentle-slope-are-held-by-shapes-of-their-own.md) | Size a step by the resin it puts out, and steady a part sparsely on its gentle slopes | Accepted; amended by 0422, 0424 |
 | [0422](0422-placement-is-strengthened-where-a-tip-carries-too-much.md) | Strengthen automatic placement where a tip carries too much, on tips no thinner than 0.30 mm | Accepted; amended by 0469 |
@@ -280,7 +286,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0426](0426-sweep-a-head-from-past-its-seat.md) | Sweep a head, and test a drawn tip, from past the seat its rim finds | Accepted |
 | [0427](0427-a-part-near-the-plate-stands-on-a-short-head.md) | Stand a part near the plate on a short head, and fillet a trunk at its own width | Accepted |
 | [0428](0428-no-branch-is-led-back-and-a-dragged-trunk-stands-upright.md) | Lead no branch back the way it came, and stand a dragged trunk upright | Accepted |
-| [0429](0429-a-support-with-no-room-turns-its-head-or-steps-along-its-face.md) | Turn a head or step a contact along its face before a support is left out, and say why | Accepted |
+| [0429](0429-a-support-with-no-room-turns-its-head-or-steps-along-its-face.md) | Turn a head or step a contact along its face before a support is left out, and say why | Accepted; continued by 0528 |
+| [0528](0528-a-head-keeps-the-clearance-of-its-profile.md) | Keep a profile's clearance round the head too, and say where it does not fit | Accepted |
 | [0430](0430-a-merge-joint-stands-as-high-as-its-branches-are-long-and-holds-three.md) | Stand a merge's joint as high as its branches are long, and hang three branches at most | Accepted |
 | [0431](0431-a-support-standing-on-another-goes-with-it.md) | A support standing on another goes where that one is carried | Proposed |
 | [0432](0432-a-part-stands-two-millimetres-up-on-pads-bevelled-at-forty-five-degrees.md) | Lift a part 2 mm, on pads bevelled at forty-five degrees | Proposed |
@@ -543,7 +550,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0017](0017-transform-gizmo-crate.md) | transform-gizmo-egui for the transform handles | Accepted |
 | [0018](0018-background-slicing-job.md) | Slicing runs on a worker thread and reports over a channel | Accepted |
 | [0019](0019-slicing-job-thread-budget.md) | A background job runs on its own pool, one thread short of the machine | Accepted |
-| [0024](0024-design-tokens-and-bundled-typeface.md) | One token module paints the window; the typeface is compiled in | Superseded in part by 0216 |
+| [0024](0024-design-tokens-and-bundled-typeface.md) | One token module paints the window; the typeface is compiled in | Superseded in part by 0216, 0534 |
+| [0534](0534-draw-the-window-with-its-own-icon-face.md) | Draw the window with its own icon face | Accepted |
 | [0216](0216-the-window-is-set-in-plex-on-graphite.md) | The window is set in IBM Plex, on graphite, with figures in the text face | Accepted |
 | [0025](0025-fixed-window-layout.md) | Fixed panels instead of egui_dock | Accepted; amended by 0217 |
 | [0061](0061-the-section-slider-is-one-rail-in-both-modes.md) | The section slider is one rail, in both modes | Accepted; amended by 0217 |
@@ -571,7 +579,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0217](0217-the-window-is-a-top-bar-a-flat-rail-and-a-layer-strip.md) | The window is a top bar, a flat rail, a docked inspector and a layer strip | Accepted; amended by 0218, 0221, 0230, 0231, 0263 |
 | [0444](0444-the-macos-app-menu-is-the-windows-own.md) | Build the macOS application menu in the window, and date About by the binary | Accepted; amended by 0522 |
 | [0522](0522-the-menus-are-written-once-and-macos-shows-them.md) | Write the menus once, and let macOS show them in its menu bar | Accepted |
-| [0445](0445-a-project-opens-from-the-system.md) | Register `.encrust` with each system, and take the files macOS hands over | Accepted |
+| [0445](0445-a-project-opens-from-the-system.md) | Register `.encrust` with each system, and take the files macOS hands over | Accepted; amended by 0533 |
 | [0446](0446-a-crash-is-offered-at-the-next-start-and-the-report-fills-the-issue-form.md) | Offer the panic a run closed on at the next start, and carry the report into the issue form | Accepted |
 | [0452](0452-an-unsaved-plate-is-copied-aside-and-offered-back.md) | Copy an unsaved plate aside every two minutes, and offer it back after a run that did not close | Proposed |
 | [0218](0218-twelve-tools-on-the-rail-and-print-settings-as-a-form.md) | Twelve tools on the rail, and the print settings as a form | Accepted; amended by 0231, 0336, 0348 |
@@ -585,7 +593,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0421](0421-nothing-is-written-under-a-primary-button.md) | Write nothing under a primary button | Accepted |
 | [0231](0231-select-is-position-and-check-supports-its-islands.md) | Fold Select into Position, and let Check support the islands it finds | Accepted |
 | [0348](0348-the-plate-card-slices-and-sends-and-the-rail-stands-over-the-inspector.md) | Slice and send from the plate's card, and stand the rail over the inspector | Accepted; amended by 0382, 0497 |
-| [0382](0382-tools-over-the-stage-a-shorter-plate-card-and-motion.md) | Stand the tools over the stage, shorten the plate card, ask by a second press, and move | Accepted |
+| [0382](0382-tools-over-the-stage-a-shorter-plate-card-and-motion.md) | Stand the tools over the stage, shorten the plate card, ask by a second press, and move | Accepted; amended by 0534 |
 | [0383](0383-a-light-palette-chosen-each-frame.md) | Add a light palette, chosen each frame from egui's resolved theme | Accepted |
 | [0453](0453-the-interface-is-sized-by-egui-zoom-and-kept-with-the-preferences.md) | Size the interface by egui's zoom, kept with the preferences and capped by the screen | Proposed |
 | [0385](0385-a-picture-is-kept-as-shade-and-coverage.md) | Keep a plate's picture as shade and coverage, tinted when shown | Accepted |
@@ -612,6 +620,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0519](0519-a-setting-has-one-range-and-a-point-one-model.md) | A setting has one range, and a point names a place on its model | Accepted |
 | [0520](0520-a-profile-file-is-read-as-strictly-as-a-flag.md) | A profile file is read as strictly as a flag | Accepted |
 | [0521](0521-import-stitches-seams.md) | Import stitches seams | Accepted |
+| [0529](0529-a-repair-keeps-the-supports-its-surface-still-holds.md) | A repair keeps the supports whose surface it leaves | Proposed |
 
 ### Replaced outright
 

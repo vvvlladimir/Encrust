@@ -146,7 +146,7 @@ impl fmt::Display for ImportReport {
         writeln!(f, "{}", self.path.display())?;
         write!(f, "  vertices      {}", stats.vertices)?;
         if self.welded.vertices_merged > 0 {
-            let before = stats.vertices + self.welded.vertices_merged;
+            let before = self.welded.mesh.vertices.len() + self.welded.vertices_merged;
             write!(f, " (welded from {before})")?;
         }
         writeln!(f)?;

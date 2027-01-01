@@ -349,6 +349,12 @@ impl SupportTree {
             .map(|node| node.position)
     }
 
+    /// Each support point the tree holds up with where its tip touches the model, which is off the
+    /// point where that was stepped for room or air (ADR 0429, 0528).
+    pub fn held(&self) -> impl Iterator<Item = (usize, Vec3)> + '_ {
+        (self.nodes.iter()).filter_map(|node| Some((node.point?, node.position)))
+    }
+
     /// Every strut, as the pair of nodes it runs between, child first.
     pub fn struts(&self) -> impl Iterator<Item = (usize, usize)> + '_ {
         self.nodes

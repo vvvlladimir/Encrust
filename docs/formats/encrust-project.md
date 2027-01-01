@@ -38,7 +38,8 @@ nothing on it has none.
 | Windows ProgID | `Encrust.Project` | `crates/encrust-app/Cargo.toml` |
 | Store file type | `encrust` | `assets/msix/AppxManifest.xml` |
 
-Each installer registers the window as the file's owner (ADR 0445).
+Each installer registers the window as the file's owner (ADR 0445). A file manager shows the
+file by its `preview.png` ([file previews](../design/file-previews.md)).
 
 ## `project.json`
 
@@ -67,12 +68,19 @@ kept. Format 3 and below are refused: they hold no built geometry or diagnostics
 
 A change to the manifest that an older reader would misread raises `MIN_READER` to the
 new `VERSION`: a field removed, renamed or given another meaning or unit, or a new value of
-an enum. A new field with a default does not: an older reader reads past it. Every change
-to the manifest raises `VERSION`.
+an enum. A new field with a default does not: an older reader reads past it.
+
+### When `version` rises
+
+The first change to the manifest after a release raises `VERSION`; the changes after it, up
+to the next release, go into the same number, which no release has written yet.
 
 `crates/core-engine/tests/manifest_shape.rs` holds the manifest's fields, types and enum
-values to the format they were written down under, and fails when they change without
-`VERSION`. With it raised, the test run once with `ENCRUST_BLESS_MANIFEST=1` writes the new
+values to the format they were written down under, and beside it the last release before that
+format. The crates keep the last release's version until the next one, so while the two are
+the same the format has not shipped. The test fails when a shape that shipped changes without
+`VERSION`, and when `VERSION` is raised past a format that has not shipped, or by more than
+one. It names which, and run once with `ENCRUST_BLESS_MANIFEST=1` writes an allowed new
 shape down. A new meaning or unit under an old name is not seen by it.
 
 ### Which release writes which format
@@ -118,6 +126,7 @@ release from saving to files it reads whole.
 | `supports.raft` | the raft every model without its own stands on (ADR 0253); absent in older files, where it is read from the first group's profile |
 | `supports.groups[].link` | the saved support profile a group is built to, `{ id, base }`: its catalogue id and that profile as the group last took it up, the fields the group differs in being the plate's edits (ADR 0468); absent in older files, and linked on opening by the profile's numbers, else its name |
 | `supports.groups[].profile.tip.neck_diameter_mm` | how wide a sphere tip's cone leaves its ball, mm, in every profile the file holds (ADR 0525); `null`, or absent in format 9 and below, for half the contact |
+| `supports.groups[].profile.edge_offset_mm` | how far past the whole tip lying on a face automatic tips are kept from its edges, mm, in every support and automatic profile the file holds (ADR 0527); absent in format 9 and below and read as 0 |
 | `supports.sizing` | the automatic profile supports are sized by, numbers as edited, and whether a run uses it (ADR 0334); absent when none was chosen, and in older files |
 | `supports.inline_spacing_mm` | how far apart a line of supports drawn with shift stands, mm (ADR 0330); absent in older files and read as the default |
 | `supports.fill_profiles` | the saved support profiles a fill builds its `rim` and its `inside` to, by id (ADR 0331); absent, or either one, builds to the group in hand |

@@ -393,6 +393,21 @@ pub fn guard_close(ui: &egui::Ui, window: &mut Window) {
     }
 }
 
+/// Answers the question about unsaved work with its first button, writing to `path`.
+#[cfg(test)]
+pub fn save_and_go_on(window: &mut Window, path: PathBuf) {
+    window.doc.project.path = Some(path);
+    let asked = window.doc.project.asking.take();
+    save_open_then(window, asked);
+}
+
+/// Whether a question about unsaved work stands, or a save it was answered with still runs.
+pub fn is_asking(window: &Window) -> bool {
+    let project = &window.doc.project;
+    let saved_first = (project.writing.as_ref()).is_some_and(|writing| writing.then.is_some());
+    project.asking.is_some() || project.saving.is_some() || saved_first
+}
+
 /// Whether work nobody has written down holds the window open, which then asks what to do
 /// about it, or closes by itself once the file being written is on disk.
 pub fn hold_open(window: &mut Window) -> bool {
@@ -401,7 +416,7 @@ pub fn hold_open(window: &mut Window) -> bool {
     }
     // The question holds the window open for as long as it stands: every close asked for
     // under it is cancelled again, not only the first.
-    let waiting = window.doc.project.asking.is_some() || window.doc.project.saving.is_some();
+    let waiting = is_asking(window);
     if window.doc.project.writing.is_none() && !waiting && !is_dirty(window) {
         return false;
     }

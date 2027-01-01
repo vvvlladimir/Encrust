@@ -305,7 +305,7 @@ impl TextTool {
         let (taken, took) = job.taken();
         let through = stamped.hollowed.through;
         let landed = (std::slice::from_ref(taken), std::slice::from_ref(took));
-        let notes = match landing::land_remade(scene, landed, *stamped) {
+        let notes = match landing::land_remade(scene, landed, *stamped, taken.off_raft_mm()) {
             Ok(notes) => notes,
             Err(changed) => return Some(Status::Error(changed)),
         };
@@ -342,7 +342,7 @@ pub fn ghost_mesh(label: &Label) -> Mesh {
 
 fn font_of(family: &Family) -> Result<Font, TextError> {
     let (data, index) = match &family.source {
-        Source::Bundled => (crate::ui::fonts::SANS.to_vec(), 0),
+        Source::Bundled => (core_text::BUNDLED_FONT.to_vec(), 0),
         Source::File { path, index } => (
             std::fs::read(path).map_err(|error| TextError::BadFont(error.to_string()))?,
             *index,

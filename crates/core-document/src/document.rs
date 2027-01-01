@@ -7,12 +7,13 @@ use core_engine::project::{
     ObjectSupportState, PlugsLaid, Project, Summary, SupportState, assign_ids,
 };
 use core_engine::{Model, object_model, plate_models};
-use core_geometry::{Mesh, Orientation, Region, Scalar, Transform, diagnose};
+use core_geometry::{Mesh, Orientation, Region, Scalar, Transform, diagnose, placed_aabb};
 
 use core_supports::{SupportPoint, SupportTree};
 use core_volume::{Blocker, Channel, DrainHole};
 
 use crate::piece::{Piece, Role};
+use crate::placement::lowering_mm;
 
 /// A model as imported and placed: its name, its mesh and what import found in it.
 #[derive(Debug)]
@@ -144,9 +145,26 @@ impl Document {
         self.project.manifest.active_plate
     }
 
-    /// Puts `pieces` where object `id` stood, on its plate, each a new object named after
-    /// it. Answers their ids; nothing changes when `id` is not on the plate.
+    /// Puts `pieces` where object `id` stood, on its plate and off its raft, each a new object
+    /// named after it. Answers their ids; nothing changes when `id` is not on the plate.
     pub(crate) fn replace(&mut self, id: ObjectId, pieces: Vec<Piece>) -> Vec<(ObjectId, Role)> {
+        // The object's own way down, for all alike: each by its own box, pieces would part.
+        let down_mm = (self.object(id))
+            .and_then(|(state, meshes)| {
+                let bounds = placed_aabb(&meshes.source, state.transform)?;
+                Some(lowering_mm(&bounds, state.supports.raft_lift_mm))
+            })
+            .unwrap_or_default();
+        let pieces = pieces.into_iter().map(|piece| piece.off_raft(down_mm));
+        self.put_in_place(id, pieces.collect())
+    }
+
+    /// [`Self::replace`], each piece standing where its own transform says.
+    pub(crate) fn put_in_place(
+        &mut self,
+        id: ObjectId,
+        pieces: Vec<Piece>,
+    ) -> Vec<(ObjectId, Role)> {
         let Some(index) = self.index_of(id) else {
             return Vec::new();
         };
@@ -257,23 +275,21 @@ impl Document {
         &self.project.manifest.supports
     }
 
-    /// Gives object `id` the support `points` and `grown` trees (its own space), and the plate
-    /// the `groups` they are built to, `active` in hand. Nothing changes off the plate.
+    /// Gives object `id` the support `points`, `frozen` and `grown` trees (its own space), and the
+    /// plate the `groups` they are built to, `active` in hand. Nothing changes off the plate.
     pub(crate) fn set_supports(
         &mut self,
         id: ObjectId,
         (groups, active): (Vec<Group>, u16),
-        (points, grown): (Vec<SupportPoint>, Vec<SupportTree>),
+        (points, frozen, grown): (Vec<SupportPoint>, Vec<SupportTree>, Vec<SupportTree>),
     ) {
-        let Some(index) = self.index_of(id) else {
+        if self.index_of(id).is_none() {
             return;
-        };
+        }
         let plate = &mut self.project.manifest.supports;
         plate.groups = groups;
         plate.active = active;
-        let state = &mut self.project.manifest.objects[index].supports;
-        state.points = points;
-        state.grown = grown;
+        self.set_every_support(id, (points, frozen, grown));
     }
 
     /// Gives object `id` its support `points`, `frozen` and `grown` trees (its own space).
@@ -287,6 +303,20 @@ impl Document {
             state.points = points;
             state.frozen = frozen;
             state.grown = grown;
+        }
+    }
+
+    /// Gives object `id` the supports `state` keeps.
+    pub(crate) fn stand_supports(&mut self, id: ObjectId, state: ObjectSupportState) {
+        if let Some(index) = self.index_of(id) {
+            self.project.manifest.objects[index].supports = state;
+        }
+    }
+
+    /// Gives object `id`, reshaped with its supports kept, the `holes` their raft had.
+    pub(crate) fn drill_raft(&mut self, id: ObjectId, holes: Vec<DrainHole>) {
+        if let Some(index) = self.index_of(id) {
+            self.project.manifest.objects[index].hollow.drains = holes;
         }
     }
 
@@ -335,6 +365,13 @@ impl Document {
     pub(crate) fn set_lift(&mut self, id: ObjectId, lift_mm: Option<Scalar>) {
         if let Some(index) = self.index_of(id) {
             self.project.manifest.objects[index].lift_mm = lift_mm;
+        }
+    }
+
+    /// Keeps `raft_mm` as how much of object `id`'s height is its raft's lift (ADR 0238).
+    pub(crate) fn set_raft_lift(&mut self, id: ObjectId, raft_mm: Scalar) {
+        if let Some(index) = self.index_of(id) {
+            self.project.manifest.objects[index].supports.raft_lift_mm = raft_mm;
         }
     }
 

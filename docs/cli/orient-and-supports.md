@@ -10,7 +10,9 @@ its shape, as painting what shows is done in the window (ADR 0410); and
 `--max-tilt DEG` keeps the turn within that many degrees of the way the file stands (ADR 0222) — and build supports to a profile of the catalogue —
 `light`, `medium`, `heavy` or one saved in the window, as `profiles list` names them — or to
 your own TOML with `--support-profile`, where a sphere tip's `[tip] neck_diameter_mm` sets how
-wide its cone leaves the ball (half the contact when left out, ADR 0525); `--supports auto`
+wide its cone leaves the ball (half the contact when left out, ADR 0525) and `edge_offset_mm`,
+at the top of the file, keeps automatic tips that much further from the edges of a face, up to
+half the contact spacing (0 when left out, ADR 0527); `--supports auto`
 sizes each support by what it holds into the automatic profile's shapes, as the window's
 **Auto** does (ADR 0325); either way a tip carrying too much is strengthened, and a layer that sways on the grown trees given a
 support under it, as the window's Grow does (ADR 0422, 0469); and
@@ -64,6 +66,14 @@ encrust slice model.stl \
 
 encrust slice model.stl \
   --printer elegoo-mars-4-ultra --resin my-grey --hollow 2 --supports auto --support-cavity -o model.goo
+```
+
+To keep automatic tips off a face's edges, edit a copy of a profile and build to it:
+
+```sh
+encrust profiles show medium > off-edges.toml   # then set edge_offset_mm = 0.5 at its top
+encrust slice model.stl --printer elegoo-mars-4-ultra --resin my-grey \
+  --support-profile off-edges.toml --center -o model.goo
 ```
 
 Supports grow under the model where it stands, as the window's do: a model on the plate gets

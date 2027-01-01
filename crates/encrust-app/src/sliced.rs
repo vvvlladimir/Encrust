@@ -15,10 +15,6 @@ use crate::i18n::tr;
 use crate::job::{ImportStage, ImportWatch};
 use crate::scene::{ImportSummary, Imported};
 
-/// The containers a reader claims, which open as a model would.
-pub const EXTENSIONS: [&str; core_pipeline::SLICED_EXTENSIONS.len()] =
-    core_pipeline::SLICED_EXTENSIONS;
-
 /// Finest lattice a file is built back on, millimetres: a few pixels of any panel sold, and
 /// fine enough that a miniature's features survive.
 const FINEST_VOXEL_MM: f32 = 0.05;

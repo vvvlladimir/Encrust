@@ -57,10 +57,15 @@ fn generate_supports(
 
 /// Everything automatic placement puts under `mesh`, with nothing there already.
 fn supports_for(mesh: &Mesh) -> Vec<Vec3> {
+    placed_with(mesh, &profile())
+}
+
+/// The same placed by `profile`.
+fn placed_with(mesh: &Mesh, profile: &SupportProfile) -> Vec<Vec3> {
     generate_supports(
         &slice(mesh),
         LAYER_HEIGHT_MM,
-        &profile(),
+        profile,
         &[],
         &[],
         None,
@@ -1176,4 +1181,27 @@ fn a_long_rod_leaning_just_past_the_angle_is_held_along_its_length() {
         "the rod is held past half its height, {half_mm:.1} mm, and its highest contact is at \
          {highest_mm:.1} mm"
     );
+}
+
+#[test]
+fn an_edge_offset_keeps_every_rim_under_a_slab_that_far_from_its_edge() {
+    let (low, high) = (Vec2::new(1.3, 2.7), Vec2::new(18.3, 15.7));
+    let slab = box_mesh(low.extend(10.0), high.extend(14.0));
+    for offset_mm in [0.5, 1.25, 2.0] {
+        let profile = SupportProfile {
+            edge_offset_mm: offset_mm,
+            ..profile()
+        };
+        let points = placed_with(&slab, &profile);
+        assert!(points.len() >= 4, "{offset_mm} mm: got {}", points.len());
+        for point in &points {
+            let at = point.truncate();
+            let rim_mm = (at - low).min_element().min((high - at).min_element())
+                - profile.contact_radius_mm();
+            assert!(
+                rim_mm >= offset_mm - 1e-3,
+                "the rim at {at} is {rim_mm} mm from the edge, not {offset_mm} mm"
+            );
+        }
+    }
 }

@@ -53,6 +53,9 @@ pub enum SdcpError {
     #[error("the browser keeps this page off the local network")]
     KeptOff,
 
+    #[error("the browser does not let this page read {url}")]
+    Unreadable { url: String },
+
     #[error("the printer does not list {filename} after taking it")]
     NotKept { filename: String },
 

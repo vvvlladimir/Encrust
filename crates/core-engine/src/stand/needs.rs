@@ -107,7 +107,7 @@ pub(super) fn placed_on(
     let mut needs = generate_supports(
         asked.stack,
         asked.layer_height_mm,
-        &asked.plan.placing(),
+        &asked.plan.placing_off_edges(),
         asked.plan.sizing(),
         &seeds,
         asked.lows,
@@ -135,6 +135,7 @@ pub(super) fn strengthened_on(
         surface: asked.surface,
         bvh: asked.bvh,
         blocked,
+        edge_mm: asked.plan.edge_mm(),
     };
     strengthen(underside, needs, held, asked.plan, keep_going)?;
     firm_up(underside, needs, held, asked.plan, keep_going).map(|_| ())

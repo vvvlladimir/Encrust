@@ -1,6 +1,6 @@
 # 0445. Register `.encrust` with each system, and take the files macOS hands over
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by 0533 (files go to the window already open)
 - **Date:** 2026-11-13
 
 ## Context

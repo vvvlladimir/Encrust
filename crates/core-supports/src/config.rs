@@ -54,6 +54,8 @@ pub struct SampleConfig {
     /// How far in from a layer's outline a contact is put: head radius and a cell more, so the head
     /// ends on the surface it holds.
     pub edge_inset_mm: Scalar,
+    /// How much further in the profile asks for where a piece has room.
+    pub edge_offset_mm: Scalar,
     /// The overhang angle itself, radians from vertical.
     pub lean_rad: Scalar,
     /// How closely an island is held against `spacing_mm`, as the profile says.
@@ -94,6 +96,7 @@ impl SampleConfig {
             // would be put under it.
             min_overhang_mm: carry_mm / 2.0,
             edge_inset_mm: head_radius_mm + GRID_PITCH_MM,
+            edge_offset_mm: profile.edge_offset_mm.max(0.0),
             islands: profile.islands,
         }
     }

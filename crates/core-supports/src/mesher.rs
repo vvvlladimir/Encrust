@@ -18,10 +18,12 @@ use tube::{
     under_level_mm,
 };
 
+mod crowded;
 mod foot;
 mod head;
 mod sound;
 mod tips;
+pub use crowded::crowded;
 pub(crate) use foot::footing_radius_mm;
 use foot::{FOOT_BITE, flare, foot, foot_tip, trunk_base_mm, trunk_bottom};
 pub use foot::{FOOT_TAPER, foot_bevel_mm};

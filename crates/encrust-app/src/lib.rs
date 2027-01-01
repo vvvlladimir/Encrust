@@ -1,4 +1,4 @@
-//! The Encrust window. `main.rs` reads the one argument and starts the logger, and
+//! The Encrust window. `main.rs` reads the files named and starts the logger, and
 //! `encrust-web` hands it a canvas in a browser; the window itself, and every tool in it,
 //! is here.
 
@@ -24,6 +24,8 @@ mod file_name;
 mod files;
 mod gizmo;
 mod growth;
+#[cfg(unix)]
+mod handed;
 mod highlight;
 mod hollow;
 mod import;
@@ -57,6 +59,7 @@ mod repair;
 mod report;
 mod samples;
 mod scene;
+mod season;
 mod settings;
 mod shortcuts;
 mod sliced;
@@ -76,6 +79,7 @@ mod updates;
 mod viewport_input;
 #[cfg(target_arch = "wasm32")]
 mod web;
+mod window_edges;
 mod workspace;
 
 use encrust_ui::{i18n, interface_scale, status, ui};
@@ -87,6 +91,8 @@ pub use import::prepare;
 pub use plate::BuildPlate;
 pub use scene::Scene;
 pub use slicing::Slicing;
+// What the `.deb`'s root helper asks before it installs the next one.
+pub use updates::verify_package;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use launch::run;

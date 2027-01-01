@@ -1,13 +1,17 @@
 //! The update the window offers: a look at the release feed once a day, on until the user
 //! turns it off, and an install that only a click starts. See `docs/design/updates.md`.
 
+mod bundle;
 mod dev;
 pub(crate) mod feed;
 mod install;
+mod package;
 mod progress;
+mod setup;
 #[cfg(windows)]
 mod store;
 mod verify;
+mod whole;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -22,6 +26,7 @@ use crate::status::Status;
 pub use feed::{Note, NoteGroup, Offer, Version};
 pub(crate) use install::fetch_counted;
 pub use install::{from_store, sweep};
+pub use package::verify_package;
 pub use progress::{Progress, Step};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use verify::{trusted_comment, verify_release};
@@ -71,7 +76,13 @@ pub enum UpdateError {
         #[source]
         source: std::io::Error,
     },
-    /// The user stopped the download.
+    /// The package manager would not take the new package; the last thing it said.
+    #[error("{}", tr!("update-error-package", said = .0.clone()))]
+    Package(String),
+    /// The system gave no leave to install: a wrong password, or nothing to ask for one.
+    #[error("{}", tr!("update-error-password"))]
+    Password,
+    /// The user stopped the download, or put the question for the password away.
     #[error("{}", tr!("update-error-cancelled"))]
     Cancelled,
     #[cfg(windows)]
@@ -126,7 +137,8 @@ pub enum Stage {
     Offered(Offer),
     Installing {
         offer: Offer,
-        reply: Receiver<Result<(), UpdateError>>,
+        /// The Windows installer left to run, where one finishes the update.
+        reply: Receiver<Result<Option<PathBuf>, UpdateError>>,
         progress: Arc<Progress>,
         started: web_time::Instant,
     },
@@ -145,6 +157,10 @@ pub struct Updates {
     pub stage: Stage,
     /// The binary being replaced, read before it was.
     exe: Option<PathBuf>,
+    /// The Windows installer that finishes the update once the window has closed.
+    setup: Option<PathBuf>,
+    /// Whether a restart was asked for that another running window stands in the way of.
+    held: bool,
     /// The binary to start once the window has closed, set by "Restart".
     restart: Option<PathBuf>,
     /// Whether the window has been asked to close for a restart and not yet told to.
@@ -223,7 +239,7 @@ impl Updates {
         };
         let offer = offer.clone();
         // Read before the swap: on Linux the path of a replaced binary reads "(deleted)".
-        self.exe.clone_from(&exe);
+        self.exe = exe.clone().map(whole::Whole::starts_from);
         let version = offer.version;
         let (sender, reply) = mpsc::channel();
         let progress = Arc::new(Progress::default());
@@ -333,6 +349,10 @@ impl Updates {
     /// Asks for the window to close and the installed build to start after it.
     pub fn restart(&mut self) {
         if let Stage::Installed(_) = self.stage {
+            self.held = self.installer().is_some_and(|(_, at)| setup::is_held(&at));
+            if self.held {
+                return;
+            }
             self.restart.clone_from(&self.exe);
             self.close = self.restart.is_some();
         }
@@ -348,10 +368,27 @@ impl Updates {
         std::mem::take(&mut self.close)
     }
 
-    /// Starts the installed build, called as the window goes away.
+    /// The installer that waits to run, and the folder it installs into.
+    fn installer(&self) -> Option<(PathBuf, PathBuf)> {
+        let folder = self.exe.as_ref()?.parent()?;
+        Some((self.setup.clone()?, folder.to_path_buf()))
+    }
+
+    /// Finishes an update and starts the installed build, called last as the window goes away:
+    /// the Windows installer ends whatever window still runs.
     pub fn on_exit(&mut self) {
-        if let Some(exe) = self.restart.take()
-            && let Err(error) = std::process::Command::new(&exe).spawn()
+        let restart = self.restart.take();
+        if let Some((installer, folder)) = self.installer()
+            && !setup::is_held(&folder)
+        {
+            match setup::run(&installer, &folder, restart.is_some()) {
+                // The installer gives up on a window that ends just as it looks for one to end.
+                Ok(()) => std::process::exit(0),
+                Err(error) => tracing::error!(%error, "cannot run the installer of the update"),
+            }
+        }
+        if let Some(exe) = restart
+            && let Err(error) = install::start(&exe)
         {
             tracing::error!(exe = %exe.display(), %error, "cannot start the updated build");
         }
@@ -359,6 +396,9 @@ impl Updates {
 
     /// Takes what a worker thread finished. Whether one is still running is the answer.
     pub fn poll(&mut self, status: &mut Status) -> bool {
+        if std::mem::take(&mut self.held) {
+            *status = Status::Info(tr!("update-close-others"));
+        }
         match std::mem::take(&mut self.stage) {
             Stage::Checking { asked, reply } => match reply.try_recv() {
                 Ok(outcome) => self.checked(asked, outcome, status),
@@ -410,9 +450,15 @@ impl Updates {
         };
     }
 
-    fn installed(&mut self, offer: Offer, outcome: Result<(), UpdateError>, status: &mut Status) {
+    fn installed(
+        &mut self,
+        offer: Offer,
+        outcome: Result<Option<PathBuf>, UpdateError>,
+        status: &mut Status,
+    ) {
         match outcome {
-            Ok(()) => {
+            Ok(setup) => {
+                self.setup = setup;
                 *status =
                     Status::Info(tr!("update-installed", version = offer.version.to_string()));
                 self.stage = Stage::Installed(offer);

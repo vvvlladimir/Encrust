@@ -4,16 +4,21 @@
 //! No colour, radius, gap or font size is written anywhere else in the window.
 
 pub mod fonts;
+mod garland;
 mod hands;
 pub mod icon;
 pub mod kept;
+mod snow;
 pub mod theme;
+mod wake;
 mod widgets;
 
 #[cfg(test)]
 pub(crate) use widgets::fixtures;
 
+pub use garland::Garland;
 pub use hands::{Hands, by_fingers, by_hand, has_keys, on_touch, set_hands};
+pub use snow::Snow;
 pub use widgets::colour_field;
 pub use widgets::paragraph;
 pub use widgets::window_frame;

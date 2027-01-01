@@ -14,7 +14,7 @@ use crate::islands::{grid_of, hold_islands};
 use crate::load::{Load, Mark};
 use crate::need::{Need, Reason};
 use crate::region::{Blocked, Shown};
-use crate::sample::{sample_piece, sample_stance};
+use crate::sample::{Insets, Room, sample_piece, sample_stance};
 use crate::step::Zones;
 
 mod held;
@@ -77,7 +77,7 @@ impl<'a> Pass<'a> {
             grid,
             config,
             spacing: grid.cells_of(config.spacing_mm).max(1),
-            inset: grid.cells_of(config.edge_inset_mm),
+            insets: insets_of(grid, config),
             window: ((REFERENCE_RISE_MM / layer_height_mm).round() as usize).max(1),
             layer_height_mm,
             keep_out_mm: profile.contact_radius_mm() + profile.clearance_mm,
@@ -294,6 +294,16 @@ fn why_of(on: On, zones: &Zones, contact: Vec3, mark: impl FnOnce() -> Option<Ma
     }
 }
 
+/// The insets `config` asks for, in cells of `grid`.
+fn insets_of(grid: &Grid, config: &SampleConfig) -> Insets {
+    let least = grid.cells_of(config.edge_inset_mm);
+    let whole = grid.cells_of(config.edge_inset_mm + config.edge_offset_mm);
+    Insets {
+        least,
+        offset: whole - least,
+    }
+}
+
 /// Where a column put under `layer` touches, mm above the plate: a whole layer under the plane,
 /// so a contact never stands on the surface it holds up; see `docs/design/supports.md`.
 fn contact_of(layer: &Layer, layer_height_mm: Scalar) -> Scalar {
@@ -308,7 +318,7 @@ struct Pass<'a> {
     /// How far apart supports go, in cells.
     spacing: i32,
     /// How far in from a layer's outline supports go, in cells.
-    inset: i32,
+    insets: Insets,
     /// How many layers back the lean is measured over.
     window: usize,
     layer_height_mm: Scalar,
@@ -532,7 +542,7 @@ impl Pass<'_> {
             .filter(|piece| across_mm(piece, self.grid) >= MIN_ISLAND_MM)
             .flat_map(|piece| {
                 let area_mm2 = piece.cell_count() as Scalar * cell_mm2;
-                sample_piece(&piece, &piece.shrunk(self.inset), self.inset, self.spacing)
+                sample_piece(&piece, &Room::new(&piece, self.insets), self.spacing)
                     .into_iter()
                     .map(move |cell| (cell, area_mm2))
             })
@@ -556,7 +566,7 @@ impl Pass<'_> {
             .map(|number| (number, parts.piece(number)))
             .filter(|(_, piece)| across_mm(piece, self.grid) >= self.stance_mm)
             .flat_map(|(number, piece)| {
-                sample_stance(&piece, self.inset)
+                sample_stance(&piece, self.insets)
                     .into_iter()
                     .map(move |cell| (number, cell))
             })

@@ -219,19 +219,19 @@ other body, which is why `mesh_trees` is handed the model. The raft slab is the 
 that is not beam-checked — it is a slab, not a body, and clipping it is a plate-level
 operation.
 
-**Lift.** `z_lift_mm` is how far the lowest point of a part stands off the plate, applied
-by `core_geometry::lift_over_plate`; lifting twice is a no-op. A raft stands the part up
-by its own thickness on top of that, so the slab is never printed into it (ADR 0238): the
-command line adds the two, and the window does it without being asked — every supported
-model rises by the raft's thickness when the raft is switched on and comes back down when
-it or the supports go, and what it rose by is kept beside its supports and in the project. The window applies it
-per model from **Lift off the plate**, in Position and in Supports alike, or as auto-orient
-stands a pose on supports, and the command line applies it inside `stand_under`, before it
-cuts the model, leaving a part that already stands that high where it is. Whether the
-lowest contact of a lifted part can stand at all is arithmetic: the pad, the top segment
-and `MIN_PILLAR_HEIGHT_MM` have to fit under that contact, the segment being shortened
-rather than allowed to eat the body's room. Every shipped preset lifts 2 mm, enough
-for its pad, flare and shortest pillar; a contact lower than its top segment gets a shortened
+**Lift.** `z_lift_mm` is how far the lowest point of a part stands off the plate, applied by
+`core_geometry::lift_over_plate`; lifting twice is a no-op. A raft stands the part up by its own
+thickness on top of that, so the slab is never printed into it (ADR 0238): the window, and the
+document (`settle_on_raft`) after every edit, raise a supported model by the raft's thickness and
+bring it down when the raft or the supports go, the rise kept beside its supports and in the
+project. Turned or sized, it stands on its raft again (`keeping_lift`). What an edit makes of it
+comes down as far, all pieces alike; nothing goes under the plate (`lowering_mm`). The window
+applies the lift per model from **Lift off the plate**, in Position and in Supports alike, or as
+auto-orient stands a pose on supports, and the command line inside `stand_under`, before it cuts the
+model, leaving a part that already stands that high. Whether the lowest contact of a lifted part can stand at all is
+arithmetic: the pad, the top segment and `MIN_PILLAR_HEIGHT_MM` have to fit under that contact, the
+segment being shortened rather than allowed to eat the body's room. Every shipped preset lifts 2 mm,
+enough for its pad, flare and shortest pillar; a contact lower than its top segment gets a shortened
 neck (ADR 0432).
 
 ## Keeping the mesh closed
@@ -356,13 +356,8 @@ at 13/18 of the spacing, under 3.2 mm² at 15/18, and at the spacing itself abov
 keeping three quarters of its own spacing clear. An automatic profile takes the two areas
 from its own `island_area_mm2`. It hangs on the film alone, with no edge of a part to steady it.
 
-**Clear of the edge.** A head centred on the layer's outline is half off the surface it
-holds: its nearest face is the wall above the edge, so the tip leans out and cures onto
-that wall. Every sample is therefore taken `edge_inset_mm` in from the outline of the
-*layer* — the head's radius and one cell — which leaves the side a ledge is carried along
-alone, since material lies on both sides of it. Where a piece is further than twice the
-inset from any such room, it is narrower than a head and is sampled on its own cells as
-before; a contact that cannot stand clear is still better than none.
+**Clear of the edge.** No contact is centred on its layer's outline: each stands in by the head's
+radius and a cell, and by the profile's edge offset where there is room: [Edge inset](edge-inset.md).
 
 **Three to stand on.** A part held at one or two places is held and still rocks on the
 peel. Placement counts the supports under each piece and what it grew out of, and once
@@ -499,8 +494,8 @@ rays: its axis and eight on the ring (ADR 0077). A foot on the plate is tested f
 middle out instead, 32 rays across the plate at three heights, so a toe standing inside
 it is found too (ADR 0327, 0492). A first hit on a back face is a body that set off inside
 the solid, which a forward ray otherwise reports as clear air out to the far wall. Where a
-body belongs in the surface it is exempt: the head at a tip is swept on its own (ADR
-0339), the top of a trunk under it bare, and a landing stops the beam `(radius + clearance) · tan(slope)` above the
+body belongs in the surface it is exempt: the head at a tip is swept on its own and keeps its [air](support-air.md) (ADR
+0339, 0528), the top of a trunk under it bare, and a landing stops the beam `(radius + clearance) · tan(slope)` above the
 face, which is where the beam already reaches it. A face leaning more than 45 degrees from
 horizontal is not a landing: there is nothing under a foot on it.
 

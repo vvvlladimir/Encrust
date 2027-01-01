@@ -103,6 +103,31 @@ impl SupportPlan {
         }
     }
 
+    /// [`Self::placing`] with its edge offset counted from the widest tip the plan builds, as a
+    /// contact's size is known only once it is placed, and held to what its spacing takes.
+    pub fn placing_off_edges(&self) -> SupportProfile {
+        let mut placing = self.placing();
+        // A plate's own spacing carried onto a saved profile's offset is checked by no reader.
+        placing.edge_offset_mm = placing.edge_offset_mm.min(placing.edge_offset_limit_mm());
+        if placing.edge_offset_mm > 0.0 {
+            let table = self.table();
+            let widest_mm = (table.iter().map(SupportProfile::contact_radius_mm))
+                .fold(placing.contact_radius_mm(), Scalar::max);
+            placing.edge_offset_mm += widest_mm - placing.contact_radius_mm();
+        }
+        placing
+    }
+
+    /// How far in from an edge the middle of a tip is wanted, mm; nought for anywhere.
+    pub fn edge_mm(&self) -> Scalar {
+        let placing = self.placing_off_edges();
+        if placing.edge_offset_mm > 0.0 {
+            placing.contact_radius_mm() + placing.edge_offset_mm
+        } else {
+            0.0
+        }
+    }
+
     /// The profiles supports are built to, by group.
     pub fn table(&self) -> Vec<SupportProfile> {
         match &self.shapes {

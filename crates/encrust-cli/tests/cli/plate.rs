@@ -533,6 +533,73 @@ fn projects_on_several_printers_are_checked_a_plate_to_each() {
 }
 
 #[test]
+fn the_standard_machine_stands_in_only_for_a_printer_the_plate_does_not_name() {
+    let printer_of = |project: &Path| {
+        let output = estimate(&[project.to_str().unwrap(), "--standard-machine", "--json"]);
+        assert!(output.status.success(), "{}", stderr(&output));
+        json(&output)["models"][0]["fit"]["printer"].clone()
+    };
+    let mars = project_on("standard-machine-mars", "elegoo-mars-3-pro");
+    assert_eq!(printer_of(&mars), "Mars 3 Pro", "the plate keeps its own");
+    assert_eq!(printer_of(&project_fixture()), "Saturn 4 Ultra");
+}
+
+#[test]
+fn a_printer_and_resin_the_user_has_not_are_told_where_the_standard_machine_stands_in() {
+    let path = project_on("standard-machine-missing", "no-such-printer");
+    let mut project = core_engine::project::load(&path).expect("it was just saved");
+    project.manifest.plates[0].resin = Some("no-such-resin".to_owned());
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    let cautions_of = |project: &Path| {
+        let args = [project.to_str().unwrap(), "--standard-machine", "--json"];
+        let output = estimate(&args);
+        assert!(output.status.success(), "{}", stderr(&output));
+        json(&output)["slicing"]["cautions"].to_string()
+    };
+
+    let told = cautions_of(&path);
+    assert!(told.contains("no-such-printer"), "{told}");
+    assert!(told.contains("no-such-resin"), "{told}");
+    let staged = estimate(&[
+        path.to_str().unwrap(),
+        "--standard-machine",
+        "--stage-only",
+        "--json",
+    ]);
+    let laid = json(&staged)["cautions"].to_string();
+    assert!(laid.contains("no-such-printer"), "{laid}");
+    let no_resin = cautions_of(&project_on("standard-machine-dry", "elegoo-mars-3-pro"));
+    assert!(no_resin.contains("names no resin"), "{no_resin}");
+    let unnamed = cautions_of(&project_fixture());
+    assert!(!unnamed.contains("not among yours"), "{unnamed}");
+}
+
+#[test]
+fn a_plate_shaped_on_the_standard_machine_keeps_its_models_places_and_no_printer() {
+    let mut project = core_engine::project::load(&project_fixture()).expect("a fixture");
+    project.manifest.objects[0].transform.translation.x = 300.0;
+    let (path, out) = (
+        output_file("standard-machine-far.encrust"),
+        output_file("standard-machine-shaped.encrust"),
+    );
+    core_engine::project::save(&path, &project).expect("the temp dir is writable");
+    let output = estimate(&[
+        path.to_str().unwrap(),
+        "--standard-machine",
+        "--supports",
+        "medium",
+        "--project-out",
+        out.to_str().unwrap(),
+    ]);
+    assert!(output.status.success(), "{}", stderr(&output));
+
+    let shaped = core_engine::project::load(&out).expect("the plate written reads back");
+    let x = shaped.manifest.objects[0].transform.translation.x;
+    assert!((x - 300.0).abs() < 1e-3, "left at 300 mm, not {x}");
+    assert_eq!(shaped.manifest.machine_of(0), (None, None));
+}
+
+#[test]
 fn several_projects_refuse_one_printer_for_the_run() {
     let saturn = project_on("by-machine-refused", "elegoo-saturn-4-ultra");
     let out = output_file("by-machine-refused.goo");

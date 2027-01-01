@@ -189,5 +189,6 @@ fn model(
         drilled,
         supports: supports.meshes().unwrap_or_default().to_vec(),
         raft: supports.raft().cloned(),
+        crowded_mm: supports.crowded().to_vec(),
     }
 }

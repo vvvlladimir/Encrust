@@ -77,7 +77,7 @@ pub(super) fn main(
     profile: &mut SupportProfile,
     saved: Option<&SupportProfile>,
 ) {
-    describe(ui, &tr!("support-body-help"));
+    describe(ui, &tr!("support-body-widths-help"));
     mm(
         ui,
         &tr!("support-diameter"),

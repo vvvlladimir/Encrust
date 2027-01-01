@@ -24,7 +24,7 @@
 ## Done
 
 Update `docs/architecture.md` if a crate changed, give each architectural decision its ADR,
-review the diff by `review.md` and fix what it finds, propose a commit message. No commit or
+review the diff by `REVIEW.md` and fix what it finds, propose a commit message. No commit or
 push unless asked.
 
 ## ADRs

@@ -4,6 +4,7 @@
 use std::fmt;
 
 use anyhow::Result;
+use core_document::Report;
 use core_geometry::{Scalar, Vec3};
 use core_supports::Unstood;
 
@@ -22,6 +23,39 @@ pub fn merge_points(text: &str) -> Result<MergePoints, String> {
     Ok(MergePoints(points))
 }
 
+/// What a supports edit grew, as its [`Report::Supported`] says it.
+pub struct SupportsGrown {
+    pub trees: usize,
+    pub contacts: Vec<Vec3>,
+    pub standing: usize,
+    pub unheld: Vec<(Vec3, Unstood)>,
+    pub crowded: Vec<Vec3>,
+}
+
+impl SupportsGrown {
+    /// What `report` says was grown; `None` of any other edit's.
+    pub fn of(report: Report) -> Option<Self> {
+        let Report::Supported {
+            trees,
+            contacts_mm: contacts,
+            standing,
+            unheld,
+            crowded_mm: crowded,
+            ..
+        } = report
+        else {
+            return None;
+        };
+        Some(Self {
+            trees,
+            contacts,
+            standing,
+            unheld,
+            crowded,
+        })
+    }
+}
+
 /// What automatic placement put under one model.
 pub struct SupportReport {
     /// How far the model was stood off the plate to make room, millimetres; zero for one
@@ -33,6 +67,8 @@ pub struct SupportReport {
     /// The contacts the run found but could not stand a column under, plate millimetres,
     /// each with why.
     pub unheld: Vec<(Vec3, Unstood)>,
+    /// The contacts of supports nearer the model beside them than their clearance, plate mm.
+    pub crowded: Vec<Vec3>,
     pub trees: usize,
     pub faces: usize,
     /// The resin they were made on, where the plate prints another (ADR 0500).
@@ -68,6 +104,9 @@ impl fmt::Display for SupportReport {
                 writeln!(f, "    {:<13}{count}", why_named(why).replace('-', " "))?;
             }
         }
+        if !self.crowded.is_empty() {
+            writeln!(f, "  under clearance {}", self.crowded.len())?;
+        }
         writeln!(f)
     }
 }
@@ -87,6 +126,7 @@ impl SupportReport {
         self.contacts.extend(other.contacts);
         self.standing += other.standing;
         self.unheld.extend(other.unheld);
+        self.crowded.extend(other.crowded);
         self.trees += other.trees;
         self.faces += other.faces;
     }

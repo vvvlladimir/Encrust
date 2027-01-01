@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { chromium } from 'playwright';
+import { watchesAPrint } from './printing.mjs';
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((pairs, word, i, all) =>
@@ -37,7 +38,10 @@ try {
   if (args['at-least']) await waitForVersion(url, args['at-least'], Number(args['wait-minutes'] ?? 0));
   if (!failures.length) await open(url);
   // Only a build made from this commit: the live one may be older than what this asks of it.
-  if (args.dist && !failures.length) await startsOnLittleMemory(url);
+  if (args.dist && !failures.length) {
+    await startsOnLittleMemory(url);
+    await watchesAPrint({ launch, serve: (alter) => serve(args.dist, alter), say, fail, out: OUT });
+  }
 } finally {
   server?.close();
   writeFileSync(join(OUT, 'console.log'), lines.join('\n') + '\n');
@@ -265,7 +269,8 @@ function compare(a, b) {
 }
 
 // A static server sending what the host sends: the two isolation headers, and no caching.
-async function serve(root) {
+// `alter` may change a file's bytes on the way out.
+async function serve(root, alter = (_path, bytes) => bytes) {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm',
     '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
     '.png': 'image/png', '.md': 'text/markdown' };
@@ -274,12 +279,13 @@ async function serve(root) {
     if (!path.startsWith(normalize(root))) return response.writeHead(403).end();
     try {
       if (statSync(path).isDirectory()) path = join(path, 'index.html');
+      const body = alter(path, readFileSync(path));
       response.writeHead(200, {
         'Content-Type': types[extname(path)] ?? 'application/octet-stream',
         'Cross-Origin-Opener-Policy': 'same-origin',
         'Cross-Origin-Embedder-Policy': 'require-corp',
         'Cache-Control': 'no-cache',
-      }).end(readFileSync(path));
+      }).end(body);
     } catch {
       response.writeHead(404).end();
     }

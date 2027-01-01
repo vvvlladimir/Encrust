@@ -166,6 +166,7 @@ impl Slab {
             surface: &self.mesh,
             bvh: &self.bvh,
             blocked: None,
+            edge_mm: 0.0,
         }
     }
 
@@ -367,4 +368,70 @@ fn a_sphere_tip_is_strengthened_by_its_neck_and_not_by_its_ball() {
     };
     assert!(added(None) > 0, "a neck of 0.3 mm is weak under the slab");
     assert_eq!(added(Some(0.6)), 0, "a neck as wide as the ball holds it");
+}
+
+#[test]
+fn a_neighbour_stands_off_the_edge_while_another_seat_is_free() {
+    // The first way round looked is +x, which here is 0.3 mm from the slab's edge.
+    let slab = Slab::new(10.0);
+    let tip = Vec3::new(58.2, 55.0, 5.0);
+    let taken = Buckets::new(1.5);
+    let found = |edge_mm| {
+        let model = Underside {
+            edge_mm,
+            ..slab.underside()
+        };
+        neighbour(model, tip, (6.0, 1.5), &taken).expect("the slab goes on every way round")
+    };
+    assert!((found(0.0).x - 59.7).abs() < 1e-3, "nothing asks it away");
+    assert!(
+        60.0 - found(1.0).x >= 1.0,
+        "a seat 1 mm in is free and {} was taken",
+        found(1.0)
+    );
+}
+
+#[test]
+fn a_neighbour_seats_beside_an_edge_where_every_seat_is() {
+    let slab = Slab::new(4.0);
+    let model = Underside {
+        edge_mm: 1.9,
+        ..slab.underside()
+    };
+    let seat = neighbour(
+        model,
+        Vec3::new(52.0, 52.0, 5.0),
+        (6.0, 1.5),
+        &Buckets::new(1.5),
+    );
+    assert!(seat.is_some(), "a weak tip is held rather than kept clear");
+}
+
+#[test]
+fn a_slope_going_on_is_no_edge() {
+    let turned = Transform::from_scale_rotation_translation(
+        Vec3::ONE,
+        core_geometry::Quat::from_rotation_y(0.7),
+        Vec3::ZERO,
+    );
+    let mesh = at(
+        &transform_mesh(
+            &cuboid(Vec3::new(-10.0, -10.0, 0.0), Vec3::new(10.0, 10.0, 2.0)),
+            turned,
+        ),
+        50.0,
+        50.0,
+        20.0,
+    );
+    let (bvh, stack) = (Bvh::build(&mesh), sliced(&mesh));
+    let model = Underside {
+        stack: &stack,
+        layer_mm: LAYER_MM,
+        surface: &mesh,
+        bvh: &bvh,
+        blocked: None,
+        edge_mm: 1.0,
+    };
+    assert!(!beside_edge(model, Vec3::new(50.0, 50.0, 20.0)));
+    assert!(beside_edge(model, Vec3::new(50.0, 59.5, 20.0)));
 }

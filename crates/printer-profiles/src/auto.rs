@@ -4,6 +4,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::ranges::{self, Held, support};
+use crate::support::edge_offset_limit;
 use crate::{Catalogue, IslandSpacing, ProfileError, SupportProfile, strict};
 
 /// What a file of an older release may state, which nothing reads now (ADR 0423).
@@ -24,6 +25,8 @@ pub struct AutoProfile {
     pub max_overhang_deg: f32,
     pub contact_spacing_mm: f32,
     pub steep_contact_spacing_mm: f32,
+    #[serde(default)]
+    pub edge_offset_mm: f32,
     /// The least island, mm² on the layer it begins on, spaced at the second share of
     /// [`IslandSpacing`] and at the third.
     pub island_area_mm2: [f32; AUTO_SIZES - 1],
@@ -96,6 +99,7 @@ impl AutoProfile {
             max_overhang_deg: self.max_overhang_deg,
             contact_spacing_mm: self.contact_spacing_mm,
             steep_contact_spacing_mm: self.steep_contact_spacing_mm,
+            edge_offset_mm: self.edge_offset_mm,
             islands: IslandSpacing {
                 area_mm2: self.island_area_mm2,
                 ..shape.islands
@@ -110,6 +114,7 @@ impl AutoProfile {
         self.max_overhang_deg = placing.max_overhang_deg;
         self.contact_spacing_mm = placing.contact_spacing_mm;
         self.steep_contact_spacing_mm = placing.steep_contact_spacing_mm;
+        self.edge_offset_mm = placing.edge_offset_mm;
     }
 
     /// The profile as the TOML it is kept in; `path` is where it is going, for the error.
@@ -143,6 +148,11 @@ impl AutoProfile {
                 "steep_contact_spacing_mm",
                 self.steep_contact_spacing_mm,
                 support::CONTACT_SPACING,
+            ),
+            (
+                "edge_offset_mm",
+                self.edge_offset_mm,
+                0.0..=edge_offset_limit(self.contact_spacing_mm, self.density),
             ),
             ("step_lean_deg", self.step_lean_deg, support::OVERHANG_DEG),
             (

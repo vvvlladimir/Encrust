@@ -25,8 +25,8 @@ pub(crate) struct Told {
 }
 
 impl Told {
-    /// Gives each of `parts` its cut, the way the search stood it, the drains found and the
-    /// contacts no column could stand under.
+    /// Gives each of `parts` its cut, the way the search stood it, the drains found, the
+    /// supports a repair removed and the contacts no column could stand under.
     pub(crate) fn give(mut self, parts: &mut [Part]) {
         self.cuts.give(parts);
         for part in parts {
@@ -55,7 +55,9 @@ pub(crate) fn shaped(
     let machine = crate::project::machine(&project.manifest, plate, job)?;
     let stand_in = crate::project::stands_in(&machine, job);
     let named = project.manifest.machine_of(plate).0;
-    let printer_changed = !stand_in && machine.printer_id.as_deref() != named;
+    // The standard machine only checks: a plate it stands in for keeps the layout of its own.
+    let printer_changed =
+        !stand_in && !job.profile.standard_machine && machine.printer_id.as_deref() != named;
     let printer = (!stand_in).then_some(&machine.printer);
     let drift_mm = machine.resin.compensation.fit_drift_mm();
     project.manifest.active_plate = plate;
@@ -95,12 +97,11 @@ pub(crate) fn shaped(
         watch,
     )?;
     super::refuse_past_any_stack(&staging, job, machine.resin.layer_height_mm)?;
-    let cuts = std::mem::take(&mut staging.cuts);
     let finished = finished::finished(&mut staging, &entries, (printer, drift_mm), watch)?;
     let mut oriented = staging.take_oriented();
     oriented.extend(first.zip(found.pop().and_then(|(_, oriented)| oriented)));
     let told = Told {
-        cuts,
+        cuts: std::mem::take(&mut staging.cuts),
         oriented,
         finished: finished.into_iter().collect(),
     };
@@ -147,7 +148,7 @@ pub(crate) fn named_on_plate(
     let manifest = &mut project.manifest;
     let flags = &job.profile;
     let (was_printer, was_resin) = manifest.machine_of(plate);
-    let named_printer = match (&flags.profile, flags.printer_id()) {
+    let named_printer = match (&flags.profile, flags.printer.as_deref()) {
         (None, Some(id)) => Some(id),
         _ => None,
     };
@@ -169,6 +170,8 @@ pub(crate) fn named_on_plate(
             manifest.slicing.format = SlicingState::on(&catalogue.printer(id)?.profile).format;
         }
         manifest.set_machine(plate, printer, resin);
+        // Refused here, before `--project-out` keeps a plate that names what cannot be printed on.
+        crate::project::machine(manifest, plate, job)?;
     }
     if job.edits.machine_on_every_plate {
         changed |= manifest.share_machine(plate);

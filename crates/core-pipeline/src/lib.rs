@@ -19,7 +19,7 @@ pub use format::{
     AnycubicFlavour, AnycubicVersion, CbddlpFlavour, CtbVersion, CxdlpVersion, PwszFlavour,
     RoundedExposure, Sl1Flavour, SlicedFormat,
 };
-pub use new_file::{NewFile, replace_file, replace_with};
+pub use new_file::{NewFile, replace_file, replace_with, written_through};
 pub use panel::{FileLayout, PanelOverrides, file_layout, raster_settings};
 pub use read::{Opened, SLICED_EXTENSIONS, open, open_file, reads_sliced_file};
 pub use write::{

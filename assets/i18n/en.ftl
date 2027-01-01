@@ -748,6 +748,11 @@ supports-lost-no-ground =
         [one] { $count } support has nothing to stand on
        *[other] { $count } supports have nothing to stand on
     }
+supports-under-clearance =
+    { $count ->
+        [one] { $count } support stands nearer the model than its clearance
+       *[other] { $count } supports stand nearer the model than their clearance
+    }
 supports-drop-preset =
     { $count ->
         [one] Remove { $name } and its { $count } support
@@ -1471,6 +1476,7 @@ support-overhang = Overhang
 support-contact-spacing = Contact spacing
 support-steep-contact-spacing = Spacing on steep faces
 support-density = Density
+support-edge-offset = Edge offset
 support-group-top = Top
 support-group-pillar = Pillar
 support-group-bottom = Bottom
@@ -1498,7 +1504,7 @@ support-no-raft = The feet stand straight on the plate.
 support-no-bracing = Every trunk stands on its own.
 support-tip-help = The only part that touches the model. A wider contact holds better but leaves a bigger mark; the bite sinks it in so it does not tear off mid-print. Length is the cone from the tip to the column.
 support-neck-help = The neck is where the cone leaves the sphere. It is usually the narrowest place of the tip, so the tip breaks there first: a wider neck holds better, and the mark on the model stays the same.
-support-body-help = Diameter is how thick the column is: thicker is stiffer and takes more resin. Clearance is the air the column keeps from the model, so it never cures onto the part. Trunk cap is the widest a trunk may grow at its base.
+support-body-widths-help = Diameter is how thick the column is: thicker is stiffer and takes more resin. Clearance is the air a support, tip included, keeps from every surface beside it, so it does not cure onto the part. Where there is no room for that much air, the support stands nearer, and the tooltip of the Grow button says how many do. Trunk cap is the widest a trunk may grow at its base.
 support-foot-help = The foot holds the support to the plate. Wider and thicker grips harder and is harder to take off; Tapered and Skate leave an edge a scraper gets under. Flare is how wide the column spreads before it meets the foot.
 support-branching-help = Nearby tips merge into shared trunks, like a tree: fewer columns, less resin and fewer marks on the plate. A wider branch angle merges more but leans the branches further; tips farther apart than Merge within keep columns of their own.
 support-grid-help = Every trunk stands on a node of a square grid on the plate, each tip leaning to its nearest node at 45 degrees and the tips of one node sharing one trunk. The forest comes out regular, braces evenly and cuts away in rows. A tip no node can take stands as it would without the grid.
@@ -1506,6 +1512,7 @@ support-grid-spacing = Spacing
 support-raft-help = A slab the supports stand on instead of the plate: it spreads the peel over one footprint and comes off in one piece. Grid sucks less on the plate, Connected joins a pad under each foot. Margin is how far it reaches past the model, and a sloped wall grips harder yet still pries off.
 support-bracing-help = Struts that tie tall trunks together so they do not sway when a layer peels. Span is the widest gap they bridge; First at and Every set the height of the first one and the step between them. Up each pair the top and bottom zones take a few levels and the middle fills the rest: a zigzag is one strut a level, a cross is two. A tall trunk left free at the top gets buttresses: a pair once it stands Pair above its highest brace, one once it stands One above its second.
 support-held-up-help = Overhang is how far a surface may lean from vertical before it gets supports: 90° is a ceiling, and a lower number supports more. Contact spacing is the distance between tips under a face looking straight down, and spacing on steep faces is the distance under one leaning just past the overhang angle; between them it follows the angle. Density multiplies how many go down: 1 is what Encrust reckons is enough.
+support-edge-offset-help = Edge offset keeps automatic tips this much further from the edges of a face, so an edge does not chip when the supports come off. A part too narrow for that still gets tips, as far in as they fit. It goes up to half the contact spacing, density included.
 support-lift-help = How high the model stands off the plate. Supports need room under it, and the first layers stick to the plate hardest, so a part printed straight on it is hard to free.
 support-raft = Raft under the feet
 support-raft-skates = Skates
@@ -2448,11 +2455,14 @@ update-error-signed = the signature is for `{ $found }`, not `{ $expected }`
 update-error-archive = the downloaded archive cannot be unpacked
 update-error-missing = the downloaded archive holds no `{ $name }`
 update-error-replace = cannot replace { $path }
+update-error-package = the package manager refused the new package: { $said }
+update-error-password = the system gave no permission to install; download the new package from the release page
 update-error-cancelled = the download was cancelled
 update-error-store = the Microsoft Store did not answer
 update-no-build = This release has no build for this platform.
 update-cannot-check = cannot check for updates
 update-installed = Encrust { $version } is installed
+update-close-others = Close the other Encrust windows and tools, then restart.
 update-cannot-install = cannot install Encrust { $version }
 update-cannot-open-store = cannot open the Microsoft Store
 
@@ -2462,6 +2472,8 @@ update-dev-build = A development build is updated by building it.
 update-no-exe = The running program cannot be located.
 update-by-store = This copy is updated by the Microsoft Store.
 update-by-package = This copy is updated by downloading the new package.
+# macOS: the app was opened from a disk image or from Downloads, where it cannot be replaced.
+update-move-app = To update Encrust, move it to the Applications folder and open it from there.
 
 ## panels/settings/updates.rs
 
@@ -2482,6 +2494,9 @@ updates-release-page = Release page
 ## panels/start.rs
 
 start-title = Start a plate
+# The button in the page's corner, for the snow and the string of lights together.
+start-decorations-off = Turn off the decorations
+start-decorations-on = Turn on the decorations
 start-setup = { $machine } · { $resin } · { $layer } µm
 start-zone = Open a model or a project
 start-drop-here = Drop a model or a project
@@ -2607,6 +2622,11 @@ project-save-and-open = Save and open the other project
 project-open-without-saving = Open the other project without saving
 project-cannot-open = cannot open the project { $path }
 project-opened-note = Opened { $path }; { $note }
+# $count is how many projects opened together with it were not opened.
+projects-left-out = { $count ->
+    [one] One project was opened; { $count } more was left out, since a window holds one project at a time.
+   *[other] One project was opened; { $count } more were left out, since a window holds one project at a time.
+}
 # $release is the version number of the newer Encrust, such as 0.12.0.
 project-opened-newer = The project { $path } was saved by a newer version, Encrust { $release }: settings this version does not know are left out, and Save asks for a new name.
 # $release is the version number of the newer Encrust, such as 0.12.0.
@@ -2869,8 +2889,16 @@ repair-removed-supports =
         [one] removed { $count } support
        *[other] removed { $count } supports
     }
-# After several models were repaired together: $mended of the $total came out sound, and $count
-# supports were removed from them in all.
+# Supports shaped by hand that the mended surface stood in the way of, or took the footing of.
+repair-regrew-supports =
+    { $count ->
+        [one] regrew { $count } support edited by hand
+       *[other] regrew { $count } supports edited by hand
+    }
+# After several models were repaired together, none losing a support but some regrowing one:
+# $mended of the $total came out sound.
+repair-several = Repaired { $mended } of { $total } models
+# The same where $count supports were removed from the models in all.
 repair-several-removed-supports =
     { $count ->
         [one] Repaired { $mended } of { $total } models, removed { $count } support
@@ -2882,8 +2910,14 @@ repair-and-removed-supports =
         [one] { $said }; { $count } support was removed
        *[other] { $said }; { $count } supports were removed
     }
+# $said as in the message before; the supports are those shaped by hand.
+repair-and-regrew-supports =
+    { $count ->
+        [one] { $said }; { $count } support edited by hand was regrown
+       *[other] { $said }; { $count } supports edited by hand were regrown
+    }
 # Said beside a Repair button before it is pressed.
-repair-removes-supports = Repair also removes the supports.
+repair-may-remove-supports = Repair removes supports left without a surface.
 repair-wrapped = wrapped in one surface
 repair-not-wrapped = not wrapped, as the shells do not union exactly
 
@@ -3280,9 +3314,10 @@ relief-no-pixels = the picture has no pixels
 
 web-no-storage = this browser has no private file storage
 
-## app.rs, in a browser
+## job/reports.rs, in a browser
 
-web-thread-lost = Encrust stopped part way, most likely because the browser ran out of memory. Save the project and reload the page before going on.
+web-memory-ran-out = The browser ran out of memory, and the work under way stopped. Save the project and reload the page before going on.
+web-thread-failed = An error in Encrust stopped the work under way. Save the project and reload the page before going on.
 
 ## profiles.rs
 

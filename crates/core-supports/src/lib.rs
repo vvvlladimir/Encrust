@@ -1,6 +1,7 @@
 //! Supports: where a column stands under a model, how tips merge into trees, and the mesh
 //! they are printed as; see `docs/design/supports.md`.
 
+mod air;
 mod base;
 mod branch;
 mod buttress;
@@ -53,10 +54,10 @@ pub use inline::{INLINE_SPACING_MM, inline};
 pub use lost::{Lost, Unstood, lost};
 pub use low::low_points;
 pub use mesher::{
-    FOOT_TAPER, GroupMeshes, TipMeshes, foot_bevel_mm, mesh_alone, mesh_groups, mesh_tips,
+    FOOT_TAPER, GroupMeshes, TipMeshes, crowded, foot_bevel_mm, mesh_alone, mesh_groups, mesh_tips,
     mesh_trees,
 };
-pub use model::{Grown, Growth, ModelSupports};
+pub use model::{Grown, Growth, ModelSupports, Resurfaced, touching};
 pub use need::{Need, Reason};
 pub use pad::{PAD_SECTORS, PadCut};
 pub use pick::{

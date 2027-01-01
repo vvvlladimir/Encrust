@@ -23,7 +23,7 @@ card stands 8 from the stage's edge and from the next card unless a row says oth
 |---|---|---|
 | Top bar | the window's top, its own title bar (ADR 0104) | 44 tall |
 | Inspector | the stage's left edge, from its top | 316 until dragged; as tall as its content, at most the stage |
-| Tool row | over the stage, centred between 8 right of the inspector, shown or put away, and 8 left of the models card | as wide as its tools, at most that room; 58 tall |
+| Tool row | the [tool glyphs](ui-design-system.md#glyphs), outlines but for the tool in hand, over the stage, centred between 8 right of the inspector, shown or put away, and 8 left of the models card | as wide as its tools, at most that room; 58 tall |
 | Models card | 8 left of the layer strip, from the stage's top | 272 until dragged |
 | Plate card | under the models card, standing on the stage's foot | 272, grows upward |
 | Prepare row | 8 over the plate card, in Prepare while the plate holds a model | as wide as the plate card; 32 tall, a run too |
@@ -34,7 +34,7 @@ card stands 8 from the stage's edge and from the next card unless a row says oth
 | Notices | centred on the stage left of the layer strip, moved in to stay between the inspector and the view tools, 16 above the foot; in Preview the same, over both halves | at most 440 wide each and never wider than that room, 6 apart, newest nearest the foot |
 
 Everything over the stage but the Prepare row is a `card` on `CARD_SHADOW`; nothing over the stage carries a
-stripe or a border of its own.
+stripe or a border of its own. On Windows and Linux the outer 6 of the window, over everything in it, resize it, a corner reaching 16 along each side: nothing is drawn but the pointer's resize arrows, and there are none while it is maximised or full screen.
 
 ## Top bar
 
@@ -65,7 +65,7 @@ by side, Plate grid, See through models, Show as printed, Depth of field when sh
 Keyboard shortcuts.
 
 The chip is three parts in one bordered box 32 tall: printer glyph and machine with a caret,
-flask glyph in the resin's colour and resin with a caret, sliders glyph and `layer height ·
+bottle glyph in the resin's colour and resin with a caret, sliders glyph and `layer height ·
 exposure`, all three in `text_high` (the resin in `warn` while untuned). Each part is its own button and lights in `accent_wash` while what it opens is open. Under 1100 the
 chip drops the maker; under 900 the right end is glyphs only.
 
@@ -115,7 +115,7 @@ opens the agents' chooser under it. None in a browser.
 ## Tool row
 
 Nine tools in three groups split by a vertical rule: Select, Measure | Repair, Hollow, Drain,
-Cut, Relief | Supports, Check. Each is a `rail_button`: glyph 19 over its name in 10.5, 50
+Cut, Relief | Supports, Check. Each is a `rail_button`: glyph 21 over its name in 10.5, 50
 tall, the room shared equally but no wider than 56 (its height, or the least a name needs), 2 apart. The tool in hand is washed in
 `accent_wash` with its glyph and name in `accent_soft`; a tool that needs attention carries
 a 7 point `warn` dot at its top right; Check's takes the colour of its gravest issue, the
@@ -145,7 +145,7 @@ The body scrolls; the heading, preset and foot do not. What each tool holds:
 | Drain | whether checked | yes | Trapped resin (a `notice`-style verdict); Opening (Hole / Channel, size, depth, taper, Round / Polygon); Plugs (switch on its heading, folded when off) | Check drainage, companion Auto (`companion_button`, the auto glyph), always with a vent as the command line's default; both held while either runs, its card at the foot |
 | Cut | modes Plane, Line, Parts | — | Plane: Plane (X / Y / Z, Height, Tilt about each other axis in °, 1 decimal; Through three points as a `toggle_button`, on while points are picked, reading how many are left, each point put down drawn in `accent` as a line's, a click taken where it lands, never snapped, Esc giving the picking up, three on one line refused in the status); Afterwards (Keep both / Lower / Upper, Lay the halves flat, Join the halves → `nested`: the kind in a `dropdown` with no label; Per piece, off when placed by hand; a peg's Profile (`choice_row`), Rotation unless round, Size from the face, with a Built size reading of the widest peg's diameter by its length once a cut's read places any; the kind's sizes, angles, Cup, Clearance; One narrower; On the upper half where one half carries; Place by hand, in Parts on a selected cut's own joint, not for a key or a dovetail; a size that does not fit, or fits fewer than asked, an `offered_row` whose button sets what would, and a `notice` of what does not go in or a `hint` that every fixing does; nothing when the key fits). Line: Line (Corner / Edge / Free; Points and Shape readings, or the one-line empty state; why the line cannot cut in a `hint`; Remove the last point, Clear the line); Shape once closed (Across / Through); Afterwards with Keep both / Rest / Part. Parts: Parts (Parts / Cuts / Joints; at Parts: Precision Low / Middle / High, Parts reading, a `list_row` a part with its tint and size, a part clicked on the model ticked at any step, in `selected`, at Parts with its border in `cut_line`, 2 wide, a `notice` of the parts too big for the printer, Merge the selected parts, Paint by hand → Brush size; at Cuts: Cuts reading, a `list_row` a cut with the two parts or Drawn and its bin, at Cuts and Joints each on the model in `cut_line`, 2 wide as a drawn line, a click choosing it and its points then shown to drag, the paint following once let go, a click on its line adding one and Alt-click on a point removing it, as in Line; what the other modes drew is not shown, Draw a cut; until it is painted, Precision alone, no steps); Other ways at Parts (Smallest part; Mark a part and Split in one `flow_buttons` row); Joints at Joints (Every cut / Selected cut, which a click on a cut on the model turns to, then Join the halves and its rows, on a selected cut with the verdict on it, on every cut nothing while they are read, a job notice on the stage telling it with Cancel, which leaves them unread until a joint or a cut changes, then a Cuts joined reading and a `notice` of the cuts that get none; every cut's joint on the model as in the other modes, the selected cut's seam under it, no cut or fixing marked plain, the notice a `notice_go` whose click selects the next cut that gets none, Selected cut, and brings the camera round to it; the last read kept while a newer one is made) | Cut, off with why while the line cannot; in Parts, Paint into parts until the model is painted, off with why while it is being painted, then Cut into N parts, off with why while it is painted again, its cut lines are updating, or there is no cut; any of them off while a cut runs, its card at the foot |
 | Relief | modes Texture, Text, Combine | — | per mode: Where, Image, Depth, Leave flat — or Text, Lettering | Press it in, or the reason |
-| Supports | modes Pick, Place, Paint where, Shape | the group picker | Picked (To the group, Grow again, bin; under them Merge into one while two or more supports of one model are picked); Where, Clean surface last as in Select, the same switch — or in Shape, Part with its diagram, a sphere tip's Neck under its Contact in both | Grow the supports, companion bin (every support of the picked models), greyed out with nothing picked; nothing printed over it — once the trees have grown, its tooltip adds a warning line with its count for each reason supports were left out: no room for a tip, on a face that looks up, nothing to stand on |
+| Supports | modes Pick, Place, Paint where, Shape | the group picker | Picked (To the group, Grow again, bin; under them Merge into one while two or more supports of one model are picked); Where (overhang, contact spacing, spacing on steep faces, density, Edge offset up to half the spacing, lift), Clean surface last as in Select, the same switch — or in Shape, Part with its diagram, a sphere tip's Neck under its Contact in both | Grow the supports, companion bin (every support of the picked models), greyed out with nothing picked; nothing printed over it — once the trees have grown, its tooltip adds a warning line with its count for each reason supports were left out: no room for a tip, on a face that looks up, nothing to stand on |
 | Check | the number of issues, the plate's with the layers', `fixing` while a run holds the plate | — | On the plate, before any layer is read: Placement (`issue_line`s: the model, and at its right outside the build volume in `danger`, in the plate inset in `warn`, or meets and the other model in `danger`; a press flies the camera there, on a meeting to its next place) with Move to free space and, each only with something to answer, Scale to fit, Combine; Hollow and drain (hollow with no drain hole, worth hollowing; a press picks the model and opens Drain or Hollow) with Drill drain holes, which stays in Check; Supports for another resin (supports made for and the resin, in `warn`; a press picks the model and opens Supports; no fix). In the layers, previous / next as arrows in its heading, stepping through every issue of the panel, the plate's first, and going round; a card a kind: Islands (Support them · Remove them; once removed a quiet `verdict_card`, then Support them · Remove next · Put the islands back), Suction cups (Drill them · Auto-orient), Weak necks (Support them · Auto-orient), Hard peel (its readings; Reduce peel, Lift settings on a printer that leaves the lift to the file), Thin sections (no fix, why in a `hint`); each row the layer and its reading in N, mm and MPa, mm², the kind's name on hover. Every kind is an `issue_card`, the one open chosen and remembered, the next opening when it is answered; its rows are `issue_lines`, five shown and the rest scrolling; its buttons `flow_buttons`, the first the suggested one. A kind with a fix made and nothing left is an `answered_row`, Undo on the latest edit alone; with something left, the card with what the fix said over all its buttons, the fix that had its turn among them (ADR 0420). While the stack is not read, *Reading every layer* or how to have it cut; while only the quick check from the background is in, its issues on their cards, their buttons off, under them *Found by a quick check. Reading every pixel* (ADR 0419); nothing found by the full check, the all-clear verdict. Peel, its readings as a section of their own where no layer pulls too hard | Fix all, held while its run goes, the run's card at the foot. No foot with nothing it can answer |
 | Print settings | `layer height · exposure` | — | Layers; Exposure, under it no light power or a time the file rounds; By height; Edge smoothing with its state at the right, its look or numbers, then Smooth layer steps, with or without anti-aliasing; Motion and waits, a resting resin's rests then the bottom layers' own under Bottom layers, and a lift that is none or uneven | Use the profiles' settings |
 
@@ -256,8 +256,8 @@ track. With no stack it reads *No layers*.
 - **Refused carry:** while a carried support may not stand where the cursor puts it, a
   plate in `danger` 36 right and 22 below the cursor names why in one short phrase; the
   cursor stays the closed hand, so no glyph covers the plate.
-- **View tools:** Frame, Grid, See through, Supports (`SUPPORT_TIPS`, `SUPPORT_CONTACTS` off
-  whole), As printed, Perspective, as 26 squares in one card; the on ones, and Supports off whole, washed.
+- **View tools:** Frame, Grid, See through, Supports (`SUPPORT_TIPS`, `SUPPORT_CONTACTS` off whole), As printed and
+  Projection, a cube in the camera's mode, as 26 squares in one card; the on ones, Supports off whole and Orthographic, washed.
 - **Notices:** each a card 40 tall: glyph in its colour (`warn` warning, `danger`
   warning-octagon, a turning circle-notch for a job), the words, at most one action as a
   small button washed in the accent, and a close square. A message: `INFO` in `accent_soft` or
@@ -278,7 +278,7 @@ track. With no stack it reads *No layers*.
   Waiting, it is a notice instead: the pause glyph in `accent_soft` or the warning glyph in
   `danger`, *Step 3:* and why, *Continue*, or *Retry* after a failed step, as its action and
   End as its close.
-  Where a broken model stands on supports, its notice says on the small line that *Repair* also removes them, as do the row's popup and, in their tooltips, its menu and the Repair tool's button. No printer or no resin is a `danger` notice with the reason on a small line under it; a file waiting to be shared is one in `ok` with *Share* and, a glyph beside it, *Download* ([web-build.md](web-build.md), Sharing).
+  Where a broken model stands on supports, its notice says on the small line that *Repair* removes those that lose their surface, as do the row's popup and, in their tooltips, its menu and the Repair tool's button. No printer or no resin is a `danger` notice with the reason on a small line under it; a file waiting to be shared is one in `ok` with *Share* and, a glyph beside it, *Download* ([web-build.md](web-build.md), Sharing).
   A plate a run left unsaved, while the plate is empty, is a `warn` notice with the recent
   glyph: *The last run ended without saving*, its project and *copied 10 min ago*
   on the small line, *Restore* as its action; the close discards it at a second press, the
@@ -286,7 +286,7 @@ track. With no stack it reads *No layers*.
   finds such a copy opens on the plate, not the start page.
 - **Empty plate:** nothing over the stage; the inspector shows its heading alone, and the
   models card says *Nothing on the plate* and *Drop a model into the window* under a 30
-  point cube-focus glyph, with Open a model as an inline button. Slice's reason is its tooltip.
+  point empty-plate glyph, with Open a model as an inline button. Slice's reason is its tooltip.
 
 ## Preview
 
@@ -306,13 +306,13 @@ Every window over the plate, Settings and the sheets among them, is laid out in
 Under the top bar, padded 48 × 140 (the sides give way down to one tile's width): *Start a
 plate* at 26 and the machine without its maker, resin and layer height under it; the drop zone, a 1.5 point dashed `line` box rounded 12 with a 52 square of
 the drop glyph on `accent_wash`, its words, and Open a model (primary) and Open a project at
-its right; then Recent / Test prints as a `Segmented` 220 wide and, on Recent with
-anything in it, Clear the list at its right; then tiles of at least 180 on `panel` ringed in
-`hairline` (`line` under the pointer), a 120 picture over the name, when and kind. A test
-print kept in the repository, never in a browser, comes first and says Download for its
-kind until fetched; while it comes, a `progress_bar` inset 12 runs along the picture's foot
-and the kind is its percentage, or Downloading while the size is unknown; fetched, it says
-STL and opens like the rest.
+its right; then Recent / Test prints as a `Segmented` 220 wide and, on Recent with anything in
+it, Clear the list at its right; then tiles of at least 180 on `panel` ringed in `hairline`
+(`line` under the pointer), a 120 picture over the name, when and kind. A test print kept in
+the repository, never in a browser, comes first, its kind Download until fetched; while it
+comes, a `progress_bar` inset 12 runs along the picture's foot and the kind is its percentage,
+or Downloading while the size is unknown; fetched, it says STL and opens like the rest. In season
+snow lies on the zone and tiles and lights hang from the top bar, a snowflake `icon_toggle` at the bottom right for both: [`snow.md`](snow.md).
 
 ## A small window
 

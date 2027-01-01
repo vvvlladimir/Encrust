@@ -16,6 +16,7 @@ mod render;
 mod serve;
 pub mod slice;
 mod test_print;
+mod thumbnail;
 
 use std::io::IsTerminal;
 use std::path::PathBuf;
@@ -25,6 +26,7 @@ use anyhow::Result;
 use clap::{ArgAction, Parser, Subcommand};
 
 use crate::exit::{Exit, Stop};
+use crate::outputs::Held;
 use crate::pipeline::Watch;
 use crate::steps::Steps;
 
@@ -44,6 +46,7 @@ pub use render::RenderCommand;
 pub use serve::ServeCommand;
 pub use slice::SliceCommand;
 pub use test_print::TestPrintCommand;
+pub use thumbnail::ThumbnailCommand;
 
 /// Slice meshes for MSLA resin printers.
 #[derive(Parser, Debug)]
@@ -103,6 +106,7 @@ impl GlobalArgs {
             stop,
             writes: true,
             steps: self.steps.clone(),
+            held: Held::default(),
         }
     }
 
@@ -139,6 +143,8 @@ pub enum Command {
     Export(ExportCommand),
     /// Open a sliced file, print what it states and decode every layer, or take one out.
     Info(InfoCommand),
+    /// Write the picture a project or a sliced file carries, as a file manager shows it.
+    Thumbnail(ThumbnailCommand),
     /// Write a sliced file again in another container, for a machine with the same panel.
     Convert(ConvertCommand),
     /// The printers and resins in the catalogue.
@@ -177,6 +183,7 @@ impl Command {
             Self::Inspect(_)
             | Self::Measure(_)
             | Self::Info(_)
+            | Self::Thumbnail(_)
             | Self::Profiles(_)
             | Self::Recipes(_)
             | Self::TestPrint(_)
@@ -218,6 +225,7 @@ pub fn run(cli: &Cli, stop: &Stop) -> Result<Exit> {
         Command::Render(command) => command.run(global, stop),
         Command::Export(command) => command.run(global, stop),
         Command::Info(command) => command.run(global),
+        Command::Thumbnail(command) => command.run(global),
         Command::Convert(command) => command.run(global, stop),
         Command::Profiles(command) => command.run(global),
         Command::Recipes(command) => command.run(global),

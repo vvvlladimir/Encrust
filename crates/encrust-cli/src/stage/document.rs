@@ -15,6 +15,7 @@ use core_engine::{Model, SupportPlan};
 use core_geometry::{
     Aabb, BoundingVolume, Mesh, Quat, Scalar, Transform, Vec3, signed_volume, transform_mesh,
 };
+use core_supports::Resurfaced;
 use core_volume::Cancel;
 use printer_profiles::{PrinterProfile, SupportProfile};
 
@@ -23,7 +24,7 @@ use super::joint::CutReports;
 use super::{Found, Laid, Part, Shaping, bounds, standing_of};
 use crate::exit::{Cancelled, Stop};
 use crate::pipeline::{OrientSummary, Watch};
-use crate::plate_edits::{imported_model, write_project};
+use crate::plate_edits::{hold_project, imported_model};
 use crate::steps::{Edited, Fingerprint, Key, Steps, edit_bytes, plate_key};
 
 /// The printer and resin a project names by catalogue id.
@@ -41,8 +42,8 @@ pub(crate) struct Staging {
     oriented: HashMap<ObjectId, OrientSummary>,
     /// The rotation each object was given to fit the plate as it landed, and the turn, degrees.
     turned: HashMap<ObjectId, (Quat, Scalar)>,
-    /// What each cut came to, with the objects it made.
-    pub(super) cuts: CutReports,
+    /// What each cut came to, with the objects it made, and what repairs did to the supports.
+    pub(crate) cuts: CutReports,
     /// What a server keeps and the key of the plate as it stands, where each edit is reused.
     kept: Option<(Arc<Steps>, Key)>,
 }
@@ -232,7 +233,12 @@ impl Staging {
             (groups.iter().filter_map(|group| group.link.as_ref())).any(|link| link.id == **named)
         });
         if linked.is_none() {
-            self.hold_profile(id, plan.placing());
+            let profile = plan.placing();
+            if let Some((_, key)) = &mut self.kept {
+                *key = key.then(format!("raft {}", id.0).as_bytes());
+            }
+            self.document.stand_on_raft_of(id, &profile);
+            self.hold_profile(id, profile);
         }
         linked.map(str::to_owned)
     }
@@ -414,18 +420,11 @@ impl Staging {
         let entry_of: HashMap<ObjectId, usize> = self.owners.iter().copied().collect();
         let models = self.models();
         let fingerprint = self.fingerprint();
-        let written = out.zip(
-            self.kept
-                .as_ref()
-                .map(|(steps, key)| (Arc::clone(steps), *key)),
-        );
-        let document = written.as_ref().map(|_| self.document.clone());
+        let kept = (out.and(self.kept.as_ref()))
+            .map(|(steps, key)| (Arc::clone(steps), *key, self.document.clone()));
         let project = self.document.into_project();
         if let Some(path) = out {
-            write_project(path, &project, watch.stop)?;
-        }
-        if let (Some((path, (steps, key))), Some(document)) = (written, document) {
-            steps.wrote(path, key, document);
+            hold_project(path, &project, kept, watch)?;
         }
         let plate = project.manifest.active_plate;
         let on: Vec<&ObjectState> = (project.manifest.objects.iter())
@@ -440,6 +439,7 @@ impl Staging {
             &mut self.oriented,
         );
         self.cuts.give(&mut parts);
+        recount_supports(&mut parts, (&on, &part_at), &models, &self.cuts);
         say_turned(&mut parts, &self.turned);
         let owners = stood(
             &mut parts,
@@ -505,11 +505,36 @@ fn parts_of(
             parts_cut: None,
             placed: Some(object.transform),
             turned_to_fit_deg: None,
+            resurfaced: Resurfaced::default(),
             supports_dropped: false,
         });
         part_entries.push(entry);
     }
     (parts, part_entries, part_at)
+}
+
+/// Counts again the supports of each of `parts` a repair or a mend took some from since they
+/// were grown; its report is of the ones standing then.
+fn recount_supports(
+    parts: &mut [Part],
+    (on, part_at): (&[&ObjectState], &HashMap<usize, usize>),
+    models: &[Model],
+    cuts: &CutReports,
+) {
+    for (&index, &at) in part_at {
+        let (object, model) = (on[index], &models[index]);
+        let part = &mut parts[at];
+        if !cuts.is_resurfaced(object.id) {
+            continue;
+        }
+        let (contacts, standing) = crate::project::saved_contacts(object);
+        if contacts.is_empty() {
+            part.supports = None;
+        } else if let Some(report) = &mut part.supports {
+            (report.contacts, report.standing, report.trees) = (contacts, standing, standing);
+            report.faces = model.supports.iter().map(|mesh| mesh.faces.len()).sum();
+        }
+    }
 }
 
 /// Tells each of `parts` the turn it was given to fit the plate, where nothing stood it
@@ -531,8 +556,8 @@ fn say_turned(parts: &mut [Part], turned: &HashMap<ObjectId, (Quat, Scalar)>) {
     }
 }
 
-/// Checks where each of `parts` stands, its models and their supports as one box; answers the
-/// part each of `models` belongs to.
+/// Checks where each of `parts` stands, its models and their supports as one box, and which
+/// supports stand nearer than their clearance; answers the part each of `models` belongs to.
 fn stood(
     parts: &mut [Part],
     models: &[Model],
@@ -541,9 +566,16 @@ fn stood(
 ) -> Vec<usize> {
     let mut stands_in: Vec<Option<Aabb>> = vec![None; parts.len()];
     let mut owners = Vec::with_capacity(models.len());
+    // As the supports stand at last: a merge after they were grown stands them another way.
+    for supports in parts.iter_mut().filter_map(|part| part.supports.as_mut()) {
+        supports.crowded.clear();
+    }
     for (index, model) in models.iter().enumerate() {
         let part = part_at[&holders[index]];
         owners.push(part);
+        if let Some(supports) = &mut parts[part].supports {
+            supports.crowded.extend(&model.crowded_mm);
+        }
         let merged = [stands_in[part], bounds(model)].into_iter().flatten();
         stands_in[part] = merged.reduce(|one, other| one.merged(&other));
     }

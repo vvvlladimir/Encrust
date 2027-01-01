@@ -65,8 +65,8 @@ pub struct ProfileArgs {
     #[arg(long, value_name = "ADDRESS")]
     pub send_to: Option<String>,
 
-    /// Checks on the standard printer with the stock resin numbers, as a chat client's job does
-    /// until the user names theirs (ADR 0457); no file is written on it.
+    /// Checks on the standard printer with the stock resin numbers where a project's
+    /// plate names none, as a chat client's job does (ADR 0457); no file is written on it.
     #[arg(long, conflicts_with_all = ["profile", "printer", "material", "resin"])]
     pub standard_machine: bool,
 
@@ -666,6 +666,19 @@ impl JobArgs {
             profile,
             ..self.clone()
         }
+    }
+
+    /// The files the job itself is read from, which no output of its run may replace.
+    pub fn files_read(&self) -> impl Iterator<Item = &PathBuf> {
+        [
+            &self.profile.profile,
+            &self.profile.material,
+            &self.import.relief_image,
+            &self.supports.support_profile,
+            &self.edits.edits,
+        ]
+        .into_iter()
+        .flatten()
     }
 
     /// The recipe each model is prepared by, by id or path: `--recipe`, or `prepare` for

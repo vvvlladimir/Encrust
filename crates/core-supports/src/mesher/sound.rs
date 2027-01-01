@@ -15,6 +15,8 @@ use printer_profiles::SupportProfile;
 pub(crate) struct Body {
     /// The group whose mesh it is drawn in.
     pub group: u16,
+    /// The node of the drawn tree it hangs from.
+    pub node: usize,
     pub tube: Tube,
     pub meets_top: Option<Vec3>,
     /// How far that face rises under the rim of the tip towards the tube, mm (ADR 0426).
@@ -24,6 +26,42 @@ pub(crate) struct Body {
     /// The face's normal and how far down the axis it is met, millimetres: the tube
     /// itself runs on past it by its bite.
     pub meets_bottom: Option<(Vec3, Scalar)>,
+}
+
+impl Body {
+    /// How far down its axis the body runs in the open, mm, `last` its lowest ring: to the face it
+    /// stands on or the level its end is folded onto, under which all is in the pad (ADR 0491).
+    pub(super) fn end_mm(&self, last: Ring) -> Scalar {
+        let tube = &self.tube;
+        let drawn_mm = tube.floor_z.map_or(last.along_mm, |floor_z| {
+            along_to_level_mm(tube.top, tube.direction, floor_z).min(last.along_mm)
+        });
+        self.meets_bottom
+            .map_or(drawn_mm, |(_, face_mm)| face_mm.min(drawn_mm))
+    }
+
+    /// The body from `from_mm` to `to_mm` down its axis, a beam between each two rings.
+    pub(super) fn stretches(
+        &self,
+        from_mm: Scalar,
+        to_mm: Scalar,
+    ) -> impl Iterator<Item = Beam> + '_ {
+        let rings = &self.tube.rings;
+        let at = |along: Scalar| self.tube.top + self.tube.direction * along;
+        let between = (rings.iter().map(|ring| ring.along_mm))
+            .filter(move |along| *along > from_mm && *along < to_mm);
+        let ends = between.clone().chain([to_mm]);
+        std::iter::once(from_mm)
+            .chain(between)
+            .zip(ends)
+            .filter(|(from, to)| to - from >= RING_EPSILON_MM)
+            .map(move |(from, to)| Beam {
+                from: at(from),
+                to: at(to),
+                from_radius_mm: radius_at(rings, from),
+                to_radius_mm: radius_at(rings, to),
+            })
+    }
 }
 
 /// Every strut of `tree` and the trunk under it, as the mesher draws them and as
@@ -48,6 +86,7 @@ pub(crate) fn bodies(tree: &SupportTree, profiles: Profiles, placed: &Placed) ->
             let tube = strut(tree, child, parent, own, style);
             Body {
                 group: drawn_in[child],
+                node: child,
                 meets_top: leaf.then(|| style.face.unwrap_or(tube.direction)),
                 seat_mm: style
                     .face
@@ -82,6 +121,7 @@ fn trunk_body(tree: &SupportTree, profile: &SupportProfile, style: Style, placed
     let tube = trunk(tree, profile, style);
     Body {
         group: tree.group(),
+        node: tree.root_index(),
         meets_top: root.is_leaf().then(|| style.face.unwrap_or(tube.direction)),
         seat_mm: style
             .face
@@ -117,8 +157,8 @@ impl Style {
 /// finest printer, under which a facet of the model and a facet of the body only touch.
 pub(super) const GRAZE_MM: Scalar = 0.05;
 
-/// The least air a small pillar and a support moved by hand keep from the model, mm: cured
-/// resin spreads less than this, so neither grows onto the wall beside it.
+/// The least air a small pillar, a support moved by hand and a head short of its clearance keep
+/// from the model, mm: cured resin spreads less than this, so none grows onto the wall beside it.
 pub(crate) const LEAST_AIR_MM: Scalar = 0.2;
 
 /// Whether every body of `tree`, as it is drawn, keeps out of the model past the ends
@@ -167,14 +207,7 @@ fn body_clear(placed: &Placed, body: &Body, air_mm: Scalar) -> bool {
         return true;
     };
     let start = first.along_mm.max(0.0);
-    // Only to where the axis meets the level its end is folded onto: past it, all is under
-    // that level, in the pad, the raft or the plate (ADR 0491).
-    let drawn_mm = body.tube.floor_z.map_or(last.along_mm, |floor_z| {
-        along_to_level_mm(body.tube.top, body.tube.direction, floor_z).min(last.along_mm)
-    });
-    let end = body
-        .meets_bottom
-        .map_or(drawn_mm, |(_, face_mm)| face_mm.min(drawn_mm));
+    let end = body.end_mm(*last);
     let from_mm = match body.meets_top {
         Some(face) => match leaves(
             rings,
@@ -201,22 +234,13 @@ fn body_clear(placed: &Placed, body: &Body, air_mm: Scalar) -> bool {
         },
         None => end,
     };
-    let at = |along: Scalar| body.tube.top + body.tube.direction * along;
-    let mut marks: Vec<Scalar> = rings
-        .iter()
-        .map(|ring| ring.along_mm)
-        .filter(|along| *along > from_mm && *along < to_mm)
-        .collect();
-    marks.insert(0, from_mm);
-    marks.push(to_mm);
-    marks.windows(2).all(|pair| {
+    body.stretches(from_mm, to_mm).all(|stretch| {
         let beam = Beam {
-            from: at(pair[0]),
-            to: at(pair[1]),
-            from_radius_mm: (radius_at(rings, pair[0]) + air_mm).max(0.0),
-            to_radius_mm: (radius_at(rings, pair[1]) + air_mm).max(0.0),
+            from_radius_mm: (stretch.from_radius_mm + air_mm).max(0.0),
+            to_radius_mm: (stretch.to_radius_mm + air_mm).max(0.0),
+            ..stretch
         };
-        pair[1] - pair[0] < RING_EPSILON_MM || clear(placed, &beam)
+        clear(placed, &beam)
     })
 }
 

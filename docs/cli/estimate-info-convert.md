@@ -9,7 +9,9 @@ with a printer, what the print takes: time, resin by volume and weight, price wh
 resin has one, and the layers likely to fail. `--strict` fails it on the same defects.
 `--standard-machine` checks on the standard printer with the stock resin numbers where the
 user has named neither, as a chat client's job does: a model is centred and arranged on that
-plate, so a plate point keeps its place once the user names a machine of its size; `slice`,
+plate, so a plate point keeps its place once the user names a machine of its size. A
+project's plate keeps the printer and resin it names where they are among yours, and
+`slicing.cautions` (`cautions` under `--stage-only`) says which are not. `slice`,
 `batch` and `convert` refuse it, since nobody measured its exposure (ADR 0457).
 
 ```sh
@@ -67,6 +69,14 @@ lights. `--png out.png` writes that layer's mask beside the report.
 
 `info --thumbnail out.png` writes the picture the file carries for the printer's screen, the
 largest of its previews, as a colour PNG; a file with none, a `.cws` for one, is an error.
+
+`thumbnail` writes that picture without reading the layers, and a project's plate as well, its
+longest side at most `--size` pixels (512). A Linux file manager runs it for its icons
+(ADR 0532).
+
+```sh
+encrust thumbnail plate.encrust plate.png --size 256
+```
 
 Over the whole file, `info` names every run of layers exposed differently from the header —
 a resin's transition ramp is one such run, an `--exposure-at` band another — and for a stack

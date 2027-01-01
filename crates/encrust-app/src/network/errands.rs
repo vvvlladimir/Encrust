@@ -9,7 +9,7 @@ use printer_link::{Command, State, Task, Wire};
 
 use super::Trouble;
 use crate::i18n::tr;
-use crate::job::{Reports, reports};
+use crate::job::{Reports, reports_apart};
 
 /// How many remembered prints are listed under a printer.
 const HISTORY_COUNT: usize = 8;
@@ -97,10 +97,16 @@ impl Out {
     /// Sends `errand` to the printer at the end of `wire`. `state` is what it said last,
     /// which names the print under way.
     pub(super) fn send(key: String, wire: Wire, state: State, errand: Errand) -> Self {
-        let (sender, answer) = reports();
+        let (sender, answer, apart) = reports_apart();
         let asked = errand.clone();
-        crate::job::spawn(move || {
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::job::spawn_apart(apart, move || {
             let _ = sender.send(run(&wire, &state, asked).map_err(Trouble::of));
+        });
+        #[cfg(target_arch = "wasm32")]
+        crate::web::thread::spawn_async(Some(apart), move || async move {
+            let heard = run_from_page(&wire, &state, asked).await;
+            let _ = sender.send(heard.map_err(Trouble::of));
         });
         Self {
             key,
@@ -148,6 +154,24 @@ impl Out {
     }
 }
 
+/// [`run`] on a page, which shows the picture kept as a file was sent where the printer gives none.
+#[cfg(target_arch = "wasm32")]
+async fn run_from_page(
+    wire: &Wire,
+    state: &State,
+    errand: Errand,
+) -> Result<Heard, printer_link::SendError> {
+    let heard = run(wire, state, errand.clone());
+    let (Errand::Picture { task, .. }, Err(_) | Ok(Heard::Picture(None))) = (&errand, &heard)
+    else {
+        return heard;
+    };
+    match crate::web::pictures::of_print(wire, state, task.as_ref()).await {
+        Some(png) => Ok(Heard::Picture(decoded(&png))),
+        None => heard,
+    }
+}
+
 fn run(wire: &Wire, state: &State, errand: Errand) -> Result<Heard, printer_link::SendError> {
     Ok(match errand {
         Errand::Control(command) => {
@@ -185,6 +209,7 @@ fn decoded(bytes: &[u8]) -> Option<egui::ColorImage> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::job::reports;
 
     /// A two by one bitmap whose fourth channel is zero, as a board writes its thumbnail:
     /// 32 bits a pixel, `BI_RGB`, stored top down.

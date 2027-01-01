@@ -143,19 +143,23 @@ pub(crate) fn apply_combine(
     let mut placed = Vec::with_capacity(ids.len());
     let mut hollows = Vec::with_capacity(ids.len());
     let mut owns = Vec::with_capacity(ids.len());
+    let mut raft_lifts = Vec::with_capacity(ids.len());
     for id in &ids {
         let (state, meshes) = document.object(*id).ok_or(ApplyError::NoObject(*id))?;
         placed.push(transform_mesh(&meshes.source, state.transform));
         hollows.push((hollow_of(&state.hollow, meshes), state.transform));
         owns.push(state.own_hollow.clone());
+        raft_lifts.push(state.supports.raft_lift_mm);
     }
     if cancel.asked() {
         return Err(ApplyError::Cancelled);
     }
     let made = combined_hollow((&placed, &hollows), op, toward, cancel, *first)?;
+    let lowest = (placed.iter()).map(|mesh| mesh.aabb().map(|bounds| bounds.mins.z));
+    let raft_mm = raft_lift_under(lowest.zip(raft_lifts), op);
     let mut removed = vec![*first];
     removed.extend(document.take_plugs_of(*first));
-    let added = document.replace(*first, vec![made.piece]);
+    let added = document.put_in_place(*first, vec![made.piece.off_raft(raft_mm)]);
     for id in rest {
         removed.extend(document.remove(*id));
     }
@@ -173,6 +177,19 @@ pub(crate) fn apply_combine(
             cavity,
         },
     })
+}
+
+/// How far, mm, what `op` makes of models comes down off the raft: the raft's lift in the height
+/// of the lowest it keeps, each of `stood` being a model's lowest point and its raft's lift.
+pub fn raft_lift_under(
+    stood: impl IntoIterator<Item = (Option<Scalar>, Scalar)>,
+    op: Boolean,
+) -> Scalar {
+    (stood.into_iter().enumerate())
+        .filter(|(index, _)| op.keeps(*index))
+        .filter_map(|(_, (lowest_mm, raft_mm))| Some((lowest_mm?, raft_mm)))
+        .min_by(|(one, _), (other, _)| one.total_cmp(other))
+        .map_or(0.0, |(_, raft_mm)| raft_mm)
 }
 
 #[cfg(test)]

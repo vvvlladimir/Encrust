@@ -24,6 +24,12 @@ Part of [what Encrust can do](../features.md).
   the overhang angle at the wider **spacing on steep faces**; between them the spacing
   follows the angle. A long narrow part leaning just past the angle is held along its
   length, not only at its foot.
+- **Edge offset** keeps automatic tips further from the edges of a face, so an edge or corner
+  does not chip when they come off: at least that many millimetres from a tip's rim to the
+  edge, up to half the contact spacing, nought to begin with. A part too narrow for it is still
+  held, its tips as far in as they fit; the lowest point of a part, an island too small for
+  the offset and a tip added where one carries too much may stand nearer an edge. Supports placed
+  by hand stay where they were put.
 - **Auto**, the first preset in the Supports card's list and the one a new plate starts on,
   sizes every support by what it holds: the model above an island or overhang shared among
   the supports holding it, each one's share from 100 mm³ taking **Auto Medium**, from
@@ -204,12 +210,17 @@ Part of [what Encrust can do](../features.md).
 
 ## What a profile lets you shape
 - **Tip:** a plane or a sphere contact, with its diameter, contact spacing, how deep it
-  bites into the part (nought centres the tip's rounded end on the surface), and clearance.
+  bites into the part (nought centres the tip's rounded end on the surface).
   A sphere also has a neck, how wide its cone leaves the ball: wider holds better and leaves
   the same mark. Every strength the supports are judged by is read where the tip is narrowest,
   for a sphere usually its neck.
 - **Body:** diameter, overhang angle, branch angle, branching on or off, merge distance,
   longest strut, tips per trunk, maximum length, standing on the model on or off.
+- **Clearance:** the air a support keeps from every surface beside it, tip included; the face
+  the tip holds is not beside it. A tip too near a wall steps up to 1 mm along the face, its head
+  as straight as before, by Grow or by a click. Where that much air fits nowhere, the support still
+  stands and the tooltip of Grow counts it; `encrust` prints `under clearance` and lists where in
+  `--json`.
 - **Small pillar:** a separate thin shape for short supports from the part to the part.
   Tips that could each stand as one are not merged into a full support on the part. Each
   end is rounded and meets the part square on, leaving a round mark of the pillar's
@@ -222,7 +233,9 @@ Part of [what Encrust can do](../features.md).
 - **Base:** the pad's shape (round, cube, prism or tapered), its size, flare and wall slope.
 - **Raft:** **Skates** (a saucer-shaped slab), **Grid** (rim and bars) or **Connected** (a
   pad under each foot, joined by strips), drawn to the model's outline (hull) or a
-  rectangle, with margin and thickness. The raft is the plate's, whichever model is picked,
+  rectangle, with margin and thickness. A supported model stands up by that thickness, on the
+  command line and for a chat client too; cut, split or pressed with a texture it loses its
+  supports and comes down by as much, never below the plate. The raft is the plate's, whichever model is picked,
   and is kept when the window reopens. A model a project gave a raft of its own keeps it
   until **Use the plate's raft**.
 - **Bracing:** braces between tall trunks, from one of four presets (Standard, Strong,

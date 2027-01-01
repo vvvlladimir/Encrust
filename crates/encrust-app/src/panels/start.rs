@@ -1,6 +1,7 @@
 //! The start page, shown until the first model, project or sliced file arrives: a drop target
 //! over recent files or bundled test prints. See `docs/decisions/0220`, `0232`, `0234`.
 
+mod decorations;
 pub(super) mod remote;
 
 use egui::{Align, Layout, Rect, Ui, UiBuilder, pos2, vec2};
@@ -40,6 +41,7 @@ pub fn ui(ui: &mut Ui, window: &mut Window) {
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
         .show(ui, |ui| {
+            decorations::behind(ui, window);
             let room = ui.available_width();
             let most = match room < theme::PHONE_W {
                 true => theme::PANEL_PAD,
@@ -78,6 +80,7 @@ pub fn ui(ui: &mut Ui, window: &mut Window) {
             let used = page.min_rect().bottom() - ui.max_rect().top() + PAD_TOP;
             ui.allocate_space(vec2(ui.available_width(), used));
         });
+    decorations::over(ui, window);
 }
 
 /// The page's title, and under it what a plate opened now is set up with.
@@ -118,6 +121,7 @@ fn drop_zone(ui: &mut Ui, window: &mut Window, size: egui::Vec2) {
         formats: tr!("start-drop-formats"),
     };
     let (response, words_end) = drop_zone_box(ui, size, &words);
+    decorations::lies_on(window, "zone", &[response.rect]);
     let (model, project) = buttons_row(ui, response.rect, words_end);
     let wanted = match (model, project, response.clicked()) {
         (true, _, _) => Some(Wanted::Model),
@@ -211,27 +215,30 @@ fn shelf_tiles(ui: &mut Ui, window: &mut Window, width: f32) {
     }
 }
 
-/// `count` tiles in rows of `columns`, each drawn by `add`. Answers the index clicked.
+/// `count` tiles in rows of `columns`, each drawn by `add`. Answers the index clicked
+/// and where each tile stands.
 fn grid(
     ui: &mut Ui,
     count: usize,
     columns: usize,
     mut add: impl FnMut(&mut Ui, usize) -> egui::Response,
-) -> Option<usize> {
-    let mut picked = None;
+) -> (Option<usize>, Vec<Rect>) {
+    let (mut picked, mut tiles) = (None, Vec::with_capacity(count));
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing = vec2(TILE_GAP, TILE_GAP);
         for start in (0..count).step_by(columns) {
             ui.horizontal_top(|ui| {
                 for index in start..count.min(start + columns) {
-                    if add(ui, index).clicked() {
+                    let tile = add(ui, index);
+                    tiles.push(tile.rect);
+                    if tile.clicked() {
                         picked = Some(index);
                     }
                 }
             });
         }
     });
-    picked
+    (picked, tiles)
 }
 
 /// The files opened lately as tiles of what they held, each opened again by a click.
@@ -242,7 +249,7 @@ fn recent(ui: &mut Ui, window: &mut Window, size: egui::Vec2, columns: usize) {
         return;
     }
     let now = crate::updates::now_s();
-    let picked = grid(ui, files.len(), columns, |ui, index| {
+    let (picked, tiles) = grid(ui, files.len(), columns, |ui, index| {
         let file = &files[index];
         let name = file
             .path
@@ -257,6 +264,7 @@ fn recent(ui: &mut Ui, window: &mut Window, size: egui::Vec2, columns: usize) {
         };
         picture_tile(ui, &shown, size).on_hover_text(file.path.display().to_string())
     });
+    decorations::lies_on(window, "recent", &tiles);
     if let Some(index) = picked {
         open_recent(window, files[index].path.clone());
     }
@@ -267,7 +275,7 @@ fn recent(ui: &mut Ui, window: &mut Window, size: egui::Vec2, columns: usize) {
 fn test_prints(ui: &mut Ui, window: &mut Window, size: egui::Vec2, columns: usize) {
     let fetches = &window.machine.fetches;
     let count = REMOTES.len() + SAMPLES.len();
-    let picked = grid(ui, count, columns, |ui, index| {
+    let (picked, tiles) = grid(ui, count, columns, |ui, index| {
         let Some(index) = index.checked_sub(REMOTES.len()) else {
             return remote::tile(ui, fetches, index, size);
         };
@@ -282,6 +290,7 @@ fn test_prints(ui: &mut Ui, window: &mut Window, size: egui::Vec2, columns: usiz
         };
         picture_tile(ui, &shown, size).on_hover_text(sample.about())
     });
+    decorations::lies_on(window, "test-prints", &tiles);
     if let Some(index) = picked {
         match index.checked_sub(REMOTES.len()) {
             Some(bundled) => SAMPLES[bundled].open(window),

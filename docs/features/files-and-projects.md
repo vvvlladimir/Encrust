@@ -12,9 +12,8 @@ Part of [what Encrust can do](../features.md).
   were last changed on the command line, or saved by a version before this, cuts them again
   once on opening.
 - **Double-click an `.encrust` project** to open it in Encrust: after the macOS app, the Windows
-  installer or Store copy, or the `.deb` is installed. On macOS an open window takes the project,
-  and a drop on the Dock icon or `open` does the same. On Windows and Linux it opens in a window of
-  its own. The `.AppImage` and the archives register nothing; use Open With.
+  installer or Store copy, or the `.deb` is installed. An open window takes the project;
+  on macOS a drop on the Dock icon or `open` does the same. The `.AppImage` and the archives register nothing; use Open With.
 - Open **any sliced file** Encrust can read, whoever made it, as a model: its layers are
   built back into a mesh that stands where it stood on the plate, so you can move it,
   support it again or cut it for another printer. Its supports and raft come back as part
@@ -86,3 +85,25 @@ body (they are separate bodies that touch); keep in an STL which triangles were 
   it says which version saved it, so you know what to update to. What this version does
   not know is left out, and Save asks for a new name, so the original keeps everything
   (ADR 0496). The command line warns, and `--project-out` will not write over it either.
+
+## In the file manager
+
+- A project and a sliced file show the picture of their plate as their icon in Finder on a Mac,
+  in Explorer on Windows and in a Linux file manager that uses thumbnailers. On a Mac it stands
+  on a dark card, with the Encrust logo in the corner for a project.
+- On a Mac the space bar opens the picture large, a project's with the logo in the corner too.
+- It comes with the `.dmg`, the Windows installer, the Microsoft Store copy and the `.deb`. On a Mac, open Encrust once
+  first; it needs macOS 12 or later.
+- *Open with* offers Encrust for everything it opens: `.stl`, `.obj`, `.3mf` and every sliced file
+  but a `.zip`. It takes only `.encrust` for its own; the others keep the program that opens them
+  until you choose Encrust.
+- The files open in the window already open, several at once too. Of several projects one is
+  opened, since a window holds one at a time; unsaved work is asked about first, and if you keep
+  working, nothing of what you opened with the project is added.
+- After the `.deb` is installed, a Linux software centre shows Encrust with its description.
+- `encrust thumbnail` writes the same picture to a PNG.
+
+**You cannot:** see a picture for a file that carries none, or for a `.zip`; get these icons from
+the AppImage or the Windows archive; open the large picture from the
+file manager on Windows or Linux; be offered an AppImage or an unpacked archive under *Open
+with*, unless a tool of your own has added it to the system.

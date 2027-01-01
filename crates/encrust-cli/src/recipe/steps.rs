@@ -9,7 +9,6 @@ use core_edit::{AUTO, Edit};
 use core_engine::{Drained, Hollowing, SupportPlan};
 use core_geometry::{Aabb, Mat3, Scalar, Vec3};
 use core_recipe::{Metric, StepKind, edits_of};
-use core_supports::Unstood;
 use core_volume::HoleKind;
 
 use super::piece::Piece;
@@ -23,6 +22,7 @@ use crate::stage::{
     self, Searched, Staging, lift, merged, pick_and_keep_clear, placed_plan, said, shipped_printer,
     summary_of, support_report, usable_area,
 };
+use crate::supports::SupportsGrown;
 use core_recipe::resolved::text;
 
 /// A turn smaller than this, degrees, leaves the model as the user stood it.
@@ -223,7 +223,12 @@ fn noted(
 ) -> Result<()> {
     let talk = ctx.watch.talk;
     match report {
-        Report::Repaired { mended, wrapped } => {
+        Report::Repaired {
+            mended,
+            wrapped,
+            supports,
+        } => {
+            staging.cuts.note_supports(piece.id, supports);
             let wraps = matches!(edit, Edit::Repair { method, .. } if method.wraps());
             repaired(piece, staging, (mended, wraps.then_some(wrapped)), ctx)?;
         }
@@ -244,15 +249,13 @@ fn noted(
             trapped,
             searched,
         } => drained(piece, staging, (holes, trapped, searched), (ctx, did))?,
-        Report::Supported {
-            trees,
-            contacts_mm,
-            standing,
-            unheld,
-            ..
-        } => {
-            let parts = (trees, contacts_mm, standing, unheld);
-            supported(piece, staging, edit, parts, talk);
+        report @ Report::Supported { .. } => {
+            if matches!(edit, Edit::Supports { anew: true, .. }) {
+                staging.cuts.supports_replaced(piece.id);
+            }
+            if let Some(grown) = SupportsGrown::of(report) {
+                supported(piece, staging, edit, grown, talk);
+            }
         }
         _ => {}
     }
@@ -283,14 +286,8 @@ fn drained(
 }
 
 /// Notes the supports a supports edit grew and the profile it named.
-fn supported(
-    piece: &mut Piece,
-    staging: &Staging,
-    edit: &Edit,
-    parts: (usize, Vec<Vec3>, usize, Vec<(Vec3, Unstood)>),
-    talk: bool,
-) {
-    let report = support_report(staging, piece.id, parts);
+fn supported(piece: &mut Piece, staging: &Staging, edit: &Edit, grown: SupportsGrown, talk: bool) {
+    let report = support_report(staging, piece.id, grown);
     if talk {
         print!("{report}");
     }
@@ -411,16 +408,8 @@ pub(super) fn hold_up(
     let applied = staging
         .apply(&edit, piece.id, ctx.watch.stop)
         .map_err(said)?;
-    if let Report::Supported {
-        trees,
-        contacts_mm,
-        standing,
-        unheld,
-        ..
-    } = applied.report
-    {
-        let parts = (trees, contacts_mm, standing, unheld);
-        piece.supports = Some(support_report(staging, piece.id, parts));
+    if let Some(grown) = SupportsGrown::of(applied.report) {
+        piece.supports = Some(support_report(staging, piece.id, grown));
     }
     Ok(())
 }

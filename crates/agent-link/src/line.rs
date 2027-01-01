@@ -1,5 +1,6 @@
 //! The window link's lines: the window's file, a revision to show (schema 4), the plate asked for
-//! or edits to apply (schema 3), and the window's answers (`docs/design/window-link.md`).
+//! or edits to apply (schema 3), files to open (schema 5), and the window's answers
+//! (`docs/design/window-link.md`).
 
 use std::path::PathBuf;
 
@@ -11,6 +12,9 @@ use serde_json::{Value, json};
 pub const SHOW_SCHEMA: u64 = 4;
 /// The schema that asks for the plate and applies edits to it (ADR 0456).
 pub const PLATE_SCHEMA: u64 = 3;
+
+/// The schema of files the system asked a second copy of the app to open (ADR 0533).
+pub const OPEN_SCHEMA: u64 = 5;
 
 /// What the open window writes to say where it listens and the token a line must carry; its
 /// schema is [`SHOW_SCHEMA`].
@@ -93,6 +97,12 @@ impl PlateLine {
             base_version: Some(base_version),
         }
     }
+}
+
+/// Files to open in the window as the system would, their paths absolute.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenFiles {
+    pub files: Vec<PathBuf>,
 }
 
 /// What the window says of a revision to show.

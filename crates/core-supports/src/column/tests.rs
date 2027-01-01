@@ -777,11 +777,16 @@ fn a_contact_with_no_room_for_a_head_moves_along_its_face_to_where_one_has() {
     // 0.15 mm further back it clears, which is inside the reach a contact may move.
     let model = slab_with_lip();
     let contact = Vec3::new(9.6, 0.0, 10.0);
+    // No air asked, or the head steps on until it has that too (ADR 0528).
+    let bare = SupportProfile {
+        clearance_mm: 0.0,
+        ..profile()
+    };
     let columns = columns_on(
         &[SupportPoint::new(contact)],
         &model,
         Transform::default(),
-        Profiles::single(&profile()),
+        Profiles::single(&bare),
     );
     let column = columns.first().expect("the contact is kept");
     assert!(

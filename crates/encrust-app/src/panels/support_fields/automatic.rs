@@ -60,6 +60,18 @@ pub fn held_up(ui: &mut egui::Ui, profile: &mut SupportProfile, saved: Option<&S
         limits::DENSITY,
         2,
     );
+    describe(ui, &tr!("support-edge-offset-help"));
+    let most_mm = profile.edge_offset_limit_mm();
+    mm(
+        ui,
+        &tr!("support-edge-offset"),
+        was(saved, |p| p.edge_offset_mm),
+        &mut profile.edge_offset_mm,
+        COARSE_STEP,
+        0.0..=most_mm,
+    );
+    // Contacts set closer than they were take the offset down with them.
+    profile.edge_offset_mm = profile.edge_offset_mm.min(most_mm);
 }
 
 /// From which areas an island is held at a wider share of the contact spacing, against the

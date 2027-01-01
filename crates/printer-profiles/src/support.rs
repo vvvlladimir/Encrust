@@ -44,6 +44,10 @@ pub struct SupportProfile {
     /// follows the face's angle, never under `contact_spacing_mm` (`docs/decisions/0324`).
     #[serde(default = "default_steep_contact_spacing_mm")]
     pub steep_contact_spacing_mm: f32,
+    /// How far a tip's rim is kept from the outline of the layer it holds, mm, past the whole tip
+    /// lying on it: automatic placement only, where there is room (`docs/decisions/0527`).
+    #[serde(default)]
+    pub edge_offset_mm: f32,
     /// How much clear air a support's body keeps between itself and the model,
     /// millimetres. Anything closer than this cures onto the part.
     #[serde(default = "default_clearance_mm")]
@@ -120,6 +124,16 @@ pub const MIN_DENSITY: f32 = *ranges::support::DENSITY.start();
 /// panel Encrust writes for.
 pub const MIN_CONTACT_SPACING_MM: f32 = *ranges::support::CONTACT_SPACING.start();
 
+/// How far apart supports stand on a flat underside, mm, `density` taken in.
+fn spacing_of(contact_spacing_mm: f32, density: f32) -> f32 {
+    contact_spacing_mm.max(MIN_CONTACT_SPACING_MM) / density.max(MIN_DENSITY).sqrt()
+}
+
+/// The widest edge offset a profile placing by these takes, mm; see `docs/decisions/0527`.
+pub(crate) fn edge_offset_limit(contact_spacing_mm: f32, density: f32) -> f32 {
+    spacing_of(contact_spacing_mm, density) / 2.0
+}
+
 /// The angle resin holds up on its own before a surface starts to sag, the default every
 /// slicer ships.
 fn default_max_overhang_deg() -> f32 {
@@ -158,6 +172,7 @@ impl SupportProfile {
             max_overhang_deg: default_max_overhang_deg(),
             contact_spacing_mm: default_contact_spacing_mm(),
             steep_contact_spacing_mm: default_steep_contact_spacing_mm(),
+            edge_offset_mm: 0.0,
             clearance_mm: default_clearance_mm(),
             tip: TipSegment::default(),
             top: TopSegment::default(),
@@ -184,7 +199,13 @@ impl SupportProfile {
 
     /// How far apart supports stand on a flat underside, millimetres, density taken in.
     pub fn spacing_mm(&self) -> f32 {
-        self.contact_spacing_mm.max(MIN_CONTACT_SPACING_MM) / self.density.max(MIN_DENSITY).sqrt()
+        spacing_of(self.contact_spacing_mm, self.density)
+    }
+
+    /// The widest `edge_offset_mm` this profile takes, millimetres: half its spacing, past which
+    /// the corners and rims a peel starts at are held by nothing near them.
+    pub fn edge_offset_limit_mm(&self) -> f32 {
+        edge_offset_limit(self.contact_spacing_mm, self.density)
     }
 
     /// The tip's radius where it crosses the model's surface, millimetres: what the peel

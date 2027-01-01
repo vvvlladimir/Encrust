@@ -4,11 +4,12 @@
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{Ipv4Addr, TcpListener, TcpStream};
+use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
+use std::thread::JoinHandle;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -31,6 +32,9 @@ const MOST_OPEN: usize = 8;
 /// What a connection past `MOST_OPEN` is told.
 const BUSY: &str = "the window is answering as many connections as it takes; ask again";
 
+/// How long an earlier window has to answer as this one closes; a loopback port answers at once.
+const OPEN_WAIT: Duration = Duration::from_millis(200);
+
 /// A request from the server, and where its reply goes.
 pub type Asked = (Line, Sender<Value>);
 
@@ -39,6 +43,11 @@ pub type Asked = (Line, Sender<Value>);
 pub struct Listening {
     file: PathBuf,
     token: String,
+    /// The file of the window opened before this one, which may outlive it.
+    before: Option<Vec<u8>>,
+    port: u16,
+    link: Arc<Shared>,
+    thread: Option<JoinHandle<()>>,
     pub asked: Receiver<Asked>,
 }
 
@@ -49,6 +58,7 @@ impl Listening {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
         let port = listener.local_addr()?.port();
         let token = token();
+        let before = std::fs::read(&file).ok();
         write_file(&file, port, &token)?;
         let (sender, asked) = mpsc::channel();
         let link = Arc::new(Shared {
@@ -58,17 +68,26 @@ impl Listening {
             open: AtomicUsize::new(0),
             gone: AtomicBool::new(false),
         });
-        std::thread::Builder::new()
+        let shared = Arc::clone(&link);
+        let thread = std::thread::Builder::new()
             .name("window-link".into())
             .spawn(move || {
                 for stream in listener.incoming().flatten() {
-                    if link.gone.load(Ordering::Relaxed) {
+                    if shared.gone.load(Ordering::Relaxed) {
                         return;
                     }
-                    take(stream, &link);
+                    take(stream, &shared);
                 }
             })?;
-        Ok(Self { file, token, asked })
+        Ok(Self {
+            file,
+            token,
+            before,
+            port,
+            link,
+            thread: Some(thread),
+            asked,
+        })
     }
 }
 
@@ -104,14 +123,51 @@ fn take(stream: TcpStream, link: &Arc<Shared>) {
     }
 }
 
+impl std::fmt::Debug for Shared {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Shared").finish_non_exhaustive()
+    }
+}
+
 impl Drop for Listening {
-    /// Takes the file away, unless another window has written its own over it since.
+    /// Gives the file back to the window opened before if it still listens, and takes it away
+    /// otherwise; one another window has written over since is left.
     fn drop(&mut self) {
+        self.stop();
         let ours = std::fs::read_to_string(&self.file).is_ok_and(|text| text.contains(&self.token));
-        if ours {
+        if !ours {
+            return;
+        }
+        let before = self.before.as_deref().and_then(still_open);
+        let given_back = before.is_some_and(|window| write(&self.file, &window).is_ok());
+        if !given_back {
             let _ = std::fs::remove_file(&self.file);
         }
     }
+}
+
+impl Listening {
+    /// Closes the port, so nothing is taken for a window that is gone.
+    fn stop(&mut self) {
+        self.link.gone.store(true, Ordering::Relaxed);
+        // The thread waits for a connection, and looks whether to go on once it has one.
+        if answers(self.port)
+            && let Some(thread) = self.thread.take()
+        {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// The window `file` tells of, if its port still answers.
+fn still_open(file: &[u8]) -> Option<WindowFile> {
+    let window: WindowFile = serde_json::from_slice(file).ok()?;
+    answers(window.port).then_some(window)
+}
+
+fn answers(port: u16) -> bool {
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+    TcpStream::connect_timeout(&address, OPEN_WAIT).is_ok()
 }
 
 /// The window has closed, so nothing is left to listen for.
@@ -129,9 +185,16 @@ fn answer(stream: &TcpStream, link: &Shared) -> Result<(), Gone> {
     let reply = match read_line(&line, &link.token) {
         Err(why) => refused(why),
         Ok(line) => {
+            // Whoever hands files over ends as soon as they are taken, so it waits for no frame.
+            let at_once = matches!(line, Line::Open(_));
             let (reply, answered) = mpsc::channel();
             link.sender.send((line, reply)).map_err(|_| Gone)?;
             (link.wake)();
+            if at_once {
+                let taken = serde_json::to_value(ShowReply::taken()).unwrap_or_default();
+                write_reply(stream, &taken);
+                return Ok(());
+            }
             answered
                 .recv_timeout(REPLY_WAIT)
                 .unwrap_or_else(|_| refused("the window did not answer in time".into()))
@@ -157,16 +220,20 @@ pub fn default_file() -> Option<PathBuf> {
 }
 
 fn write_file(file: &Path, port: u16, token: &str) -> Result<()> {
-    if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
-    }
-    let text = WindowFile {
+    let window = WindowFile {
         schema: SHOW_SCHEMA,
         port,
         token: token.to_owned(),
         pid: std::process::id(),
         version: Some(env!("CARGO_PKG_VERSION").to_owned()),
     };
+    write(file, &window)
+}
+
+fn write(file: &Path, window: &WindowFile) -> Result<()> {
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
+    }
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
@@ -176,7 +243,7 @@ fn write_file(file: &Path, port: u16, token: &str) -> Result<()> {
     let mut opened = options
         .open(&partial)
         .with_context(|| format!("writing {}", partial.display()))?;
-    opened.write_all(&serde_json::to_vec(&text)?)?;
+    opened.write_all(&serde_json::to_vec(window)?)?;
     drop(opened);
     std::fs::rename(&partial, file).with_context(|| format!("writing {}", file.display()))
 }

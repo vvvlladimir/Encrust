@@ -2,13 +2,18 @@
 //! its size says only what was once used: what is in use is counted here (ADR 0516).
 
 use std::alloc::{GlobalAlloc, Layout, System};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+use wasm_bindgen::prelude::wasm_bindgen;
 
 /// Bytes in use on the heap.
 static USED: AtomicU64 = AtomicU64::new(0);
 
 /// Bytes the heap may grow to.
 static LIMIT: AtomicU64 = AtomicU64::new(0);
+
+/// Whether the heap has had to refuse someone since this was last taken.
+static REFUSED: AtomicBool = AtomicBool::new(false);
 
 /// One part in this many of the heap is lost to the gaps between what stands in it.
 const GAPS_PART: u64 = 8;
@@ -22,6 +27,13 @@ pub fn init(heap_bytes: u64) {
 pub fn free_bytes() -> u64 {
     let limit = LIMIT.load(Ordering::Relaxed);
     (limit - limit / GAPS_PART).saturating_sub(USED.load(Ordering::Relaxed))
+}
+
+/// Whether memory ran out since this was last asked, which tells a thread that died of it from
+/// one that failed. The page asks it too, of a trap on its own thread.
+#[wasm_bindgen(js_name = encrustMemoryRanOut)]
+pub fn take_refusal() -> bool {
+    REFUSED.swap(false, Ordering::Relaxed)
 }
 
 struct Counted;
@@ -53,9 +65,11 @@ unsafe impl GlobalAlloc for Counted {
     }
 }
 
-/// Counts `size` bytes where the allocator gave them.
+/// Counts `size` bytes where the allocator gave them, and notes where it had none to give.
 fn took(at: *mut u8, size: usize) -> *mut u8 {
-    if !at.is_null() {
+    if at.is_null() {
+        REFUSED.store(true, Ordering::Relaxed);
+    } else {
         USED.fetch_add(size as u64, Ordering::Relaxed);
     }
     at

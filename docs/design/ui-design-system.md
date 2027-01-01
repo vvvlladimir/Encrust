@@ -88,9 +88,8 @@ SemiBold for section titles. Every millimetre, second, layer index, triangle
 count and byte size goes through `theme::figures`: Plex Sans draws its digits at one width,
 which is what makes a column of fields line up without a mono face.
 
-Phosphor is merged into the same `FontDefinitions` as a fallback, so an icon is a glyph in
-an ordinary text run. `ui::icon` names the ones in use; a new icon is a name there, never
-a codepoint pasted into a panel.
+The window's icon face is compiled in as a fallback. Glyphs inside a text run use the
+main silhouette. See [Glyphs](#glyphs).
 
 ### Density
 
@@ -125,10 +124,9 @@ in and rises `LIFT_PT` as it comes; a menu fades in by egui's own `animation_tim
 `FAST`; a notice whose job ended fades out as it last stood. A job's bar runs a sheen, a
 running job's glyph turns, a busy printer's dot breathes, an armed control's ring pulses:
 the only motions that loop, each a function of `motion` (`spin`, `sheen`, `breathe`,
-`pulse`), so nothing outside it names a period. The camera's swing to a view is
-`motion::turn_s`. *Reduce motion* in Settings → Appearance sets every duration to nought and
-holds every loop still; `ARMED` is a wait, not a motion, and stays. Nothing asks for a frame
-once nothing moves.
+`pulse`) or, for the start page's lights, timed by its `TWINKLE_S` and `BREEZE_S`. The
+camera's swing to a view is `turn_s`. *Reduce motion* sets every duration to nought, stops
+every loop and takes the snow away, but not the wait `ARMED`. At rest no frame is asked for.
 
 ## Widgets
 
@@ -176,7 +174,7 @@ paints from tokens only.
 | `inline_button` | A button as wide as what it says, in a row of several |
 | `secondary_button` | The ordinary full-width button |
 | `flow_buttons`, `FlowButton` | Buttons sharing rows by the width of their words, each row filling its width, wrapping past it; the lead edged in the accent with its words in `accent_soft`; every one says on hover what it does |
-| `toggle_button` | A full-width button that stays pressed, washed in the accent while its tool is on |
+| `toggle_button` | A full-width button that stays pressed, washed in the accent and its glyph filled in while its tool is on |
 | `quiet_button` | A lesser action of a row with no surface until hovered, in `danger` when it cannot be taken back |
 | `filter_chip` | One of a row of filters, bordered, washed in the accent while on |
 | `dialog`, `palette_dialog`, `dialog_head` | A window over the plate on the stage dimmed by the scrim, rising as it comes in: its frame ringed in `line`, Find's hanging from the top over a lighter scrim, and its glyph, name and close button |
@@ -244,6 +242,7 @@ paints from tokens only.
 | `window_frame` | The Settings and Machine and resin windows' frame: title row, list, header, page, action bar, tabs and table |
 | `section_tab` | One of the tabs over a form that scroll to its blocks: a pill washed in the accent while its block is in view, a quiet *OFF* after it while switched off |
 | `start_title`, `drop_zone_box`, `picture_tile` | The start page's title and lede; the dashed zone a file is dropped on; a tile of a picture over a name, a fetch's `progress_bar` along the picture's foot |
+| `Snow`, `Garland` | The start page's snow, in `snow` and `snow_shade`, and its string of `lights` on a `light_wire`: [`snow.md`](snow.md) |
 
 A named number is a `number_row`, its unit inside the box in `text_low`; a box standing under
 a `field_label` of its own carries the unit in that label's brackets instead.
@@ -267,49 +266,11 @@ Every control is drawn in each state it can be in, and in no other look:
 
 ### Glyphs
 
-`ui::icon` names every glyph after its meaning; one meaning, one glyph, Phosphor regular
-from `egui-phosphor` only. A glyph a screen needs and the table lacks is added to both.
-
-| Meaning | `egui_phosphor::regular` |
-|---|---|
-| Select, Measure | `CURSOR`, `RULER` |
-| Repair, Hollow, Drain | `BANDAIDS`, `CIRCLE_DASHED`, `DROP_HALF_BOTTOM` |
-| Cut, Relief, Supports, Check | `KNIFE`, `STAMP`, `TREE_STRUCTURE`, `LIST_CHECKS` |
-| Print settings, General and the profiles | `SLIDERS_HORIZONTAL`, `SLIDERS` |
-| Machine, resin, network, agents | `PRINTER`, `FLASK`, `WIFI_HIGH`, `ROBOT` |
-| Model view, model beside layer, layer | `CUBE`, `COLUMNS`, `SQUARE_HALF` |
-| Frame, home, grid, see through, as printed, perspective; all plates | `FRAME_CORNERS`, `HOUSE`, `GRID_FOUR`, `CIRCLE_HALF`, `SPARKLE`, `PERSPECTIVE`; `SQUARES_FOUR` |
-| Empty plate | `CUBE_FOCUS` |
-| Duplicate, array, arrange, remove | `COPY`, `GRID_NINE`, `LAYOUT`, `TRASH` |
-| Visible, hidden | `EYE`, `EYE_SLASH` |
-| Slice, slice to a file, send, start | `STACK`, `DOWNLOAD_SIMPLE`, `PAPER_PLANE_TILT`, `PLAY` |
-| Import, export | `DOWNLOAD_SIMPLE`, `UPLOAD_SIMPLE` |
-| Reset, look again or rescan | `ARROW_COUNTER_CLOCKWISE`, `ARROWS_CLOCKWISE` |
-| Drop to the plate, lay on face, centre | `ALIGN_BOTTOM`, `HAND_POINTING`, `CROSSHAIR` |
-| Mirror, mirror a copy, auto-orient and auto drains, fit | `FLIP_HORIZONTAL`, `COPY_SIMPLE`, `MAGIC_WAND`, `ARROWS_OUT` |
-| Prepare for print, pause | `SEAL_CHECK`, `PAUSE` |
-| Points, planes; supports as tips, as contacts | `LINE_SEGMENT`, `PARALLELOGRAM`; `TRIANGLE`, `PUSH_PIN` |
-| Pick, place, paint, shape | `CURSOR`, `PLUS`, `PAINT_BRUSH`, `WRENCH` |
-| Texture, text, combine | `CHECKERBOARD`, `TEXT_T`, `UNITE` |
-| A cut's line, its parts | `LINE_SEGMENTS`, `PUZZLE_PIECE` |
-| Preset, save | `BOOKMARK_SIMPLE`, `FLOPPY_DISK` |
-| Leads to another window | `ARROW_UP_RIGHT` |
-| Warning, error, information, job, armed | `WARNING`, `WARNING_OCTAGON`, `INFO`, `CIRCLE_NOTCH`, `QUESTION` |
-| Find, keys, settings, help | `MAGNIFYING_GLASS`, `KEYBOARD`, `GEAR_SIX`, `QUESTION_MARK` |
-| The key sheet's tools, window, pointer | `TOOLBOX`, `APP_WINDOW`, `MOUSE` |
-| Zoom | `MAGNIFYING_GLASS_MINUS`, `MAGNIFYING_GLASS_PLUS`, `ARROWS_OUT` |
-| New project, recent, test prints | `FILE_PLUS`, `CLOCK_COUNTER_CLOCKWISE`, `TEST_TUBE` |
-| Undo, redo, select all, move to plate | `ARROW_U_UP_LEFT`, `ARROW_U_UP_RIGHT`, `SELECTION_ALL`, `ARROW_SQUARE_RIGHT` |
-| Appearance, a release's changes, a step not reached | `PALETTE`, `LIST_BULLETS`, `CIRCLE` |
-| Move a step up, down, drag it; work a setting out by an expression | `ARROW_UP`, `ARROW_DOWN`, `DOTS_SIX_VERTICAL`, `FUNCTION` |
-| A recipe's stop condition, put a name into a condition | `SIGN_OUT`, `BRACKETS_CURLY` |
-| A phone's menus, the rest of its bar | `LIST`, `DOTS_THREE` |
-| Click, drag, Shift, Option, Command | `MOUSE_LEFT_CLICK`, `HAND_GRABBING`, `ARROW_FAT_UP`, `OPTION`, `COMMAND` |
-
-A glyph stands at one size of `theme::glyph`, named for where it stands: `HELP` 10, `CARET`
-11, `MARK` 12, `ASIDE` 13, a row's lead `ROW` 14, in a 26 square `SQUARE` 15, in a button
-other than the primary `BUTTON` 16, `FRAMED` 18, in the tool row `RAIL` 19, `LEAD` 20, `TILE`
-24, `ZONE` 28, an empty state `EMPTY` 30, `PICTURE` 36. No other size is drawn.
+Named drawings from [`assets/icons/`](../../assets/icons), one for a meaning, drawn and bound by
+[Draw and update window icons](ui-icons.md): an outline at rest, filled in by one quieter tone of
+its ink while its tool, toggle or page is on. Each stands at one size of
+[`theme::glyph`](../../crates/encrust-ui/src/ui/theme/glyph.rs), named for where it stands; no
+other size is drawn.
 
 ### Accessibility
 
@@ -335,7 +296,7 @@ as tall as what it holds; see `docs/decisions/0221`.
 
 The top bar is the window's own title bar rather than a band under one: it drags the
 window, double-clicks to maximise, and on every platform but macOS draws its own window
-buttons; on macOS the system's are moved onto its centre line. See `docs/decisions/0104`
+buttons; on macOS the system's are moved onto its centre line. Without a system frame the window is resized by its own edges, before any control under them but not by a finger (`window_edges.rs`). See `docs/decisions/0104`
 and `0217`. The File, Edit and View menus stand at its left end, on macOS in the system's menu bar (ADR 0522). The chip in the middle of
 the window names the machine and the resin, each opening its list, and the layer height
 and exposure, which open the print settings. Left of it, once a printer on the network

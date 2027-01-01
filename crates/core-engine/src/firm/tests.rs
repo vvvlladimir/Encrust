@@ -37,6 +37,7 @@ impl Body {
             surface: &self.mesh,
             bvh: &self.bvh,
             blocked: None,
+            edge_mm: 0.0,
         }
     }
 

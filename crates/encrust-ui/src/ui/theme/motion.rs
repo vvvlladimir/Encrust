@@ -34,6 +34,10 @@ const SPIN_S: f64 = 0.8;
 const SHEEN_S: f64 = 1.4;
 const BREATHE_S: f64 = 1.6;
 const PULSE_S: f64 = 1.0;
+/// The start page's lights, s a round: one fading out and back, far slower than three
+/// flashes a second, and the air swaying a bulb. They stop while the window sleeps.
+pub const TWINKLE_S: f32 = 4.4;
+pub const BREEZE_S: f32 = 7.0;
 /// The camera swinging to a face of the view cube, s.
 const TURN_S: f64 = 0.35;
 /// How far a window over the plate rises as it comes in, points.

@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Sender, TryRecvError};
 
 use crate::i18n::tr;
-use crate::job::reports::{Reports, reports};
+use crate::job::reports::{Reports, reports_apart};
 use printer_link::{SendError, Transfer, Wire};
 
 /// What a job does to the printer it is pointed at.
@@ -64,7 +64,7 @@ pub struct SendJob {
 impl SendJob {
     /// Starts the errand. The thread is detached and dropping the handle cancels it.
     pub fn spawn(request: SendRequest) -> Self {
-        let (sender, progress) = reports();
+        let (sender, progress, apart) = reports_apart();
         let cancel = Arc::new(AtomicBool::new(false));
         let worker_cancel = Arc::clone(&cancel);
         let printer = request.name.clone();
@@ -73,12 +73,12 @@ impl SendJob {
         let counts_bytes = request.wire.counts_bytes();
 
         #[cfg(not(target_arch = "wasm32"))]
-        crate::job::spawn(move || {
+        crate::job::spawn_apart(apart, move || {
             let outcome = run(&request, &worker_cancel, &sender, &mut from_disk);
             let _ = sender.send(SendProgress::Finished(outcome));
         });
         #[cfg(target_arch = "wasm32")]
-        crate::web::thread::spawn_async(move || async move {
+        crate::web::thread::spawn_async(Some(apart), move || async move {
             let outcome = run_from_page(&request, &worker_cancel, &sender).await;
             let _ = sender.send(SendProgress::Finished(outcome));
         });
@@ -187,7 +187,7 @@ async fn run_from_page(
         },
         Action::StartPrint { .. } => None,
     };
-    run(
+    let outcome = run(
         request,
         cancel,
         sender,
@@ -200,7 +200,11 @@ async fn run_from_page(
                 }),
             }
         },
-    )
+    );
+    if let (SendOutcome::Sent { filename, .. }, Some(file)) = (&outcome, kept.as_mut()) {
+        crate::web::pictures::keep(&request.wire, filename, file).await;
+    }
+    outcome
 }
 
 fn run(
@@ -243,7 +247,7 @@ fn failed(error: &SendError) -> SendOutcome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::job::reports::counting;
+    use crate::job::reports::{counting, reports};
     use net_prusalink::Link;
     use net_sdcp::{Printer, Transport};
     use std::net::IpAddr;

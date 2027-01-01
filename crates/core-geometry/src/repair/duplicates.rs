@@ -1,8 +1,9 @@
+use super::drop_unused_vertices;
 use crate::Mesh;
 use crate::validate::duplicate_faces;
 
-/// Drops the faces laid over others on the same three vertices without changing what the
-/// surface encloses, and returns where they were in the mesh, ascending.
+/// Drops the faces laid over others on the same three vertices, and any vertex left unused, what
+/// the surface encloses unchanged; returns where the faces were in the mesh, ascending.
 pub fn remove_duplicate_faces(mesh: &mut Mesh) -> Vec<u32> {
     let extra = duplicate_faces(mesh);
     if extra.is_empty() {
@@ -18,5 +19,6 @@ pub fn remove_duplicate_faces(mesh: &mut Mesh) -> Vec<u32> {
         at += 1;
         keep
     });
+    drop_unused_vertices(mesh);
     extra.into_iter().map(|index| index as u32).collect()
 }

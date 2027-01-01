@@ -137,6 +137,40 @@ fn a_mend_drops_the_faces_it_names_off_the_object_which_keeps_its_id() {
 }
 
 #[test]
+fn an_edit_after_a_mend_that_took_every_support_finds_the_cube_where_it_came_down() {
+    let file = scratch("mend-off-supports");
+    let mut bench = Bench::new(file.clone());
+    let cube = with_cube(&mut bench, &file);
+    bench.tools.supports.raft.enabled = true;
+    let version = bench.doc.history.plate_version();
+    let stood = json!({"base_version": version,
+        "apply": [{"edit": "move", "object": cube.0, "by_mm": [0.0, 0.0, 5.0]},
+                  {"edit": "supports", "object": cube.0, "profile": "medium"}]});
+    bench.hand_over_running(&file, asking(&file, stood));
+    bench.run_to_end();
+    let object = bench.doc.scene.get(cube).expect("the cube");
+    assert!(object.supports.raft_lift_mm() > 0.0, "it stands on a raft");
+    let floor: Vec<usize> = (object.mesh.faces.iter().enumerate())
+        .filter(|(_, face)| {
+            face.iter()
+                .all(|at| object.mesh.vertices[*at as usize].z == 0.0)
+        })
+        .map(|(face, _)| face)
+        .collect();
+
+    let version = bench.doc.history.plate_version();
+    let asked = json!({"base_version": version,
+        "apply": [{"edit": "mend", "object": cube.0, "drop_faces": floor},
+                  {"edit": "move", "object": cube.0, "by_mm": [1.0, 0.0, 0.0]}]});
+    let reply = bench.hand_over_running(&file, asking(&file, asked));
+    bench.run_to_end();
+
+    assert_eq!(reply["applied"], true, "{reply}");
+    let object = bench.doc.scene.get(cube).expect("the cube");
+    assert!(object.supports.is_empty());
+}
+
+#[test]
 fn a_mend_naming_a_face_the_object_lacks_is_answered_with_why_and_leaves_the_cube() {
     let file = scratch("mend-refused");
     let mut bench = Bench::new(file.clone());
@@ -328,6 +362,39 @@ fn a_drain_takes_away_the_supports_it_drills_out_and_leaves_the_rest() {
         contact.x < 2.0,
         "the contact at (1, 1) stays, got {contact}"
     );
+}
+
+#[test]
+fn an_edit_after_a_drain_that_took_every_support_finds_the_cube_off_its_raft() {
+    let file = scratch("drain-off-raft");
+    let mut bench = Bench::new(file.clone());
+    let cube = with_cube(&mut bench, &file);
+    bench.tools.supports.raft.enabled = true;
+    let version = bench.doc.history.plate_version();
+    let stood = json!({"base_version": version,
+        "apply": [{"edit": "move", "object": cube.0, "by_mm": [0.0, 0.0, 5.0]},
+                  {"edit": "supports", "object": cube.0, "profile": "medium",
+                   "at_mm": [[5.0, 5.0, 4.0]], "only_at": true}]});
+    bench.hand_over_running(&file, asking(&file, stood));
+    bench.run_to_end();
+    let version = bench.doc.history.plate_version();
+    let size = HoleSize {
+        diameter_mm: 3.0,
+        ..HoleSize::default()
+    };
+    let aside = json!({"edit": "move", "object": cube.0, "by_mm": [1.0, 0.0, 0.0]});
+    let ask = json!({"base_version": version,
+        "apply": [{"edit": "drain", "object": cube.0, "size": size,
+                   "at_mm": [[5.0, 5.0, 5.0]]}, aside.clone(), aside]});
+
+    let reply = bench.hand_over_running(&file, asking(&file, ask));
+    bench.run_to_end();
+
+    assert_eq!(reply["applied"], true, "{reply}");
+    let object = bench.doc.scene.get(cube).expect("a drain keeps the id");
+    assert!(object.supports.is_empty(), "the one support is drilled out");
+    let low = object.world_bounds().expect("the cube stands").mins.z;
+    assert!((low - 5.0).abs() < 1e-4, "off the raft at 5 mm, got {low}");
 }
 
 #[test]
@@ -1144,6 +1211,73 @@ fn a_lifted_bar_turned_or_sized_stands_at_its_lift_still() {
     let bounds = (bench.doc.scene.get(bar)).and_then(|object| object.world_bounds());
     let low = bounds.expect("the bar stands").mins.z;
     assert!((low - 4.0).abs() < 1e-3, "its bottom at 4 mm, got {low}");
+}
+
+/// The bar supported on the plate's raft, 5 mm over it by a move and not a lift, and the raft's
+/// thickness, mm.
+fn with_bar_on_a_raft(bench: &mut Bench, file: &Path) -> (ObjectId, f32) {
+    let bar = with_bar(bench);
+    bench.tools.supports.raft.enabled = true;
+    let version = bench.doc.history.plate_version();
+    let stood = json!({"base_version": version, "apply": [
+        {"edit": "move", "object": bar.0, "by_mm": [0.0, 0.0, 5.0]},
+        {"edit": "supports", "object": bar.0, "profile": "medium"}]});
+    let reply = bench.hand_over_running(file, asking(file, stood));
+    bench.run_to_end();
+    assert_eq!(reply["applied"], true, "{reply}");
+    let raft_mm = bench.tools.supports.raft.thickness_mm;
+    let object = bench.doc.scene.get(bar).expect("the bar stands");
+    assert_eq!(object.supports.raft_lift_mm(), raft_mm, "it is on a raft");
+    (bar, raft_mm)
+}
+
+#[test]
+fn a_supported_bar_turned_or_sized_with_no_lift_asked_stands_on_its_raft() {
+    for edit in [
+        json!({"edit": "rotate", "degrees": [0, 90, 0]}),
+        json!({"edit": "scale", "factors": [2, 2, 2]}),
+    ] {
+        let file = scratch("turn-on-raft");
+        let mut bench = Bench::new(file.clone());
+        let (bar, raft_mm) = with_bar_on_a_raft(&mut bench, &file);
+        let version = bench.doc.history.plate_version();
+        let mut edit = edit;
+        edit["object"] = json!(bar.0);
+        let aside = json!({"edit": "move", "object": bar.0, "by_mm": [1.0, 0.0, 0.0]});
+        let ask = json!({"base_version": version, "apply": [edit.clone(), aside]});
+
+        let reply = bench.hand_over_running(&file, asking(&file, ask));
+        bench.run_to_end();
+
+        assert_eq!(reply["applied"], true, "{reply}");
+        let bounds = (bench.doc.scene.get(bar)).and_then(|object| object.world_bounds());
+        let low = bounds.expect("the bar stands").mins.z;
+        assert!(
+            (low - raft_mm).abs() < 1e-3,
+            "after {edit} it stands on its {raft_mm} mm raft and not in it, got {low}"
+        );
+    }
+}
+
+#[test]
+fn an_edit_after_an_orient_finds_a_supported_bar_back_on_its_raft() {
+    let file = scratch("orient-on-raft");
+    let mut bench = Bench::new(file.clone());
+    let (bar, _) = with_bar_on_a_raft(&mut bench, &file);
+    let mut ask = orient_of(bar, bench.doc.history.plate_version(), 0);
+    let after = [
+        json!({"edit": "move", "object": bar.0, "by_mm": [1.0, 0.0, 0.0]}),
+        json!({"edit": "move", "object": bar.0, "by_mm": [1.0, 0.0, 0.0]}),
+    ];
+    ask["apply"]
+        .as_array_mut()
+        .expect("a list of edits")
+        .extend(after);
+
+    let reply = bench.hand_over_running(&file, asking(&file, ask));
+    bench.run_to_end();
+
+    assert_eq!(reply["applied"], true, "{reply}");
 }
 
 #[test]

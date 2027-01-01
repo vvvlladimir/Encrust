@@ -1,6 +1,6 @@
 # 0429. Turn a head or step a contact along its face before a support is left out, and say why
 
-- **Status:** Accepted
+- **Status:** Accepted; continued by 0528
 - **Date:** 2026-11-11
 
 ## Context

@@ -1,7 +1,7 @@
 use super::reach::Trouble;
 use super::{Errand, Picture};
 use super::{Network, RESCAN_S, WATCH_PERIOD};
-use crate::job::{Reports, reports};
+use crate::job::{Reports, reports_apart};
 use printer_link::{State, Wire};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -25,10 +25,10 @@ pub(super) struct Watch {
 
 impl Watch {
     pub(super) fn spawn(wire: Wire) -> Self {
-        let (sender, reports) = reports();
+        let (sender, reports, apart) = reports_apart();
         let stop = Arc::new(AtomicBool::new(false));
         let (flag, watched) = (Arc::clone(&stop), wire.clone());
-        crate::job::spawn(move || {
+        crate::job::spawn_apart(apart, move || {
             let stopped = || flag.load(Ordering::Relaxed);
             printer_link::watch(&watched, WATCH_PERIOD, &stopped, &mut |heard| {
                 let reading = match heard {
@@ -155,7 +155,7 @@ impl Network {
     /// What a watch hears, put straight into the window as if its thread had said it.
     #[cfg(test)]
     pub(crate) fn hear(&mut self, key: &str, reading: Reading) {
-        let (sender, reports) = reports();
+        let (sender, reports, _) = reports_apart();
         // The thread it stands for is still there.
         std::mem::forget(sender);
         let wire = self

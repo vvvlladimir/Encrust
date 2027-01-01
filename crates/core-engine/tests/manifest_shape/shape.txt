@@ -1,9 +1,10 @@
-format 10
+format 10 after release 0.11.0
 AnycubicExtension::pwmx
 Array.columns: u32
 Array.rows: u32
 AutoProfile.contact_spacing_mm: f32
 AutoProfile.density: f32
+AutoProfile.edge_offset_mm: f32
 AutoProfile.island_area_mm2: [f32; 2]
 AutoProfile.max_overhang_deg: f32
 AutoProfile.name: string
@@ -349,6 +350,7 @@ SupportProfile.branching: Branching
 SupportProfile.clearance_mm: f32
 SupportProfile.contact_spacing_mm: f32
 SupportProfile.density: f32
+SupportProfile.edge_offset_mm: f32
 SupportProfile.facets: u32
 SupportProfile.grid: Grid
 SupportProfile.islands: IslandSpacing

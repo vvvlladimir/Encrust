@@ -1,9 +1,12 @@
 use std::sync::Arc;
 
 use core_edit::Edit;
+use core_engine::project::{ObjectSupportState, SupportsMadeOn, supports_key};
 use core_geometry::MendMethod;
-use core_geometry::{Scalar, diagnose, signed_volume};
+use core_geometry::{Scalar, Transform, Vec3, cuboid, diagnose, signed_volume};
+use core_supports::SupportPoint;
 use core_volume::Cancel;
+use printer_profiles::Raft;
 
 use super::*;
 use crate::apply::apply;
@@ -61,11 +64,116 @@ fn a_cube_with_one_face_turned_is_closed_and_whole_again_once_that_face_is_flipp
     assert!(applied.added.is_empty() && applied.removed.is_empty());
     assert_eq!(
         applied.report,
-        Report::Mended(HandMended {
-            faces_flipped: 1,
-            ..HandMended::default()
-        })
+        Report::Mended(
+            HandMended {
+                faces_flipped: 1,
+                ..HandMended::default()
+            },
+            Resurfaced::default()
+        )
     );
+}
+
+/// The cube with a small one 40 mm beside it as its second shell, a support under each of
+/// `under`, made on a grey resin over a 2 mm raft, on which it stands with no lift.
+fn two_shells(under: &[Vec3]) -> Document {
+    let mut project = cube();
+    project.manifest.supports.raft = Some(Raft {
+        enabled: true,
+        thickness_mm: 2.0,
+        ..Raft::default()
+    });
+    let mut document = Document::from_project(project);
+    let mut mesh = source_of(&document, CUBE);
+    let small = cuboid(Vec3::new(40.0, 0.0, 0.0), Vec3::new(42.0, 2.0, 2.0));
+    mesh.append(&small);
+    document.reshape(CUBE, mesh);
+    let points: Vec<SupportPoint> = under.iter().copied().map(SupportPoint::new).collect();
+    let made_on = supports_key(&points, &[]).map(|supports| SupportsMadeOn {
+        resin: "grey".to_owned(),
+        supports,
+    });
+    let state = ObjectSupportState {
+        points,
+        raft_lift_mm: 2.0,
+        made_on,
+        ..ObjectSupportState::default()
+    };
+    document.stand_supports(CUBE, state);
+    document.set_transform(CUBE, Transform::from_translation(Vec3::Z * 2.0));
+    document
+}
+
+fn small_dropped(document: &mut Document) -> Report {
+    let asked = MendAsked {
+        drop_shells: vec![2],
+        ..MendAsked::default()
+    };
+    apply(document, &mend_of(CUBE, asked), Cancel::never())
+        .expect("shell 2 is there")
+        .report
+}
+
+#[test]
+fn a_mend_keeps_the_supports_whose_surface_stays_with_their_raft_and_resin() {
+    let mut document = two_shells(&[Vec3::new(1.0, 1.0, 0.0), Vec3::new(41.0, 1.0, 0.0)]);
+    let Report::Mended(_, supports) = small_dropped(&mut document) else {
+        panic!("a mend reports a mend");
+    };
+    assert_eq!((supports.removed, supports.regrown), (1, 0));
+    let (state, _) = document.object(CUBE).expect("the cube");
+    let kept = &state.supports;
+    assert_eq!(kept.points.len(), 1);
+    assert_eq!(kept.raft_lift_mm, 2.0);
+    let key = supports_key(&kept.points, &kept.frozen);
+    let resin = SupportsMadeOn::resin_of(kept.made_on.as_ref(), key);
+    assert_eq!(resin, Some("grey"));
+}
+
+#[test]
+fn an_object_whose_every_support_a_mend_removed_comes_down_by_its_raft() {
+    let mut document = two_shells(&[Vec3::new(41.0, 1.0, 0.0)]);
+    let height = |document: &Document| {
+        let (state, _) = document.object(CUBE).expect("the cube");
+        state.transform.translation.z
+    };
+    let before = height(&document);
+    small_dropped(&mut document);
+    let (state, _) = document.object(CUBE).expect("the cube");
+    assert!(state.supports.points.is_empty());
+    assert_eq!(state.supports.raft_lift_mm, 0.0);
+    assert_eq!(height(&document), before - 2.0);
+}
+
+#[test]
+fn an_object_lowered_into_its_raft_comes_down_no_further_than_the_plate_when_mended() {
+    let mut document = two_shells(&[Vec3::new(41.0, 1.0, 0.0)]);
+    document.set_transform(CUBE, Transform::from_translation(Vec3::Z * 0.5));
+
+    small_dropped(&mut document);
+
+    let (state, _) = document.object(CUBE).expect("the cube");
+    let height_mm = state.transform.translation.z;
+    assert!(
+        height_mm.abs() < 1e-6,
+        "half a millimetre up, it stands on the plate and not 1.5 mm under it, got {height_mm}"
+    );
+}
+
+#[test]
+fn an_object_a_hole_left_bare_on_its_raft_comes_down_by_it_when_mended() {
+    let mut document = two_shells(&[Vec3::new(41.0, 1.0, 0.0)]);
+    let height = |document: &Document| {
+        let (state, _) = document.object(CUBE).expect("the cube");
+        state.transform.translation.z
+    };
+    let before = height(&document);
+    // A hole drilled through the one tip takes it away and leaves the raft's lift.
+    document.set_drilled_supports(CUBE, (Vec::new(), Vec::new()));
+    small_dropped(&mut document);
+    let (state, _) = document.object(CUBE).expect("the cube");
+    assert_eq!(state.supports.raft_lift_mm, 0.0);
+    assert_eq!(height(&document), before - 2.0);
 }
 
 #[test]

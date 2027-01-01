@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.12.0](https://github.com/vvvlladimir/Encrust/compare/v0.11.0...v0.12.0) (2026-12-27)
+
+
+### ✨ New
+
+* **app:** go back to the home view with Alt H ([#361](https://github.com/vvvlladimir/Encrust/issues/361)) ([3cae4f0](https://github.com/vvvlladimir/Encrust/commit/3cae4f06da6657edd11b0730525542df29dbaffb))
+* **app:** offer the Czech koruna among a resin's currencies ([#343](https://github.com/vvvlladimir/Encrust/issues/343)) ([31ed065](https://github.com/vvvlladimir/Encrust/commit/31ed065667826ca0fcb576fbbf8a887d81382bea))
+* **app:** show the menus in the macOS menu bar ([#352](https://github.com/vvvlladimir/Encrust/issues/352)) ([418f15e](https://github.com/vvvlladimir/Encrust/commit/418f15e46cba3a5ec1b5b0ec25d70b048aac1eae))
+* **mobile:** Enhance app and web features for mobile and tablet usability ([#335](https://github.com/vvvlladimir/Encrust/issues/335)) ([47b062e](https://github.com/vvvlladimir/Encrust/commit/47b062e85194ca59650fcbbeedf2f1d7c7034636))
+* **plate:** try other orders and turns before leaving a model out ([ffde421](https://github.com/vvvlladimir/Encrust/commit/ffde421276c10e6bcd2001c50ebda326e115f099))
+* **supports:** keep automatic tips off a face's edges by an offset ([47edd8b](https://github.com/vvvlladimir/Encrust/commit/47edd8b0e1509648513deca443ac000bbecde2bb))
+* **supports:** set a sphere tip's neck, and read a tip's strength at it ([c38c60b](https://github.com/vvvlladimir/Encrust/commit/c38c60b86900d38b760dc87b4e8bd5f257f7709b)), refs [#357](https://github.com/vvvlladimir/Encrust/issues/357)
+* **updates:** update an installed copy the way it was installed ([#378](https://github.com/vvvlladimir/Encrust/issues/378)) ([3dd9786](https://github.com/vvvlladimir/Encrust/commit/3dd9786654799075a5df0dbbdece18ef176d1d53))
+* **window:** let it snow on the start page around the New Year ([04df730](https://github.com/vvvlladimir/Encrust/commit/04df730ab6080ea4f86eedeb915cced8f03f2742))
+
+
+### 🐛 Fixed
+
+* **analysis:** name a model left in mid-air as an island ([#356](https://github.com/vvvlladimir/Encrust/issues/356)) ([8c0102d](https://github.com/vvvlladimir/Encrust/commit/8c0102daabc5eb038e24277035c31bce6dccf1cb))
+* **anycubic:** leave the per-layer flag clear for a ramp in .pwsz files ([#339](https://github.com/vvvlladimir/Encrust/issues/339)) ([0a74c96](https://github.com/vvvlladimir/Encrust/commit/0a74c96a755a08878c46b6771a8eba5ae78b26ee))
+* **app:** ask about unsaved work when macOS quits Encrust ([#355](https://github.com/vvvlladimir/Encrust/issues/355)) ([093bda4](https://github.com/vvvlladimir/Encrust/commit/093bda476437d1b760ed4681873f72f78d244449))
+* **app:** keep Encrust running when a file dialog is resized on macOS ([#341](https://github.com/vvvlladimir/Encrust/issues/341)) ([8c8acea](https://github.com/vvvlladimir/Encrust/commit/8c8acea8b1f018c3442dbfabb33ad29c6a0a5a41))
+* **app:** let an expanded save dialog be resized on macOS ([#345](https://github.com/vvvlladimir/Encrust/issues/345)) ([e03b837](https://github.com/vvvlladimir/Encrust/commit/e03b8377db52cfc0fe622a0abdb21a0f26d6b618))
+* **app:** let Esc close an open menu before it deselects ([#363](https://github.com/vvvlladimir/Encrust/issues/363)) ([d853990](https://github.com/vvvlladimir/Encrust/commit/d853990bf1c542e778033b566b5e32cf57c6217b))
+* **app:** resize the window by its edges and show its icon in the Linux dock ([#382](https://github.com/vvvlladimir/Encrust/issues/382)) ([fa97c22](https://github.com/vvvlladimir/Encrust/commit/fa97c221f05eebbdb2a2186d3660546ddf76a307))
+* **app:** say that Repair removes the supports ([#362](https://github.com/vvvlladimir/Encrust/issues/362)) ([0c70ec8](https://github.com/vvvlladimir/Encrust/commit/0c70ec85006e765041031d4056da812649305df7))
+* **app:** show kg whole in the list of a resin's price units ([#336](https://github.com/vvvlladimir/Encrust/issues/336)) ([d50c72f](https://github.com/vvvlladimir/Encrust/commit/d50c72f43e86a0a10bd573ddc94021037817dbc3))
+* **cli:** keep --printer and --resin on projects laid together ([#370](https://github.com/vvvlladimir/Encrust/issues/370)) ([bb41f63](https://github.com/vvvlladimir/Encrust/commit/bb41f6398549289a8aea913d74865dccd8e143b4))
+* **cli:** replace a file only when a run should, and only once it has ended well ([#366](https://github.com/vvvlladimir/Encrust/issues/366)) ([a4792c8](https://github.com/vvvlladimir/Encrust/commit/a4792c8c6a08c813fa5caa86b7aa4f1f46598518))
+* **cli:** stop promptly on Ctrl-C and SIGTERM, and clean up ([#358](https://github.com/vvvlladimir/Encrust/issues/358)) ([8a5f57b](https://github.com/vvvlladimir/Encrust/commit/8a5f57bf52dd6fa8771b25901d6dbefb0e69072f))
+* **document:** count frozen support trees when models are laid out ([#369](https://github.com/vvvlladimir/Encrust/issues/369)) ([f462ccd](https://github.com/vvvlladimir/Encrust/commit/f462ccdb8c07787bafcf492c44b1eccfcc993f8c))
+* **document:** stand supports anew in place of frozen trees ([#367](https://github.com/vvvlladimir/Encrust/issues/367)) ([e8047f6](https://github.com/vvvlladimir/Encrust/commit/e8047f66bd5469e301e508c40a53499e998b0e05))
+* **geometry:** drop the vertices of dropped faces, so the model's height follows ([#373](https://github.com/vvvlladimir/Encrust/issues/373)) ([852fa45](https://github.com/vvvlladimir/Encrust/commit/852fa45bec1736523100409b250cdc45c104f3c9))
+* **import:** stitch seams as a model opens, in every door alike ([#350](https://github.com/vvvlladimir/Encrust/issues/350)) ([d867acf](https://github.com/vvvlladimir/Encrust/commit/d867acfb55ba395beb3a814c62e05a3dc48300aa))
+* keep what a run was asked for, in projects, recipes and MCP jobs ([#340](https://github.com/vvvlladimir/Encrust/issues/340)) ([e3ea2cb](https://github.com/vvvlladimir/Encrust/commit/e3ea2cb3e92abbeb93f0dd76afbe80ab4eab8799))
+* **mcp:** start a project naming no printer on the standard machine ([#371](https://github.com/vvvlladimir/Encrust/issues/371)) ([3c40103](https://github.com/vvvlladimir/Encrust/commit/3c4010314289fb08dd40d05a7ddc46e50f34b805))
+* **profiles:** keep the printers when a cached build outlives its ([9b39eb7](https://github.com/vvvlladimir/Encrust/commit/9b39eb72bf17761b5b8c0238118d7e54c32a74be))
+* **recipe:** leave the raft alone when Check's answers add supports ([#372](https://github.com/vvvlladimir/Encrust/issues/372)) ([430269c](https://github.com/vvvlladimir/Encrust/commit/430269ca6dd34a655bf58ca351951b8c11a65d21))
+* **supports:** keep a model on its raft, and its height, the same after every edit ([#379](https://github.com/vvvlladimir/Encrust/issues/379)) ([5a22dec](https://github.com/vvvlladimir/Encrust/commit/5a22dec5837619b0193a7d1f5d63c498b882ff1c))
+* **supports:** keep a profile's clearance round the tip too, and count ([d38db78](https://github.com/vvvlladimir/Encrust/commit/d38db78854076d9dca3d39193a805e46e2b8f5b0))
+* **supports:** keep the supports a repaired surface still holds ([#368](https://github.com/vvvlladimir/Encrust/issues/368)) ([e59d2f5](https://github.com/vvvlladimir/Encrust/commit/e59d2f5132e6d6478018ba77f3bd70a67d8ebcd1)), refs [#351](https://github.com/vvvlladimir/Encrust/issues/351)
+* **volume:** drill a scaled model as deep as its wall as printed ([#354](https://github.com/vvvlladimir/Encrust/issues/354)) ([6b52474](https://github.com/vvvlladimir/Encrust/commit/6b524748f3304dc996a08e735d2b28e9abd3d3ae))
+* **volume:** keep the supports beside a polygon drain hole ([#353](https://github.com/vvvlladimir/Encrust/issues/353)) ([da459a2](https://github.com/vvvlladimir/Encrust/commit/da459a2a9b2e98e543d10c17f2332ea219ac88ac))
+* **web:** ship the browser module in parts under the host's file limit ([d2cdb6c](https://github.com/vvvlladimir/Encrust/commit/d2cdb6c31aa587ebf36ec2b01126a70d226ee341))
+
 ## [0.11.0](https://github.com/vvvlladimir/Encrust/compare/v0.10.0...v0.11.0) (2026-12-18)
 
 

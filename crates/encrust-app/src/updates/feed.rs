@@ -7,6 +7,7 @@ use std::fmt;
 use serde::Deserialize;
 
 use super::UpdateError;
+use super::whole::Whole;
 
 /// The feed of the newest published release. A draft has none, so nothing unreviewed is
 /// ever offered.
@@ -190,6 +191,25 @@ pub fn platform() -> Option<&'static str> {
         ("windows", "aarch64") => Some("windows-aarch64"),
         ("windows", "x86_64") => Some("windows-x86_64"),
         _ => None,
+    }
+}
+
+/// What a feed offers a build at `running` in an installed copy stating `stated`: the file
+/// under the platform's key and the suffix of `whole` that replaces it, of this very version too
+/// where the copy is older, else what [`read`] does.
+pub fn read_whole(
+    text: &[u8],
+    running: Version,
+    stated: Version,
+    platform: Option<&str>,
+    whole: &Whole,
+) -> Result<Option<Offer>, UpdateError> {
+    let key = platform.map(|platform| format!("{platform}{}", whole.suffix()));
+    let found = read(text, running.min(stated), key.as_deref())?
+        .filter(|offer| offer.download.is_some() && offer.version >= running);
+    match found {
+        Some(offer) => Ok(Some(offer)),
+        None => read(text, running, platform.filter(|_| whole.takes_binaries())),
     }
 }
 
@@ -417,6 +437,91 @@ pub mod tests {
             .expect("the feed reads")
             .expect("and offers 0.3.0");
         assert_eq!(offer.download, None);
+    }
+
+    /// A feed of 0.3.0 naming the loose binaries, and the whole bundle when `whole`.
+    fn mac_feed(whole: bool) -> String {
+        let build = |name: &str| {
+            let url = format!("{REPO}/releases/download/v0.3.0/{name}.tar.gz");
+            serde_json::json!({ "url": url, "signature": "sig" })
+        };
+        let mut platforms = serde_json::json!({ "macos-aarch64": build("loose") });
+        if whole {
+            platforms["macos-aarch64-app"] = build("whole-app");
+        }
+        serde_json::json!({ "version": "0.3.0", "platforms": platforms }).to_string()
+    }
+
+    fn offered_in_bundle(whole: bool, running: &str, stated: &str) -> Option<String> {
+        let text = mac_feed(whole);
+        let (running, stated) = (version(running), version(stated));
+        read_whole(
+            text.as_bytes(),
+            running,
+            stated,
+            Some("macos-aarch64"),
+            &Whole::Bundle("Encrust.app".into()),
+        )
+        .expect("the feed reads")
+        .map(|offer| offer.download.expect("the platform has an archive").archive)
+    }
+
+    #[test]
+    fn a_window_in_a_bundle_is_offered_the_whole_bundle() {
+        let offered = offered_in_bundle(true, "0.2.0", "0.2.0");
+        assert_eq!(offered.as_deref(), Some("whole-app.tar.gz"));
+    }
+
+    #[test]
+    fn a_bundle_older_than_its_binary_is_offered_the_running_version_whole() {
+        let offered = offered_in_bundle(true, "0.3.0", "0.1.0");
+        assert_eq!(offered.as_deref(), Some("whole-app.tar.gz"));
+        assert_eq!(offered_in_bundle(true, "0.3.0", "0.3.0"), None);
+    }
+
+    #[test]
+    fn an_old_bundle_is_never_offered_a_release_older_than_its_binary() {
+        assert_eq!(offered_in_bundle(true, "0.4.0", "0.1.0"), None);
+    }
+
+    #[test]
+    fn a_release_without_a_whole_bundle_offers_the_binaries_once() {
+        let offered = offered_in_bundle(false, "0.2.0", "0.1.0");
+        assert_eq!(offered.as_deref(), Some("loose.tar.gz"));
+        assert_eq!(offered_in_bundle(false, "0.3.0", "0.1.0"), None);
+    }
+
+    #[test]
+    fn an_app_image_is_offered_its_own_file_or_none() {
+        let offered = |platforms: serde_json::Value| {
+            let text = serde_json::json!({ "version": "0.3.0", "platforms": platforms });
+            let whole = Whole::AppImage("Encrust.AppImage".into());
+            let running = version("0.2.0");
+            read_whole(
+                text.to_string().as_bytes(),
+                running,
+                running,
+                Some("linux-x86_64"),
+                &whole,
+            )
+            .expect("the feed reads")
+            .expect("0.3.0 is newer")
+            .download
+            .map(|download| download.archive)
+        };
+        let build = |name: &str| {
+            let url = format!("{REPO}/releases/download/v0.3.0/{name}");
+            serde_json::json!({ "url": url, "signature": "sig" })
+        };
+        let loose = build("encrust-linux-x86_64.tar.gz");
+        let own = build("encrust-linux-x86_64.AppImage");
+        let none = offered(serde_json::json!({ "linux-x86_64": loose }));
+        assert_eq!(none, None, "its mount takes no loose binaries");
+        let found = offered(serde_json::json!({
+            "linux-x86_64": loose,
+            "linux-x86_64-appimage": own,
+        }));
+        assert_eq!(found.as_deref(), Some("encrust-linux-x86_64.AppImage"));
     }
 
     #[test]

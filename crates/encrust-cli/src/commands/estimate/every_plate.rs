@@ -18,15 +18,15 @@ impl EstimateCommand {
     /// Checks each plate holding a model; one JSON document over them all, a report a plate.
     pub(super) fn run_every_plate(&self, global: &GlobalArgs, stop: &Stop) -> Result<Exit> {
         let inputs = &self.plate.inputs;
-        let project = project::every_plate(inputs, (&self.job, self.plate.arrange), stop)?;
-        let plates = project::printable_plates(&project.manifest);
-        if plates.is_empty() {
-            bail!("{} holds nothing to print", inputs[0].display());
-        }
         let watch = Watch {
             writes: false,
             ..global.watch(stop)
         };
+        let project = project::every_plate(inputs, (&self.job, self.plate.arrange), &watch)?;
+        let plates = project::printable_plates(&project.manifest);
+        if plates.is_empty() {
+            bail!("{} holds nothing to print", inputs[0].display());
+        }
         let mut reports = Vec::with_capacity(plates.len());
         let mut clean = true;
         for (plate, name) in plates {
@@ -49,10 +49,12 @@ impl EstimateCommand {
                 "report": report,
             }));
         }
+        let refused = self.job.strict && !clean;
+        watch.held.settle(refused)?;
         if global.json {
             json::print(&json!({ "plates": reports }))?;
         }
-        Ok(match self.job.strict && !clean {
+        Ok(match refused {
             true => Exit::Unclean,
             false => Exit::Success,
         })

@@ -973,6 +973,26 @@ async fn a_job_prepared_by_another_recipe_keeps_that_recipe_as_its_steps() {
 }
 
 #[tokio::test]
+async fn a_recipe_of_a_job_whose_model_is_gone_is_refused_with_the_reason() {
+    let dir = scratch("save-recipe-gone");
+    let (model, client) = cube_and_server(&dir).await;
+    let job = start(&client, &model).await;
+    // As a revision made on a window's plate, whose check names no steps.
+    let steps = dir.join("jobs").join(&job).join("1.recipe.toml");
+    fs::remove_file(steps).expect("the first check named its steps");
+    fs::remove_file(&model).expect("the model was written");
+    let saving = json!({"job": job, "name": "Gone"});
+    let refused = call(&client, "save_recipe", saving).await;
+    let said = answer_text(&refused);
+    assert!(failed(&refused), "{said}");
+    assert!(
+        said.contains("the check that names the steps failed"),
+        "{said}"
+    );
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
 async fn a_resin_taken_in_from_its_file_is_listed_as_the_user_s_own() {
     let dir = scratch("resin");
     let home = dir.join("home");
@@ -1401,6 +1421,24 @@ async fn a_jobs_steps_are_kept_as_a_recipe_of_the_users_and_one_that_would_not_r
     )
     .await;
     assert!(failed(&both), "a job and a toml at once is refused");
+    client.cancel().await.expect("the server stops");
+}
+
+#[tokio::test]
+async fn a_project_naming_no_printer_starts_on_the_standard_machine() {
+    let dir = scratch("project-unnamed");
+    let client = serve(&encrust(), &dir.join("jobs")).await;
+    let started = call(
+        &client,
+        "start_job",
+        json!({"model": profile("cube.encrust"), "prepare": false}),
+    )
+    .await;
+    assert!(!failed(&started), "start_job failed: {}", answer(&started));
+    assert_eq!(
+        answer(&started)["report"]["models"][0]["fit"]["printer"],
+        "Saturn 4 Ultra"
+    );
     client.cancel().await.expect("the server stops");
 }
 

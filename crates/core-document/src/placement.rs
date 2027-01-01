@@ -3,7 +3,7 @@
 
 use core_geometry::{
     Aabb, Mesh, Quat, Scalar, Transform, Vec2, Vec3, center_of_mass, drop_to_plate, glam::EulerRot,
-    transform_mesh,
+    placed_aabb, transform_mesh,
 };
 
 /// The turn of `angles` degrees about X, then Y, then Z of the plate.
@@ -32,17 +32,31 @@ pub fn lifted_to(
     Some(moved(transform, lift_by(&bounds, raft_lift_mm, lift_mm)))
 }
 
-/// `transform` of an object turned or sized, which stands it on the plate, stood back `lift_mm`
-/// over its raft where that lift was asked for.
+/// `transform` of an object turned or sized, which stands it on the plate, stood back over the
+/// raft that lifts it `raft_lift_mm`, by `lift_mm` where that lift was asked for.
 pub fn keeping_lift(
     transform: Transform,
     mesh: &Mesh,
     raft_lift_mm: Scalar,
     lift_mm: Option<Scalar>,
 ) -> Transform {
-    lift_mm
-        .and_then(|lift_mm| lifted_to(transform, mesh, raft_lift_mm, lift_mm))
-        .unwrap_or(transform)
+    lifted_to(transform, mesh, raft_lift_mm, lift_mm.unwrap_or(0.0)).unwrap_or(transform)
+}
+
+/// How far down a model whose box is `bounds` (plate mm) goes as its raft lifts it `by_mm` less:
+/// never under the plate, which one moved low by hand may be near. Up where `by_mm` is negative.
+pub fn lowering_mm(bounds: &Aabb, by_mm: Scalar) -> Scalar {
+    by_mm.min(bounds.mins.z.max(0.0))
+}
+
+/// `transform` of an object with the source `mesh` let down by [`lowering_mm`].
+pub(crate) fn lowered(transform: Transform, mesh: &Mesh, by_mm: Scalar) -> Transform {
+    if by_mm == 0.0 {
+        return transform;
+    }
+    placed_aabb(mesh, transform).map_or(transform, |bounds| {
+        moved(transform, Vec3::NEG_Z * lowering_mm(&bounds, by_mm))
+    })
 }
 
 /// `transform` with its translation moved by `by_mm`.
@@ -163,6 +177,22 @@ mod tests {
             (by.z - -1.0).abs() < 1e-6,
             "6 mm up on a 1 mm raft lift is 5 mm over it, so 4 mm moves it down 1, got {}",
             by.z
+        );
+    }
+
+    #[test]
+    fn a_model_turned_with_no_lift_asked_stands_on_its_raft() {
+        let bar = cuboid(Vec3::ZERO, Vec3::new(10.0, 10.0, 30.0));
+        let on_the_plate = Transform::default();
+
+        let bare = keeping_lift(on_the_plate, &bar, 2.0, None);
+        let lifted = keeping_lift(on_the_plate, &bar, 2.0, Some(3.0));
+
+        assert!(
+            (bare.translation.z - 2.0).abs() < 1e-6 && (lifted.translation.z - 5.0).abs() < 1e-6,
+            "a 2 mm raft alone, then 3 mm over it, got {} and {}",
+            bare.translation.z,
+            lifted.translation.z
         );
     }
 

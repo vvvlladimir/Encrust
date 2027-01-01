@@ -47,6 +47,33 @@ fn into_the_raft(at_mm: Vec3) -> Edit {
 }
 
 #[test]
+fn a_mend_that_keeps_the_supports_keeps_the_holes_in_their_raft_and_no_other() {
+    let mut document = lifted_cube(true);
+    let into_the_top = Edit::Drain {
+        object: CUBE,
+        at_mm: vec![Vec3::new(5.0, 5.0, 15.0)],
+        size: HoleSize::default(),
+        kind: HoleKind::AtDepth,
+        auto: false,
+        vent: false,
+    };
+    let mend = Edit::Mend {
+        object: CUBE,
+        flip_faces: vec![0],
+        drop_faces: Vec::new(),
+        drop_shells: Vec::new(),
+        bridge: Vec::new(),
+    };
+    for edit in [into_the_raft(Vec3::new(5.0, 5.0, -1.0)), into_the_top, mend] {
+        apply(&mut document, &edit, Cancel::never()).expect("a cube on a raft takes it");
+    }
+
+    let (state, _) = document.object(CUBE).expect("the cube stays");
+    let kinds: Vec<HoleKind> = state.hollow.drains.iter().map(|hole| hole.kind).collect();
+    assert_eq!(kinds, [HoleKind::Support]);
+}
+
+#[test]
 fn a_hole_into_the_raft_is_kept_with_the_objects_holes() {
     let mut document = lifted_cube(true);
 

@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "agent-link"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-edit",
  "directories",
@@ -272,7 +272,7 @@ version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -283,7 +283,7 @@ checksum = "291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d"
 dependencies = [
  "anstyle",
  "once_cell_polyfill",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -1004,7 +1004,7 @@ dependencies = [
 
 [[package]]
 name = "core-analysis"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-raster",
  "core-slicer",
@@ -1015,7 +1015,7 @@ dependencies = [
 
 [[package]]
 name = "core-csg"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "boolmesh",
  "core-geometry",
@@ -1027,7 +1027,7 @@ dependencies = [
 
 [[package]]
 name = "core-document"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-edit",
  "core-engine",
@@ -1048,7 +1048,7 @@ dependencies = [
 
 [[package]]
 name = "core-edit"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-engine",
  "core-geometry",
@@ -1062,7 +1062,7 @@ dependencies = [
 
 [[package]]
 name = "core-engine"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-analysis",
  "core-format",
@@ -1092,7 +1092,7 @@ dependencies = [
 
 [[package]]
 name = "core-format"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-raster",
  "core-slicer",
@@ -1123,7 +1123,7 @@ checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
 
 [[package]]
 name = "core-geometry"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "criterion",
  "earcutr",
@@ -1162,7 +1162,7 @@ dependencies = [
 
 [[package]]
 name = "core-joint"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-csg",
  "core-geometry",
@@ -1176,12 +1176,12 @@ dependencies = [
 
 [[package]]
 name = "core-mesh-io"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-geometry",
  "criterion",
  "image",
- "quick-xml 0.42.0",
+ "quick-xml 0.43.0",
  "stl_io",
  "thiserror 2.0.21",
  "tobj",
@@ -1192,7 +1192,7 @@ dependencies = [
 
 [[package]]
 name = "core-pipeline"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-analysis",
  "core-format",
@@ -1216,7 +1216,7 @@ dependencies = [
 
 [[package]]
 name = "core-plate"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-analysis",
  "core-geometry",
@@ -1230,7 +1230,7 @@ dependencies = [
 
 [[package]]
 name = "core-raster"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-slicer",
  "criterion",
@@ -1242,7 +1242,7 @@ dependencies = [
 
 [[package]]
 name = "core-recipe"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-edit",
  "core-engine",
@@ -1258,7 +1258,7 @@ dependencies = [
 
 [[package]]
 name = "core-samples"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-geometry",
  "workspace-hack",
@@ -1266,7 +1266,7 @@ dependencies = [
 
 [[package]]
 name = "core-segment"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-csg",
  "core-geometry",
@@ -1278,7 +1278,7 @@ dependencies = [
 
 [[package]]
 name = "core-slicer"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-geometry",
  "criterion",
@@ -1294,7 +1294,7 @@ dependencies = [
 
 [[package]]
 name = "core-supports"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-geometry",
  "core-raster",
@@ -1308,7 +1308,7 @@ dependencies = [
 
 [[package]]
 name = "core-text"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-geometry",
  "rayon",
@@ -1319,7 +1319,7 @@ dependencies = [
 
 [[package]]
 name = "core-thumbnail"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-geometry",
  "workspace-hack",
@@ -1327,7 +1327,7 @@ dependencies = [
 
 [[package]]
 name = "core-volume"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-csg",
  "core-geometry",
@@ -1576,7 +1576,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -1726,15 +1726,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "egui-phosphor"
-version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f4299551488dddaa8f757727e1eb4ffdaf277ffe6e30b413403468f5ecf4634"
-dependencies = [
- "egui",
-]
-
-[[package]]
 name = "egui-wgpu"
 version = "0.36.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1843,7 +1834,7 @@ checksum = "34aa73646ffb006b8f5147f3dc182bd4bcb190227ce861fc4a4844bf8e3cb2c0"
 
 [[package]]
 name = "encrust-app"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "agent-link",
  "anyhow",
@@ -1912,7 +1903,7 @@ dependencies = [
 
 [[package]]
 name = "encrust-cli"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1957,8 +1948,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "encrust-explorer"
+version = "0.12.0"
+dependencies = [
+ "core-engine",
+ "core-mesh-io",
+ "core-thumbnail",
+ "windows 0.101.0",
+ "windows-core 0.101.0",
+]
+
+[[package]]
 name = "encrust-mcp"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "agent-link",
  "anyhow",
@@ -1973,14 +1975,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "encrust-quicklook"
+version = "0.12.0"
+dependencies = [
+ "block2 0.6.2",
+ "core-engine",
+ "core-format",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-quick-look-thumbnailing",
+ "objc2-quick-look-ui",
+ "objc2-uniform-type-identifiers 0.3.2",
+]
+
+[[package]]
 name = "encrust-ui"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "core-geometry",
+ "core-text",
  "core-thumbnail",
  "egui",
- "egui-phosphor",
  "egui_kittest",
  "fluent-bundle",
  "fluent-syntax",
@@ -1994,7 +2012,7 @@ dependencies = [
 
 [[package]]
 name = "encrust-web"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "encrust-app",
  "getrandom 0.3.4",
@@ -2109,7 +2127,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -2316,7 +2334,7 @@ dependencies = [
 
 [[package]]
 name = "format-anycubic"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-format",
  "core-raster",
@@ -2331,7 +2349,7 @@ dependencies = [
 
 [[package]]
 name = "format-chitu"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-format",
  "core-raster",
@@ -2344,7 +2362,7 @@ dependencies = [
 
 [[package]]
 name = "format-creality"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-format",
  "core-raster",
@@ -2357,7 +2375,7 @@ dependencies = [
 
 [[package]]
 name = "format-ctb-encrypted"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "aes",
  "cbc",
@@ -2370,7 +2388,7 @@ dependencies = [
 
 [[package]]
 name = "format-cws"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-format",
  "core-raster",
@@ -2382,7 +2400,7 @@ dependencies = [
 
 [[package]]
 name = "format-gcode-zip"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-format",
  "core-raster",
@@ -2394,7 +2412,7 @@ dependencies = [
 
 [[package]]
 name = "format-goo"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-format",
  "core-raster",
@@ -2409,7 +2427,7 @@ dependencies = [
 
 [[package]]
 name = "format-sl1"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-format",
  "core-raster",
@@ -2423,7 +2441,7 @@ dependencies = [
 
 [[package]]
 name = "format-svgx"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-format",
  "core-raster",
@@ -3580,7 +3598,7 @@ dependencies = [
 
 [[package]]
 name = "net-prusalink"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "md-5",
  "serde",
@@ -3593,7 +3611,7 @@ dependencies = [
 
 [[package]]
 name = "net-sdcp"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "if-addrs",
  "js-sys",
@@ -3635,7 +3653,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -3933,6 +3951,33 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
  "objc2-metal 0.3.2",
+]
+
+[[package]]
+name = "objc2-quick-look-thumbnailing"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac8e00da1ca87ffe3ea8d20981026f013df91072a140432f0f88da9a356d9b3c"
+dependencies = [
+ "block2 0.6.2",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+]
+
+[[package]]
+name = "objc2-quick-look-ui"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ef5bce23577f7bcbb88339d4f4fcba83bcc376ca6a7f556d1707e49e7986d329"
+dependencies = [
+ "block2 0.6.2",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-uniform-type-identifiers 0.3.2",
 ]
 
 [[package]]
@@ -4370,7 +4415,7 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
 name = "printer-link"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "net-prusalink",
  "net-sdcp",
@@ -4384,7 +4429,7 @@ dependencies = [
 
 [[package]]
 name = "printer-profiles"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "directories",
  "getrandom 0.4.4",
@@ -4487,9 +4532,9 @@ dependencies = [
 
 [[package]]
 name = "quick-xml"
-version = "0.42.0"
+version = "0.43.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+checksum = "d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7"
 dependencies = [
  "memchr",
 ]
@@ -4845,7 +4890,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.12.1",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -5190,9 +5235,9 @@ dependencies = [
 
 [[package]]
 name = "smallvec"
-version = "1.16.6"
+version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
+checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "smithay-client-toolkit"
@@ -5273,7 +5318,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -5398,7 +5443,7 @@ dependencies = [
  "getrandom 0.4.4",
  "once_cell",
  "rustix 1.1.6",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -5772,7 +5817,7 @@ checksum = "f2f6fb2847f6742cd76af783a2a2c49e9375d0a111c7bef6f71cd9e738c72d6e"
 dependencies = [
  "memoffset",
  "tempfile",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -6205,7 +6250,7 @@ dependencies = [
 
 [[package]]
 name = "web-engine"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "core-engine",
  "core-pipeline",
@@ -6481,7 +6526,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
 ]
 
 [[package]]
@@ -6540,8 +6585,8 @@ version = "0.62.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8e83a14d34d0623b51dce9581199302a221863196a1dde71a7663a4c2be9deb"
 dependencies = [
- "windows-implement",
- "windows-interface",
+ "windows-implement 0.60.2",
+ "windows-interface 0.59.3",
  "windows-link 0.2.1",
  "windows-result 0.4.1",
  "windows-strings 0.5.1",
@@ -6553,6 +6598,8 @@ version = "0.101.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "27abecb0bac0f1602c4e0d0c885aca58e9a2a25d852135b96e4d0f9daf989aac"
 dependencies = [
+ "windows-implement 0.101.0",
+ "windows-interface 0.101.0",
  "windows-link 0.101.0",
  "windows-result 0.101.0",
  "windows-strings 0.101.0",
@@ -6592,10 +6639,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "windows-implement"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "33a7f9008fbe08b219a4d9b2db1ceff71b9ed7f0e02472a3bf2046a2b258f933"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "windows-interface"
 version = "0.59.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3f316c4a2570ba26bbec722032c4099d8c8bc095efccdc15688708623367e358"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "windows-interface"
+version = "0.101.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67d1b654cf5aa8120c8c796fe6c88f0e0407512c341e83ea7bb65b933b596474"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6990,6 +7059,7 @@ dependencies = [
  "tracing",
  "tracing-core",
  "ttf-parser",
+ "windows-sys 0.60.2",
  "windows-sys 0.61.2",
  "winnow",
  "zeroize",
@@ -7066,11 +7136,13 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "clap",
  "clap_mangen",
+ "core-engine",
+ "core-mesh-io",
  "encrust-cli",
  "toml",
  "workspace-hack",
@@ -7316,7 +7388,7 @@ dependencies = [
  "memchr",
  "nix",
  "typed-path",
- "windows-sys 0.61.2",
+ "windows-sys 0.60.2",
  "zeroize",
 ]
 

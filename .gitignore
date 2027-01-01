@@ -28,3 +28,6 @@ CLAUDE.md
 # The web smoke check's packages; see docs/design/web-build.md.
 /.github/scripts/web-smoke/node_modules
 /web-smoke
+
+# Python bytecode of the icon generator
+__pycache__/

@@ -19,6 +19,8 @@ pub use seams::{DEFAULT_SEAM_TOLERANCE, Stitched, stitch_seams};
 pub use shells::{
     DEFAULT_SMALLEST_SHELL_MM2, Shell, drop_small_shells, list_shells, remove_shells,
 };
+pub(crate) use unused::drop_unused_vertices;
 
 #[cfg(test)]
 mod tests;
+mod unused;

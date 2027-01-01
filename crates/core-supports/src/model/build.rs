@@ -1,7 +1,7 @@
 use super::ModelSupports;
 use super::growth::{Forest, with_frozen};
-use crate::{Placed, Profiles, ShadedSupports, SupportTree, columns, grow_beside, lost};
-use core_geometry::{Bvh, Mesh, Region, Transform};
+use crate::{Placed, Profiles, ShadedSupports, SupportTree, columns, crowded, grow_beside, lost};
+use core_geometry::{Bvh, Mesh, Region, Transform, Vec3};
 use printer_profiles::SupportProfile;
 use std::sync::Arc;
 
@@ -13,6 +13,8 @@ pub(super) struct Built {
     /// How many of `trees` were grown rather than frozen, which is where the frozen ones
     /// start and what turns a picked tree into an index into `frozen`.
     pub(super) grown: usize,
+    /// The contacts of `trees` nearer the model beside them than their clearance, plate mm.
+    pub(super) crowded: Vec<Vec3>,
     /// One mesh per group, in group order, so that each is drawn in a colour of its own.
     pub(super) meshes: Vec<Arc<Mesh>>,
     /// The raft under them, apart: a hole cuts it and never a column (ADR 0441).
@@ -74,10 +76,12 @@ impl ModelSupports {
         });
         let meshed = self.meshed_of(&trees, standing);
         let shaded = ShadedSupports::of(&meshed, &placed, profiles);
+        let crowded = crowded(&trees, &placed, profiles);
         let (meshes, raft) = self.draw(shaded, transform);
         self.built = Some(Built {
             meshes,
             raft,
+            crowded,
             trees,
             grown: standing,
             transform,
@@ -161,10 +165,12 @@ impl ModelSupports {
 
         let meshed = self.meshed_of(&trees, grown);
         let shaded = ShadedSupports::of(&meshed, &placed, profiles);
+        let crowded = crowded(&trees, &placed, profiles);
         let (meshes, raft) = self.draw(shaded, transform);
         self.built = Some(Built {
             meshes,
             raft,
+            crowded,
             trees,
             grown,
             transform,

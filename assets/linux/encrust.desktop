@@ -1,0 +1,10 @@
+[Desktop Entry]
+Categories={{categories}}
+Comment={{comment}}
+Exec={{exec}} %F
+Icon={{icon}}
+Name={{name}}
+StartupWMClass=Encrust
+Terminal=false
+Type=Application
+MimeType=application/x-encrust;application/x-encrust-sliced;model/stl;model/obj;model/3mf;model/x.stl-ascii;model/x.stl-binary;application/sla;application/vnd.ms-pki.stl;application/vnd.ms-3mfdocument;

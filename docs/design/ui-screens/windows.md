@@ -108,7 +108,7 @@ a 60 tall tile on `panel` of a 44 picture beside the file and its outcome in `ok
 *Send plates*), then a row a plate holding a model, on `raised` ringed in `hairline`, 8
 apart and scrolling past five: a `switch` named by the plate and how many models it holds,
 and under it three `dropdown`s sharing the row — the printer (its glyph; the user's
-machines), the resin (the flask; the resins set up on that printer) and where it goes (a dot
+machines), the resin (the bottle; the resins set up on that printer) and where it goes (a dot
 in that printer's state; each machine its profile lists with its state at the right, and
 *First free*). A plate whose printer takes no files over the network has its switch off and
 held and *No network* in the last box; why a plate switched on cannot go now stands under its
@@ -134,7 +134,7 @@ Closing the sheet drops the crash it was opened on.
 0.15.0* over *0.14.2 → 0.15.0*) with Release page ↗ at the
 right; the changes scrolling, a `tag_label` over each group (New in `ok`, Better in the
 accent, Fixed plain) and a `bullet` per change; the foot Skip this version left, Later and
-Download and install right. Downloading, the foot turns to *Downloading · 12.4 of 38 MB*
+Download and install right, why it is off on a line above them. Downloading, the foot turns to *Downloading · 12.4 of 38 MB*
 and *about 6 s left* over the bar, the three `steps` (Download, Check the signature,
 Install) and Cancel while it downloads; closing the sheet keeps it going, the pill in the
 top bar showing the percent. A release found is said once a version by a notice at the

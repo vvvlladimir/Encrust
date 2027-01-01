@@ -93,6 +93,7 @@ pub fn profile() -> SupportProfile {
         max_overhang_deg: 45.0,
         contact_spacing_mm: 4.0,
         steep_contact_spacing_mm: 4.0,
+        edge_offset_mm: 0.0,
         clearance_mm: 0.5,
         tip: TipSegment {
             shape: ContactShape::Plane,
@@ -192,4 +193,29 @@ fn the_test_box_is_closed_and_wound_outwards() {
         (core_geometry::signed_volume(&mesh) - 8.0).abs() < 1e-5,
         "a 2 mm cube holds 8 mm3"
     );
+}
+
+/// A wall whose side is x = 2, 5 mm deep, and the shelf it carries with its underside at z = 13,
+/// open to the plate 13 mm down.
+pub fn shelf_beside_a_wall() -> Mesh {
+    let mut model = box_mesh(Vec3::new(0.0, 0.0, 5.0), Vec3::new(2.0, 5.0, 13.0));
+    model.append(&box_mesh(
+        Vec3::new(0.0, 0.0, 13.0),
+        Vec3::new(12.0, 5.0, 15.0),
+    ));
+    model
+}
+
+/// The same wall between two shelves 2.5 mm apart, the upper one's underside at z = 9.5.
+pub fn shelves_beside_a_wall() -> Mesh {
+    let mut model = box_mesh(Vec3::new(0.0, 0.0, 5.0), Vec3::new(12.0, 5.0, 7.0));
+    model.append(&box_mesh(
+        Vec3::new(0.0, 0.0, 7.0),
+        Vec3::new(2.0, 5.0, 9.5),
+    ));
+    model.append(&box_mesh(
+        Vec3::new(0.0, 0.0, 9.5),
+        Vec3::new(12.0, 5.0, 11.5),
+    ));
+    model
 }

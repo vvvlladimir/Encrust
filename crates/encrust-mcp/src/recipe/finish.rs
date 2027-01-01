@@ -134,7 +134,8 @@ pub struct Supports {
     /// `auto`, a support profile `list_profiles` names (`light`, `medium`, `heavy`, …), or the
     /// absolute path of a support profile TOML, as `encrust profiles show medium` prints one to
     /// edit: its `[tip]` takes `shape` (`plane` or `sphere`), `contact_diameter_mm`,
-    /// `contact_depth_mm` and a sphere's `neck_diameter_mm`, half the contact when left out.
+    /// `contact_depth_mm` and a sphere's `neck_diameter_mm`, half the contact when left out; its
+    /// top-level `edge_offset_mm` keeps automatic tips that much further off a face's edges.
     pub profile: String,
     /// Stands the model this high off the plate, mm, room for supports under it, as `--lift`.
     #[serde(default, skip_serializing_if = "Option::is_none")]

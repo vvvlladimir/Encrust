@@ -54,7 +54,24 @@ fn dropping_two_faces_of_a_cube_opens_a_hole_of_four_edges() {
     );
     let found = diagnose(&mesh);
     assert_eq!(found.boundary_edges, 4);
-    assert_eq!(found.vertices, 8, "the vertices stay");
+    assert_eq!(found.vertices, 8, "each still a corner of a face left");
+}
+
+#[test]
+fn dropping_the_taller_of_two_cubes_leaves_the_box_of_the_other() {
+    let mut mesh = cuboid(Vec3::ZERO, Vec3::splat(20.0));
+    let tall = mesh.faces.len();
+    mesh.append(&cuboid(
+        Vec3::new(30.0, 0.0, 0.0),
+        Vec3::new(38.0, 8.0, 8.0),
+    ));
+    remove_faces(&mut mesh, &region(&(0..tall).collect::<Vec<_>>()));
+
+    let aabb = mesh.aabb().expect("the small cube is left");
+    let top = aabb.maxs.z;
+    assert!((top - 8.0).abs() < 1e-6, "8 mm tall; got {top}");
+    assert_eq!(diagnose(&mesh).unreferenced_vertices, 0);
+    assert!(diagnose(&mesh).is_sound(), "the small cube is still closed");
 }
 
 #[test]

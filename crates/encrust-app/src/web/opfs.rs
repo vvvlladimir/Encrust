@@ -99,7 +99,7 @@ impl Drop for StoredFile {
 
 /// The file `name` in private storage, as the browser reads it: a `Blob` backed by disk.
 pub async fn read(name: &str) -> io::Result<web_sys::File> {
-    let file = file(name, true).await?;
+    let file = file(name, false).await?;
     Ok(JsFuture::from(file.get_file())
         .await
         .map_err(failed)?

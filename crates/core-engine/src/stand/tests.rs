@@ -280,3 +280,41 @@ fn an_underside_painted_to_be_seen_stands_on_fewer_contacts() {
         "contacts on the painted side stand 1.3 times as far apart: {painted} against {plain}"
     );
 }
+
+#[test]
+fn an_edge_offset_holds_for_the_widest_tip_an_automatic_profile_builds() {
+    let mut plan = crate::fixtures::sized();
+    let SupportShapes::Sized { auto, .. } = &mut plan.shapes else {
+        unreachable!("the fixture is sized");
+    };
+    auto.edge_offset_mm = 1.0;
+    let widest_mm = (plan.table().iter())
+        .map(SupportProfile::contact_radius_mm)
+        .fold(0.0, Scalar::max);
+    let mut slab = Mesh::default();
+    cuboid(&mut slab, Vec3::ZERO, Vec3::new(24.0, 18.0, 3.0));
+
+    let stood = stand_under(solid(&mut slab, &mut None), &plan, 0.05).expect("a slab stands");
+    assert!(stood.contacts.len() >= 4, "a slab needs its corners held");
+    for at in &stood.contacts {
+        let in_mm = at.x.min(24.0 - at.x).min(at.y).min(18.0 - at.y);
+        assert!(
+            in_mm - widest_mm >= 1.0 - 1e-3,
+            "the contact at {at} is {in_mm} mm in, not 1 mm and a tip of {widest_mm} mm"
+        );
+    }
+}
+
+#[test]
+fn an_edge_offset_past_what_the_spacing_takes_is_held_to_it() {
+    let mut profile = SupportProfile::shipped("medium").expect("medium ships");
+    profile.edge_offset_mm = profile.edge_offset_limit_mm();
+    profile.density = 4.0;
+    let limit_mm = profile.edge_offset_limit_mm();
+    let placing = SupportPlan::of(profile).placing_off_edges();
+    assert!(
+        (placing.edge_offset_mm - limit_mm).abs() < 1e-6,
+        "{} mm, not {limit_mm} mm: half of what four times the density leaves",
+        placing.edge_offset_mm
+    );
+}

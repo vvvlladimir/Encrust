@@ -82,13 +82,13 @@ pub use relief::{
 };
 pub use repair::{RepairJob, RepairOutcome, RepairRequest, Repaired};
 #[cfg(target_arch = "wasm32")]
-pub use reports::thread_lost;
-pub use reports::{Reports, reports, take_lost_thread};
+pub use reports::{Apart, thread_lost};
+pub use reports::{Reports, reports, reports_apart, take_lost_thread};
 pub use send::{Action, SendJob, SendOutcome, SendRequest};
 pub use split::{SplitJob, SplitOutcome, SplitRequest, spawn_split};
 pub use stamp::{StampJob, StampOutcome, StampRequest};
 pub use trapped::{Pockets, TrapJob, TrapOutcome, TrapRequest, TrapTask, trap_tasks};
-pub use worker::{Counted, Worker, spawn};
+pub use worker::{Counted, Worker, spawn, spawn_apart};
 
 #[cfg(target_arch = "wasm32")]
 use crate::web::files::{slice_offered, slice_to_send};
@@ -227,7 +227,7 @@ impl SliceJob {
             let _ = sender.send(Progress::Finished(outcome));
         });
         #[cfg(target_arch = "wasm32")]
-        crate::web::thread::spawn_async(move || async move {
+        crate::web::thread::spawn_async(None, move || async move {
             let mut report = |message| {
                 let _ = sender.send(message);
             };

@@ -27,6 +27,8 @@ fn a_shell_dropped_by_its_number_leaves_the_other() {
     assert!(output.status.success(), "{}", stderr(&output));
     assert_eq!(field(&text, "closed"), "yes (1 shell, euler 2)");
     assert_eq!(field(&text, "by hand"), "dropped 12 faces, dropped 1 shell");
+    assert_eq!(field(&text, "size"), "1.000 x 1.000 x 1.000 mm");
+    assert_eq!(field(&text, "vertices"), "8 (welded from 72)");
 }
 
 #[test]

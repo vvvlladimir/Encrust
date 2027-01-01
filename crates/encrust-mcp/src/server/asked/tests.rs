@@ -371,7 +371,7 @@ fn a_scale_taken_back_is_no_edit_and_leaves_the_revision_to_be_shown() {
 }
 
 #[test]
-fn supports_by_a_preset_or_sized_automatically_are_an_edit() {
+fn supports_by_a_preset_or_sized_automatically_are_an_edit_in_place_of_those_standing() {
     let by = |profile: &str| Recipe {
         supports: Some(Supports {
             profile: profile.into(),
@@ -382,7 +382,7 @@ fn supports_by_a_preset_or_sized_automatically_are_an_edit() {
     for profile in ["medium", "auto"] {
         let asked = asked_edits(&by(profile), &bare(), MODEL).expect("supports are an edit");
         assert!(
-            matches!(asked.as_slice(), [Edit::Supports { .. }]),
+            matches!(asked.as_slice(), [Edit::Supports { anew: true, .. }]),
             "{asked:?}"
         );
     }

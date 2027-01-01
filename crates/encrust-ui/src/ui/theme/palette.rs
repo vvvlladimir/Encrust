@@ -63,6 +63,13 @@ pub struct Palette {
     /// The face of a handle: a switch's knob, the layer thumbs, the gizmo's circle. Light
     /// on both palettes, so it stands off the track or the stage under it.
     pub knob: Color32,
+    /// Snow on the start page and the side of it turned from the light: darker on the light
+    /// palette, where white would not show.
+    pub snow: Color32,
+    pub snow_shade: Color32,
+    /// The start page's string of lights, one after another, and the wire they hang on.
+    pub lights: [Color32; 5],
+    pub light_wire: Color32,
     /// What a scrim over the stage is mixed from; its alpha is the most it ever covers.
     pub scrim: Color32,
     /// What every card, menu and window over the stage casts.
@@ -107,6 +114,16 @@ pub(super) const DARK: Palette = Palette {
     picked: Color32::from_rgb(0xff, 0xb1, 0x84),
     picked_wash: Color32::from_rgba_unmultiplied_const(0xf2, 0x76, 0x3a, 26),
     knob: Color32::from_rgb(0xef, 0xeb, 0xe5),
+    snow: Color32::from_rgb(0xee, 0xf3, 0xf8),
+    snow_shade: Color32::from_rgb(0xb0, 0xbf, 0xd0),
+    lights: [
+        Color32::from_rgb(0xff, 0x5a, 0x4d),
+        Color32::from_rgb(0xff, 0xc4, 0x4d),
+        Color32::from_rgb(0x4c, 0xd9, 0x8a),
+        Color32::from_rgb(0x58, 0xa8, 0xff),
+        Color32::from_rgb(0xf0, 0x7b, 0xd2),
+    ],
+    light_wire: Color32::from_rgb(0x3f, 0x5c, 0x4c),
     scrim: Color32::from_rgb(0x05, 0x06, 0x08),
     shadow: Color32::from_black_alpha(115),
 };
@@ -150,6 +167,16 @@ pub(super) const LIGHT: Palette = Palette {
     picked: Color32::from_rgb(0xb0, 0x45, 0x12),
     picked_wash: Color32::from_rgba_unmultiplied_const(0xec, 0x6b, 0x2d, 23),
     knob: Color32::from_rgb(0xff, 0xff, 0xff),
+    snow: Color32::from_rgb(0xc6, 0xd6, 0xe6),
+    snow_shade: Color32::from_rgb(0x98, 0xae, 0xc6),
+    lights: [
+        Color32::from_rgb(0xe8, 0x3f, 0x33),
+        Color32::from_rgb(0xf5, 0xa6, 0x1d),
+        Color32::from_rgb(0x22, 0xb0, 0x65),
+        Color32::from_rgb(0x2f, 0x86, 0xee),
+        Color32::from_rgb(0xe0, 0x55, 0xbb),
+    ],
+    light_wire: Color32::from_rgb(0x4f, 0x6e, 0x5d),
     scrim: Color32::from_rgba_unmultiplied_const(0x14, 0x1e, 0x2d, 115),
     shadow: Color32::from_rgba_unmultiplied_const(0x14, 0x1e, 0x2d, 26),
 };

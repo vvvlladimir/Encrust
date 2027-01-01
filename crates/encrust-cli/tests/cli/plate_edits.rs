@@ -379,6 +379,110 @@ fn two_projects_are_laid_on_one_plate_and_spread_apart() {
 }
 
 #[test]
+fn two_projects_written_together_keep_the_printer_the_flag_names() {
+    let resin = test_resin();
+    let out = output_file("two-projects-printer.encrust");
+    let output = estimate(&[
+        project_fixture().to_str().expect("a UTF-8 path"),
+        project_fixture().to_str().expect("a UTF-8 path"),
+        "--printer",
+        "elegoo-mars-3-pro",
+        "--material",
+        resin.to_str().expect("a UTF-8 path"),
+        "--project-out",
+        out.to_str().expect("a UTF-8 path"),
+    ]);
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    let project = load(&out).expect("the plate written reads back");
+    assert_eq!(project.manifest.machine_of(0).0, Some("elegoo-mars-3-pro"));
+}
+
+const MARS: &str = "elegoo-mars-3-pro";
+
+/// A profile directory holding the resin `my-grey`, set up on the Mars 3 Pro alone.
+fn grey_on_the_mars(name: &str) -> PathBuf {
+    let dir = output_dir(name);
+    let mut grey = printer_profiles::MaterialProfile::default();
+    grey.printers.insert(MARS.to_owned(), Default::default());
+    fs::create_dir_all(dir.join("resins")).expect("the scratch dir is writable");
+    grey.save(&dir.join("resins/my-grey.toml"))
+        .expect("the scratch dir is writable");
+    dir
+}
+
+/// Two copies of the fixture project estimated together with `flags` and written to `out`.
+fn two_together(profiles: &Path, flags: &[&str], out: &Path) -> std::process::Output {
+    let project = project_fixture();
+    let project = project.to_str().expect("a UTF-8 path");
+    let out = out.to_str().expect("a UTF-8 path");
+    let args = ["estimate", project, project, "--project-out", out];
+    encrust_with_profiles(profiles, &[&args, flags].concat())
+}
+
+#[test]
+fn two_projects_on_a_printer_alone_take_the_resin_set_up_on_it_arranged_or_not() {
+    let dir = grey_on_the_mars("two-projects-grey");
+    for extra in [&[][..], &["--arrange"]] {
+        let out = output_file("two-projects-grey.encrust");
+        let output = two_together(&dir, &[&["--printer", MARS], extra].concat(), &out);
+        assert!(output.status.success(), "{extra:?}: {}", stderr(&output));
+        let project = load(&out).expect("the plate written reads back");
+        let machine = project.manifest.machine_of(0);
+        assert_eq!(machine, (Some(MARS), Some("my-grey")), "{extra:?}");
+    }
+}
+
+#[test]
+fn two_projects_refused_for_want_of_a_resin_write_no_project() {
+    let dir = grey_on_the_mars("two-projects-dry");
+    for flags in [
+        &["--printer", "elegoo-saturn-4-ultra"][..],
+        &["--printer", MARS, "--resin", "no-such-resin"],
+    ] {
+        let out = output_file("two-projects-dry.encrust");
+        let output = two_together(&dir, flags, &out);
+        assert!(!output.status.success(), "{flags:?} has no resin to run on");
+        assert!(!out.exists(), "{flags:?} left a plate that cannot print");
+    }
+}
+
+#[test]
+fn projects_laid_a_plate_to_each_printer_keep_the_resin_the_flag_names() {
+    let dir = grey_on_the_mars("every-plate-grey");
+    let mut project = load(&project_fixture()).expect("a fixture");
+    let on = |project: &mut core_engine::project::Project, printer: &str| {
+        let path = output_file(&format!("every-plate-{printer}.encrust"));
+        (project.manifest).set_machine(0, Some(printer.to_owned()), Some("old".to_owned()));
+        core_engine::project::save(&path, project).expect("the temp dir is writable");
+        path
+    };
+    let (mars, saturn) = (
+        on(&mut project, MARS),
+        on(&mut project, "elegoo-saturn-4-ultra"),
+    );
+    let out = output_file("every-plate-grey.encrust");
+    let output = encrust_with_profiles(
+        &dir,
+        &[
+            "estimate",
+            mars.to_str().expect("a UTF-8 path"),
+            saturn.to_str().expect("a UTF-8 path"),
+            "--all-plates",
+            "--resin",
+            "my-grey",
+            "--project-out",
+            out.to_str().expect("a UTF-8 path"),
+        ],
+    );
+    assert!(output.status.success(), "{}", stderr(&output));
+    let manifest = load(&out).expect("the plates written read back").manifest;
+    for plate in 0..2 {
+        assert_eq!(manifest.machine_of(plate).1, Some("my-grey"), "{plate}");
+    }
+}
+
+#[test]
 fn an_orient_naming_the_users_own_printer_and_resin_is_proved_as_the_flag_proves() {
     let edits = edits_file(
         "orient-own-resin-edits.json",

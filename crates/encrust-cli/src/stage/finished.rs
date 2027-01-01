@@ -10,7 +10,6 @@ use core_edit::{Edit, ObjectId};
 use core_engine::SupportPlan;
 use core_engine::project::HollowState;
 use core_geometry::{Scalar, Vec3};
-use core_supports::Unstood;
 use core_volume::HoleKind;
 use printer_profiles::PrinterProfile;
 
@@ -18,7 +17,7 @@ use super::document::{Staging, said};
 use super::{Searched, Shaping};
 use crate::hollowing::{AutoReport, DrainAt, HollowArgs, HollowReport};
 use crate::pipeline::Watch;
-use crate::supports::SupportReport;
+use crate::supports::{SupportReport, SupportsGrown};
 
 /// What hollowing, drilling and supporting one entry's object found.
 #[derive(Default)]
@@ -364,16 +363,17 @@ pub(crate) fn hollow_report(
 pub(crate) fn support_report(
     staging: &Staging,
     id: ObjectId,
-    (trees, contacts, standing, unheld): (usize, Vec<Vec3>, usize, Vec<(Vec3, Unstood)>),
+    grown: SupportsGrown,
 ) -> SupportReport {
     let lowest =
         (staging.mesh(id).and_then(|mesh| mesh.aabb())).map_or(0.0, |box_mm| box_mm.mins.z);
     SupportReport {
         lifted_mm: lowest.max(0.0),
-        contacts,
-        standing,
-        unheld,
-        trees,
+        contacts: grown.contacts,
+        standing: grown.standing,
+        unheld: grown.unheld,
+        crowded: grown.crowded,
+        trees: grown.trees,
         faces: staging.support_faces(id),
         made_for_resin: None,
     }
@@ -405,17 +405,10 @@ fn supported(
         .apply(&edit, id, watch.stop)
         .map_err(said)
         .context("standing the supports")?;
-    let Report::Supported {
-        trees,
-        contacts_mm,
-        standing,
-        unheld,
-        ..
-    } = applied.report
-    else {
-        return Err(anyhow!("the supports run answered no supports"));
-    };
-    let report = support_report(staging, id, (trees, contacts_mm, standing, unheld));
+    let grown = SupportsGrown::of(applied.report)
+        .ok_or_else(|| anyhow!("the supports run answered no supports"))?;
+    staging.cuts.supports_replaced(id);
+    let report = support_report(staging, id, grown);
     if watch.talk {
         print!("{report}");
     }

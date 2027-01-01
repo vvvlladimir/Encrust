@@ -47,6 +47,8 @@ pub struct Doc {
 /// How the plate is looked at: none of it changes what is printed.
 pub struct View {
     pub options: ViewOptions,
+    /// What the start page is decorated with today.
+    pub season: crate::season::Season,
     pub camera: OrbitCamera,
     pub gizmo: TransformGizmo,
     pub section: Section,
@@ -101,6 +103,7 @@ impl View {
     pub fn framing(plate: &BuildPlate) -> Self {
         Self {
             options: ViewOptions::default(),
+            season: crate::season::Season::default(),
             camera: OrbitCamera::framing_plate(plate),
             gizmo: TransformGizmo::default(),
             section: Section::default(),

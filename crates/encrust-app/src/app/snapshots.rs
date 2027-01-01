@@ -65,6 +65,42 @@ fn the_start_page() {
     picture("start", app);
 }
 
+/// The page under its lights after a minute of snow, a ball rolled from the drop zone's. The
+/// clock and the flakes' order are the harness's own, so every run draws the same.
+#[test]
+fn the_start_page_under_snow() {
+    let mut app = app(false);
+    app.view.season.snow = Some(crate::ui::Snow::default());
+    app.view.season.garland = Some(crate::ui::Garland::default());
+    for file in ["Hex tray.stl", "Chess rook.3mf", "Dragon bust.encrust"] {
+        let path = PathBuf::from("/plates").join(file);
+        app.machine.recent.note(&path, crate::updates::now_s());
+    }
+    let mut harness = drawn(Harness::builder().with_size(WINDOW).wgpu(), app);
+    harness.run_steps(600);
+    let zone = harness.get_by_label(&crate::i18n::tr!("start-zone")).rect();
+    let along = |x: f32| zone.left_top() + egui::vec2(x, -3.0);
+    harness.hover_at(along(200.0));
+    harness.step();
+    harness.drag_at(along(200.0));
+    for step in 0..60 {
+        harness.hover_at(along(200.0 + 8.0 * step as f32));
+        harness.step();
+    }
+    harness.drop_at(along(672.0));
+    harness.run_steps(20);
+    harness.snapshot("start_snow");
+    harness.state_mut().machine.general.appearance = crate::prefs::Appearance::Light;
+    harness.run_steps(2);
+    harness.snapshot("start_snow_light");
+    let off = crate::i18n::tr!("start-decorations-off");
+    harness.get_by_label(&off).click();
+    harness.run_steps(2);
+    assert!(!harness.state().machine.general.decorations);
+    let on = crate::i18n::tr!("start-decorations-on");
+    assert!(harness.query_by_label(&on).is_some(), "it can come back");
+}
+
 #[test]
 fn an_empty_plate() {
     let mut app = app(false);

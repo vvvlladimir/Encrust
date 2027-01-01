@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>A cut along a drawn line</title>
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 17l3-6M11 10.5l2 3M15 13l3-6"/>
+    <circle cx="5" cy="19" r="2"/>
+    <circle cx="10" cy="9" r="2"/>
+    <circle cx="14" cy="15" r="2"/>
+    <circle cx="19" cy="5" r="2"/>
+  </g>
+</svg>

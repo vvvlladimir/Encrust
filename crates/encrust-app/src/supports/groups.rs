@@ -340,9 +340,9 @@ impl SupportTool {
             } else {
                 raft_mm
             };
-            let step_mm = wanted_mm - object.supports.raft_lift_mm();
-            if step_mm.abs() > f32::EPSILON {
-                object.transform.translation.z += step_mm;
+            let down_mm = object.supports.raft_lift_mm() - wanted_mm;
+            if down_mm.abs() > f32::EPSILON {
+                object.lower(down_mm);
                 object.supports.set_raft_lift_mm(wanted_mm);
             }
         }

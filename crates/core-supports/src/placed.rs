@@ -93,6 +93,18 @@ impl<'a> Placed<'a> {
         radius_mm: Scalar,
         found: &mut Vec<u32>,
     ) -> bool {
+        self.any_in_ball(centre, radius_mm, found, |_, _| true)
+    }
+
+    /// Whether a face within `radius_mm` of `centre` (plate) passes `counts`, asked with its
+    /// point nearest `centre` and its outward normal, not a unit one; `found` is scratch.
+    pub(crate) fn any_in_ball(
+        &self,
+        centre: Vec3,
+        radius_mm: Scalar,
+        found: &mut Vec<u32>,
+        counts: impl Fn(Vec3, Vec3) -> bool,
+    ) -> bool {
         let Some((matrix, inverse)) = self.matrices else {
             return false;
         };
@@ -103,6 +115,8 @@ impl<'a> Placed<'a> {
             + stretch.y_axis.length_squared()
             + stretch.z_axis.length_squared())
         .sqrt();
+        // A mirrored placement winds every face the other way.
+        let outward = matrix.determinant().signum();
         self.bvh
             .faces_within(inverse.transform_point3(centre), radius_mm * bound, found);
         found.iter().any(|&face| {
@@ -112,7 +126,9 @@ impl<'a> Placed<'a> {
                     matrix.transform_point3(local.b),
                     matrix.transform_point3(local.c),
                 );
-                point_triangle(centre, &triangle).distance_squared(centre) <= radius_mm * radius_mm
+                let nearest = point_triangle(centre, &triangle);
+                nearest.distance_squared(centre) <= radius_mm * radius_mm
+                    && counts(nearest, triangle.normal_unnormalized() * outward)
             })
         })
     }

@@ -6,7 +6,7 @@ members = ["crates/*", "workspace-hack"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.11.0"
+version = "0.12.0"
 edition = "2024"
 rust-version = "1.96"
 license = "AGPL-3.0-only"
@@ -117,12 +117,11 @@ tar = { version = "0.4", default-features = false }
 
 stl_io = "0.11"
 tobj = { version = "4.0", default-features = false }
-quick-xml = "0.42"
+quick-xml = "0.43"
 png = "0.18"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "bmp", "tga"] }
 eframe = "0.36"
 egui = "0.36"
-egui-phosphor = { version = "0.14", default-features = false, features = ["regular"] }
 egui-wgpu = "0.36"
 egui_kittest = { version = "0.36", features = ["snapshot", "wgpu"] }
 # The window's text in the user's language, and which language that is; see docs/decisions/0300.
@@ -142,9 +141,17 @@ rfd = "0.18"
 objc2 = { version = "0.6", default-features = false, features = ["std"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSButton", "NSCell", "NSControl", "NSEvent", "NSMenu", "NSMenuItem", "NSMenuItemBadge", "NSResponder", "NSView", "NSWindow"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager", "NSDictionary", "NSGeometry", "NSNotification", "NSString", "NSURL"] }
+# Finder's thumbnails and previews, in `encrust-quicklook` alone; see docs/decisions/0532.
+block2 = "0.6"
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes", "CFData", "CFString", "objc2"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGColor", "CGColorSpace", "CGContext", "CGDataProvider", "CGImage", "objc2"] }
+objc2-quick-look-thumbnailing = { version = "0.3", default-features = false, features = ["std", "QLThumbnailProvider", "QLThumbnailReply", "QLThumbnailRequest", "block2", "objc2-core-foundation", "objc2-core-graphics"] }
+objc2-quick-look-ui = { version = "0.3", default-features = false, features = ["std", "QLFilePreviewRequest", "QLPreviewProvider", "QLPreviewReply", "QLPreviewingController", "block2", "objc2-core-foundation", "objc2-core-graphics", "objc2-uniform-type-identifiers"] }
+objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTCoreTypes", "UTType"] }
 raw-window-handle = "0.6"
 winresource = { version = "0.1", default-features = false }
 windows = { version = "0.101", default-features = false, features = ["std", "ApplicationModel", "Foundation_Collections", "Services_Store", "System"] }
+windows-core = { version = "0.101", default-features = false, features = ["std", "proc-macros"] }
 criterion = "0.8"
 proptest = "1.11"
 

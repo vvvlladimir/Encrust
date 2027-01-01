@@ -39,13 +39,14 @@ pub fn nav_row(ui: &mut Ui, glyph: &str, label: &str, active: bool, aside: NavAs
     let painter = ui.painter();
     painter.rect_filled(rect, theme::R_CONTROL, fill);
     let left = Align2::LEFT_CENTER;
-    let glyph_at = rect.left_center() + vec2(12.0, 0.0);
-    painter.text(
+    let glyph_pt = theme::glyph::SQUARE;
+    let glyph_at = rect.left_center() + vec2(12.0 + glyph_pt / 2.0, 0.0);
+    icon::paint_state(
+        painter,
         glyph_at,
-        left,
         glyph,
-        theme::icon(theme::glyph::SQUARE),
-        text,
+        (theme::icon(glyph_pt), text),
+        active,
     );
     let label_at = rect.left_center() + vec2(36.0, 0.0);
     painter.text(label_at, left, label, theme::body(), text);

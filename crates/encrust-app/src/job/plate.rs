@@ -25,6 +25,7 @@ pub fn model_of(object: &SceneObject) -> Model {
             .map(|drilled| std::sync::Arc::clone(&drilled.mesh)),
         supports: object.supports.meshes().unwrap_or_default().to_vec(),
         raft: object.supports.raft().cloned(),
+        crowded_mm: object.supports.crowded().to_vec(),
     }
 }
 

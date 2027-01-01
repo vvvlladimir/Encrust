@@ -632,3 +632,36 @@ fn a_neck_wider_than_its_ball_is_refused_on_a_sphere_alone() {
     profile.tip.shape = ContactShape::Plane;
     SupportProfile::from_toml_str(&toml_of(&profile), path()).expect("a plane has no neck");
 }
+
+#[test]
+fn a_profile_that_states_no_edge_offset_has_none() {
+    let shipped = SupportProfile::shipped("medium").expect("the medium preset ships");
+    let text = toml_of(&shipped)
+        .lines()
+        .filter(|line| !line.starts_with("edge_offset_mm"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let parsed = SupportProfile::from_toml_str(&text, path()).expect("still a profile");
+    assert_eq!(parsed.edge_offset_mm, 0.0);
+}
+
+#[test]
+fn an_edge_offset_is_held_to_half_the_spacing_the_density_makes() {
+    let mut profile = SupportProfile::shipped("medium").expect("the medium preset ships");
+    profile.contact_spacing_mm = 4.0;
+    profile.density = 4.0;
+    // Four times the supports over an area stand half as far apart: 2 mm, and half of that is 1.
+    assert!((profile.edge_offset_limit_mm() - 1.0).abs() < 1e-6);
+    profile.edge_offset_mm = 1.0;
+    SupportProfile::from_toml_str(&toml_of(&profile), path()).expect("the limit itself is taken");
+    for outside in [1.1, -0.1] {
+        profile.edge_offset_mm = outside;
+        assert!(matches!(
+            SupportProfile::from_toml_str(&toml_of(&profile), path()),
+            Err(ProfileError::OutOfRange {
+                field: "edge_offset_mm",
+                ..
+            })
+        ));
+    }
+}

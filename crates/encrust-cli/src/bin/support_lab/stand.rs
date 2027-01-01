@@ -233,7 +233,7 @@ fn needs_under(
     let mut needs = generate_supports(
         &stack,
         layer_mm,
-        &plan.placing(),
+        &plan.placing_off_edges(),
         plan.sizing(),
         &[],
         &lows,
@@ -259,6 +259,7 @@ fn needs_under(
         surface: model,
         bvh: &Bvh::build(model),
         blocked: blocked.as_ref(),
+        edge_mm: plan.edge_mm(),
     };
     let done = strengthen(underside, &mut needs, &[], plan, &mut || true)
         .context("the model cannot be read for what its tips carry")?;

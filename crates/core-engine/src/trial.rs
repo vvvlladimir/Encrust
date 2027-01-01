@@ -480,6 +480,7 @@ fn on_its_supports(
         drilled,
         supports: solid(stood.supports).into_iter().collect(),
         raft: stood.raft.and_then(solid),
+        crowded_mm: Vec::new(),
     }
 }
 

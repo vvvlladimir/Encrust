@@ -112,3 +112,17 @@ fn a_mapped_mesh_keeps_its_seams_and_says_which_faces_turned() {
     assert_eq!(mesh.faces.len(), faces);
     assert_eq!(settled.turned, [last as u32]);
 }
+
+#[test]
+fn a_two_sided_face_far_above_goes_with_its_height() {
+    let mut mesh = cuboid(Vec3::ZERO, Vec3::ONE);
+    let first = mesh.vertices.len() as u32;
+    (mesh.vertices).extend([Vec3::X, Vec3::Y, Vec3::ZERO].map(|at| at + Vec3::Z * 50.0));
+    let face = [first, first + 1, first + 2];
+    mesh.faces.extend([face, [face[0], face[2], face[1]]]);
+
+    assert_eq!(settle(&mut mesh, false).doubled.len(), 2);
+
+    let top = mesh.aabb().expect("the cube is left").maxs.z;
+    assert!((top - 1.0).abs() < 1e-6, "1 mm tall, not {top}");
+}

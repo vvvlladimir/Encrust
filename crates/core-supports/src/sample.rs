@@ -5,6 +5,9 @@ use core_geometry::Vec2;
 use crate::base::hull;
 use crate::field::Field;
 
+mod room;
+pub use room::{Insets, Room};
+
 /// How near a point inside a piece may stand to one already taken, as a share of the
 /// spacing: the radius a standing support holds over, see [`crate::config::SampleConfig`].
 const FILL_REACH: (i32, i32) = (3, 4);
@@ -20,19 +23,23 @@ const END_SHARE: i32 = 3;
 /// degrees, which a square has and a circle wider than a few arms does not.
 const CORNER_TURN_COS: f32 = 0.707;
 
+/// The most of a part's width an edge offset takes off each side of the supports that steady it:
+/// an eighth, so they still stand wide enough apart to keep it from rocking.
+const STANCE_OFFSET_SHARE: i32 = 8;
+
 /// How far apart the supports that steady a part stand, as a share of how far across it
 /// is: three on a round rim are 0.87 of it apart, so 0.8 keeps three and refuses a fourth.
 const STANCE_REACH: (i32, i32) = (4, 5);
 
 /// Where supports go on one unsupported piece, as cells: corners, outline, then a grid-anchored
-/// lattice so layers agree; `room` is `inset` cells in, a narrow piece uses its own; never empty.
-pub fn sample_piece(piece: &Field, room: &Field, inset: i32, spacing: i32) -> Vec<[i32; 2]> {
+/// lattice so layers agree, each where `room` lets a head stand; never empty.
+pub fn sample_piece(piece: &Field, room: &Room, spacing: i32) -> Vec<[i32; 2]> {
     let spacing = spacing.max(1);
-    let (clear, narrow) = standing_room(piece, room, inset);
+    let standing = room.standing(piece);
     let mut taken = Thinning::new(spacing);
     let mut points = Vec::new();
 
-    for part in [&clear, &narrow] {
+    for part in &standing {
         let rim = part.rim();
         for point in corners(&rim, spacing).into_iter().chain(cells_of(&rim)) {
             if taken.take(point, spacing) {
@@ -44,7 +51,7 @@ pub fn sample_piece(piece: &Field, room: &Field, inset: i32, spacing: i32) -> Ve
     let fill = (spacing * FILL_REACH.0 / FILL_REACH.1).max(1);
     // The staggered lattice first, then one of a quarter of its step into the gaps the
     // outline's supports opened in it: fine enough that no place is left a spacing away.
-    for part in [&clear, &narrow] {
+    for part in &standing {
         let inside = lattice_of(part, spacing)
             .into_iter()
             .chain(fill_of(part, spacing));
@@ -55,8 +62,7 @@ pub fn sample_piece(piece: &Field, room: &Field, inset: i32, spacing: i32) -> Ve
         }
     }
     if points.len() == 1 {
-        let room = if clear.is_empty() { &narrow } else { &clear };
-        return middle_of(room).into_iter().collect();
+        return standing.iter().find_map(middle_of).into_iter().collect();
     }
     points
 }
@@ -69,26 +75,46 @@ pub fn end_reach(spacing: i32) -> i32 {
 
 /// The end of each toe or spike of one unsupported piece, as cells: a part narrower than twice
 /// [`end_reach`], whose end a support at its root holds only as a lever; see ADR 0433.
-pub fn sample_ends(piece: &Field, room: &Field, inset: i32, spacing: i32) -> Vec<[i32; 2]> {
-    let (clear, narrow) = standing_room(piece, room, inset);
-    ends(piece, &clear.with(&narrow), end_reach(spacing.max(1)))
-}
-
-/// The ends of `piece`'s parts narrower than twice `reach`, sticking out 1.5 `reach` past it opened
-/// by `reach`, each at its `standing` cell furthest from the piece's middle (ADR 0433).
-fn ends(piece: &Field, standing: &Field, reach: i32) -> Vec<[i32; 2]> {
-    let body = piece.shrunk(reach);
-    let Some(middle) = middle_of(piece).filter(|_| !body.is_empty()) else {
+pub fn sample_ends(piece: &Field, room: &Room, spacing: i32) -> Vec<[i32; 2]> {
+    let reach = end_reach(spacing.max(1));
+    let Some((mut out, middle)) = toes(piece, reach) else {
         return Vec::new();
     };
     let distance =
-        |[x, y]: [i32; 2]| i64::from(x - middle[0]).pow(2) + i64::from(y - middle[1]).pow(2);
-    let out = piece.uncarried_by(&body, reach * 3 / 2);
-    out.without(&out.without(standing))
-        .pieces()
-        .iter()
-        .filter_map(|toe| cells_of(toe).max_by_key(|cell| distance(*cell)))
-        .collect()
+        |[x, y]: [i32; 2], to: [i32; 2]| i64::from(x - to[0]).pow(2) + i64::from(y - to[1]).pow(2);
+    let end_of = |field: &Field| cells_of(field).max_by_key(|cell| distance(*cell, middle));
+    let near = i64::from(held_reach(reach)).pow(2);
+    let mut ends = Vec::new();
+    // Each toe as far in as still holds its end; what no offset does is held at the least inset.
+    for toe in out.pieces() {
+        let Some(tip) = end_of(&toe) else { continue };
+        let end = (room.offset_from_edges(&toe))
+            .filter_map(|inside| end_of(&inside))
+            .find(|end| distance(*end, tip) <= near);
+        if let Some(end) = end {
+            ends.push(end);
+            out = out.without(&toe);
+        }
+    }
+    let standing = (room.standing_at_least(piece).iter())
+        .fold(Field::default(), |standing, part| standing.with(part));
+    let held = out.without(&out.without(&standing));
+    ends.extend(held.pieces().iter().filter_map(end_of));
+    ends
+}
+
+/// How far past what holds it a part may reach and need no support at its own end, in cells: a
+/// toe's square corner is 1.41 of `reach` from the middle of its end.
+fn held_reach(reach: i32) -> i32 {
+    reach * 3 / 2
+}
+
+/// The parts of `piece` narrower than twice `reach` that stick out [`held_reach`] past it opened
+/// by `reach`, and the piece's middle (ADR 0433).
+fn toes(piece: &Field, reach: i32) -> Option<(Field, [i32; 2])> {
+    let body = piece.shrunk(reach);
+    let middle = middle_of(piece).filter(|_| !body.is_empty())?;
+    Some((piece.uncarried_by(&body, held_reach(reach)), middle))
 }
 
 /// The cell of `field` nearest the mean of its cells, or `None` for an empty one.
@@ -105,32 +131,23 @@ fn middle_of(field: &Field) -> Option<[i32; 2]> {
 }
 
 /// Where the supports that steady one part go: a few on its outline, as far apart as it is
-/// across, `inset` cells in where the part is wide enough, so one place held is held at three.
-pub fn sample_stance(piece: &Field, inset: i32) -> Vec<[i32; 2]> {
-    let (clear, narrow) = standing_room(piece, &piece.shrunk(inset), inset);
-    let outline = clear.rim().with(&narrow.rim());
-    let Some((min, max)) = outline.bounds() else {
-        return Vec::new();
-    };
-    let across = (max[0] - min[0] + 1).max(max[1] - min[1] + 1);
-    let reach = (across * STANCE_REACH.0 / STANCE_REACH.1).max(1);
+/// across, `insets` in where the part is wide enough, so one place held is held at three.
+pub fn sample_stance(piece: &Field, insets: Insets) -> Vec<[i32; 2]> {
+    let insets = insets.capped(across_of(piece) / STANCE_OFFSET_SHARE);
+    let outline = (Room::new(piece, insets).standing(piece).iter())
+        .fold(Field::default(), |outline, part| outline.with(&part.rim()));
+    let reach = (across_of(&outline) * STANCE_REACH.0 / STANCE_REACH.1).max(1);
     let mut taken = Thinning::new(reach);
     cells_of(&outline)
         .filter(|point| taken.take(*point, reach))
         .collect()
 }
 
-/// The cells of `piece` inside `room`, and the cells of it further than a head's width
-/// from any of those: what is too narrow for a head to stand clear of the outline.
-fn standing_room(piece: &Field, room: &Field, inset: i32) -> (Field, Field) {
-    if inset <= 0 {
-        return (piece.clone(), Field::default());
-    }
-    let clear = piece.without(&piece.without(room));
-    // Twice the inset, because a square corner is 1.41 of it from the room inside it and
-    // is not a narrow place.
-    let narrow = piece.uncarried_by(&clear, 2 * inset);
-    (clear, narrow)
+/// How far across `field` is along the longer side of its bounds, in cells.
+fn across_of(field: &Field) -> i32 {
+    field.bounds().map_or(0, |(min, max)| {
+        (max[0] - min[0] + 1).max(max[1] - min[1] + 1)
+    })
 }
 
 /// The cells taken so far, in buckets one spacing across, so that asking whether a cell

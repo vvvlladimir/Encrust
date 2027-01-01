@@ -12,6 +12,7 @@ use crate::job::{Edit, EditJob, EditOutcome};
 use crate::measure::EdgeCache;
 use crate::scene::{ObjectId, Scene, SceneObject, Taken};
 use crate::status::Status;
+use crate::supports::SupportTool;
 use crate::ui::theme;
 
 /// The faces picked on one model, and the patch they are marked with.
@@ -176,7 +177,7 @@ impl Hand {
 
     /// Puts every change that has finished on its model, unless the model changed since.
     /// Returns whether one is still running.
-    pub fn poll(&mut self, scene: &mut Scene, status: &mut Status) -> bool {
+    pub fn poll(&mut self, scene: &mut Scene, tool: &mut SupportTool, status: &mut Status) -> bool {
         let mut done = Vec::new();
         self.jobs.retain_mut(|(job, taken)| match job.poll() {
             None => true,
@@ -189,9 +190,9 @@ impl Hand {
             *status = match (outcome, scene.get_mut(taken.id)) {
                 (EditOutcome::Failed(message), _) => Status::Error(message),
                 (EditOutcome::Done(shaped, said), Some(object)) if taken.is_model(object) => {
-                    let supports = object.supports.point_count();
-                    object.reshape(*shaped);
-                    Status::Info(super::and_removed(said, supports))
+                    let id = object.id;
+                    let supports = super::mend(scene, tool, id, *shaped);
+                    Status::Info(super::and_supports(said, supports))
                 }
                 (EditOutcome::Done(..), _) => {
                     Status::Error(tr!("job-model-changed", name = taken.name.title()))

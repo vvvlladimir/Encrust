@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use super::feed::{self, Download, FEED_URL, Offer, Version};
 use super::progress::{Progress, Step};
-use super::{UpdateError, dev, verify};
+use super::whole::Whole;
+use super::{UpdateError, bundle, dev, package, setup, verify};
 use crate::i18n::tr;
 
 /// The feed is a few kilobytes; anything near this is not the feed.
@@ -44,18 +45,24 @@ struct Binaries {
 pub fn check(running: Version) -> Result<Option<Offer>, UpdateError> {
     let url = dev::feed_url();
     let text = fetch(url.as_deref().unwrap_or(FEED_URL), FEED_LIMIT, FEED_TIMEOUT)?;
-    feed::read(&text, running, feed::platform())
+    let Some(whole) = Whole::running() else {
+        return feed::read(&text, running, feed::platform());
+    };
+    let stated = whole.stated().unwrap_or(running);
+    feed::read_whole(&text, running, stated, feed::platform(), &whole)
 }
 
 /// Downloads `download`, refuses it unless the release key signed it for `version`, and
-/// replaces `exe` with what it holds, and the `encrust` beside `exe` when there is one.
-/// `progress` follows it, and stops the download when cancelled.
+/// replaces `exe` with what it holds, and the `encrust` beside `exe` when there is one, or
+/// the whole installed copy around `exe` when the archive is made for one.
+/// `progress` follows it, and stops the download when cancelled. Answers the Windows installer
+/// that waits for the window to close, where that is what finishes it.
 pub fn install(
     download: &Download,
     version: Version,
     exe: &Path,
     progress: &Progress,
-) -> Result<(), UpdateError> {
+) -> Result<Option<PathBuf>, UpdateError> {
     progress.enter(Step::Download);
     let archive = fetch_counted(&download.url, progress)?;
     progress.enter(Step::Verify);
@@ -67,8 +74,28 @@ pub fn install(
         &expected,
     )?;
     progress.enter(Step::Install);
-    let binaries = unpack(&archive, &download.archive)?;
-    swap(exe, &binaries)
+    match Whole::around(exe).filter(|whole| whole.is_replaced_by(&download.archive)) {
+        Some(Whole::Bundle(bundle)) => bundle::replace(&bundle, &archive)?,
+        Some(Whole::Setup(_)) => return setup::keep(&archive).map(Some),
+        Some(Whole::AppImage(file)) => replace(&file, &archive)?,
+        Some(Whole::Package) => package::install(&archive, version, &download.signature)?,
+        None => swap(exe, &unpack(&archive, &download.archive)?)?,
+    }
+    Ok(None)
+}
+
+/// Starts the installed build at `exe`. A bundle is opened by the system, which then reads
+/// its `Info.plist` afresh: the file types it declares are what an update may have changed.
+pub fn start(exe: &Path) -> std::io::Result<()> {
+    let mut command = match bundle::around(exe) {
+        Some(around) => {
+            let mut open = std::process::Command::new("/usr/bin/open");
+            open.arg("-n").arg(around);
+            open
+        }
+        None => std::process::Command::new(exe),
+    };
+    command.spawn().map(drop)
 }
 
 /// The binary this window was started from, or why the window must not replace it.
@@ -80,8 +107,11 @@ pub fn current_exe() -> Result<PathBuf, String> {
     if cfg!(windows) && in_store_package(&exe) {
         return Err(tr!("update-by-store"));
     }
-    if packaged(&exe, std::env::var_os("APPIMAGE").is_some()) {
+    if packaged(&exe) {
         return Err(tr!("update-by-package"));
+    }
+    if in_read_only_bundle() {
+        return Err(tr!("update-move-app"));
     }
     Ok(exe)
 }
@@ -94,16 +124,29 @@ pub fn from_store() -> bool {
     *STORE
 }
 
+/// Whether this window's bundle has to be moved before it can be replaced; asked of the system
+/// once, as the window asks every frame.
+fn in_read_only_bundle() -> bool {
+    static READ_ONLY: LazyLock<bool> = LazyLock::new(|| {
+        let bundle = std::env::current_exe()
+            .ok()
+            .as_deref()
+            .and_then(bundle::around);
+        bundle.is_some_and(|bundle| bundle::is_read_only(&bundle))
+    });
+    *READ_ONLY
+}
+
 /// Windows installs every MSIX package under a `WindowsApps` directory, on whichever drive.
 fn in_store_package(exe: &Path) -> bool {
     exe.components()
         .any(|part| part.as_os_str().eq_ignore_ascii_case("WindowsApps"))
 }
 
-/// An AppImage runs from a read-only mount, and what a `.deb` put under `/usr` is the
-/// package manager's to replace.
-fn packaged(exe: &Path, appimage: bool) -> bool {
-    appimage || (cfg!(target_os = "linux") && exe.starts_with("/usr"))
+/// What lies under `/usr` is the package manager's to replace, and only the `.deb`'s can be
+/// asked to from here.
+fn packaged(exe: &Path) -> bool {
+    cfg!(target_os = "linux") && exe.starts_with("/usr") && !package::around(exe)
 }
 
 /// Removes what a swap on Windows had to leave behind, the old binary it could not delete
@@ -111,6 +154,9 @@ fn packaged(exe: &Path, appimage: bool) -> bool {
 pub fn sweep() {
     if let Ok(exe) = std::env::current_exe() {
         let _ = fs::remove_file(aside(&exe));
+    }
+    if cfg!(windows) {
+        setup::sweep();
     }
 }
 

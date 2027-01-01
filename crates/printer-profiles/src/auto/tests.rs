@@ -148,3 +148,28 @@ fn a_spacing_of_zero_is_refused() {
         Err(ProfileError::OutOfRange { .. })
     ));
 }
+
+#[test]
+fn an_edge_offset_is_none_unstated_and_refused_past_half_the_spacing() {
+    let mut auto = shipped();
+    assert_eq!(auto.edge_offset_mm, 0.0);
+    auto.edge_offset_mm = 1.6;
+    let source = toml::to_string(&auto).expect("a profile serialises");
+    assert!(matches!(
+        AutoProfile::from_toml_str(&source, Path::new("auto/odd.toml")),
+        Err(ProfileError::OutOfRange {
+            field: "edge_offset_mm",
+            ..
+        })
+    ));
+}
+
+#[test]
+fn an_edge_offset_goes_onto_a_shape_and_comes_back() {
+    let mut auto = shipped();
+    let shape = SupportProfile::shipped("heavy").expect("the heavy preset ships");
+    let mut placing = auto.placing_with(&shape);
+    placing.edge_offset_mm = 0.7;
+    auto.take_placing(&placing);
+    assert_eq!(auto.placing_with(&shape).edge_offset_mm, 0.7);
+}

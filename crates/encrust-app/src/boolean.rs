@@ -1,5 +1,5 @@
 use anyhow::{Result, bail};
-use core_document::ApplyError;
+use core_document::{ApplyError, raft_lift_under};
 use core_geometry::transform_mesh;
 use core_volume::Boolean;
 
@@ -59,6 +59,10 @@ impl BooleanTool {
     }
 
     fn start_on(&mut self, models: &[&SceneObject], op: Boolean, method: Method) {
+        let stood = models.iter().map(|object| {
+            let lowest_mm = object.world_bounds().map(|bounds| bounds.mins.z);
+            (lowest_mm, object.supports.raft_lift_mm())
+        });
         self.job = Some(BooleanJob::spawn(BooleanRequest {
             taken: models.iter().map(|object| Taken::of(object)).collect(),
             placed: models
@@ -69,6 +73,7 @@ impl BooleanTool {
                 .iter()
                 .map(|object| (object.hollow.clone(), object.transform))
                 .collect(),
+            off_raft_mm: raft_lift_under(stood, op),
             op,
             method,
         }));
@@ -95,7 +100,7 @@ impl BooleanTool {
         let (taken, took) = job.taken();
         let (name, count) = (taken.first()?.name.title(), taken.len());
         let (voxel_mm, through) = (made.voxel_mm, made.hollowed.through);
-        let notes = match landing::land_remade(scene, (taken, took), made) {
+        let notes = match landing::land_remade(scene, (taken, took), made, job.off_raft_mm()) {
             Ok(notes) => notes,
             Err(changed) => return Some(Status::Error(changed)),
         };

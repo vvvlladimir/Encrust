@@ -3,7 +3,7 @@ use super::{Pass, contact_of};
 use crate::config::LEAN_BANDS;
 use crate::detect::{across_mm, unsupported};
 use crate::field::Field;
-use crate::sample::{end_reach, sample_ends, sample_piece};
+use crate::sample::{Room, end_reach, sample_ends, sample_piece};
 use core_geometry::Scalar;
 use core_slicer::Layer;
 
@@ -70,7 +70,7 @@ impl Pass<'_> {
         if found.is_empty() {
             return Wanted::default();
         }
-        let room = layer.shrunk(self.inset);
+        let room = Room::new(layer, self.insets);
         let flatness = self.flatness(below, reference, rise_mm);
         // Islands first: a support under one also holds the overhang it is part of, which the
         // coverage check then leaves alone; steadied last, as sparsely as the profile says.
@@ -85,7 +85,7 @@ impl Pass<'_> {
     }
 
     /// Each island's cells, held closer the smaller it is.
-    pub(super) fn want_islands(&self, islands: &[Field], room: &Field, wanted: &mut Wanted) {
+    pub(super) fn want_islands(&self, islands: &[Field], room: &Room, wanted: &mut Wanted) {
         for piece in islands {
             let area_mm2 = piece.cell_count() as Scalar * self.cell_mm2();
             let spacing_mm = self.config.island_spacing_mm(area_mm2);
@@ -93,7 +93,7 @@ impl Pass<'_> {
             let spacing = self.grid.cells_of(spacing_mm).max(1);
             let on = On::Island(area_mm2);
             wanted.cells.extend(
-                sample_piece(piece, room, self.inset, spacing)
+                sample_piece(piece, room, spacing)
                     .into_iter()
                     .map(|cell| (cell, coverage_mm, on)),
             );
@@ -106,14 +106,14 @@ impl Pass<'_> {
     pub(super) fn want_ends(
         &self,
         piece: &Field,
-        room: &Field,
+        room: &Room,
         spacing: i32,
         on: On,
         wanted: &mut Wanted,
     ) {
         let reach_mm = self.grid.millimetres_of(end_reach(spacing));
         wanted.ends.extend(
-            sample_ends(piece, room, self.inset, spacing)
+            sample_ends(piece, room, spacing)
                 .into_iter()
                 .map(|cell| (cell, reach_mm, on)),
         );
@@ -123,13 +123,13 @@ impl Pass<'_> {
     pub(super) fn want_overhangs(
         &self,
         overhangs: &[Field],
-        room: &Field,
+        room: &Room,
         flatness: &Flatness<'_>,
         wanted: &mut Wanted,
     ) {
         for piece in overhangs {
             wanted.cells.extend(
-                sample_piece(piece, room, self.inset, self.spacing)
+                sample_piece(piece, room, self.spacing)
                     .into_iter()
                     .map(|cell| {
                         let spacing_mm = self.config.band_spacing_mm(flatness.band_of(cell));
@@ -141,7 +141,7 @@ impl Pass<'_> {
     }
 
     /// Each step's cells; a step too small to be held as one is the overhang it always was.
-    pub(super) fn want_steps(&self, steps: &[Field], room: &Field, wanted: &mut Wanted) {
+    pub(super) fn want_steps(&self, steps: &[Field], room: &Room, wanted: &mut Wanted) {
         for piece in steps {
             let new_mm3 = piece.cell_count() as Scalar * self.cell_mm2() * self.layer_height_mm;
             let on = match self.sizing.and_then(|auto| auto.step_size(new_mm3)) {
@@ -153,7 +153,7 @@ impl Pass<'_> {
     }
 
     /// The slopes wide enough to steady a part on, held as sparsely as the profile says.
-    pub(super) fn want_slopes(&self, slopes: &[Field], room: &Field, wanted: &mut Wanted) {
+    pub(super) fn want_slopes(&self, slopes: &[Field], room: &Room, wanted: &mut Wanted) {
         let Some(auto) = self.sizing else {
             return;
         };
@@ -170,7 +170,7 @@ impl Pass<'_> {
     pub(super) fn want_level(
         &self,
         pieces: &[Field],
-        room: &Field,
+        room: &Room,
         spacing: i32,
         on: On,
         wanted: &mut Wanted,
@@ -178,7 +178,7 @@ impl Pass<'_> {
         let level_mm = self.config.coverage_at(self.config.spacing_mm);
         for piece in pieces {
             wanted.cells.extend(
-                sample_piece(piece, room, self.inset, spacing)
+                sample_piece(piece, room, spacing)
                     .into_iter()
                     .map(|cell| (cell, level_mm, on)),
             );

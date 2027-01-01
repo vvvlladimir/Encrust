@@ -132,8 +132,8 @@ fn where_fields(ui: &mut egui::Ui, window: &mut Window) {
     super::shown::clean_surface(ui, window, &about);
 }
 
-/// Why supports were left out, then the run's progress, or the cavity's button for a hollow
-/// model over Fill painted areas over Grow (ADR 0336).
+/// Why supports were left out or stand too near, then the run's progress, or the cavity's button
+/// for a hollow model over Fill painted areas over Grow (ADR 0336).
 pub fn action(ui: &mut egui::Ui, window: &mut Window) {
     let points = window
         .doc
@@ -147,21 +147,22 @@ pub fn action(ui: &mut egui::Ui, window: &mut Window) {
         .scene
         .picked_targets()
         .any(SceneObject::supports_pending);
-    let lost = if growing {
+    let shortfalls = if growing {
         Vec::new()
     } else {
-        lost(window.doc)
+        shortfalls(window.doc)
     };
     // A run under way holds the panel, Grow saying why; its progress stands at the foot.
     ui.add_enabled_ui(window.tools.supports.job.is_none(), |ui| {
         cavity(ui, window);
         fill(ui, window);
-        grow(ui, window, points, &lost);
+        grow(ui, window, points, &shortfalls);
     });
 }
 
-/// A line with its count for each reason supports were left out (ADR 0429).
-fn lost(doc: &Doc) -> Vec<String> {
+/// A line with its count for each reason supports were left out (ADR 0429), then for those that
+/// stand nearer the model than their clearance (ADR 0528).
+fn shortfalls(doc: &Doc) -> Vec<String> {
     let mut reasons = Vec::new();
     for why in [Unstood::HeadBlocked, Unstood::FacesUp, Unstood::NoGround] {
         let count = doc
@@ -178,6 +179,12 @@ fn lost(doc: &Doc) -> Vec<String> {
             Unstood::FacesUp => tr!("supports-lost-faces-up", count = count),
             Unstood::NoGround => tr!("supports-lost-no-ground", count = count),
         });
+    }
+    let crowded: usize = (doc.scene.picked_targets())
+        .map(|object| object.supports.crowded().len())
+        .sum();
+    if crowded > 0 {
+        reasons.push(tr!("supports-under-clearance", count = crowded));
     }
     reasons
 }

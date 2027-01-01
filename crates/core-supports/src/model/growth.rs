@@ -3,9 +3,9 @@ use std::sync::Arc;
 use super::{Built, ModelSupports};
 use crate::{
     Blocked, Clearances, Lost, Placed, Profiles, ShadedSupports, SupportPoint, SupportTree,
-    columns, grow_beside, lost,
+    columns, crowded, grow_beside, lost,
 };
-use core_geometry::{Bvh, Mesh, Region, Transform};
+use core_geometry::{Bvh, Mesh, Region, Transform, Vec3};
 use printer_profiles::SupportProfile;
 
 /// What the trees of one model are grown from, taken off it so that they can be grown on
@@ -30,14 +30,15 @@ impl Growth {
         let placed = Placed::new(surface, bvh, self.transform)
             .blocking(keep_out.as_ref())
             .remembering(&self.clearances);
-        let (trees, lost, meshes) =
+        let (trees, lost, (meshes, crowded)) =
             Profiles::new(&self.table).map_or_else(Default::default, |profiles| {
                 let standing = with_frozen(&[], &self.frozen, self.transform);
                 let columns = columns(&self.points, &placed, profiles);
                 let trees = grow_beside(&columns, &standing, &placed, profiles);
                 let lost = lost(&self.points, &trees, &placed, profiles);
                 let all = with_frozen(&trees, &self.frozen, self.transform);
-                (trees, lost, ShadedSupports::of(&all, &placed, profiles))
+                let meshes = ShadedSupports::of(&all, &placed, profiles);
+                (trees, lost, (meshes, crowded(&all, &placed, profiles)))
             });
         Grown {
             forest: Forest {
@@ -50,6 +51,7 @@ impl Growth {
             revision: self.revision,
             frozen: self.frozen,
             meshes,
+            crowded,
         }
     }
 }
@@ -74,6 +76,8 @@ pub struct Grown {
     /// The frozen trees `meshes` were built with, which still hold if the model's still match.
     pub(super) frozen: Vec<SupportTree>,
     pub(super) meshes: ShadedSupports,
+    /// What [`ModelSupports::crowded`] answers once they are taken.
+    pub(super) crowded: Vec<Vec3>,
 }
 
 /// The trees grown from the points, in plate coordinates, and what they were grown against.
@@ -141,6 +145,12 @@ impl ModelSupports {
         self.forest.as_ref().map_or(&[], |forest| &forest.lost)
     }
 
+    /// The contacts, plate mm, of the supports standing nearer the model beside them than their
+    /// profile's clearance, once built.
+    pub fn crowded(&self) -> &[Vec3] {
+        self.built.as_ref().map_or(&[], |built| &built.crowded)
+    }
+
     /// What the trees grow from as it last changed; a run grown from another is stale.
     pub fn revision(&self) -> u64 {
         self.revision
@@ -156,6 +166,7 @@ impl ModelSupports {
             forest,
             frozen,
             meshes,
+            crowded,
             ..
         } = grown;
         self.built = (frozen == self.frozen).then(|| {
@@ -163,6 +174,7 @@ impl ModelSupports {
             Built {
                 trees: with_frozen(&forest.trees, &frozen, forest.transform),
                 grown: forest.trees.len(),
+                crowded,
                 meshes,
                 raft,
                 transform: forest.transform,

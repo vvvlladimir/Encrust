@@ -14,7 +14,7 @@ name: Release
 # `.dmg`, `-setup.exe`, `.AppImage` and `.deb` from `cargo packager`, configured in
 # crates/encrust-app/Cargo.toml; Windows and Linux are built for x86_64 and ARM64 alike, and the
 # Microsoft Store gets one `.msixupload` bundling both Windows builds; each target also gets a
-# `.mcpb` for chat apps. Nothing is code-signed;
+# `.mcpb` for chat apps. No certificate signs anything: the macOS bundle is sealed ad-hoc (ADR-0530),
 # each archive is signed with the project's release key, and `latest.json` names them for the
 # window's update check. Publishing the draft is what makes that feed visible. See ADR-0160,
 # ADR-0162, ADR-0172, ADR-0286 and ADR-0454.
@@ -149,17 +149,19 @@ jobs:
               | select(.installers or .store)]}' <<'EOF'
           [
             {"platform": "macos", "os": "macos-latest", "target": "aarch64-apple-darwin",
-             "archive": "encrust-macos-aarch64.tar.gz", "formats": "dmg"},
+             "archive": "encrust-macos-aarch64.tar.gz", "formats": "app,dmg",
+             "previews": "encrust-quicklook"},
             {"platform": "macos", "os": "macos-latest", "target": "x86_64-apple-darwin",
-             "archive": "encrust-macos-x86_64.tar.gz", "formats": "dmg"},
+             "archive": "encrust-macos-x86_64.tar.gz", "formats": "app,dmg",
+             "previews": "encrust-quicklook"},
             {"platform": "linux", "os": "ubuntu-22.04", "target": "x86_64-unknown-linux-gnu",
              "archive": "encrust-linux-x86_64.tar.gz", "formats": "appimage,deb"},
             {"platform": "linux", "os": "ubuntu-22.04-arm", "target": "aarch64-unknown-linux-gnu",
              "archive": "encrust-linux-aarch64.tar.gz", "formats": "appimage,deb"},
             {"platform": "windows", "os": "windows-latest", "target": "x86_64-pc-windows-msvc",
-             "archive": "encrust-windows-x86_64.zip", "formats": "nsis"},
+             "archive": "encrust-windows-x86_64.zip", "formats": "nsis", "previews": "encrust-explorer"},
             {"platform": "windows", "os": "windows-11-arm", "target": "aarch64-pc-windows-msvc",
-             "archive": "encrust-windows-aarch64.zip", "formats": "nsis"}
+             "archive": "encrust-windows-aarch64.zip", "formats": "nsis", "previews": "encrust-explorer"}
           ]
           EOF
           )
@@ -190,10 +192,19 @@ jobs:
 
       # No rust-cache: a release target directory is gone by the next release, evicted after seven
       # days, and only crowded CI's caches out of the 10 GB until then. See ADR-0467.
+      # `previews` is what Finder or Explorer loads; Linux runs the CLI for it (ADR 0532).
       - name: Build
         run: >
           cargo build --release --locked --target ${{ matrix.target }}
           -p encrust-app -p encrust-cli
+          ${{ matrix.previews && format('-p {0}', matrix.previews) || '' }}
+
+      # The linker signs for Apple silicon alone, and the packager signs the window before the
+      # CLI beside it, which the window's own signature must already find signed.
+      - name: Sign the loose binaries
+        if: matrix.platform == 'macos'
+        working-directory: target/${{ matrix.target }}/release
+        run: codesign --force --sign - encrust-gui encrust
 
       # The profiles are compiled into printer-profiles, so the archive needs no asset directory.
       # The licences it does need: handing somebody the binary is what obliges us to pass on both
@@ -220,7 +231,8 @@ jobs:
       - uses: taiki-e/install-action@v2
         if: matrix.installers
         with:
-          tool: cargo-packager
+          # The desktop entry's name comes of it, and `app.encrust.encrust.metainfo.xml` names that entry.
+          tool: cargo-packager@0.11.8
 
       # cargo packager saves AppRun at 0764 and the latest appimagetool refuses an AppRun others
       # cannot run; one already in its cache is kept, so it is put there at 0755 first.
@@ -243,9 +255,25 @@ jobs:
         shell: bash
         env:
           APPIMAGE_EXTRACT_AND_RUN: 1
+          # Read by the packager's hook on a Mac alone, `assets/macos/embed-previews.sh`.
+          ENCRUST_BUNDLE: ${{ github.workspace }}/packages/Encrust.app
+          ENCRUST_QUICKLOOK: ${{ github.workspace }}/target/${{ matrix.target }}/release/encrust-quicklook
         run: >
           cargo packager --release --target ${{ matrix.target }} -p encrust-app
           -f ${{ matrix.formats }} -o "$GITHUB_WORKSPACE/packages"
+
+      # The whole signed bundle, which the window's update puts in place of its own; the loose
+      # binaries stay for windows from before it (ADR 0530).
+      - name: Pack the app bundle
+        if: matrix.installers && matrix.platform == 'macos'
+        shell: bash
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+          COPYFILE_DISABLE: 1
+        run: |
+          codesign --verify --deep --strict packages/Encrust.app
+          mkdir installers
+          tar -czf "installers/${ARCHIVE%.tar.gz}-app.tar.gz" -C packages Encrust.app
 
       # Names without the version, so `releases/latest/download/<name>` always works.
       - name: Attach them to the draft
@@ -258,15 +286,13 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           arch="${TARGET%%-*}"
-          # Debian names the architectures its own way.
-          case "$arch" in x86_64) deb=amd64 ;; aarch64) deb=arm64 ;; esac
-          mkdir installers
+          mkdir -p installers
           for path in packages/*; do
             case "$path" in
-              *.dmg) name="Encrust-macos-$arch.dmg" ;;
-              *-setup.exe) name="Encrust-windows-$arch-setup.exe" ;;
-              *.AppImage) name="Encrust-linux-$arch.AppImage" ;;
-              *.deb) name="encrust_$deb.deb" ;;
+              *.dmg) name="encrust-macos-$arch.dmg" ;;
+              *-setup.exe) name="encrust-windows-$arch-setup.exe" ;;
+              *.AppImage) name="encrust-linux-$arch.AppImage" ;;
+              *.deb) name="encrust-linux-$arch.deb" ;;
               *) continue ;;
             esac
             cp "$path" "installers/$name"
@@ -284,7 +310,7 @@ jobs:
         run: |
           mkdir store
           cp "target/$TARGET/release/encrust-gui.exe" "target/$TARGET/release/encrust.exe" \
-            LICENSE THIRD-PARTY-LICENSES.md store/
+            "target/$TARGET/release/encrust_explorer.dll" LICENSE THIRD-PARTY-LICENSES.md store/
       - if: matrix.store
         uses: actions/upload-artifact@v7
         with:
@@ -406,7 +432,7 @@ jobs:
           }
           & "$sdk\makeappx.exe" bundle /d packages /p Encrust.msixbundle /bv $version /o
           Compress-Archive Encrust.msixbundle Encrust.zip
-          $upload = 'Encrust-windows-store.msixupload'
+          $upload = 'encrust-windows-store.msixupload'
           Move-Item Encrust.zip $upload
           gh release upload $env:TAG $upload --clobber --repo $env:GITHUB_REPOSITORY
 
@@ -525,10 +551,12 @@ jobs:
           (umask 077 && printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key")
 
           mkdir dist
-          gh release download "$TAG" --pattern 'encrust-*' --dir dist --repo "$GITHUB_REPOSITORY"
+          gh release download "$TAG" --pattern 'encrust-*' \
+            --dir dist --repo "$GITHUB_REPOSITORY"
           rm -f dist/*.minisig
           platforms='{}'
-          for path in dist/encrust-*.tar.gz dist/encrust-*.zip; do
+          for path in dist/encrust-*.tar.gz dist/encrust-*.zip dist/encrust-*-setup.exe \
+            dist/encrust-*.AppImage dist/encrust-*.deb; do
             [ -e "$path" ] || continue
             archive=$(basename "$path")
             # The browser build is no platform the window could update to.
@@ -540,6 +568,9 @@ jobs:
             platform="${archive#encrust-}"
             platform="${platform%.tar.gz}"
             platform="${platform%.zip}"
+            platform="${platform%.exe}"
+            platform="${platform/%.AppImage/-appimage}"
+            platform="${platform/%.deb/-deb}"
             # The size lets the window say what it will download before it does.
             platforms=$(jq --arg platform "$platform" \
               --arg url "$repository/releases/download/$TAG/$archive" \
@@ -561,5 +592,7 @@ jobs:
           jq -n --arg version "$version" --rawfile notes notes.md --argjson platforms "$platforms" \
             '{version: $version, published: (now | todate), notes: $notes, platforms: $platforms}' \
             > dist/latest.json
-          gh release upload "$TAG" dist/*.minisig dist/latest.json --clobber \
+          # The feed carries the archives' signatures; only a `.mcpb`, outside it, needs a file.
+          shopt -s nullglob
+          gh release upload "$TAG" dist/*.mcpb.minisig dist/latest.json --clobber \
             --repo "$GITHUB_REPOSITORY"

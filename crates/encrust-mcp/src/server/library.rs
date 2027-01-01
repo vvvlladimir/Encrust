@@ -84,9 +84,13 @@ impl Server {
             "--quick-check".to_owned(),
             format!("--recipe-out={}", out.display()),
         ]);
-        self.watched(&args, ctx).await?;
+        let outcome = self.watched(&args, ctx).await?;
         let steps = std::fs::read_to_string(&out).ok();
         let _ = std::fs::remove_file(&out);
+        if !outcome.reported() {
+            let why = &outcome.report["error"]["message"];
+            bail!("the check that names the steps failed: {why}");
+        }
         Ok(steps)
     }
 

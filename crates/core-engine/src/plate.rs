@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use core_format::ExposurePlan;
-use core_geometry::{Mesh, Transform};
+use core_geometry::{Mesh, Transform, Vec3};
 use core_pipeline::{PanelOverrides, SlicedFormat};
 use printer_profiles::{MaterialProfile, PrinterProfile};
 
@@ -29,6 +29,9 @@ pub struct Model {
     pub supports: Vec<Arc<Mesh>>,
     /// The raft they stand on, in plate coordinates: what of the supports its cuts reach.
     pub raft: Option<Arc<Mesh>>,
+    /// The contacts of its supports nearer the model than their clearance, plate mm, for whoever
+    /// reports the plate (ADR 0528).
+    pub crowded_mm: Vec<Vec3>,
 }
 
 impl Model {
@@ -41,6 +44,7 @@ impl Model {
             drilled: None,
             supports: Vec::new(),
             raft: None,
+            crowded_mm: Vec::new(),
         }
     }
 

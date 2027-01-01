@@ -19,10 +19,13 @@ another**, that is an ADR and belongs in `docs/decisions/`.
 | [viewport-levels.md](viewport-levels.md) | Lighter levels of a heavy model, what the card affords, a level going up |
 | [preview.md](preview.md) | The preview stack, shrinking a layer to a texture, what the panel reports |
 | [thumbnail.md](thumbnail.md) | The view, the depth buffer and the resampling behind a sliced file's previews |
+| [file-previews.md](file-previews.md) | How Finder, Explorer and the Linux desktops show a file by its picture |
 | [profiles.md](profiles.md) | The profile catalogue, the user directory, and one resin retuned per printer |
 | [ui-design-system.md](ui-design-system.md) | The Encrust tokens, motion, the widget set, its states and glyphs |
+| [ui-icons.md](ui-icons.md) | Draw, bind, regenerate and compare window glyphs |
 | [ui-standards.md](ui-standards.md) | How every panel is built: text, units, undo, what is remembered |
 | [touch-bar.md](touch-bar.md) | What stands in place of the hint bar under fingers |
+| [snow.md](snow.md) | The start page's snow and lights: when they come, how snow lies, rolls and breaks |
 | [ui-screens.md](ui-screens.md) | Where every part of every screen stands, and how big it is |
 | [distance-queries.md](distance-queries.md) | The nearest point on a mesh, and the winding number that signs it |
 | [surface-path.md](surface-path.md) | The shortest walk over a surface between two of its points |
@@ -35,6 +38,8 @@ another**, that is an ADR and belongs in `docs/decisions/`.
 | [segmentation.md](segmentation.md) | How a figure is painted into parts by its spectrum, and the loops that cut them off |
 | [joints.md](joints.md) | Where a cut's pins, dowels, magnets and key go, how big they are, and the pillars under them |
 | [supports.md](supports.md) | Where a column can stand, the shape it is meshed as, placing one by hand |
+| [support-air.md](support-air.md) | How a support, tip included, keeps its clearance from the model beside it, and how one that cannot is named |
+| [edge-inset.md](edge-inset.md) | How far automatic contacts stand from a face's edges, and where the edge offset gives way |
 | [support-handles.md](support-handles.md) | The arrows and squares on picked supports, what they carry and when they give way |
 | [support-springs.md](support-springs.md) | How a grown support gives at each tip, and how placement is firmed on it |
 | [prominence.md](prominence.md) | How much each face of a model shows: its exposure to the open and its detail |

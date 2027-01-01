@@ -106,7 +106,8 @@ encrypted profile, and a bundle of several materials in one file, cannot be read
   printer is sent under a numbered one, `cube-2.goo`. In Safari and Firefox the sliced file is
   downloaded, or shared from a tablet or a phone.
 - Printer cards in the window show each printer's status, a picture of the plate, and its
-  controls. Stop needs a second press, because a stopped print cannot be resumed.
+  controls. Stop needs a second press, because a stopped print cannot be resumed. In a browser
+  the picture shows for prints sent from that browser.
 - Slice to a file from the plate's card, or, while the printer answers and is free, slice
   and send in one press from the button over it: a notice at the foot of the view shows the
   slicing and the upload, its Cancel stopping either, while the button is held, its tooltip

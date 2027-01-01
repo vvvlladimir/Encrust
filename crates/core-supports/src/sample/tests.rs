@@ -42,9 +42,15 @@ const SPACING: i32 = 50;
 /// Three cells: a head 0.4 mm across and the cell it keeps clear of the outline.
 const INSET: i32 = 3;
 
+/// The insets of a profile with no edge offset.
+const PLAIN: Insets = Insets {
+    least: INSET,
+    offset: 0,
+};
+
 /// `piece` sampled as a whole layer of its own, so its outline is the layer's.
 fn sampled(piece: &Field, spacing: i32) -> Vec<[i32; 2]> {
-    sample_piece(piece, &piece.shrunk(INSET), INSET, spacing)
+    sample_piece(piece, &Room::new(piece, PLAIN), spacing)
 }
 
 #[test]
@@ -164,7 +170,7 @@ fn a_ledge_is_inset_from_the_outline_and_not_from_what_carries_it() {
     let piece = rectangle(20.0, 10.0, 10.0, 10.0);
     let (min, _) = piece.bounds().expect("the piece has cells");
 
-    let points = sample_piece(&piece, &layer.shrunk(INSET), INSET, SPACING);
+    let points = sample_piece(&piece, &Room::new(&layer, PLAIN), SPACING);
     assert!(
         points.iter().any(|point| point[0] == min[0]),
         "the side a ledge is carried along has material on both sides of it"
@@ -182,7 +188,7 @@ fn a_round_piece_has_no_corners_to_crowd_its_rim() {
 
 #[test]
 fn a_part_held_at_one_place_is_steadied_at_three() {
-    let points = sample_stance(&circle(Vec2::new(30.0, 30.0), 3.0), INSET);
+    let points = sample_stance(&circle(Vec2::new(30.0, 30.0), 3.0), PLAIN);
     assert_eq!(
         points.len(),
         3,
@@ -246,7 +252,7 @@ fn every_toe_of_a_foot_has_its_end_found() {
         .fold(rectangle(10.0, 10.0, 6.4, 6.0), |foot, x| {
             foot.with(&rectangle(*x, 16.0, 1.2, 3.0))
         });
-    let points = sample_ends(&foot, &foot.shrunk(INSET), INSET, 30);
+    let points = sample_ends(&foot, &Room::new(&foot, PLAIN), 30);
 
     for x in toes {
         let end = grid().cell_of(Vec2::new(x + 0.6, 19.0));
@@ -270,10 +276,157 @@ fn a_square_and_a_disc_have_no_toes() {
         rectangle(10.0, 10.0, 6.0, 6.0),
         circle(Vec2::new(20.0, 20.0), 3.0),
     ] {
-        let ends = sample_ends(&piece, &piece.shrunk(INSET), INSET, 30);
+        let ends = sample_ends(&piece, &Room::new(&piece, PLAIN), 30);
         assert!(
             ends.is_empty(),
             "a corner is held as a corner, got {ends:?}"
         );
+    }
+}
+
+/// The insets of a profile with 1.5 mm of edge offset.
+const OFFSET: Insets = Insets {
+    least: INSET,
+    offset: 15,
+};
+
+/// How far `point` is from the nearest side of the rectangle `piece` fills, in cells.
+fn off_sides(piece: &Field, point: [i32; 2]) -> i32 {
+    let (min, max) = piece.bounds().expect("the piece has cells");
+    (0..2)
+        .map(|axis| (point[axis] - min[axis]).min(max[axis] - point[axis]))
+        .min()
+        .expect("two axes")
+}
+
+#[test]
+fn an_edge_offset_keeps_every_support_that_far_in_where_there_is_room() {
+    let piece = rectangle(10.0, 10.0, 20.0, 20.0);
+    let points = sample_piece(&piece, &Room::new(&piece, OFFSET), SPACING);
+    assert!(points.len() > 8, "a 400 mm2 piece needs a lattice");
+    for point in points {
+        let in_cells = off_sides(&piece, point);
+        assert!(
+            in_cells >= 18,
+            "{point:?} is {in_cells} cells in, not 3 + 15"
+        );
+    }
+}
+
+#[test]
+fn a_strip_too_narrow_for_the_offset_is_held_along_its_middle() {
+    // 2 mm wide: 18 cells in is past its middle, and the widest step that fits it is 6.
+    let strip = rectangle(10.0, 10.0, 30.0, 2.0);
+    let points = sample_piece(&strip, &Room::new(&strip, OFFSET), SPACING);
+    assert!(
+        points.len() >= 5,
+        "30 mm at 5 mm apart, got {}",
+        points.len()
+    );
+    for point in points {
+        let in_cells = off_sides(&strip, point);
+        assert!(in_cells >= 6, "{point:?} is {in_cells} cells in, not 6");
+    }
+}
+
+#[test]
+fn an_island_of_any_width_is_held_at_any_offset() {
+    for width in 1..=60 {
+        let island = rectangle(10.0, 10.0, 3.0, width as Scalar * 0.1);
+        for offset in 0..=SPACING / 2 {
+            let insets = Insets { offset, ..PLAIN };
+            let points = sample_piece(&island, &Room::new(&island, insets), SPACING);
+            assert!(
+                !points.is_empty(),
+                "{width} cells wide, {offset} cells of offset: nothing holds it"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_spike_keeps_a_support_at_its_end_under_an_offset() {
+    // A 1 mm spike 8 mm out of a 20 mm square.
+    let foot = rectangle(10.0, 10.0, 20.0, 20.0).with(&rectangle(29.0, 20.0, 9.0, 1.0));
+    let ends = sample_ends(&foot, &Room::new(&foot, OFFSET), 30);
+    let furthest = ends.iter().map(|end| end[0]).max();
+    let tip = foot.bounds().expect("the foot has cells").1[0];
+    assert!(
+        furthest.is_some_and(|end| tip - end <= 2 * INSET),
+        "the spike ends at {tip} and its last support is at {furthest:?}"
+    );
+}
+
+#[test]
+fn an_offset_leaves_a_part_steadied_on_supports_wide_apart() {
+    let part = circle(Vec2::new(30.0, 30.0), 3.0);
+    let points = sample_stance(
+        &part,
+        Insets {
+            offset: 25,
+            ..PLAIN
+        },
+    );
+    assert_eq!(points.len(), 3, "three hold a part steady: {points:?}");
+    let apart = |a: [i32; 2], b: [i32; 2]| ((a[0] - b[0]) as f32).hypot((a[1] - b[1]) as f32);
+    let least = apart(points[0], points[1])
+        .min(apart(points[1], points[2]))
+        .min(apart(points[0], points[2]));
+    assert!(least >= 20.0, "they stand {least} cells apart, under 2 mm");
+}
+
+/// A field of one outline through `points`, millimetres, counter-clockwise.
+fn outlined(points: Vec<Vec2>) -> Field {
+    let contour = Contour::from_points(points).expect("the outline encloses area");
+    Field::of_layer(&Layer::new(1.0, vec![contour]), &grid())
+}
+
+#[test]
+fn a_tapered_spike_is_held_near_its_end_at_any_offset() {
+    // 1.8 mm wide where it leaves a 20 mm square, 0.8 mm at its end 9 mm out.
+    let foot = rectangle(10.0, 10.0, 20.0, 20.0).with(&outlined(vec![
+        Vec2::new(29.0, 19.1),
+        Vec2::new(39.0, 19.6),
+        Vec2::new(39.0, 20.4),
+        Vec2::new(29.0, 20.9),
+    ]));
+    let tip = foot.bounds().expect("the foot has cells").1[0];
+    for offset in 0..=15 {
+        let room = Room::new(&foot, Insets { offset, ..PLAIN });
+        let furthest = (sample_ends(&foot, &room, 30).iter())
+            .map(|end| end[0])
+            .max();
+        assert!(
+            furthest.is_some_and(|end| tip - end <= 15),
+            "{offset} cells of offset: it ends at {tip}, its last support is at {furthest:?}"
+        );
+    }
+}
+
+#[test]
+fn an_edge_offset_puts_no_support_nearer_a_sharp_corner_than_none_does() {
+    // Under 60 degrees a corner is further than two insets from its room: narrow for a head.
+    for degrees in (62..90).step_by(2) {
+        let half_mm = 20.0 * (degrees as Scalar / 2.0).to_radians().tan();
+        let wedge = outlined(vec![
+            Vec2::new(5.0, 30.0),
+            Vec2::new(25.0, 30.0 - half_mm),
+            Vec2::new(45.0, 30.0),
+            Vec2::new(25.0, 30.0 + half_mm),
+        ]);
+        let whole_head = wedge.shrunk(INSET);
+        let off_it = |offset| {
+            let room = Room::new(&wedge, Insets { offset, ..PLAIN });
+            let points = sample_piece(&wedge, &room, SPACING).into_iter();
+            points.filter(|[x, y]| !whole_head.contains(*x, *y)).count()
+        };
+        let plain = off_it(0);
+        for offset in 1..=SPACING / 2 {
+            let off = off_it(offset);
+            assert!(
+                off <= plain,
+                "{degrees} degrees, {offset} cells: {off} tips off the edge, {plain} with none"
+            );
+        }
     }
 }

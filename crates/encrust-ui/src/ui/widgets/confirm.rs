@@ -140,6 +140,7 @@ fn face_and_skin<'a>(ui: &Ui, confirm: &Confirm<'a>, armed: bool) -> (Face<'a>, 
             glyph: icon::ARMED,
             text: confirm.asked,
             font: theme::label(),
+            on: false,
         };
         let skin = Skin {
             fill: colors.danger_wash,
@@ -154,6 +155,7 @@ fn face_and_skin<'a>(ui: &Ui, confirm: &Confirm<'a>, armed: bool) -> (Face<'a>, 
         glyph: confirm.glyph,
         text: confirm.text,
         font: theme::label(),
+        on: false,
     };
     let skin = Skin {
         fill: egui::Color32::TRANSPARENT,

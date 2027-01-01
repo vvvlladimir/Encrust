@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>The chat clients at work on the plate</title>
+  <g fill="currentColor" fill-opacity="0.36">
+    <rect x="4" y="8" width="16" height="12" rx="2"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="8" width="16" height="12" rx="2"/>
+    <path d="M12 8V4M9 16h6"/>
+    <g fill="currentColor" stroke="none">
+      <circle cx="9" cy="12" r="1"/>
+      <circle cx="15" cy="12" r="1"/>
+    </g>
+  </g>
+</svg>

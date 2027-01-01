@@ -13,7 +13,8 @@ const PRINT_SETTINGS_KEPT: u32 = 6;
 /// The last format whose array kept a gap, which release 0.10 required.
 const ARRAY_GAP_KEPT: u32 = 7;
 
-/// The last format whose sphere tips had no neck of their own (ADR 0525).
+/// The last format whose sphere tips had no neck of their own, nor supports an edge offset
+/// (ADR 0525, 0527).
 const NO_NECK: u32 = 9;
 
 /// The manifest of a plate of one model as written, for a test to age or advance.
@@ -187,6 +188,25 @@ fn a_format_9_files_support_profiles_state_no_neck() {
     let back = opened(&older).expect("a release 0.11 file reads");
     assert!(!back.manifest.supports.groups.is_empty());
     assert_eq!(back.manifest.supports, project(1).manifest.supports);
+}
+
+#[test]
+fn a_format_9_files_support_profiles_keep_no_edge_offset() {
+    let mut older = aged(NO_NECK);
+    let groups = older["supports"]["groups"].as_array_mut();
+    for group in groups.expect("the groups are a list") {
+        let profile = group["profile"].as_object_mut();
+        let stated = profile
+            .expect("a profile is an object")
+            .remove("edge_offset_mm");
+        assert!(stated.is_some(), "this build states the offset");
+    }
+
+    let back = opened(&older).expect("a release 0.11 file reads");
+    assert!(!back.manifest.supports.groups.is_empty());
+    for group in &back.manifest.supports.groups {
+        assert_eq!(group.profile.edge_offset_mm, 0.0);
+    }
 }
 
 #[test]

@@ -44,7 +44,7 @@ impl PwszFlavour {
     pub const ALL: [Self; 5] = [Self::Pwsz, Self::Pm7, Self::Pm7m, Self::Pm4u, Self::Pp1m];
 
     /// What the extension is called where a user would see it named.
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Self::Pwsz => ".pwsz",
             Self::Pm7 => ".pm7",
@@ -55,8 +55,8 @@ impl PwszFlavour {
     }
 
     /// The extension itself, without the dot.
-    pub fn extension(self) -> &'static str {
-        &self.label()[1..]
+    pub const fn extension(self) -> &'static str {
+        self.label().split_at(1).1
     }
 
     /// The flavour `extension` names, whatever its case, or `None` for any other.

@@ -95,7 +95,8 @@ pub(crate) fn apply_supports(
     let table = table_of(on.state, &groups, plate.raft);
     let grown = grown_trees(&mut supports, &on, (&bvh, &table));
     let report = supported(&supports, (placed, grown.len()), transform);
-    document.set_supports(id, (groups, group), (supports.points().to_vec(), grown));
+    let (points, frozen) = (supports.points().to_vec(), supports.frozen().to_vec());
+    document.set_supports(id, (groups, group), (points, frozen, grown));
     Ok(Applied {
         removed: Vec::new(),
         added: Vec::new(),
@@ -147,9 +148,10 @@ fn supported(
     Report::Supported {
         placed,
         trees,
-        contacts_mm: supports.contacts(transform),
+        contacts_mm: supports.touching(transform),
         standing: supports.standing(),
         unheld: unheld(supports, transform),
+        crowded_mm: supports.crowded().to_vec(),
     }
 }
 
@@ -289,6 +291,8 @@ mod carried;
 mod dropped;
 mod groups;
 mod merge;
+mod on_raft;
+mod resurfaced;
 mod standing;
 
 pub(crate) use carried::stand_at;
@@ -296,6 +300,9 @@ pub use dropped::StoodOnSupports;
 use groups::{group_for, plan_for, stand_needs, table_of};
 pub(crate) use merge::apply_merge;
 pub use merge::support_near;
+pub(crate) use on_raft::{settle_on_raft, settled_on_raft, stand_over_raft};
+pub(crate) use resurfaced::mend_surface;
+pub use resurfaced::{Carried, carry_supports};
 pub use standing::standing_meshes;
 pub(crate) use standing::{kept_supports, orient_plan_of, raft_under};
 

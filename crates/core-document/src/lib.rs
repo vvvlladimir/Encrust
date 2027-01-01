@@ -29,7 +29,7 @@ pub use apply::{Applied, PartJoint, Report, apply};
 pub use arrange::{
     NoFootprint, Spread, Standing, footprints_taken, spread, standing_rect, turn_to_fit, turned_by,
 };
-pub use combine::{Made, combined, combined_hollow};
+pub use combine::{Made, combined, combined_hollow, raft_lift_under};
 pub use cut::{CutAsked, CutModel, cut, joinable_cut, pieces};
 pub use document::{Document, ImportedModel};
 pub use drain::{
@@ -52,8 +52,8 @@ pub use parts::{
 };
 pub use piece::{Piece, Role};
 pub use placement::{
-    Footing, degrees_of, euler_degrees, keeping_lift, lift_by, lifted_to, moved, onto_plate,
-    sized_to, stood_turned, turned_to,
+    Footing, degrees_of, euler_degrees, keeping_lift, lift_by, lifted_to, lowering_mm, moved,
+    onto_plate, sized_to, stood_turned, turned_to,
 };
 pub use plate_contents::mirrored;
 pub use relief::{ReliefAsked, Relieved, press_picture, read_picture, relieved};
@@ -63,5 +63,5 @@ pub use room::{
     make_room_on, meeting_of, onto_the_plate, place_by,
 };
 pub use split::{part_off_at, part_settings};
-pub use supports::{StoodOnSupports, standing_meshes, support_near};
+pub use supports::{Carried, StoodOnSupports, carry_supports, standing_meshes, support_near};
 pub use surface::{all_near, nearest_on};

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <title>The saved profiles</title>
+  <desc>Overlapping cards for saved configurations.</desc>
+  <g fill="currentColor" fill-opacity="0.36">
+    <rect x="4" y="7" width="12" height="13" rx="2"/>
+  </g>
+  <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="7" width="12" height="13" rx="2"/>
+    <path d="M9 4h9a2 2 0 0 1 2 2v10M8 12h4M8 16h4"/>
+  </g>
+</svg>

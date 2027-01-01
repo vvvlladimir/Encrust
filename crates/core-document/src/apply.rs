@@ -4,6 +4,7 @@ use core_edit::{Edit, ObjectId};
 use core_engine::project::hollow_of;
 use core_geometry::{Mesh, Scalar, Transform, Vec3};
 use core_joint::{Fit, JointError};
+use core_supports::Resurfaced;
 use core_volume::Cancel;
 
 use crate::combine::apply_combine;
@@ -23,7 +24,10 @@ use crate::relief::{ReliefAsked, apply_relief};
 use crate::repair::{HandMended, MendAsked, apply_mend, apply_repair};
 use crate::room::apply_placing;
 use crate::split::{apply_part_off, apply_split};
-use crate::supports::{SupportsAsked, apply_merge, apply_supports, stand_at};
+use crate::supports::{
+    SupportsAsked, apply_merge, apply_supports, settle_on_raft, settled_on_raft, stand_at,
+    stand_over_raft,
+};
 
 /// What an edit did, for a front end to name, select and report it.
 #[derive(Debug, Clone, PartialEq)]
@@ -103,9 +107,11 @@ pub enum Report {
         mended: core_geometry::Mended,
         /// Whether the mesh is the wrap's surface rather than the repair's alone.
         wrapped: bool,
+        /// What became of its supports.
+        supports: Resurfaced,
     },
-    /// An object's faces were turned, bridged or dropped by hand.
-    Mended(HandMended),
+    /// An object's faces were turned, bridged or dropped by hand, and what became of its supports.
+    Mended(HandMended, Resurfaced),
     /// A picture was pressed into an object's mesh.
     Relieved {
         /// The lattice it came out on, mm.
@@ -156,6 +162,8 @@ pub enum Report {
         standing: usize,
         /// The contacts no tree carries, plate mm, each with why.
         unheld: Vec<(Vec3, core_supports::Unstood)>,
+        /// The contacts of supports nearer the model beside them than their clearance, plate mm.
+        crowded_mm: Vec<Vec3>,
     },
     /// Supports of an object were joined into one.
     Merged,
@@ -234,7 +242,8 @@ fn apply_to_the_surface(
         }
         Edit::Supports { object, anew, .. } => {
             let asked = SupportsAsked::of(edit).ok_or(ApplyError::NoObject(object))?;
-            apply_supports(document, (object, anew), &asked, cancel)
+            let applied = apply_supports(document, (object, anew), &asked, cancel)?;
+            settled_on_raft(document, object, applied, cancel)
         }
         Edit::MergeSupports {
             object,
@@ -293,6 +302,16 @@ pub fn apply(
     edit: &Edit,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
+    let applied = apply_edit(document, edit, cancel)?;
+    settle_on_raft(document, cancel)?;
+    Ok(applied)
+}
+
+fn apply_edit(
+    document: &mut Document,
+    edit: &Edit,
+    cancel: Cancel<'_>,
+) -> Result<Applied, ApplyError> {
     match *edit {
         Edit::Cut { .. }
         | Edit::CutAlong { .. }
@@ -337,18 +356,28 @@ fn apply_placement(
     edit: &Edit,
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
-    let (state, _) = document.object(id).ok_or(ApplyError::NoObject(id))?;
-    let (raft_mm, lift_mm) = (state.supports.raft_lift_mm, state.lift_mm);
-    let kept = |transform, mesh: &Mesh| keeping_lift(transform, mesh, raft_mm, lift_mm);
-    place(document, id, cancel, |transform, mesh| match *edit {
-        Edit::Move { by_mm, .. } => Ok(moved(transform, by_mm)),
-        Edit::Rotate { degrees, .. } => Ok(kept(turned_to(transform, mesh, degrees), mesh)),
+    let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
+    let (at, lift_mm, mesh) = (state.transform, state.lift_mm, Arc::clone(&meshes.source));
+    let set_down = match *edit {
+        Edit::Rotate { degrees, .. } => turned_to(at, &mesh, degrees),
         Edit::Scale { factors, .. } => {
-            let sized = sized_to(transform, mesh, factors).ok_or(ApplyError::BadScale(id))?;
-            Ok(kept(sized, mesh))
+            sized_to(at, &mesh, factors).ok_or(ApplyError::BadScale(id))?
         }
-        Edit::Mirror { axis, .. } => Ok(mirrored(transform, mesh, axis)),
-        _ => Ok(transform),
+        _ => {
+            return place(document, id, cancel, |transform, mesh| match *edit {
+                Edit::Move { by_mm, .. } => Ok(moved(transform, by_mm)),
+                Edit::Mirror { axis, .. } => Ok(mirrored(transform, mesh, axis)),
+                _ => Ok(transform),
+            });
+        }
+    };
+    // Turned or sized, a model is set down off its raft, so its lift is taken without one.
+    let off_raft = keeping_lift(set_down, &mesh, 0.0, lift_mm);
+    stand_over_raft(document, id, off_raft, cancel)?;
+    Ok(Applied {
+        removed: Vec::new(),
+        added: Vec::new(),
+        report: Report::Placed,
     })
 }
 
@@ -361,13 +390,15 @@ fn lift(
     cancel: Cancel<'_>,
 ) -> Result<Applied, ApplyError> {
     let (state, meshes) = document.object(id).ok_or(ApplyError::NoObject(id))?;
-    let raft_mm = state.supports.raft_lift_mm;
-    let source = Arc::clone(&meshes.source);
-    let applied = place(document, id, cancel, |transform, _| {
-        Ok(lifted_to(transform, &source, raft_mm, lift_mm).unwrap_or(transform))
-    })?;
+    let at = state.transform;
+    let off_raft = lifted_to(at, &meshes.source, 0.0, lift_mm).unwrap_or(at);
+    stand_over_raft(document, id, off_raft, cancel)?;
     document.set_lift(id, (lift_mm > 0.0).then_some(lift_mm));
-    Ok(applied)
+    Ok(Applied {
+        removed: Vec::new(),
+        added: Vec::new(),
+        report: Report::Placed,
+    })
 }
 
 /// Sets the transform of `id` to what `to` makes of it and the object's own mesh.

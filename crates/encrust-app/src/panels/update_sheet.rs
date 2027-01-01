@@ -10,7 +10,7 @@ use crate::ui::theme::layout::update_sheet::{
 };
 use crate::ui::{
     Inline, StepState, ago, bullet, dialog, dialog_head, dialog_width, hairline, hint, icon,
-    inline_button, on_phone, progress_bar, quiet_button, release_hero, steps, tag_label, theme,
+    inline_button, progress_bar, quiet_button, release_hero, steps, tag_label, theme,
 };
 use crate::updates::{
     Note, NoteGroup, Offer, Progress, RELEASES, Stage, Step, Updates, from_store, now_s, open_store,
@@ -130,10 +130,9 @@ fn foot(ui: &mut Ui, updates: &mut Updates, offer: &Offer) -> bool {
         return false;
     }
     let mut put_by = false;
-    // A phone's buttons leave no room beside them for why the install is off.
-    if on_phone(ui.ctx())
-        && let Some(why) = Updates::blocked(offer)
-    {
+    // The buttons leave no room beside them for why the install is off.
+    let installs = !from_store() && !matches!(updates.stage, Stage::Installed(_));
+    if installs && let Some(why) = Updates::blocked(offer) {
         hint(ui, &why);
     }
     ui.horizontal_wrapped(|ui| {
@@ -170,19 +169,16 @@ fn act(ui: &mut Ui, updates: &mut Updates, offer: &Offer) -> bool {
             }
         }
         _ => {
-            let blocked = Updates::blocked(offer);
+            let is_blocked = Updates::blocked(offer).is_some();
             if inline_button(
                 ui,
                 Inline::new(&tr!("updates-install"))
                     .primary()
-                    .enabled(blocked.is_none()),
+                    .enabled(!is_blocked),
             )
             .clicked()
             {
                 updates.install();
-            }
-            if let Some(why) = blocked.filter(|_| !on_phone(ui.ctx())) {
-                hint(ui, &why);
             }
         }
     }
