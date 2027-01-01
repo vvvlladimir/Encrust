@@ -23,7 +23,8 @@ repeated, stands one more support under the surface nearest each point, in the s
 places it; `--support-only-at` stands those alone, in place of any a project had (ADR 0459). `--shown-at X,Y,Z[:R]`, repeated, paints the faces
 within `R` mm (4) of each point as the side meant to be seen, as the window's Clean surface
 brush does: Auto stands contacts there 1.3 times as far apart, on its lightest tips (ADR 0425,
-0459). A plate file's `supports` takes `auto` too. With both, the search counts as overhang what that
+0459). `--support-at`, `--shown-at` and `--merge-supports` need `--supports` or
+`--support-profile`, on a saved project too: a run given one without them is refused. A plate file's `supports` takes `auto` too. With both, the search counts as overhang what that
 profile's `max_overhang_deg` does, and the stock `medium` profile's without supports. The
 search's best few are printed to choose between, as the window's **Auto-orient** does
 (ADR 0290), on the printer named or, with none, on the standard `elegoo-saturn-4-ultra` (ADR 0457). The search draws a bar on a terminal and Ctrl-C stops it (exit 130). A turned model is stood on the plate over the middle it stood over in x and y.

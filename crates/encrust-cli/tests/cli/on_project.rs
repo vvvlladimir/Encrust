@@ -219,6 +219,28 @@ fn only_the_supports_placed_by_hand_are_left_on_a_supported_project() {
     assert_eq!(contacts(&report), [json!(1)], "the forty it had are gone");
 }
 
+#[test]
+fn points_for_supports_on_a_project_with_no_profile_are_refused() {
+    let dir = output_dir("on-project-points-alone");
+    let flags = ["--supports", "medium", "--lift", "5"];
+    let (_, project) = cube_twice("on-project-points-alone", &dir, &flags);
+    let under = middle_under();
+    let merge = format!("{under};45,45,5");
+    for (flag, point) in [
+        ("--support-at", &under),
+        ("--shown-at", &under),
+        ("--merge-supports", &merge),
+    ] {
+        let output = run(&dir, "estimate", &[text(&project), flag, point]);
+        assert!(!output.status.success(), "{flag} was taken silently");
+        assert!(
+            stderr(&output).contains("--supports"),
+            "{}",
+            stderr(&output)
+        );
+    }
+}
+
 /// The middle of the lifted cube's underside on the whole panel.
 fn middle_under() -> String {
     "40,40,5".to_owned()

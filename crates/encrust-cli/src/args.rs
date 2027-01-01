@@ -453,6 +453,11 @@ impl SupportArgs {
         self.supports.is_some() || self.support_profile.is_some()
     }
 
+    /// Whether a point on the model is given for the supports, which only a profile stands.
+    pub fn points_given(&self) -> bool {
+        !self.support_at.is_empty() || !self.shown_at.is_empty() || !self.merge_supports.is_empty()
+    }
+
     /// What this run stands supports to, or `None` for a run that stands none.
     pub fn plan(&self) -> Result<Option<SupportPlan>> {
         let plan = if let Some(path) = &self.support_profile {
