@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use anyhow::{Result, bail};
 use core_engine::project::{PlateEntry, Project, insert};
 
-use super::{laid_of, open_until, resin_of, spread};
+use super::laid::{laid_of, open_to_lay, spread};
+use super::{open_until, resin_of};
 use crate::args::JobArgs;
 use crate::exit::Stop;
 use crate::pipeline::Watch;
@@ -64,7 +65,7 @@ fn laid_by_machine(
     }
     let mut groups: Vec<(PlateEntry, Vec<Project>)> = Vec::new();
     for path in paths {
-        let project = open_until(path, stop)?;
+        let project = open_to_lay(path, stop)?;
         let manifest = &project.manifest;
         let (printer, resin) = manifest.machine_of(manifest.active_plate);
         let named = PlateEntry::on("", printer.map(str::to_owned), resin.map(str::to_owned));

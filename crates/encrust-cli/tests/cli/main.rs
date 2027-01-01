@@ -15,6 +15,7 @@ mod held;
 mod hollowing;
 mod import;
 mod keep_solid;
+mod laid_projects;
 mod landing;
 mod measure;
 mod modelling;

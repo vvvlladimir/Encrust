@@ -5,11 +5,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
-use core_document::{Document, apply};
-use core_edit::{Edit, Room};
 use core_engine::project::{
-    Manifest, ModelMeshes, ObjectState, Project, english_title, follow_profiles, insert,
-    link_groups, load,
+    Manifest, ModelMeshes, ObjectState, Project, english_title, follow_profiles, link_groups, load,
 };
 use core_geometry::{Vec3, placed_aabb};
 use core_supports::touching;
@@ -20,7 +17,6 @@ use crate::supports::SupportReport;
 use core_engine::{Machine, Model, Opening, object_model, open_plate_of, plate_models};
 use core_format::ExposurePlan;
 use core_supports::Resurfaced;
-use core_volume::Cancel;
 use printer_profiles::{MaterialProfile, PrinterProfile, STANDARD_PRINTER};
 
 use crate::args::{JobArgs, ProfileArgs};
@@ -34,8 +30,11 @@ use crate::stage::{Part, Seed, Staged, bounds, print_off_the_plate};
 use crate::steps::{Key, plate_key};
 
 mod by_machine;
+mod laid;
 
 pub use by_machine::every_plate;
+pub use laid::laid_together;
+pub(crate) use laid::spread;
 
 /// A project to stage from, with its key where a server keeps steps: the plate this server
 /// wrote to `path` where the file is still as written, else the file as read.
@@ -92,49 +91,6 @@ fn open_until(path: &Path, stop: &Stop) -> Result<Project> {
     Ok(project)
 }
 
-/// The plate each of `paths` was left on, laid on one in the order given, the first's settings
-/// kept.
-pub fn laid_together(paths: &[PathBuf], stop: &Stop) -> Result<Project> {
-    let opened = paths
-        .iter()
-        .map(|path| open_until(path, stop))
-        .collect::<Result<Vec<_>>>()?;
-    laid_of(opened)
-}
-
-/// `projects` laid as [`laid_together`] lays the files they were read from.
-fn laid_of(projects: Vec<Project>) -> Result<Project> {
-    let mut opened = projects.into_iter();
-    let first = opened.next().context("no project to lay on the plate")?;
-    let mut laid = Project {
-        manifest: Manifest {
-            plates: vec![first.manifest.plates[first.manifest.active_plate as usize].clone()],
-            active_plate: 0,
-            objects: Vec::new(),
-            ..first.manifest.clone()
-        },
-        models: Vec::new(),
-        preview: None,
-    };
-    insert(&mut laid, first, 0);
-    for project in opened {
-        insert(&mut laid, project, 0);
-    }
-    Ok(laid)
-}
-
-/// `laid`, one plate, spread over the printer `job` or the plate names.
-pub(crate) fn spread(laid: Project, job: &JobArgs) -> Result<Project> {
-    let printer = machine(&laid.manifest, 0, job)?.printer;
-    let (low_mm, plate_mm) = crate::stage::usable_area(&printer);
-    let spread = Edit::Arrange {
-        room: Room::of(low_mm, plate_mm),
-    };
-    let mut document = Document::from_project(laid);
-    apply(&mut document, &spread, Cancel::never()).context("arranging the projects")?;
-    Ok(document.into_project())
-}
-
 /// The plates holding a model to print, by index and name, as the window slices them all.
 pub fn printable_plates(manifest: &Manifest) -> Vec<(u32, &str)> {
     (0..manifest.plates.len() as u32)
@@ -166,6 +122,18 @@ pub fn chosen_plate(manifest: &Manifest, number: u32) -> Result<u32> {
 
 /// The plate the project was left on, said aloud when other plates hold models too.
 fn saved_plate(path: &Path, manifest: &Manifest) -> u32 {
+    say_other_plates(
+        path,
+        manifest,
+        "slicing",
+        "--plate N or --all-plates slices the others",
+    );
+    manifest.active_plate
+}
+
+/// Warns, when plates other than the one `manifest` was saved on hold models, that only that
+/// one is `doing`, and how to reach the rest.
+fn say_other_plates(path: &Path, manifest: &Manifest, doing: &str, others_by: &str) {
     let active = manifest.active_plate;
     let others = printable_plates(manifest)
         .iter()
@@ -177,13 +145,12 @@ fn saved_plate(path: &Path, manifest: &Manifest) -> u32 {
             .get(active as usize)
             .map_or("", |entry| entry.name.as_str());
         tracing::warn!(
-            "{} has {others} more plate(s) with models; slicing plate {} \"{name}\", the one it \
-             was saved on. --plate N or --all-plates slices the others",
+            "{} has {others} more plate(s) with models; {doing} plate {} \"{name}\", the one it \
+             was saved on. {others_by}",
             path.display(),
             active + 1
         );
     }
-    active
 }
 
 /// `plate` of `project`, counted from one, staged, with what stands off the plate said.

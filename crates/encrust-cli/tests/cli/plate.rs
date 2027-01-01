@@ -420,10 +420,16 @@ fn all_plates_writes_each_plate_beside_the_output() {
 
 /// The two-plate project with each plate on a shipped printer of its own container.
 fn two_printer_project(name: &str) -> PathBuf {
+    two_plate_project_on(name, ["elegoo-saturn-4-ultra", "elegoo-mars-3-pro"])
+}
+
+/// [`two_plate_project`] with its plates on `printers`, in order.
+pub(crate) fn two_plate_project_on(name: &str, printers: [&str; 2]) -> PathBuf {
     let path = two_plate_project(name);
     let mut project = core_engine::project::load(&path).expect("just written");
-    project.manifest.plates[0].printer = Some("elegoo-saturn-4-ultra".to_owned());
-    project.manifest.plates[1].printer = Some("elegoo-mars-3-pro".to_owned());
+    for (plate, printer) in project.manifest.plates.iter_mut().zip(printers) {
+        plate.printer = Some(printer.to_owned());
+    }
     core_engine::project::save(&path, &project).expect("the temp dir is writable");
     path
 }
@@ -455,7 +461,7 @@ fn all_plates_writes_each_plate_for_its_own_printer() {
 }
 
 /// The cube fixture saved on `printer`.
-fn project_on(name: &str, printer: &str) -> PathBuf {
+pub(crate) fn project_on(name: &str, printer: &str) -> PathBuf {
     let mut project = core_engine::project::load(&project_fixture()).expect("a fixture");
     project.manifest.plates[0].printer = Some(printer.to_owned());
     let path = output_file(&format!("{name}.encrust"));
