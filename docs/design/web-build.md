@@ -30,7 +30,8 @@ that fails it says what the host must send. It also keeps every file of the buil
 cache named for the build, which `cargo xtask web` writes in as the version and a hash of
 the files, with their list, so the window opens offline after the first visit. The module
 is the exception: the page downloads it once, showing its progress against the size
-`xtask` writes into the page, and puts it into that cache itself (ADR 0399).
+`xtask` writes into the page, and puts it into that cache itself (ADR 0399). So is the Chinese typeface, `IBMPlexSansSC-Regular.ttf`:
+a window written in Chinese fetches it, and the worker keeps it from then on (ADR 0536).
 
 The host takes no file over 25 MiB, so `xtask` cuts the module into parts of 20 MiB, as many
 as it needs: `encrust_web_bg.wasm`, `encrust_web_bg.1.wasm` and so on. The page fetches them

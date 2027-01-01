@@ -9,5 +9,8 @@
 /*.wasm
   Content-Type: application/wasm
 
+/*.ttf
+  Content-Type: font/ttf
+
 /*.webmanifest
   Content-Type: application/manifest+json

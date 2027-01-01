@@ -556,7 +556,13 @@ impl eframe::App for SlicerApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let started = web_time::Instant::now();
-        crate::i18n::choose(self.machine.general.language);
+        let language = self.machine.general.language;
+        #[cfg(target_arch = "wasm32")]
+        let language = Some(crate::web::face::drawable(
+            ui.ctx(),
+            language.unwrap_or_else(crate::i18n::system),
+        ));
+        crate::i18n::choose(language);
         crate::ui::theme::motion::reduce(ui.ctx(), self.machine.general.reduce_motion);
         crate::interface_scale::apply(ui.ctx(), self.machine.general.interface_scale_percent);
         crate::touch::widen_reach(ui.ctx());

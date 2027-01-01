@@ -6475,11 +6475,11 @@ DEALINGS IN THE SOFTWARE.
 
 Used by:
 
-- [zbus 5.19.0](https://github.com/z-galaxy/zbus/)
-- [zbus_macros 5.19.0](https://github.com/z-galaxy/zbus/)
+- [zbus 5.19.3](https://github.com/z-galaxy/zbus/)
+- [zbus_macros 5.19.3](https://github.com/z-galaxy/zbus/)
 - [zbus_names 4.3.4](https://github.com/z-galaxy/zbus/)
 - [zbus_xml 5.2.1](https://github.com/z-galaxy/zbus/)
-- [zvariant 5.15.0](https://github.com/z-galaxy/zbus/)
+- [zvariant 5.15.3](https://github.com/z-galaxy/zbus/)
 - [zvariant_derive 5.15.0](https://github.com/z-galaxy/zbus/)
 
 ```text
@@ -8474,7 +8474,7 @@ Used by:
 - [zbus-lockstep-macros 0.5.2](https://github.com/luukvanderduim/zbus-lockstep)
 - [zbus-lockstep 0.5.2](https://github.com/luukvanderduim/zbus-lockstep)
 - [zmij 1.0.23](https://github.com/dtolnay/zmij)
-- [zvariant_utils 4.2.0](https://github.com/z-galaxy/zbus/)
+- [zvariant_utils 4.2.2](https://github.com/z-galaxy/zbus/)
 
 ```text
 Permission is hereby granted, free of charge, to any
@@ -10534,9 +10534,9 @@ the following restrictions:
 
 ## Typefaces
 
-Compiled into the window from `assets/fonts/`.
+From `assets/fonts/`: compiled into the window, or beside its page in a browser.
 
-### IBM Plex Sans and IBM Plex Mono
+### IBM Plex Sans, IBM Plex Mono and IBM Plex Sans SC
 
 ```text
 Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"

@@ -20,11 +20,19 @@ pub enum Language {
     Russian,
     #[serde(rename = "pt")]
     Portuguese,
+    /// Written in simplified characters.
+    #[serde(rename = "zh")]
+    Chinese,
 }
 
 impl Language {
     /// Every language the window is written in, in the order the picker lists them.
-    pub const ALL: [Self; 3] = [Self::English, Self::Portuguese, Self::Russian];
+    pub const ALL: [Self; 4] = [
+        Self::English,
+        Self::Portuguese,
+        Self::Russian,
+        Self::Chinese,
+    ];
 
     /// The language's own name for itself, which is never translated: a user lost in a
     /// language they cannot read finds theirs by it.
@@ -33,6 +41,7 @@ impl Language {
             Self::English => "English",
             Self::Portuguese => "Português (Brasil)",
             Self::Russian => "Русский",
+            Self::Chinese => "简体中文",
         }
     }
 
@@ -42,6 +51,7 @@ impl Language {
             Self::English => "en",
             Self::Portuguese => "pt",
             Self::Russian => "ru",
+            Self::Chinese => "zh",
         }
     }
 
@@ -50,6 +60,7 @@ impl Language {
             Self::English => langid!("en"),
             Self::Portuguese => langid!("pt"),
             Self::Russian => langid!("ru"),
+            Self::Chinese => langid!("zh-Hans"),
         }
     }
 
@@ -58,6 +69,7 @@ impl Language {
             Self::English => EN,
             Self::Portuguese => PT,
             Self::Russian => RU,
+            Self::Chinese => ZH,
         }
     }
 
@@ -66,6 +78,7 @@ impl Language {
             Self::English => 0,
             Self::Portuguese => 1,
             Self::Russian => 2,
+            Self::Chinese => 3,
         }
     }
 }
@@ -81,6 +94,10 @@ const PT: &str = include_str!(concat!(
 const RU: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../assets/i18n/ru.ftl"
+));
+const ZH: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../assets/i18n/zh.ftl"
 ));
 
 /// The language every frame is written in, as `Language::index`.

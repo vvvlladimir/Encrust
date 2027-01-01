@@ -551,6 +551,7 @@ Grouped by what the decision governs; the number is still the order it was taken
 | [0018](0018-background-slicing-job.md) | Slicing runs on a worker thread and reports over a channel | Accepted |
 | [0019](0019-slicing-job-thread-budget.md) | A background job runs on its own pool, one thread short of the machine | Accepted |
 | [0024](0024-design-tokens-and-bundled-typeface.md) | One token module paints the window; the typeface is compiled in | Superseded in part by 0216, 0534 |
+| [0536](0536-chinese-is-drawn-with-one-more-face.md) | Chinese is drawn with one more face, which a page fetches when it needs it | Accepted |
 | [0534](0534-draw-the-window-with-its-own-icon-face.md) | Draw the window with its own icon face | Accepted |
 | [0216](0216-the-window-is-set-in-plex-on-graphite.md) | The window is set in IBM Plex, on graphite, with figures in the text face | Accepted |
 | [0025](0025-fixed-window-layout.md) | Fixed panels instead of egui_dock | Accepted; amended by 0217 |
