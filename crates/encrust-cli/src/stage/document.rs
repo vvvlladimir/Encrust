@@ -527,11 +527,12 @@ fn recount_supports(
         if !cuts.is_resurfaced(object.id) {
             continue;
         }
-        let (contacts, standing) = crate::project::saved_contacts(object);
+        let contacts = crate::project::saved_contacts(object);
         if contacts.is_empty() {
             part.supports = None;
         } else if let Some(report) = &mut part.supports {
-            (report.contacts, report.standing, report.trees) = (contacts, standing, standing);
+            let count = model.support_count;
+            (report.contacts, report.standing, report.trees) = (contacts, count.tips, count.trees);
             report.faces = model.supports.iter().map(|mesh| mesh.faces.len()).sum();
         }
     }

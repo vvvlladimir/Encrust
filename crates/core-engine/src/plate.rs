@@ -3,6 +3,7 @@ use std::sync::Arc;
 use core_format::ExposurePlan;
 use core_geometry::{Mesh, Transform, Vec3};
 use core_pipeline::{PanelOverrides, SlicedFormat};
+use core_supports::ModelSupports;
 use printer_profiles::{MaterialProfile, PrinterProfile};
 
 use crate::cut::Cutting;
@@ -32,6 +33,25 @@ pub struct Model {
     /// The contacts of its supports nearer the model than their clearance, plate mm, for whoever
     /// reports the plate (ADR 0528).
     pub crowded_mm: Vec<Vec3>,
+    /// What its supports come to, for whoever reports the plate.
+    pub support_count: SupportCount,
+}
+
+/// How many support trees stand under a model, and how many tips they carry.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SupportCount {
+    pub trees: usize,
+    pub tips: usize,
+}
+
+impl SupportCount {
+    /// The count of `supports` as they stand, none before they are built.
+    pub fn of(supports: &ModelSupports) -> Self {
+        Self {
+            trees: supports.trees().len(),
+            tips: supports.standing(),
+        }
+    }
 }
 
 impl Model {
@@ -45,6 +65,7 @@ impl Model {
             supports: Vec::new(),
             raft: None,
             crowded_mm: Vec::new(),
+            support_count: SupportCount::default(),
         }
     }
 

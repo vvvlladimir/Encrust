@@ -272,21 +272,15 @@ fn saved_hollow(
     ))
 }
 
-/// Where the supports `object` holds touch it, plate mm, and how many stand: points whose trees
-/// a move or a mend dropped grow again on opening, so each counts as one.
-pub(crate) fn saved_contacts(object: &ObjectState) -> (Vec<Vec3>, usize) {
+/// Where the supports `object` holds touch it, plate mm.
+pub(crate) fn saved_contacts(object: &ObjectState) -> Vec<Vec3> {
     let held = &object.supports;
     let to_plate = object.transform.to_matrix();
-    let contacts = touching(&held.points, &held.grown)
+    touching(&held.points, &held.grown)
         .into_iter()
         .chain(held.frozen.iter().flat_map(|tree| tree.contacts()))
         .map(|contact| to_plate.transform_point3(contact))
-        .collect();
-    let growing = match held.grown.len() {
-        0 => held.points.len(),
-        grown => grown,
-    };
-    (contacts, held.frozen.len() + growing)
+        .collect()
 }
 
 /// What the supports `object` stands on as saved say of them, as `--supports` would have.
@@ -295,7 +289,7 @@ fn saved_supports(
     object: &ObjectState,
     model: &core_engine::Model,
 ) -> Option<SupportReport> {
-    let (contacts, standing) = saved_contacts(object);
+    let contacts = saved_contacts(object);
     if contacts.is_empty() && model.supports.is_empty() {
         return None;
     }
@@ -303,10 +297,10 @@ fn saved_supports(
     Some(SupportReport {
         lifted_mm: lowest.max(0.0),
         contacts,
-        standing,
+        standing: model.support_count.tips,
         unheld: Vec::new(),
         crowded: model.crowded_mm.clone(),
-        trees: standing,
+        trees: model.support_count.trees,
         faces: model.supports.iter().map(|mesh| mesh.faces.len()).sum(),
         made_for_resin: manifest.supports_on_other_resin(object).map(str::to_owned),
     })

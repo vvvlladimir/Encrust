@@ -9,7 +9,7 @@ use core_volume::{Cancel, Drilled, ModelHollow, ModelRead};
 use printer_profiles::{Catalogue, MaterialProfile, PrinterProfile, Raft, SupportProfile};
 
 use crate::project::{Manifest, ModelMeshes, ObjectState, Project, hollow_of, supports_of};
-use crate::{Cutting, EngineError, Model, Plate};
+use crate::{Cutting, EngineError, Model, Plate, SupportCount};
 
 /// What opening a project into a plate needs that the file does not say.
 #[derive(Debug, Clone, Copy)]
@@ -190,5 +190,6 @@ fn model(
         supports: supports.meshes().unwrap_or_default().to_vec(),
         raft: supports.raft().cloned(),
         crowded_mm: supports.crowded().to_vec(),
+        support_count: SupportCount::of(&supports),
     }
 }

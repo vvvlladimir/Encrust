@@ -299,3 +299,63 @@ fn a_project_no_stack_holds_is_refused_before_it_is_hollowed() {
     let said = stderr(&output);
     assert!(said.contains("100000 layers"), "{said}");
 }
+
+fn standing_and_trunks(report: &Value) -> (Value, Value) {
+    let supports = &report["models"][0]["supports"];
+    (supports["standing"].clone(), supports["trunks"].clone())
+}
+
+#[test]
+fn a_saved_project_counts_its_supports_as_the_run_that_stood_them() {
+    let dir = output_dir("on-project-counted");
+    let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-prints/crustling.stl");
+    let project = output_file("on-project-counted.encrust");
+    let save = [text(&model), "--supports", "medium", "--lift", "5"];
+    let save = [&save[..], &["--project-out", text(&project)]].concat();
+    let fresh = succeeded(&run(&dir, "estimate", &save));
+    let stood = standing_and_trunks(&fresh);
+    let read = standing_and_trunks(&succeeded(&run(&dir, "estimate", &[text(&project)])));
+    assert_eq!(read, stood, "as saved");
+
+    let tip = &fresh["models"][0]["supports"]["contacts_at_mm"][0];
+    let tip = format!("{},{},{}", tip[0], tip[1], tip[2]);
+    let drained = output_file("on-project-counted-drained.encrust");
+    let drill = [
+        text(&project),
+        "--hollow",
+        "2",
+        "--drain-at",
+        &tip,
+        "--drain",
+        "3",
+    ];
+    let drill = [&drill[..], &["--project-out", text(&drained)]].concat();
+    succeeded(&run(&dir, "estimate", &drill));
+    let regrown = succeeded(&run(&dir, "estimate", &[text(&drained)]));
+    let mended = [text(&project), "--drop-shells", "2"];
+    let mended = succeeded(&run(&dir, "estimate", &mended));
+    assert!(mended["models"][0]["supports_removed"].is_u64(), "{mended}");
+    for report in [regrown, mended] {
+        let count = |value: Value| value.as_u64().expect("a count");
+        let (standing, trunks) = standing_and_trunks(&report);
+        let (standing, trunks) = (count(standing), count(trunks));
+        assert!(trunks < standing, "trees carry tips together: {report}");
+    }
+}
+
+#[test]
+fn a_mend_after_the_supports_counts_them_as_the_project_written_opens() {
+    let dir = output_dir("on-project-recounted");
+    let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-prints/crustling.stl");
+    let edits = output_file("on-project-recounted.json");
+    let mend = r#"[{"edit": "mend", "object": 1, "drop_shells": [2]}]"#;
+    std::fs::write(&edits, mend).expect("the output folder takes a file");
+    let project = output_file("on-project-recounted.encrust");
+    let grown = [text(&model), "--supports", "medium", "--lift", "5"];
+    let mended = ["--edits", text(&edits), "--project-out", text(&project)];
+    let report = succeeded(&run(&dir, "estimate", &[&grown[..], &mended].concat()));
+    assert!(report["models"][0]["supports_removed"].is_u64(), "{report}");
+
+    let opened = succeeded(&run(&dir, "estimate", &[text(&project)]));
+    assert_eq!(standing_and_trunks(&report), standing_and_trunks(&opened));
+}

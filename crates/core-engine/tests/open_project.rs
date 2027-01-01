@@ -12,7 +12,7 @@ use core_engine::project::{
     Manifest, ModelMeshes, ObjectHollowState, ObjectId, ObjectState, ObjectSupportState,
     PlateEntry, Project, SlicingState, Summary, SupportState, VERSION,
 };
-use core_engine::{EngineError, Machine, Opening, open_plate};
+use core_engine::{EngineError, Machine, Opening, SupportCount, open_plate};
 use core_geometry::{Bvh, Mesh, Orientation, Region, Transform, Vec3, diagnose};
 use core_raster::Shading;
 use core_supports::{ModelSupports, ProjectSettings, SupportPoint, SupportTree};
@@ -283,6 +283,28 @@ fn a_tree_the_file_keeps_stands_down_to_the_plate() {
         "it stands on the plate, got {}",
         bounds.mins.z
     );
+}
+
+#[test]
+fn an_opened_model_counts_its_trees_and_the_tips_they_carry() {
+    let mut saved = project();
+    let lifted = Transform::from_translation(Vec3::new(30.0, 30.0, 10.0));
+    let tips = [Vec3::new(9.0, 10.0, 0.0), Vec3::new(11.0, 10.0, 0.0)];
+    let object = &mut saved.manifest.objects[0];
+    object.transform = lifted;
+    object.supports.points = tips.map(SupportPoint::new).to_vec();
+
+    let counted = |saved: &Project| {
+        let plate = open_plate(saved, &machine(), &opening()).expect("the project is complete");
+        plate.models[0].support_count
+    };
+    let merged = SupportCount { trees: 1, tips: 2 };
+    assert_eq!(counted(&saved), merged, "grown on opening, 2 mm apart");
+
+    saved.manifest.objects[0].supports.frozen =
+        grown_under(&saved.models[0].source, lifted, Vec3::new(48.0, 48.0, 10.0));
+    let beside = SupportCount { trees: 2, tips: 3 };
+    assert_eq!(counted(&saved), beside, "a frozen tree counts with them");
 }
 
 #[test]

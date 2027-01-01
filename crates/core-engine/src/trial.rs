@@ -26,7 +26,7 @@ use rayon::prelude::*;
 
 use crate::cut::Cutting;
 use crate::error::EngineError;
-use crate::plate::{Model, Plate};
+use crate::plate::{Model, Plate, SupportCount};
 use crate::run::Run;
 use crate::stand::{Stood, SupportPlan, ToStand, stand_seated, stand_under};
 use crate::trial::islands::islands_born;
@@ -481,6 +481,7 @@ fn on_its_supports(
         supports: solid(stood.supports).into_iter().collect(),
         raft: stood.raft.and_then(solid),
         crowded_mm: Vec::new(),
+        support_count: SupportCount::default(),
     }
 }
 
