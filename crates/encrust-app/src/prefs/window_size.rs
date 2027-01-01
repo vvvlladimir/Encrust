@@ -32,9 +32,12 @@ impl WindowSize {
     }
 
     /// Asks for this size where the window opened at another, the first time it stands:
-    /// macOS opens one nearly as large as the screen smaller than asked.
+    /// macOS opens one nearly as large as the screen smaller than asked. Never past the
+    /// monitor, which may be a smaller one than the size was kept on.
     fn asked_again(self, ctx: &Context, opened: Vec2) -> bool {
-        let size = egui::vec2(self.width, self.height);
+        let monitor = ctx.input(|input| input.viewport().monitor_size);
+        let monitor = monitor.map_or(Vec2::INFINITY, |size| size * ctx.zoom_factor());
+        let size = egui::vec2(self.width, self.height).min(monitor);
         let differs = (size - opened).length() >= 1.0;
         if differs {
             ctx.send_viewport_cmd(ViewportCommand::InnerSize(size / ctx.zoom_factor()));

@@ -92,6 +92,20 @@ fn a_window_opened_smaller_than_kept_is_asked_for_that_size_once() {
 }
 
 #[test]
+fn a_size_kept_on_a_larger_monitor_is_not_asked_for_past_this_one() {
+    let ctx = Context::default();
+    let kept = size(2560.0, 1400.0, false);
+    let screen = vec2(1440.0, 900.0);
+    let laptop = |window: &mut egui::ViewportInfo| window.monitor_size = Some(screen);
+    frame(&ctx, 0.0, screen, laptop, kept);
+    assert_eq!(
+        frame(&ctx, 1.0, screen, laptop, kept),
+        size(1440.0, 900.0, false),
+        "the window already fills the monitor, so its own size is kept"
+    );
+}
+
+#[test]
 fn a_maximised_window_keeps_the_size_it_returns_to() {
     let ctx = Context::default();
     let kept = size(900.0, 700.0, false);
