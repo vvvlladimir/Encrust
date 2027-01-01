@@ -155,7 +155,8 @@ spot of the plate, as the window's do; a run whose plugs find none stops rather 
 
 **By hand:** stand a support under the surface nearest a point with `--support-at`, alone with
 `--support-only-at`; paint the side meant to be seen round a point with `--shown-at`, so the
-supports there stand sparser and lighter.
+supports there stand sparser and lighter. Each needs a support profile named beside it, on a
+saved project as on a model; without one the run is refused.
 
 **You cannot** (from the command line or a chat client): paint supports or where a relief
 goes, block an area from supports, move or delete one support, take the pieces of a cut or a
