@@ -245,6 +245,29 @@ fn a_supported_project_stands_anew_on_the_profile_asked() {
 }
 
 #[test]
+fn several_projects_refuse_the_flags_that_shape_models() {
+    let dir = output_dir("on-project-several");
+    let (_, project) = cube_twice("on-project-several", &dir, &[]);
+    let shaping: [&[&str]; 8] = [
+        &["--repair"],
+        &["--drop-shells", "1"],
+        &["--scale", "2"],
+        &["--rotate", "45,0,0"],
+        &["--only", "1"],
+        &["--hollow", "1"],
+        &["--supports", "medium"],
+        &["--support-islands"],
+    ];
+    for flags in shaping {
+        let args = [&[text(&project), text(&project)], flags].concat();
+        let output = run(&dir, "estimate", &args);
+        let said = stderr(&output);
+        assert_eq!(output.status.code(), Some(1), "{flags:?}: {said}");
+        assert!(said.contains("--project-out"), "{flags:?}: {said}");
+    }
+}
+
+#[test]
 fn a_project_no_stack_holds_is_refused_before_it_is_hollowed() {
     let dir = output_dir("on-project-tall");
     let (_, project) = cube_twice("on-project-tall", &dir, &[]);

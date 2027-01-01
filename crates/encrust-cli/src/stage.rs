@@ -285,17 +285,7 @@ pub fn stage(
         }
         Given::Projects(paths) => {
             project::refuse_for_projects(job)?;
-            let mut shaping = job.clone();
-            if job.profile.shapes_only {
-                // render and export pick what --only names themselves, once the plate is laid.
-                shaping.only.clear();
-            }
-            if project::shaped_by_flags(&shaping, false) {
-                bail!(
-                    "several projects take no flag that shapes models; write them to one with \
-                     --project-out first, then give the flags on that project"
-                );
-            }
+            on_project::refuse_for_several(job)?;
             let laid = project::laid_together(paths, watch.stop)?;
             // Named first: a printer given alone brings the resin the plate is spread and cut on.
             let (mut laid, seed) = on_project::named_on_plate((laid, None), 0, job)?;

@@ -171,31 +171,27 @@ fn a_print_setting_given_to_an_export_is_said_to_do_nothing() {
     );
 }
 
+/// A cube of each of `sides_mm`, saved as a project of its own.
+fn saved_cubes(name: &str, sides_mm: [f32; 2]) -> [String; 2] {
+    sides_mm.map(|side_mm| {
+        let name = format!("{name}-{side_mm}");
+        let model = write_box_stl(&name, side_mm, 12, 0);
+        let project = output_file(&format!("{name}.encrust"));
+        let project = project.to_str().expect("a temp path is UTF-8");
+        let model = model.to_str().expect("a temp path is UTF-8");
+        let output = estimate(&[model, "--project-out", project]);
+        assert!(output.status.success(), "{}", stderr(&output));
+        project.to_owned()
+    })
+}
+
 #[test]
 fn export_of_several_projects_writes_the_object_only_names() {
-    let saved = |name: &str, side_mm: f32| {
-        let model = write_box_stl(name, side_mm, 12, 0);
-        let project = output_file(&format!("{name}.encrust"));
-        let output = estimate(&[
-            model.to_str().unwrap(),
-            "--project-out",
-            project.to_str().unwrap(),
-        ]);
-        assert!(output.status.success(), "{}", stderr(&output));
-        project
-    };
-    let (small, large) = (saved("only-small", 10.0), saved("only-large", 16.0));
+    let [small, large] = saved_cubes("only-of-projects", [10.0, 16.0]);
     for (id, side_mm) in [("1", 10.0), ("2", 16.0)] {
         let out = output_file(&format!("only-of-projects-{id}.stl"));
-        let output = encrust(&[
-            "export",
-            small.to_str().unwrap(),
-            large.to_str().unwrap(),
-            "--only",
-            id,
-            "-o",
-            out.to_str().unwrap(),
-        ]);
+        let to = out.to_str().expect("a temp path is UTF-8");
+        let output = encrust(&["export", &small, &large, "--only", id, "-o", to]);
         assert!(output.status.success(), "--only {id}: {}", stderr(&output));
         let mesh = StlLoader.load(&out).expect("the STL reads back").mesh;
         let size = mesh.aabb().expect("a cube has a box");
@@ -205,16 +201,17 @@ fn export_of_several_projects_writes_the_object_only_names() {
             "--only {id} writes the {side_mm} mm cube alone, got {across} mm across"
         );
     }
-    let out = output_file("only-of-projects-scaled.stl");
-    let (small, large) = (small.to_str().unwrap(), large.to_str().unwrap());
-    let out = out.to_str().unwrap();
-    let scaled = encrust(&[
-        "export", small, large, "--only", "1", "--scale", "2", "-o", out,
+}
+
+#[test]
+fn export_of_several_projects_refuses_to_scale_the_object_only_names() {
+    let [small, large] = saved_cubes("scaled-of-projects", [10.0, 16.0]);
+    let out = output_file("scaled-of-projects.stl");
+    let to = out.to_str().expect("a temp path is UTF-8");
+    let output = encrust(&[
+        "export", &small, &large, "--only", "1", "--scale", "2", "-o", to,
     ]);
-    assert_eq!(scaled.status.code(), Some(1), "{}", stderr(&scaled));
-    assert!(
-        stderr(&scaled).contains("--project-out"),
-        "{}",
-        stderr(&scaled)
-    );
+    let said = stderr(&output);
+    assert_eq!(output.status.code(), Some(1), "{said}");
+    assert!(said.contains("--project-out"), "{said}");
 }
