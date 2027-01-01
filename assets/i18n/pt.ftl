@@ -83,7 +83,7 @@ general-choose-folder = Escolher
 general-forget-folder = Esquecer
 general-file-name = Nome do arquivo
 general-file-name-reset = Voltar ao nome do modelo
-general-file-name-example = Agora salvo como { $name }
+general-file-name-example = Atualmente salvo como { $name }
 general-file-name-unknown = Não é um marcador, mantido como escrito: { $tags }
 general-file-name-help = Como um arquivo fatiado é chamado, com a extensão adicionada e o que nenhum sistema de arquivos aceita transformado em sublinhado: {"{"}model{"}"}, {"{"}ext{"}"} o tipo do arquivo, {"{"}printer{"}"}, {"{"}resin{"}"}, {"{"}layer{"}"} em µm, {"{"}plate{"}"}, {"{"}date{"}"} e {"{"}time{"}"}.
 general-profiles = Perfis
@@ -497,16 +497,16 @@ shortcut-group-layers = As camadas
 shortcut-group-files = Arquivos
 shortcut-group-view = A vista
 shortcut-group-pointer = Mouse e trackpad
-gesture-move-focus = Mover entre os controles
-gesture-move-focus-keys = Tab, Shift Tab
+gesture-move-focus = Passar de um controle a outro
+gesture-move-focus-keys = Tab, Shift + Tab
 gesture-press-focus = Pressionar o controle em foco
 gesture-press-focus-keys = Enter ou Espaço
 gesture-leave-focus = Sair do controle em foco
 gesture-leave-focus-keys = Esc
 gesture-add-selection = Adicionar à seleção
-gesture-add-selection-keys = Cmd clique
-gesture-pick-between = Selecionar tudo entre, na lista
-gesture-pick-between-keys = Shift clique
+gesture-add-selection-keys = Cmd + clique
+gesture-pick-between = Selecionar um intervalo na lista
+gesture-pick-between-keys = Shift + clique
 gesture-orbit = Orbitar
 gesture-orbit-keys = Arrastar
 gesture-pan = Deslocar
@@ -539,7 +539,7 @@ shortcuts-changed =
     }
 shortcuts-none-found = Nenhuma tecla com esse nome
 shortcuts-taken = { $keys } já faz { $action }
-shortcuts-taken-why = Substituir tira isso de { $action }, que mantém as outras teclas.
+shortcuts-taken-why = “Substituir” tira essa combinação de { $action }, que mantém as outras teclas.
 shortcuts-replace = Substituir
 shortcuts-keep = Cancelar
 shortcuts-reset-all = Redefinir todas as teclas
@@ -581,7 +581,7 @@ supports-placing-fill = Preencher
 supports-placing-block = Bloquear
 supports-placing-erase = Apagar
 supports-nothing-visible = Nada visível na plataforma para sustentar.
-supports-pick-a-model = Selecione um modelo para gerar os suportes dele. Cmd-clique adiciona outro modelo.
+supports-pick-a-model = Selecione um modelo para gerar os suportes dele. Clique com Cmd para adicionar outro modelo.
 supports-pick-a-model-touch = Selecione um modelo para gerar os suportes dele.
 # Beside the cursor while a carried support is refused: what stops it standing there.
 supports-refused-collides = Toca o modelo
@@ -606,8 +606,8 @@ supports-auto-no-shape = { $name } usa o perfil de suporte { $id }, que não est
 supports-no-automatic = O catálogo não tem perfil de suporte automático
 supports-no-profile = O catálogo não tem o perfil de suporte { $id }
 supports-group-name = Grupo { $index }
-supports-cannot-grow = Não foi possível construir os suportes: { $reason }
-supports-growth-stopped = A construção dos suportes parou sem resposta
+supports-cannot-grow = Não foi possível gerar os suportes: { $reason }
+supports-growth-stopped = A geração dos suportes parou sem resposta
 surfaces-cannot-build = Não foi possível preparar a superfície onde os suportes ficam: { $reason }
 surfaces-build-stopped = A preparação da superfície onde os suportes ficam parou sem resposta
 
@@ -633,7 +633,7 @@ agents-revision-project = Revisão { $revision } · projeto
 agents-starting = Revisão { $revision } · iniciando
 agents-checking = Revisão { $revision } · verificando
 agents-drawing = Revisão { $revision } · fazendo imagens
-agents-writing = Revisão { $revision } · escrevendo o arquivo
+agents-writing = Revisão { $revision } · gravando o arquivo
 agents-sending = Revisão { $revision } · enviando para a impressora
 agents-reading-print = Revisão { $revision } · olhando uma impressão
 agents-changing = Revisão { $revision } · alterando o modelo
@@ -748,6 +748,11 @@ supports-lost-no-ground =
         [one] { $count } suporte não tem onde ficar
        *[other] { $count } suportes não têm onde ficar
     }
+supports-under-clearance =
+    { $count ->
+        [one] { $count } suporte fica mais perto do modelo do que a folga dele
+       *[other] { $count } suportes ficam mais perto do modelo do que a folga deles
+    }
 supports-drop-preset =
     { $count ->
         [one] Remover { $name } e seu { $count } suporte
@@ -833,7 +838,7 @@ check-issues-help = Ilhas começam no ar e ficam presas ao filme. Alavancas são
 check-peel-help = Cada elevação arranca a camada nova do filme, e uma camada mais larga puxa com mais força. A maior tração é a pior camada, mostrada como o disco que puxaria igual; o maior degrau é onde a área cresce mais de uma camada para a próxima. Inclinar ou tornar o modelo oco reduz os dois.
 check-put-islands-back = Recolocar as ilhas
 check-remove-islands = Remover
-check-remove-islands-note = Apaga as ilhas do arquivo escrito e verifica de novo. Só as ilhas saem; o que estava sobre elas fica e é listado para ser sustentado.
+check-remove-islands-note = Apaga as ilhas do arquivo gravado e verifica de novo. Só as ilhas saem; o que estava sobre elas fica e é listado para ser sustentado.
 check-hanging-passes =
     { $count ->
         [one] E mais { $count } camada do que estava sobre elas.
@@ -858,7 +863,7 @@ check-lift-settings = Configurações de elevação
 check-place = Mover para espaço livre
 check-fit-volume = Escalar para caber
 check-combine = Combinar
-check-drill-drains = Furar furos de drenagem
+check-drill-drains = Fazer furos de drenagem
 check-cups-vent-help = “Furar” faz um furo de ventilação pela parede mais fina no fundo de cada ventosa, para o ar entrar e a ventosa soltar. Uma ventosa que fica na plataforma ou cujas paredes são grossas demais fica para você: eleve o modelo sobre suportes ou gire-o. “Orientar automaticamente” procura uma posição sem ventosas.
 check-necks-held-help = “Sustentar” coloca suportes sob a parte que cada pescoço fraco carrega, quantos forem necessários para o pescoço suportar a carga. “Orientar automaticamente” procura uma posição que coloque menos carga nos pescoços.
 check-stood-levers =
@@ -870,8 +875,8 @@ check-stood-levers =
 check-vented-cups =
     { $count ->
         [0] Nenhuma ventosa tinha uma parede fina o bastante para furar
-        [one] Furado { $count } furo de ventilação em uma ventosa
-       *[other] Furados { $count } furos de ventilação em ventosas
+        [one] { $count } furo de ventilação feito em uma ventosa
+       *[other] { $count } furos de ventilação feitos em ventosas
     }
 check-cups-on-the-plate =
     { $count ->
@@ -897,7 +902,7 @@ check-thin-no-fix = Sem correção automática: engrosse estas seções no model
 check-fact-fixing = corrigindo
 check-undo-fix = Desfazer esta correção
 check-fix-all = Corrigir tudo
-check-fix-issues-tip = Move modelos que estão no caminho, fura furos de drenagem e furos de ventilação de ventosas e depois coloca suportes, nessa ordem. Um único desfazer reverte tudo.
+check-fix-issues-tip = Move modelos que estão no caminho, faz furos de drenagem e furos de ventilação nas ventosas e depois coloca suportes, nessa ordem. Um único desfazer reverte tudo.
 check-place-tip = Move só os modelos que estão no caminho, cada um para o lugar livre mais próximo, e gira um modelo que não caiba de outro jeito. Quando não há mais espaço, organiza a plataforma inteira de novo.
 check-fit-volume-tip = Reduz um modelo grande demais para a área de impressão até ele caber.
 check-combine-tip = Abre “Relevo” com os dois modelos que se tocam, para uni-los em um.
@@ -1045,7 +1050,7 @@ touch-gesture = { $gesture }: { $what }
 ## panels/inspector/measure.rs
 
 measure-reading = Leitura
-measure-caught = Capturado
+measure-caught = Ajuste
 measure-clear = Limpar
 measure-points = Pontos
 measure-planes = Planos
@@ -1116,10 +1121,10 @@ hollow-cell-hive = Diâmetro do hexágono
 hollow-cell-grid = Largura da célula
 hollow-density = Densidade
 hollow-infill-walls-are = As paredes saem com { $mm } mm de espessura.
-hollow-infill-struts-are = As hastes saem com { $mm } mm de espessura.
-hollow-infill-thin = A grade sai com { $mm } mm de espessura, fina demais para imprimir: aumente as células ou a densidade.
+hollow-infill-struts-are = As barras saem com { $mm } mm de espessura.
+hollow-infill-thin = O preenchimento sai com { $mm } mm de espessura, fino demais para imprimir: aumente as células ou a densidade.
 hollow-walled-note = As células ficam sobre a plataforma, ligadas umas às outras por furos redondos fileira acima de fileira, para a resina correr de célula em célula em direção a um furo de drenagem.
-hollow-scaffold-note = Hastes nas arestas de um cubo apoiado em um canto: todas se inclinam, então nenhuma começa no ar, e a grade também faz contraventamento lateral.
+hollow-scaffold-note = Barras nas arestas de um cubo apoiado em um canto: todas se inclinam, então nenhuma começa no ar, e a treliça também faz contraventamento lateral.
 hollow-blocker-fit = Ajustar à espessura
 hollow-blocker-fixed = Tamanho fixo
 hollow-blocker-fit-note = Cada bloqueador preenche o modelo onde há um clique, com a espessura que o modelo tem ali.
@@ -1142,28 +1147,28 @@ hollow-make-solid = Tornar sólido novamente
 
 print-bottom-layers = Camadas de base
 print-exposure = Exposição
-print-bottom-exposure = Exposição das camadas de base
+print-bottom-exposure = Exposição da base
 print-light-off = Pausa sem luz
 print-before-lift = Antes da elevação
 print-after-lift = Depois da elevação
-print-after-retract = Depois do retorno
+print-after-retract = Depois da retração
 # Heading over the bottom layers' own rests, beneath every layer's.
 print-bottom-rests = Camadas de base
 print-lift = Elevação
 print-lift-speed = Velocidade de elevação
-print-retract-speed = Velocidade de retorno
+print-retract-speed = Velocidade de retração
 print-use-profiles = Usar as configurações dos perfis
-print-exposure-help = Por quanto tempo a tela ilumina cada camada. Curto demais, partes finas falham ou as camadas se separam; longo demais, os detalhes incham e os furos se fecham. As camadas de base são iluminadas por mais tempo para a impressão grudar na plataforma, e as camadas de transição descem em degraus entre os dois tempos.
+print-exposure-help = Por quanto tempo a tela ilumina cada camada. Curto demais, partes finas falham ou as camadas se separam; longo demais, os detalhes incham e os furos se fecham. As camadas de base são iluminadas por mais tempo para a impressão grudar na plataforma, e as camadas de transição reduzem o tempo aos poucos de um para o outro.
 print-waiting-help = Pausas que deixam a resina assentar. A pausa sem luz é uma espera antes de cada camada ser iluminada; os tempos de repouso esperam depois da exposição, no topo da elevação e quando a plataforma já voltou. Esperas mais longas ajudam resina espessa e camadas grandes, ao custo de tempo de impressão.
 print-motion-help = Depois de cada camada, a plataforma se eleva para descolá-la do filme e depois volta para baixo. Uma elevação mais lenta descola com mais suavidade, o que camadas grandes ou frágeis precisam, e a elevação precisa ser alta o bastante para o filme soltar.
-print-motion-waits = Movimento e pausas
+print-motion-waits = Movimento e esperas
 print-motion = Movimento
 print-carried = Transferido de { $exposure } s em { $from } µm para a camada de { $to } µm.
 print-transition = Transição
 print-transition-layers = Camadas de transição
 print-transition-type = Tipo de transição
 print-linear = Linear
-print-step = Degrau entre camadas
+print-step = Diferença entre camadas
 print-resting = Repouso
 print-no-light = A potência da luz é 0 nas camadas normais, então elas não curam.
 print-no-light-bottom = A potência da luz é 0 nas camadas de base, então elas não curam.
@@ -1173,8 +1178,8 @@ print-no-lift-bottom = A plataforma nunca se eleva entre as camadas de base, ent
 print-uneven = A plataforma se eleva { $lift } entre as camadas e volta { $retract }. Ela precisa voltar o mesmo tanto que se elevou.
 print-uneven-bottom = A plataforma se eleva { $lift } entre as camadas de base e volta { $retract }. Ela precisa voltar o mesmo tanto que se elevou.
 # The file keeps exposures in coarse steps; $format is its extension.
-print-rounded = Um arquivo .{ $format } guarda a exposição em degraus mais grossos: { $asked } s é gravado, e impresso, como { $stated } s.
-print-rounded-bottom = Um arquivo .{ $format } guarda a exposição das camadas de base em degraus mais grossos: { $asked } s é gravado, e impresso, como { $stated } s.
+print-rounded = Um arquivo .{ $format } guarda a exposição em passos maiores: { $asked } s é gravado, e impresso, como { $stated } s.
+print-rounded-bottom = Um arquivo .{ $format } guarda a exposição das camadas de base em passos maiores: { $asked } s é gravado, e impresso, como { $stated } s.
 
 ## panels/inspector/relief.rs
 
@@ -1223,7 +1228,7 @@ relief-textures =
         [1] Textura
        *[other] { $count } texturas
     }
-relief-cancelled = Prensagem cancelada
+relief-cancelled = Aplicação do relevo cancelada
 relief-press = Pressionar na superfície
 relief-pressing-status = Pressionando o relevo
 text-words = Texto
@@ -1397,7 +1402,7 @@ menu-export-models = Exportar modelos…
 menu-export-without-supports = Exportar sem suportes…
 # Why Export models cannot run.
 menu-exporting-already = Os modelos já estão sendo exportados
-menu-export-supports-growing = Os suportes ainda estão sendo criados
+menu-export-supports-growing = Os suportes ainda estão sendo gerados
 menu-open-model = Adicionar modelo…
 menu-open-test-print = Impressões de teste
 menu-import-machine = Perfil da impressora…
@@ -1469,8 +1474,9 @@ support-every = A cada
 support-lift = Elevação
 support-overhang = Balanço
 support-contact-spacing = Espaçamento dos contatos
-support-steep-contact-spacing = Espaçamento em faces íngremes
+support-steep-contact-spacing = Em faces íngremes
 support-density = Densidade
+support-edge-offset = Recuo da borda
 support-group-top = Topo
 support-group-pillar = Pilar
 support-group-bottom = Inferior
@@ -1498,7 +1504,7 @@ support-no-raft = As bases ficam diretamente sobre a plataforma.
 support-no-bracing = Cada tronco fica isolado.
 support-tip-help = A única parte que toca o modelo. Um contato mais largo segura melhor, mas deixa uma marca maior; a penetração o afunda para que não se solte durante a impressão. O comprimento é o cone da ponta até a coluna.
 support-neck-help = O pescoço é onde o cone sai da esfera. Normalmente é o ponto mais estreito da ponta, então a ponta quebra ali primeiro: um pescoço mais largo segura melhor e a marca no modelo continua a mesma.
-support-body-help = O diâmetro é a espessura da coluna: mais grossa é mais rígida e usa mais resina. A folga é o ar que a coluna mantém em relação ao modelo, para nunca curar na peça. O limite do tronco é a largura máxima que um tronco pode atingir na base.
+support-body-widths-help = O diâmetro é a espessura da coluna: mais grossa é mais rígida e usa mais resina. A folga é o ar que um suporte, incluindo a ponta, mantém de todas as superfícies ao lado dele, para não curar na peça. Onde não há espaço para tanto ar, o suporte fica mais perto, e a dica do botão “Gerar os suportes” diz quantos ficam assim. O limite do tronco é a largura máxima que um tronco pode atingir na base.
 support-foot-help = A base prende o suporte à plataforma. Mais larga e espessa, adere mais e é mais difícil de remover; “Afunilada” e “Patim” deixam uma borda sob a qual a espátula entra. O alargamento é quanto a coluna se abre antes de encontrar a base.
 support-branching-help = Pontas próximas se unem em troncos compartilhados, como uma árvore: menos colunas, menos resina e menos marcas na plataforma. Um ângulo de ramo maior une mais, mas inclina mais os ramos; pontas mais afastadas que a distância de união mantêm colunas próprias.
 support-grid-help = Cada tronco fica sobre um nó de uma grade quadrada na plataforma, cada ponta se inclinando para o nó mais próximo a 45 graus e as pontas de um nó compartilhando um tronco. A floresta sai regular, contraventa de forma uniforme e é cortada em fileiras. Uma ponta que nenhum nó pode receber fica como ficaria sem a grade.
@@ -1506,6 +1512,7 @@ support-grid-spacing = Espaçamento
 support-raft-help = Uma placa sobre a qual os suportes ficam em vez da plataforma: distribui o descolamento por uma única área e sai em uma só peça. “Grade” adere menos por sucção à plataforma, “Conectado” une uma almofada sob cada base. “Margem” é quanto ela avança além do modelo, e uma parede inclinada adere mais, mas ainda se solta com alavanca.
 support-bracing-help = Escoras que ligam troncos altos para que não balancem quando uma camada descola. “Vão” é a maior distância que elas atravessam; “Primeiro em” e “A cada” definem a altura da primeira e o passo entre elas. Subindo por cada par, as zonas superior e inferior ocupam alguns níveis e o meio preenche o restante: um zigue-zague é uma escora por nível, uma cruz são duas. Um tronco alto deixado livre no topo recebe contrafortes: um par quando fica “Par acima” do seu contraventamento mais alto, um quando fica “Um acima” do segundo.
 support-held-up-help = “Balanço” é quanto uma superfície pode se inclinar em relação à vertical antes de receber suportes: 90° é um teto, e um número menor gera mais suportes. O espaçamento dos contatos é a distância entre pontas sob uma face voltada diretamente para baixo, e o espaçamento em faces íngremes é a distância sob uma face inclinada logo além do ângulo de balanço; entre eles, acompanha o ângulo. A densidade multiplica quantos são colocados: 1 é o que o Encrust considera suficiente.
+support-edge-offset-help = O recuo da borda mantém as pontas automáticas mais afastadas das bordas de uma face por esta distância, para a borda não lascar quando os suportes saem. Uma parte estreita demais para isso ainda recebe pontas, tão para dentro quanto couberem. O máximo é metade do espaçamento dos contatos, já com a densidade.
 support-lift-help = A que altura o modelo fica acima da plataforma. Os suportes precisam de espaço embaixo dele, e as primeiras camadas aderem mais forte à plataforma, então uma peça impressa diretamente sobre ela é difícil de soltar.
 support-raft = Raft sob as bases
 support-raft-skates = Patins
@@ -1557,7 +1564,7 @@ support-cannot-save = não foi possível salvar o perfil de suporte
 
 ## panels/inspector/shape.rs
 
-shape-part = Peça
+shape-part = Parte
 shape-regular = Comum
 shape-raft-own = O raft é do próprio modelo, trazido pelo projeto dele.
 shape-raft-plate = O raft é da plataforma: todos os modelos ficam sobre ele.
@@ -1713,8 +1720,8 @@ recipes-set-profile = Perfil de suporte
 recipes-set-cavity = Suportes na cavidade
 recipes-set-spacing = Espaçamento
 recipes-set-only-in-the-way = Mover apenas o que estiver no caminho
-recipes-set-drill-cups = Perfurar ventosas
-recipes-set-hold-levers = Apoiar pescoços fracos
+recipes-set-drill-cups = Furar ventosas
+recipes-set-hold-levers = Sustentar pescoços fracos
 recipes-set-folder = Pasta
 recipes-set-name = Nome do arquivo
 recipes-set-send = Enviar para a impressora
@@ -1722,14 +1729,14 @@ recipes-set-send = Enviar para a impressora
 recipes-expression-empty = por exemplo height_mm / 50
 recipes-word-repair = Reparar
 recipes-word-close-holes = Fechar furos
-recipes-word-wrap = Recobrir
+recipes-word-wrap = Envolver
 recipes-word-deep = Reparo profundo
 recipes-word-auto = Automático
 recipes-word-fewest-supports = Menos suportes
 recipes-word-least-peel = Menor tração
 recipes-word-shortest-print = Impressão mais curta
-recipes-word-inside = Dentro
-recipes-word-outside = Fora
+recipes-word-inside = Por dentro
+recipes-word-outside = Por fora
 recipes-word-open-floor = Piso aberto
 # Drain holes drilled at the points the recipe gives.
 recipes-word-points = Nos pontos
@@ -1832,7 +1839,7 @@ filter-profile = Perfil
 resin-density = Densidade
 resin-layer-height = Altura da camada
 resin-bottom-lift-speed = Velocidade de elevação da base
-resin-bottom-retract-speed = Velocidade de retorno da base
+resin-bottom-retract-speed = Velocidade de retração da base
 resin-buffer = Buffer
 resin-buffer-help = Um trecho lento que o firmware da impressora executa por conta própria: ao longo desta altura perto da cuba, move-se nesta velocidade e depois aguarda antes de iluminar a camada. Gravado no arquivo; a impressora parte dos números do fabricante.
 resin-buffer-on = Usar o buffer
@@ -1850,7 +1857,7 @@ resin-colour = Cor
 resin-per = por
 resin-per-kg = kg
 resin-per-litre = l
-resin-light-off-delay = Atraso da pausa sem luz
+resin-light-off-delay = Pausa sem luz
 resin-rest-times = Tempos de repouso
 resin-waits-note = Contados no tempo de impressão e gravados no arquivo.
 resin-carried = Transferido de { $exposure } s a { $from } mm para { $to } mm.
@@ -1871,9 +1878,9 @@ limit-why-few-bottom-layers = Com menos camadas de base, a impressão pode se so
 # A group heading: the plate's move up off the film after each layer.
 motion-lift = Elevação
 # A group heading: the plate's move back down to the film.
-motion-retract = Retorno
+motion-retract = Retração
 motion-bottom-lift = Elevação das camadas de base
-motion-bottom-retract = Retorno das camadas de base
+motion-bottom-retract = Retração das camadas de base
 # A distance row under Lift or Retract: the stretch of the move nearest the film.
 motion-near-film = Perto do filme
 motion-near-film-speed = Velocidade perto do filme
@@ -1886,7 +1893,7 @@ motion-down-speed = Velocidade de descida
 # Column headings over a motion group's boxes: how far a stretch runs, and how fast.
 motion-distance = Distância
 motion-speed = Velocidade
-motion-two-speeds-help = Cada movimento ocorre em dois trechos, em duas velocidades. A elevação é lenta perto do filme e mais rápida mais acima; o retorno é rápido na descida e lento perto do filme. Defina o segundo trecho (mais acima na elevação, perto do filme no retorno) como { $zero } e o movimento mantém uma única velocidade.
+motion-two-speeds-help = Cada movimento ocorre em dois trechos, em duas velocidades. A elevação é lenta perto do filme e mais rápida mais acima; a retração é rápida na descida e lenta perto do filme. Defina o segundo trecho (mais acima na elevação, perto do filme na retração) como { $zero } e o movimento mantém uma única velocidade.
 
 ## panels/settings/compensation.rs
 
@@ -2016,8 +2023,8 @@ printer-output-note = O formato em que se fatia para esta impressora, tanto ao s
 
 ## network.rs
 
-network-advice-app = Se estiver ativado, o macOS pode estar impedindo o Encrust de acessar a rede local: permita em Ajustes do Sistema, Privacidade e Segurança, Rede Local.
-network-advice-terminal = Se estiver ativado, o macOS pode estar impedindo esta janela de acessar a rede local. Iniciada a partir de um terminal, ela tem a permissão desse terminal: inicie-a pelo Terminal.app, permita seu terminal ou editor em Ajustes do Sistema, Privacidade e Segurança, Rede Local, ou execute-a como aplicativo com `cargo xtask app`.
+network-advice-app = Se a impressora estiver ligada, o macOS pode estar impedindo o Encrust de acessar a rede local: permita em Ajustes do Sistema, Privacidade e Segurança, Rede Local.
+network-advice-terminal = Se a impressora estiver ligada, o macOS pode estar impedindo esta janela de acessar a rede local. Iniciada a partir de um terminal, ela tem a permissão desse terminal: inicie-a pelo Terminal.app, permita seu terminal ou editor em Ajustes do Sistema, Privacidade e Segurança, Rede Local, ou execute-a como aplicativo com `cargo xtask app`.
 network-advice-browser = Permita que esta página acesse a rede local nas configurações do site, abertas pelo ícone à esquerda do endereço, e depois faça a busca novamente.
 network-not-reached = ainda sem acesso
 network-printing = { $printer } está imprimindo { $file }
@@ -2149,7 +2156,7 @@ slicing-select-resin = Selecionar uma resina
 slicing-pick-machine = Escolha uma impressora para saber para qual painel fatiar.
 slicing-add-resin = Adicione uma resina a esta impressora: uma exposição é medida na sua impressora.
 slicing-nothing-visible = Nada visível na plataforma para fatiar.
-slicing-supports-growing = Os suportes ainda estão sendo construídos.
+slicing-supports-growing = Os suportes ainda estão sendo gerados.
 # Why a run over every plate cannot start, naming the plate by its number in the plate bar.
 slicing-plate-cannot = Plataforma { $number }: { $reason }
 slicing-plate-no-printer = Plataforma { $number } não tem impressora
@@ -2158,7 +2165,7 @@ slicing-one-for-the-stack = Um arquivo .{ $format } tem uma exposição e uma al
 slicing-no-printer = nenhum perfil de impressora está carregado
 slicing-no-resin = nenhuma resina foi escolhida, e a exposição é medida, não vem como padrão
 slicing-nothing-visible-error = nada visível na plataforma para fatiar
-slicing-supports-growing-error = os suportes ainda estão sendo construídos
+slicing-supports-growing-error = os suportes ainda estão sendo gerados
 slicing-no-format = { $path } não indica nenhum formato de arquivo fatiado
 slicing-clipped = , { $count } camadas cortadas na borda do painel
 slicing-wrote = Gravado { $path } : { $layers } camadas, { $volume } ml, { $weight } g{ $cost }{ $clipped }
@@ -2220,8 +2227,8 @@ prepare-step-orient = Orientando
 prepare-step-repair = Reparando
 prepare-step-hollow = Tornando oco
 prepare-step-drain = Procurando furos de drenagem
-prepare-step-supports = Posicionando suportes
-prepare-step-cavity = Posicionando suportes na cavidade
+prepare-step-supports = Colocando suportes
+prepare-step-cavity = Colocando suportes na cavidade
 prepare-step-scan = Verificando a drenagem
 prepare-step-check = Verificando as camadas
 prepare-step-arrange = Organizando a plataforma
@@ -2295,7 +2302,7 @@ position-axis-size = Tamanho em { $axis }
 position-axis-ratio = Proporção em { $axis }
 position-place = Posicionar
 position-on-plate = Na plataforma
-position-centre = Centro
+position-centre = Centralizar
 position-scale-to-fit = Ajustar escala para caber
 position-lift = Elevar da plataforma
 position-click-face = Escolher uma face
@@ -2321,20 +2328,20 @@ orient-preset-shortest-only-hint = O menor número de camadas; ventosas e ilhas 
 orient-preset-auto-hint = Suportes, tração e tempo de impressão equilibrados: nenhum abre mão de muito pelos outros.
 position-mirror-across = Espelhar em relação a { $axis }
 position-mirror-copy = Espelhar uma cópia
-position-place-about = “Na plataforma” apoia o modelo na plataforma; “Centro” o move para o meio da plataforma; “Apoiar sobre a face” gira a face clicada para baixo, sobre a plataforma; “Espelhar” inverte os modelos escolhidos, ou cópias deles apoiadas ao lado deles.
+position-place-about = “Na plataforma” apoia o modelo na plataforma; “Centralizar” o move para o meio da plataforma; “Apoiar sobre a face” gira a face clicada para baixo, sobre a plataforma; “Espelhar” inverte os modelos escolhidos, ou cópias deles apoiadas ao lado deles.
 
 ## panels/inspector/paint.rs
 
 paint-brush = Pincel
 paint-surface-angle = Ângulo da superfície
 paint-inside = Interior
-paint-hint-point = Clique para posicionar, clique com Shift para uma linha a partir do último, clique com Alt para remover.
-paint-hint-point-touch = Toque para posicionar. Acima do modelo, ative “Linha” para uma linha a partir do último, ou “Remover” para retirar um.
-paint-hint-paint = Arraste para pintar, clique com Cmd-Shift em uma superfície, Alt para apagar.
+paint-hint-point = Clique para colocar, clique com Shift para uma linha a partir do último, clique com Alt para remover.
+paint-hint-point-touch = Toque para colocar. Acima do modelo, ative “Linha” para uma linha a partir do último, ou “Remover” para retirar um.
+paint-hint-paint = Arraste para pintar, clique com Cmd e Shift em uma superfície, Alt para apagar.
 paint-hint-paint-touch = Arraste para pintar. Acima do modelo, ative “Superfície” para pintar uma superfície inteira com um toque, ou “Apagar” para retirar a pintura.
-paint-hint-block = Arraste para bloquear, clique com Cmd-Shift em uma superfície, Alt para apagar.
+paint-hint-block = Arraste para bloquear, clique com Cmd e Shift em uma superfície, Alt para apagar.
 paint-hint-block-touch = Arraste para bloquear. Acima do modelo, ative “Superfície” para bloquear uma superfície inteira com um toque, ou “Apagar” para retirar os bloqueios.
-paint-hint-erase = Arraste para retirar pintura e bloqueios, clique com Cmd-Shift em uma superfície.
+paint-hint-erase = Arraste para retirar pintura e bloqueios, clique com Cmd e Shift em uma superfície.
 paint-hint-erase-touch = Arraste para retirar pintura e bloqueios. Ative “Superfície” acima do modelo, e um toque limpa uma superfície inteira.
 paint-fill-help = Como uma área preenchida é sustentada: “Borda” ao longo da sua aresta, “Interior” no restante. “Deslocamento” é a distância para dentro em que cada um começa — a borda a partir da aresta, o interior a partir da borda. Uma segunda borda fica dentro da primeira para áreas planas grandes. O interior é disposto em grade, em anéis que seguem a borda, ou espalhado. Cada um pode ser construído com um perfil próprio, ou com o grupo em uso. Espaçamento menor é mais denso e sustenta melhor, mas deixa mais marcas.
 paint-rim = Borda
@@ -2368,9 +2375,13 @@ paint-dropped =
 drain-hole-size = Tamanho do furo
 drain-trapped-resin = Resina presa
 drain-opening = Abertura
-drain-raft-opening-note = Clique no modelo ou no raft dele para colocar um, clique com Alt em um furo para retirá-lo. Cada um é cortado no momento em que é colocado, oco ou não, e um clique no fundo de um furo perfura através dele. Suportes nunca são cortados: um clique passa através deles.
-drain-raft-opening-note-touch = Toque no modelo ou no raft dele para colocar um; para retirar um, ative “Remover” acima do modelo e toque no furo. Cada um é cortado no momento em que é colocado, oco ou não, e um toque no fundo de um furo perfura através dele. Suportes nunca são cortados: um toque passa através deles.
-drain-fact = { $count } presa
+drain-raft-opening-note = Clique no modelo ou no raft dele para colocar um, clique com Alt em um furo para retirá-lo. Cada um é cortado no momento em que é colocado, oco ou não, e um clique no fundo de um furo continua o furo através dele. Suportes nunca são cortados: um clique passa através deles.
+drain-raft-opening-note-touch = Toque no modelo ou no raft dele para colocar um; para retirar um, ative “Remover” acima do modelo e toque no furo. Cada um é cortado no momento em que é colocado, oco ou não, e um toque no fundo de um furo continua o furo através dele. Suportes nunca são cortados: um toque passa através deles.
+drain-fact =
+    { $count ->
+        [one] { $count } bolsão
+       *[other] { $count } bolsões
+    }
 drain-fact-unchecked = Não verificado
 drain-dig = Escavar o canal ({ $count } pontos)
 drain-dig-tooltip = Um tubo do tamanho do furo passa sob cada ponto, aberto apenas nas suas duas extremidades.
@@ -2385,7 +2396,7 @@ drain-check-tooltip = Corta a plataforma e segue o ar através dela, procurando 
 drain-cancelled = Verificação de drenagem cancelada
 # A word in the tight companion button beside Check drainage: drills the holes found for you.
 drain-auto = Auto
-drain-auto-tooltip = Procura um furo de drenagem e um furo de ventilação para cada bolsão de resina presa nos modelos selecionados, e perfura aqueles que uma nova verificação confirmar que deixam a resina sair.
+drain-auto-tooltip = Procura um furo de drenagem e um furo de ventilação para cada bolsão de resina presa nos modelos selecionados, e faz aqueles que uma nova verificação confirmar que deixam a resina sair.
 drain-auto-looking = Procurando furos de drenagem
 drain-hole = Furo
 drain-channel = Canal
@@ -2397,7 +2408,7 @@ drain-sides = Lados
 drain-turn = Giro
 drain-polygon-note = Os cantos ficam sobre o tamanho do furo e o giro é medido a partir do nível. Em uma parede lateral, gire-o até um canto ficar no topo: um teto pontudo imprime sem ceder.
 drain-plugs = Tampões
-drain-plugs-switch-note = Enquanto isto estiver ativado, cada furo perfurado ganha um tampão na plataforma ao lado do seu modelo assim que é cortado: o que o furo retirou da parede, mais estreito em toda a volta pela folga, com a face externa seguindo a superfície para fechar rente. Enquanto estiver desativado, furos novos não ganham tampão, e os tampões já na plataforma permanecem.
+drain-plugs-switch-note = Enquanto isto estiver ativado, cada furo feito ganha um tampão na plataforma ao lado do seu modelo assim que é cortado: o que o furo retirou da parede, mais estreito em toda a volta pela folga, com a face externa seguindo a superfície para fechar rente. Enquanto estiver desativado, furos novos não ganham tampão, e os tampões já na plataforma permanecem.
 drain-plug-gap = Folga por lado
 drain-plug-drift = A compensação de tolerância da resina está desativada, então o tampão é desenhado { $drift } mm mais largo por lado para imprimir nesta folga.
 drain-plug-name = { $name } (tampão { $index })
@@ -2423,7 +2434,7 @@ drain-clear-cuts =
     }
 drain-nothing-trapped = Nada está preso: a resina consegue sair de todos os modelos na plataforma.
 drain-not-checked = Ainda não verificado
-drain-not-checked-why = A verificação encontra as cavidades que a resina não consegue deixar.
+drain-not-checked-why = A verificação encontra as cavidades de onde a resina não consegue sair.
 drain-held = { $volume } ml não conseguem sair
 drain-held-note = Ela cura dentro e adiciona peso que o descolamento precisa puxar. Cada bolsão é pintado de vermelho sob o raio X, e cada um precisa de um furo próprio.
 drain-holes-placed =
@@ -2431,10 +2442,10 @@ drain-holes-placed =
         [one] { $count } furo colocado
        *[other] { $count } furos colocados
     }
-drain-drill-each = Perfurar um furo em cada um
+drain-drill-each = Fazer um furo em cada um
 drain-lowest-point = Cada furo entra no ponto mais baixo do seu bolsão.
 drain-pocket = bolsão { $index }
-drain-drill = Perfurar
+drain-drill = Furar
 drain-drill-tooltip = Um furo no ponto mais baixo deste bolsão
 
 ## updates.rs
@@ -2448,11 +2459,14 @@ update-error-signed = a assinatura é de `{ $found }`, não de `{ $expected }`
 update-error-archive = não foi possível descompactar o arquivo baixado
 update-error-missing = o arquivo baixado não contém `{ $name }`
 update-error-replace = não foi possível substituir { $path }
+update-error-package = o gerenciador de pacotes recusou o novo pacote: { $said }
+update-error-password = o sistema não deu permissão para instalar; baixe o novo pacote na página da versão
 update-error-cancelled = o download foi cancelado
 update-error-store = a Microsoft Store não respondeu
 update-no-build = Esta versão não tem compilação para esta plataforma.
 update-cannot-check = não foi possível verificar atualizações
 update-installed = Encrust { $version } está instalado
+update-close-others = Feche as outras janelas e ferramentas do Encrust e depois reinicie.
 update-cannot-install = não foi possível instalar o Encrust { $version }
 update-cannot-open-store = não foi possível abrir a Microsoft Store
 
@@ -2462,6 +2476,8 @@ update-dev-build = Uma compilação de desenvolvimento é atualizada compilando-
 update-no-exe = Não foi possível localizar o programa em execução.
 update-by-store = Esta cópia é atualizada pela Microsoft Store.
 update-by-package = Esta cópia é atualizada baixando o novo pacote.
+# macOS: the app was opened from a disk image or from Downloads, where it cannot be replaced.
+update-move-app = Para atualizar o Encrust, mova-o para a pasta Aplicativos e abra-o de lá.
 
 ## panels/settings/updates.rs
 
@@ -2482,6 +2498,9 @@ updates-release-page = Página da versão
 ## panels/start.rs
 
 start-title = Iniciar uma plataforma
+# The button in the page's corner, for the snow and the string of lights together.
+start-decorations-off = Desativar a decoração
+start-decorations-on = Ativar a decoração
 start-setup = { $machine } · { $resin } · { $layer } µm
 start-zone = Abrir um modelo ou um projeto
 start-drop-here = Solte um modelo ou um projeto
@@ -2528,7 +2547,7 @@ notice-exporting = Exportando os modelos
 # A project file being written; $name is its file name.
 notice-saving-project = Salvando { $name }
 notice-drain-reading = Lendo o modelo em busca dos seus furos e tampões
-notice-drain-drilling = Perfurando os furos
+notice-drain-drilling = Fazendo os furos
 notice-drain-plugs = { $count ->
     [one] Cortando o tampão
    *[other] Cortando { $count } tampões
@@ -2607,6 +2626,11 @@ project-save-and-open = Salvar e abrir o outro projeto
 project-open-without-saving = Abrir o outro projeto sem salvar
 project-cannot-open = não foi possível abrir o projeto { $path }
 project-opened-note = { $path } aberto; { $note }
+# $count is how many projects opened together with it were not opened.
+projects-left-out = { $count ->
+    [one] Um projeto foi aberto; mais { $count } ficou de fora, pois uma janela comporta um projeto por vez.
+   *[other] Um projeto foi aberto; mais { $count } ficaram de fora, pois uma janela comporta um projeto por vez.
+}
 # $release is the version number of the newer Encrust, such as 0.12.0.
 project-opened-newer = O projeto { $path } foi salvo por uma versão mais nova, Encrust { $release }: configurações que esta versão não conhece são deixadas de fora, e “Salvar” pede um novo nome.
 # $release is the version number of the newer Encrust, such as 0.12.0.
@@ -2654,7 +2678,7 @@ confirm-click-again = Pressione novamente para continuar
 confirm-asked-delete = Excluir?
 confirm-asked-take-off = Retirar?
 confirm-asked-stop = Parar?
-confirm-machine-stays = A impressora permanece na biblioteca, então pode ser adicionada novamente com os números que esta compilação traz.
+confirm-machine-stays = A impressora permanece na biblioteca, então pode ser adicionada novamente com os números que esta versão traz.
 confirm-untouched-resin = Nada foi digitado nela, então ela não é mantida no conjunto.
 confirm-stays-in-pool = Ela permanece no conjunto, para esta ou qualquer outra impressora recuperar.
 confirm-stays-measured = Ela permanece no conjunto, medida em { $printers }.
@@ -2692,7 +2716,7 @@ report-cannot-hand-over = não foi possível entregar o relatório
 
 ## sliced.rs
 
-sliced-no-panel = o arquivo não informa o tamanho da tela e nenhuma impressora da sua tela é conhecida; escolha primeiro a impressora para a qual ele foi cortado
+sliced-no-panel = o arquivo não informa o tamanho do painel e nenhuma impressora com esse painel é conhecida; escolha primeiro a impressora para a qual ele foi fatiado
 sliced-no-layers = { $name } não tem camadas
 sliced-layer-unreachable = a camada { $layer } de { $name } está onde nenhuma impressora alcança
 sliced-cannot-decode = não foi possível decodificar a camada { $layer } de { $name }
@@ -2700,13 +2724,13 @@ sliced-no-pixel = { $name } não acende nenhum pixel
 
 ## scene.rs
 
-defect-open = A superfície não está fechada: { $count } arestas não têm nada do outro lado
-defect-degenerate = { $count } faces sem área
-defect-duplicate = { $count } faces desenhadas duas vezes
-note-folded = { $count } arestas onde faces estão dobradas umas sobre as outras, fatiadas como estão
-repaired-faces-removed = Reparado: { $count } faces colapsadas ou duplicadas removidas
-repaired-flipped = Reparado: { $count } faces viradas para o lado certo
-repaired-inverted = Reparado: { $count } cascas viradas para fora corretamente
+defect-open = A superfície não está fechada; arestas sem nada do outro lado: { $count }
+defect-degenerate = faces sem área: { $count }
+defect-duplicate = faces desenhadas duas vezes: { $count }
+note-folded = arestas com faces dobradas umas sobre as outras (fatiadas como estão): { $count }
+repaired-faces-removed = Reparado: faces colapsadas ou duplicadas removidas — { $count }
+repaired-flipped = Reparado: faces viradas para o lado certo — { $count }
+repaired-inverted = Reparado: cascas viradas para fora — { $count }
 scene-plate-name = Plataforma { $index }
 scene-copy-numbered = { $name } cópia { $count }
 # The scope-* messages are what a tool works on, set into the tooltips of the Hollow,
@@ -2733,8 +2757,8 @@ models-button = { $count ->
 models-count = Modelos · { $count }
 # Tooltip of the cross that closes that list on a phone; the models stay in the project.
 models-close = Fechar a lista de modelos
-models-selected = { $count } selecionados
-models-picked = { $count } escolhidos
+models-selected = Selecionados: { $count }
+models-picked = escolhidos: { $count }
 models-project = · { $name }
 models-arrange = Organizar a plataforma
 models-duplicate = Duplicar { $count } modelos
@@ -2833,45 +2857,52 @@ import-no-vertices = { $name } não tem vértices
 repair-gone = { $name } não está mais na plataforma
 repair-kept = { $name } não pôde ser reparado sem deixar mais problemas, então ficou como veio
 repair-nothing = { $name } não tinha mais nada para reparar
-repair-removes-supports = O reparo também remove os suportes.
-repair-no-patch = { $name } tem { $count } contornos sem remendo que os fechasse
+repair-no-patch = { $name }: contornos sem remendo que os feche — { $count }
 repair-done = { $name } reparado: { $what }
-repair-done-open = { $name } reparado: { $what }; { $count } contornos não puderam ser fechados
+repair-done-open = { $name } reparado: { $what }; contornos que não puderam ser fechados: { $count }
 repair-closed-holes =
     { $count ->
-        [one] fechou { $count } furo
-       *[other] fechou { $count } furos
+        [one] { $count } furo fechado
+       *[other] { $count } furos fechados
     }
 repair-dropped-faces =
     { $count ->
-        [one] removeu { $count } face desenhada duas vezes
-       *[other] removeu { $count } faces desenhadas duas vezes
+        [one] { $count } face desenhada duas vezes removida
+       *[other] { $count } faces desenhadas duas vezes removidas
     }
 repair-stitched-seams =
     { $count ->
-        [one] costurou { $count } emenda
-       *[other] costurou { $count } emendas
+        [one] { $count } emenda costurada
+       *[other] { $count } emendas costuradas
     }
 repair-dropped-shells =
     { $count ->
-        [one] removeu { $count } resíduo que não envolve nada
-       *[other] removeu { $count } resíduos que não envolvem nada
+        [one] { $count } resíduo que não envolvia nada removido
+       *[other] { $count } resíduos que não envolviam nada removidos
     }
 
 repair-cancelled = Reparo cancelado
 repair-failed = não foi possível reparar { $name }: { $reason }
 repair-turned-faces =
     { $count ->
-        [one] virou { $count } face
-       *[other] virou { $count } faces
+        [one] { $count } face virada
+       *[other] { $count } faces viradas
     }
 repair-removed-supports =
     { $count ->
-        [one] removeu { $count } suporte
-       *[other] removeu { $count } suportes
+        [one] { $count } suporte removido
+       *[other] { $count } suportes removidos
     }
-# After several models were repaired together: $mended of the $total came out sound, and $count
-# supports were removed from them in all.
+# Supports shaped by hand that the mended surface stood in the way of, or took the footing of.
+repair-regrew-supports =
+    { $count ->
+        [one] { $count } suporte editado à mão gerado de novo
+       *[other] { $count } suportes editados à mão gerados de novo
+    }
+# After several models were repaired together, none losing a support but some regrowing one:
+# $mended of the $total came out sound.
+repair-several = Reparados { $mended } de { $total } modelos
+# The same where $count supports were removed from the models in all.
 repair-several-removed-supports =
     { $count ->
         [one] Reparados { $mended } de { $total } modelos, removido { $count } suporte
@@ -2883,7 +2914,14 @@ repair-and-removed-supports =
         [one] { $said }; { $count } suporte foi removido
        *[other] { $said }; { $count } suportes foram removidos
     }
+# $said as in the message before; the supports are those shaped by hand.
+repair-and-regrew-supports =
+    { $count ->
+        [one] { $said }; { $count } suporte editado à mão foi gerado de novo
+       *[other] { $said }; { $count } suportes editados à mão foram gerados de novo
+    }
 # Said beside a Repair button before it is pressed.
+repair-may-remove-supports = O reparo remove os suportes que ficarem sem superfície.
 repair-wrapped = envolvido em uma única superfície
 repair-not-wrapped = não envolvido, pois as cascas não se unem exatamente
 
@@ -2941,28 +2979,28 @@ repair-pick-two-edges = Selecione duas arestas abertas primeiro.
 repair-editing = Alterando as faces
 edit-flipped =
     { $count ->
-        [one] Virou { $count } face de { $name }
-       *[other] Virou { $count } faces de { $name }
+        [one] { $count } face de { $name } virada
+       *[other] { $count } faces de { $name } viradas
     }
 edit-removed =
     { $count ->
-        [one] Removeu { $count } face de { $name }
-       *[other] Removeu { $count } faces de { $name }
+        [one] { $count } face de { $name } removida
+       *[other] { $count } faces de { $name } removidas
     }
 edit-bridged =
     { $count ->
-        [one] Ligou com { $count } face em { $name }
-       *[other] Ligou com { $count } faces em { $name }
+        [one] Arestas ligadas com { $count } face em { $name }
+       *[other] Arestas ligadas com { $count } faces em { $name }
     }
 edit-dropped-shells =
     { $count ->
-        [one] Removeu { $count } casca de { $name }
-       *[other] Removeu { $count } cascas de { $name }
+        [one] { $count } casca de { $name } removida
+       *[other] { $count } cascas de { $name } removidas
     }
 edit-mended =
     { $count ->
-        [one] Fez { $count } alteração nas faces de { $name }
-       *[other] Fez { $count } alterações nas faces de { $name }
+        [one] { $count } alteração feita nas faces de { $name }
+       *[other] { $count } alterações feitas nas faces de { $name }
     }
 edit-no-such-face = { $name } não tem a face { $number }; as faces são numeradas a partir de 0
 edit-no-such-shell = { $name } não tem a casca { $number }; as cascas são numeradas a partir de 1
@@ -3131,13 +3169,13 @@ placing-failed = não foi possível posicionar os modelos: { $reason }
 arrange-done = { $count } modelos organizados
 arrange-cleared =
     { $count ->
-        [one] Moveu { $count } modelo para fora do caminho
-       *[other] Moveu { $count } modelos para fora do caminho
+        [one] { $count } modelo movido para fora do caminho
+       *[other] { $count } modelos movidos para fora do caminho
     }
 arrange-turned =
     { $count ->
-        [one] Virou { $count } modelo para caber na plataforma
-       *[other] Virou { $count } modelos para caber na plataforma
+        [one] { $count } modelo virado para caber na plataforma
+       *[other] { $count } modelos virados para caber na plataforma
     }
 arrange-short =
     { $count ->
@@ -3160,9 +3198,9 @@ drain-found =
 drain-auto-cancelled = Busca de furos de drenagem cancelada
 drain-auto-drilled =
     { $count ->
-        [0] Nenhum furo perfurado
-        [one] { $count } furo perfurado
-       *[other] { $count } furos perfurados
+        [0] Nenhum furo feito
+        [one] { $count } furo feito
+       *[other] { $count } furos feitos
     }
 drain-auto-trapped = 
     { $count ->
@@ -3178,7 +3216,7 @@ drain-auto-moved =
 ## exchange.rs
 
 exchange-cannot-import = não foi possível importar { $path }
-exchange-imported = Importado { $path }
+exchange-imported = { $path } importado
 exchange-choose-printer-file = escolha primeiro a impressora para a qual este arquivo foi fatiado
 exchange-choose-printer-resin = escolha primeiro a impressora para a qual esta resina foi configurada
 
@@ -3187,7 +3225,7 @@ exchange-choose-printer-resin = escolha primeiro a impressora para a qual esta r
 export-undrilled = Não foi possível cortar os furos de drenagem de { $model }, então ele foi exportado sem eles.
 # The reason follows in English.
 export-failed = não foi possível exportar os modelos: { $reason }
-export-lost = a tarefa que escrevia os modelos parou sem terminar
+export-lost = a tarefa que gravava os modelos parou sem terminar
 export-stopped = Exportação interrompida: nada foi gravado.
 # The name, without extension, a file of several models is offered under.
 export-plate-name = plataforma
@@ -3270,7 +3308,7 @@ plate-select-printer = Selecionar uma impressora
 ## preview/job.rs
 
 preview-nothing-visible = nada visível na plataforma para pré-visualizar
-preview-cannot-cut = não é possível cortar as camadas em pré-visualização
+preview-cannot-cut = não foi possível cortar as camadas em pré-visualização
 
 ## relief.rs
 
@@ -3280,9 +3318,10 @@ relief-no-pixels = a imagem não tem pixels
 
 web-no-storage = este navegador não tem armazenamento privado de arquivos
 
-## app.rs, in a browser
+## job/reports.rs, in a browser
 
-web-thread-lost = O Encrust parou no meio, provavelmente porque o navegador ficou sem memória. Salve o projeto e recarregue a página antes de continuar.
+web-memory-ran-out = O navegador ficou sem memória, e o trabalho em andamento parou. Salve o projeto e recarregue a página antes de continuar.
+web-thread-failed = Um erro no Encrust interrompeu o trabalho em andamento. Salve o projeto e recarregue a página antes de continuar.
 
 ## profiles.rs
 
@@ -3306,10 +3345,10 @@ hint-remove = remover
 hint-paint = pintar
 hint-paint-shown = pintar o que aparece
 hint-erase = apagar
-hint-measure-two-points = dois pontos
-hint-measure-second-point = o segundo ponto
-hint-measure-two-faces = duas faces planas
-hint-measure-second-face = a segunda face plana
+hint-measure-two-points = em dois pontos
+hint-measure-second-point = no segundo ponto
+hint-measure-two-faces = em duas faces planas
+hint-measure-second-face = na segunda face plana
 hint-measure-freely = medir livremente
 hint-drain-hole = no modelo para cortar um furo
 hint-drain-channel = no modelo para adicionar um ponto ao canal
@@ -3327,7 +3366,7 @@ hint-area-block = onde nenhum suporte pode ficar
 hint-repair-faces = sobre as faces para selecioná-las
 hint-repair-edge = em uma aresta aberta para selecioná-la
 hint-let-go = soltar
-hint-supports-place = no modelo para posicionar um suporte
+hint-supports-place = no modelo para colocar um suporte
 hint-supports-line = para traçar uma linha deles
 hint-cut-part = na parte para marcá-la
 hint-cut-through-point = no próximo ponto do plano
@@ -3390,7 +3429,7 @@ touch-steps-supports = Arraste uma alça para mover o que está selecionado em p
 touch-several-models = Toque em um modelo para adicioná-lo à seleção ou removê-lo dela.
 touch-several-supports = Toque em uma parte de um suporte para adicioná-la ao que está selecionado ou removê-la dele.
 touch-rod-said = Toque no modelo para traçar uma haste ali a partir do último bloqueador.
-touch-line-said = Toque no modelo para posicionar uma linha de suportes do último até ali.
+touch-line-said = Toque no modelo para colocar uma linha de suportes do último até ali.
 touch-level-said = Arraste o que está selecionado para carregá-lo nivelado pela plataforma.
 touch-freely-said = Toque para colocar o ponto exatamente ali, sem ajuste.
 touch-pick-said = Toque em um modelo para selecioná-lo sem escrever nele.

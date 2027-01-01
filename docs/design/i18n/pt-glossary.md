@@ -14,6 +14,7 @@ como nas interfaces do sistema; «projeto» — decisão deste projeto.
 | tip | ponta | topo do suporte | extremidade | projeto |
 | foot | base | parte de baixo do suporte | pé | projeto |
 | trunk / branch | tronco / ramo | | galho | projeto |
+| edge offset (supports) | recuo da borda | quanto a ponta fica mais longe da borda da face, além da própria largura | margem | projeto |
 | raft | raft | m.; placa sob os suportes | base (é foot), jangada | comunidade |
 | contact (of a tip) | contato | ponto onde a ponta toca o modelo | toque | projeto |
 | mirror (screen) | espelhamento | como a tela recebe a camada: normal, espelhado, projetor | espelhar | projeto |
@@ -35,12 +36,12 @@ como nas interfaces do sistema; «projeto» — decisão deste projeto.
 | hollow and drain (Check) | oco e drenagem | oco sem drenagem ou sólido que vale tornar oco | | projeto |
 | fix issues (Check) | corrigir problemas | todas as correções automáticas de uma vez | | projeto |
 | prepare for print | preparar para impressão | uma ação: orientação, reparo, oco, drenagem e suportes | | projeto |
-| peel / pull | descolamento / força de descolamento | | arrancamento | comunidade |
+| peel / peel force / pull (on the film) | descolamento / força de descolamento / tração | | arrancamento | comunidade |
 | clean surface (orient) | superfície limpa | menos contatos de suporte onde o modelo fica à vista | limpeza | projeto |
 | what shows (paint) | parte visível | faces pintadas que a superfície limpa protege | rosto | projeto |
 | film | filme | FEP | película | comunidade |
 | vat | cuba | | tanque | comunidade |
-| lift / retract | elevação / retorno | | subida / descida | comunidade |
+| lift / retract | elevação / retração | | retorno, subida / descida | comunidade |
 | near the film / further up / down (motion) | perto do filme / mais acima / descida | trechos de um movimento em duas velocidades | segundo estágio | projeto |
 | exposure | exposição | | tempo de cura (é outra coisa) | comunidade |
 | bottom layers | camadas de base | | camadas base, camadas inferiores | comunidade |
@@ -51,11 +52,13 @@ como nas interfaces do sistema; «projeto» — decisão deste projeto.
 | share (a file) | compartilhar | | partilhar | sistema |
 | rasterise | rasterizar | só em erros técnicos | | sistema |
 | layer stack | pilha de camadas | | | projeto |
-| hollow (verb / tool) | tornar oco / Oco | | escavar | projeto |
+| hollow (verb / tool) | tornar oco / Oco | | esvaziar, escavar | comunidade |
 | cavity | cavidade | | | comunidade |
 | blocker | bloqueador | onde a parede da cavidade continua sólida | | projeto |
+| strut | escora; barra | escora entre suportes; barra na treliça dentro do oco | haste | projeto |
 | rod (blocker) | haste | bloqueador de ponto a ponto | palito | projeto |
 | drain hole | furo de drenagem | | | comunidade |
+| drill | furar | com «furo» na frase, «fazer um furo» | perfurar | comunidade |
 | trapped resin | resina presa | | resina retida | projeto |
 | vent | furo de ventilação | no topo da cavidade, deixa o ar entrar | respiro | comunidade |
 | cut / split | cortar / dividir | | | projeto |
@@ -86,7 +89,7 @@ como nas interfaces do sistema; «projeto» — decisão deste projeto.
 | shipped (profile) | padrão | | incluído | projeto |
 | recovery copy | cópia de recuperação | cópia da plataforma não salva, oferecida depois de falha | backup | projeto |
 | reset to defaults | restaurar padrões | | redefinir para padrão | sistema |
-| release / build / version | lançamento / compilação / versão | | release, build | sistema |
+| release / build / version | versão / compilação / versão | «lançamento» só na chave e no feed de atualização | release, build | sistema |
 | download | baixar, download | | fazer download de | sistema |
 | update | atualizar / atualização | | | sistema |
 | import / export | importar / exportar | | | sistema |
@@ -101,6 +104,7 @@ como nas interfaces do sistema; «projeto» — decisão deste projeto.
 | tap | toque, tocar | dedo na tela no lugar do clique | | sistema |
 | drag / drop | arrastar / soltar | | | sistema |
 | pick, select | escolher, selecionar | | | sistema |
+| decorations (start page) | decoração | a neve e as luzes da página inicial | enfeites | projeto |
 | undo / redo | desfazer / refazer | | | sistema |
 | cancel | cancelar | | | sistema |
 | theme light / dark | tema claro / escuro | | | sistema |

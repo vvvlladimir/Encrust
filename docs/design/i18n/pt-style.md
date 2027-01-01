@@ -30,7 +30,8 @@ whoever translates.
 - Rótulos curtos, botões e títulos sem ponto final; erros em minúscula, como no inglês,
   porque a janela os cola depois de um contexto.
 - Modelo e botão: «clique»; texto que serve para mouse e dedo: «toque» ou «clique».
-  Modificadores: «Shift + clique»; nomes de teclas como no teclado (Ctrl, Shift, Esc).
+  Modificadores: «clique com Shift» na frase, «Shift + clique» na lista de atalhos;
+  nomes de teclas como no teclado (Ctrl, Shift, Esc).
 
 ## Pontuação e tipografia
 
