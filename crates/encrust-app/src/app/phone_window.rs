@@ -257,6 +257,21 @@ fn both_calculators_fit_their_card_with_heads_over_their_boxes() {
     }
 }
 
+/// BUG: with its unit moved to the head, a box lost the two decimals of every millimetre.
+#[test]
+fn the_shrinkage_calculator_shows_its_sizes_at_two_decimals() {
+    let mut app = with_machines(app(false), "calculator-decimals");
+    open_resin(&mut app);
+    app.machine.settings.calculators.open = Some(Calculator::Shrinkage);
+    let mut harness = drawn(Harness::builder().with_size(vec2(1280.0, 800.0)), app);
+    harness.run_steps(SETTLE_FRAMES);
+    for head in [tr!("comp-drawn"), tr!("comp-measured")] {
+        let name = format!("{head} X");
+        let field = harness.get_by_label(&name);
+        assert_eq!(field.value().as_deref(), Some("20.00"), "{head}");
+    }
+}
+
 fn calculator_fits(harness: &Harness<'_, SlicerApp>, which: Calculator, size: egui::Vec2) {
     use crate::ui::theme;
     use crate::ui::theme::layout::settings_compensation::CALCULATOR_W;

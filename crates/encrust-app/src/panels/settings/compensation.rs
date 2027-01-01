@@ -195,7 +195,7 @@ fn shrinkage(
                     (&heads[1], &mut calculators.printed_mm[axis]),
                 ] {
                     let name = format!("{name} {label}");
-                    number_field(ui, &name, size_mm, 0.01, 0.1..=400.0, Some(3), box_w);
+                    number_field(ui, &name, size_mm, 0.01, 0.1..=400.0, Some(2), box_w);
                 }
                 figure(ui, &percents[axis]);
                 ui.end_row();
