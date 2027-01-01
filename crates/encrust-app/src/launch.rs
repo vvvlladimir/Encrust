@@ -20,7 +20,7 @@ pub fn run(files: Vec<std::path::PathBuf>) -> anyhow::Result<()> {
         }
     };
     let mut options = eframe::NativeOptions {
-        viewport: viewport()?,
+        viewport: viewport(crate::prefs::load().window_size())?,
         renderer: eframe::Renderer::Wgpu,
         // The viewport draws into its own depth and stencil planes and egui needs none,
         // but the copy into egui's pass must agree with it on samples. See `crate::render::target`.
@@ -96,7 +96,7 @@ const ICON: &[u8] = include_bytes!(concat!(
 /// The top bar is the window's own title bar: macOS keeps its buttons over a
 /// full-size content view, every other platform draws none. See `docs/decisions/0104`.
 #[cfg(not(target_arch = "wasm32"))]
-fn viewport() -> anyhow::Result<egui::ViewportBuilder> {
+fn viewport(left: Option<crate::prefs::WindowSize>) -> anyhow::Result<egui::ViewportBuilder> {
     use anyhow::Context as _;
     let viewport = egui::ViewportBuilder::default()
         .with_inner_size([1280.0, 800.0])
@@ -105,6 +105,10 @@ fn viewport() -> anyhow::Result<egui::ViewportBuilder> {
             crate::ui::theme::WINDOW_MIN_H,
         ])
         .with_icon(icon().context("the window icon")?);
+    let viewport = match left {
+        Some(size) => size.open(viewport),
+        None => viewport,
+    };
     Ok(if cfg!(target_os = "macos") {
         viewport
             .with_fullsize_content_view(true)

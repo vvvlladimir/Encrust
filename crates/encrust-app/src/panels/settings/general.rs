@@ -17,6 +17,12 @@ pub fn form(ui: &mut Ui, machine: &mut Machine, scene: &Scene) {
     form_card(ui, &tr!("general-start"), |ui| {
         switch(ui, &mut general.start_page, &tr!("general-start-page"));
         hint(ui, &tr!("general-start-page-hint"));
+        #[cfg(not(target_arch = "wasm32"))]
+        switch(
+            ui,
+            &mut general.remember_window_size,
+            &tr!("general-window-size"),
+        );
     });
     form_card(ui, &tr!("general-viewport"), |ui| {
         switch(ui, &mut general.invert_zoom, &tr!("general-invert-zoom"));

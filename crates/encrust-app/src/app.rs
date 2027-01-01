@@ -149,7 +149,8 @@ impl SlicerApp {
         .with_layout(&self.view.options)
         .with_general(&self.machine.general)
         .with_keys(shortcuts::keymap::current())
-        .with_panels(self.view.gizmo.axes, ctx);
+        .with_panels(self.view.gizmo.axes, ctx)
+        .with_window_size(self.prefs.window_size(), ctx);
         if now != self.prefs {
             self.prefs = now;
             self.prefs.save();
