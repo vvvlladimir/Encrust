@@ -4,6 +4,7 @@ use egui::{Context, Id, Vec2, ViewportCommand};
 use serde::{Deserialize, Serialize};
 
 use super::Preferences;
+use crate::ui::theme;
 
 /// How long a size stands before it is kept: a save syncs the disk, and the system's own
 /// resize sends no pointer to settle on.
@@ -19,6 +20,14 @@ pub struct WindowSize {
 }
 
 impl WindowSize {
+    /// The size the window opens at where none was kept, in points of the system's own scale.
+    pub const FIRST: Vec2 = egui::vec2(1280.0, 800.0);
+
+    /// Notes that the user resizes the window, whose size is theirs from then on.
+    pub fn resized_by_hand(ctx: &Context) {
+        ctx.data_mut(|data| data.insert_temp(opened_id(), ()));
+    }
+
     /// `viewport` as large as this, maximised if it was left so.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn open(self, viewport: egui::ViewportBuilder) -> egui::ViewportBuilder {
@@ -31,16 +40,23 @@ impl WindowSize {
             .with_maximized(self.maximized)
     }
 
-    /// Asks for this size where the window opened at another, the first time it stands:
-    /// macOS opens one nearly as large as the screen smaller than asked. Never past the
-    /// monitor, which may be a smaller one than the size was kept on.
+    /// Asks once more for this size, within the monitor, where the window opened at another:
+    /// macOS opens one nearly as large as the screen smaller than asked.
     fn asked_again(self, ctx: &Context, opened: Vec2) -> bool {
-        let monitor = ctx.input(|input| input.viewport().monitor_size);
-        let monitor = monitor.map_or(Vec2::INFINITY, |size| size * ctx.zoom_factor());
-        let size = egui::vec2(self.width, self.height).min(monitor);
+        let zoom = ctx.zoom_factor();
+        let smallest = egui::vec2(theme::WINDOW_MIN_W, theme::WINDOW_MIN_H);
+        // Linux reports a monitor it does not know as 0 x 0 or 1 x 1.
+        let monitor = ctx
+            .input(|input| input.viewport().monitor_size)
+            .map(|size| size * zoom)
+            .filter(|size| size.x >= smallest.x && size.y >= smallest.y)
+            .unwrap_or(Vec2::INFINITY);
+        let size = egui::vec2(self.width, self.height)
+            .min(monitor)
+            .max(smallest * zoom);
         let differs = (size - opened).length() >= 1.0;
         if differs {
-            ctx.send_viewport_cmd(ViewportCommand::InnerSize(size / ctx.zoom_factor()));
+            ctx.send_viewport_cmd(ViewportCommand::InnerSize(size / zoom));
         }
         differs
     }
@@ -67,8 +83,9 @@ impl WindowSize {
             return Some(kept);
         }
         let size = match kept {
-            Some(kept) if maximized => egui::vec2(kept.width, kept.height),
-            _ => size,
+            _ if !maximized => size,
+            Some(kept) => egui::vec2(kept.width, kept.height),
+            None => Self::FIRST,
         };
         Some(Self {
             width: size.x.round(),
@@ -78,11 +95,15 @@ impl WindowSize {
     }
 }
 
-/// Whether this is the first size of the run to stand, which is the one the window opened at.
+fn opened_id() -> Id {
+    Id::new("window_size::opened")
+}
+
+/// Whether this is the first size of the run to stand and not the user's own doing, which is
+/// the one the window opened at.
 fn first_to_stand(ctx: &Context) -> bool {
-    let id = Id::new("window_size::opened");
-    let first = ctx.data(|data| data.get_temp::<()>(id)).is_none();
-    ctx.data_mut(|data| data.insert_temp(id, ()));
+    let first = ctx.data(|data| data.get_temp::<()>(opened_id())).is_none();
+    ctx.data_mut(|data| data.insert_temp(opened_id(), ()));
     first
 }
 

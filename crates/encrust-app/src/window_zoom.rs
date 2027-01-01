@@ -3,10 +3,14 @@
 
 use egui::{Context, ViewportId};
 
-/// Puts the window's state now into this pass's input, for every reader of `maximized`.
+/// Puts the window's state now into this pass's input, for every reader of `maximized`, and
+/// notes a resize by the user, which sends no event of its own.
 pub fn report(ctx: &Context, frame: &eframe::Frame) {
     if let Some(window) = crate::traffic_lights::window_of(frame) {
         correct(ctx, window.isZoomed());
+        if window.inLiveResize() {
+            crate::prefs::WindowSize::resized_by_hand(ctx);
+        }
     }
 }
 

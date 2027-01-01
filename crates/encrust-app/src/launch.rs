@@ -99,7 +99,7 @@ const ICON: &[u8] = include_bytes!(concat!(
 fn viewport(left: Option<crate::prefs::WindowSize>) -> anyhow::Result<egui::ViewportBuilder> {
     use anyhow::Context as _;
     let viewport = egui::ViewportBuilder::default()
-        .with_inner_size([1280.0, 800.0])
+        .with_inner_size(crate::prefs::WindowSize::FIRST)
         .with_min_inner_size([
             crate::ui::theme::WINDOW_MIN_W,
             crate::ui::theme::WINDOW_MIN_H,
