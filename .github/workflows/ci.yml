@@ -166,7 +166,7 @@ jobs:
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-hakari,cargo-about@0.9.3
+          tool: cargo-hakari@0.9.39,cargo-about@0.9.3
 
       - run: |
           cargo hakari generate
@@ -253,7 +253,7 @@ jobs:
 
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-hakari
+          tool: cargo-hakari@0.9.39
 
       # Every crate builds a dependency at the one feature set workspace-hack holds (ADR 0272).
       - name: Workspace hack

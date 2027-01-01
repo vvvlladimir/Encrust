@@ -1,0 +1,2 @@
+# Windows checks text out with CRLF otherwise, and tests and generators compare bytes.
+* text=auto eol=lf
