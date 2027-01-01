@@ -547,6 +547,7 @@ pub fn shaped_by_flags(job: &JobArgs, arrange: bool) -> bool {
         || job.hollow.wanted()
         || job.hollow.cutting()
         || job.supports.asked()
+        || job.supports.points_given()
         || job.supports.support_cavity
         || job.fixes.asked()
 }
