@@ -9,10 +9,11 @@ use crate::ui::theme;
 
 /// The drawing's side, points.
 pub const SIZE: f32 = 120.0;
-/// Half the body's side, the hole's radius and how far a moved wall is drawn, points.
-const BODY: f32 = 34.0;
-const HOLE: f32 = 18.0;
-const SHIFT: f32 = 10.0;
+/// Half the body's side, the hole's radius and how far a moved wall is drawn, points:
+/// apart enough that the two moved walls never meet, whichever way each goes.
+const BODY: f32 = 42.0;
+const HOLE: f32 = 14.0;
+const SHIFT: f32 = 9.0;
 
 const LINE_W: f32 = 1.2;
 const ARROW: f32 = 3.5;
@@ -33,9 +34,7 @@ pub fn tolerance(ui: &mut Ui, hole_mm: f32, outer_mm: f32) {
     painter.rect(body, 0.0, colors.raised, ink, egui::StrokeKind::Middle);
     painter.circle(centre, HOLE, colors.sunken, ink);
 
-    // A positive `a` closes the hole and a positive `b` grows the body.
-    let a = -SHIFT * sign(hole_mm);
-    let b = SHIFT * sign(outer_mm);
+    let [a, b] = shifts(hole_mm, outer_mm);
     let hole = circle(centre, HOLE + a);
     painter.extend(Shape::dashed_line(&hole, moved, DASH, DASH));
     let grown = body.expand(b);
@@ -52,6 +51,12 @@ pub fn tolerance(ui: &mut Ui, hole_mm: f32, outer_mm: f32) {
     dimension(&painter, hole_edge, hole_edge - vec2(a, 0.0), "a");
     let outer_edge = pos2(body.right(), centre.y);
     dimension(&painter, outer_edge, outer_edge + vec2(b, 0.0), "b");
+}
+
+/// How far outwards the hole's wall and the outer wall are drawn moved, points: a positive
+/// `a` closes the hole and a positive `b` grows the body.
+fn shifts(hole_mm: f32, outer_mm: f32) -> [f32; 2] {
+    [-SHIFT * sign(hole_mm), SHIFT * sign(outer_mm)]
 }
 
 fn sign(value_mm: f32) -> f32 {
@@ -90,4 +95,26 @@ fn arrowhead(painter: &Painter, tip: Pos2, tail: Pos2) {
         theme::colors().accent,
         Stroke::NONE,
     ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_moved_walls_never_cross_and_stay_on_the_drawing() {
+        for (hole_mm, outer_mm) in [(0.1, 0.1), (0.1, -0.1), (-0.1, 0.1), (-0.1, -0.1)] {
+            let [a, b] = shifts(hole_mm, outer_mm);
+            let (hole, body) = (HOLE + a, BODY + b);
+            assert!(hole > 0.0, "a = {hole_mm} leaves a hole to draw");
+            assert!(
+                hole + 2.0 * DASH < body,
+                "a = {hole_mm}, b = {outer_mm}: the hole at {hole} meets the wall at {body}"
+            );
+            assert!(
+                body + LINE_W < SIZE / 2.0,
+                "b = {outer_mm} fits the drawing"
+            );
+        }
+    }
 }
