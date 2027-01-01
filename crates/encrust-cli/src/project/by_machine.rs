@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use anyhow::{Result, bail};
 use core_engine::project::{PlateEntry, Project, insert};
 
-use super::{laid_of, open_to_lay, open_until, resin_of, spread};
+use super::laid::{laid_of, open_to_lay, spread};
+use super::{open_until, resin_of};
 use crate::args::JobArgs;
 use crate::exit::Stop;
 use crate::pipeline::Watch;
