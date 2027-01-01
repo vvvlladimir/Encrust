@@ -18,11 +18,14 @@ pub enum Language {
     English,
     #[serde(rename = "ru")]
     Russian,
+    /// Written in simplified characters.
+    #[serde(rename = "zh")]
+    Chinese,
 }
 
 impl Language {
     /// Every language the window is written in, in the order the picker lists them.
-    pub const ALL: [Self; 2] = [Self::English, Self::Russian];
+    pub const ALL: [Self; 3] = [Self::English, Self::Russian, Self::Chinese];
 
     /// The language's own name for itself, which is never translated: a user lost in a
     /// language they cannot read finds theirs by it.
@@ -30,6 +33,7 @@ impl Language {
         match self {
             Self::English => "English",
             Self::Russian => "Русский",
+            Self::Chinese => "简体中文",
         }
     }
 
@@ -38,6 +42,7 @@ impl Language {
         match self {
             Self::English => "en",
             Self::Russian => "ru",
+            Self::Chinese => "zh",
         }
     }
 
@@ -45,6 +50,7 @@ impl Language {
         match self {
             Self::English => langid!("en"),
             Self::Russian => langid!("ru"),
+            Self::Chinese => langid!("zh-Hans"),
         }
     }
 
@@ -52,6 +58,7 @@ impl Language {
         match self {
             Self::English => EN,
             Self::Russian => RU,
+            Self::Chinese => ZH,
         }
     }
 
@@ -59,6 +66,7 @@ impl Language {
         match self {
             Self::English => 0,
             Self::Russian => 1,
+            Self::Chinese => 2,
         }
     }
 }
@@ -70,6 +78,10 @@ const EN: &str = include_str!(concat!(
 const RU: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../assets/i18n/ru.ftl"
+));
+const ZH: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../assets/i18n/zh.ftl"
 ));
 
 /// The language every frame is written in, as `Language::index`.

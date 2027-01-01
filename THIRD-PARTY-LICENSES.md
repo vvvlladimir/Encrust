@@ -10534,9 +10534,9 @@ the following restrictions:
 
 ## Typefaces
 
-Compiled into the window from `assets/fonts/`.
+From `assets/fonts/`: compiled into the window, or beside its page in a browser.
 
-### IBM Plex Sans and IBM Plex Mono
+### IBM Plex Sans, IBM Plex Mono and IBM Plex Sans SC
 
 ```text
 Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"

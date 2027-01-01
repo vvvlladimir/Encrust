@@ -62,14 +62,15 @@ fn generated(root: &Path) -> Result<String> {
 /// The faces compiled into the window, each with the licence file beside it. They are not
 /// crates, so cargo-about never sees them; see docs/decisions/0216.
 const TYPEFACES: &[(&str, &str)] = &[(
-    "IBM Plex Sans and IBM Plex Mono",
+    "IBM Plex Sans, IBM Plex Mono and IBM Plex Sans SC",
     "assets/fonts/IBMPlex-OFL.txt",
 )];
 
 /// The typefaces' terms, as a last section of the file.
 fn typefaces(root: &Path) -> Result<String> {
-    let mut text =
-        String::from("## Typefaces\n\nCompiled into the window from `assets/fonts/`.\n\n");
+    let mut text = String::from(
+        "## Typefaces\n\nFrom `assets/fonts/`: compiled into the window, or beside its page in a browser.\n\n",
+    );
     for (name, licence) in TYPEFACES {
         let path = root.join(licence);
         let terms = std::fs::read_to_string(&path)

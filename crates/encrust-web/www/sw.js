@@ -17,8 +17,9 @@ self.addEventListener("install", (event) => {
     // costs working offline.
     try {
       const cache = await caches.open(CACHE);
-      // The page keeps the module once it has it, so it is never fetched twice (ADR 0399).
-      const small = FILES.filter((file) => !file.endsWith(".wasm"));
+      // The page keeps the module once it has it, so it is never fetched twice (ADR 0399);
+      // a typeface waits for a language that needs it (ADR 0536).
+      const small = FILES.filter((file) => !/\.(wasm|ttf)$/.test(file));
       // "no-store": "reload" rewrote the HTTP cache entry the page was still reading, and
       // Chromium aborted the page's copy (ERR_CACHE_WRITE_FAILURE).
       await cache.addAll(small.map((file) => new Request(file, { cache: "no-store" })));
@@ -72,7 +73,12 @@ self.addEventListener("fetch", (event) => {
   }
   event.respondWith((async () => {
     const cached = await caches.match(request, { cacheName: CACHE, ignoreSearch: true });
-    return isolated(cached ?? await fetch(request));
+    const response = cached ?? await fetch(request);
+    if (!cached && response.ok && request.url.endsWith(".ttf")) {
+      const copy = response.clone();
+      event.waitUntil(caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {}));
+    }
+    return isolated(response);
   })());
 });
 

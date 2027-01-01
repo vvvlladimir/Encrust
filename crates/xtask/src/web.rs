@@ -49,6 +49,9 @@ const BINDINGS: &str = "encrust_web.js";
 /// Under the 25 MiB the site's host takes per file; see ADR 0511.
 const PART_BYTES: usize = 20 * 1024 * 1024;
 
+/// What the window fetches to be written in Chinese; see ADR 0536.
+const CHINESE_FACE: &str = "IBMPlexSansSC-Regular.ttf";
+
 const WASM: &str = "target/web/wasm32-unknown-unknown/release/encrust_web.wasm";
 
 pub fn run(args: &Args) -> Result<()> {
@@ -106,6 +109,9 @@ pub fn run(args: &Args) -> Result<()> {
     let parts = split_module(&pkg, PART_BYTES)?;
     copy_page(&root.join("crates/encrust-web/www"), &pkg)?;
     copy_icons(&root.join("assets/icon"), &pkg.join("icons"))?;
+    let face = root.join("assets/fonts").join(CHINESE_FACE);
+    std::fs::copy(&face, pkg.join(CHINESE_FACE))
+        .with_context(|| format!("cannot copy {}", face.display()))?;
     // Served over a network is still handed over: the terms of the libraries in the module
     // go with it, as they do in the desktop archives. See ADR 0214.
     let notices = root.join(crate::licenses::FILE);

@@ -410,6 +410,8 @@ pub fn icon(size_pt: f32) -> FontId {
 /// resolve to. Called once, at startup.
 pub fn apply(ctx: &egui::Context) {
     ctx.set_fonts(fonts::definitions());
+    #[cfg(not(target_arch = "wasm32"))]
+    ctx.add_font(fonts::bundled_chinese());
     ctx.style_mut_of(Theme::Dark, |into| style(into, Theme::Dark, &palette::DARK));
     ctx.style_mut_of(Theme::Light, |into| {
         style(into, Theme::Light, &palette::LIGHT)

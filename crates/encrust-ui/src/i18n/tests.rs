@@ -149,6 +149,12 @@ fn every_key_the_code_names_is_in_english_and_every_message_is_used() {
 fn a_tag_names_a_language_by_its_primary_subtag() {
     assert_eq!(language_of("ru-RU"), Some(Language::Russian));
     assert_eq!(language_of("ru_RU.UTF-8"), Some(Language::Russian));
+    assert_eq!(language_of("zh-CN"), Some(Language::Chinese));
+    assert_eq!(
+        language_of("zh_TW.UTF-8"),
+        Some(Language::Chinese),
+        "nearer than English"
+    );
     assert_eq!(language_of("EN-gb"), Some(Language::English));
     assert_eq!(
         language_of("C.UTF-8"),
