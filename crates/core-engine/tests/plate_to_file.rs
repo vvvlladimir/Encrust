@@ -8,7 +8,9 @@ use std::io::Cursor;
 use std::path::Path;
 use std::sync::Arc;
 
-use core_engine::{Baked, Cutting, Model, Plate, QUICK_CHECK_BIN, Run, bake, cut, parts};
+use core_engine::{
+    Baked, Cutting, Model, Plate, QUICK_CHECK_BIN, Run, SupportCount, bake, cut, parts,
+};
 use core_format::ExposurePlan;
 use core_geometry::{Aabb, Mesh, Scalar, Transform, Vec3, signed_volume};
 use core_pipeline::{Observer, PanelOverrides, SlicedFormat};
@@ -107,6 +109,7 @@ fn a_cut_standing_over_the_model_adds_no_layer_to_the_stack() {
         supports: Vec::new(),
         raft: None,
         crowded_mm: Vec::new(),
+        support_count: SupportCount::default(),
     };
 
     let baked = bake(std::slice::from_ref(&model), &Compensation::default())
@@ -251,6 +254,7 @@ fn a_support_goes_in_where_it_already_stands() {
         ))],
         raft: None,
         crowded_mm: Vec::new(),
+        support_count: SupportCount::default(),
     };
 
     let merged = bake(std::slice::from_ref(&model), &Compensation::default())
@@ -554,6 +558,7 @@ fn lifted_pair(mesh: impl Fn() -> Arc<Mesh>) -> [Model; 2] {
         ))],
         raft: None,
         crowded_mm: Vec::new(),
+        support_count: SupportCount::default(),
     };
     [lifted(1.0, 1.5), lifted(6.0, 4.5)]
 }

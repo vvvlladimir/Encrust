@@ -11,7 +11,7 @@ use core_edit::{AUTO, CutLine, Edit, ObjectId, PartsPrecision};
 use core_engine::project::{
     AutoSizing, Group, Manifest, ObjectState, Project, SlicingState, SupportState, english_title,
 };
-use core_engine::{Model, SupportPlan, support_count};
+use core_engine::{Model, SupportPlan};
 use core_geometry::{
     Aabb, BoundingVolume, Mesh, Quat, Scalar, Transform, Vec3, signed_volume, transform_mesh,
 };
@@ -439,7 +439,7 @@ impl Staging {
             &mut self.oriented,
         );
         self.cuts.give(&mut parts);
-        recount_supports(&mut parts, (&project, plate, &part_at), &models, &self.cuts);
+        recount_supports(&mut parts, (&on, &part_at), &models, &self.cuts);
         say_turned(&mut parts, &self.turned);
         let owners = stood(
             &mut parts,
@@ -517,16 +517,12 @@ fn parts_of(
 /// were grown; its report is of the ones standing then.
 fn recount_supports(
     parts: &mut [Part],
-    (project, plate, part_at): (&Project, u32, &HashMap<usize, usize>),
+    (on, part_at): (&[&ObjectState], &HashMap<usize, usize>),
     models: &[Model],
     cuts: &CutReports,
 ) {
-    let manifest = &project.manifest;
-    let on: Vec<_> = (manifest.objects.iter().zip(&project.models))
-        .filter(|(object, _)| object.printable_on(plate))
-        .collect();
     for (&index, &at) in part_at {
-        let ((object, meshes), model) = (on[index], &models[index]);
+        let (object, model) = (on[index], &models[index]);
         let part = &mut parts[at];
         if !cuts.is_resurfaced(object.id) {
             continue;
@@ -535,9 +531,8 @@ fn recount_supports(
         if contacts.is_empty() {
             part.supports = None;
         } else if let Some(report) = &mut part.supports {
-            let count = support_count(manifest, object, meshes);
-            (report.contacts, report.standing, report.trees) =
-                (contacts, count.standing, count.trees);
+            let count = model.support_count;
+            (report.contacts, report.standing, report.trees) = (contacts, count.tips, count.trees);
             report.faces = model.supports.iter().map(|mesh| mesh.faces.len()).sum();
         }
     }

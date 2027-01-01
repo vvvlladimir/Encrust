@@ -297,3 +297,20 @@ fn a_saved_project_counts_its_supports_as_the_run_that_stood_them() {
         assert!(trunks < standing, "trees carry tips together: {report}");
     }
 }
+
+#[test]
+fn a_mend_after_the_supports_counts_them_as_the_project_written_opens() {
+    let dir = output_dir("on-project-recounted");
+    let model = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-prints/crustling.stl");
+    let edits = output_file("on-project-recounted.json");
+    let mend = r#"[{"edit": "mend", "object": 1, "drop_shells": [2]}]"#;
+    std::fs::write(&edits, mend).expect("the output folder takes a file");
+    let project = output_file("on-project-recounted.encrust");
+    let grown = [text(&model), "--supports", "medium", "--lift", "5"];
+    let mended = ["--edits", text(&edits), "--project-out", text(&project)];
+    let report = succeeded(&run(&dir, "estimate", &[&grown[..], &mended].concat()));
+    assert!(report["models"][0]["supports_removed"].is_u64(), "{report}");
+
+    let opened = succeeded(&run(&dir, "estimate", &[text(&project)]));
+    assert_eq!(standing_and_trunks(&report), standing_and_trunks(&opened));
+}

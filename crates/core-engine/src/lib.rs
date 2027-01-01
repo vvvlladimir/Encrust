@@ -53,12 +53,9 @@ pub use held::{
 };
 pub use kept_poses::{KEPT_POSES, KEPT_POSES_ENV, kept_poses_folder, orient_for_print_kept};
 pub use memory::{Shortage, layers_within};
-pub use open::{
-    Machine, Opening, SupportCount, object_model, open_plate, open_plate_of, plate_models,
-    support_count,
-};
+pub use open::{Machine, Opening, object_model, open_plate, open_plate_of, plate_models};
 pub use outputs::{PlateFile, plate_extension, plate_outputs};
-pub use plate::{Model, Plate};
+pub use plate::{Model, Plate, SupportCount};
 pub use prepare::{Hollowing, PREPARE_REPAIR, hollowing, needs_repair};
 pub use run::{QUICK_CHECK_BIN, Run};
 pub use stand::{

@@ -17,9 +17,7 @@ use std::time::Duration;
 
 use crate::hollowing::HollowReport;
 use crate::supports::SupportReport;
-use core_engine::{
-    Machine, Model, Opening, object_model, open_plate_of, plate_models, support_count,
-};
+use core_engine::{Machine, Model, Opening, object_model, open_plate_of, plate_models};
 use core_format::ExposurePlan;
 use core_supports::Resurfaced;
 use core_volume::Cancel;
@@ -261,7 +259,7 @@ pub(crate) fn stage(
                 oriented: None,
                 hollow: saved_hollow(manifest, object, meshes),
                 drains: None,
-                supports: saved_supports(manifest, (object, meshes), model),
+                supports: saved_supports(manifest, object, model),
                 standing: (bounds(model).filter(|_| !stand_in))
                     .map(|bounds| FitCheck::of(&bounds, &built.printer)),
                 meets: Vec::new(),
@@ -321,22 +319,21 @@ pub(crate) fn saved_contacts(object: &ObjectState) -> Vec<Vec3> {
 /// What the supports `object` stands on as saved say of them, as `--supports` would have.
 fn saved_supports(
     manifest: &Manifest,
-    (object, meshes): (&ObjectState, &ModelMeshes),
+    object: &ObjectState,
     model: &core_engine::Model,
 ) -> Option<SupportReport> {
     let contacts = saved_contacts(object);
     if contacts.is_empty() && model.supports.is_empty() {
         return None;
     }
-    let count = support_count(manifest, object, meshes);
     let lowest = placed_aabb(&model.mesh, model.transform).map_or(0.0, |bounds| bounds.mins.z);
     Some(SupportReport {
         lifted_mm: lowest.max(0.0),
         contacts,
-        standing: count.standing,
+        standing: model.support_count.tips,
         unheld: Vec::new(),
         crowded: model.crowded_mm.clone(),
-        trees: count.trees,
+        trees: model.support_count.trees,
         faces: model.supports.iter().map(|mesh| mesh.faces.len()).sum(),
         made_for_resin: manifest.supports_on_other_resin(object).map(str::to_owned),
     })
