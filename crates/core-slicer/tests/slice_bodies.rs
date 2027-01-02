@@ -138,6 +138,43 @@ fn a_missing_wall_is_closed_over_and_reported() {
     );
 }
 
+#[test]
+fn walls_a_hair_apart_at_every_corner_keep_the_body_whole() {
+    let sliced = slice(&cube_open_at_the_corners(0.005), 1.0);
+
+    for layer in &sliced.layers {
+        let area: Scalar = layer.contours.iter().map(Contour::area).sum();
+        assert!(
+            (area - 100.0).abs() < 0.2,
+            "a 10 mm cube is 100 mm2 on every layer, got {area} at z = {}",
+            layer.z
+        );
+    }
+    assert_eq!(
+        sliced.open_contours,
+        4 * sliced.layers.len(),
+        "the four gaps are still told"
+    );
+}
+
+/// A 10 mm cube whose four walls end `gap` short of its corners, each on vertices of its own.
+fn cube_open_at_the_corners(gap: Scalar) -> Mesh {
+    let cube = bodies::cube(10.0);
+    let mut open = Mesh::default();
+    for wall in cube.faces[4..].chunks(2) {
+        let middle = wall
+            .iter()
+            .flatten()
+            .map(|&corner| cube.vertices[corner as usize])
+            .sum::<Vec3>()
+            / 6.0;
+        let drawn_in = |at: &Vec3| middle.lerp(*at, 1.0 - gap / 5.0).with_z(at.z);
+        let vertices = cube.vertices.iter().map(drawn_in).collect();
+        open.append(&Mesh::new(vertices, wall.to_vec()));
+    }
+    open
+}
+
 /// A cube with the two triangles of its y = 0 wall removed, so every layer meets a gap.
 fn cube_missing_a_wall() -> core_geometry::Mesh {
     let mut mesh = bodies::cube(10.0);

@@ -6,7 +6,8 @@ use crate::Layer;
 pub struct Sliced {
     /// Layers ordered by height, lowest first.
     pub layers: Vec<Layer>,
-    /// Contours closed by a straight jump because the chain of faces ran out.
+    /// Pieces of contours that had to be joined or closed by a straight jump, the chain of faces
+    /// having run out.
     pub open_contours: usize,
     /// Contours dropped because they enclosed no area.
     pub degenerate_contours: usize,

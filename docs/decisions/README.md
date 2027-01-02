@@ -163,7 +163,8 @@ Grouped by what the decision governs; the number is still the order it was taken
 
 | # | Decision | Status |
 |---|---|---|
-| [0006](0006-slicing-degenerate-cases.md) | Strict-sign vertex classification, stitching by mesh edge | Superseded in part by 0186 |
+| [0006](0006-slicing-degenerate-cases.md) | Strict-sign vertex classification, stitching by mesh edge | Superseded in part by 0186, 0537 |
+| [0537](0537-a-broken-outline-is-joined-before-it-is-closed.md) | Join a broken outline before closing it | Proposed |
 | [0007](0007-slicing-performance-and-parallelism.md) | Z buckets for faces, rayon over layers | Accepted |
 | [0008](0008-non-zero-winding-fill.md) | Non-zero winding fill, not even-odd | Accepted |
 | [0066](0066-a-stack-is-sliced-a-window-at-a-time.md) | A stack is sliced a window of layers at a time | Accepted |
