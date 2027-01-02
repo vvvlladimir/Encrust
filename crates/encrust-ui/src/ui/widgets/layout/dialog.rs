@@ -1,31 +1,68 @@
 use egui::{Align2, Frame, RichText, Ui, vec2};
 
 use crate::i18n::tr;
+use crate::ui::icon;
 use crate::ui::theme;
 use crate::ui::theme::motion;
+use crate::ui::widgets::icon_button;
 
-/// The title row of a window over the plate: its glyph, its name, and the way out.
+/// The title row of a window over the plate: its glyph if any, its name, and the way out.
 /// Answers whether the way out was taken.
 pub fn dialog_head(ui: &mut Ui, glyph: &str, title: &str) -> bool {
-    let colors = theme::colors();
+    titled(ui, (glyph, title), false).closed
+}
+
+/// What a window's title row was asked for: to close, or back from a page to its list.
+pub(in crate::ui::widgets) struct HeadAsked {
+    pub closed: bool,
+    pub back: bool,
+}
+
+/// The title row, with the way back before the name where `back`.
+pub(in crate::ui::widgets) fn titled(
+    ui: &mut Ui,
+    (glyph, title): (&str, &str),
+    back: bool,
+) -> HeadAsked {
     ui.horizontal(|ui| {
+        let went_back = back && icon_button(ui, icon::BACK, &tr!("dialog-back")).clicked();
+        let after = theme::ICON_SIZE + ui.spacing().item_spacing.x;
+        name(ui, (glyph, title), back, after);
+        let closed = ui
+            .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                icon_button(ui, icon::CANCEL, &close_tip()).clicked()
+            })
+            .inner;
+        HeadAsked {
+            closed,
+            back: went_back,
+        }
+    })
+    .inner
+}
+
+/// The window's glyph, where it has one, and its name, wrapped to leave `after` points free.
+fn name(ui: &mut Ui, (glyph, title): (&str, &str), back: bool, after: f32) {
+    let colors = theme::colors();
+    // After the way back the name keeps the place a glyph would take.
+    if !glyph.is_empty() || back {
         ui.label(
             RichText::new(glyph)
                 .font(theme::icon(theme::glyph::SQUARE))
                 .color(colors.text_low),
         );
         ui.add_space(2.0);
-        ui.label(
-            RichText::new(title)
-                .font(theme::dialog_title())
-                .color(colors.text_high),
-        );
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            crate::ui::widgets::icon_button(ui, crate::ui::icon::CANCEL, &close_tip()).clicked()
-        })
-        .inner
-    })
-    .inner
+    }
+    let room = (ui.available_width() - after).max(0.0);
+    let fits = super::text_w(ui.painter(), title, theme::dialog_title()) <= room;
+    let title = RichText::new(title)
+        .font(theme::dialog_title())
+        .color(colors.text_high);
+    if fits {
+        ui.label(title);
+    } else {
+        ui.allocate_ui(vec2(room, 0.0), |ui| ui.add(egui::Label::new(title).wrap()));
+    }
 }
 
 /// What the cross of a window says, with its key where there is one to press.
@@ -98,4 +135,99 @@ fn dialog_frame() -> Frame {
         .stroke(egui::Stroke::new(1.0, theme::colors().line))
         .corner_radius(theme::R_PANEL)
         .shadow(theme::window_shadow())
+}
+
+#[cfg(test)]
+mod tests {
+    use egui::os::OperatingSystem::{self, Android, Nix, Windows};
+    use egui_kittest::kittest::Queryable as _;
+
+    use super::*;
+    use crate::ui::fixtures::dressed;
+
+    fn head_on(os: OperatingSystem) -> egui_kittest::Harness<'static, bool> {
+        let builder = egui_kittest::Harness::builder()
+            .with_size(vec2(480.0, 48.0))
+            .with_os(os);
+        let mut harness = dressed(builder, false, |ui, closed| {
+            *closed |= dialog_head(ui, "", "Settings");
+        });
+        harness.run_steps(2);
+        harness
+    }
+
+    /// Whether the way out stands left of the title on `os`.
+    fn closes_left_on(os: OperatingSystem) -> bool {
+        let harness = head_on(os);
+        let close = harness.get_by_label(&close_tip()).rect();
+        close.right() <= harness.get_by_label("Settings").rect().left()
+    }
+
+    fn page_row(os: OperatingSystem) -> egui_kittest::Harness<'static, (bool, bool)> {
+        let builder = egui_kittest::Harness::builder()
+            .with_size(vec2(375.0, 48.0))
+            .with_os(os);
+        let mut harness = dressed(builder, (false, false), |ui, asked| {
+            let row = titled(ui, ("", "Settings"), true);
+            *asked = (asked.0 | row.closed, asked.1 | row.back);
+        });
+        harness.run_steps(2);
+        harness
+    }
+
+    #[test]
+    fn a_window_closes_right_of_its_title() {
+        for os in [Windows, Nix, Android] {
+            assert!(!closes_left_on(os), "{os:?}");
+        }
+    }
+
+    #[test]
+    fn the_way_out_closes_the_window_on_every_system() {
+        for os in [Windows, Nix, Android] {
+            let mut harness = head_on(os);
+            harness.get_by_label(&close_tip()).click();
+            harness.run_steps(2);
+            assert!(*harness.state(), "{os:?}");
+        }
+    }
+
+    #[test]
+    fn on_a_page_the_way_back_stands_before_the_title() {
+        let harness = page_row(Nix);
+        let back = harness.get_by_label(&tr!("dialog-back")).rect();
+        assert!(back.right() <= harness.get_by_label("Settings").rect().left());
+    }
+
+    #[test]
+    fn on_a_page_the_way_back_does_not_close() {
+        for os in [Windows, Nix] {
+            let mut harness = page_row(os);
+            harness.get_by_label(&tr!("dialog-back")).click();
+            harness.run_steps(2);
+            assert_eq!(*harness.state(), (false, true), "{os:?}");
+        }
+    }
+
+    #[test]
+    fn a_long_title_wraps_within_its_row_and_clear_of_the_way_out() {
+        let title = "Tempo não contabilizado de uma impressão concluída";
+        for os in [Windows, Nix] {
+            let builder = egui_kittest::Harness::builder()
+                .with_size(vec2(400.0, 120.0))
+                .with_os(os);
+            let mut harness = dressed(builder, (), |ui, ()| {
+                ui.set_width(200.0);
+                dialog_head(ui, "", title);
+            });
+            harness.run_steps(2);
+            let name = harness.get_by_label(title).rect();
+            let close = harness.get_by_label(&close_tip()).rect();
+            assert!(name.right() <= 200.0, "{os:?}: {name:?} within the row");
+            assert!(
+                !name.intersects(close),
+                "{os:?}: {name:?} clear of {close:?}"
+            );
+        }
+    }
 }
