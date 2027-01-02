@@ -32,10 +32,16 @@ found on a real file is 66. The mechanics are in `docs/design/slicing.md`.
 ## Consequences
 
 On those files, at 0.1 mm layers, 321 of the 335 layers more than 15 % off the area found by
-casting rays came right, and none went wrong. Slicing takes as long as before.
+casting rays came right, and none went wrong.
+
+A closed mesh never reaches the joining. The worst case does: a sphere of 80k faces that share
+no vertex, every segment a piece of its own, slices at 0.1 mm in 6.3 ms against 2.5 ms without
+it (`cargo bench -p core-slicer`, `loose_sphere_0.1mm`). Many thousands of fragments on one spot
+cost more still, up to 64 looks each.
 
 An outline missing more than a tenth of itself still loses the polygon between its narrow
-gaps. Where import turned a patch inside out, the pieces joined can cancel a side that the
+gaps. So can one with two or more gaps wider than 0.05 mm, however little it misses: they split
+it into runs, and each is judged by its own closing line. Where import turned a patch inside out, the pieces joined can cancel a side that the
 straight lines happened to keep.
 
 Parts with no back that touch all the way round are taken for one outline: stones lining a

@@ -45,11 +45,18 @@ fn comes_round(points: &[Vec2]) -> bool {
     let (Some(start), Some(end)) = (points.first(), points.last()) else {
         return false;
     };
-    let length: Scalar = points
-        .windows(2)
-        .map(|side| side[0].distance(side[1]))
-        .sum();
-    end.distance(*start) <= REACH_MM.max(CLOSING_SHARE * length)
+    end.distance(*start) <= REACH_MM.max(CLOSING_SHARE * length(points))
+}
+
+fn length(points: &[Vec2]) -> Scalar {
+    let sides = points.windows(2);
+    sides.map(|side| side[0].distance(side[1])).sum()
+}
+
+/// Whether one piece is a ring but for a gap small beside it. A piece shorter than the gaps
+/// around it would otherwise take its own start from its neighbour.
+fn closes_itself(piece: &[Vec2], gap: Scalar) -> bool {
+    gap <= CLOSING_SHARE * length(piece)
 }
 
 /// The piece each piece's end is joined to the start of.
@@ -63,9 +70,13 @@ fn links(pieces: &[Vec<Vec2>]) -> Vec<Option<usize>> {
     let mut pairs = Vec::new();
     for (from, piece) in pieces.iter().enumerate() {
         let Some(&end) = piece.last() else { continue };
-        for &(to, start) in starts.around(end).take(LOOKED_AT) {
+        // The end's own cell first: the limit must not hide a start the end meets exactly.
+        let cell = starts.cell_of(end);
+        let beside = starts.around(end);
+        let beside = beside.filter(|&&(_, start)| starts.cell_of(start) != cell);
+        for &(to, start) in starts.at(end).iter().chain(beside).take(LOOKED_AT) {
             let gap = end.distance(start);
-            if gap <= REACH_MM {
+            if gap <= REACH_MM && (from != to || closes_itself(piece, gap)) {
                 pairs.push((gap, from, to));
             }
         }
@@ -143,6 +154,32 @@ mod tests {
 
         assert_eq!(joined.len(), 2, "the square is whole, got {joined:?}");
         assert!(joined.contains(&stray), "the start 0.03 mm away is left");
+    }
+
+    #[test]
+    fn a_piece_shorter_than_the_gaps_beside_it_is_not_joined_to_itself() {
+        let walls = sides(0.06);
+        let pieces = (0..4).flat_map(|side| {
+            let (end, start) = (walls[side][1], walls[(side + 1) % 4][0]);
+            let bevel = vec![end.lerp(start, 0.35), end.lerp(start, 0.65)];
+            [walls[side].clone(), bevel]
+        });
+
+        assert_eq!(join(pieces.collect()).len(), 1, "four walls, four bevels");
+    }
+
+    #[test]
+    fn a_heap_of_starts_near_an_end_does_not_hide_the_one_it_meets() {
+        let middle = Vec2::splat(5.0);
+        // Out of reach of two opposite corners, in cells `around` comes to before theirs.
+        let strays = [-0.04, 9.96].map(|at| vec![Vec2::splat(at), middle]);
+        let heap = (0..LOOKED_AT).flat_map(|_| strays.clone());
+        let mut pieces: Vec<_> = heap.collect();
+        pieces.extend(sides(0.0));
+
+        let joined = join(pieces);
+
+        assert_eq!(joined.len(), 2 * LOOKED_AT + 1, "the square is whole");
     }
 
     #[test]

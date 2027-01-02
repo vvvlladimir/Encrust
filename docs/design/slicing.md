@@ -167,7 +167,8 @@ from entry edge to segment is a permutation, and following it walks each loop ex
 once, in `O(n)` with no distance tolerance anywhere.
 
 This is why welding at import is not optional. On an unwelded STL every face has its own
-copies of its vertices, no edge is ever shared, and nothing stitches.
+copies of its vertices, no edge is ever shared, and nothing stitches by topology: every
+segment is left to the joining by distance below, and still counts as open.
 
 Points are interpolated from the lower vertex index to the higher one regardless of which
 face asks, because `v0 + t·(v1 - v0)` is not symmetric in floating point. Both faces on a
@@ -190,7 +191,8 @@ breaks, as the lines wind backwards round it, so the pieces are first joined end
 closest pair first, over gaps of up to 0.05 mm: about a layer's height. A run of them is kept
 if it comes round, or misses no more than a tenth of its own length; a longer closing line
 could cross material that other pieces enclose, so there each piece gets its own line
-(ADR 0537).
+(ADR 0537). A piece is joined to its own start only over a tenth of its length at most, or one
+shorter than the gaps beside it would drop out of the outline.
 
 What the mesh made the slicer paper over is counted in
 `Sliced`:
