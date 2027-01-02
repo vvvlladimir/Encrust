@@ -11,9 +11,8 @@ use egui::vec2;
 use crate::ui::on_phone;
 use crate::ui::theme::layout::settings_compensation::{CALCULATOR_W, CLOCK_W, SIZE_W};
 use crate::ui::{
-    axis_label, card, field_label, group_columns, hint, icon, icon_button, number_field,
-    number_row, primary_button, secondary_button, subheading, subheading_with_switch, text_w,
-    theme, unit_field,
+    axis_label, card, field_label, group_columns, hint, number_field, number_row, primary_button,
+    secondary_button, subheading, subheading_with_switch, text_w, theme, unit_field,
 };
 
 mod diagram;
@@ -139,17 +138,7 @@ pub(super) fn calculator(
         .frame(card().inner_margin(theme::PANEL_MARGIN))
         .show(ctx, |ui| {
             ui.set_width(crate::ui::dialog_width(ui.ctx(), CALCULATOR_W));
-            ui.horizontal(|ui| {
-                crate::ui::paragraph(
-                    ui,
-                    egui::RichText::new(title)
-                        .font(theme::dialog_title())
-                        .color(theme::colors().text_high),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    closed = icon_button(ui, icon::CANCEL, &crate::ui::close_tip()).clicked();
-                });
-            });
+            closed = crate::ui::dialog_head(ui, "", &title);
             ui.add_space(theme::ROW_GAP);
             taken = match which {
                 Calculator::Shrinkage => shrinkage(ui, calculators, compensation),

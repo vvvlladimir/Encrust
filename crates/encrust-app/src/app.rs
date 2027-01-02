@@ -570,8 +570,17 @@ impl eframe::App for SlicerApp {
         #[cfg(target_os = "macos")]
         crate::window_zoom::report(ui.ctx(), frame);
         #[cfg(target_os = "macos")]
-        if !ui.input(|input| input.viewport().fullscreen.unwrap_or(false)) {
-            crate::traffic_lights::centre(frame, crate::ui::theme::TOP_BAR_H);
+        {
+            let full_screen = ui.input(|input| input.viewport().fullscreen.unwrap_or(false));
+            if !full_screen {
+                crate::traffic_lights::centre(frame, crate::ui::theme::TOP_BAR_H);
+            }
+            let band_h = if full_screen {
+                0.0
+            } else {
+                crate::ui::theme::TOP_BAR_H
+            };
+            crate::ui::keep_clear_of_system_buttons(ui.ctx(), band_h);
         }
         #[cfg(not(target_os = "macos"))]
         let _ = frame;

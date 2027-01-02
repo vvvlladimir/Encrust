@@ -4,9 +4,9 @@
 use egui::{Align, Color32, Layout, Rect, Sense, Ui, UiBuilder, pos2, vec2};
 
 use super::dropdown::cut_to;
-use crate::i18n::tr;
+use super::layout::titled;
 use crate::ui::theme::motion;
-use crate::ui::{dialog, dialog_head, focus_ring, hover_mix, icon, icon_button, on_phone, theme};
+use crate::ui::{dialog, dialog_room, focus_ring, hover_mix, on_phone, theme};
 
 /// The most of the screen a window takes, where the screen has it.
 const MOST: egui::Vec2 = vec2(1080.0, 720.0);
@@ -47,7 +47,7 @@ pub fn show(
     add: impl FnOnce(&mut Ui, Rect, Rect),
 ) -> Option<Asked> {
     let single = on_phone(ctx).then_some(pane);
-    let screen = ctx.content_rect().size();
+    let screen = dialog_room(ctx).size();
     let size = match single {
         // The frame's own hairline stays on the screen.
         Some(_) => screen - egui::Vec2::splat(2.0),
@@ -73,10 +73,11 @@ pub fn show(
                 .layout(Layout::left_to_right(Align::Center)),
         );
         let back = single == Some(Pane::Page);
-        if back && icon_button(&mut title_row, icon::BACK, &tr!("dialog-back")).clicked() {
+        let row = titled(&mut title_row, (if back { "" } else { glyph }, title), back);
+        if row.back {
             asked = Some(Asked::Back);
         }
-        if dialog_head(&mut title_row, if back { "" } else { glyph }, title) {
+        if row.closed {
             asked = Some(Asked::Close);
         }
         let painter = ui.painter();

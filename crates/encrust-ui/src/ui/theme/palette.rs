@@ -74,6 +74,31 @@ pub struct Palette {
     pub scrim: Color32,
     /// What every card, menu and window over the stage casts.
     pub shadow: Color32,
+    /// The way out of a window over the plate on an Apple device, drawn as that system's own.
+    pub close_dot: CloseDot,
+}
+
+/// The red dot that closes a window on Apple devices: at rest, pressed, its mark on hover,
+/// and grey while the window is not in front.
+pub struct CloseDot {
+    pub fill: Color32,
+    pub ring: Color32,
+    pub pressed: Color32,
+    pub mark: Color32,
+    pub idle: Color32,
+    pub idle_ring: Color32,
+}
+
+/// The dot in Apple's own reds, which stay the same under both palettes; only its grey differs.
+const fn close_dot(idle: Color32, idle_ring: Color32) -> CloseDot {
+    CloseDot {
+        fill: Color32::from_rgb(0xff, 0x5f, 0x57),
+        ring: Color32::from_rgb(0xe2, 0x46, 0x3f),
+        pressed: Color32::from_rgb(0xbf, 0x49, 0x43),
+        mark: Color32::from_rgb(0x4d, 0x00, 0x00),
+        idle,
+        idle_ring,
+    }
 }
 
 /// Graphite surfaces, the window's own.
@@ -126,6 +151,10 @@ pub(super) const DARK: Palette = Palette {
     light_wire: Color32::from_rgb(0x3f, 0x5c, 0x4c),
     scrim: Color32::from_rgb(0x05, 0x06, 0x08),
     shadow: Color32::from_black_alpha(115),
+    close_dot: close_dot(
+        Color32::from_rgb(0x4a, 0x4b, 0x4f),
+        Color32::from_rgb(0x5a, 0x5b, 0x60),
+    ),
 };
 
 /// Slate: cool blue-grey surfaces under a white panel, so the ember accent stands apart.
@@ -179,4 +208,8 @@ pub(super) const LIGHT: Palette = Palette {
     light_wire: Color32::from_rgb(0x4f, 0x6e, 0x5d),
     scrim: Color32::from_rgba_unmultiplied_const(0x14, 0x1e, 0x2d, 115),
     shadow: Color32::from_rgba_unmultiplied_const(0x14, 0x1e, 0x2d, 26),
+    close_dot: close_dot(
+        Color32::from_rgb(0xdc, 0xdc, 0xde),
+        Color32::from_rgb(0xc8, 0xc8, 0xcb),
+    ),
 };

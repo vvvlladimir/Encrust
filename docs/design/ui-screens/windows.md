@@ -5,7 +5,13 @@ what it holds.
 
 A window is on `panel` with a 12 radius and a `line` ring, over a scrim of the stage at
 62 %, at most 1080 by 720 and 24 from the window's edge; its title row is 48 — glyph, name,
-close.
+close. In the Mac app out of full screen it is laid out under the top bar's 44, where the
+system's own window buttons stand (`keep_clear_of_system_buttons`), on a phone's width too.
+On an Apple device (`os().is_mac()`: the Mac app, and the browser on a Mac, an iPad or an
+iPhone) the close is a red dot 12 across at the row's left end, 20 wide to press and 8
+before the glyph, ahead of a page's way back: drawn in Apple's colours, as these windows are
+painted inside Encrust's own and have no system button to show. It greys while the window is
+not in front and shows its cross on hover, under focus or under a finger.
 
 **Settings** and **Machine and resin** share one frame: a list 260 wide on `base` down the
 left, beside it a page header (title 17, a muted second name, and tabs or actions at the

@@ -35,10 +35,11 @@ pub fn ui(ctx: &egui::Context, window: &mut Window) {
         ui.add_space(theme::ITEM_GAP);
         hairline(ui);
         ui.add_space(theme::PANEL_PAD);
-        let low = ctx.content_rect().height() < LOW_H;
+        let low = crate::ui::dialog_room(ctx).height() < LOW_H;
         errand = match on_phone(ctx) || low {
             true => {
-                let most = (ctx.content_rect().height() - PHONE_CHROME_H).max(HISTORY_MIN_H);
+                let most =
+                    (crate::ui::dialog_room(ctx).height() - PHONE_CHROME_H).max(HISTORY_MIN_H);
                 // The sheet is as tall as this says, or it settles at what it first had.
                 egui::ScrollArea::vertical()
                     .max_height(most)

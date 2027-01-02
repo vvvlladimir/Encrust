@@ -1,6 +1,14 @@
 //! The sizes of each screen's own parts, points, kept here beside the shared ones so a
 //! panel names a size rather than writing it; where each stands: `docs/design/ui-screens.md`.
 
+/// `widgets/layout/dialog.rs`: the red dot an Apple device closes a window by.
+pub mod dialog_head {
+    /// The dot across, the width it is pressed in, and the room after it.
+    pub const DOT_D: f32 = 12.0;
+    pub const DOT_HIT_W: f32 = 20.0;
+    pub const DOT_GAP: f32 = 8.0;
+}
+
 /// `panels/find.rs`.
 pub mod find {
     /// The most rows shown at once: past it the list scrolls.
