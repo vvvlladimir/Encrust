@@ -6,7 +6,7 @@ use egui::{Align, Color32, Layout, Rect, Sense, Ui, UiBuilder, pos2, vec2};
 use super::dropdown::cut_to;
 use super::layout::titled;
 use crate::ui::theme::motion;
-use crate::ui::{dialog, focus_ring, hover_mix, on_phone, theme};
+use crate::ui::{dialog, dialog_room, focus_ring, hover_mix, on_phone, theme};
 
 /// The most of the screen a window takes, where the screen has it.
 const MOST: egui::Vec2 = vec2(1080.0, 720.0);
@@ -47,7 +47,7 @@ pub fn show(
     add: impl FnOnce(&mut Ui, Rect, Rect),
 ) -> Option<Asked> {
     let single = on_phone(ctx).then_some(pane);
-    let screen = ctx.content_rect().size();
+    let screen = dialog_room(ctx).size();
     let size = match single {
         // The frame's own hairline stays on the screen.
         Some(_) => screen - egui::Vec2::splat(2.0),

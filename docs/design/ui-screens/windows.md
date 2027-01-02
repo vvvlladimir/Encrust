@@ -5,7 +5,8 @@ what it holds.
 
 A window is on `panel` with a 12 radius and a `line` ring, over a scrim of the stage at
 62 %, at most 1080 by 720 and 24 from the window's edge; its title row is 48 — glyph, name,
-close.
+close. In the Mac app out of full screen it is laid out under the top bar's 44, where the
+system's own window buttons stand (`keep_clear_of_system_buttons`), on a phone's width too.
 
 **Settings** and **Machine and resin** share one frame: a list 260 wide on `base` down the
 left, beside it a page header (title 17, a muted second name, and tabs or actions at the

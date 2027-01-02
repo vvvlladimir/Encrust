@@ -76,13 +76,32 @@ pub fn close_tip() -> String {
 /// A window over the plate: on the panel's fill, ringed in `line`, `margin` inside it, over
 /// the stage dimmed by the scrim; both come in by `OPEN`, the window rising as it does.
 pub fn dialog(ctx: &egui::Context, id: egui::Id, margin: i8) -> egui::Modal {
+    let below = dialog_room(ctx).center().y - ctx.content_rect().center().y;
     placed(
         ctx,
         id,
         margin,
-        (Align2::CENTER_CENTER, 0.0),
+        (Align2::CENTER_CENTER, below),
         theme::SCRIM_SHARE,
     )
+}
+
+/// Keeps windows over the plate out of the `band_h` points at the window's top where the
+/// system's own window buttons stand: the Mac app's top bar, out of full screen (ADR 0217).
+pub fn keep_clear_of_system_buttons(ctx: &egui::Context, band_h: f32) {
+    ctx.data_mut(|data| data.insert_temp(band_id(), band_h));
+}
+
+/// The part of the screen a window over the plate is laid out in.
+pub fn dialog_room(ctx: &egui::Context) -> egui::Rect {
+    let band_h = ctx.data(|data| data.get_temp::<f32>(band_id()));
+    let screen = ctx.content_rect();
+    let clear = ctx.viewport_rect().top() + band_h.unwrap_or(0.0);
+    screen.with_min_y(screen.top().max(clear))
+}
+
+fn band_id() -> egui::Id {
+    egui::Id::new("system-buttons-band")
 }
 
 /// The same hanging `top` points under the window's top over a lighter scrim, as Find does.
@@ -227,6 +246,33 @@ mod tests {
             assert!(
                 !name.intersects(close),
                 "{os:?}: {name:?} clear of {close:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_window_over_the_plate_keeps_clear_of_the_system_buttons() {
+        use crate::ui::window_frame::{Pane, show};
+        for size in [vec2(402.0, 780.0), vec2(1000.0, 600.0)] {
+            let builder = egui_kittest::Harness::builder().with_size(size);
+            let mut harness = dressed(builder, (), |ui, ()| {
+                keep_clear_of_system_buttons(ui.ctx(), 44.0);
+                show(
+                    ui.ctx(),
+                    "settings",
+                    ("", "Settings"),
+                    Pane::List,
+                    |_, _, _| {},
+                );
+            });
+            harness.run();
+            let id = egui::Id::new("settings");
+            let window = harness.ctx.memory(|memory| memory.area_rect(id));
+            let window = window.expect("the window is drawn");
+            assert!(window.top() >= 44.0, "{size:?}: {window:?} under the band");
+            assert!(
+                window.bottom() <= size.y,
+                "{size:?}: {window:?} on the screen"
             );
         }
     }

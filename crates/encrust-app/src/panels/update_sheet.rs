@@ -27,7 +27,7 @@ pub fn ui(ctx: &egui::Context, machine: &mut Machine) {
         updates.sheet = false;
         return;
     };
-    let screen = ctx.content_rect();
+    let screen = crate::ui::dialog_room(ctx);
     let width = dialog_width(ctx, SHEET_W);
     let changes_h =
         (screen.height() - SCREEN_MARGIN - CHROME_H).clamp(CHANGES_MIN_H, CHANGES_MAX_H);

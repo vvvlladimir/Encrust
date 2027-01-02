@@ -31,7 +31,7 @@ pub fn ui(ctx: &egui::Context, window: &mut Window) {
     let Some(sheet) = window.machine.network.send_sheet.take() else {
         return;
     };
-    let screen = ctx.content_rect();
+    let screen = crate::ui::dialog_room(ctx);
     let width = dialog_width(ctx, SHEET_W);
     let rows_h = (screen.height() - SCREEN_MARGIN - CHROME_H).min(ROWS_MAX_H);
     let routes = every_plate::routes(window, &sheet);

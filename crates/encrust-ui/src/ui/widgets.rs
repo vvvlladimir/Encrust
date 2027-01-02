@@ -79,12 +79,12 @@ pub use layer_track::{
 };
 pub use layout::{
     HELP_D, address_label, block_title_in, body_and_foot, boxed, card, card_foot, card_title,
-    close_tip, describe, described, describing, dialog, dialog_head, empty_state, field_note,
-    figure_line, file_line, group_columns, hairline, heading, help_mark, hint, inset, meta,
-    mode_column, mode_group, name_line, nested, notice, notice_go, page_heading, page_title,
-    page_trail, palette_dialog, paragraph, progress_bar, progress_bar_of, readings, share_figure,
-    state_word, status_dot, subheading, subheading_with_switch, text_w, title_line, tool_title,
-    verdict_card, vertical_hairline,
+    close_tip, describe, described, describing, dialog, dialog_head, dialog_room, empty_state,
+    field_note, figure_line, file_line, group_columns, hairline, heading, help_mark, hint, inset,
+    keep_clear_of_system_buttons, meta, mode_column, mode_group, name_line, nested, notice,
+    notice_go, page_heading, page_title, page_trail, palette_dialog, paragraph, progress_bar,
+    progress_bar_of, readings, share_figure, state_word, status_dot, subheading,
+    subheading_with_switch, text_w, title_line, tool_title, verdict_card, vertical_hairline,
 };
 pub use limited::{Held, PairSide, limit_verdict, limited_pair_row, limited_row, pair_head};
 pub use list::{

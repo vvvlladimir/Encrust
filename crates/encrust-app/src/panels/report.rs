@@ -51,7 +51,7 @@ pub fn ui(ctx: &egui::Context, scene: &Scene, tools: &Tools, machine: &mut Machi
 
     // Sized to the window: capped well short of the full height so it stays a sheet, and
     // shrinking on a screen that cannot hold the cap.
-    let screen = ctx.content_rect();
+    let screen = crate::ui::dialog_room(ctx);
     let sheet_w = dialog_width(ctx, SHEET_W).max(SHEET_MIN_W);
     let body_h = (screen.height() - SCREEN_MARGIN - CHROME_H).clamp(BODY_MIN_H, BODY_MAX_H);
     let sheet = dialog(ctx, egui::Id::new("report"), 18).show(ctx, |ui| {

@@ -10,7 +10,9 @@ mod text;
 pub use columns::group_columns;
 pub use describe::{HELP_D, describe, described, describing, help_mark};
 pub(in crate::ui::widgets) use dialog::titled;
-pub use dialog::{close_tip, dialog, dialog_head, palette_dialog};
+pub use dialog::{
+    close_tip, dialog, dialog_head, dialog_room, keep_clear_of_system_buttons, palette_dialog,
+};
 pub(super) use frames::sunken_group;
 pub use frames::{
     body_and_foot, boxed, card, card_foot, hairline, inset, mode_column, mode_group, nested,
