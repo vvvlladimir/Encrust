@@ -6,11 +6,13 @@ use egui::{
 use crate::ui::theme;
 use crate::ui::theme::motion;
 
+mod close_dot;
 mod flow;
 mod split;
 mod square;
 mod tile;
 
+pub(in crate::ui::widgets) use close_dot::close_dot;
 pub use flow::{FlowButton, flow_buttons};
 pub use split::split_primary;
 pub(in crate::ui::widgets) use square::paint_square;

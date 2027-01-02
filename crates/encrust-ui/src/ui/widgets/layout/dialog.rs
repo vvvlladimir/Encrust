@@ -3,7 +3,9 @@ use egui::{Align2, Frame, RichText, Ui, vec2};
 use crate::i18n::tr;
 use crate::ui::icon;
 use crate::ui::theme;
+use crate::ui::theme::layout::dialog_head::DOT_GAP;
 use crate::ui::theme::motion;
+use crate::ui::widgets::button::close_dot;
 use crate::ui::widgets::icon_button;
 
 /// The title row of a window over the plate: its glyph if any, its name, and the way out.
@@ -18,21 +20,33 @@ pub(in crate::ui::widgets) struct HeadAsked {
     pub back: bool,
 }
 
-/// The title row, with the way back before the name where `back`.
+/// The title row, with the way back before the name where `back`. An Apple device closes
+/// at the row's left end, as its own windows do; any other at the right.
 pub(in crate::ui::widgets) fn titled(
     ui: &mut Ui,
     (glyph, title): (&str, &str),
     back: bool,
 ) -> HeadAsked {
+    let apple = ui.ctx().os().is_mac();
     ui.horizontal(|ui| {
+        let mut closed = apple && close_dot(ui, &close_tip()).clicked();
+        if apple {
+            ui.add_space(DOT_GAP);
+        }
         let went_back = back && icon_button(ui, icon::BACK, &tr!("dialog-back")).clicked();
-        let after = theme::ICON_SIZE + ui.spacing().item_spacing.x;
+        let after = if apple {
+            0.0
+        } else {
+            theme::ICON_SIZE + ui.spacing().item_spacing.x
+        };
         name(ui, (glyph, title), back, after);
-        let closed = ui
-            .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                icon_button(ui, icon::CANCEL, &close_tip()).clicked()
-            })
-            .inner;
+        if !apple {
+            closed = ui
+                .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    icon_button(ui, icon::CANCEL, &close_tip()).clicked()
+                })
+                .inner;
+        }
         HeadAsked {
             closed,
             back: went_back,
@@ -158,7 +172,7 @@ fn dialog_frame() -> Frame {
 
 #[cfg(test)]
 mod tests {
-    use egui::os::OperatingSystem::{self, Android, Nix, Windows};
+    use egui::os::OperatingSystem::{self, Android, IOS, Mac, Nix, Windows};
     use egui_kittest::kittest::Queryable as _;
 
     use super::*;
@@ -195,7 +209,14 @@ mod tests {
     }
 
     #[test]
-    fn a_window_closes_right_of_its_title() {
+    fn an_apple_device_closes_a_window_left_of_its_title() {
+        for os in [Mac, IOS] {
+            assert!(closes_left_on(os), "{os:?}");
+        }
+    }
+
+    #[test]
+    fn other_systems_close_a_window_right_of_its_title() {
         for os in [Windows, Nix, Android] {
             assert!(!closes_left_on(os), "{os:?}");
         }
@@ -203,7 +224,7 @@ mod tests {
 
     #[test]
     fn the_way_out_closes_the_window_on_every_system() {
-        for os in [Windows, Nix, Android] {
+        for os in [Mac, IOS, Windows, Nix, Android] {
             let mut harness = head_on(os);
             harness.get_by_label(&close_tip()).click();
             harness.run_steps(2);
@@ -220,7 +241,7 @@ mod tests {
 
     #[test]
     fn on_a_page_the_way_back_does_not_close() {
-        for os in [Windows, Nix] {
+        for os in [Mac, Nix] {
             let mut harness = page_row(os);
             harness.get_by_label(&tr!("dialog-back")).click();
             harness.run_steps(2);
@@ -229,9 +250,17 @@ mod tests {
     }
 
     #[test]
+    fn on_a_page_an_apple_device_closes_before_the_way_back() {
+        let harness = page_row(IOS);
+        let close = harness.get_by_label(&close_tip()).rect();
+        let back = harness.get_by_label(&tr!("dialog-back")).rect();
+        assert!(close.right() <= back.left(), "the dot first, then back");
+    }
+
+    #[test]
     fn a_long_title_wraps_within_its_row_and_clear_of_the_way_out() {
         let title = "Tempo não contabilizado de uma impressão concluída";
-        for os in [Windows, Nix] {
+        for os in [Mac, Nix] {
             let builder = egui_kittest::Harness::builder()
                 .with_size(vec2(400.0, 120.0))
                 .with_os(os);

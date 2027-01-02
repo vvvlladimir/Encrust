@@ -9,6 +9,10 @@ Part of [what Encrust can do](../features.md).
   item other keys, in place of Encrust's (its tooltips keep showing its own). While
   a sheet or Settings turns the item off they do nothing, and only Encrust's own keys work. A
   picked item brings back a window that is minimised, covered or on another desktop.
+- **Closing a window over the plate on Apple devices:** on a Mac, and in a browser on a Mac,
+  an iPad or an iPhone, Settings, Keyboard shortcuts and the other windows over the plate close
+  by a red dot at the left of their title, as the system's own windows do; elsewhere by the
+  cross at the right. Esc and a click outside close them as before.
 - **macOS menu Encrust:** About Encrust shows the version that runs, also after an update.
   Settings… and Check for Updates… open Settings, the second on Updates while it looks.
   Services, Hide, Show All and Quit work as in any Mac app, in the window's language.
