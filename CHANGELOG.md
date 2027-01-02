@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.13.0](https://github.com/vvvlladimir/Encrust/compare/v0.12.0...v0.13.0) (2027-01-02)
+
+
+### ✨ New
+
+* **app:** remember the window size ([#408](https://github.com/vvvlladimir/Encrust/issues/408)) ([1807668](https://github.com/vvvlladimir/Encrust/commit/180766841b00aa30336f05833e9434d2374b3164))
+* **i18n:** add Brazilian Portuguese translation ([#375](https://github.com/vvvlladimir/Encrust/issues/375)) ([b477f09](https://github.com/vvvlladimir/Encrust/commit/b477f096c417d71295a850560e63afd1a6fb1150))
+* **i18n:** add Simplified Chinese translation ([#395](https://github.com/vvvlladimir/Encrust/issues/395)) ([0ec6063](https://github.com/vvvlladimir/Encrust/commit/0ec60635ac98345872962fad3fe35afeb560f342))
+* **ui:** draw the window with its own icon set ([#386](https://github.com/vvvlladimir/Encrust/issues/386)) ([75ee2f1](https://github.com/vvvlladimir/Encrust/commit/75ee2f1ad24ec8fcaf52c28c150535e2998a03b9))
+
+
+### 🐛 Fixed
+
+* **app:** keep the shrinkage calculator within its card ([#392](https://github.com/vvvlladimir/Encrust/issues/392)) ([a52e96e](https://github.com/vvvlladimir/Encrust/commit/a52e96e71ee3786b273f11653ffae74b82fe5400))
+* **app:** scale the smallest window size only once ([1807668](https://github.com/vvvlladimir/Encrust/commit/180766841b00aa30336f05833e9434d2374b3164))
+* **cli:** count supports as opening stands them ([#385](https://github.com/vvvlladimir/Encrust/issues/385)) ([7b05665](https://github.com/vvvlladimir/Encrust/commit/7b0566534502ea773d9b30ede76c441b288d1c1d))
+* **cli:** refuse points for supports on a project given no profile ([#397](https://github.com/vvvlladimir/Encrust/issues/397)) ([dfa1511](https://github.com/vvvlladimir/Encrust/commit/dfa151195167c47d645c4695d0c00c461fa1e7b1))
+* **cli:** refuse the flags that shape models on several projects ([#389](https://github.com/vvvlladimir/Encrust/issues/389)) ([4ad8252](https://github.com/vvvlladimir/Encrust/commit/4ad8252109027e0fcd91087ab20d375b09dfd840)), refs [#377](https://github.com/vvvlladimir/Encrust/issues/377)
+* **cli:** say which plates a project laid beside others leaves out ([#391](https://github.com/vvvlladimir/Encrust/issues/391)) ([53b60b9](https://github.com/vvvlladimir/Encrust/commit/53b60b9e078f455b4688471c5a9ae7986c3e7732))
+* **preview:** draw the layer and its area with tolerance compensation ([225d95b](https://github.com/vvvlladimir/Encrust/commit/225d95b29a253c7b4674525cafc40a1eccf5c4be)), refs [#398](https://github.com/vvvlladimir/Encrust/issues/398)
+* **settings:** keep the walls of the tolerance drawing from crossing ([2081f95](https://github.com/vvvlladimir/Encrust/commit/2081f95a9228cf4c043182102440961ea46eba45)), refs [#393](https://github.com/vvvlladimir/Encrust/issues/393)
+* **slicer:** join a broken outline before closing it ([#410](https://github.com/vvvlladimir/Encrust/issues/410)) ([f60d9d1](https://github.com/vvvlladimir/Encrust/commit/f60d9d13489b9ab1684e27ccdd38e13ffc290c88))
+* **web:** keep following a print when its picture cannot be read ([86c390a](https://github.com/vvvlladimir/Encrust/commit/86c390a8f2d580dbfed00c0388ca5423bf593d9e))
+
 ## [0.12.0](https://github.com/vvvlladimir/Encrust/compare/v0.11.0...v0.12.0) (2026-12-27)
 
 
