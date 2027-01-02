@@ -6,6 +6,7 @@ mod bins;
 mod contour;
 mod engine;
 mod error;
+mod join;
 mod layer;
 mod offset;
 mod plan;

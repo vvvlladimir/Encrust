@@ -184,12 +184,20 @@ two loops rather than one figure of eight (ADR 0186).
 
 ## What a broken mesh does
 
-Nothing here fails a slice. What the mesh made the slicer paper over is counted in
+Nothing here fails a slice. A chain that runs out of faces is a piece of an outline. Closing
+each piece by a straight line to its own start loses the polygon between three or more
+breaks, as the lines wind backwards round it, so the pieces are first joined end to start, the
+closest pair first, over gaps of up to 0.05 mm: about a layer's height. A run of them is kept
+if it comes round, or misses no more than a tenth of its own length; a longer closing line
+could cross material that other pieces enclose, so there each piece gets its own line
+(ADR 0537).
+
+What the mesh made the slicer paper over is counted in
 `Sliced`:
 
 | Counter | Meaning |
 |---|---|
-| `open_contours` | A chain ran out of faces and was closed with a straight jump. |
+| `open_contours` | A chain ran out of faces and was joined to another or closed with a straight jump. |
 | `degenerate_contours` | A chain enclosed no area and was dropped. |
 | `unlinked_segments` | An edge carried a second entry: the surface branches there. The chain still follows it. |
 

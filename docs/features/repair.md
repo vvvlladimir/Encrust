@@ -31,6 +31,9 @@ Part of [what Encrust can do](../features.md).
 - Open a model whose finer patches of surface meet coarser ones and have the seams stitched
   on the way in, without moving or adding a vertex; the model's row says how many. A model
   with a texture keeps its seams until Repair, as does a project saved with them.
+- Slice a model whose surface is cracked and lose nothing between the cracks: gaps of up to
+  0.05 mm in a layer's outline are joined. Wider ones are still closed by a straight line,
+  and an outline missing more than a tenth of itself is left as it is.
 - Drop specks: open shells under 1 mm² floating apart from the model. A closed shell is
   never dropped, however small.
 - Run only part of the repair: close holes, close only the holes a missing face leaves,

@@ -4,6 +4,7 @@ use std::hash::BuildHasherDefault;
 use core_geometry::{FastMap, Vec2};
 
 use crate::Contour;
+use crate::join::join;
 use crate::plane::{Crossing, EdgeKey};
 
 /// What one plane's crossings turned into, and what had to be papered over.
@@ -15,23 +16,37 @@ pub(crate) struct Stitched {
     pub unlinked: usize,
 }
 
+impl Stitched {
+    fn close(&mut self, points: Vec<Vec2>) {
+        match Contour::from_points(points) {
+            Some(contour) => self.contours.push(contour),
+            None => self.degenerate += 1,
+        }
+    }
+}
+
 /// Where two sheets share an edge the chain takes the sharpest left turn, so touching loops stay
 /// two.
 pub(crate) fn stitch(crossings: Vec<Crossing>) -> Stitched {
     let mut result = Stitched::default();
     let mut pending = Pending::of(crossings);
+    let mut broken = Vec::new();
     result.unlinked = pending.shared;
 
     // Chains that start at a boundary have to be walked from their head, or an arbitrary
     // starting point would cut one broken contour into two.
     for head in pending.heads() {
-        take_contour(&mut pending, head, &mut result);
+        take_chain(&mut pending, head, &mut result, &mut broken);
     }
     for at in 0..pending.crossings.len() {
         if !pending.used[at] {
             let start = pending.crossings[at].start_edge;
-            take_contour(&mut pending, start, &mut result);
+            take_chain(&mut pending, start, &mut result, &mut broken);
         }
+    }
+    result.open = broken.len();
+    for points in join(broken) {
+        result.close(points);
     }
     result
 }
@@ -137,14 +152,17 @@ impl Pending {
     }
 }
 
-fn take_contour(pending: &mut Pending, start: EdgeKey, result: &mut Stitched) {
+fn take_chain(
+    pending: &mut Pending,
+    start: EdgeKey,
+    result: &mut Stitched,
+    broken: &mut Vec<Vec<Vec2>>,
+) {
     let (points, closed) = walk(pending, start);
-    if !closed {
-        result.open += 1;
-    }
-    match Contour::from_points(points) {
-        Some(contour) => result.contours.push(contour),
-        None => result.degenerate += 1,
+    if closed {
+        result.close(points);
+    } else {
+        broken.push(points);
     }
 }
 
